@@ -1,0 +1,302 @@
+import crypto from "node:crypto";
+import dns from "node:dns/promises";
+import nodemailer from "nodemailer";
+import { getDb } from "../db";
+
+export interface OutgoingAttachment {
+  filename: string;
+  contentType: string;
+  size: number;
+  contentBase64: string;
+}
+
+export interface SendMailInput {
+  senderUserId: string;
+  fromEmail: string;
+  fromName: string;
+  to: string[];
+  cc?: string[];
+  bcc?: string[];
+  subject: string;
+  textBody: string;
+  htmlBody: string;
+  inReplyTo?: string;
+  threadId?: string;
+  attachments?: OutgoingAttachment[];
+}
+
+export interface DeliveryOutcome {
+  recipient: string;
+  status: "delivered_local" | "relayed" | "mx_sent" | "failed";
+  detail?: string;
+}
+
+function makeSnippet(text: string, html: string): string {
+  const raw =
+    text?.trim() ||
+    html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  return raw.slice(0, 140);
+}
+
+export async function sendEmail(input: SendMailInput): Promise<{
+  messageId: string;
+  threadId: string;
+  outcomes: DeliveryOutcome[];
+}> {
+  const db = getDb();
+  const senderDomainName = input.fromEmail.split("@")[1]?.toLowerCase() || "";
+
+  const senderDomain = db
+    .prepare(
+      "SELECT id, name, dkim_selector, dkim_private_key FROM domains WHERE name = ?"
+    )
+    .get(senderDomainName) as
+    | {
+        id: string;
+        name: string;
+        dkim_selector: string;
+        dkim_private_key: string;
+      }
+    | undefined;
+
+  const messageIdHeader = `<${crypto.randomUUID()}@${senderDomainName || "envelo.local"}>`;
+  const threadId = input.threadId || crypto.randomUUID();
+  const sentMsgId = crypto.randomUUID();
+  const cc = input.cc || [];
+  const bcc = input.bcc || [];
+  const snippet = makeSnippet(input.textBody, input.htmlBody);
+
+  // 1. Store in sender's Sent folder
+  db.prepare(
+    `INSERT INTO messages (
+      id, user_id, thread_id, folder, from_email, from_name,
+      to_emails, cc_emails, bcc_emails, subject, snippet,
+      text_body, html_body, is_read, is_starred, message_id_header, in_reply_to
+    ) VALUES (?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`
+  ).run(
+    sentMsgId,
+    input.senderUserId,
+    threadId,
+    input.fromEmail,
+    input.fromName,
+    JSON.stringify(input.to),
+    JSON.stringify(cc),
+    JSON.stringify(bcc),
+    input.subject || "(No subject)",
+    snippet,
+    input.textBody,
+    input.htmlBody,
+    messageIdHeader,
+    input.inReplyTo || ""
+  );
+
+  if (input.attachments?.length) {
+    const attStmt = db.prepare(
+      `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+    for (const att of input.attachments) {
+      attStmt.run(
+        crypto.randomUUID(),
+        sentMsgId,
+        att.filename,
+        att.contentType,
+        att.size,
+        att.contentBase64
+      );
+    }
+  }
+
+  // 2. Partition recipients into local vs external
+  const allRecipients = Array.from(
+    new Set([...input.to, ...cc, ...bcc].map((r) => r.trim().toLowerCase()))
+  ).filter(Boolean);
+
+  const outcomes: DeliveryOutcome[] = [];
+  const externalRecipients: string[] = [];
+
+  for (const recipient of allRecipients) {
+    const recipientDomain = recipient.split("@")[1]?.toLowerCase() || "";
+    const localDomain = db
+      .prepare("SELECT id, catch_all_user_id FROM domains WHERE name = ?")
+      .get(recipientDomain) as
+      | { id: string; catch_all_user_id: string | null }
+      | undefined;
+
+    if (localDomain) {
+      const localUser = db
+        .prepare("SELECT id FROM users WHERE lower(email) = ?")
+        .get(recipient) as { id: string } | undefined;
+
+      const targetUserId = localUser?.id || localDomain.catch_all_user_id;
+      if (!targetUserId) {
+        outcomes.push({
+          recipient,
+          status: "failed",
+          detail: "Mailbox does not exist on local domain",
+        });
+        continue;
+      }
+
+      const inboxMsgId = crypto.randomUUID();
+      db.prepare(
+        `INSERT INTO messages (
+          id, user_id, thread_id, folder, from_email, from_name,
+          to_emails, cc_emails, bcc_emails, subject, snippet,
+          text_body, html_body, is_read, is_starred, message_id_header, in_reply_to
+        ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?)`
+      ).run(
+        inboxMsgId,
+        targetUserId,
+        threadId,
+        input.fromEmail,
+        input.fromName,
+        JSON.stringify(input.to),
+        JSON.stringify(cc),
+        input.subject || "(No subject)",
+        snippet,
+        input.textBody,
+        input.htmlBody,
+        messageIdHeader,
+        input.inReplyTo || ""
+      );
+
+      if (input.attachments?.length) {
+        const attStmt = db.prepare(
+          `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        );
+        for (const att of input.attachments) {
+          attStmt.run(
+            crypto.randomUUID(),
+            inboxMsgId,
+            att.filename,
+            att.contentType,
+            att.size,
+            att.contentBase64
+          );
+        }
+      }
+
+      outcomes.push({ recipient, status: "delivered_local" });
+    } else {
+      externalRecipients.push(recipient);
+    }
+  }
+
+  // 3. Deliver external recipients via SMTP relay or direct MX
+  if (externalRecipients.length > 0) {
+    const dkimConfig = senderDomain
+      ? {
+          domainName: senderDomain.name,
+          keySelector: senderDomain.dkim_selector,
+          privateKey: senderDomain.dkim_private_key,
+        }
+      : undefined;
+
+    const nodemailerAttachments = (input.attachments || []).map((a) => ({
+      filename: a.filename,
+      content: Buffer.from(a.contentBase64, "base64"),
+      contentType: a.contentType,
+    }));
+
+    const relayHost = process.env.SMTP_RELAY_HOST;
+
+    if (relayHost) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: relayHost,
+          port: Number(process.env.SMTP_RELAY_PORT || 587),
+          secure: process.env.SMTP_RELAY_SECURE === "true",
+          auth: process.env.SMTP_RELAY_USER
+            ? {
+                user: process.env.SMTP_RELAY_USER,
+                pass: process.env.SMTP_RELAY_PASS || "",
+              }
+            : undefined,
+          dkim: dkimConfig,
+        });
+
+        await transporter.sendMail({
+          from: input.fromName
+            ? `"${input.fromName}" <${input.fromEmail}>`
+            : input.fromEmail,
+          to: input.to.filter((r) => externalRecipients.includes(r.toLowerCase())),
+          cc: cc.filter((r) => externalRecipients.includes(r.toLowerCase())),
+          bcc: bcc.filter((r) => externalRecipients.includes(r.toLowerCase())),
+          subject: input.subject,
+          text: input.textBody,
+          html: input.htmlBody,
+          messageId: messageIdHeader,
+          inReplyTo: input.inReplyTo || undefined,
+          attachments: nodemailerAttachments,
+        });
+
+        for (const r of externalRecipients) {
+          outcomes.push({ recipient: r, status: "relayed" });
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "SMTP relay failed";
+        for (const r of externalRecipients) {
+          outcomes.push({ recipient: r, status: "failed", detail: msg });
+        }
+      }
+    } else {
+      // Direct MX delivery per domain
+      for (const recipient of externalRecipients) {
+        const domain = recipient.split("@")[1];
+        try {
+          const mxRecords = await dns.resolveMx(domain);
+          mxRecords.sort((a, b) => a.priority - b.priority);
+          if (!mxRecords.length) {
+            outcomes.push({
+              recipient,
+              status: "failed",
+              detail: `No MX records found for ${domain}`,
+            });
+            continue;
+          }
+
+          const transporter = nodemailer.createTransport({
+            host: mxRecords[0].exchange,
+            port: 25,
+            secure: false,
+            tls: { rejectUnauthorized: false },
+            dkim: dkimConfig,
+            connectionTimeout: 10000,
+          });
+
+          await transporter.sendMail({
+            from: input.fromName
+              ? `"${input.fromName}" <${input.fromEmail}>`
+              : input.fromEmail,
+            to: recipient,
+            subject: input.subject,
+            text: input.textBody,
+            html: input.htmlBody,
+            messageId: messageIdHeader,
+            inReplyTo: input.inReplyTo || undefined,
+            attachments: nodemailerAttachments,
+          });
+
+          outcomes.push({
+            recipient,
+            status: "mx_sent",
+            detail: `Sent via ${mxRecords[0].exchange}`,
+          });
+        } catch (err) {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : "Direct MX delivery failed (port 25 may be blocked; configure SMTP_RELAY_HOST)";
+          outcomes.push({ recipient, status: "failed", detail: msg });
+        }
+      }
+    }
+  }
+
+  return { messageId: sentMsgId, threadId, outcomes };
+}

@@ -1,0 +1,135 @@
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { createDefaultLabelsForUser, getDb } from "@/lib/db";
+import {
+  hashPassword,
+  SESSION_COOKIE,
+  signSessionToken,
+} from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { seedWelcomeMessages } from "@/lib/seed-demo";
+
+const registerSchema = z.object({
+  name: z.string().min(1).max(80),
+  username: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z0-9._-]+$/, "Only letters, numbers, ., _, - allowed"),
+  domainId: z.string().min(1),
+  password: z.string().min(6).max(128),
+});
+
+const AVATAR_COLORS = [
+  "#4f46e5",
+  "#0ea5e9",
+  "#10b981",
+  "#f59e0b",
+  "#ec4899",
+  "#8b5cf6",
+];
+
+export async function POST(req: NextRequest) {
+  try {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0] || "local";
+    const rl = checkRateLimit(`register:${ip}`, 10, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Too many signup attempts. Retry in ${rl.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
+
+    const body = await req.json();
+    const parsed = registerSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid input" },
+        { status: 400 }
+      );
+    }
+
+    const db = getDb();
+    const userCount = (
+      db.prepare("SELECT COUNT(*) as count FROM users").get() as {
+        count: number;
+      }
+    ).count;
+
+    if (userCount > 0 && process.env.ENVELO_ALLOW_SIGNUP === "false") {
+      return NextResponse.json(
+        { error: "Public signup is disabled. Contact your administrator." },
+        { status: 403 }
+      );
+    }
+
+    const domain = db
+      .prepare("SELECT id, name FROM domains WHERE id = ?")
+      .get(parsed.data.domainId) as { id: string; name: string } | undefined;
+
+    if (!domain) {
+      return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    }
+
+    const email = `${parsed.data.username.toLowerCase()}@${domain.name}`;
+    const existing = db
+      .prepare("SELECT id FROM users WHERE lower(email) = ?")
+      .get(email);
+
+    if (existing) {
+      return NextResponse.json(
+        { error: "That email address is already taken" },
+        { status: 409 }
+      );
+    }
+
+    const userId = crypto.randomUUID();
+    const role = userCount === 0 ? "admin" : "user";
+    const passwordHash = await hashPassword(parsed.data.password);
+    const avatarColor =
+      AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+
+    db.prepare(
+      `INSERT INTO users (id, email, name, password_hash, domain_id, role, avatar_color)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      userId,
+      email,
+      parsed.data.name.trim(),
+      passwordHash,
+      domain.id,
+      role,
+      avatarColor
+    );
+
+    createDefaultLabelsForUser(db, userId);
+    seedWelcomeMessages(db, userId, email, parsed.data.name.trim(), domain.name);
+
+    const token = await signSessionToken({ userId, email, role });
+    const res = NextResponse.json({
+      user: {
+        id: userId,
+        email,
+        name: parsed.data.name.trim(),
+        role,
+        avatar_color: avatarColor,
+      },
+    });
+
+    res.cookies.set(SESSION_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 14,
+    });
+
+    return res;
+  } catch (err) {
+    console.error("[Register Error]", err);
+    return NextResponse.json(
+      { error: "Failed to create account" },
+      { status: 500 }
+    );
+  }
+}
