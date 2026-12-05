@@ -14,6 +14,7 @@
     "build": "next build",
     "start": "next start",
     "smtp": "tsx src/server/smtp.ts",
+    "test": "tsx --test tests/core.test.ts",
     "lint": "eslint"
   },
   "dependencies": {

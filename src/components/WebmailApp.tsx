@@ -32,6 +32,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  Keyboard,
+  CheckSquare,
+  Square,
 } from "lucide-react";
 import type {
   FolderKey,
@@ -141,6 +144,9 @@ export function WebmailApp({
   const [newLabelName, setNewLabelName] = useState("");
   const [showNewLabel, setShowNewLabel] = useState(false);
   const [toast, setToast] = useState("");
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   // Mini calendar state
   const [calMonthOffset, setCalMonthOffset] = useState(0);
@@ -176,10 +182,90 @@ export function WebmailApp({
   }, [activeView, folder, activeLabelId, searchQuery]);
 
   useEffect(() => {
-    fetchMessages();
-    const timer = setInterval(fetchMessages, 15000);
-    return () => clearInterval(timer);
+    const initTimer = setTimeout(() => {
+      void fetchMessages();
+    }, 0);
+    const timer = setInterval(() => {
+      void fetchMessages();
+    }, 15000);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(timer);
+    };
   }, [fetchMessages]);
+
+  // Keyboard shortcuts (c = compose, / = search, r = reply, ? = help, Esc = close)
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
+      if (e.key === "Escape") {
+        if (shortcutsOpen) return setShortcutsOpen(false);
+        if (composeOpen) return setComposeOpen(false);
+        if (domainsOpen) return setDomainsOpen(false);
+        if (settingsOpen) return setSettingsOpen(false);
+        if (selectedId) {
+          setSelectedId("");
+          setDetail(null);
+        }
+        return;
+      }
+
+      if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === "c") {
+        e.preventDefault();
+        setComposeInitial(undefined);
+        setComposeOpen(true);
+      } else if (e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      } else if (e.key === "r" && detail?.message) {
+        e.preventDefault();
+        openReply(detail.message, false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [shortcutsOpen, composeOpen, domainsOpen, settingsOpen, selectedId, detail]);
+
+  function toggleChecked(id: string) {
+    setCheckedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  async function runBulkAction(
+    payload: Record<string, unknown>,
+    label: string
+  ) {
+    if (checkedIds.length === 0) return;
+    await Promise.all(
+      checkedIds.map((id) =>
+        fetch(`/api/messages/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+      )
+    );
+    if (payload.folder && checkedIds.includes(selectedId)) {
+      setSelectedId("");
+      setDetail(null);
+    }
+    showToast(`${label} (${checkedIds.length})`);
+    setCheckedIds([]);
+    fetchMessages();
+  }
 
   async function openMessage(msg: MessageSummary) {
     if (msg.folder === "drafts") {
@@ -551,6 +637,7 @@ export function WebmailApp({
             <div className="relative flex-1">
               <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => {
@@ -559,7 +646,7 @@ export function WebmailApp({
                     setActiveView("mail");
                   }
                 }}
-                placeholder="Search mail..."
+                placeholder="Search mail... (press /)"
                 className="w-full pl-10 pr-8 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
               />
               {searchQuery && (
@@ -590,6 +677,15 @@ export function WebmailApp({
               <RefreshCw
                 className={`h-4 w-4 ${loadingList ? "animate-spin" : ""}`}
               />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              className="hidden sm:inline-flex p-2 rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
+              title="Keyboard shortcuts (?)"
+            >
+              <Keyboard className="h-4 w-4" />
             </button>
 
             <button
@@ -887,16 +983,75 @@ export function WebmailApp({
                 selectedId ? "hidden md:flex md:w-[370px] lg:w-[410px]" : "flex-1"
               } flex-col rounded-2xl border overflow-hidden min-w-0`}
             >
-              <div className="px-4 py-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
-                <h2 className="text-sm font-bold capitalize text-slate-800 dark:text-zinc-100">
-                  {activeLabelId
-                    ? labels.find((l) => l.id === activeLabelId)?.name || "Label"
-                    : FOLDERS.find((f) => f.key === folder)?.label}
-                </h2>
-                <span className="text-xs text-slate-400">
-                  {messages.length}{" "}
-                  {messages.length === 1 ? "message" : "messages"}
-                </span>
+              <div className="px-4 py-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  {messages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCheckedIds(
+                          checkedIds.length === messages.length
+                            ? []
+                            : messages.map((m) => m.id)
+                        )
+                      }
+                      className="text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
+                      title="Select all"
+                    >
+                      {checkedIds.length === messages.length &&
+                      messages.length > 0 ? (
+                        <CheckSquare className="h-4 w-4 text-blue-500" />
+                      ) : (
+                        <Square className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
+                  <h2 className="text-sm font-bold capitalize text-slate-800 dark:text-zinc-100">
+                    {activeLabelId
+                      ? labels.find((l) => l.id === activeLabelId)?.name ||
+                        "Label"
+                      : FOLDERS.find((f) => f.key === folder)?.label}
+                  </h2>
+                </div>
+
+                {checkedIds.length > 0 ? (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runBulkAction({ isRead: true }, "Marked read")
+                      }
+                      className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 cursor-pointer"
+                    >
+                      Read
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runBulkAction({ folder: "archive" }, "Archived")
+                      }
+                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                      title="Archive selected"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runBulkAction({ folder: "trash" }, "Moved to Trash")
+                      }
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
+                      title="Trash selected"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-400">
+                    {messages.length}{" "}
+                    {messages.length === 1 ? "message" : "messages"}
+                  </span>
+                )}
               </div>
 
               <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/80">
@@ -930,6 +1085,22 @@ export function WebmailApp({
                               : "bg-slate-50/40 dark:bg-zinc-950/30 hover:bg-slate-100/70 dark:hover:bg-zinc-800/40"
                         }`}
                       >
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleChecked(msg.id);
+                          }}
+                          className="mt-1 text-slate-300 hover:text-blue-500 dark:text-zinc-600 transition cursor-pointer"
+                          title="Select"
+                        >
+                          {checkedIds.includes(msg.id) ? (
+                            <CheckSquare className="h-4 w-4 text-blue-500" />
+                          ) : (
+                            <Square className="h-4 w-4" />
+                          )}
+                        </button>
+
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1280,6 +1451,53 @@ export function WebmailApp({
           onClose={() => setSettingsOpen(false)}
           onSaved={onRefreshSession}
         />
+      )}
+
+      {shortcutsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShortcutsOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-5 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Keyboard className="h-4 w-4 text-blue-500" />
+                Keyboard Shortcuts
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-zinc-800 text-xs">
+              {[
+                ["c", "Compose new email"],
+                ["/", "Focus search bar"],
+                ["r", "Reply to open thread"],
+                ["Esc", "Close modal or thread"],
+                ["?", "Toggle this shortcuts guide"],
+              ].map(([key, desc]) => (
+                <div
+                  key={key}
+                  className="py-2 flex items-center justify-between"
+                >
+                  <span className="text-slate-600 dark:text-zinc-300">
+                    {desc}
+                  </span>
+                  <kbd className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 font-mono text-[11px] text-slate-700 dark:text-zinc-200">
+                    {key}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {toast && (
