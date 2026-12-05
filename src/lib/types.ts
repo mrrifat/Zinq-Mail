@@ -2,11 +2,21 @@ export interface UserProfile {
   id: string;
   email: string;
   name: string;
+  org_id?: string;
   domain_id: string;
   role: string;
   signature: string;
   avatar_color: string;
   totp_enabled?: number;
+  forward_to?: string;
+  auto_reply_enabled?: number;
+  auto_reply_subject?: string;
+  auto_reply_body?: string;
+}
+
+export interface SharedInboxItem {
+  id: string;
+  address: string;
 }
 
 export interface DomainSummary {

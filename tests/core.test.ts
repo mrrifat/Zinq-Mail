@@ -22,6 +22,10 @@ import {
   verifyTotpCode,
 } from "../src/lib/totp";
 import { evaluateSpam } from "../src/lib/mail/spam";
+import {
+  resolveLocalRecipient,
+  canSendAutoReply,
+} from "../src/lib/mail/routing";
 
 test("sanitizeEmailHtml strips scripts, iframes, event handlers, and javascript URLs", () => {
   const dirty =
@@ -71,7 +75,7 @@ test("runMigrations applies versioned migrations idempotently", () => {
   const adapter = new SqliteAdapter(db);
 
   const first = runMigrations(adapter);
-  assert.deepEqual(first, [1, 2]);
+  assert.deepEqual(first, [1, 2, 3]);
 
   const second = runMigrations(adapter);
   assert.deepEqual(second, []);
@@ -135,4 +139,55 @@ test("evaluateSpam flags failed auth + dangerous attachments as spam", async () 
   });
   assert.equal(res.isSpam, true);
   assert.ok(res.score >= 5);
+});
+
+test("resolveLocalRecipient handles distribution groups, shared inboxes, and suspended users", () => {
+  const db = new DatabaseSync(":memory:");
+  const adapter = new SqliteAdapter(db);
+  runMigrations(adapter);
+
+  adapter.execute(
+    "INSERT INTO organisations (id, name, slug) VALUES ('o1', 'Acme', 'acme')"
+  );
+  adapter.execute(
+    "INSERT INTO domains (id, org_id, name, dkim_public_key, dkim_private_key, verified) VALUES ('d1', 'o1', 'acme.test', 'p', 'k', 1)"
+  );
+  adapter.execute(
+    "INSERT INTO users (id, email, name, password_hash, org_id, domain_id, role, status) VALUES ('u1', 'a@acme.test', 'A', 'h', 'o1', 'd1', 'owner', 'active')"
+  );
+  adapter.execute(
+    "INSERT INTO users (id, email, name, password_hash, org_id, domain_id, role, status) VALUES ('u2', 'b@acme.test', 'B', 'h', 'o1', 'd1', 'member', 'suspended')"
+  );
+  adapter.execute(
+    "INSERT INTO aliases (id, org_id, domain_id, address, type, targets) VALUES ('al1', 'o1', 'd1', 'sales@acme.test', 'group', ?)",
+    JSON.stringify(["a@acme.test", "external@gmail.com"])
+  );
+  adapter.execute(
+    "INSERT INTO aliases (id, org_id, domain_id, address, type, targets) VALUES ('al2', 'o1', 'd1', 'support@acme.test', 'shared', ?)",
+    JSON.stringify(["a@acme.test"])
+  );
+  adapter.execute(
+    "INSERT INTO shared_inbox_members (alias_id, user_id) VALUES ('al2', 'u1')"
+  );
+
+  const groupPlan = resolveLocalRecipient(db, "sales@acme.test");
+  assert.equal(groupPlan?.localTargets.length, 1);
+  assert.deepEqual(groupPlan?.externalForwards, ["external@gmail.com"]);
+
+  const sharedPlan = resolveLocalRecipient(db, "support@acme.test");
+  assert.equal(sharedPlan?.localTargets[0]?.sharedAliasId, "al2");
+
+  const suspendedPlan = resolveLocalRecipient(db, "b@acme.test");
+  assert.equal(suspendedPlan?.localTargets.length, 0);
+  assert.match(suspendedPlan?.rejectedReason || "", /suspended/i);
+});
+
+test("canSendAutoReply enforces 24-hour cooldown and skips noreply", () => {
+  const db = new DatabaseSync(":memory:");
+  const adapter = new SqliteAdapter(db);
+  runMigrations(adapter);
+
+  assert.equal(canSendAutoReply(db, "u1", "noreply@github.com"), false);
+  assert.equal(canSendAutoReply(db, "u1", "client@example.com"), true);
+  assert.equal(canSendAutoReply(db, "u1", "client@example.com"), false);
 });

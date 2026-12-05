@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     const db = getDb();
     const user = db
       .prepare(
-        "SELECT id, email, name, password_hash, role, avatar_color, totp_enabled, totp_secret FROM users WHERE lower(email) = ?"
+        "SELECT id, email, name, password_hash, role, status, avatar_color, totp_enabled, totp_secret FROM users WHERE lower(email) = ?"
       )
       .get(parsed.data.email.toLowerCase()) as
       | {
@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
           name: string;
           password_hash: string;
           role: string;
+          status: string;
           avatar_color: string;
           totp_enabled: number;
           totp_secret: string;
@@ -58,6 +59,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Invalid email or password" },
         { status: 401 }
+      );
+    }
+
+    if (user.status === "suspended") {
+      return NextResponse.json(
+        { error: "This mailbox is suspended. Contact your administrator." },
+        { status: 403 }
       );
     }
 

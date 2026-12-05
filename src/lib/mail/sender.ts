@@ -3,6 +3,11 @@ import dns from "node:dns/promises";
 import nodemailer from "nodemailer";
 import { getDb } from "../db";
 import { getBlobStorage } from "../storage/blob";
+import {
+  addStorageUsage,
+  canSendAutoReply,
+  resolveLocalRecipient,
+} from "./routing";
 
 export interface OutgoingAttachment {
   filename: string;
@@ -115,6 +120,16 @@ export async function sendEmail(input: SendMailInput): Promise<{
     }
   }
 
+  const attachmentTotalBytes = (input.attachments || []).reduce(
+    (sum, a) => sum + (a.size || 0),
+    0
+  );
+  const messageBytes =
+    Buffer.byteLength(input.textBody || "", "utf8") +
+    Buffer.byteLength(input.htmlBody || "", "utf8") +
+    attachmentTotalBytes;
+  addStorageUsage(db, input.senderUserId, messageBytes);
+
   // 2. Partition recipients into local vs external
   const allRecipients = Array.from(
     new Set([...input.to, ...cc, ...bcc].map((r) => r.trim().toLowerCase()))
@@ -124,70 +139,102 @@ export async function sendEmail(input: SendMailInput): Promise<{
   const externalRecipients: string[] = [];
 
   for (const recipient of allRecipients) {
-    const recipientDomain = recipient.split("@")[1]?.toLowerCase() || "";
-    const localDomain = db
-      .prepare("SELECT id, catch_all_user_id FROM domains WHERE name = ?")
-      .get(recipientDomain) as
-      | { id: string; catch_all_user_id: string | null }
-      | undefined;
+    const plan = resolveLocalRecipient(db, recipient);
 
-    if (localDomain) {
-      const localUser = db
-        .prepare("SELECT id FROM users WHERE lower(email) = ?")
-        .get(recipient) as { id: string } | undefined;
-
-      const targetUserId = localUser?.id || localDomain.catch_all_user_id;
-      if (!targetUserId) {
+    if (plan) {
+      if (plan.localTargets.length === 0 && plan.externalForwards.length === 0) {
         outcomes.push({
           recipient,
           status: "failed",
-          detail: "Mailbox does not exist on local domain",
+          detail: plan.rejectedReason || "Mailbox unavailable",
         });
         continue;
       }
 
-      const inboxMsgId = crypto.randomUUID();
-      db.prepare(
-        `INSERT INTO messages (
-          id, user_id, thread_id, folder, from_email, from_name,
-          to_emails, cc_emails, bcc_emails, subject, snippet,
-          text_body, html_body, is_read, is_starred, message_id_header, in_reply_to
-        ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?)`
-      ).run(
-        inboxMsgId,
-        targetUserId,
-        threadId,
-        input.fromEmail,
-        input.fromName,
-        JSON.stringify(input.to),
-        JSON.stringify(cc),
-        input.subject || "(No subject)",
-        snippet,
-        input.textBody,
-        input.htmlBody,
-        messageIdHeader,
-        input.inReplyTo || ""
-      );
-
-      if (input.attachments?.length) {
-        const blob = getBlobStorage();
-        const attStmt = db.prepare(
-          `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
-           VALUES (?, ?, ?, ?, ?, '', ?)`
+      for (const target of plan.localTargets) {
+        const inboxMsgId = crypto.randomUUID();
+        db.prepare(
+          `INSERT INTO messages (
+            id, user_id, thread_id, folder, from_email, from_name,
+            to_emails, cc_emails, bcc_emails, subject, snippet,
+            text_body, html_body, is_read, is_starred, message_id_header,
+            in_reply_to, shared_alias_id, auth_spf, auth_dkim, auth_dmarc
+          ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, 'pass', 'pass', 'pass')`
+        ).run(
+          inboxMsgId,
+          target.userId,
+          threadId,
+          input.fromEmail,
+          input.fromName,
+          JSON.stringify(input.to),
+          JSON.stringify(cc),
+          input.subject || "(No subject)",
+          snippet,
+          input.textBody,
+          input.htmlBody,
+          messageIdHeader,
+          input.inReplyTo || "",
+          target.sharedAliasId || ""
         );
-        for (const att of input.attachments) {
-          const attId = crypto.randomUUID();
-          const key = `attachments/${inboxMsgId}/${attId}`;
-          await blob.put(key, Buffer.from(att.contentBase64, "base64"), att.contentType);
-          attStmt.run(
-            attId,
-            inboxMsgId,
-            att.filename,
-            att.contentType,
-            att.size,
-            key
+
+        if (input.attachments?.length) {
+          const blob = getBlobStorage();
+          const attStmt = db.prepare(
+            `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
+             VALUES (?, ?, ?, ?, ?, '', ?)`
+          );
+          for (const att of input.attachments) {
+            const attId = crypto.randomUUID();
+            const key = `attachments/${inboxMsgId}/${attId}`;
+            await blob.put(
+              key,
+              Buffer.from(att.contentBase64, "base64"),
+              att.contentType
+            );
+            attStmt.run(
+              attId,
+              inboxMsgId,
+              att.filename,
+              att.contentType,
+              att.size,
+              key
+            );
+          }
+        }
+
+        addStorageUsage(db, target.userId, messageBytes);
+
+        // Trigger Out-of-Office auto-reply if enabled
+        if (
+          target.autoReply &&
+          canSendAutoReply(db, target.userId, input.fromEmail)
+        ) {
+          const oooId = crypto.randomUUID();
+          db.prepare(
+            `INSERT INTO messages (
+              id, user_id, thread_id, folder, from_email, from_name,
+              to_emails, cc_emails, bcc_emails, subject, snippet,
+              text_body, html_body, is_read, is_starred, message_id_header, in_reply_to
+            ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, '[]', '[]', ?, ?, ?, ?, 0, 0, ?, ?)`
+          ).run(
+            oooId,
+            input.senderUserId,
+            threadId,
+            target.autoReply.fromEmail,
+            target.autoReply.fromName,
+            JSON.stringify([input.fromEmail]),
+            `Re: ${target.autoReply.subject}`,
+            target.autoReply.body.slice(0, 140),
+            target.autoReply.body,
+            `<p>${target.autoReply.body.replace(/\n/g, "<br/>")}</p>`,
+            `<${crypto.randomUUID()}@${senderDomainName || "zinq.local"}>`,
+            messageIdHeader
           );
         }
+      }
+
+      for (const ext of plan.externalForwards) {
+        externalRecipients.push(ext);
       }
 
       outcomes.push({ recipient, status: "delivered_local" });

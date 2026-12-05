@@ -7,6 +7,10 @@ import { getDb } from "../lib/db";
 import { getBlobStorage } from "../lib/storage/blob";
 import { verifyInboundAuth } from "../lib/mail/inbound-auth";
 import { evaluateSpam } from "../lib/mail/spam";
+import {
+  addStorageUsage,
+  resolveLocalRecipient,
+} from "../lib/mail/routing";
 
 function extractAddresses(
   field: AddressObject | AddressObject[] | undefined
@@ -61,13 +65,8 @@ const server = new SMTPServer({
         return callback(new Error("Invalid recipient address"));
       }
 
-      const domain = db
-        .prepare("SELECT id, catch_all_user_id FROM domains WHERE name = ?")
-        .get(domainName) as
-        | { id: string; catch_all_user_id: string | null }
-        | undefined;
-
-      if (!domain) {
+      const plan = resolveLocalRecipient(db, recipient);
+      if (!plan) {
         const err = new Error(
           `Relay access denied for ${domainName}`
         ) as Error & {
@@ -77,12 +76,10 @@ const server = new SMTPServer({
         return callback(err);
       }
 
-      const user = db
-        .prepare("SELECT id FROM users WHERE lower(email) = ?")
-        .get(recipient) as { id: string } | undefined;
-
-      if (!user && !domain.catch_all_user_id) {
-        const err = new Error(`User unknown: ${recipient}`) as Error & {
+      if (plan.localTargets.length === 0 && plan.externalForwards.length === 0) {
+        const err = new Error(
+          plan.rejectedReason || `User unknown: ${recipient}`
+        ) as Error & {
           responseCode?: number;
         };
         err.responseCode = 550;
@@ -158,93 +155,91 @@ const server = new SMTPServer({
         );
 
         for (const recipient of recipients) {
-          const domainName = recipient.split("@")[1];
-          const domain = db
-            .prepare("SELECT id, catch_all_user_id FROM domains WHERE name = ?")
-            .get(domainName) as
-            | { id: string; catch_all_user_id: string | null }
-            | undefined;
-          if (!domain) continue;
+          const plan = resolveLocalRecipient(db, recipient);
+          if (!plan) continue;
 
-          const user = db
-            .prepare("SELECT id FROM users WHERE lower(email) = ?")
-            .get(recipient) as { id: string } | undefined;
-          const targetUserId = user?.id || domain.catch_all_user_id;
-          if (!targetUserId) continue;
+          for (const target of plan.localTargets) {
+            const targetUserId = target.userId;
 
-          let threadId: string = crypto.randomUUID();
-          if (inReplyTo) {
-            const parent = db
-              .prepare(
-                "SELECT thread_id FROM messages WHERE user_id = ? AND message_id_header = ? LIMIT 1"
-              )
-              .get(targetUserId, inReplyTo) as { thread_id: string } | undefined;
-            if (parent) {
-              threadId = parent.thread_id;
+            let threadId: string = crypto.randomUUID();
+            if (inReplyTo) {
+              const parent = db
+                .prepare(
+                  "SELECT thread_id FROM messages WHERE user_id = ? AND message_id_header = ? LIMIT 1"
+                )
+                .get(targetUserId, inReplyTo) as
+                | { thread_id: string }
+                | undefined;
+              if (parent) {
+                threadId = parent.thread_id;
+              }
             }
-          }
 
-          const msgId = crypto.randomUUID();
-          const rawKey = `raw/${msgId}.eml`;
-          await blob.put(rawKey, rawBuffer, "message/rfc822");
+            const msgId = crypto.randomUUID();
+            const rawKey = `raw/${msgId}.eml`;
+            await blob.put(rawKey, rawBuffer, "message/rfc822");
 
-          db.prepare(
-            `INSERT INTO messages (
-              id, user_id, thread_id, folder, from_email, from_name,
-              to_emails, cc_emails, bcc_emails, subject, snippet,
-              text_body, html_body, is_read, is_starred,
-              message_id_header, in_reply_to, raw_storage_key,
-              auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?)`
-          ).run(
-            msgId,
-            targetUserId,
-            threadId,
-            folder,
-            fromEmail,
-            fromName,
-            JSON.stringify(toEmails.length ? toEmails : [recipient]),
-            JSON.stringify(ccEmails),
-            subject,
-            snippet,
-            textBody,
-            htmlBody,
-            messageIdHeader,
-            inReplyTo,
-            rawKey,
-            auth.spf,
-            auth.dkim,
-            auth.dmarc,
-            spam.score,
-            JSON.stringify(spam.reasons)
-          );
-
-          if (parsed.attachments?.length) {
-            const attStmt = db.prepare(
-              `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
-               VALUES (?, ?, ?, ?, ?, '', ?)`
+            db.prepare(
+              `INSERT INTO messages (
+                id, user_id, thread_id, folder, from_email, from_name,
+                to_emails, cc_emails, bcc_emails, subject, snippet,
+                text_body, html_body, is_read, is_starred,
+                message_id_header, in_reply_to, raw_storage_key,
+                shared_alias_id, auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ).run(
+              msgId,
+              targetUserId,
+              threadId,
+              folder,
+              fromEmail,
+              fromName,
+              JSON.stringify(toEmails.length ? toEmails : [recipient]),
+              JSON.stringify(ccEmails),
+              subject,
+              snippet,
+              textBody,
+              htmlBody,
+              messageIdHeader,
+              inReplyTo,
+              rawKey,
+              target.sharedAliasId || "",
+              auth.spf,
+              auth.dkim,
+              auth.dmarc,
+              spam.score,
+              JSON.stringify(spam.reasons)
             );
-            for (const att of parsed.attachments) {
-              const attId = crypto.randomUUID();
-              const attKey = `attachments/${msgId}/${attId}`;
-              await blob.put(
-                attKey,
-                att.content,
-                att.contentType || "application/octet-stream"
+
+            if (parsed.attachments?.length) {
+              const attStmt = db.prepare(
+                `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
+                 VALUES (?, ?, ?, ?, ?, '', ?)`
               );
-              attStmt.run(
-                attId,
-                msgId,
-                att.filename || "attachment",
-                att.contentType || "application/octet-stream",
-                att.size || att.content.length,
-                attKey
-              );
+              for (const att of parsed.attachments) {
+                const attId = crypto.randomUUID();
+                const attKey = `attachments/${msgId}/${attId}`;
+                await blob.put(
+                  attKey,
+                  att.content,
+                  att.contentType || "application/octet-stream"
+                );
+                attStmt.run(
+                  attId,
+                  msgId,
+                  att.filename || "attachment",
+                  att.contentType || "application/octet-stream",
+                  att.size || att.content.length,
+                  attKey
+                );
+              }
             }
+
+            addStorageUsage(db, targetUserId, rawBuffer.length);
           }
 
           console.log(
-            `[Zinq SMTP] ${folder.toUpperCase()} "${subject}" -> ${recipient} (SPF=${auth.spf}, DKIM=${auth.dkim}, DMARC=${auth.dmarc}, spam=${spam.score})`
+            `[Zinq SMTP] ${folder.toUpperCase()} "${subject}" -> ${recipient} (targets=${plan.localTargets.length}, SPF=${auth.spf}, DKIM=${auth.dkim}, DMARC=${auth.dmarc}, spam=${spam.score})`
           );
         }
 

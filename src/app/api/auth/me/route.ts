@@ -31,11 +31,22 @@ export async function GET() {
     )
     .all(user.id);
 
+  const sharedInboxes = db
+    .prepare(
+      `SELECT a.id, a.address
+       FROM shared_inbox_members sim
+       JOIN aliases a ON a.id = sim.alias_id
+       WHERE sim.user_id = ? AND a.type = 'shared'
+       ORDER BY a.address ASC`
+    )
+    .all(user.id);
+
   return NextResponse.json({
     user,
     hasUsers: true,
     domains,
     labels,
+    sharedInboxes,
     allowSignup,
   });
 }

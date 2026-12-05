@@ -98,15 +98,27 @@ export function revokeOtherSessions(currentSessionId: string, userId: string) {
   ).run(userId, currentSessionId);
 }
 
+export function isAdminRole(role: string): boolean {
+  return role === "owner" || role === "admin";
+}
+
 export interface SessionUser {
   id: string;
   email: string;
   name: string;
+  org_id: string;
   domain_id: string;
   role: string;
+  status: string;
   signature: string;
   avatar_color: string;
   totp_enabled: number;
+  storage_quota_bytes: number;
+  storage_used_bytes: number;
+  forward_to: string;
+  auto_reply_enabled: number;
+  auto_reply_subject: string;
+  auto_reply_body: string;
   sessionId?: string;
 }
 
@@ -140,11 +152,14 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
     const user = db
       .prepare(
-        "SELECT id, email, name, domain_id, role, signature, avatar_color, totp_enabled FROM users WHERE id = ?"
+        `SELECT id, email, name, org_id, domain_id, role, status, signature, avatar_color,
+                totp_enabled, storage_quota_bytes, storage_used_bytes,
+                forward_to, auto_reply_enabled, auto_reply_subject, auto_reply_body
+         FROM users WHERE id = ?`
       )
       .get(userId) as Omit<SessionUser, "sessionId"> | undefined;
 
-    if (!user) return null;
+    if (!user || user.status === "suspended") return null;
     return { ...user, sessionId };
   } catch {
     return null;

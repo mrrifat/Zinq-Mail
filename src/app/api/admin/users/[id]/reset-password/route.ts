@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { getSessionUser, hashPassword } from "@/lib/auth";
+import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
 
 const resetSchema = z.object({
   newPassword: z.string().min(8).max(128),
@@ -15,7 +15,7 @@ export async function POST(
   if (!actor) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (actor.role !== "admin") {
+  if (!isAdminRole(actor.role)) {
     return NextResponse.json(
       { error: "Only administrators can reset user passwords" },
       { status: 403 }

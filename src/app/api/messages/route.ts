@@ -14,27 +14,46 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const folder = searchParams.get("folder") || "inbox";
   const labelId = searchParams.get("labelId") || "";
+  const sharedAliasId = searchParams.get("sharedAliasId") || "";
   const q = (searchParams.get("q") || "").trim();
 
   const db = getDb();
 
-  const conditions: string[] = ["m.user_id = ?"];
-  const params: (string | number)[] = [user.id];
+  const conditions: string[] = [];
+  const params: (string | number)[] = [];
 
-  if (labelId) {
-    conditions.push(
-      "EXISTS (SELECT 1 FROM message_labels ml WHERE ml.message_id = m.id AND ml.label_id = ?)"
-    );
-    params.push(labelId);
-    conditions.push("m.folder NOT IN ('trash', 'spam')");
-  } else if (folder === "starred") {
-    conditions.push("m.is_starred = 1");
-    conditions.push("m.folder NOT IN ('trash', 'spam')");
-  } else if (folder === "all") {
+  if (sharedAliasId) {
+    const member = db
+      .prepare(
+        "SELECT 1 FROM shared_inbox_members WHERE alias_id = ? AND user_id = ?"
+      )
+      .get(sharedAliasId, user.id);
+    if (!member) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    conditions.push("m.shared_alias_id = ?");
+    params.push(sharedAliasId);
     conditions.push("m.folder NOT IN ('trash', 'spam')");
   } else {
-    conditions.push("m.folder = ?");
-    params.push(folder);
+    conditions.push("m.user_id = ?");
+    conditions.push("m.shared_alias_id = ''");
+    params.push(user.id);
+
+    if (labelId) {
+      conditions.push(
+        "EXISTS (SELECT 1 FROM message_labels ml WHERE ml.message_id = m.id AND ml.label_id = ?)"
+      );
+      params.push(labelId);
+      conditions.push("m.folder NOT IN ('trash', 'spam')");
+    } else if (folder === "starred") {
+      conditions.push("m.is_starred = 1");
+      conditions.push("m.folder NOT IN ('trash', 'spam')");
+    } else if (folder === "all") {
+      conditions.push("m.folder NOT IN ('trash', 'spam')");
+    } else {
+      conditions.push("m.folder = ?");
+      params.push(folder);
+    }
   }
 
   if (q) {

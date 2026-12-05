@@ -70,9 +70,9 @@ export async function POST(req: NextRequest) {
     }
 
     const domain = db
-      .prepare("SELECT id, name, verified FROM domains WHERE id = ?")
+      .prepare("SELECT id, org_id, name, verified FROM domains WHERE id = ?")
       .get(parsed.data.domainId) as
-      | { id: string; name: string; verified: number }
+      | { id: string; org_id: string; name: string; verified: number }
       | undefined;
 
     if (!domain) {
@@ -99,21 +99,29 @@ export async function POST(req: NextRequest) {
     }
 
     const userId = crypto.randomUUID();
-    const role = userCount === 0 ? "admin" : "user";
+    const role = userCount === 0 ? "owner" : "member";
+    const org = db
+      .prepare("SELECT default_quota_bytes FROM organisations WHERE id = ?")
+      .get(domain.org_id || "org-default") as
+      | { default_quota_bytes: number }
+      | undefined;
+    const quotaBytes = org?.default_quota_bytes ?? 5368709120;
     const passwordHash = await hashPassword(parsed.data.password);
     const avatarColor =
       AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
 
     db.prepare(
-      `INSERT INTO users (id, email, name, password_hash, domain_id, role, avatar_color)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO users (id, email, name, password_hash, org_id, domain_id, role, storage_quota_bytes, avatar_color)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       userId,
       email,
       parsed.data.name.trim(),
       passwordHash,
+      domain.org_id || "org-default",
       domain.id,
       role,
+      quotaBytes,
       avatarColor
     );
 

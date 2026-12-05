@@ -179,6 +179,129 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 3,
+    name: "003_organisations_and_routing",
+    up(db) {
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS organisations (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          slug TEXT NOT NULL UNIQUE,
+          default_quota_bytes INTEGER NOT NULL DEFAULT 5368709120,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS aliases (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL,
+          domain_id TEXT NOT NULL,
+          address TEXT NOT NULL UNIQUE,
+          type TEXT NOT NULL DEFAULT 'alias',
+          targets TEXT NOT NULL DEFAULT '[]',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE,
+          FOREIGN KEY (domain_id) REFERENCES domains(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS shared_inbox_members (
+          alias_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          PRIMARY KEY (alias_id, user_id),
+          FOREIGN KEY (alias_id) REFERENCES aliases(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS auto_reply_log (
+          user_id TEXT NOT NULL,
+          sender_email TEXT NOT NULL,
+          replied_at TEXT NOT NULL DEFAULT (datetime('now')),
+          PRIMARY KEY (user_id, sender_email)
+        );
+      `);
+
+      addColumnIfMissing(db, "domains", "org_id", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(db, "users", "org_id", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(
+        db,
+        "users",
+        "status",
+        "TEXT NOT NULL DEFAULT 'active'"
+      );
+      addColumnIfMissing(
+        db,
+        "users",
+        "storage_quota_bytes",
+        "INTEGER NOT NULL DEFAULT 5368709120"
+      );
+      addColumnIfMissing(
+        db,
+        "users",
+        "storage_used_bytes",
+        "INTEGER NOT NULL DEFAULT 0"
+      );
+      addColumnIfMissing(
+        db,
+        "users",
+        "forward_to",
+        "TEXT NOT NULL DEFAULT ''"
+      );
+      addColumnIfMissing(
+        db,
+        "users",
+        "auto_reply_enabled",
+        "INTEGER NOT NULL DEFAULT 0"
+      );
+      addColumnIfMissing(
+        db,
+        "users",
+        "auto_reply_subject",
+        "TEXT NOT NULL DEFAULT ''"
+      );
+      addColumnIfMissing(
+        db,
+        "users",
+        "auto_reply_body",
+        "TEXT NOT NULL DEFAULT ''"
+      );
+      addColumnIfMissing(
+        db,
+        "messages",
+        "shared_alias_id",
+        "TEXT NOT NULL DEFAULT ''"
+      );
+
+      // Ensure a default organisation exists and backfill existing domains/users
+      let org = db.queryOne<{ id: string }>(
+        "SELECT id FROM organisations ORDER BY created_at ASC LIMIT 1"
+      );
+      if (!org) {
+        const orgId = "org-default";
+        db.execute(
+          "INSERT INTO organisations (id, name, slug) VALUES (?, 'Primary Organisation', 'primary')",
+          orgId
+        );
+        org = { id: orgId };
+      }
+
+      db.execute(
+        "UPDATE domains SET org_id = ? WHERE org_id = ''",
+        org.id
+      );
+      db.execute("UPDATE users SET org_id = ? WHERE org_id = ''", org.id);
+      // Promote legacy 'user' to 'member' and first 'admin' to 'owner'
+      db.execute("UPDATE users SET role = 'member' WHERE role = 'user'");
+      const firstAdmin = db.queryOne<{ id: string }>(
+        "SELECT id FROM users WHERE role = 'admin' ORDER BY created_at ASC LIMIT 1"
+      );
+      if (firstAdmin) {
+        db.execute(
+          "UPDATE users SET role = 'owner' WHERE id = ?",
+          firstAdmin.id
+        );
+      }
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {

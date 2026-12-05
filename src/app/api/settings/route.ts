@@ -10,6 +10,10 @@ const settingsSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
+  forwardTo: z.string().max(254).optional(),
+  autoReplyEnabled: z.boolean().optional(),
+  autoReplySubject: z.string().max(200).optional(),
+  autoReplyBody: z.string().max(2000).optional(),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -43,10 +47,37 @@ export async function PATCH(req: NextRequest) {
       user.id
     );
   }
+  if (parsed.data.forwardTo !== undefined) {
+    db.prepare("UPDATE users SET forward_to = ? WHERE id = ?").run(
+      parsed.data.forwardTo.trim(),
+      user.id
+    );
+  }
+  if (parsed.data.autoReplyEnabled !== undefined) {
+    db.prepare("UPDATE users SET auto_reply_enabled = ? WHERE id = ?").run(
+      parsed.data.autoReplyEnabled ? 1 : 0,
+      user.id
+    );
+  }
+  if (parsed.data.autoReplySubject !== undefined) {
+    db.prepare("UPDATE users SET auto_reply_subject = ? WHERE id = ?").run(
+      parsed.data.autoReplySubject,
+      user.id
+    );
+  }
+  if (parsed.data.autoReplyBody !== undefined) {
+    db.prepare("UPDATE users SET auto_reply_body = ? WHERE id = ?").run(
+      parsed.data.autoReplyBody,
+      user.id
+    );
+  }
 
   const updated = db
     .prepare(
-      "SELECT id, email, name, domain_id, role, signature, avatar_color FROM users WHERE id = ?"
+      `SELECT id, email, name, org_id, domain_id, role, status, signature, avatar_color,
+              totp_enabled, storage_quota_bytes, storage_used_bytes,
+              forward_to, auto_reply_enabled, auto_reply_subject, auto_reply_body
+       FROM users WHERE id = ?`
     )
     .get(user.id);
 

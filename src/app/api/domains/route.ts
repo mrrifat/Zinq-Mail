@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, isAdminRole } from "@/lib/auth";
 import {
   buildRecommendedDnsRecords,
   generateDkimKeyPair,
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (user.role !== "admin") {
+  if (!isAdminRole(user.role)) {
     return NextResponse.json(
       { error: "Only administrators can add domains" },
       { status: 403 }
@@ -93,9 +93,9 @@ export async function POST(req: NextRequest) {
   const id = crypto.randomUUID();
   const dkim = generateDkimKeyPair("zinq");
   db.prepare(
-    `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
-     VALUES (?, ?, ?, ?, ?, 0)`
-  ).run(id, name, dkim.selector, dkim.publicKey, dkim.privateKey);
+    `INSERT INTO domains (id, org_id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
+     VALUES (?, ?, ?, ?, ?, ?, 0)`
+  ).run(id, user.org_id || "org-default", name, dkim.selector, dkim.publicKey, dkim.privateKey);
 
   return NextResponse.json({
     domain: {
