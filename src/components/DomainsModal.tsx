@@ -50,7 +50,18 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
   }
 
   useEffect(() => {
-    loadDomains();
+    let active = true;
+    fetch("/api/domains")
+      .then((res) => res.json())
+      .then((data) => {
+        if (active) setDomains(data.domains || []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleAddDomain(e: React.FormEvent) {

@@ -16,9 +16,11 @@ export default function HomePage() {
   const [themeId, setThemeId] = useState<ThemeId>("obsidian");
 
   useEffect(() => {
-    const saved = (localStorage.getItem("envelo_theme_id") as ThemeId) || "obsidian";
-    setThemeId(saved);
+    const saved =
+      (localStorage.getItem("envelo_theme_id") as ThemeId) || "obsidian";
     applyEnveloTheme(saved);
+    const id = requestAnimationFrame(() => setThemeId(saved));
+    return () => cancelAnimationFrame(id);
   }, []);
 
   function handleSelectTheme(id: ThemeId) {
