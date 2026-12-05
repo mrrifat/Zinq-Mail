@@ -49,12 +49,53 @@ export async function signSessionToken(payload: {
   userId: string;
   email: string;
   role: string;
+  sessionId?: string;
 }): Promise<string> {
-  return new SignJWT(payload)
+  const jwt = new SignJWT({
+    userId: payload.userId,
+    email: payload.email,
+    role: payload.role,
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("14d")
-    .sign(getJwtSecret());
+    .setExpirationTime("14d");
+
+  if (payload.sessionId) {
+    jwt.setJti(payload.sessionId);
+  }
+  return jwt.sign(getJwtSecret());
+}
+
+export function createUserSession(
+  userId: string,
+  meta?: { userAgent?: string; ip?: string }
+): string {
+  const db = getDb();
+  const sessionId = crypto.randomUUID();
+  db.prepare(
+    `INSERT INTO sessions (id, user_id, user_agent, ip)
+     VALUES (?, ?, ?, ?)`
+  ).run(
+    sessionId,
+    userId,
+    (meta?.userAgent || "").slice(0, 200),
+    (meta?.ip || "").slice(0, 64)
+  );
+  return sessionId;
+}
+
+export function revokeSession(sessionId: string, userId: string) {
+  const db = getDb();
+  db.prepare(
+    "UPDATE sessions SET revoked_at = datetime('now') WHERE id = ? AND user_id = ?"
+  ).run(sessionId, userId);
+}
+
+export function revokeOtherSessions(currentSessionId: string, userId: string) {
+  const db = getDb();
+  db.prepare(
+    "UPDATE sessions SET revoked_at = datetime('now') WHERE user_id = ? AND id != ? AND revoked_at IS NULL"
+  ).run(userId, currentSessionId);
 }
 
 export interface SessionUser {
@@ -65,6 +106,8 @@ export interface SessionUser {
   role: string;
   signature: string;
   avatar_color: string;
+  totp_enabled: number;
+  sessionId?: string;
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
@@ -78,13 +121,31 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     if (!userId) return null;
 
     const db = getDb();
+    const sessionId = payload.jti;
+    if (sessionId) {
+      const sess = db
+        .prepare(
+          "SELECT id, revoked_at FROM sessions WHERE id = ? AND user_id = ?"
+        )
+        .get(sessionId, userId) as
+        | { id: string; revoked_at: string | null }
+        | undefined;
+      if (!sess || sess.revoked_at) {
+        return null;
+      }
+      db.prepare(
+        "UPDATE sessions SET last_seen_at = datetime('now') WHERE id = ?"
+      ).run(sessionId);
+    }
+
     const user = db
       .prepare(
-        "SELECT id, email, name, domain_id, role, signature, avatar_color FROM users WHERE id = ?"
+        "SELECT id, email, name, domain_id, role, signature, avatar_color, totp_enabled FROM users WHERE id = ?"
       )
-      .get(userId) as SessionUser | undefined;
+      .get(userId) as Omit<SessionUser, "sessionId"> | undefined;
 
-    return user || null;
+    if (!user) return null;
+    return { ...user, sessionId };
   } catch {
     return null;
   }
