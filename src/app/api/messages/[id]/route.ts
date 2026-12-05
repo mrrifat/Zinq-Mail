@@ -16,8 +16,18 @@ export async function GET(
   const db = getDb();
 
   const msg = db
-    .prepare("SELECT * FROM messages WHERE id = ? AND user_id = ?")
-    .get(id, user.id) as Record<string, unknown> | undefined;
+    .prepare(
+      `SELECT m.* FROM messages m
+       WHERE m.id = ? AND (
+         m.user_id = ? OR (
+           m.shared_alias_id != '' AND EXISTS (
+             SELECT 1 FROM shared_inbox_members sim
+             WHERE sim.alias_id = m.shared_alias_id AND sim.user_id = ?
+           )
+         )
+       )`
+    )
+    .get(id, user.id, user.id) as Record<string, unknown> | undefined;
 
   if (!msg) {
     return NextResponse.json({ error: "Message not found" }, { status: 404 });
