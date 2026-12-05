@@ -145,6 +145,20 @@ export function WebmailApp({
   const [showNewLabel, setShowNewLabel] = useState(false);
   const [toast, setToast] = useState("");
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [listFilter, setListFilter] = useState<
+    "all" | "unread" | "starred" | "attachments"
+  >("all");
+  const [quickReply, setQuickReply] = useState("");
+  const [sendingQuickReply, setSendingQuickReply] = useState(false);
+  const [recentAttachments, setRecentAttachments] = useState<
+    Array<{
+      id: string;
+      filename: string;
+      size: number;
+      from_email: string;
+      created_at: string;
+    }>
+  >([]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -175,6 +189,13 @@ export function WebmailApp({
         const data = await res.json();
         setMessages(data.messages || []);
         setCounts(data.counts || {});
+      }
+      if (activeView === "home") {
+        const attRes = await fetch("/api/attachments");
+        if (attRes.ok) {
+          const attData = await attRes.json();
+          setRecentAttachments(attData.attachments || []);
+        }
       }
     } finally {
       setLoadingList(false);
@@ -410,6 +431,55 @@ export function WebmailApp({
   const firstName = (user.name || user.email.split("@")[0]).split(" ")[0];
   const isDarkTheme =
     ENVELO_THEMES.find((t) => t.id === themeId)?.isDark ?? false;
+
+  const filteredMessages = useMemo(() => {
+    if (listFilter === "unread") return messages.filter((m) => m.is_read === 0);
+    if (listFilter === "starred")
+      return messages.filter((m) => m.is_starred === 1);
+    if (listFilter === "attachments")
+      return messages.filter((m) => m.attachment_count > 0);
+    return messages;
+  }, [messages, listFilter]);
+
+  async function handleQuickReplySubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detail?.message || !quickReply.trim()) return;
+    setSendingQuickReply(true);
+    try {
+      const target =
+        detail.message.from_email.toLowerCase() === user.email.toLowerCase()
+          ? detail.message.to_emails[0]
+          : detail.message.from_email;
+      const res = await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: [target],
+          subject: detail.message.subject.startsWith("Re:")
+            ? detail.message.subject
+            : `Re: ${detail.message.subject}`,
+          textBody: quickReply.trim(),
+          htmlBody: `<div style="font-family:system-ui,sans-serif;line-height:1.6">${quickReply
+            .trim()
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/\n/g, "<br/>")}</div>`,
+          inReplyTo: detail.message.message_id_header,
+          threadId: detail.message.thread_id,
+        }),
+      });
+      if (res.ok) {
+        setQuickReply("");
+        showToast(`Reply sent to ${target}`);
+        const refreshed = await fetch(`/api/messages/${detail.message.id}`);
+        if (refreshed.ok) setDetail(await refreshed.json());
+        void fetchMessages();
+      }
+    } finally {
+      setSendingQuickReply(false);
+    }
+  }
   const inboxUnread = counts.inbox?.unread || 0;
   const inboxTotal = counts.inbox?.total || 0;
   const sentTotal = counts.sent?.total || 0;
@@ -910,61 +980,105 @@ export function WebmailApp({
                 </div>
               </div>
 
+              {/* Recent Attachments & Quick Actions */}
+              <div className="lg:col-span-5 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5 flex flex-col">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-sm font-bold text-slate-800 dark:text-white">
+                    Recent Attachments
+                  </h2>
+                  <span className="text-[11px] text-slate-400">
+                    {recentAttachments.length} files
+                  </span>
+                </div>
+                {recentAttachments.length === 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center py-6 text-center text-xs text-slate-400">
+                    <Paperclip className="h-5 w-5 mb-2 opacity-60" />
+                    Files sent or received will appear here
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {recentAttachments.map((att) => (
+                      <a
+                        key={att.id}
+                        href={`/api/attachments/${att.id}`}
+                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="h-8 w-8 rounded-lg bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <Paperclip className="h-3.5 w-3.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200 truncate">
+                              {att.filename}
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">
+                              {att.from_email} ·{" "}
+                              {Math.max(1, Math.round(att.size / 1024))} KB
+                            </div>
+                          </div>
+                        </div>
+                        <Download className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Quick Actions / Creative Cards */}
-              <div className="lg:col-span-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="lg:col-span-7 grid sm:grid-cols-2 gap-4">
                 <button
                   type="button"
                   onClick={() => {
                     setComposeInitial(undefined);
                     setComposeOpen(true);
                   }}
-                  className="text-left rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-700 p-5 text-white shadow-lg shadow-teal-600/15 hover:brightness-105 transition cursor-pointer flex flex-col justify-between min-h-[132px]"
+                  className="sm:col-span-2 text-left rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-700 p-5 text-white shadow-lg shadow-teal-600/15 hover:brightness-105 transition cursor-pointer flex items-center justify-between gap-4"
                 >
-                  <div className="flex items-center justify-between">
+                  <div>
                     <span className="text-base font-bold">Compose Email</span>
-                    <Sparkles className="h-4 w-4 text-teal-200" />
+                    <p className="text-xs text-teal-100/90 mt-1">
+                      Send DKIM-signed mail with attachments, Cc/Bcc, and rich
+                      formatting.
+                    </p>
                   </div>
-                  <p className="text-xs text-teal-100/90 mt-2">
-                    Send DKIM-signed mail with attachments, Cc/Bcc, and rich
-                    formatting.
-                  </p>
+                  <div className="h-10 w-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                    <Sparkles className="h-5 w-5 text-teal-100" />
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setDomainsOpen(true)}
-                  className="text-left rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-5 hover:border-blue-400 dark:hover:border-blue-500/50 transition cursor-pointer flex flex-col justify-between min-h-[132px]"
+                  className="text-left rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 hover:border-blue-400 dark:hover:border-blue-500/50 transition cursor-pointer flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-base font-bold text-slate-900 dark:text-white">
-                      Domain &amp; DNS Wizard
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">
+                      Domain &amp; DNS
                     </span>
-                    <div className="h-8 w-8 rounded-full bg-blue-600 text-white flex items-center justify-center">
-                      <Plus className="h-4 w-4" />
+                    <div className="h-7 w-7 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                      <Plus className="h-3.5 w-3.5" />
                     </div>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">
-                    Add custom domains, copy MX/SPF/DKIM/DMARC records, and run
-                    live DNS checks.
+                    Copy MX/SPF/DKIM/DMARC &amp; verify live.
                   </p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
-                  className="text-left rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-5 hover:border-indigo-400 dark:hover:border-indigo-500/50 transition cursor-pointer flex flex-col justify-between min-h-[132px]"
+                  className="text-left rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 hover:border-indigo-400 dark:hover:border-indigo-500/50 transition cursor-pointer flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-base font-bold text-slate-900 dark:text-white">
-                      Security &amp; Signature
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">
+                      Signature &amp; Profile
                     </span>
-                    <div className="h-8 w-8 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                      <ShieldCheck className="h-4 w-4" />
+                    <div className="h-7 w-7 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                      <ShieldCheck className="h-3.5 w-3.5" />
                     </div>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">
-                    Customize your display name, avatar badge, and outbound
-                    email signature.
+                    Update display name, color &amp; signature.
                   </p>
                 </button>
               </div>
@@ -1054,8 +1168,33 @@ export function WebmailApp({
                 )}
               </div>
 
+              {/* Quick Filter Chips */}
+              <div className="px-4 py-2 border-b border-slate-100 dark:border-zinc-800/80 flex items-center gap-1.5 overflow-x-auto">
+                {(
+                  [
+                    ["all", "All"],
+                    ["unread", "Unread"],
+                    ["starred", "Starred"],
+                    ["attachments", "Attachments"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setListFilter(key)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer shrink-0 ${
+                      listFilter === key
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
               <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/80">
-                {messages.length === 0 ? (
+                {filteredMessages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center p-8 text-center">
                     <div className="h-12 w-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-400 mb-3">
                       <Inbox className="h-6 w-6" />
@@ -1066,18 +1205,18 @@ export function WebmailApp({
                     <p className="text-xs text-slate-400 mt-1">
                       {searchQuery
                         ? "Try a different search term"
-                        : "Emails in this folder will appear here"}
+                        : "Emails matching this view will appear here"}
                     </p>
                   </div>
                 ) : (
-                  messages.map((msg) => {
+                  filteredMessages.map((msg) => {
                     const isSelected = selectedId === msg.id;
                     const unread = msg.is_read === 0;
                     return (
                       <div
                         key={msg.id}
                         onClick={() => openMessage(msg)}
-                        className={`group px-4 py-3 flex items-start gap-3 cursor-pointer transition ${
+                        className={`group relative px-4 py-3 flex items-start gap-3 cursor-pointer transition ${
                           isSelected
                             ? "bg-blue-50/80 dark:bg-blue-500/10"
                             : unread
@@ -1091,7 +1230,7 @@ export function WebmailApp({
                             e.stopPropagation();
                             toggleChecked(msg.id);
                           }}
-                          className="mt-1 text-slate-300 hover:text-blue-500 dark:text-zinc-600 transition cursor-pointer"
+                          className="mt-1.5 text-slate-300 hover:text-blue-500 dark:text-zinc-600 transition cursor-pointer"
                           title="Select"
                         >
                           {checkedIds.includes(msg.id) ? (
@@ -1107,7 +1246,7 @@ export function WebmailApp({
                             e.stopPropagation();
                             patchMessage(msg.id, { isStarred: !msg.is_starred });
                           }}
-                          className="mt-1 text-slate-300 hover:text-amber-400 dark:text-zinc-600 transition"
+                          className="mt-1.5 text-slate-300 hover:text-amber-400 dark:text-zinc-600 transition"
                         >
                           <Star
                             className={`h-4 w-4 ${
@@ -1117,6 +1256,12 @@ export function WebmailApp({
                             }`}
                           />
                         </button>
+
+                        <div
+                          className={`h-8 w-8 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5 ${avatarClassFor(msg.from_email)}`}
+                        >
+                          {getInitials(msg.from_name, msg.from_email)}
+                        </div>
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
@@ -1131,9 +1276,57 @@ export function WebmailApp({
                                 ? `To: ${msg.to_emails.join(", ")}`
                                 : msg.from_name || msg.from_email}
                             </span>
-                            <span className="text-[11px] text-slate-400 shrink-0">
+                            <span className="text-[11px] text-slate-400 shrink-0 group-hover:hidden">
                               {formatRelativeDate(msg.created_at)}
                             </span>
+                            {/* Hover Quick Actions */}
+                            <div className="hidden group-hover:flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void patchMessage(
+                                    msg.id,
+                                    { isRead: unread },
+                                    unread ? "Marked read" : "Marked unread"
+                                  );
+                                }}
+                                className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-zinc-700"
+                                title={unread ? "Mark read" : "Mark unread"}
+                              >
+                                <MailOpen className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void patchMessage(
+                                    msg.id,
+                                    { folder: "archive" },
+                                    "Archived"
+                                  );
+                                }}
+                                className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-zinc-700"
+                                title="Archive"
+                              >
+                                <Archive className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void patchMessage(
+                                    msg.id,
+                                    { folder: "trash" },
+                                    "Moved to Trash"
+                                  );
+                                }}
+                                className="p-1 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
+                                title="Delete"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
 
                           <div className="flex items-center gap-1.5 mt-0.5">
@@ -1414,6 +1607,48 @@ export function WebmailApp({
                           </div>
                         </div>
                       )}
+
+                      {/* Inline Quick Reply */}
+                      <form
+                        onSubmit={handleQuickReplySubmit}
+                        className="rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 p-4 space-y-3"
+                      >
+                        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+                          <span>
+                            Quick reply to{" "}
+                            <strong className="text-slate-700 dark:text-zinc-200">
+                              {detail.message.from_email.toLowerCase() ===
+                              user.email.toLowerCase()
+                                ? detail.message.to_emails[0]
+                                : detail.message.from_email}
+                            </strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openReply(detail.message, false)}
+                            className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                          >
+                            Expand composer
+                          </button>
+                        </div>
+                        <textarea
+                          rows={3}
+                          value={quickReply}
+                          onChange={(e) => setQuickReply(e.target.value)}
+                          placeholder="Write a quick reply..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm text-slate-800 dark:text-zinc-100 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <div className="flex justify-end">
+                          <button
+                            type="submit"
+                            disabled={sendingQuickReply || !quickReply.trim()}
+                            className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                            {sendingQuickReply ? "Sending..." : "Send Reply"}
+                          </button>
+                        </div>
+                      </form>
                     </div>
                   </>
                 )}
