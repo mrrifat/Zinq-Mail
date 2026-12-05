@@ -1,0 +1,79 @@
+"use client";
+
+import React from "react";
+import { sanitizeEmailHtml } from "@/lib/sanitize-html";
+
+interface EmailBodyProps {
+  htmlBody: string;
+  textBody: string;
+  isDark: boolean;
+}
+
+export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
+  if (!htmlBody) {
+    return (
+      <pre className="whitespace-pre-wrap font-sans text-[14px] text-slate-800 dark:text-slate-200 leading-relaxed">
+        {textBody}
+      </pre>
+    );
+  }
+
+  const sanitized = sanitizeEmailHtml(htmlBody);
+  const textColor = isDark ? "#e2e8f0" : "#1e293b";
+  const mutedColor = isDark ? "#94a3b8" : "#64748b";
+  const linkColor = isDark ? "#60a5fa" : "#2563eb";
+  const codeBg = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.06)";
+
+  const srcDoc = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<base target="_blank" />
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: ${textColor};
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.65;
+    word-break: break-word;
+  }
+  /* Ensure external HTML emails with hardcoded dark inline colors remain readable in dark themes */
+  ${
+    isDark
+      ? `body, div, p, span, li, td, th, h1, h2, h3, h4 { color: ${textColor} !important; }`
+      : ""
+  }
+  a { color: ${linkColor} !important; text-decoration: underline; }
+  code, pre {
+    background: ${codeBg};
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+  }
+  ul, ol { padding-left: 20px; margin: 10px 0; }
+  li { margin: 4px 0; }
+  blockquote {
+    border-left: 3px solid ${mutedColor};
+    margin: 12px 0;
+    padding-left: 12px;
+    color: ${mutedColor} !important;
+  }
+  img { max-width: 100%; height: auto; border-radius: 8px; }
+</style>
+</head>
+<body>${sanitized}</body>
+</html>`;
+
+  return (
+    <iframe
+      title="Email content"
+      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={srcDoc}
+      className="w-full min-h-[240px] border-0 bg-transparent"
+    />
+  );
+}

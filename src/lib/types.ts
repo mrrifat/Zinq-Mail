@@ -1,0 +1,70 @@
+export interface UserProfile {
+  id: string;
+  email: string;
+  name: string;
+  domain_id: string;
+  role: string;
+  signature: string;
+  avatar_color: string;
+}
+
+export interface DomainSummary {
+  id: string;
+  name: string;
+  verified: boolean | number;
+  dkim_selector?: string;
+  dnsRecords?: Array<{
+    type: string;
+    host: string;
+    value: string;
+    priority: number | null;
+    purpose: string;
+  }>;
+}
+
+export interface LabelItem {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export interface MessageSummary {
+  id: string;
+  thread_id: string;
+  folder: string;
+  from_email: string;
+  from_name: string;
+  to_emails: string[];
+  cc_emails: string[];
+  subject: string;
+  snippet: string;
+  is_read: number;
+  is_starred: number;
+  created_at: string;
+  attachment_count: number;
+  labels: LabelItem[];
+}
+
+export interface MessageDetail extends MessageSummary {
+  text_body: string;
+  html_body: string;
+  bcc_emails: string[];
+  message_id_header: string;
+  in_reply_to: string;
+  attachments: Array<{
+    id: string;
+    filename: string;
+    content_type: string;
+    size: number;
+  }>;
+}
+
+export type FolderKey =
+  | "inbox"
+  | "starred"
+  | "sent"
+  | "drafts"
+  | "archive"
+  | "spam"
+  | "trash"
+  | "all";
