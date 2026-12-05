@@ -6,7 +6,9 @@ Open-source, self-hosted email server and webmail client built with Next.js, Typ
 
 - **Webmail Client** — Overview dashboard, split-pane inbox, threaded conversations, inbox filter chips, hover quick-actions, bulk selection, inline quick reply, custom labels, stars, drafts, and file attachments.
 - **6 Studio Themes** — Switchable palettes (*Obsidian Frost*, *Midnight Nebula*, *Emerald Forest*, *Warm Paper*, *Sunset Rose*, *Nordic Slate*) with theme-aware email rendering.
-- **Inbound SMTP Server** — Built on `smtp-server` and `mailparser` (`src/server/smtp.ts`) with MIME parsing, attachment extraction, thread matching, and domain catch-all support.
+- **Inbound SMTP Server** — Built on `smtp-server` and `mailparser` (`src/server/smtp.ts`) with `STARTTLS` support, `SPF`/`DKIM`/`DMARC` verification (`mailauth`), spam scoring (built-in + optional `rspamd`), MIME parsing, and catch-all support.
+- **Attachment & Raw `.eml` Storage** — Local disk (`./data/storage`) by default or S3-compatible object storage (Cloudflare R2, MinIO, AWS S3) via `ZINQ_S3_BUCKET`.
+- **Account Security** — TOTP 2FA, active session tracking (*Log out other devices*), admin password reset, rate limiting, and locked public signup by default.
 - **Outbound Delivery & DKIM** — Automatic RSA-2048 DKIM signing, instant local-domain delivery, direct MX delivery, or optional SMTP relay fallback.
 - **Domain & DNS Wizard** — Generates DKIM keypairs and ready-to-copy `MX`, `A`, `SPF`, `DKIM`, and `DMARC` records with live DNS verification.
 - **Security Controls** — Sandboxed `<iframe>` HTML email rendering, HTML sanitization, HTTP-only JWT sessions, per-IP auth rate limiting, and hardened response headers.
@@ -51,14 +53,18 @@ Open `http://localhost:3000` and use **Launch 1-Click Demo Inbox** or create a l
 | --- | --- | --- |
 | `ZINQ_DEFAULT_DOMAIN` | `zinq.local` | Primary domain seeded on first boot |
 | `ZINQ_DB_PATH` | `./data/zinq.db` | SQLite database file path |
+| `ZINQ_STORAGE_DIR` | `./data/storage` | Local directory for attachments & raw `.eml` |
+| `ZINQ_S3_BUCKET` | — | Optional S3/R2 bucket for blob storage |
 | `ZINQ_JWT_SECRET` | Auto-generated | Signing secret for session cookies |
 | `SMTP_PORT` | `2525` | Inbound SMTP port (`25` in Docker) |
+| `SMTP_TLS_CERT` / `SMTP_TLS_KEY` | — | TLS cert/key paths to enable inbound `STARTTLS` |
+| `ZINQ_RSPAMD_URL` | — | Optional `rspamd` endpoint for spam checks |
 | `SMTP_RELAY_HOST` | — | Optional outbound SMTP relay host |
 | `SMTP_RELAY_PORT` | `587` | Outbound relay SMTP port |
 | `SMTP_RELAY_SECURE` | `false` | Use TLS on relay connection |
 | `SMTP_RELAY_USER` | — | Relay SMTP username |
 | `SMTP_RELAY_PASS` | — | Relay SMTP password |
-| `ZINQ_ALLOW_SIGNUP` | `true` | Set to `false` to disable public registration |
+| `ZINQ_ALLOW_SIGNUP` | `false` | Set to `true` to allow public signup on verified domains |
 | `ZINQ_DEMO_MODE` | `true` | Set to `false` to hide the demo login button |
 | `ZINQ_EE_LICENSE_KEY` | — | Optional commercial license key for `/ee` features |
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | Public URL for metadata and sitemap |
@@ -66,6 +72,10 @@ Open `http://localhost:3000` and use **Launch 1-Click Demo Inbox** or create a l
 ## Outbound Port 25
 
 Many cloud providers block outbound port 25 by default. Mail between domains hosted on the same Zinq Mail instance delivers locally without port 25. For external delivery (Gmail, Outlook, etc.), either request port 25 unblocking from your host or configure an upstream SMTP relay (`SMTP_RELAY_HOST`) such as Resend, AWS SES, Postmark, or Mailgun.
+
+## Roadmap
+
+See [ROADMAP.md](./ROADMAP.md) for completed milestones and upcoming phases.
 
 ## Licensing & Trademarks
 

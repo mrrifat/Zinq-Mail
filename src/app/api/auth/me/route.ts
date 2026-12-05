@@ -12,13 +12,16 @@ export async function GET() {
     db.prepare("SELECT COUNT(*) as count FROM users").get() as { count: number }
   ).count;
 
+  const allowSignup =
+    userCount === 0 || process.env.ZINQ_ALLOW_SIGNUP === "true";
+
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({
       user: null,
       hasUsers: userCount > 0,
       domains,
-      allowSignup: process.env.ZINQ_ALLOW_SIGNUP !== "false",
+      allowSignup,
     });
   }
 
@@ -33,6 +36,6 @@ export async function GET() {
     hasUsers: true,
     domains,
     labels,
-    allowSignup: process.env.ZINQ_ALLOW_SIGNUP !== "false",
+    allowSignup,
   });
 }

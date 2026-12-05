@@ -1,0 +1,48 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { getSessionUser, hashPassword } from "@/lib/auth";
+
+const resetSchema = z.object({
+  newPassword: z.string().min(8).max(128),
+});
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const actor = await getSessionUser();
+  if (!actor) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (actor.role !== "admin") {
+    return NextResponse.json(
+      { error: "Only administrators can reset user passwords" },
+      { status: 403 }
+    );
+  }
+
+  const { id } = await context.params;
+  const body = await req.json();
+  const parsed = resetSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid password" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const target = db.prepare("SELECT id FROM users WHERE id = ?").get(id);
+  if (!target) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+
+  const hash = await hashPassword(parsed.data.newPassword);
+  db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hash, id);
+  db.prepare(
+    "UPDATE sessions SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL"
+  ).run(id);
+
+  return NextResponse.json({ ok: true });
+}

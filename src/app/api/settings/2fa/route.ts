@@ -1,0 +1,104 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { getSessionUser, verifyPassword } from "@/lib/auth";
+import {
+  buildTotpUri,
+  generateTotpSecret,
+  verifyTotpCode,
+} from "@/lib/totp";
+
+export async function POST() {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const secret = generateTotpSecret();
+  const db = getDb();
+  db.prepare(
+    "UPDATE users SET totp_secret = ?, totp_enabled = 0 WHERE id = ?"
+  ).run(secret, user.id);
+
+  return NextResponse.json({
+    secret,
+    uri: buildTotpUri(user.email, secret),
+  });
+}
+
+const enableSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, "Enter a 6-digit code"),
+});
+
+export async function PUT(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const parsed = enableSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid code" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const row = db
+    .prepare("SELECT totp_secret FROM users WHERE id = ?")
+    .get(user.id) as { totp_secret: string } | undefined;
+
+  if (!row?.totp_secret) {
+    return NextResponse.json(
+      { error: "Generate a 2FA secret first" },
+      { status: 400 }
+    );
+  }
+
+  if (!verifyTotpCode(row.totp_secret, parsed.data.code)) {
+    return NextResponse.json(
+      { error: "Invalid authenticator code" },
+      { status: 400 }
+    );
+  }
+
+  db.prepare("UPDATE users SET totp_enabled = 1 WHERE id = ?").run(user.id);
+  return NextResponse.json({ ok: true, totpEnabled: true });
+}
+
+const disableSchema = z.object({
+  password: z.string().min(1),
+});
+
+export async function DELETE(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const parsed = disableSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Current password required" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const row = db
+    .prepare("SELECT password_hash FROM users WHERE id = ?")
+    .get(user.id) as { password_hash: string } | undefined;
+
+  if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
+    return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
+  }
+
+  db.prepare(
+    "UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?"
+  ).run(user.id);
+
+  return NextResponse.json({ ok: true, totpEnabled: false });
+}

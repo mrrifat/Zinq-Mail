@@ -6,6 +6,7 @@ export interface UserProfile {
   role: string;
   signature: string;
   avatar_color: string;
+  totp_enabled?: number;
 }
 
 export interface DomainSummary {
@@ -51,6 +52,10 @@ export interface MessageDetail extends MessageSummary {
   bcc_emails: string[];
   message_id_header: string;
   in_reply_to: string;
+  auth_spf?: string;
+  auth_dkim?: string;
+  auth_dmarc?: string;
+  spam_score?: number;
   attachments: Array<{
     id: string;
     filename: string;

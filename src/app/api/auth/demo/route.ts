@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import {
+  createUserSession,
   hashPassword,
   SESSION_COOKIE,
   signSessionToken,
@@ -60,10 +61,12 @@ export async function POST() {
     };
   }
 
+  const sessionId = createUserSession(user.id, { userAgent: "Demo Browser" });
   const token = await signSessionToken({
     userId: user.id,
     email: user.email,
     role: user.role,
+    sessionId,
   });
 
   const res = NextResponse.json({ user });

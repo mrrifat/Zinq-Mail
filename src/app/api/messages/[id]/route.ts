@@ -46,7 +46,7 @@ export async function GET(
 
   const threadMessages = db
     .prepare(
-      `SELECT id, from_email, from_name, to_emails, cc_emails, subject, text_body, html_body, created_at, message_id_header
+      `SELECT id, from_email, from_name, to_emails, cc_emails, subject, text_body, html_body, created_at, message_id_header, auth_spf, auth_dkim, auth_dmarc, spam_score
        FROM messages
        WHERE thread_id = ? AND user_id = ? AND folder != 'trash'
        ORDER BY created_at ASC`

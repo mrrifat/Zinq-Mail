@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import dns from "node:dns/promises";
 import nodemailer from "nodemailer";
 import { getDb } from "../db";
+import { getBlobStorage } from "../storage/blob";
 
 export interface OutgoingAttachment {
   filename: string;
@@ -94,18 +95,22 @@ export async function sendEmail(input: SendMailInput): Promise<{
   );
 
   if (input.attachments?.length) {
+    const blob = getBlobStorage();
     const attStmt = db.prepare(
-      `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
+       VALUES (?, ?, ?, ?, ?, '', ?)`
     );
     for (const att of input.attachments) {
+      const attId = crypto.randomUUID();
+      const key = `attachments/${sentMsgId}/${attId}`;
+      await blob.put(key, Buffer.from(att.contentBase64, "base64"), att.contentType);
       attStmt.run(
-        crypto.randomUUID(),
+        attId,
         sentMsgId,
         att.filename,
         att.contentType,
         att.size,
-        att.contentBase64
+        key
       );
     }
   }
@@ -165,18 +170,22 @@ export async function sendEmail(input: SendMailInput): Promise<{
       );
 
       if (input.attachments?.length) {
+        const blob = getBlobStorage();
         const attStmt = db.prepare(
-          `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64)
-           VALUES (?, ?, ?, ?, ?, ?)`
+          `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
+           VALUES (?, ?, ?, ?, ?, '', ?)`
         );
         for (const att of input.attachments) {
+          const attId = crypto.randomUUID();
+          const key = `attachments/${inboxMsgId}/${attId}`;
+          await blob.put(key, Buffer.from(att.contentBase64, "base64"), att.contentType);
           attStmt.run(
-            crypto.randomUUID(),
+            attId,
             inboxMsgId,
             att.filename,
             att.contentType,
             att.size,
-            att.contentBase64
+            key
           );
         }
       }

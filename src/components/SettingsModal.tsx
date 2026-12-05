@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { X, Settings, Check } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { X, Settings, Check, ShieldCheck, Laptop, LogOut } from "lucide-react";
 import type { UserProfile } from "@/lib/types";
 
 interface SettingsModalProps {
@@ -19,6 +19,14 @@ const COLORS = [
   "#8b5cf6",
 ];
 
+interface SessionRow {
+  id: string;
+  user_agent: string;
+  ip: string;
+  last_seen_at: string;
+  isCurrent: boolean;
+}
+
 export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
   const [name, setName] = useState(user.name);
   const [signature, setSignature] = useState(user.signature || "");
@@ -26,6 +34,25 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
     user.avatar_color || "#4f46e5"
   );
   const [saving, setSaving] = useState(false);
+
+  // 2FA state
+  const [totpEnabled, setTotpEnabled] = useState(
+    Boolean(user.totp_enabled)
+  );
+  const [pendingSecret, setPendingSecret] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [disablePassword, setDisablePassword] = useState("");
+  const [secMsg, setSecMsg] = useState("");
+
+  // Active sessions
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
+
+  useEffect(() => {
+    fetch("/api/sessions")
+      .then((r) => r.json())
+      .then((d) => setSessions(d.sessions || []))
+      .catch(() => {});
+  }, []);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -45,14 +72,68 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
     }
   }
 
+  async function start2fa() {
+    setSecMsg("");
+    const res = await fetch("/api/settings/2fa", { method: "POST" });
+    const data = await res.json();
+    if (res.ok) setPendingSecret(data.secret);
+  }
+
+  async function confirm2fa(e: React.FormEvent) {
+    e.preventDefault();
+    setSecMsg("");
+    const res = await fetch("/api/settings/2fa", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: totpCode }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setSecMsg(data.error || "Failed to enable 2FA");
+      return;
+    }
+    setTotpEnabled(true);
+    setPendingSecret("");
+    setTotpCode("");
+    setSecMsg("2FA enabled");
+    onSaved();
+  }
+
+  async function disable2fa(e: React.FormEvent) {
+    e.preventDefault();
+    setSecMsg("");
+    const res = await fetch("/api/settings/2fa", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: disablePassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setSecMsg(data.error || "Failed to disable 2FA");
+      return;
+    }
+    setTotpEnabled(false);
+    setDisablePassword("");
+    setSecMsg("2FA disabled");
+    onSaved();
+  }
+
+  async function logoutOthers() {
+    const res = await fetch("/api/sessions?others=1", { method: "DELETE" });
+    if (res.ok) {
+      setSessions((prev) => prev.filter((s) => s.isCurrent));
+      setSecMsg("Signed out other devices");
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-lg max-h-[90vh] bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Settings className="h-4 w-4 text-indigo-500" />
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Mailbox Settings
+              Mailbox &amp; Security Settings
             </h2>
           </div>
           <button
@@ -63,81 +144,205 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="p-6 space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
-              Email Address
-            </label>
-            <input
-              type="text"
-              disabled
-              value={user.email}
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-950 text-sm text-slate-500 dark:text-zinc-400"
-            />
-          </div>
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <form onSubmit={handleSave} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
+                Email Address
+              </label>
+              <input
+                type="text"
+                disabled
+                value={user.email}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-950 text-sm text-slate-500 dark:text-zinc-400"
+              />
+            </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
-              Display Name
-            </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
+                Display Name
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">
-              Avatar Color
-            </label>
-            <div className="flex gap-2">
-              {COLORS.map((c) => (
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">
+                Avatar Color
+              </label>
+              <div className="flex gap-2">
+                {COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setAvatarColor(c)}
+                    style={{ backgroundColor: c }}
+                    className="h-7 w-7 rounded-full flex items-center justify-center text-white cursor-pointer"
+                  >
+                    {avatarColor === c && <Check className="h-3.5 w-3.5" />}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
+                Email Signature
+              </label>
+              <textarea
+                rows={2}
+                value={signature}
+                onChange={(e) => setSignature(e.target.value)}
+                placeholder="Sent from Zinq Mail"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                {saving ? "Saving..." : "Save Profile"}
+              </button>
+            </div>
+          </form>
+
+          {/* 2FA Section */}
+          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                Two-Factor Authentication (TOTP)
+              </div>
+              <span
+                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                  totpEnabled
+                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                    : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
+                }`}
+              >
+                {totpEnabled ? "Enabled" : "Off"}
+              </span>
+            </div>
+
+            {secMsg && (
+              <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+                {secMsg}
+              </div>
+            )}
+
+            {!totpEnabled && !pendingSecret && (
+              <button
+                type="button"
+                onClick={start2fa}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                Set up Authenticator App
+              </button>
+            )}
+
+            {pendingSecret && (
+              <form
+                onSubmit={confirm2fa}
+                className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-2.5"
+              >
+                <div className="text-xs text-slate-600 dark:text-zinc-300">
+                  Add this secret key to Google Authenticator, 1Password, or
+                  Bitwarden:
+                </div>
+                <div className="font-mono text-xs p-2 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 select-all break-all">
+                  {pendingSecret}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value)}
+                    placeholder="Enter 6-digit code"
+                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Verify &amp; Enable
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {totpEnabled && (
+              <form onSubmit={disable2fa} className="flex gap-2">
+                <input
+                  type="password"
+                  required
+                  value={disablePassword}
+                  onChange={(e) => setDisablePassword(e.target.value)}
+                  placeholder="Current password to disable 2FA"
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+                />
                 <button
-                  key={c}
-                  type="button"
-                  onClick={() => setAvatarColor(c)}
-                  style={{ backgroundColor: c }}
-                  className="h-7 w-7 rounded-full flex items-center justify-center text-white cursor-pointer"
+                  type="submit"
+                  className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold cursor-pointer"
                 >
-                  {avatarColor === c && <Check className="h-3.5 w-3.5" />}
+                  Disable 2FA
                 </button>
+              </form>
+            )}
+          </div>
+
+          {/* Active Sessions */}
+          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                <Laptop className="h-4 w-4 text-blue-500" />
+                Active Sessions ({sessions.length})
+              </div>
+              {sessions.length > 1 && (
+                <button
+                  type="button"
+                  onClick={logoutOthers}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                >
+                  <LogOut className="h-3 w-3" />
+                  Log out other devices
+                </button>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              {sessions.map((s) => (
+                <div
+                  key={s.id}
+                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 flex items-center justify-between text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium text-slate-800 dark:text-zinc-200 truncate">
+                      {s.user_agent || "Browser session"}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {s.ip || "local"} · Last seen {s.last_seen_at}
+                    </div>
+                  </div>
+                  {s.isCurrent && (
+                    <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 text-[10px] font-semibold shrink-0">
+                      This device
+                    </span>
+                  )}
+                </div>
               ))}
             </div>
           </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
-              Email Signature
-            </label>
-            <textarea
-              rows={3}
-              value={signature}
-              onChange={(e) => setSignature(e.target.value)}
-              placeholder="Sent from Zinq Mail"
-              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
-          <div className="pt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-medium text-slate-600 dark:text-zinc-300"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
-            >
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
-          </div>
-        </form>
+        </div>
       </div>
     </div>
   );

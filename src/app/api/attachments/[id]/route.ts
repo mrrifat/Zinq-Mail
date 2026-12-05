@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { getBlobStorage } from "@/lib/storage/blob";
 
 export async function GET(
   _req: NextRequest,
@@ -16,21 +17,40 @@ export async function GET(
 
   const att = db
     .prepare(
-      `SELECT a.filename, a.content_type, a.content_base64
+      `SELECT a.filename, a.content_type, a.storage_key, a.content_base64
        FROM attachments a
        JOIN messages m ON m.id = a.message_id
        WHERE a.id = ? AND m.user_id = ?`
     )
     .get(id, user.id) as
-    | { filename: string; content_type: string; content_base64: string }
+    | {
+        filename: string;
+        content_type: string;
+        storage_key: string;
+        content_base64: string;
+      }
     | undefined;
 
   if (!att) {
     return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
   }
 
-  const buffer = Buffer.from(att.content_base64, "base64");
-  return new NextResponse(buffer, {
+  let buffer: Buffer | null = null;
+  if (att.storage_key) {
+    buffer = await getBlobStorage().get(att.storage_key);
+  }
+  if (!buffer && att.content_base64) {
+    buffer = Buffer.from(att.content_base64, "base64");
+  }
+
+  if (!buffer) {
+    return NextResponse.json(
+      { error: "Attachment file missing from storage" },
+      { status: 404 }
+    );
+  }
+
+  return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type": att.content_type || "application/octet-stream",
       "Content-Disposition": `attachment; filename="${encodeURIComponent(att.filename)}"`,

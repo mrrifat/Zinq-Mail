@@ -2,15 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import {
+  createUserSession,
   SESSION_COOKIE,
   signSessionToken,
   verifyPassword,
 } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { verifyTotpCode } from "@/lib/totp";
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
+  totpCode: z.string().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -36,7 +39,7 @@ export async function POST(req: NextRequest) {
     const db = getDb();
     const user = db
       .prepare(
-        "SELECT id, email, name, password_hash, role, avatar_color FROM users WHERE lower(email) = ?"
+        "SELECT id, email, name, password_hash, role, avatar_color, totp_enabled, totp_secret FROM users WHERE lower(email) = ?"
       )
       .get(parsed.data.email.toLowerCase()) as
       | {
@@ -46,6 +49,8 @@ export async function POST(req: NextRequest) {
           password_hash: string;
           role: string;
           avatar_color: string;
+          totp_enabled: number;
+          totp_secret: string;
         }
       | undefined;
 
@@ -64,10 +69,34 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (user.totp_enabled === 1) {
+      if (!parsed.data.totpCode) {
+        return NextResponse.json(
+          {
+            requires2fa: true,
+            error: "Enter your 6-digit authenticator code",
+          },
+          { status: 401 }
+        );
+      }
+      if (!verifyTotpCode(user.totp_secret, parsed.data.totpCode)) {
+        return NextResponse.json(
+          { requires2fa: true, error: "Invalid 2FA code" },
+          { status: 401 }
+        );
+      }
+    }
+
+    const sessionId = createUserSession(user.id, {
+      userAgent: req.headers.get("user-agent") || "",
+      ip,
+    });
+
     const token = await signSessionToken({
       userId: user.id,
       email: user.email,
       role: user.role,
+      sessionId,
     });
 
     const res = NextResponse.json({

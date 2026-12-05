@@ -40,6 +40,8 @@ export function AuthView({
   const [authModal, setAuthModal] = useState<"login" | "register" | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [requires2fa, setRequires2fa] = useState(false);
+  const [totpCode, setTotpCode] = useState("");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [domainId, setDomainId] = useState(domains[0]?.id || "");
@@ -54,10 +56,15 @@ export function AuthView({
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email,
+          password,
+          ...(requires2fa && totpCode ? { totpCode } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.requires2fa) setRequires2fa(true);
         setError(data.error || "Sign in failed");
         return;
       }
@@ -546,6 +553,23 @@ export function AuthView({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
+                {requires2fa && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
+                      Authenticator 2FA Code
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      maxLength={6}
+                      value={totpCode}
+                      onChange={(e) => setTotpCode(e.target.value)}
+                      placeholder="123456"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                )}
                 <button
                   type="submit"
                   disabled={loading}
