@@ -1,0 +1,109 @@
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
+import {
+  buildRecommendedDnsRecords,
+  generateDkimKeyPair,
+} from "@/lib/mail/dkim";
+
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const db = getDb();
+  const domains = db
+    .prepare(
+      "SELECT id, name, dkim_selector, dkim_public_key, verified, catch_all_user_id, created_at FROM domains ORDER BY created_at ASC"
+    )
+    .all() as Array<{
+    id: string;
+    name: string;
+    dkim_selector: string;
+    dkim_public_key: string;
+    verified: number;
+    catch_all_user_id: string | null;
+    created_at: string;
+  }>;
+
+  return NextResponse.json({
+    domains: domains.map((d) => ({
+      id: d.id,
+      name: d.name,
+      dkim_selector: d.dkim_selector,
+      verified: Boolean(d.verified),
+      catch_all_user_id: d.catch_all_user_id,
+      created_at: d.created_at,
+      dnsRecords: buildRecommendedDnsRecords(
+        d.name,
+        d.dkim_selector,
+        d.dkim_public_key
+      ),
+    })),
+  });
+}
+
+const createDomainSchema = z.object({
+  name: z
+    .string()
+    .min(3)
+    .max(253)
+    .regex(
+      /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
+      "Enter a valid domain name like example.com"
+    ),
+});
+
+export async function POST(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (user.role !== "admin") {
+    return NextResponse.json(
+      { error: "Only administrators can add domains" },
+      { status: 403 }
+    );
+  }
+
+  const body = await req.json();
+  const parsed = createDomainSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid domain" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const name = parsed.data.name.toLowerCase().trim();
+  const existing = db
+    .prepare("SELECT id FROM domains WHERE name = ?")
+    .get(name);
+  if (existing) {
+    return NextResponse.json(
+      { error: "Domain is already added" },
+      { status: 409 }
+    );
+  }
+
+  const id = crypto.randomUUID();
+  const dkim = generateDkimKeyPair("envelo");
+  db.prepare(
+    `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
+     VALUES (?, ?, ?, ?, ?, 0)`
+  ).run(id, name, dkim.selector, dkim.publicKey, dkim.privateKey);
+
+  return NextResponse.json({
+    domain: {
+      id,
+      name,
+      dkim_selector: dkim.selector,
+      verified: false,
+      dnsRecords: buildRecommendedDnsRecords(name, dkim.selector, dkim.publicKey),
+    },
+  });
+}

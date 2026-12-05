@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Default: Obsidian Frost */
+:root,
+:root[data-theme="obsidian"] {
+  --env-sidebar-bg: #0c0e14;
+  --env-sidebar-border: #181b24;
+  --env-canvas-bg: #f8fafc;
+  --env-card-bg: #ffffff;
+  --env-card-border: rgba(226, 232, 240, 0.85);
+  --env-accent: #2563eb;
+  --env-accent-hover: #1d4ed8;
+  --env-accent-soft: rgba(37, 99, 235, 0.12);
+  --env-hero-bg: #081538;
+  --env-hero-glow: rgba(37, 99, 235, 0.24);
+}
+
+:root[data-theme="nebula"] {
+  --env-sidebar-bg: #070b18;
+  --env-sidebar-border: #141c38;
+  --env-canvas-bg: #0d1326;
+  --env-card-bg: #131b35;
+  --env-card-border: rgba(99, 102, 241, 0.2);
+  --env-accent: #6366f1;
+  --env-accent-hover: #4f46e5;
+  --env-accent-soft: rgba(99, 102, 241, 0.18);
+  --env-hero-bg: #070b18;
+  --env-hero-glow: rgba(129, 140, 248, 0.28);
+}
+
+:root[data-theme="forest"] {
+  --env-sidebar-bg: #0b1915;
+  --env-sidebar-border: #162c25;
+  --env-canvas-bg: #f3f7f4;
+  --env-card-bg: #ffffff;
+  --env-card-border: rgba(209, 224, 215, 0.9);
+  --env-accent: #059669;
+  --env-accent-hover: #047857;
+  --env-accent-soft: rgba(5, 150, 105, 0.12);
+  --env-hero-bg: #071914;
+  --env-hero-glow: rgba(16, 185, 129, 0.24);
+}
+
+:root[data-theme="paper"] {
+  --env-sidebar-bg: #1c1917;
+  --env-sidebar-border: #292524;
+  --env-canvas-bg: #faf7f2;
+  --env-card-bg: #fffdf9;
+  --env-card-border: rgba(231, 222, 208, 0.95);
+  --env-accent: #d97706;
+  --env-accent-hover: #b45309;
+  --env-accent-soft: rgba(217, 119, 6, 0.12);
+  --env-hero-bg: #1a1411;
+  --env-hero-glow: rgba(245, 158, 11, 0.22);
+}
+
+:root[data-theme="sunset"] {
+  --env-sidebar-bg: #160f1d;
+  --env-sidebar-border: #271a33;
+  --env-canvas-bg: #fdf8fb;
+  --env-card-bg: #ffffff;
+  --env-card-border: rgba(244, 217, 231, 0.9);
+  --env-accent: #e11d48;
+  --env-accent-hover: #be123c;
+  --env-accent-soft: rgba(225, 29, 72, 0.12);
+  --env-hero-bg: #180c21;
+  --env-hero-glow: rgba(244, 63, 94, 0.25);
+}
+
+:root[data-theme="nordic"] {
+  --env-sidebar-bg: #10161d;
+  --env-sidebar-border: #1d2733;
+  --env-canvas-bg: #161f28;
+  --env-card-bg: #1d2834;
+  --env-card-border: rgba(56, 189, 248, 0.18);
+  --env-accent: #0ea5e9;
+  --env-accent-hover: #0284c7;
+  --env-accent-soft: rgba(14, 165, 233, 0.18);
+  --env-hero-bg: #0c141d;
+  --env-hero-glow: rgba(14, 165, 233, 0.26);
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.6);
+}
