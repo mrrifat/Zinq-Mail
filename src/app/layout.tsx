@@ -63,7 +63,7 @@ const jsonLd = {
   description:
     "Open-source self-hosted email hosting platform and webmail client with built-in SMTP, DKIM signing, and custom domain DNS verification.",
   url: siteUrl,
-  codeRepository: "https://github.com/mrrifat/Envelo",
+  codeRepository: "https://github.com/mrrifat/Zinq-Mail",
   license: "https://www.gnu.org/licenses/agpl-3.0.html",
   author: {
     "@type": "Person",
