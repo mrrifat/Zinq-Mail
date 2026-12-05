@@ -1566,8 +1566,27 @@ export function WebmailApp({
                                     &lt;{msg.from_email}&gt;
                                   </span>
                                 </div>
-                                <div className="text-xs text-slate-400">
-                                  to {msg.to_emails.join(", ")}
+                                <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2">
+                                  <span>to {msg.to_emails.join(", ")}</span>
+                                  {(msg.auth_dkim === "pass" ||
+                                    msg.auth_dmarc === "pass") && (
+                                    <span
+                                      title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[10px] font-semibold"
+                                    >
+                                      <ShieldCheck className="h-3 w-3" />
+                                      Verified sender
+                                    </span>
+                                  )}
+                                  {(msg.auth_dmarc === "fail" ||
+                                    msg.auth_spf === "fail") && (
+                                    <span
+                                      title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[10px] font-semibold"
+                                    >
+                                      Unverified sender
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </div>

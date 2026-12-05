@@ -1,11 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { sanitizeEmailHtml } from "../src/lib/sanitize-html";
 import {
   generateDkimKeyPair,
   buildRecommendedDnsRecords,
 } from "../src/lib/mail/dkim";
 import { checkRateLimit } from "../src/lib/rate-limit";
+import { SqliteAdapter } from "../src/lib/storage/db-adapter";
+import { runMigrations } from "../src/lib/migrations";
+import {
+  LocalBlobStorage,
+  migrateBase64Attachments,
+} from "../src/lib/storage/blob";
+import {
+  generateTotpSecret,
+  generateTotpCode,
+  verifyTotpCode,
+} from "../src/lib/totp";
+import { evaluateSpam } from "../src/lib/mail/spam";
 
 test("sanitizeEmailHtml strips scripts, iframes, event handlers, and javascript URLs", () => {
   const dirty =
@@ -32,8 +48,12 @@ test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS recor
     keys.publicKey
   );
   assert.equal(records.length, 5);
-  assert.ok(records.some((r) => r.type === "MX" && r.value === "mail.example.com"));
-  assert.ok(records.some((r) => r.type === "TXT" && r.host === "zinq._domainkey"));
+  assert.ok(
+    records.some((r) => r.type === "MX" && r.value === "mail.example.com")
+  );
+  assert.ok(
+    records.some((r) => r.type === "TXT" && r.host === "zinq._domainkey")
+  );
   assert.ok(records.some((r) => r.type === "TXT" && r.host === "_dmarc"));
 });
 
@@ -44,4 +64,75 @@ test("checkRateLimit enforces maxRequests within window", () => {
   const third = checkRateLimit(key, 2, 10_000);
   assert.equal(third.allowed, false);
   assert.ok(third.retryAfterSec >= 1);
+});
+
+test("runMigrations applies versioned migrations idempotently", () => {
+  const db = new DatabaseSync(":memory:");
+  const adapter = new SqliteAdapter(db);
+
+  const first = runMigrations(adapter);
+  assert.deepEqual(first, [1, 2]);
+
+  const second = runMigrations(adapter);
+  assert.deepEqual(second, []);
+});
+
+test("LocalBlobStorage and migrateBase64Attachments move legacy attachments out of SQLite", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "zinq-blob-"));
+  try {
+    const db = new DatabaseSync(":memory:");
+    const adapter = new SqliteAdapter(db);
+    runMigrations(adapter);
+
+    adapter.execute(
+      "INSERT INTO domains (id, name, dkim_public_key, dkim_private_key) VALUES ('d1', 'zinq.local', 'pub', 'priv')"
+    );
+    adapter.execute(
+      "INSERT INTO users (id, email, name, password_hash, domain_id) VALUES ('u1', 'a@zinq.local', 'A', 'h', 'd1')"
+    );
+    adapter.execute(
+      "INSERT INTO messages (id, user_id, thread_id, from_email) VALUES ('m1', 'u1', 't1', 'b@zinq.local')"
+    );
+    const payload = Buffer.from("hello attachment").toString("base64");
+    adapter.execute(
+      "INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64) VALUES ('a1', 'm1', 'hi.txt', 'text/plain', 16, ?)",
+      payload
+    );
+
+    const storage = new LocalBlobStorage(tmpDir);
+    const count = await migrateBase64Attachments(adapter, storage);
+    assert.equal(count, 1);
+
+    const row = adapter.queryOne<{ storage_key: string; content_base64: string }>(
+      "SELECT storage_key, content_base64 FROM attachments WHERE id = 'a1'"
+    );
+    assert.equal(row?.storage_key, "attachments/m1/a1");
+    assert.equal(row?.content_base64, "");
+
+    const stored = await storage.get("attachments/m1/a1");
+    assert.equal(stored?.toString("utf8"), "hello attachment");
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("TOTP 2FA generates and verifies 6-digit codes", () => {
+  const secret = generateTotpSecret();
+  const now = Date.now();
+  const code = generateTotpCode(secret, now);
+  assert.match(code, /^\d{6}$/);
+  assert.equal(verifyTotpCode(secret, code, 1, now), true);
+  assert.equal(verifyTotpCode(secret, "000000", 0, now + 90_000), false);
+});
+
+test("evaluateSpam flags failed auth + dangerous attachments as spam", async () => {
+  const res = await evaluateSpam({
+    subject: "Urgent wire transfer",
+    textBody: "Please review",
+    htmlBody: "",
+    attachmentNames: ["invoice.exe"],
+    auth: { spf: "fail", dkim: "fail", dmarc: "fail" },
+  });
+  assert.equal(res.isSpam, true);
+  assert.ok(res.score >= 5);
 });

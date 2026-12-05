@@ -2,7 +2,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  serverExternalPackages: ["smtp-server", "mailparser", "nodemailer"],
+  serverExternalPackages: [
+    "smtp-server",
+    "mailparser",
+    "nodemailer",
+    "mailauth",
+    "@aws-sdk/client-s3",
+  ],
   turbopack: {
     rules: {
       "*.css": {

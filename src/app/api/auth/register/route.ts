@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import {
+  createUserSession,
   hashPassword,
   SESSION_COOKIE,
   signSessionToken,
@@ -57,19 +58,32 @@ export async function POST(req: NextRequest) {
       }
     ).count;
 
-    if (userCount > 0 && process.env.ZINQ_ALLOW_SIGNUP === "false") {
+    // Lock public signup once an admin exists unless explicitly enabled
+    if (userCount > 0 && process.env.ZINQ_ALLOW_SIGNUP !== "true") {
       return NextResponse.json(
-        { error: "Public signup is disabled. Contact your administrator." },
+        {
+          error:
+            "Public signup is disabled. Ask your organisation admin to create your mailbox.",
+        },
         { status: 403 }
       );
     }
 
     const domain = db
-      .prepare("SELECT id, name FROM domains WHERE id = ?")
-      .get(parsed.data.domainId) as { id: string; name: string } | undefined;
+      .prepare("SELECT id, name, verified FROM domains WHERE id = ?")
+      .get(parsed.data.domainId) as
+      | { id: string; name: string; verified: number }
+      | undefined;
 
     if (!domain) {
       return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    }
+
+    if (userCount > 0 && domain.verified !== 1) {
+      return NextResponse.json(
+        { error: "Cannot register on an unverified domain" },
+        { status: 403 }
+      );
     }
 
     const email = `${parsed.data.username.toLowerCase()}@${domain.name}`;
@@ -106,7 +120,12 @@ export async function POST(req: NextRequest) {
     createDefaultLabelsForUser(db, userId);
     seedWelcomeMessages(db, userId, email, parsed.data.name.trim(), domain.name);
 
-    const token = await signSessionToken({ userId, email, role });
+    const sessionId = createUserSession(userId, {
+      userAgent: req.headers.get("user-agent") || "",
+      ip,
+    });
+
+    const token = await signSessionToken({ userId, email, role, sessionId });
     const res = NextResponse.json({
       user: {
         id: userId,
