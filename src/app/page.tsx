@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import type { DomainSummary, LabelItem, UserProfile } from "@/lib/types";
-import { applyEnveloTheme, type ThemeId } from "@/lib/themes";
+import { applyZinqTheme, type ThemeId } from "@/lib/themes";
 import { AuthView } from "@/components/AuthView";
 import { WebmailApp } from "@/components/WebmailApp";
 
@@ -17,15 +17,15 @@ export default function HomePage() {
 
   useEffect(() => {
     const saved =
-      (localStorage.getItem("envelo_theme_id") as ThemeId) || "obsidian";
-    applyEnveloTheme(saved);
+      (localStorage.getItem("zinq_theme_id") as ThemeId) || "obsidian";
+    applyZinqTheme(saved);
     const id = requestAnimationFrame(() => setThemeId(saved));
     return () => cancelAnimationFrame(id);
   }, []);
 
   function handleSelectTheme(id: ThemeId) {
     setThemeId(id);
-    applyEnveloTheme(id);
+    applyZinqTheme(id);
   }
 
   const loadSession = useCallback(async () => {
@@ -54,7 +54,7 @@ export default function HomePage() {
         style={{ backgroundColor: "var(--env-canvas-bg)" }}
         className="min-h-screen flex items-center justify-center text-slate-400 text-sm"
       >
-        Loading Envelo...
+        Loading Zinq Mail...
       </div>
     );
   }

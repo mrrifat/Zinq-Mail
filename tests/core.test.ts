@@ -20,8 +20,8 @@ test("sanitizeEmailHtml strips scripts, iframes, event handlers, and javascript 
 });
 
 test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS records", () => {
-  const keys = generateDkimKeyPair("envelo");
-  assert.equal(keys.selector, "envelo");
+  const keys = generateDkimKeyPair("zinq");
+  assert.equal(keys.selector, "zinq");
   assert.match(keys.publicKey, /BEGIN PUBLIC KEY/);
   assert.match(keys.privateKey, /BEGIN PRIVATE KEY/);
   assert.match(keys.dnsTxtValue, /^v=DKIM1; k=rsa; p=/);
@@ -33,7 +33,7 @@ test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS recor
   );
   assert.equal(records.length, 5);
   assert.ok(records.some((r) => r.type === "MX" && r.value === "mail.example.com"));
-  assert.ok(records.some((r) => r.type === "TXT" && r.host === "envelo._domainkey"));
+  assert.ok(records.some((r) => r.type === "TXT" && r.host === "zinq._domainkey"));
   assert.ok(records.some((r) => r.type === "TXT" && r.host === "_dmarc"));
 });
 

@@ -1,9 +1,9 @@
 {
-  "name": "envelo",
+  "name": "zinq-mail",
   "version": "0.1.0",
   "description": "Self-hosted email server and webmail client with built-in SMTP, DKIM signing, and custom domain DNS checks.",
   "author": "Md Rokonuzzaman Rifat <mrrifat1@yandex.com>",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/mrrifat/Envelo.git"

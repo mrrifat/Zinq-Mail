@@ -17,18 +17,19 @@ const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Envelo — Self-Hosted Email Server & Webmail",
-    template: "%s | Envelo",
+    default: "Zinq Mail — Self-Hosted Email Server & Webmail",
+    template: "%s | Zinq Mail",
   },
   description:
-    "Run email hosting on your own domain with Docker. Envelo bundles an inbound SMTP server, RSA-2048 DKIM signing, live DNS verification, and a modern webmail client.",
+    "Run email hosting on your own domain with Docker. Zinq Mail bundles an inbound SMTP server, RSA-2048 DKIM signing, live DNS verification, and a modern webmail client.",
   keywords: [
     "self-hosted email server",
     "open source webmail",
     "custom domain email hosting",
     "docker smtp server",
     "dkim spf dmarc webmail",
-    "envelo",
+    "zinq mail",
+    "zinq",
   ],
   authors: [
     { name: "Md Rokonuzzaman Rifat", url: "https://github.com/mrrifat" },
@@ -39,15 +40,15 @@ export const metadata: Metadata = {
     follow: true,
   },
   openGraph: {
-    title: "Envelo — Self-Hosted Email Server & Webmail",
+    title: "Zinq Mail — Self-Hosted Email Server & Webmail",
     description:
       "Self-hosted SMTP server and webmail client with custom domain DNS checks, DKIM signing, and SQLite storage.",
     type: "website",
-    siteName: "Envelo",
+    siteName: "Zinq Mail",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Envelo — Self-Hosted Email Server & Webmail",
+    title: "Zinq Mail — Self-Hosted Email Server & Webmail",
     description:
       "Self-hosted SMTP server and webmail client with custom domain DNS checks, DKIM signing, and SQLite storage.",
   },
@@ -56,14 +57,14 @@ export const metadata: Metadata = {
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  name: "Envelo",
+  name: "Zinq Mail",
   applicationCategory: "CommunicationApplication",
   operatingSystem: "Linux, macOS, Docker",
   description:
     "Open-source self-hosted email hosting platform and webmail client with built-in SMTP, DKIM signing, and custom domain DNS verification.",
   url: siteUrl,
   codeRepository: "https://github.com/mrrifat/Envelo",
-  license: "https://opensource.org/licenses/MIT",
+  license: "https://www.gnu.org/licenses/agpl-3.0.html",
   author: {
     "@type": "Person",
     name: "Md Rokonuzzaman Rifat",

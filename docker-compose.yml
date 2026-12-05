@@ -1,22 +1,22 @@
 services:
-  envelo:
+  zinq:
     build: .
-    container_name: envelo-mail
+    container_name: zinq-mail
     restart: unless-stopped
     ports:
       - "3000:3000"
       - "25:25"
     environment:
-      - ENVELO_DEFAULT_DOMAIN=${ENVELO_DEFAULT_DOMAIN:-yourdomain.com}
-      - ENVELO_DB_PATH=/app/data/envelo.db
-      - ENVELO_JWT_SECRET=${ENVELO_JWT_SECRET:-}
+      - ZINQ_DEFAULT_DOMAIN=${ZINQ_DEFAULT_DOMAIN:-yourdomain.com}
+      - ZINQ_DB_PATH=/app/data/zinq.db
+      - ZINQ_JWT_SECRET=${ZINQ_JWT_SECRET:-}
       - SMTP_PORT=25
       - SMTP_RELAY_HOST=${SMTP_RELAY_HOST:-}
       - SMTP_RELAY_PORT=${SMTP_RELAY_PORT:-587}
       - SMTP_RELAY_SECURE=${SMTP_RELAY_SECURE:-false}
       - SMTP_RELAY_USER=${SMTP_RELAY_USER:-}
       - SMTP_RELAY_PASS=${SMTP_RELAY_PASS:-}
-      - ENVELO_ALLOW_SIGNUP=${ENVELO_ALLOW_SIGNUP:-true}
-      - ENVELO_DEMO_MODE=${ENVELO_DEMO_MODE:-false}
+      - ZINQ_ALLOW_SIGNUP=${ZINQ_ALLOW_SIGNUP:-true}
+      - ZINQ_DEMO_MODE=${ZINQ_DEMO_MODE:-false}
     volumes:
       - ./data:/app/data

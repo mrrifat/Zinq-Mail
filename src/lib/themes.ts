@@ -6,7 +6,7 @@ export type ThemeId =
   | "sunset"
   | "nordic";
 
-export interface EnveloTheme {
+export interface ZinqTheme {
   id: ThemeId;
   name: string;
   tagline: string;
@@ -14,7 +14,7 @@ export interface EnveloTheme {
   swatches: [string, string, string]; // [sidebar, canvas, accent]
 }
 
-export const ENVELO_THEMES: EnveloTheme[] = [
+export const ZINQ_THEMES: ZinqTheme[] = [
   {
     id: "obsidian",
     name: "Obsidian Frost",
@@ -59,9 +59,9 @@ export const ENVELO_THEMES: EnveloTheme[] = [
   },
 ];
 
-export function applyEnveloTheme(themeId: ThemeId) {
-  const theme = ENVELO_THEMES.find((t) => t.id === themeId) || ENVELO_THEMES[0];
+export function applyZinqTheme(themeId: ThemeId) {
+  const theme = ZINQ_THEMES.find((t) => t.id === themeId) || ZINQ_THEMES[0];
   document.documentElement.setAttribute("data-theme", theme.id);
   document.documentElement.classList.toggle("dark", theme.isDark);
-  localStorage.setItem("envelo_theme_id", theme.id);
+  localStorage.setItem("zinq_theme_id", theme.id);
 }

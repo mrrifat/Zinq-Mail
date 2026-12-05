@@ -16,7 +16,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV SMTP_PORT=25
-ENV ENVELO_DB_PATH=/app/data/envelo.db
+ENV ZINQ_DB_PATH=/app/data/zinq.db
 
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static

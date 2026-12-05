@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
   }
 
   const id = crypto.randomUUID();
-  const dkim = generateDkimKeyPair("envelo");
+  const dkim = generateDkimKeyPair("zinq");
   db.prepare(
     `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
      VALUES (?, ?, ?, ?, ?, 0)`

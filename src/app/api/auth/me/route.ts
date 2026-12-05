@@ -18,7 +18,7 @@ export async function GET() {
       user: null,
       hasUsers: userCount > 0,
       domains,
-      allowSignup: process.env.ENVELO_ALLOW_SIGNUP !== "false",
+      allowSignup: process.env.ZINQ_ALLOW_SIGNUP !== "false",
     });
   }
 
@@ -33,6 +33,6 @@ export async function GET() {
     hasUsers: true,
     domains,
     labels,
-    allowSignup: process.env.ENVELO_ALLOW_SIGNUP !== "false",
+    allowSignup: process.env.ZINQ_ALLOW_SIGNUP !== "false",
   });
 }

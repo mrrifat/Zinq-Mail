@@ -44,7 +44,7 @@ import type {
   UserProfile,
 } from "@/lib/types";
 import type { ThemeId } from "@/lib/themes";
-import { ENVELO_THEMES } from "@/lib/themes";
+import { ZINQ_THEMES } from "@/lib/themes";
 import { ComposeModal, type ComposeInitialData } from "./ComposeModal";
 import { DomainsModal } from "./DomainsModal";
 import { SettingsModal } from "./SettingsModal";
@@ -430,7 +430,7 @@ export function WebmailApp({
 
   const firstName = (user.name || user.email.split("@")[0]).split(" ")[0];
   const isDarkTheme =
-    ENVELO_THEMES.find((t) => t.id === themeId)?.isDark ?? false;
+    ZINQ_THEMES.find((t) => t.id === themeId)?.isDark ?? false;
 
   const filteredMessages = useMemo(() => {
     if (listFilter === "unread") return messages.filter((m) => m.is_read === 0);
@@ -508,7 +508,7 @@ export function WebmailApp({
                 <Mail className="h-4 w-4" />
               </div>
               <span className="text-lg font-bold tracking-tight text-white">
-                Envelo
+                Zinq Mail
               </span>
             </div>
             <button
