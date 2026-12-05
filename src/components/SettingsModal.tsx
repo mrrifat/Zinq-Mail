@@ -116,7 +116,7 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
               rows={3}
               value={signature}
               onChange={(e) => setSignature(e.target.value)}
-              placeholder="Sent from Envelo"
+              placeholder="Sent from Zinq Mail"
               className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>

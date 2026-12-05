@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an improvement or new capability for Envelo
+about: Suggest an improvement or new capability for Zinq Mail
 title: "[Feature]: "
 labels: enhancement
 ---
@@ -9,4 +9,4 @@ labels: enhancement
 Describe what you are trying to do and why it matters.
 
 ## Proposed Solution
-How you envision it working in Envelo.
+How you envision it working in Zinq Mail.

@@ -18,7 +18,7 @@ const port = Number(process.env.SMTP_PORT || 2525);
 const host = process.env.SMTP_HOST || "0.0.0.0";
 
 const server = new SMTPServer({
-  name: process.env.ENVELO_DEFAULT_DOMAIN || "envelo.local",
+  name: process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local",
   authOptional: true,
   disabledCommands: ["STARTTLS"],
   size: 25 * 1024 * 1024, // 25MB max message size
@@ -90,7 +90,7 @@ const server = new SMTPServer({
             .trim()
         ).slice(0, 140);
 
-        const messageIdHeader = parsed.messageId || `<${crypto.randomUUID()}@envelo>`;
+        const messageIdHeader = parsed.messageId || `<${crypto.randomUUID()}@zinq>`;
         const inReplyTo = parsed.inReplyTo || "";
 
         const recipients = session.envelope.rcptTo.map((r) =>
@@ -165,23 +165,23 @@ const server = new SMTPServer({
           }
 
           console.log(
-            `[Envelo SMTP] Delivered "${subject}" from ${fromEmail} -> ${recipient}`
+            `[Zinq SMTP] Delivered "${subject}" from ${fromEmail} -> ${recipient}`
           );
         }
 
         callback();
       })
       .catch((err) => {
-        console.error("[Envelo SMTP] Parse error:", err);
+        console.error("[Zinq SMTP] Parse error:", err);
         callback(err instanceof Error ? err : new Error("Failed to parse email"));
       });
   },
 });
 
 server.on("error", (err) => {
-  console.error("[Envelo SMTP] Server error:", err);
+  console.error("[Zinq SMTP] Server error:", err);
 });
 
 server.listen(port, host, () => {
-  console.log(`[Envelo SMTP] Inbound mail server listening on ${host}:${port}`);
+  console.log(`[Zinq SMTP] Inbound mail server listening on ${host}:${port}`);
 });

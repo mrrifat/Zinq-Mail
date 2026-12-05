@@ -6,18 +6,18 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { getDb, getDbPath } from "./db";
 
-export const SESSION_COOKIE = "envelo_session";
+export const SESSION_COOKIE = "zinq_session";
 
 const globalForSecret = globalThis as unknown as {
-  __enveloJwtSecret?: Uint8Array;
+  __zinqJwtSecret?: Uint8Array;
 };
 
 function getJwtSecret(): Uint8Array {
-  if (globalForSecret.__enveloJwtSecret) {
-    return globalForSecret.__enveloJwtSecret;
+  if (globalForSecret.__zinqJwtSecret) {
+    return globalForSecret.__zinqJwtSecret;
   }
 
-  let secretStr = process.env.ENVELO_JWT_SECRET;
+  let secretStr = process.env.ZINQ_JWT_SECRET;
   if (!secretStr) {
     const secretFile = path.join(path.dirname(getDbPath()), ".jwt_secret");
     fs.mkdirSync(path.dirname(secretFile), { recursive: true });
@@ -30,7 +30,7 @@ function getJwtSecret(): Uint8Array {
   }
 
   const encoded = new TextEncoder().encode(secretStr);
-  globalForSecret.__enveloJwtSecret = encoded;
+  globalForSecret.__zinqJwtSecret = encoded;
   return encoded;
 }
 

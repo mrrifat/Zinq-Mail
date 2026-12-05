@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a bug or unexpected behavior in Envelo
+about: Report a bug or unexpected behavior in Zinq Mail
 title: "[Bug]: "
 labels: bug
 ---

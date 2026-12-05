@@ -9,7 +9,7 @@ import {
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 
 export async function POST() {
-  if (process.env.ENVELO_DEMO_MODE === "false") {
+  if (process.env.ZINQ_DEMO_MODE === "false") {
     return NextResponse.json(
       { error: "Demo mode is disabled" },
       { status: 403 }
@@ -42,7 +42,7 @@ export async function POST() {
 
   if (!user) {
     const userId = crypto.randomUUID();
-    const passwordHash = await hashPassword("envelo-demo");
+    const passwordHash = await hashPassword("zinq-demo");
     db.prepare(
       `INSERT INTO users (id, email, name, password_hash, domain_id, role, avatar_color)
        VALUES (?, ?, 'Alex Rivera', ?, ?, 'admin', '#4f46e5')`
