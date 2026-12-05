@@ -1,14 +1,14 @@
-# Contributing to Envelo
+# Contributing to Zinq Mail
 
-Thanks for your interest in contributing to Envelo.
+Thanks for your interest in contributing to Zinq Mail.
 
 ## Local Setup
 
 Requires **Node.js 22.5+** (for built-in `node:sqlite`).
 
 ```bash
-git clone https://github.com/mrrifat/Envelo.git
-cd Envelo
+git clone https://github.com/mrrifat/Zinq Mail.git
+cd Zinq Mail
 npm install
 npm run dev
 ```

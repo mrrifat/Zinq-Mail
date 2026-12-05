@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
       }
     ).count;
 
-    if (userCount > 0 && process.env.ENVELO_ALLOW_SIGNUP === "false") {
+    if (userCount > 0 && process.env.ZINQ_ALLOW_SIGNUP === "false") {
       return NextResponse.json(
         { error: "Public signup is disabled. Contact your administrator." },
         { status: 403 }

@@ -62,7 +62,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
       }
     | undefined;
 
-  const messageIdHeader = `<${crypto.randomUUID()}@${senderDomainName || "envelo.local"}>`;
+  const messageIdHeader = `<${crypto.randomUUID()}@${senderDomainName || "zinq.local"}>`;
   const threadId = input.threadId || crypto.randomUUID();
   const sentMsgId = crypto.randomUUID();
   const cc = input.cc || [];

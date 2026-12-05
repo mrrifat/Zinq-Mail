@@ -136,7 +136,7 @@ export function AuthView({
             <Mail className="h-5 w-5" />
           </div>
           <span className="text-xl font-bold tracking-tight text-white">
-            Envelo
+            Zinq Mail
           </span>
         </div>
 
@@ -198,7 +198,7 @@ export function AuthView({
       <section className="relative z-10 w-full max-w-4xl mx-auto px-6 pt-10 pb-10 text-center space-y-5">
         <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-blue-200 backdrop-blur-xs">
           <Sparkles className="h-3.5 w-3.5 text-blue-400" />
-          Open Source · MIT License
+          Open Source · AGPL-3.0
         </div>
 
         <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight text-white leading-[1.1]">
@@ -255,7 +255,7 @@ export function AuthView({
                 <div className="h-7 w-7 rounded-lg bg-blue-600 flex items-center justify-center text-white">
                   <Mail className="h-4 w-4" />
                 </div>
-                <span className="text-sm font-bold text-white">Envelo</span>
+                <span className="text-sm font-bold text-white">Zinq Mail</span>
               </div>
 
               <div className="space-y-1 text-xs">
@@ -345,20 +345,20 @@ export function AuthView({
                     {
                       init: "E",
                       color: "bg-emerald-100 text-emerald-700",
-                      from: "hello@envelo.local",
-                      sub: "Welcome to Envelo — Your self-hosted email is live!",
+                      from: "hello@zinq.local",
+                      sub: "Welcome to Zinq Mail — Your self-hosted email is live!",
                     },
                     {
                       init: "S",
                       color: "bg-indigo-100 text-indigo-700",
-                      from: "security@envelo.local",
+                      from: "security@zinq.local",
                       sub: "DKIM & DNS setup checklist for your domain",
                     },
                     {
                       init: "G",
                       color: "bg-amber-100 text-amber-700",
                       from: "notifications@github.com",
-                      sub: "[envelo/envelo] Starred your repository",
+                      sub: "[mrrifat/Zinq] Starred your repository",
                     },
                   ].map((item) => (
                     <div
@@ -476,7 +476,7 @@ export function AuthView({
               <div className="h-8 w-8 rounded-xl bg-blue-600 flex items-center justify-center text-white">
                 <Mail className="h-4 w-4" />
               </div>
-              <span className="font-bold text-lg">Envelo</span>
+              <span className="font-bold text-lg">Zinq Mail</span>
             </div>
 
             <div className="flex rounded-xl bg-slate-100 dark:bg-zinc-800 p-1 mb-5">
@@ -529,7 +529,7 @@ export function AuthView({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder={`alex@${domains[0]?.name || "envelo.local"}`}
+                    placeholder={`alex@${domains[0]?.name || "zinq.local"}`}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>

@@ -7,7 +7,7 @@ export interface DkimKeyPair {
   dnsTxtValue: string;
 }
 
-export function generateDkimKeyPair(selector = "envelo"): DkimKeyPair {
+export function generateDkimKeyPair(selector = "zinq"): DkimKeyPair {
   const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
     modulusLength: 2048,
     publicKeyEncoding: { type: "spki", format: "pem" },
@@ -47,7 +47,7 @@ export function buildRecommendedDnsRecords(
       host: "@",
       value: mailHost,
       priority: 10,
-      purpose: "Routes incoming email to your Envelo server",
+      purpose: "Routes incoming email to your Zinq Mail server",
     },
     {
       type: "A",

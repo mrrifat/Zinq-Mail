@@ -5,13 +5,13 @@ import crypto from "node:crypto";
 import { generateDkimKeyPair } from "./mail/dkim";
 
 const globalForDb = globalThis as unknown as {
-  __enveloDb?: DatabaseSync;
+  __zinqDb?: DatabaseSync;
 };
 
 export function getDbPath(): string {
   return (
-    process.env.ENVELO_DB_PATH ||
-    path.join(process.cwd(), "data", "envelo.db")
+    process.env.ZINQ_DB_PATH ||
+    path.join(process.cwd(), "data", "zinq.db")
   );
 }
 
@@ -24,7 +24,7 @@ function initSchema(db: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS domains (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
-      dkim_selector TEXT NOT NULL DEFAULT 'envelo',
+      dkim_selector TEXT NOT NULL DEFAULT 'zinq',
       dkim_public_key TEXT NOT NULL,
       dkim_private_key TEXT NOT NULL,
       verified INTEGER NOT NULL DEFAULT 0,
@@ -107,9 +107,9 @@ function initSchema(db: DatabaseSync) {
 
   if (domainCount.count === 0) {
     const defaultDomain = (
-      process.env.ENVELO_DEFAULT_DOMAIN || "envelo.local"
+      process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local"
     ).toLowerCase();
-    const dkim = generateDkimKeyPair("envelo");
+    const dkim = generateDkimKeyPair("zinq");
     db.prepare(
       `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
        VALUES (?, ?, ?, ?, ?, 1)`
@@ -124,8 +124,8 @@ function initSchema(db: DatabaseSync) {
 }
 
 export function getDb(): DatabaseSync {
-  if (globalForDb.__enveloDb) {
-    return globalForDb.__enveloDb;
+  if (globalForDb.__zinqDb) {
+    return globalForDb.__zinqDb;
   }
 
   const dbPath = getDbPath();
@@ -133,7 +133,7 @@ export function getDb(): DatabaseSync {
 
   const db = new DatabaseSync(dbPath);
   initSchema(db);
-  globalForDb.__enveloDb = db;
+  globalForDb.__zinqDb = db;
   return db;
 }
 
