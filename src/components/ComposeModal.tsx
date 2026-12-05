@@ -12,6 +12,8 @@ import {
   Italic,
   List,
   Save,
+  Link2,
+  Quote,
 } from "lucide-react";
 
 export interface ComposeInitialData {
@@ -123,6 +125,10 @@ export function ComposeModal({
         .replace(/>/g, "&gt;")
         .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
         .replace(/_(.*?)_/g, "<em>$1</em>")
+        .replace(
+          /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+          '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+        )
         .replace(/\n/g, "<br/>");
 
       const res = await fetch("/api/messages", {
@@ -309,7 +315,13 @@ export function ComposeModal({
             ref={textareaRef}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="Write your message..."
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                void handleSubmit(false);
+              }
+            }}
+            placeholder="Write your message... (⌘/Ctrl + Enter to send)"
             className="flex-1 w-full p-4 bg-transparent text-sm text-slate-800 dark:text-zinc-100 resize-none focus:outline-none leading-relaxed"
           />
 
@@ -385,6 +397,22 @@ export function ComposeModal({
                 title="Bullet item"
               >
                 <List className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => applyWrap("\n> ", "")}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                title="Quote"
+              >
+                <Quote className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => applyWrap("[", "](https://)")}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                title="Insert link"
+              >
+                <Link2 className="h-3.5 w-3.5" />
               </button>
 
               <input
