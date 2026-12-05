@@ -15,8 +15,8 @@ Open-source, self-hosted email server and webmail client built with Next.js, Typ
 ## Quick Start (Docker)
 
 ```bash
-git clone https://github.com/mrrifat/Envelo.git zinq-mail
-cd zinq-mail
+git clone https://github.com/mrrifat/Zinq-Mail.git
+cd Zinq-Mail
 cp .env.example .env
 ```
 

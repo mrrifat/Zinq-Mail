@@ -7,8 +7,8 @@ Thanks for your interest in contributing to Zinq Mail.
 Requires **Node.js 22.5+** (for built-in `node:sqlite`).
 
 ```bash
-git clone https://github.com/mrrifat/Zinq Mail.git
-cd Zinq Mail
+git clone https://github.com/mrrifat/Zinq-Mail.git
+cd Zinq-Mail
 npm install
 npm run dev
 ```

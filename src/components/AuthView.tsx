@@ -358,7 +358,7 @@ export function AuthView({
                       init: "G",
                       color: "bg-amber-100 text-amber-700",
                       from: "notifications@github.com",
-                      sub: "[mrrifat/Zinq] Starred your repository",
+                      sub: "[mrrifat/Zinq-Mail] Starred your repository",
                     },
                   ].map((item) => (
                     <div
@@ -451,7 +451,7 @@ export function AuthView({
         </a>{" "}
         ·{" "}
         <a
-          href="https://github.com/mrrifat/Envelo"
+          href="https://github.com/mrrifat/Zinq-Mail"
           target="_blank"
           rel="noopener noreferrer"
           className="text-blue-200 hover:text-white underline underline-offset-2"
