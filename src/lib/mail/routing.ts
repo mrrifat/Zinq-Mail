@@ -1,0 +1,247 @@
+import type { DatabaseSync } from "node:sqlite";
+
+export interface ResolvedDeliveryPlan {
+  localTargets: Array<{
+    userId: string;
+    sharedAliasId?: string;
+    autoReply?: {
+      userId: string;
+      fromEmail: string;
+      fromName: string;
+      subject: string;
+      body: string;
+    };
+  }>;
+  externalForwards: string[];
+  rejectedReason?: string;
+}
+
+export function resolveLocalRecipient(
+  db: DatabaseSync,
+  recipientEmail: string
+): ResolvedDeliveryPlan | null {
+  const clean = recipientEmail.trim().toLowerCase();
+  const domainName = clean.split("@")[1] || "";
+
+  const domain = db
+    .prepare("SELECT id, catch_all_user_id FROM domains WHERE name = ?")
+    .get(domainName) as
+    | { id: string; catch_all_user_id: string | null }
+    | undefined;
+
+  if (!domain) {
+    return null; // External domain
+  }
+
+  const localTargets: ResolvedDeliveryPlan["localTargets"] = [];
+  const externalForwards: string[] = [];
+
+  // 1. Check aliases / distribution groups / shared inboxes
+  const alias = db
+    .prepare(
+      "SELECT id, type, targets FROM aliases WHERE lower(address) = ?"
+    )
+    .get(clean) as { id: string; type: string; targets: string } | undefined;
+
+  if (alias) {
+    if (alias.type === "shared") {
+      const firstMember = db
+        .prepare(
+          `SELECT u.id, u.status
+           FROM shared_inbox_members sim
+           JOIN users u ON u.id = sim.user_id
+           WHERE sim.alias_id = ? AND u.status = 'active'
+           LIMIT 1`
+        )
+        .get(alias.id) as { id: string; status: string } | undefined;
+
+      if (!firstMember) {
+        return {
+          localTargets: [],
+          externalForwards: [],
+          rejectedReason: "Shared inbox has no active members",
+        };
+      }
+
+      localTargets.push({
+        userId: firstMember.id,
+        sharedAliasId: alias.id,
+      });
+      return { localTargets, externalForwards };
+    }
+
+    // Alias or distribution group -> fan out to targets
+    const targetEmails: string[] = JSON.parse(alias.targets || "[]");
+    for (const target of targetEmails) {
+      const t = target.trim().toLowerCase();
+      if (!t) continue;
+      const u = db
+        .prepare(
+          "SELECT id, status, storage_used_bytes, storage_quota_bytes FROM users WHERE lower(email) = ?"
+        )
+        .get(t) as
+        | {
+            id: string;
+            status: string;
+            storage_used_bytes: number;
+            storage_quota_bytes: number;
+          }
+        | undefined;
+
+      if (u) {
+        if (
+          u.status === "active" &&
+          u.storage_used_bytes < u.storage_quota_bytes
+        ) {
+          localTargets.push({ userId: u.id });
+        }
+      } else {
+        externalForwards.push(t);
+      }
+    }
+
+    return { localTargets, externalForwards };
+  }
+
+  // 2. Direct mailbox lookup
+  const user = db
+    .prepare(
+      `SELECT id, email, name, status, storage_used_bytes, storage_quota_bytes,
+              forward_to, auto_reply_enabled, auto_reply_subject, auto_reply_body
+       FROM users WHERE lower(email) = ?`
+    )
+    .get(clean) as
+    | {
+        id: string;
+        email: string;
+        name: string;
+        status: string;
+        storage_used_bytes: number;
+        storage_quota_bytes: number;
+        forward_to: string;
+        auto_reply_enabled: number;
+        auto_reply_subject: string;
+        auto_reply_body: string;
+      }
+    | undefined;
+
+  if (user) {
+    if (user.status === "suspended") {
+      return {
+        localTargets: [],
+        externalForwards: [],
+        rejectedReason: "Mailbox is suspended",
+      };
+    }
+    if (user.storage_used_bytes >= user.storage_quota_bytes) {
+      return {
+        localTargets: [],
+        externalForwards: [],
+        rejectedReason: "Mailbox storage quota exceeded",
+      };
+    }
+
+    localTargets.push({
+      userId: user.id,
+      autoReply:
+        user.auto_reply_enabled === 1 && user.auto_reply_body.trim()
+          ? {
+              userId: user.id,
+              fromEmail: user.email,
+              fromName: user.name,
+              subject: user.auto_reply_subject || "Out of Office",
+              body: user.auto_reply_body,
+            }
+          : undefined,
+    });
+
+    if (user.forward_to && user.forward_to.includes("@")) {
+      const fwd = user.forward_to.trim().toLowerCase();
+      const fwdUser = db
+        .prepare("SELECT id, status FROM users WHERE lower(email) = ?")
+        .get(fwd) as { id: string; status: string } | undefined;
+      if (fwdUser && fwdUser.status === "active" && fwdUser.id !== user.id) {
+        localTargets.push({ userId: fwdUser.id });
+      } else if (!fwdUser) {
+        externalForwards.push(fwd);
+      }
+    }
+
+    return { localTargets, externalForwards };
+  }
+
+  // 3. Catch-all fallback
+  if (domain.catch_all_user_id) {
+    const catchUser = db
+      .prepare(
+        "SELECT id, status, storage_used_bytes, storage_quota_bytes FROM users WHERE id = ?"
+      )
+      .get(domain.catch_all_user_id) as
+      | {
+          id: string;
+          status: string;
+          storage_used_bytes: number;
+          storage_quota_bytes: number;
+        }
+      | undefined;
+    if (
+      catchUser &&
+      catchUser.status === "active" &&
+      catchUser.storage_used_bytes < catchUser.storage_quota_bytes
+    ) {
+      localTargets.push({ userId: catchUser.id });
+      return { localTargets, externalForwards };
+    }
+  }
+
+  return {
+    localTargets: [],
+    externalForwards: [],
+    rejectedReason: "Mailbox does not exist on local domain",
+  };
+}
+
+export function canSendAutoReply(
+  db: DatabaseSync,
+  userId: string,
+  senderEmail: string
+): boolean {
+  const clean = senderEmail.trim().toLowerCase();
+  if (
+    !clean ||
+    clean.includes("noreply") ||
+    clean.includes("no-reply") ||
+    clean.includes("mailer-daemon")
+  ) {
+    return false;
+  }
+
+  const recent = db
+    .prepare(
+      `SELECT replied_at FROM auto_reply_log
+       WHERE user_id = ? AND sender_email = ?
+         AND datetime(replied_at, '+24 hours') > datetime('now')`
+    )
+    .get(userId, clean);
+
+  if (recent) return false;
+
+  db.prepare(
+    `INSERT INTO auto_reply_log (user_id, sender_email, replied_at)
+     VALUES (?, ?, datetime('now'))
+     ON CONFLICT(user_id, sender_email) DO UPDATE SET replied_at = datetime('now')`
+  ).run(userId, clean);
+
+  return true;
+}
+
+export function addStorageUsage(
+  db: DatabaseSync,
+  userId: string,
+  bytes: number
+) {
+  if (bytes <= 0) return;
+  db.prepare(
+    "UPDATE users SET storage_used_bytes = storage_used_bytes + ? WHERE id = ?"
+  ).run(bytes, userId);
+}

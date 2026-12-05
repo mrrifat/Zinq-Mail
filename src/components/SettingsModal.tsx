@@ -33,6 +33,16 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
   const [avatarColor, setAvatarColor] = useState(
     user.avatar_color || "#4f46e5"
   );
+  const [forwardTo, setForwardTo] = useState(user.forward_to || "");
+  const [autoReplyEnabled, setAutoReplyEnabled] = useState(
+    Boolean(user.auto_reply_enabled)
+  );
+  const [autoReplySubject, setAutoReplySubject] = useState(
+    user.auto_reply_subject || ""
+  );
+  const [autoReplyBody, setAutoReplyBody] = useState(
+    user.auto_reply_body || ""
+  );
   const [saving, setSaving] = useState(false);
 
   // 2FA state
@@ -61,7 +71,15 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
       const res = await fetch("/api/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, signature, avatarColor }),
+        body: JSON.stringify({
+          name,
+          signature,
+          avatarColor,
+          forwardTo,
+          autoReplyEnabled,
+          autoReplySubject,
+          autoReplyBody,
+        }),
       });
       if (res.ok) {
         onSaved();
@@ -201,6 +219,48 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
                 placeholder="Sent from Zinq Mail"
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
+                Forward Incoming Mail To (optional)
+              </label>
+              <input
+                type="email"
+                value={forwardTo}
+                onChange={(e) => setForwardTo(e.target.value)}
+                placeholder="backup@example.com"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-2.5">
+              <label className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer">
+                <span>Out-of-Office Auto-Reply</span>
+                <input
+                  type="checkbox"
+                  checked={autoReplyEnabled}
+                  onChange={(e) => setAutoReplyEnabled(e.target.checked)}
+                />
+              </label>
+              {autoReplyEnabled && (
+                <>
+                  <input
+                    type="text"
+                    value={autoReplySubject}
+                    onChange={(e) => setAutoReplySubject(e.target.value)}
+                    placeholder="Subject (e.g. Out of Office)"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                  />
+                  <textarea
+                    rows={2}
+                    value={autoReplyBody}
+                    onChange={(e) => setAutoReplyBody(e.target.value)}
+                    placeholder="I'm away and will reply when I return."
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                  />
+                </>
+              )}
             </div>
 
             <div className="flex justify-end">

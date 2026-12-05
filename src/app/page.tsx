@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import type { DomainSummary, LabelItem, UserProfile } from "@/lib/types";
+import type {
+  DomainSummary,
+  LabelItem,
+  SharedInboxItem,
+  UserProfile,
+} from "@/lib/types";
 import { applyZinqTheme, type ThemeId } from "@/lib/themes";
 import { AuthView } from "@/components/AuthView";
 import { WebmailApp } from "@/components/WebmailApp";
@@ -11,6 +16,7 @@ export default function HomePage() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [domains, setDomains] = useState<DomainSummary[]>([]);
   const [labels, setLabels] = useState<LabelItem[]>([]);
+  const [sharedInboxes, setSharedInboxes] = useState<SharedInboxItem[]>([]);
   const [hasUsers, setHasUsers] = useState(true);
   const [allowSignup, setAllowSignup] = useState(true);
   const [themeId, setThemeId] = useState<ThemeId>("obsidian");
@@ -36,6 +42,7 @@ export default function HomePage() {
         setUser(data.user || null);
         setDomains(data.domains || []);
         setLabels(data.labels || []);
+        setSharedInboxes(data.sharedInboxes || []);
         setHasUsers(Boolean(data.hasUsers));
         setAllowSignup(data.allowSignup !== false);
       }
@@ -76,6 +83,7 @@ export default function HomePage() {
     <WebmailApp
       user={user}
       initialLabels={labels}
+      sharedInboxes={sharedInboxes}
       themeId={themeId}
       onSelectTheme={handleSelectTheme}
       onRefreshSession={loadSession}

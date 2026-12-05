@@ -37,14 +37,29 @@ function initDatabase(db: DatabaseSync): DbAdapter {
   );
 
   if ((domainCount?.count ?? 0) === 0) {
+    let org = adapter.queryOne<{ id: string }>(
+      "SELECT id FROM organisations ORDER BY created_at ASC LIMIT 1"
+    );
+    if (!org) {
+      const orgId = "org-default";
+      const defaultQuotaMb = Number(process.env.ZINQ_DEFAULT_QUOTA_MB || 5120);
+      adapter.execute(
+        "INSERT INTO organisations (id, name, slug, default_quota_bytes) VALUES (?, 'Primary Organisation', 'primary', ?)",
+        orgId,
+        defaultQuotaMb * 1024 * 1024
+      );
+      org = { id: orgId };
+    }
+
     const defaultDomain = (
       process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local"
     ).toLowerCase();
     const dkim = generateDkimKeyPair("zinq");
     adapter.execute(
-      `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
-       VALUES (?, ?, ?, ?, ?, 1)`,
+      `INSERT INTO domains (id, org_id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`,
       crypto.randomUUID(),
+      org.id,
       defaultDomain,
       dkim.selector,
       dkim.publicKey,

@@ -35,12 +35,16 @@ import {
   Keyboard,
   CheckSquare,
   Square,
+  Building2,
+  Users,
 } from "lucide-react";
+import Link from "next/link";
 import type {
   FolderKey,
   LabelItem,
   MessageDetail,
   MessageSummary,
+  SharedInboxItem,
   UserProfile,
 } from "@/lib/types";
 import type { ThemeId } from "@/lib/themes";
@@ -54,6 +58,7 @@ import { EmailBody } from "./EmailBody";
 interface WebmailAppProps {
   user: UserProfile;
   initialLabels: LabelItem[];
+  sharedInboxes: SharedInboxItem[];
   themeId: ThemeId;
   onSelectTheme: (id: ThemeId) => void;
   onRefreshSession: () => void;
@@ -111,6 +116,7 @@ function getInitials(name: string, email: string): string {
 export function WebmailApp({
   user,
   initialLabels,
+  sharedInboxes,
   themeId,
   onSelectTheme,
   onRefreshSession,
@@ -119,6 +125,7 @@ export function WebmailApp({
   const [activeView, setActiveView] = useState<"home" | "mail">("home");
   const [folder, setFolder] = useState<FolderKey>("inbox");
   const [activeLabelId, setActiveLabelId] = useState<string>("");
+  const [activeSharedId, setActiveSharedId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [messages, setMessages] = useState<MessageSummary[]>([]);
   const [counts, setCounts] = useState<
@@ -176,6 +183,8 @@ export function WebmailApp({
       const params = new URLSearchParams();
       if (activeView === "home") {
         params.set("folder", "inbox");
+      } else if (activeSharedId) {
+        params.set("sharedAliasId", activeSharedId);
       } else if (activeLabelId) {
         params.set("labelId", activeLabelId);
       } else {
@@ -200,7 +209,7 @@ export function WebmailApp({
     } finally {
       setLoadingList(false);
     }
-  }, [activeView, folder, activeLabelId, searchQuery]);
+  }, [activeView, folder, activeLabelId, activeSharedId, searchQuery]);
 
   useEffect(() => {
     const initTimer = setTimeout(() => {
@@ -559,7 +568,10 @@ export function WebmailApp({
 
             {FOLDERS.map((f) => {
               const active =
-                activeView === "mail" && !activeLabelId && folder === f.key;
+                activeView === "mail" &&
+                !activeLabelId &&
+                !activeSharedId &&
+                folder === f.key;
               const unread = counts[f.key]?.unread || 0;
               const Icon = f.icon;
               return (
@@ -570,6 +582,7 @@ export function WebmailApp({
                     setActiveView("mail");
                     setFolder(f.key);
                     setActiveLabelId("");
+                    setActiveSharedId("");
                     setSelectedId("");
                     setDetail(null);
                     setSidebarOpen(false);
@@ -607,6 +620,7 @@ export function WebmailApp({
                   onClick={() => {
                     setActiveView("mail");
                     setActiveLabelId(lbl.id);
+                    setActiveSharedId("");
                     setSelectedId("");
                     setDetail(null);
                     setSidebarOpen(false);
@@ -655,7 +669,37 @@ export function WebmailApp({
               )}
             </div>
 
-            <div className="pt-3">
+            {sharedInboxes.length > 0 && (
+              <div className="pt-3">
+                <div className="pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Shared Inboxes
+                </div>
+                {sharedInboxes.map((si) => (
+                  <button
+                    key={si.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveView("mail");
+                      setActiveSharedId(si.id);
+                      setActiveLabelId("");
+                      setSelectedId("");
+                      setDetail(null);
+                      setSidebarOpen(false);
+                    }}
+                    className={`w-full px-3 py-1.5 rounded-xl text-xs flex items-center gap-2.5 transition cursor-pointer ${
+                      activeView === "mail" && activeSharedId === si.id
+                        ? "bg-white/10 text-white font-medium"
+                        : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+                    }`}
+                  >
+                    <Users className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{si.address}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="pt-3 space-y-1">
               <button
                 type="button"
                 onClick={() => {
@@ -667,6 +711,16 @@ export function WebmailApp({
                 <Globe className="h-4 w-4" />
                 Domains &amp; DNS
               </button>
+
+              {(user.role === "owner" || user.role === "admin") && (
+                <Link
+                  href="/admin"
+                  className="w-full px-3 py-2 rounded-xl text-sm flex items-center gap-3 hover:bg-white/5 hover:text-zinc-200 transition"
+                >
+                  <Building2 className="h-4 w-4 text-blue-400" />
+                  Admin Console
+                </Link>
+              )}
             </div>
           </nav>
         </div>
@@ -1121,10 +1175,13 @@ export function WebmailApp({
                     </button>
                   )}
                   <h2 className="text-sm font-bold capitalize text-slate-800 dark:text-zinc-100">
-                    {activeLabelId
-                      ? labels.find((l) => l.id === activeLabelId)?.name ||
-                        "Label"
-                      : FOLDERS.find((f) => f.key === folder)?.label}
+                    {activeSharedId
+                      ? sharedInboxes.find((s) => s.id === activeSharedId)
+                          ?.address || "Shared Inbox"
+                      : activeLabelId
+                        ? labels.find((l) => l.id === activeLabelId)?.name ||
+                          "Label"
+                        : FOLDERS.find((f) => f.key === folder)?.label}
                   </h2>
                 </div>
 

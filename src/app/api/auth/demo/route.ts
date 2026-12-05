@@ -19,8 +19,8 @@ export async function POST() {
 
   const db = getDb();
   const domain = db
-    .prepare("SELECT id, name FROM domains ORDER BY created_at ASC LIMIT 1")
-    .get() as { id: string; name: string } | undefined;
+    .prepare("SELECT id, org_id, name FROM domains ORDER BY created_at ASC LIMIT 1")
+    .get() as { id: string; org_id: string; name: string } | undefined;
 
   if (!domain) {
     return NextResponse.json({ error: "No domain configured" }, { status: 500 });
@@ -45,9 +45,9 @@ export async function POST() {
     const userId = crypto.randomUUID();
     const passwordHash = await hashPassword("zinq-demo");
     db.prepare(
-      `INSERT INTO users (id, email, name, password_hash, domain_id, role, avatar_color)
-       VALUES (?, ?, 'Alex Rivera', ?, ?, 'admin', '#4f46e5')`
-    ).run(userId, demoEmail, passwordHash, domain.id);
+      `INSERT INTO users (id, email, name, password_hash, org_id, domain_id, role, avatar_color)
+       VALUES (?, ?, 'Alex Rivera', ?, ?, ?, 'owner', '#4f46e5')`
+    ).run(userId, demoEmail, passwordHash, domain.org_id || "org-default", domain.id);
 
     createDefaultLabelsForUser(db, userId);
     seedWelcomeMessages(db, userId, demoEmail, "Alex Rivera", domain.name);
@@ -56,7 +56,7 @@ export async function POST() {
       id: userId,
       email: demoEmail,
       name: "Alex Rivera",
-      role: "admin",
+      role: "owner",
       avatar_color: "#4f46e5",
     };
   }
