@@ -1,89 +1,307 @@
+"use client";
+
 import Link from "next/link";
-import React from "react";
+import { usePathname } from "next/navigation";
+import React, { useState } from "react";
+import { ArrowRight, Menu, X } from "lucide-react";
+
+const NAV_LINKS = [
+  { href: "/pricing", label: "Pricing" },
+  { href: "/compare", label: "Compare" },
+  { href: "/docs", label: "Docs" },
+  { href: "/free", label: "Free @zinq.email", highlight: true },
+];
 
 export function MarketingNav() {
+  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0D1014]/90 text-white backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0D1014]/90 text-white backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-        <Link href="/landing" className="flex items-center gap-2.5 font-semibold text-white">
+        <Link
+          href="/landing"
+          className="flex items-center gap-2.5 font-semibold text-white"
+        >
           <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-7 w-auto" />
         </Link>
 
-        <nav className="hidden items-center gap-6 text-sm font-medium text-slate-300 md:flex">
-          <Link href="/landing" className="hover:text-white transition">
-            Overview
-          </Link>
-          <Link href="/pricing" className="hover:text-white transition">
-            Pricing
-          </Link>
-          <Link href="/compare" className="hover:text-white transition">
-            Compare
-          </Link>
-          <Link href="/docs" className="hover:text-white transition">
-            Docs
-          </Link>
-          <Link href="/free" className="text-[#C6F24E] hover:brightness-110 transition">
-            Free (@zinq.email)
-          </Link>
+        <nav className="hidden items-center gap-1 text-sm font-medium md:flex">
+          {NAV_LINKS.map((item) => {
+            const active =
+              pathname === item.href ||
+              (item.href !== "/landing" && pathname?.startsWith(item.href));
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`rounded-full px-3.5 py-1.5 transition ${
+                  item.highlight
+                    ? "text-[#C6F24E] hover:bg-[#C6F24E]/10"
+                    : active
+                      ? "bg-white/10 text-white"
+                      : "text-slate-300 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="hidden items-center gap-2.5 md:flex">
           <Link
             href="/"
-            className="rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-300 hover:bg-white/10 hover:text-white transition"
+            className="rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
           >
             Sign in
           </Link>
           <Link
             href="/signup"
-            className="rounded-full bg-[#C6F24E] px-4 py-1.5 text-sm font-semibold text-[#11151B] shadow-sm hover:brightness-95 transition"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#C6F24E] px-4 py-1.5 text-sm font-semibold text-[#11151B] shadow-sm transition hover:brightness-95"
           >
             Get started
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
+
+        <button
+          type="button"
+          aria-label="Toggle navigation menu"
+          onClick={() => setMobileOpen((v) => !v)}
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 md:hidden"
+        >
+          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+        </button>
       </div>
+
+      {mobileOpen && (
+        <div className="border-t border-white/10 bg-[#0D1014] px-4 py-4 md:hidden">
+          <nav className="flex flex-col space-y-1 text-sm font-medium">
+            <Link
+              href="/landing"
+              onClick={() => setMobileOpen(false)}
+              className="rounded-lg px-3 py-2 text-slate-200 hover:bg-white/5"
+            >
+              Overview
+            </Link>
+            {NAV_LINKS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className={`rounded-lg px-3 py-2 hover:bg-white/5 ${
+                  item.highlight ? "text-[#C6F24E]" : "text-slate-200"
+                }`}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="mt-4 flex flex-col gap-2 border-t border-white/10 pt-4">
+            <Link
+              href="/"
+              onClick={() => setMobileOpen(false)}
+              className="rounded-full border border-white/15 px-4 py-2 text-center text-sm font-medium text-white hover:bg-white/5"
+            >
+              Sign in to Webmail
+            </Link>
+            <Link
+              href="/signup"
+              onClick={() => setMobileOpen(false)}
+              className="rounded-full bg-[#C6F24E] px-4 py-2 text-center text-sm font-semibold text-[#11151B]"
+            >
+              Get started
+            </Link>
+          </div>
+        </div>
+      )}
     </header>
   );
 }
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-white/10 bg-[#0D1014] py-12 text-sm text-slate-400">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:grid-cols-4 sm:px-6">
-        <div>
-          <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-6 w-auto" />
-          <p className="mt-3 text-xs leading-relaxed text-slate-400">
-            Custom-domain cloud email on <span className="text-slate-200">zinqmail.com</span>,
-            free personal email on <span className="text-slate-200">zinq.email</span> &amp;{" "}
-            <span className="text-slate-200">zinq.im</span>, and open-source AGPL-3.0 self-hosting.
-          </p>
+    <footer className="border-t border-white/10 bg-[#0D1014] text-sm text-slate-400">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <div className="grid gap-10 md:grid-cols-12">
+          {/* Brand Column */}
+          <div className="md:col-span-5">
+            <Link href="/landing" className="inline-block">
+              <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-7 w-auto" />
+            </Link>
+            <p className="mt-4 max-w-sm text-xs leading-relaxed text-slate-400">
+              Business email hosting on{" "}
+              <span className="font-medium text-slate-200">zinqmail.com</span>{" "}
+              with flat-band pricing, free personal inboxes on{" "}
+              <span className="font-medium text-slate-200">zinq.email</span>{" "}
+              &amp; <span className="font-medium text-slate-200">zinq.im</span>,
+              and an open-source self-hosted edition.
+            </p>
+
+            <div className="mt-5 flex flex-wrap gap-2.5 text-xs">
+              <Link
+                href="/signup"
+                className="rounded-full bg-[#C6F24E] px-3.5 py-1.5 font-semibold text-[#11151B] hover:brightness-95"
+              >
+                Start Cloud Trial
+              </Link>
+              <Link
+                href="/free"
+                className="rounded-full border border-white/15 px-3.5 py-1.5 font-medium text-slate-200 hover:bg-white/5"
+              >
+                Claim @zinq.email
+              </Link>
+            </div>
+          </div>
+
+          {/* Link Columns */}
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-white">
+                Product
+              </div>
+              <ul className="mt-3.5 space-y-2.5 text-xs">
+                <li>
+                  <Link href="/landing" className="hover:text-white transition">
+                    Overview
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/pricing" className="hover:text-white transition">
+                    Pricing &amp; Calculator
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/free" className="hover:text-white transition">
+                    Zinq Free (@zinq.email)
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/dns-helper" className="hover:text-white transition">
+                    DNS &amp; DKIM Checker
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/" className="hover:text-white transition">
+                    Webmail Sign In
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-white">
+                Compare
+              </div>
+              <ul className="mt-3.5 space-y-2.5 text-xs">
+                <li>
+                  <Link
+                    href="/compare/google-workspace"
+                    className="hover:text-white transition"
+                  >
+                    vs Google Workspace
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/compare/microsoft-365"
+                    className="hover:text-white transition"
+                  >
+                    vs Microsoft 365
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/compare/proton-mail"
+                    className="hover:text-white transition"
+                  >
+                    vs Proton Mail
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/compare/fastmail"
+                    className="hover:text-white transition"
+                  >
+                    vs Fastmail
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/compare" className="hover:text-white transition">
+                    All Comparisons
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-white">
+                Resources
+              </div>
+              <ul className="mt-3.5 space-y-2.5 text-xs">
+                <li>
+                  <Link href="/docs" className="hover:text-white transition">
+                    Documentation
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/docs/self-hosting"
+                    className="hover:text-white transition"
+                  >
+                    Self-Hosting Guide
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/docs/dns-deliverability"
+                    className="hover:text-white transition"
+                  >
+                    DNS Setup Guide
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/docs/imap-smtp"
+                    className="hover:text-white transition"
+                  >
+                    Mail App Setup
+                  </Link>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/mrrifat/Zinq-Mail"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-white transition"
+                  >
+                    GitHub (AGPL-3.0)
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
         </div>
-        <div>
-          <div className="font-medium text-white">Platform</div>
-          <ul className="mt-2.5 space-y-1.5 text-xs">
-            <li><Link href="/landing" className="hover:text-white">Zinq Cloud (zinqmail.com)</Link></li>
-            <li><Link href="/pricing" className="hover:text-white">Pricing &amp; Calculator</Link></li>
-            <li><Link href="/free" className="hover:text-white">Zinq Free (zinq.email / zinq.im)</Link></li>
-            <li><Link href="/dns-helper" className="hover:text-white">DNS &amp; DKIM Helper</Link></li>
-          </ul>
-        </div>
-        <div>
-          <div className="font-medium text-white">Compare</div>
-          <ul className="mt-2.5 space-y-1.5 text-xs">
-            <li><Link href="/compare/google-workspace" className="hover:text-white">vs Google Workspace</Link></li>
-            <li><Link href="/compare/microsoft-365" className="hover:text-white">vs Microsoft 365</Link></li>
-            <li><Link href="/compare/proton-mail" className="hover:text-white">vs Proton Mail</Link></li>
-            <li><Link href="/compare/fastmail" className="hover:text-white">vs Fastmail</Link></li>
-          </ul>
-        </div>
-        <div>
-          <div className="font-medium text-white">Documentation</div>
-          <ul className="mt-2.5 space-y-1.5 text-xs">
-            <li><Link href="/docs" className="hover:text-white">All Docs</Link></li>
-            <li><Link href="/docs/self-hosting" className="hover:text-white">Self-Hosting Guide</Link></li>
-            <li><Link href="/docs/dns-deliverability" className="hover:text-white">DNS &amp; Deliverability</Link></li>
-            <li><Link href="/docs/imap-smtp" className="hover:text-white">IMAP &amp; SMTP Clients</Link></li>
-          </ul>
+
+        {/* Bottom Legal & Domain Strip */}
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-7 text-xs text-slate-500 sm:flex-row sm:items-center">
+          <div>
+            © {new Date().getFullYear()} Zinq Mail · zinqmail.com · zinq.email ·
+            zinq.im
+          </div>
+          <div className="flex flex-wrap items-center gap-5">
+            <Link href="/.well-known/security.txt" className="hover:text-slate-300">
+              Security
+            </Link>
+            <Link href="/sitemap.xml" className="hover:text-slate-300">
+              Sitemap
+            </Link>
+            <Link href="/api/health" className="inline-flex items-center gap-1.5 hover:text-slate-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              System Status
+            </Link>
+          </div>
         </div>
       </div>
     </footer>
