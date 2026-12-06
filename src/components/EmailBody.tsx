@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-html";
 
 interface EmailBodyProps {
@@ -10,6 +10,40 @@ interface EmailBodyProps {
 }
 
 export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [height, setHeight] = useState(120);
+
+  // Size the frame to its content so short emails don't leave a gap.
+  // The frame is same-origin (so we can measure it) but scripts stay disabled.
+  const measure = useCallback(() => {
+    const doc = frameRef.current?.contentDocument;
+    if (!doc?.body) return;
+    const h = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
+    if (h > 0) setHeight(h + 4);
+  }, []);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    let observer: ResizeObserver | undefined;
+    const onLoad = () => {
+      measure();
+      const doc = frame.contentDocument;
+      if (doc?.body && typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(measure);
+        observer.observe(doc.body);
+      }
+      doc?.querySelectorAll("img").forEach((img) =>
+        img.addEventListener("load", measure)
+      );
+    };
+    frame.addEventListener("load", onLoad);
+    return () => {
+      frame.removeEventListener("load", onLoad);
+      observer?.disconnect();
+    };
+  }, [measure, htmlBody, isDark]);
+
   if (!htmlBody) {
     return (
       <pre className="whitespace-pre-wrap font-sans text-[14px] text-slate-800 dark:text-slate-200 leading-relaxed">
@@ -31,11 +65,13 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
 <base target="_blank" />
 <style>
   html, body {
+    overflow-y: hidden;
+    overflow-x: auto;
     margin: 0;
     padding: 0;
     background: transparent;
     color: ${textColor};
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: Inter, "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 14px;
     line-height: 1.65;
     word-break: break-word;
@@ -70,10 +106,12 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
 
   return (
     <iframe
+      ref={frameRef}
       title="Email content"
-      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       srcDoc={srcDoc}
-      className="w-full min-h-[240px] border-0 bg-transparent"
+      style={{ height }}
+      className="w-full border-0 bg-transparent block"
     />
   );
 }
