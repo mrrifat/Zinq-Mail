@@ -16,7 +16,20 @@ function marketingHomeEnabled(): boolean {
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  const host = (req.headers.get("host") || req.nextUrl.hostname).split(":")[0].toLowerCase();
+  const isAppHost = /^(mail|app|webmail)\./.test(host);
+
+  // zinqmail.com/login -> mail.zinqmail.com (webmail lives on the mail host).
+  if (pathname === "/login") {
+    if (marketingHomeEnabled() && !isAppHost && host.includes(".")) {
+      return NextResponse.redirect(`https://mail.${host}/`, 307);
+    }
+    return NextResponse.next();
+  }
+
   if (pathname === "/") {
+    // The mail host always shows webmail sign-in / inbox, never the homepage.
+    if (isAppHost) return NextResponse.next();
     if (marketingHomeEnabled() && !req.cookies.get("zinq_session")?.value) {
       return NextResponse.rewrite(new URL("/landing" + req.nextUrl.search, req.url));
     }
@@ -58,5 +71,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/api/dav/:path*", "/.well-known/caldav", "/.well-known/carddav"],
+  matcher: ["/", "/login", "/api/dav/:path*", "/.well-known/caldav", "/.well-known/carddav"],
 };
