@@ -41,6 +41,8 @@ export function buildRecommendedDnsRecords(
   publicKeyPem: string,
   mailHost = `mail.${domain}`
 ) {
+  const spfIncludes = process.env.MAILGUN_API_KEY ? " include:mailgun.org" : "";
+  const serverIp = process.env.ZINQ_SERVER_IP?.trim() || "YOUR_SERVER_IP";
   return [
     {
       type: "MX",
@@ -52,14 +54,14 @@ export function buildRecommendedDnsRecords(
     {
       type: "A",
       host: mailHost.replace(`.${domain}`, "") || "mail",
-      value: "YOUR_SERVER_IP",
+      value: serverIp,
       priority: null,
       purpose: "Points your mail subdomain to your server IPv4",
     },
     {
       type: "TXT",
       host: "@",
-      value: `v=spf1 mx a:${mailHost} ~all`,
+      value: `v=spf1 mx a:${mailHost}${spfIncludes} -all`,
       priority: null,
       purpose: "Authorizes your server to send email for this domain (SPF)",
     },
@@ -76,6 +78,20 @@ export function buildRecommendedDnsRecords(
       value: `v=DMARC1; p=quarantine; rua=mailto:postmaster@${domain}`,
       priority: null,
       purpose: "Protects your domain from spoofing (DMARC)",
+    },
+    {
+      type: "TXT",
+      host: "_mta-sts",
+      value: "v=STSv1; id=2026120601",
+      priority: null,
+      purpose: "Enforces TLS encryption for incoming mail (MTA-STS)",
+    },
+    {
+      type: "TXT",
+      host: "_smtp._tls",
+      value: `v=TLSRPTv1; rua=mailto:postmaster@${domain}`,
+      priority: null,
+      purpose: "Receives TLS delivery diagnostic reports (TLS-RPT)",
     },
   ];
 }
