@@ -256,6 +256,11 @@ export default function CloudSignupPage() {
               {loading ? "Creating workspace..." : "Create Organisation & Start Trial"}
               <ArrowRight className="h-4 w-4" />
             </button>
+            <p className="text-center text-xs text-slate-500">
+              By continuing you agree to our{" "}
+              <Link href="/terms" className="underline">Terms</Link> and{" "}
+              <Link href="/privacy" className="underline">Privacy Policy</Link>.
+            </p>
           </form>
         </div>
       </div>
