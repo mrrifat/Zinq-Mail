@@ -139,12 +139,11 @@ export function AuthView({
       {/* Top Navigation */}
       <header className="relative z-10 w-full max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/30">
-            <Mail className="h-5 w-5" />
-          </div>
-          <span className="text-xl font-bold tracking-tight text-white">
-            Zinq Mail
-          </span>
+          <img
+            src="/zinq-logo-dark.svg"
+            alt="Zinq Mail"
+            className="h-8 w-auto"
+          />
         </div>
 
         <nav className="hidden md:flex items-center gap-8 text-sm text-blue-100/80 font-medium">
@@ -187,14 +186,14 @@ export function AuthView({
               setError("");
               setAuthModal(allowSignup ? "register" : "login");
             }}
-            style={{ backgroundColor: "var(--env-accent)" }}
-            className="pl-4 pr-1.5 py-1.5 rounded-full hover:brightness-110 text-white text-sm font-semibold flex items-center gap-2.5 shadow-lg transition cursor-pointer"
+            style={{
+              backgroundColor: "var(--env-accent)",
+              color: "var(--env-on-accent)",
+            }}
+            className="pl-4 pr-1.5 py-1.5 rounded-full hover:brightness-95 text-sm font-semibold flex items-center gap-2.5 shadow-lg transition cursor-pointer"
           >
             <span>{hasUsers ? "Get Started" : "Create Admin"}</span>
-            <span
-              style={{ color: "var(--env-accent)" }}
-              className="h-7 w-7 rounded-full bg-white flex items-center justify-center"
-            >
+            <span className="h-7 w-7 rounded-full bg-[#11151B] text-[#C6F24E] flex items-center justify-center">
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
           </button>
@@ -223,10 +222,14 @@ export function AuthView({
             type="button"
             onClick={handleDemo}
             disabled={loading}
-            className="pl-5 pr-2 py-2 rounded-full bg-blue-500 hover:bg-blue-400 disabled:opacity-60 text-white text-sm font-semibold flex items-center gap-3 shadow-xl shadow-blue-500/30 transition cursor-pointer"
+            style={{
+              backgroundColor: "var(--env-accent)",
+              color: "var(--env-on-accent)",
+            }}
+            className="pl-5 pr-2 py-2 rounded-full hover:brightness-95 disabled:opacity-60 text-sm font-semibold flex items-center gap-3 shadow-xl transition cursor-pointer"
           >
             <span>{loading ? "Launching..." : "Launch 1-Click Demo Inbox"}</span>
-            <span className="h-7 w-7 rounded-full bg-white text-blue-600 flex items-center justify-center">
+            <span className="h-7 w-7 rounded-full bg-[#11151B] text-[#C6F24E] flex items-center justify-center">
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
           </button>
@@ -259,10 +262,11 @@ export function AuthView({
           >
             <div>
               <div className="flex items-center gap-2.5 px-2 py-2 mb-5">
-                <div className="h-7 w-7 rounded-lg bg-blue-600 flex items-center justify-center text-white">
-                  <Mail className="h-4 w-4" />
-                </div>
-                <span className="text-sm font-bold text-white">Zinq Mail</span>
+                <img
+                  src="/zinq-logo-dark.svg"
+                  alt="Zinq Mail"
+                  className="h-6 w-auto"
+                />
               </div>
 
               <div className="space-y-1 text-xs">
