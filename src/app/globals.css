@@ -273,3 +273,34 @@
 :root[data-theme="galvanized"] {
   --env-search-bg: #FFFFFF;
 }
+
+/* Marketing: team-size slider */
+.zinq-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: #e3e6de;
+  outline: none;
+}
+.zinq-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #c6f24e;
+  border: 2px solid #11151b;
+  cursor: grab;
+}
+.zinq-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #c6f24e;
+  border: 2px solid #11151b;
+  cursor: grab;
+}
+.zinq-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgba(198, 242, 78, 0.6);
+}
