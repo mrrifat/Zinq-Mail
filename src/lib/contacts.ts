@@ -134,19 +134,21 @@ export function searchAutocompleteContacts(
     q
       ? db
           .prepare(
-            `SELECT DISTINCT from_email as email, from_name as name
+            `SELECT from_email as email, MAX(from_name) as name
              FROM messages
              WHERE user_id = ? AND from_email != '' AND (LOWER(from_email) LIKE ? OR LOWER(from_name) LIKE ?)
-             ORDER BY created_at DESC
+             GROUP BY from_email
+             ORDER BY MAX(created_at) DESC
              LIMIT ?`
           )
           .all(userId, like, like, limit)
       : db
           .prepare(
-            `SELECT DISTINCT from_email as email, from_name as name
+            `SELECT from_email as email, MAX(from_name) as name
              FROM messages
              WHERE user_id = ? AND from_email != ''
-             ORDER BY created_at DESC
+             GROUP BY from_email
+             ORDER BY MAX(created_at) DESC
              LIMIT ?`
           )
           .all(userId, limit)
