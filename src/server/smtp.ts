@@ -11,6 +11,9 @@ import {
   addStorageUsage,
   resolveLocalRecipient,
 } from "../lib/mail/routing";
+import { allocateImapUid, notifyMailboxChange } from "../lib/mail/imap-store";
+import { createSubmissionServer } from "./submission";
+import { createImapServer } from "./imap";
 
 function extractAddresses(
   field: AddressObject | AddressObject[] | undefined
@@ -178,15 +181,18 @@ const server = new SMTPServer({
             const msgId = crypto.randomUUID();
             const rawKey = `raw/${msgId}.eml`;
             await blob.put(rawKey, rawBuffer, "message/rfc822");
+            const imapUid = target.sharedAliasId
+              ? 0
+              : allocateImapUid(db, targetUserId, folder);
 
             db.prepare(
               `INSERT INTO messages (
                 id, user_id, thread_id, folder, from_email, from_name,
                 to_emails, cc_emails, bcc_emails, subject, snippet,
-                text_body, html_body, is_read, is_starred,
+                text_body, html_body, is_read, is_starred, imap_uid,
                 message_id_header, in_reply_to, raw_storage_key,
                 shared_alias_id, auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             ).run(
               msgId,
               targetUserId,
@@ -200,6 +206,7 @@ const server = new SMTPServer({
               snippet,
               textBody,
               htmlBody,
+              imapUid,
               messageIdHeader,
               inReplyTo,
               rawKey,
@@ -210,6 +217,9 @@ const server = new SMTPServer({
               spam.score,
               JSON.stringify(spam.reasons)
             );
+            if (!target.sharedAliasId) {
+              notifyMailboxChange(targetUserId, folder);
+            }
 
             if (parsed.attachments?.length) {
               const attStmt = db.prepare(
@@ -263,3 +273,63 @@ server.listen(port, host, () => {
     `[Zinq SMTP] Inbound mail server listening on ${host}:${port} (STARTTLS=${tls ? "enabled" : "disabled - no cert configured"})`
   );
 });
+
+const submissionPort = Number(
+  process.env.SMTP_SUBMISSION_PORT || (port === 25 ? 587 : 2587)
+);
+const submissionServer = createSubmissionServer({
+  name: process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local",
+  secure: false,
+  tls,
+});
+submissionServer.on("error", (err) => {
+  console.error("[Zinq Submission] Server error:", err);
+});
+submissionServer.listen(submissionPort, host, () => {
+  console.log(
+    `[Zinq Submission] Authenticated SMTP submission listening on ${host}:${submissionPort} (STARTTLS=${tls ? "enabled" : "disabled"})`
+  );
+});
+
+if (tls) {
+  const smtpsPort = Number(
+    process.env.SMTPS_PORT || (port === 25 ? 465 : 2465)
+  );
+  const smtpsServer = createSubmissionServer({
+    name: process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local",
+    secure: true,
+    tls,
+  });
+  smtpsServer.on("error", (err) => {
+    console.error("[Zinq SMTPS] Server error:", err);
+  });
+  smtpsServer.listen(smtpsPort, host, () => {
+    console.log(`[Zinq SMTPS] Implicit TLS submission listening on ${host}:${smtpsPort}`);
+  });
+}
+
+const imapPort = Number(
+  process.env.IMAP_PORT || (port === 25 ? 143 : 2143)
+);
+const imapServer = createImapServer({ secure: false, tls });
+imapServer.on("error", (err) => {
+  console.error("[Zinq IMAP] Server error:", err);
+});
+imapServer.listen(imapPort, host, () => {
+  console.log(
+    `[Zinq IMAP] IMAP4rev1/2 server listening on ${host}:${imapPort} (STARTTLS=${tls ? "enabled" : "disabled"})`
+  );
+});
+
+if (tls) {
+  const imapsPort = Number(
+    process.env.IMAPS_PORT || (port === 25 ? 993 : 2993)
+  );
+  const imapsServer = createImapServer({ secure: true, tls });
+  imapsServer.on("error", (err) => {
+    console.error("[Zinq IMAPS] Server error:", err);
+  });
+  imapsServer.listen(imapsPort, host, () => {
+    console.log(`[Zinq IMAPS] Implicit TLS IMAP listening on ${host}:${imapsPort}`);
+  });
+}
