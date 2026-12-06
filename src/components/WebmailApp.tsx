@@ -31,6 +31,11 @@ import {
   Square,
   Building2,
   Users,
+  Check,
+  Copy,
+  Columns2,
+  Rows3,
+  Smartphone,
 } from "lucide-react";
 import Link from "next/link";
 import type {
@@ -168,6 +173,22 @@ export function WebmailApp({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [layoutMode, setLayoutMode] = useState<"column" | "row">(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("zinq_layout") === "row" ? "row" : "column";
+    }
+    return "column";
+  });
+
+  function updateLayout(next: "column" | "row") {
+    setLayoutMode(next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("zinq_layout", next);
+    }
+  }
+
   const [density, setDensity] = useState<"comfortable" | "compact">(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("zinq_density") === "compact"
@@ -564,21 +585,143 @@ export function WebmailApp({
         </div>
 
         <div className="flex items-center gap-0.5 ml-auto">
-          <button
-            type="button"
-            onClick={() => {
-              setSettingsTab("general");
-              setSettingsOpen(true);
-            }}
-            className="h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
-            title="Settings"
-          >
-            <Settings className="h-[18px] w-[18px]" />
-          </button>
           <div className="relative">
             <button
               type="button"
-              onClick={() => setAccountMenuOpen((v) => !v)}
+              onClick={() => {
+                setAccountMenuOpen(false);
+                setQuickSettingsOpen((v) => !v);
+              }}
+              className="h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
+              title="Quick settings"
+              aria-expanded={quickSettingsOpen}
+            >
+              <Settings className="h-[18px] w-[18px]" />
+            </button>
+
+            {quickSettingsOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setQuickSettingsOpen(false)}
+                />
+                <div
+                  style={{
+                    backgroundColor: "var(--env-card-bg)",
+                    borderColor: "var(--env-card-border)",
+                  }}
+                  className="absolute right-0 top-full mt-2 w-72 rounded-2xl border shadow-2xl p-3 z-50 space-y-3"
+                >
+                  <Link
+                    href="/settings"
+                    onClick={() => setQuickSettingsOpen(false)}
+                    className="w-full h-9 rounded-xl bg-[#C6F24E] text-[#11151B] text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[#b8e63b] transition"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                    All settings
+                  </Link>
+
+                  <div className="space-y-1.5 pt-1 border-t border-[var(--env-card-border)]">
+                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
+                      Layout
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => updateLayout("column")}
+                        className={`px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                          layoutMode === "column"
+                            ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
+                            : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                        }`}
+                      >
+                        <Columns2 className="h-3.5 w-3.5" />
+                        Column
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateLayout("row")}
+                        className={`px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                          layoutMode === "row"
+                            ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
+                            : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                        }`}
+                      >
+                        <Rows3 className="h-3.5 w-3.5" />
+                        Row
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
+                      Density
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(["comfortable", "compact"] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => updateDensity(d)}
+                          className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium capitalize cursor-pointer transition ${
+                            density === d
+                              ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
+                              : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                          }`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
+                      Theme
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {ZINQ_THEMES.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => onSelectTheme(t.id)}
+                          className={`px-2 py-1.5 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition ${
+                            themeId === t.id
+                              ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
+                              : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                          }`}
+                        >
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0 border border-black/15"
+                            style={{ backgroundColor: t.swatches[2] }}
+                          />
+                          <span className="truncate">{t.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-1 border-t border-[var(--env-card-border)]">
+                    <Link
+                      href="/settings?tab=apps"
+                      onClick={() => setQuickSettingsOpen(false)}
+                      className="w-full px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 hover:bg-[var(--env-row-hover)] transition"
+                    >
+                      <Smartphone className="h-3.5 w-3.5" />
+                      Connect apps &amp; devices
+                    </Link>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setQuickSettingsOpen(false);
+                setAccountMenuOpen((v) => !v);
+              }}
               className="ml-1 h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
               title={`${user.name} · ${user.email}`}
               aria-expanded={accountMenuOpen}
@@ -602,28 +745,45 @@ export function WebmailApp({
                     backgroundColor: "var(--env-card-bg)",
                     borderColor: "var(--env-card-border)",
                   }}
-                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl border shadow-2xl p-2 z-50 space-y-1"
+                  className="absolute right-0 top-full mt-2 w-72 rounded-2xl border shadow-2xl p-2 z-50 space-y-1"
                 >
-                  <div className="px-3 py-2 border-b border-[var(--env-card-border)]">
-                    <div className="text-xs font-semibold truncate">
-                      {user.name}
+                  <div className="px-3 py-2.5 border-b border-[var(--env-card-border)] flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold truncate">
+                        {user.name}
+                      </div>
+                      <div className="text-[11px] text-[var(--env-sidebar-muted)] font-mono truncate">
+                        {user.email}
+                      </div>
+                      <span className="mt-1.5 inline-block rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[10px] font-medium capitalize">
+                        {edition} plan
+                      </span>
                     </div>
-                    <div className="text-[11px] text-[var(--env-sidebar-muted)] truncate">
-                      {user.email}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(user.email);
+                        setCopiedEmail(true);
+                        setTimeout(() => setCopiedEmail(false), 1500);
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-[var(--env-sidebar-hover)] text-[var(--env-muted)] cursor-pointer shrink-0"
+                      title="Copy email address"
+                    >
+                      {copiedEmail ? (
+                        <Check className="h-3.5 w-3.5 text-[#3F6E0A]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      setSettingsTab("general");
-                      setSettingsOpen(true);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer text-left"
+                  <Link
+                    href="/settings"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-sidebar-hover)] transition text-left"
                   >
                     <Settings className="h-3.5 w-3.5" />
                     Settings
-                  </button>
+                  </Link>
                   {edition !== "free" &&
                     (user.role === "owner" || user.role === "admin") && (
                     <>
@@ -930,8 +1090,16 @@ export function WebmailApp({
             <section
               style={{ borderColor: "var(--env-card-border)" }}
               className={`${
-                selectedId ? "hidden md:flex" : "flex"
-              } flex-col min-w-0 w-full md:w-[360px] lg:w-[400px] xl:w-[440px] md:border-r shrink-0`}
+                selectedId
+                  ? layoutMode === "row"
+                    ? "hidden"
+                    : "hidden md:flex"
+                  : "flex"
+              } flex-col min-w-0 ${
+                layoutMode === "row"
+                  ? "flex-1 w-full"
+                  : "w-full md:w-[360px] lg:w-[400px] xl:w-[440px] md:border-r shrink-0"
+              }`}
               aria-label="Message list"
             >
               {/* List header */}
@@ -1262,7 +1430,13 @@ export function WebmailApp({
 
             {/* Reading pane */}
             <main
-              className={`${selectedId ? "flex" : "hidden md:flex"} flex-1 flex-col min-w-0`}
+              className={`${
+                selectedId
+                  ? "flex"
+                  : layoutMode === "row"
+                    ? "hidden"
+                    : "hidden md:flex"
+              } flex-1 flex-col min-w-0`}
               aria-label="Reading pane"
             >
               {!selectedId ? (
@@ -1303,7 +1477,9 @@ export function WebmailApp({
                         setSelectedId("");
                         setDetail(null);
                       }}
-                      className="md:hidden h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)]"
+                      className={`${
+                        layoutMode === "row" ? "inline-flex" : "md:hidden inline-flex"
+                      } h-9 w-9 items-center justify-center rounded-md hover:bg-[var(--env-row-hover)]`}
                       aria-label="Back to list"
                     >
                       <ArrowLeft className="h-4 w-4" />

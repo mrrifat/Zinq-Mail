@@ -51,7 +51,7 @@ test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS recor
     keys.selector,
     keys.publicKey
   );
-  assert.equal(records.length, 5);
+  assert.equal(records.length, 7);
   assert.ok(
     records.some((r) => r.type === "MX" && r.value === "mail.example.com")
   );
@@ -59,6 +59,11 @@ test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS recor
     records.some((r) => r.type === "TXT" && r.host === "zinq._domainkey")
   );
   assert.ok(records.some((r) => r.type === "TXT" && r.host === "_dmarc"));
+  assert.ok(records.some((r) => r.type === "TXT" && r.host === "_mta-sts"));
+  assert.ok(records.some((r) => r.type === "TXT" && r.host === "_smtp._tls"));
+  assert.ok(
+    records.some((r) => r.type === "TXT" && r.host === "@" && r.value.endsWith("-all"))
+  );
 });
 
 test("checkRateLimit enforces maxRequests within window", () => {
