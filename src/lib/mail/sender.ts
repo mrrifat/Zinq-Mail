@@ -9,6 +9,7 @@ import {
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { sendWebPushToUser } from "../push";
 import { poolForPlan, selectSendingIpForPlan } from "./ip-pools";
+import { dispatchWebhookEvent } from "../api/webhooks";
 import { checkAndRecordOutboundSend } from "../cloud/plans";
 import { isCloudEdition, isFreeEdition } from "../edition";
 import { hasStorageCapacity } from "./message-cleanup";
@@ -250,6 +251,11 @@ export async function sendEmail(input: SendMailInput): Promise<{
             body: input.subject || "(No subject)",
             url: "/",
             tag: `msg-${inboxMsgId}`,
+          }).catch(() => {});
+          void dispatchWebhookEvent(target.userId, "message.received", {
+            messageId: inboxMsgId,
+            from: input.fromEmail,
+            subject: input.subject || "(No subject)",
           }).catch(() => {});
         }
 

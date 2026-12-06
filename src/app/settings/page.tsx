@@ -22,6 +22,7 @@ import {
   Shield,
   Smartphone,
   User,
+  Code2,
   X,
 } from "lucide-react";
 import { applyZinqTheme, type ThemeId } from "@/lib/themes";
@@ -44,6 +45,7 @@ import { SectionEmailApps } from "@/components/settings/SectionEmailApps";
 import { SectionImportExport } from "@/components/settings/SectionImportExport";
 import { SectionAppearance } from "@/components/settings/SectionAppearance";
 import { SectionShortcuts } from "@/components/settings/SectionShortcuts";
+import { SectionDevelopers } from "@/components/settings/SectionDevelopers";
 
 type SectionId =
   | "account"
@@ -58,6 +60,7 @@ type SectionId =
   | "notifications"
   | "security"
   | "apps"
+  | "developers"
   | "importexport"
   | "appearance"
   | "shortcuts";
@@ -81,7 +84,8 @@ const SECTIONS: SectionDef[] = [
   { id: "labels", label: "Labels & folders", keywords: "rename color reorder sidebar unread", icon: FolderKanban },
   { id: "notifications", label: "Notifications", keywords: "desktop sound digest important", icon: Bell },
   { id: "security", label: "Security", keywords: "password 2fa totp app passwords sessions activity recovery", icon: Shield },
-  { id: "apps", label: "Email apps", keywords: "imap smtp autoconfig mobileconfig qr", icon: Smartphone },
+  { id: "apps", label: "Email apps", keywords: "imap smtp autoconfig mobileconfig qr caldav carddav", icon: Smartphone },
+  { id: "developers", label: "API, MCP & Webhooks", keywords: "api key rest mcp webhook developer automation", icon: Code2 },
   { id: "importexport", label: "Import & export", keywords: "gmail microsoft mbox eml migration", icon: Download },
   { id: "appearance", label: "Appearance", keywords: "theme dark mode accent", icon: Palette },
   { id: "shortcuts", label: "Keyboard shortcuts", keywords: "keys hotkeys navigation", icon: Keyboard },
@@ -551,6 +555,7 @@ function SettingsPageInner() {
             />
           )}
           {activeSection === "apps" && <SectionEmailApps userEmail={user.email} />}
+          {activeSection === "developers" && <SectionDevelopers />}
           {activeSection === "importexport" && (
             <SectionImportExport userRole={user.role} />
           )}
