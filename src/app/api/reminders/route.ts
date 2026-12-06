@@ -1,0 +1,71 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
+
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const db = getDb();
+  const nowIso = new Date().toISOString();
+
+  const reminders = db
+    .prepare(
+      `SELECT id, thread_id, folder, from_email, from_name, subject, snippet, remind_at, reminder_note, reminder_triggered, created_at
+       FROM messages
+       WHERE user_id = ? AND remind_at != '' AND reminder_triggered = 0 AND folder NOT IN ('trash', 'spam')
+       ORDER BY remind_at ASC`
+    )
+    .all(user.id) as Array<Record<string, unknown>>;
+
+  const due = reminders.filter((r) => String(r.remind_at) <= nowIso);
+
+  return NextResponse.json({
+    reminders,
+    dueCount: due.length,
+  });
+}
+
+const dismissSchema = z.object({
+  messageId: z.string().min(1),
+  action: z.enum(["dismiss", "snooze"]),
+  remindAt: z.string().optional(),
+});
+
+export async function POST(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const parsed = dismissSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid reminder action" }, { status: 400 });
+  }
+
+  const db = getDb();
+  if (parsed.data.action === "dismiss") {
+    db.prepare(
+      "UPDATE messages SET reminder_triggered = 1, remind_at = '', reminder_note = '' WHERE id = ? AND user_id = ?"
+    ).run(parsed.data.messageId, user.id);
+    return NextResponse.json({ ok: true });
+  }
+
+  if (!parsed.data.remindAt) {
+    return NextResponse.json({ error: "remindAt required" }, { status: 400 });
+  }
+  const dt = new Date(parsed.data.remindAt);
+  if (Number.isNaN(dt.getTime())) {
+    return NextResponse.json({ error: "Invalid date" }, { status: 400 });
+  }
+
+  db.prepare(
+    "UPDATE messages SET remind_at = ?, reminder_triggered = 0 WHERE id = ? AND user_id = ?"
+  ).run(dt.toISOString(), parsed.data.messageId, user.id);
+
+  return NextResponse.json({ ok: true, remindAt: dt.toISOString() });
+}

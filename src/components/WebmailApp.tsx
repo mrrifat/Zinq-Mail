@@ -36,6 +36,12 @@ import {
   Columns2,
   Rows3,
   Smartphone,
+  Clock,
+  CalendarClock,
+  SlidersHorizontal,
+  BellRing,
+  UserPlus,
+  Undo2,
 } from "lucide-react";
 import Link from "next/link";
 import type {
@@ -48,7 +54,12 @@ import type {
 } from "@/lib/types";
 import type { ThemeId } from "@/lib/themes";
 import { ZINQ_THEMES } from "@/lib/themes";
-import { ComposeModal, type ComposeInitialData } from "./ComposeModal";
+import {
+  ComposeModal,
+  type ComposeInitialData,
+  type UndoPendingPayload,
+} from "./ComposeModal";
+import { ContactsModal } from "./ContactsModal";
 import { DomainsModal } from "./DomainsModal";
 import { SettingsModal, type SettingsTab } from "./SettingsModal";
 import { EmailBody } from "./EmailBody";
@@ -70,6 +81,8 @@ const FOLDERS: Array<{
 }> = [
   { key: "inbox", label: "Inbox", icon: Inbox },
   { key: "starred", label: "Starred", icon: Star },
+  { key: "snoozed", label: "Snoozed", icon: Clock },
+  { key: "scheduled", label: "Scheduled", icon: CalendarClock },
   { key: "sent", label: "Sent", icon: Send },
   { key: "drafts", label: "Drafts", icon: FileText },
   { key: "archive", label: "Archive", icon: Archive },
@@ -169,8 +182,44 @@ export function WebmailApp({
   const [composeInitial, setComposeInitial] = useState<
     ComposeInitialData | undefined
   >(undefined);
+  const [contactsOpen, setContactsOpen] = useState(false);
   const [domainsOpen, setDomainsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Search filters
+  const [searchFiltersOpen, setSearchFiltersOpen] = useState(false);
+  const [filterFrom, setFilterFrom] = useState("");
+  const [filterHasAttachment, setFilterHasAttachment] = useState(false);
+  const [filterAfter, setFilterAfter] = useState("");
+  const [filterBefore, setFilterBefore] = useState("");
+
+  // Scheduled, Undo Send, Snooze, Reminders, Prefs
+  const [scheduledItems, setScheduledItems] = useState<
+    Array<{
+      id: string;
+      to_emails: string[];
+      subject: string;
+      send_at: string;
+      from_email: string;
+    }>
+  >([]);
+  const [undoState, setUndoState] = useState<
+    (UndoPendingPayload & { remaining: number }) | null
+  >(null);
+  const [dueReminders, setDueReminders] = useState<
+    Array<{ id: string; subject: string; from_email: string; remind_at: string }>
+  >([]);
+  const [snoozeMenuOpen, setSnoozeMenuOpen] = useState(false);
+  const [reminderMenuOpen, setReminderMenuOpen] = useState(false);
+  const [composePrefs, setComposePrefs] = useState<{
+    perAddressSignatures: Record<string, string>;
+    defaultFromAddress: string;
+    undoSendSeconds: number;
+  }>({
+    perAddressSignatures: {},
+    defaultFromAddress: "",
+    undoSendSeconds: 5,
+  });
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
@@ -222,9 +271,106 @@ export function WebmailApp({
     setTimeout(() => setToast(""), 4000);
   }
 
+  async function handleUndoSend() {
+    if (!undoState) return;
+    const target = undoState;
+    setUndoState(null);
+    try {
+      const res = await fetch(`/api/scheduled/${target.scheduledId}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const r = data.restored;
+        if (r) {
+          setComposeInitial({
+            fromEmail: r.fromEmail,
+            to: (r.to || []).join(", "),
+            cc: (r.cc || []).join(", "),
+            bcc: (r.bcc || []).join(", "),
+            subject: r.subject,
+            textBody: r.textBody,
+            inReplyTo: r.inReplyTo,
+            threadId: r.threadId,
+          });
+          setComposeOpen(true);
+        }
+        showToast("Sending cancelled — restored to composer");
+      }
+    } catch {
+      showToast("Could not cancel send");
+    }
+  }
+
+  async function handleSnooze(messageId: string, hours: number) {
+    setSnoozeMenuOpen(false);
+    const dt = new Date(Date.now() + hours * 3600 * 1000);
+    const res = await fetch(`/api/messages/${messageId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ snoozedUntil: dt.toISOString() }),
+    });
+    if (res.ok) {
+      showToast(`Snoozed until ${dt.toLocaleString()}`);
+      setSelectedId("");
+      setDetail(null);
+      void fetchMessages();
+    }
+  }
+
+  async function handleSetReminder(messageId: string, hours: number) {
+    setReminderMenuOpen(false);
+    const dt = new Date(Date.now() + hours * 3600 * 1000);
+    const res = await fetch(`/api/messages/${messageId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ remindAt: dt.toISOString() }),
+    });
+    if (res.ok) {
+      showToast(`Reminder set for ${dt.toLocaleString()}`);
+      void fetchMessages();
+    }
+  }
+
+  async function handleDismissReminder(messageId: string) {
+    await fetch("/api/reminders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messageId, action: "dismiss" }),
+    });
+    setDueReminders((prev) => prev.filter((r) => r.id !== messageId));
+  }
+
+  async function handleCancelScheduled(id: string) {
+    const res = await fetch(`/api/scheduled/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast("Scheduled email cancelled");
+      void fetchMessages();
+    }
+  }
+
+  async function handleSendScheduledNow(id: string) {
+    const res = await fetch(`/api/scheduled/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "send_now" }),
+    });
+    if (res.ok) {
+      showToast("Sent immediately");
+      void fetchMessages();
+    }
+  }
+
   const fetchMessages = useCallback(async () => {
     setLoadingList(true);
     try {
+      if (folder === "scheduled" && !activeLabelId && !activeSharedId) {
+        const res = await fetch("/api/scheduled");
+        if (res.ok) {
+          const data = await res.json();
+          setScheduledItems(data.scheduled || []);
+        }
+      }
       const params = new URLSearchParams();
       if (activeSharedId) {
         params.set("sharedAliasId", activeSharedId);
@@ -236,16 +382,71 @@ export function WebmailApp({
       if (searchQuery.trim()) {
         params.set("q", searchQuery.trim());
       }
+      if (filterFrom.trim()) params.set("from", filterFrom.trim());
+      if (filterHasAttachment) params.set("hasAttachment", "1");
+      if (filterAfter) params.set("after", filterAfter);
+      if (filterBefore) params.set("before", filterBefore);
+
       const res = await fetch(`/api/messages?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         setMessages(data.messages || []);
         setCounts(data.counts || {});
       }
+
+      const remRes = await fetch("/api/reminders");
+      if (remRes.ok) {
+        const remData = await remRes.json();
+        const nowIso = new Date().toISOString();
+        setDueReminders(
+          (remData.reminders || []).filter(
+            (r: { remind_at: string }) => r.remind_at <= nowIso
+          )
+        );
+      }
     } finally {
       setLoadingList(false);
     }
-  }, [folder, activeLabelId, activeSharedId, searchQuery]);
+  }, [
+    folder,
+    activeLabelId,
+    activeSharedId,
+    searchQuery,
+    filterFrom,
+    filterHasAttachment,
+    filterAfter,
+    filterBefore,
+  ]);
+
+  useEffect(() => {
+    fetch("/api/settings/preferences")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.preferences) {
+          setComposePrefs({
+            perAddressSignatures: d.preferences.perAddressSignatures || {},
+            defaultFromAddress: d.preferences.defaultFromAddress || "",
+            undoSendSeconds: d.preferences.undoSendSeconds ?? 5,
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!undoState) return;
+    if (undoState.remaining <= 0) {
+      setUndoState(null);
+      void fetchMessages();
+      return;
+    }
+    const t = setTimeout(() => {
+      setUndoState((prev) =>
+        prev ? { ...prev, remaining: prev.remaining - 1 } : null
+      );
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [undoState, fetchMessages]);
 
   useEffect(() => {
     const initTimer = setTimeout(() => {
@@ -559,28 +760,117 @@ export function WebmailApp({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search mail"
+            placeholder="Search mail (supports from:, has:attachment, after:YYYY-MM-DD)"
             aria-label="Search mail"
             style={{
               backgroundColor: "var(--env-search-bg)",
               color: "var(--env-sidebar-fg)",
               borderColor: "var(--env-sidebar-border)",
             }}
-            className="w-full h-10 pl-11 pr-10 rounded-full border text-[14px] placeholder:opacity-60 placeholder:text-current focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)] transition"
+            className="w-full h-10 pl-11 pr-20 rounded-full border text-[14px] placeholder:opacity-60 placeholder:text-current focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)] transition"
           />
-          {searchQuery ? (
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            {(searchQuery || filterFrom || filterHasAttachment || filterAfter || filterBefore) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setFilterFrom("");
+                  setFilterHasAttachment(false);
+                  setFilterAfter("");
+                  setFilterBefore("");
+                }}
+                className="p-1 rounded-full opacity-60 hover:opacity-100"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full opacity-60 hover:opacity-100"
-              aria-label="Clear search"
+              onClick={() => setSearchFiltersOpen((v) => !v)}
+              className={`p-1.5 rounded-full transition ${
+                filterFrom || filterHasAttachment || filterAfter || filterBefore
+                  ? "text-indigo-500 bg-indigo-500/10"
+                  : "opacity-60 hover:opacity-100"
+              }`}
+              title="Search filters"
+              aria-label="Search filters"
             >
-              <X className="h-4 w-4" />
+              <SlidersHorizontal className="h-4 w-4" />
             </button>
-          ) : (
-            <kbd className="hidden sm:inline-block absolute right-3.5 top-1/2 -translate-y-1/2 px-1.5 text-[11px] font-mono opacity-50 border border-current/30 rounded pointer-events-none">
-              /
-            </kbd>
+          </div>
+
+          {searchFiltersOpen && (
+            <div
+              style={{
+                backgroundColor: "var(--env-card-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className="absolute left-0 right-0 top-full mt-2 rounded-2xl border shadow-2xl p-4 z-50 space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block text-[11px] opacity-70 mb-1">From</label>
+                  <input
+                    type="text"
+                    value={filterFrom}
+                    onChange={(e) => setFilterFrom(e.target.value)}
+                    placeholder="sender@domain.com"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-transparent"
+                  />
+                </div>
+                <div className="flex items-end pb-1">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={filterHasAttachment}
+                      onChange={(e) => setFilterHasAttachment(e.target.checked)}
+                    />
+                    <span>Has attachment</span>
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-[11px] opacity-70 mb-1">After date</label>
+                  <input
+                    type="date"
+                    value={filterAfter}
+                    onChange={(e) => setFilterAfter(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] opacity-70 mb-1">Before date</label>
+                  <input
+                    type="date"
+                    value={filterBefore}
+                    onChange={(e) => setFilterBefore(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-black/10 dark:border-white/15 bg-transparent"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterFrom("");
+                    setFilterHasAttachment(false);
+                    setFilterAfter("");
+                    setFilterBefore("");
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs opacity-70 hover:opacity-100"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchFiltersOpen(false)}
+                  className="px-3 py-1.5 rounded-lg btn-zinq-primary text-xs font-semibold"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
@@ -884,8 +1174,17 @@ export function WebmailApp({
                 const active = !activeLabelId && !activeSharedId && folder === f.key;
                 const unread = counts[f.key]?.unread || 0;
                 const draftCount =
-                  f.key === "drafts" ? counts.drafts?.total || 0 : 0;
-                const badge = f.key === "drafts" ? draftCount : unread;
+                  f.key === "drafts"
+                    ? counts.drafts?.total || 0
+                    : f.key === "scheduled"
+                      ? counts.scheduled?.total || 0
+                      : f.key === "snoozed"
+                        ? counts.snoozed?.total || 0
+                        : 0;
+                const badge =
+                  f.key === "drafts" || f.key === "scheduled" || f.key === "snoozed"
+                    ? draftCount
+                    : unread;
                 const Icon = f.icon;
                 return (
                   <button
@@ -922,6 +1221,28 @@ export function WebmailApp({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Contacts & DMARC Tools */}
+            <div className="mt-4 pt-3 border-t border-[var(--env-sidebar-border)] space-y-px">
+              <button
+                type="button"
+                onClick={() => {
+                  setContactsOpen(true);
+                  setSidebarOpen(false);
+                }}
+                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
+              >
+                <UserPlus className="h-4 w-4 shrink-0 opacity-75" />
+                <span className="flex-1 text-left truncate">Contacts</span>
+              </button>
+              <Link
+                href="/dmarc"
+                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
+              >
+                <ShieldCheck className="h-4 w-4 shrink-0 opacity-75" />
+                <span className="flex-1 text-left truncate">DMARC &amp; IP Health</span>
+              </Link>
             </div>
 
             {/* Labels */}
@@ -1215,9 +1536,94 @@ export function WebmailApp({
                 )}
               </div>
 
+              {/* Due Reminders Banner */}
+              {dueReminders.length > 0 && (
+                <div className="px-3 py-2 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800/60 space-y-1.5">
+                  {dueReminders.map((rem) => (
+                    <div
+                      key={rem.id}
+                      className="flex items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const match = messages.find((m) => m.id === rem.id);
+                          if (match) {
+                            void openMessage(match);
+                          } else {
+                            setSelectedId(rem.id);
+                            void fetch(`/api/messages/${rem.id}`)
+                              .then((r) => (r.ok ? r.json() : null))
+                              .then((d) => {
+                                if (d?.message) setDetail(d);
+                              });
+                          }
+                        }}
+                        className="flex items-center gap-1.5 truncate font-medium hover:underline text-left"
+                      >
+                        <BellRing className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                        <span className="truncate">Reminder: {rem.subject}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDismissReminder(rem.id)}
+                        className="text-[11px] px-2 py-0.5 rounded bg-amber-200/70 dark:bg-amber-900/60 hover:opacity-80 shrink-0"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Rows */}
               <div className="flex-1 overflow-y-auto pb-24 md:pb-0">
-                {loadingList && messages.length === 0 ? (
+                {folder === "scheduled" && !activeLabelId && !activeSharedId ? (
+                  scheduledItems.length === 0 ? (
+                    <div className="h-full min-h-[260px] flex flex-col items-center justify-center px-6 text-center">
+                      <CalendarClock className="h-7 w-7 opacity-40 mb-2" />
+                      <p className="text-sm font-semibold">No scheduled emails</p>
+                      <p className="text-xs text-[var(--env-muted)] mt-1">
+                        Use the arrow next to Send in the composer to schedule an email.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[var(--env-card-border)]">
+                      {scheduledItems.map((item) => (
+                        <div
+                          key={item.id}
+                          className="px-4 py-3 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold truncate">
+                              To: {item.to_emails.join(", ")}
+                            </div>
+                            <div className="text-xs truncate mt-0.5">{item.subject}</div>
+                            <div className="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5">
+                              Scheduled: {new Date(item.send_at).toLocaleString()}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => void handleSendScheduledNow(item.id)}
+                              className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold"
+                            >
+                              Send now
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleCancelScheduled(item.id)}
+                              className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/15 text-[11px]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : loadingList && messages.length === 0 ? (
                   <div aria-hidden className="divide-y divide-[var(--env-card-border)]">
                     {[0, 1, 2, 3, 4, 5].map((i) => (
                       <div key={i} className="px-4 py-3.5 flex gap-3 animate-pulse">
@@ -1513,6 +1919,104 @@ export function WebmailApp({
                     >
                       <Archive className="h-4 w-4" />
                     </button>
+
+                    {/* Snooze */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSnoozeMenuOpen((v) => !v);
+                          setReminderMenuOpen(false);
+                        }}
+                        className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Snooze"
+                      >
+                        <Clock className="h-4 w-4" />
+                      </button>
+                      {snoozeMenuOpen && (
+                        <div
+                          style={{
+                            backgroundColor: "var(--env-card-bg)",
+                            borderColor: "var(--env-card-border)",
+                          }}
+                          className="absolute left-0 top-full mt-1 w-48 rounded-xl border shadow-xl p-1.5 z-50 text-xs space-y-0.5"
+                        >
+                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider opacity-60">
+                            Snooze until
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleSnooze(detail.message.id, 3)}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
+                          >
+                            Later today (+3h)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleSnooze(detail.message.id, 24)}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
+                          >
+                            Tomorrow (+24h)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleSnooze(detail.message.id, 168)}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
+                          >
+                            Next week (+7d)
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Follow-up Reminder */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReminderMenuOpen((v) => !v);
+                          setSnoozeMenuOpen(false);
+                        }}
+                        className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Set follow-up reminder"
+                      >
+                        <BellRing className="h-4 w-4" />
+                      </button>
+                      {reminderMenuOpen && (
+                        <div
+                          style={{
+                            backgroundColor: "var(--env-card-bg)",
+                            borderColor: "var(--env-card-border)",
+                          }}
+                          className="absolute left-0 top-full mt-1 w-48 rounded-xl border shadow-xl p-1.5 z-50 text-xs space-y-0.5"
+                        >
+                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider opacity-60">
+                            Remind me
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleSetReminder(detail.message.id, 2)}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
+                          >
+                            In 2 hours
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleSetReminder(detail.message.id, 24)}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
+                          >
+                            Tomorrow
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleSetReminder(detail.message.id, 72)}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
+                          >
+                            In 3 days
+                          </button>
+                        </div>
+                      )}
+                    </div>
                     {detail.message.folder === "trash" ? (
                       <button
                         type="button"
@@ -1787,12 +2291,29 @@ export function WebmailApp({
         <ComposeModal
           fromEmail={user.email}
           signature={user.signature}
+          perAddressSignatures={composePrefs.perAddressSignatures}
+          defaultFromAddress={composePrefs.defaultFromAddress}
+          undoSendSeconds={composePrefs.undoSendSeconds}
           initial={composeInitial}
           onClose={() => setComposeOpen(false)}
           onSent={(summary) => {
             setComposeOpen(false);
             showToast(summary);
             fetchMessages();
+          }}
+          onUndoPending={(payload) => {
+            setComposeOpen(false);
+            setUndoState({ ...payload, remaining: payload.undoSeconds });
+          }}
+        />
+      )}
+
+      {contactsOpen && (
+        <ContactsModal
+          onClose={() => setContactsOpen(false)}
+          onComposeTo={(email) => {
+            setComposeInitial({ to: email });
+            setComposeOpen(true);
           }}
         />
       )}
@@ -1817,7 +2338,23 @@ export function WebmailApp({
         />
       )}
 
-      {toast && (
+      {undoState && (
+        <div className="fixed bottom-20 md:bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg flex items-center gap-3">
+          <span>
+            Sending to {undoState.to[0]} in {undoState.remaining}s...
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleUndoSend()}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C6F24E] text-[#11151B] font-semibold hover:bg-[#b8e63b]"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            Undo
+          </button>
+        </div>
+      )}
+
+      {toast && !undoState && (
         <div className="fixed bottom-20 md:bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg">
           {toast}
         </div>

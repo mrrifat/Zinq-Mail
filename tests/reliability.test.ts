@@ -4,7 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
-import { getDatabaseDriver, getDb } from "../src/lib/db";
+import {
+  assertCloudDatabaseConfigured,
+  getDatabaseDriver,
+  getDb,
+} from "../src/lib/db";
 import {
   classifyDeliveryError,
   enqueueOutboundRetry,
@@ -174,10 +178,22 @@ test("Reliability: translateSqlForPostgres converts SQLite syntax and preserves 
   );
 
   const prevUrl = process.env.DATABASE_URL;
+  const prevEdition = process.env.ZINQ_EDITION;
   process.env.DATABASE_URL = "postgresql://zinq:pass@localhost:5432/zinq";
   assert.equal(getDatabaseDriver(), "postgres");
+
+  delete process.env.DATABASE_URL;
+  process.env.ZINQ_EDITION = "cloud";
+  assert.equal(getDatabaseDriver(), "postgres");
+  assert.throws(() => assertCloudDatabaseConfigured(), /requires PostgreSQL/);
+
+  process.env.DATABASE_URL = "postgresql://zinq:pass@localhost:5432/zinq";
+  assert.doesNotThrow(() => assertCloudDatabaseConfigured());
+
   if (prevUrl === undefined) delete process.env.DATABASE_URL;
   else process.env.DATABASE_URL = prevUrl;
+  if (prevEdition === undefined) delete process.env.ZINQ_EDITION;
+  else process.env.ZINQ_EDITION = prevEdition;
 });
 
 test("Reliability: createBackup, verifyBackup, and restoreBackup round-trip SQLite + mail storage", () => {

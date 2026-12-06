@@ -1,0 +1,172 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { Star, Users, Clock } from "lucide-react";
+
+interface Suggestion {
+  email: string;
+  name: string;
+  source: "contact" | "directory" | "recent";
+  is_favorite?: number;
+}
+
+interface EmailAutocompleteInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+  ariaLabel?: string;
+}
+
+export function EmailAutocompleteInput({
+  value,
+  onChange,
+  placeholder,
+  className,
+  ariaLabel,
+}: EmailAutocompleteInputProps) {
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Extract the current token after the last comma/semicolon
+  const parts = value.split(/[,;]/);
+  const currentToken = (parts[parts.length - 1] || "").trim();
+
+  useEffect(() => {
+    if (!open && !currentToken) return;
+    const timer = setTimeout(async () => {
+      if (abortRef.current) abortRef.current.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      try {
+        const res = await fetch(
+          `/api/contacts?autocomplete=1&q=${encodeURIComponent(currentToken)}`,
+          { signal: ctrl.signal }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { suggestions?: Suggestion[] };
+        const existing = new Set(
+          parts
+            .slice(0, -1)
+            .map((p) => p.trim().toLowerCase())
+            .filter(Boolean)
+        );
+        const filtered = (data.suggestions || []).filter(
+          (s) => !existing.has(s.email.toLowerCase())
+        );
+        setSuggestions(filtered);
+        setActiveIndex(0);
+      } catch {
+        // Ignore aborted requests
+      }
+    }, 120);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentToken, open]);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  function selectSuggestion(s: Suggestion) {
+    const prefix = parts.slice(0, -1).map((p) => p.trim()).filter(Boolean);
+    const next = [...prefix, s.email].join(", ") + ", ";
+    onChange(next);
+    setOpen(false);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!open || suggestions.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % suggestions.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex(
+        (prev) => (prev - 1 + suggestions.length) % suggestions.length
+      );
+    } else if (e.key === "Enter" || e.key === "Tab") {
+      if (suggestions[activeIndex]) {
+        e.preventDefault();
+        selectSuggestion(suggestions[activeIndex]);
+      }
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div ref={containerRef} className="relative flex-1 min-w-0">
+      <input
+        type="text"
+        value={value}
+        aria-label={ariaLabel}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setOpen(true);
+        }}
+        onKeyDown={handleKeyDown}
+        placeholder={placeholder}
+        className={className}
+        autoComplete="off"
+      />
+      {open && suggestions.length > 0 && (
+        <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl overflow-hidden max-h-60 overflow-y-auto">
+          {suggestions.map((s, idx) => (
+            <button
+              key={s.email}
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                selectSuggestion(s);
+              }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs transition ${
+                idx === activeIndex
+                  ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-100"
+                  : "hover:bg-zinc-50 dark:hover:bg-zinc-800/70 text-zinc-800 dark:text-zinc-200"
+              }`}
+            >
+              <div className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200 flex items-center justify-center font-semibold text-[11px] shrink-0">
+                {(s.name || s.email)[0]?.toUpperCase() || "?"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="font-medium truncate">
+                  {s.name || s.email}
+                </div>
+                {s.name && (
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate font-mono">
+                    {s.email}
+                  </div>
+                )}
+              </div>
+              <span className="text-[10px] text-zinc-400 flex items-center gap-1 shrink-0">
+                {s.is_favorite ? (
+                  <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                ) : s.source === "directory" ? (
+                  <Users className="w-3 h-3" />
+                ) : s.source === "recent" ? (
+                  <Clock className="w-3 h-3" />
+                ) : null}
+                {s.source}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

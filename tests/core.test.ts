@@ -11,7 +11,7 @@ import {
 } from "../src/lib/mail/dkim";
 import { checkRateLimit } from "../src/lib/rate-limit";
 import { SqliteAdapter } from "../src/lib/storage/db-adapter";
-import { runMigrations } from "../src/lib/migrations";
+import { MIGRATIONS, runMigrations } from "../src/lib/migrations";
 import {
   LocalBlobStorage,
   migrateBase64Attachments,
@@ -80,7 +80,7 @@ test("runMigrations applies versioned migrations idempotently", () => {
   const adapter = new SqliteAdapter(db);
 
   const first = runMigrations(adapter);
-  assert.deepEqual(first, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(first, MIGRATIONS.map((m) => m.version));
 
   const second = runMigrations(adapter);
   assert.deepEqual(second, []);

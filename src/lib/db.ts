@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { generateDkimKeyPair } from "./mail/dkim";
+import { isCloudEdition } from "./edition";
 import { SqliteAdapter, type DbAdapter } from "./storage/db-adapter";
 import {
   PostgresAdapter,
@@ -21,7 +22,22 @@ export function getDatabaseDriver(): "sqlite" | "postgres" {
   if (explicit === "postgres" || explicit === "postgresql") return "postgres";
   const url = process.env.DATABASE_URL || process.env.ZINQ_DATABASE_URL || "";
   if (/^postgres(ql)?:\/\//i.test(url)) return "postgres";
+  if (isCloudEdition() && process.env.ZINQ_ALLOW_SQLITE_IN_CLOUD !== "true") {
+    return "postgres";
+  }
   return "sqlite";
+}
+
+export function assertCloudDatabaseConfigured(): void {
+  if (
+    isCloudEdition() &&
+    process.env.ZINQ_ALLOW_SQLITE_IN_CLOUD !== "true" &&
+    !getDatabaseUrl()
+  ) {
+    throw new Error(
+      "Zinq Cloud edition requires PostgreSQL from day one. Set DATABASE_URL=postgresql://... (SQLite is disabled in Cloud mode)."
+    );
+  }
 }
 
 export function getDatabaseUrl(): string {
@@ -95,6 +111,7 @@ export function getDb(): DatabaseSync {
   }
 
   if (getDatabaseDriver() === "postgres") {
+    assertCloudDatabaseConfigured();
     const url = getDatabaseUrl();
     if (!url) {
       throw new Error(

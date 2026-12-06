@@ -4,6 +4,15 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail/sender";
+import { canSendAs } from "@/lib/mail/mail-auth";
+import { recordContactInteraction } from "@/lib/contacts";
+import { buildFtsMatchQuery, parseSearchFilters } from "@/lib/mail/search";
+import {
+  ensureBackgroundScheduler,
+  processDueScheduledMessages,
+  scheduleOutgoingMessage,
+  unsnoozeDueMessages,
+} from "@/lib/mail/scheduler";
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
@@ -11,11 +20,30 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  ensureBackgroundScheduler();
+  try {
+    unsnoozeDueMessages();
+    await processDueScheduledMessages();
+  } catch (err) {
+    console.warn("[Messages GET] Scheduler tick error:", err);
+  }
+
   const { searchParams } = new URL(req.url);
   const folder = searchParams.get("folder") || "inbox";
   const labelId = searchParams.get("labelId") || "";
   const sharedAliasId = searchParams.get("sharedAliasId") || "";
-  const q = (searchParams.get("q") || "").trim();
+  const rawQ = (searchParams.get("q") || "").trim();
+  const explicitFrom = searchParams.get("from") || "";
+  const explicitHasAttachment = searchParams.get("hasAttachment") === "1";
+  const explicitAfter = searchParams.get("after") || "";
+  const explicitBefore = searchParams.get("before") || "";
+
+  const parsedSearch = parseSearchFilters(rawQ, {
+    from: explicitFrom,
+    hasAttachment: explicitHasAttachment,
+    after: explicitAfter,
+    before: explicitBefore,
+  });
 
   const db = getDb();
 
@@ -56,13 +84,73 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  if (q) {
+  if (parsedSearch.from) {
+    const fromLike = `%${parsedSearch.from.toLowerCase()}%`;
+    conditions.push(
+      "(LOWER(m.from_email) LIKE ? OR LOWER(m.from_name) LIKE ?)"
+    );
+    params.push(fromLike, fromLike);
+  }
+
+  if (parsedSearch.hasAttachment) {
+    conditions.push(
+      "EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id)"
+    );
+  }
+
+  if (parsedSearch.after) {
+    conditions.push("m.created_at >= ?");
+    params.push(parsedSearch.after);
+  }
+
+  if (parsedSearch.before) {
+    const beforeBound =
+      parsedSearch.before.length === 10
+        ? `${parsedSearch.before}T23:59:59.999Z`
+        : parsedSearch.before;
+    conditions.push("m.created_at <= ?");
+    params.push(beforeBound);
+  }
+
+  if (parsedSearch.isUnread) {
+    conditions.push("m.is_read = 0");
+  }
+
+  if (parsedSearch.isStarred) {
+    conditions.push("m.is_starred = 1");
+  }
+
+  const ftsQuery = buildFtsMatchQuery(parsedSearch.text);
+  let useFts = false;
+
+  if (ftsQuery) {
+    try {
+      // Probe if messages_fts exists and accepts MATCH
+      db.prepare(
+        "SELECT message_id FROM messages_fts WHERE messages_fts MATCH ? LIMIT 1"
+      ).all(ftsQuery);
+      useFts = true;
+    } catch {
+      useFts = false;
+    }
+  }
+
+  if (parsedSearch.text && !useFts) {
     conditions.push(
       "(m.subject LIKE ? OR m.from_email LIKE ? OR m.from_name LIKE ? OR m.to_emails LIKE ? OR m.text_body LIKE ?)"
     );
-    const like = `%${q}%`;
+    const like = `%${parsedSearch.text}%`;
     params.push(like, like, like, like, like);
   }
+
+  let ftsJoin = "";
+  const finalParams: (string | number)[] = [];
+  if (useFts && ftsQuery) {
+    ftsJoin =
+      "JOIN messages_fts fts ON fts.message_id = m.id AND fts.messages_fts MATCH ?";
+    finalParams.push(ftsQuery);
+  }
+  finalParams.push(...params);
 
   const whereClause = conditions.join(" AND ");
   const messages = db
@@ -71,13 +159,15 @@ export async function GET(req: NextRequest) {
         m.id, m.thread_id, m.folder, m.from_email, m.from_name,
         m.to_emails, m.cc_emails, m.subject, m.snippet,
         m.is_read, m.is_starred, m.created_at,
+        m.snoozed_until, m.remind_at, m.reminder_note, m.reminder_triggered,
         (SELECT COUNT(*) FROM attachments a WHERE a.message_id = m.id) as attachment_count
        FROM messages m
+       ${ftsJoin}
        WHERE ${whereClause}
        ORDER BY m.created_at DESC
        LIMIT 100`
     )
-    .all(...params) as Array<{
+    .all(...finalParams) as Array<{
     id: string;
     thread_id: string;
     folder: string;
@@ -90,6 +180,10 @@ export async function GET(req: NextRequest) {
     is_read: number;
     is_starred: number;
     created_at: string;
+    snoozed_until: string;
+    remind_at: string;
+    reminder_note: string;
+    reminder_triggered: number;
     attachment_count: number;
   }>;
 
@@ -140,11 +234,20 @@ export async function GET(req: NextRequest) {
       .get(user.id) as { c: number }
   ).c;
 
+  const scheduledCount = (
+    db
+      .prepare(
+        "SELECT COUNT(*) as c FROM scheduled_messages WHERE user_id = ? AND status = 'pending'"
+      )
+      .get(user.id) as { c: number }
+  ).c;
+
   const counts: Record<string, { total: number; unread: number }> = {};
   for (const r of countRows) {
     counts[r.folder] = { total: r.total, unread: r.unread || 0 };
   }
   counts.starred = { total: starredCount, unread: 0 };
+  counts.scheduled = { total: scheduledCount, unread: 0 };
 
   return NextResponse.json({
     messages: messages.map((m) => ({
@@ -154,10 +257,12 @@ export async function GET(req: NextRequest) {
       labels: labelsByMsg[m.id] || [],
     })),
     counts,
+    searchEngine: useFts ? "fts5" : "like",
   });
 }
 
 const sendSchema = z.object({
+  fromEmail: z.string().email().optional(),
   to: z.array(z.string().email()).default([]),
   cc: z.array(z.string().email()).default([]),
   bcc: z.array(z.string().email()).default([]),
@@ -168,6 +273,8 @@ const sendSchema = z.object({
   threadId: z.string().optional(),
   isDraft: z.boolean().optional(),
   draftId: z.string().optional(),
+  sendAt: z.string().optional(),
+  undoSeconds: z.number().int().min(0).max(30).optional(),
   attachments: z
     .array(
       z.object({
@@ -198,6 +305,14 @@ export async function POST(req: NextRequest) {
 
     const db = getDb();
     const data = parsed.data;
+    const effectiveFrom = (data.fromEmail || user.email).trim().toLowerCase();
+
+    if (!canSendAs(db, user.id, user.email, effectiveFrom)) {
+      return NextResponse.json(
+        { error: `You are not authorized to send as ${effectiveFrom}` },
+        { status: 403 }
+      );
+    }
 
     if (data.isDraft) {
       const draftId = data.draftId || crypto.randomUUID();
@@ -209,9 +324,10 @@ export async function POST(req: NextRequest) {
       if (data.draftId) {
         db.prepare(
           `UPDATE messages
-           SET to_emails = ?, cc_emails = ?, bcc_emails = ?, subject = ?, snippet = ?, text_body = ?, html_body = ?
+           SET from_email = ?, to_emails = ?, cc_emails = ?, bcc_emails = ?, subject = ?, snippet = ?, text_body = ?, html_body = ?
            WHERE id = ? AND user_id = ? AND folder = 'drafts'`
         ).run(
+          effectiveFrom,
           JSON.stringify(data.to),
           JSON.stringify(data.cc),
           JSON.stringify(data.bcc),
@@ -233,7 +349,7 @@ export async function POST(req: NextRequest) {
           draftId,
           user.id,
           data.threadId || crypto.randomUUID(),
-          user.email,
+          effectiveFrom,
           user.name,
           JSON.stringify(data.to),
           JSON.stringify(data.cc),
@@ -262,20 +378,90 @@ export async function POST(req: NextRequest) {
       ).run(data.draftId, user.id);
     }
 
+    const htmlBody =
+      data.htmlBody || `<p>${data.textBody.replace(/\n/g, "<br/>")}</p>`;
+
+    // Scheduled Send
+    if (data.sendAt) {
+      const dt = new Date(data.sendAt);
+      if (Number.isNaN(dt.getTime())) {
+        return NextResponse.json(
+          { error: "Invalid scheduled send time" },
+          { status: 400 }
+        );
+      }
+      if (dt.getTime() > Date.now() + 2000) {
+        const scheduled = scheduleOutgoingMessage({
+          userId: user.id,
+          fromEmail: effectiveFrom,
+          fromName: user.name,
+          to: data.to,
+          cc: data.cc,
+          bcc: data.bcc,
+          subject: data.subject || "(No subject)",
+          textBody: data.textBody,
+          htmlBody,
+          inReplyTo: data.inReplyTo,
+          threadId: data.threadId,
+          attachments: data.attachments,
+          sendAt: dt.toISOString(),
+          kind: "scheduled",
+        });
+        return NextResponse.json({
+          scheduledId: scheduled.id,
+          sendAt: scheduled.sendAt,
+          status: "scheduled",
+        });
+      }
+    }
+
+    // Undo Send grace window
+    if (data.undoSeconds && data.undoSeconds > 0) {
+      const sendAt = new Date(
+        Date.now() + data.undoSeconds * 1000
+      ).toISOString();
+      const scheduled = scheduleOutgoingMessage({
+        userId: user.id,
+        fromEmail: effectiveFrom,
+        fromName: user.name,
+        to: data.to,
+        cc: data.cc,
+        bcc: data.bcc,
+        subject: data.subject || "(No subject)",
+        textBody: data.textBody,
+        htmlBody,
+        inReplyTo: data.inReplyTo,
+        threadId: data.threadId,
+        attachments: data.attachments,
+        sendAt,
+        kind: "undo",
+      });
+      return NextResponse.json({
+        scheduledId: scheduled.id,
+        sendAt: scheduled.sendAt,
+        undoSeconds: data.undoSeconds,
+        status: "undo_pending",
+      });
+    }
+
     const result = await sendEmail({
       senderUserId: user.id,
-      fromEmail: user.email,
+      fromEmail: effectiveFrom,
       fromName: user.name,
       to: data.to,
       cc: data.cc,
       bcc: data.bcc,
       subject: data.subject || "(No subject)",
       textBody: data.textBody,
-      htmlBody: data.htmlBody || `<p>${data.textBody.replace(/\n/g, "<br/>")}</p>`,
+      htmlBody,
       inReplyTo: data.inReplyTo,
       threadId: data.threadId,
       attachments: data.attachments,
     });
+
+    for (const addr of [...data.to, ...data.cc, ...data.bcc]) {
+      recordContactInteraction(user.id, addr);
+    }
 
     return NextResponse.json(result);
   } catch (err) {

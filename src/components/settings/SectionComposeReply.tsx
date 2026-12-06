@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import type { EmailTemplateItem } from "@/lib/types";
 import type { SignatureItem, UserPreferences } from "@/lib/settings/preferences";
 import {
   SectionHeader,
@@ -391,6 +392,142 @@ export function SectionComposeReply({
           />
         </SettingRow>
       </SettingCard>
+
+      <TemplatesCard />
     </div>
+  );
+}
+
+function TemplatesCard() {
+  const [templates, setTemplates] = useState<EmailTemplateItem[]>([]);
+  const [name, setName] = useState("");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/templates")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.templates) setTemplates(d.templates);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function addTemplate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), subject, body }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.template) setTemplates((prev) => [...prev, d.template]);
+        setName("");
+        setSubject("");
+        setBody("");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeTemplate(id: string) {
+    const res = await fetch(`/api/templates/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setTemplates((prev) => prev.filter((t) => t.id !== id));
+    }
+  }
+
+  return (
+    <SettingCard
+      title="Email templates"
+      description="Reusable canned responses you can insert from the composer."
+    >
+      <form onSubmit={addTemplate} className="py-3 space-y-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            placeholder="Template name (e.g. Support Follow-up)"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="rounded-lg border px-2.5 py-1.5 text-xs"
+          />
+          <input
+            type="text"
+            placeholder="Default subject (optional)"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="rounded-lg border px-2.5 py-1.5 text-xs"
+          />
+        </div>
+        <textarea
+          rows={3}
+          placeholder="Template body..."
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          style={{
+            backgroundColor: "var(--env-canvas-bg)",
+            borderColor: "var(--env-card-border)",
+          }}
+          className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
+        />
+        <button
+          type="submit"
+          disabled={saving || !name.trim()}
+          style={{
+            backgroundColor: "var(--env-accent)",
+            color: "var(--env-on-accent)",
+          }}
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          {saving ? "Saving..." : "Add template"}
+        </button>
+      </form>
+
+      {templates.length > 0 && (
+        <div className="divide-y divide-black/5 dark:divide-white/5 pt-2">
+          {templates.map((tpl) => (
+            <div
+              key={tpl.id}
+              className="py-2.5 flex items-start justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-semibold truncate">{tpl.name}</div>
+                {tpl.subject && (
+                  <div className="text-[11px] opacity-70 truncate">
+                    Subject: {tpl.subject}
+                  </div>
+                )}
+                <div className="text-[11px] opacity-60 line-clamp-2 whitespace-pre-wrap">
+                  {tpl.body}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void removeTemplate(tpl.id)}
+                className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 shrink-0"
+                title="Delete template"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </SettingCard>
   );
 }
