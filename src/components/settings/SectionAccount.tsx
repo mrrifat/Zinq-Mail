@@ -174,7 +174,7 @@ export function SectionAccount({
             id="account-language"
             value={prefs.language}
             onChange={(e) =>
-              onPrefsChange({ language: e.target.value as "en" })
+              onPrefsChange({ language: e.target.value as "en" | "zh" | "ar" })
             }
             style={{
               backgroundColor: "var(--env-canvas-bg)",
@@ -183,6 +183,8 @@ export function SectionAccount({
             className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium"
           >
             <option value="en">English (US)</option>
+            <option value="zh">简体中文 (Chinese)</option>
+            <option value="ar">العربية (Arabic · RTL)</option>
           </select>
         </SettingRow>
 

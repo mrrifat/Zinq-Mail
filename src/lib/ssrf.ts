@@ -42,3 +42,16 @@ export function assertPublicHost(hostOrUrl: string): void {
     throw new Error(`Blocked private or reserved host: ${host}`);
   }
 }
+
+export function isSafePublicUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+    assertPublicHost(rawUrl);
+    return true;
+  } catch {
+    return false;
+  }
+}

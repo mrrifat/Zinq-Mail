@@ -42,6 +42,9 @@ import {
   BellRing,
   UserPlus,
   Undo2,
+  Calendar,
+  Sparkles,
+  MailX,
 } from "lucide-react";
 import Link from "next/link";
 import type {
@@ -60,6 +63,8 @@ import {
   type UndoPendingPayload,
 } from "./ComposeModal";
 import { ContactsModal } from "./ContactsModal";
+import { AiCleanupModal } from "./AiCleanupModal";
+import { getTranslations } from "@/lib/i18n/translations";
 import { DomainsModal } from "./DomainsModal";
 import { SettingsModal, type SettingsTab } from "./SettingsModal";
 import { EmailBody } from "./EmailBody";
@@ -183,6 +188,12 @@ export function WebmailApp({
     ComposeInitialData | undefined
   >(undefined);
   const [contactsOpen, setContactsOpen] = useState(false);
+  const [aiCleanupOpen, setAiCleanupOpen] = useState(false);
+  const [aiSummary, setAiSummary] = useState<string>("");
+  const [loadingSummary, setLoadingSummary] = useState(false);
+  const [smartReplies, setSmartReplies] = useState<string[]>([]);
+  const [language, setLanguage] = useState<string>("en");
+  const t = getTranslations(language);
   const [domainsOpen, setDomainsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -259,7 +270,7 @@ export function WebmailApp({
   const [toast, setToast] = useState("");
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [listFilter, setListFilter] = useState<
-    "all" | "unread" | "starred" | "attachments"
+    "all" | "unread" | "starred" | "attachments" | "priority"
   >("all");
   const [quickReply, setQuickReply] = useState("");
   const [sendingQuickReply, setSendingQuickReply] = useState(false);
@@ -269,6 +280,19 @@ export function WebmailApp({
   function showToast(msg: string) {
     setToast(msg);
     setTimeout(() => setToast(""), 4000);
+  }
+
+  async function handleSummarizeInbox() {
+    setLoadingSummary(true);
+    try {
+      const res = await fetch("/api/ai/summary");
+      if (res.ok) {
+        const data = await res.json();
+        setAiSummary(data.summary || "");
+      }
+    } finally {
+      setLoadingSummary(false);
+    }
   }
 
   async function handleUndoSend() {
@@ -372,6 +396,14 @@ export function WebmailApp({
         }
       }
       const params = new URLSearchParams();
+      if (listFilter === "priority") {
+        const pRes = await fetch("/api/ai/priority");
+        if (pRes.ok) {
+          const pData = await pRes.json();
+          setMessages(pData.messages || []);
+        }
+        return;
+      }
       if (activeSharedId) {
         params.set("sharedAliasId", activeSharedId);
       } else if (activeLabelId) {
@@ -416,6 +448,7 @@ export function WebmailApp({
     filterHasAttachment,
     filterAfter,
     filterBefore,
+    listFilter,
   ]);
 
   useEffect(() => {
@@ -423,6 +456,7 @@ export function WebmailApp({
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.preferences) {
+          setLanguage(d.preferences.language || "en");
           setComposePrefs({
             perAddressSignatures: d.preferences.perAddressSignatures || {},
             defaultFromAddress: d.preferences.defaultFromAddress || "",
@@ -556,6 +590,7 @@ export function WebmailApp({
     }
 
     setSelectedId(msg.id);
+    setSmartReplies([]);
     setLoadingDetail(true);
     try {
       const res = await fetch(`/api/messages/${msg.id}`);
@@ -565,6 +600,16 @@ export function WebmailApp({
         setMessages((prev) =>
           prev.map((m) => (m.id === msg.id ? { ...m, is_read: 1 } : m))
         );
+        void fetch("/api/ai/smart-reply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messageId: msg.id }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((sr) => {
+            if (sr?.replies) setSmartReplies(sr.replies);
+          })
+          .catch(() => {});
       }
     } finally {
       setLoadingDetail(false);
@@ -729,6 +774,7 @@ export function WebmailApp({
 
   return (
     <div
+      dir={t.dir}
       style={{
         backgroundColor: "var(--env-sidebar-bg)",
         color: "var(--env-sidebar-fg)",
@@ -760,7 +806,7 @@ export function WebmailApp({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search mail (supports from:, has:attachment, after:YYYY-MM-DD)"
+            placeholder={t.searchMail}
             aria-label="Search mail"
             style={{
               backgroundColor: "var(--env-search-bg)",
@@ -1164,7 +1210,7 @@ export function WebmailApp({
               title="New message (C)"
             >
               <PenSquare className="h-[18px] w-[18px]" />
-              New message
+              {t.newMessage}
             </button>
           </div>
 
@@ -1234,21 +1280,39 @@ export function WebmailApp({
                 className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
               >
                 <UserPlus className="h-4 w-4 shrink-0 opacity-75" />
-                <span className="flex-1 text-left truncate">Contacts</span>
+                <span className="flex-1 text-left truncate">{t.contacts}</span>
+              </button>
+              <Link
+                href="/calendar"
+                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
+              >
+                <Calendar className="h-4 w-4 shrink-0 opacity-75" />
+                <span className="flex-1 text-left truncate">{t.calendar}</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setAiCleanupOpen(true);
+                  setSidebarOpen(false);
+                }}
+                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
+              >
+                <MailX className="h-4 w-4 shrink-0 opacity-75" />
+                <span className="flex-1 text-left truncate">{t.aiCleanup}</span>
               </button>
               <Link
                 href="/dmarc"
                 className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
               >
                 <ShieldCheck className="h-4 w-4 shrink-0 opacity-75" />
-                <span className="flex-1 text-left truncate">DMARC &amp; IP Health</span>
+                <span className="flex-1 text-left truncate">{t.dmarcHealth}</span>
               </Link>
               <Link
                 href="/superadmin"
                 className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
               >
                 <Building2 className="h-4 w-4 shrink-0 opacity-75" />
-                <span className="flex-1 text-left truncate">Platform Ops</span>
+                <span className="flex-1 text-left truncate">{t.platformOps}</span>
               </Link>
             </div>
 
@@ -1511,13 +1575,23 @@ export function WebmailApp({
                     >
                       <RefreshCw className={`h-4 w-4 ${loadingList ? "animate-spin" : ""}`} />
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSummarizeInbox()}
+                      className="h-8 px-2 rounded-md text-[12px] font-medium flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
+                      title={t.aiSummary}
+                    >
+                      <Sparkles className={`h-3.5 w-3.5 ${loadingSummary ? "animate-pulse" : ""}`} />
+                      <span className="hidden sm:inline">AI</span>
+                    </button>
                     <div className="ml-auto flex items-center gap-0.5" role="tablist">
                       {(
                         [
-                          ["all", "All"],
-                          ["unread", "Unread"],
-                          ["starred", "Starred"],
-                          ["attachments", "Files"],
+                          ["all", t.all],
+                          ["priority", t.priority],
+                          ["unread", t.unread],
+                          ["starred", t.starred],
+                          ["attachments", t.files],
                         ] as const
                       ).map(([key, label]) => (
                         <button
@@ -1542,6 +1616,24 @@ export function WebmailApp({
                   </>
                 )}
               </div>
+
+              {/* AI Inbox Summary Banner */}
+              {aiSummary && (
+                <div className="px-3.5 py-2.5 bg-indigo-50/80 dark:bg-indigo-950/30 border-b border-indigo-200 dark:border-indigo-800/60 flex items-start justify-between gap-2 text-xs text-indigo-950 dark:text-indigo-100">
+                  <div className="flex items-start gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">{aiSummary}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAiSummary("")}
+                    className="p-0.5 opacity-60 hover:opacity-100 shrink-0"
+                    aria-label="Dismiss AI summary"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
 
               {/* Due Reminders Banner */}
               {dueReminders.length > 0 && (
@@ -2245,6 +2337,27 @@ export function WebmailApp({
                         </div>
                       )}
 
+                      {/* Smart Replies */}
+                      {smartReplies.length > 0 && (
+                        <div className="mt-4 sm:ml-[52px] flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-[var(--env-muted)] flex items-center gap-1 mr-1">
+                            <Sparkles className="w-3 h-3 text-indigo-500" />
+                            {t.smartReplies}:
+                          </span>
+                          {smartReplies.map((sr, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => setQuickReply(sr)}
+                              style={{ borderColor: "var(--env-card-border)" }}
+                              className="px-2.5 py-1 rounded-full border text-xs hover:bg-[var(--env-row-hover)] transition cursor-pointer"
+                            >
+                              {sr}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
                       {/* Inline reply */}
                       <form
                         onSubmit={handleQuickReplySubmit}
@@ -2321,6 +2434,16 @@ export function WebmailApp({
           onComposeTo={(email) => {
             setComposeInitial({ to: email });
             setComposeOpen(true);
+          }}
+        />
+      )}
+
+      {aiCleanupOpen && (
+        <AiCleanupModal
+          onClose={() => setAiCleanupOpen(false)}
+          onCleaned={(msg) => {
+            showToast(msg);
+            void fetchMessages();
           }}
         />
       )}

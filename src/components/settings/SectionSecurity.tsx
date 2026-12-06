@@ -499,6 +499,132 @@ export function SectionSecurity({
           ))}
         </div>
       </SettingCard>
+
+      <PgpWkdCard />
     </div>
+  );
+}
+
+function PgpWkdCard() {
+  const [keys, setKeys] = useState<
+    Array<{ id: string; fingerprint: string; wkd_published: number; created_at: string }>
+  >([]);
+  const [wkdHash, setWkdHash] = useState("");
+  const [armored, setArmored] = useState("");
+  const [wkdPub, setWkdPub] = useState(true);
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    fetch("/api/pgp")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          setKeys(d.keys || []);
+          setWkdHash(d.wkdHash || "");
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  async function saveKey(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg("");
+    const res = await fetch("/api/pgp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        publicKeyArmored: armored,
+        wkdPublished: wkdPub,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Invalid PGP key");
+      return;
+    }
+    setArmored("");
+    setMsg("PGP public key saved and published to WKD.");
+    const listRes = await fetch("/api/pgp");
+    if (listRes.ok) {
+      const ld = await listRes.json();
+      setKeys(ld.keys || []);
+    }
+  }
+
+  async function deleteKey(id: string) {
+    await fetch(`/api/pgp?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    setKeys((prev) => prev.filter((k) => k.id !== id));
+  }
+
+  return (
+    <SettingCard
+      title="End-to-end encryption (PGP / WKD)"
+      description="Publish your OpenPGP public key via Web Key Directory (/.well-known/openpgpkey) so senders can encrypt mail to you automatically."
+    >
+      <div className="py-3 space-y-3">
+        {wkdHash && (
+          <div className="text-[11px] font-mono opacity-80 break-all">
+            WKD Endpoint: /.well-known/openpgpkey/hu/{wkdHash}
+          </div>
+        )}
+        <form onSubmit={saveKey} className="space-y-2.5">
+          <textarea
+            rows={4}
+            placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----..."
+            value={armored}
+            onChange={(e) => setArmored(e.target.value)}
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="w-full rounded-lg border px-2.5 py-2 text-xs font-mono"
+          />
+          <div className="flex items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={wkdPub}
+                onChange={(e) => setWkdPub(e.target.checked)}
+              />
+              Publish via WKD
+            </label>
+            <button
+              type="submit"
+              disabled={!armored.trim()}
+              style={{
+                backgroundColor: "var(--env-accent)",
+                color: "var(--env-on-accent)",
+              }}
+              className="rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+            >
+              Save PGP key
+            </button>
+          </div>
+          {msg && <p className="text-xs text-indigo-600 dark:text-indigo-400">{msg}</p>}
+        </form>
+
+        {keys.length > 0 && (
+          <div className="divide-y divide-black/5 dark:divide-white/5 pt-2">
+            {keys.map((k) => (
+              <div key={k.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="font-mono font-semibold">{k.fingerprint}</div>
+                  <div className="text-[11px] opacity-70">
+                    {k.wkd_published ? "WKD Published" : "Private only"}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void deleteKey(k.id)}
+                  className="text-red-600 text-xs hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </SettingCard>
   );
 }
