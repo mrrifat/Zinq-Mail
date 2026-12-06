@@ -430,7 +430,7 @@ const PLAN_NOTES: Record<string, string[]> = {
   business: ["Unlimited domains", "Shared inboxes and groups", "Bulk mailbox import from CSV"],
 };
 
-export function PricingSnapshot() {
+export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
   const [billing, setBilling] = useState<"yearly" | "monthly">("yearly");
   const plans = BANDS.slice(0, 3);
 
@@ -452,7 +452,8 @@ export function PricingSnapshot() {
         ))}
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-4">
+      <div className={`mt-6 grid gap-4 ${showFree ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+        {showFree && (
         <div className="flex flex-col rounded-[20px] border border-[#E3E6DE] bg-white p-6">
           <div className="text-sm font-semibold">Free</div>
           <div className="mt-1 text-xs text-[#5A6370]">For one person</div>
@@ -473,6 +474,7 @@ export function PricingSnapshot() {
             Get a free address
           </Link>
         </div>
+        )}
 
         {plans.map((p) => {
           const featured = p.id === "team";

@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 import { DOC_PAGES } from "@/lib/docs/content";
 import { COMPARISONS } from "@/lib/marketing/comparisons";
+import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
+import { SITE_URL } from "@/lib/marketing/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = (
-    process.env.NEXT_PUBLIC_APP_URL || "https://zinqmail.com"
-  ).replace(/\/+$/, "");
+  const baseUrl = SITE_URL;
 
   const docEntries: MetadataRoute.Sitemap = DOC_PAGES.map((p) => ({
     url: `${baseUrl}/docs/${p.slug}`,
@@ -53,12 +53,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/free`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.85,
-    },
-    {
       url: `${baseUrl}/dns-helper`,
       lastModified: new Date(),
       changeFrequency: "monthly",
@@ -70,6 +64,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "yearly" as const,
       priority: 0.3,
     })),
+    ...(FREE_MAIL_ENABLED
+      ? [
+          {
+            url: `${baseUrl}/free`,
+            lastModified: new Date(),
+            changeFrequency: "monthly" as const,
+            priority: 0.85,
+          },
+        ]
+      : []),
     ...compareEntries,
     ...docEntries,
   ];

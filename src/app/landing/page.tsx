@@ -14,12 +14,15 @@ import {
   Yes,
 } from "@/components/marketing/HomeInteractive";
 import { COMPARISONS } from "@/lib/marketing/comparisons";
+import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
+import { SITE_URL } from "@/lib/marketing/site";
 
-const SITE = (process.env.NEXT_PUBLIC_APP_URL || "https://zinqmail.com").replace(/\/+$/, "");
+const SITE = SITE_URL;
 
 const TITLE = "Zinq Mail: Business Email Hosting With No Per-User Fees";
-const DESCRIPTION =
-  "Custom-domain email for your whole team at one flat price. 15 mailboxes for $19/mo, 50 for $49/mo. Free personal email at zinqmail.app. Open source, no ads, works with any mail app.";
+const DESCRIPTION = FREE_MAIL_ENABLED
+  ? "Custom-domain email for your whole team at one flat price. 15 mailboxes for $19/mo, 50 for $49/mo. Free personal email at zinqmail.app. Open source, no ads, works with any mail app."
+  : "Custom-domain email for your whole team at one flat price. 15 mailboxes for $19/mo, 50 for $49/mo. 14-day free trial, open source, no ads, works with any mail app.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -32,8 +35,7 @@ export const metadata: Metadata = {
     "google workspace alternative",
     "microsoft 365 email alternative",
     "cheap professional email",
-    "free email address",
-    "zinqmail.app",
+    ...(FREE_MAIL_ENABLED ? ["free email address", "zinqmail.app"] : []),
     "open source email hosting",
   ],
   alternates: { canonical: "/" },
@@ -53,7 +55,7 @@ export const metadata: Metadata = {
   },
 };
 
-const FAQS = [
+const ALL_FAQS = [
   {
     q: "How is Zinq Mail priced?",
     a: "By team size band, not per person. Solo is $4/mo for up to 3 mailboxes, Team is $19/mo for up to 15, Business is $49/mo for up to 50 and Scale is $149/mo for up to 200 (prices billed yearly; monthly billing is a little higher). Aliases and shared inboxes like support@ never count as mailboxes.",
@@ -84,6 +86,10 @@ const FAQS = [
   },
 ];
 
+const FAQS = FREE_MAIL_ENABLED
+  ? ALL_FAQS
+  : ALL_FAQS.filter((f) => !f.q.includes("zinqmail.app"));
+
 const jsonLd = [
   {
     "@context": "https://schema.org",
@@ -108,7 +114,9 @@ const jsonLd = [
     url: SITE,
     description: DESCRIPTION,
     offers: [
-      { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
+      ...(FREE_MAIL_ENABLED
+        ? [{ "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" }]
+        : []),
       { "@type": "Offer", name: "Solo", price: "4", priceCurrency: "USD" },
       { "@type": "Offer", name: "Team", price: "19", priceCurrency: "USD" },
       { "@type": "Offer", name: "Business", price: "49", priceCurrency: "USD" },
@@ -187,10 +195,10 @@ export default function LandingPage() {
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
-                  href="/free"
+                  href={FREE_MAIL_ENABLED ? "/free" : "#pricing"}
                   className="inline-flex h-12 items-center gap-2 rounded-full border border-[#11151B]/20 px-6 text-sm font-semibold transition hover:border-[#11151B]"
                 >
-                  Free address @zinqmail.app
+                  {FREE_MAIL_ENABLED ? "Free address @zinqmail.app" : "See pricing"}
                 </Link>
               </div>
 
@@ -353,6 +361,7 @@ export default function LandingPage() {
         {/* ---------------------------------------------------------- */}
         {/* Free mail                                                  */}
         {/* ---------------------------------------------------------- */}
+        {FREE_MAIL_ENABLED && (
         <section
           id="free"
           aria-labelledby="free-heading"
@@ -389,6 +398,7 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* ---------------------------------------------------------- */}
         {/* Pricing                                                    */}
@@ -416,7 +426,7 @@ export default function LandingPage() {
               </Link>
             </div>
             <div className="mt-10">
-              <PricingSnapshot />
+              <PricingSnapshot showFree={FREE_MAIL_ENABLED} />
             </div>
           </div>
         </section>
@@ -589,12 +599,21 @@ export default function LandingPage() {
                   Start your free trial
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  href="/free"
-                  className="inline-flex h-12 items-center rounded-full border border-[#11151B] px-6 text-sm font-semibold transition hover:bg-[#11151B] hover:text-white"
-                >
-                  Or get a free @zinqmail.app
-                </Link>
+                {FREE_MAIL_ENABLED ? (
+                  <Link
+                    href="/free"
+                    className="inline-flex h-12 items-center rounded-full border border-[#11151B] px-6 text-sm font-semibold transition hover:bg-[#11151B] hover:text-white"
+                  >
+                    Or get a free @zinqmail.app
+                  </Link>
+                ) : (
+                  <a
+                    href="mailto:support@zinqmail.com"
+                    className="inline-flex h-12 items-center rounded-full border border-[#11151B] px-6 text-sm font-semibold transition hover:bg-[#11151B] hover:text-white"
+                  >
+                    Questions? Email us
+                  </a>
+                )}
               </div>
             </div>
           </div>
