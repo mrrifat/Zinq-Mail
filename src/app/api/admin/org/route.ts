@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { getOrgUsageSummary } from "@/lib/cloud/plans";
+import { getZinqEdition } from "@/lib/edition";
 
 export async function GET() {
   const actor = await getSessionUser();
@@ -13,9 +15,12 @@ export async function GET() {
   }
 
   const db = getDb();
+  const orgId = actor.org_id || "org-default";
   const org = db
-    .prepare("SELECT id, name, slug, default_quota_bytes, created_at FROM organisations WHERE id = ?")
-    .get(actor.org_id || "org-default");
+    .prepare(
+      "SELECT id, name, slug, default_quota_bytes, plan_id, billing_status, trial_ends_at, pooled_quota_bytes, max_mailboxes, created_at FROM organisations WHERE id = ?"
+    )
+    .get(orgId);
 
   const stats = db
     .prepare(
@@ -24,13 +29,18 @@ export async function GET() {
               SUM(storage_used_bytes) as totalStorageBytes
        FROM users WHERE org_id = ?`
     )
-    .get(actor.org_id || "org-default") as {
+    .get(orgId) as {
     userCount: number;
     activeCount: number;
     totalStorageBytes: number;
   };
 
-  return NextResponse.json({ org, stats });
+  return NextResponse.json({
+    edition: getZinqEdition(),
+    org,
+    stats,
+    usage: getOrgUsageSummary(db, orgId),
+  });
 }
 
 const patchOrgSchema = z.object({

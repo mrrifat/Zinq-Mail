@@ -1,18 +1,22 @@
 export type ThemeId =
   | "zinq-light"
   | "zinq-dark"
+  | "galvanized"
+  | "carbon"
+  | "high-contrast"
+  | "nordic"
   | "obsidian"
   | "nebula"
   | "forest"
   | "paper"
-  | "sunset"
-  | "nordic";
+  | "sunset";
 
 export interface ZinqTheme {
   id: ThemeId;
   name: string;
   tagline: string;
   isDark: boolean;
+  featured?: boolean;
   swatches: [string, string, string]; // [sidebar, canvas, accent]
 }
 
@@ -22,6 +26,7 @@ export const ZINQ_THEMES: ZinqTheme[] = [
     name: "Zinq Light",
     tagline: "Ink & lime on warm zinc",
     isDark: false,
+    featured: true,
     swatches: ["#11151B", "#F7F8F4", "#C6F24E"],
   },
   {
@@ -29,7 +34,40 @@ export const ZINQ_THEMES: ZinqTheme[] = [
     name: "Zinq Dark",
     tagline: "Deep zinc & lime highlights",
     isDark: true,
+    featured: true,
     swatches: ["#1B222B", "#0D1014", "#C6F24E"],
+  },
+  {
+    id: "galvanized",
+    name: "Galvanized",
+    tagline: "Cool brushed zinc & slate",
+    isDark: false,
+    featured: true,
+    swatches: ["#1E242B", "#F2F4F7", "#C6F24E"],
+  },
+  {
+    id: "carbon",
+    name: "Carbon",
+    tagline: "Pure charcoal & crisp lime",
+    isDark: true,
+    featured: true,
+    swatches: ["#121417", "#090A0C", "#C6F24E"],
+  },
+  {
+    id: "high-contrast",
+    name: "High Contrast",
+    tagline: "Maximum legibility (WCAG AAA)",
+    isDark: false,
+    featured: true,
+    swatches: ["#000000", "#FFFFFF", "#C6F24E"],
+  },
+  {
+    id: "nordic",
+    name: "Nordic Slate",
+    tagline: "Arctic dark & ice cyan",
+    isDark: true,
+    featured: true,
+    swatches: ["#10161d", "#161f28", "#0ea5e9"],
   },
   {
     id: "obsidian",
@@ -65,13 +103,6 @@ export const ZINQ_THEMES: ZinqTheme[] = [
     tagline: "Plum charcoal & blush ivory",
     isDark: false,
     swatches: ["#160f1d", "#fdf8fb", "#e11d48"],
-  },
-  {
-    id: "nordic",
-    name: "Nordic Slate",
-    tagline: "Arctic dark & ice cyan",
-    isDark: true,
-    swatches: ["#10161d", "#161f28", "#0ea5e9"],
   },
 ];
 

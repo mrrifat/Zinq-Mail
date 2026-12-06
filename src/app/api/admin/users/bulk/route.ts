@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
+import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
+import { isCloudEdition } from "@/lib/edition";
 
 const bulkSchema = z.object({
   domainId: z.string().min(1),
@@ -60,6 +62,14 @@ export async function POST(req: NextRequest) {
     if (!rawName || !rawUser || !rawPass || rawPass.length < 6) {
       skipped.push({ line, reason: "Requires name,username,password(>=6)" });
       continue;
+    }
+
+    if (isCloudEdition()) {
+      const check = canCreateMailboxInOrg(db, orgId, 1);
+      if (!check.allowed) {
+        skipped.push({ line, reason: check.reason || "Plan limit reached" });
+        continue;
+      }
     }
 
     if (!/^[a-zA-Z0-9._-]+$/.test(rawUser)) {

@@ -6,11 +6,20 @@ services:
     ports:
       - "3000:3000"
       - "25:25"
+      - "465:465"
+      - "587:587"
+      - "143:143"
+      - "993:993"
     environment:
       - ZINQ_DEFAULT_DOMAIN=${ZINQ_DEFAULT_DOMAIN:-yourdomain.com}
+      - ZINQ_MAIL_HOST=${ZINQ_MAIL_HOST:-}
       - ZINQ_DB_PATH=/app/data/zinq.db
       - ZINQ_JWT_SECRET=${ZINQ_JWT_SECRET:-}
       - SMTP_PORT=25
+      - SMTP_SUBMISSION_PORT=587
+      - SMTPS_PORT=465
+      - IMAP_PORT=143
+      - IMAPS_PORT=993
       - SMTP_RELAY_HOST=${SMTP_RELAY_HOST:-}
       - SMTP_RELAY_PORT=${SMTP_RELAY_PORT:-587}
       - SMTP_RELAY_SECURE=${SMTP_RELAY_SECURE:-false}

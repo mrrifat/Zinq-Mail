@@ -1,0 +1,191 @@
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  createUserSession,
+  hashPassword,
+  SESSION_COOKIE,
+  signSessionToken,
+} from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { isFreeEdition } from "@/lib/edition";
+import { ZINQ_PLANS } from "@/lib/cloud/plans";
+import { generateDkimKeyPair } from "@/lib/mail/dkim";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+
+const freeSignupSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3)
+    .max(32)
+    .regex(/^[a-z0-9._-]+$/, "Only letters, numbers, dots, hyphens, underscores"),
+  primaryDomain: z.enum(["zinq.email", "zinq.im"]).default("zinq.email"),
+  claimBoth: z.boolean().default(true),
+  password: z.string().min(8).max(128),
+});
+
+function ensureFreeOrgAndDomains() {
+  const db = getDb();
+  const orgId = "org-zinq-free";
+  const freePlan = ZINQ_PLANS.free;
+
+  db.prepare(
+    `INSERT OR IGNORE INTO organisations (
+      id, name, slug, default_quota_bytes, plan_id, billing_status,
+      pooled_quota_bytes, max_mailboxes, max_domains
+    ) VALUES (?, 'Zinq Free', 'zinq-free', ?, 'free', 'active', ?, -1, 0)`
+  ).run(orgId, freePlan.pooledStorageBytes, freePlan.pooledStorageBytes);
+
+  const ids: Record<"zinq.email" | "zinq.im", string> = {
+    "zinq.email": "",
+    "zinq.im": "",
+  };
+
+  for (const domName of ["zinq.email", "zinq.im"] as const) {
+    let row = db
+      .prepare("SELECT id FROM domains WHERE name = ?")
+      .get(domName) as { id: string } | undefined;
+    if (!row) {
+      const domId = crypto.randomUUID();
+      const dkim = generateDkimKeyPair("zinq");
+      db.prepare(
+        `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified, org_id)
+         VALUES (?, ?, 'zinq', ?, ?, 1, ?)`
+      ).run(domId, domName, dkim.publicKey, dkim.privateKey, orgId);
+      row = { id: domId };
+    }
+    ids[domName] = row.id;
+  }
+
+  return { orgId, domainIds: ids };
+}
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const username = (searchParams.get("username") || "").trim().toLowerCase();
+  if (!username || !/^[a-z0-9._-]{3,32}$/.test(username)) {
+    return NextResponse.json({ available: false, reason: "Invalid username" });
+  }
+
+  const db = getDb();
+  const emailTaken = db
+    .prepare("SELECT 1 FROM users WHERE lower(email) = ?")
+    .get(`${username}@zinq.email`);
+  const imTaken = db
+    .prepare("SELECT 1 FROM users WHERE lower(email) = ?")
+    .get(`${username}@zinq.im`);
+
+  return NextResponse.json({
+    username,
+    zinqEmailAvailable: !emailTaken,
+    zinqImAvailable: !imTaken,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  if (!isFreeEdition()) {
+    return NextResponse.json(
+      { error: "Zinq Free signup is only enabled in Zinq Free mode" },
+      { status: 403 }
+    );
+  }
+
+  const ip = getClientIp(req.headers);
+  const rl = checkRateLimit(`free-signup:${ip}`, 5, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many signup attempts. Please wait a minute." },
+      { status: 429 }
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = freeSignupSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid signup details" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const { orgId, domainIds } = ensureFreeOrgAndDomains();
+  const primaryEmail = `${parsed.data.username}@${parsed.data.primaryDomain}`;
+  const secondaryDomain =
+    parsed.data.primaryDomain === "zinq.email" ? "zinq.im" : "zinq.email";
+  const secondaryEmail = `${parsed.data.username}@${secondaryDomain}`;
+
+  const taken = db
+    .prepare("SELECT 1 FROM users WHERE lower(email) = ? OR lower(email) = ?")
+    .get(primaryEmail, secondaryEmail);
+  if (taken) {
+    return NextResponse.json(
+      { error: "That username is already taken." },
+      { status: 409 }
+    );
+  }
+
+  const userId = crypto.randomUUID();
+  const passwordHash = await hashPassword(parsed.data.password);
+  const freeQuota = ZINQ_PLANS.free.pooledStorageBytes;
+
+  db.prepare(
+    `INSERT INTO users (id, email, name, password_hash, domain_id, org_id, role, status, storage_quota_bytes)
+     VALUES (?, ?, ?, ?, ?, ?, 'member', 'active', ?)`
+  ).run(
+    userId,
+    primaryEmail,
+    parsed.data.name,
+    passwordHash,
+    domainIds[parsed.data.primaryDomain],
+    orgId,
+    freeQuota
+  );
+
+  if (parsed.data.claimBoth) {
+    db.prepare(
+      `INSERT OR IGNORE INTO aliases (id, org_id, domain_id, address, type, targets)
+       VALUES (?, ?, ?, ?, 'alias', ?)`
+    ).run(
+      crypto.randomUUID(),
+      orgId,
+      domainIds[secondaryDomain],
+      secondaryEmail,
+      JSON.stringify([primaryEmail])
+    );
+  }
+
+  const sessionId = createUserSession(userId, {
+    userAgent: req.headers.get("user-agent") || "",
+    ip,
+  });
+  const token = await signSessionToken({
+    userId,
+    email: primaryEmail,
+    role: "member",
+    sessionId,
+  });
+
+  const res = NextResponse.json(
+    {
+      ok: true,
+      user: {
+        id: userId,
+        email: primaryEmail,
+        aliasEmail: parsed.data.claimBoth ? secondaryEmail : null,
+        name: parsed.data.name,
+      },
+    },
+    { status: 201 }
+  );
+  res.cookies.set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 14,
+  });
+  return res;
+}

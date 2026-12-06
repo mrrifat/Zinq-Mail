@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, Settings, Check, ShieldCheck, Laptop, LogOut } from "lucide-react";
+import { X, Settings, Check, ShieldCheck, Laptop, LogOut, Mail, KeyRound, Download, Trash2 } from "lucide-react";
 import type { UserProfile } from "@/lib/types";
 
 interface SettingsModalProps {
@@ -57,12 +57,56 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
   // Active sessions
   const [sessions, setSessions] = useState<SessionRow[]>([]);
 
+  // App passwords
+  const [appPasswords, setAppPasswords] = useState<
+    Array<{ id: string; name: string; prefix: string; last_used_at: string | null }>
+  >([]);
+  const [newAppPassName, setNewAppPassName] = useState("");
+  const [createdAppToken, setCreatedAppToken] = useState("");
+
   useEffect(() => {
     fetch("/api/sessions")
       .then((r) => r.json())
       .then((d) => setSessions(d.sessions || []))
       .catch(() => {});
+    fetch("/api/settings/app-passwords")
+      .then((r) => r.json())
+      .then((d) => setAppPasswords(d.appPasswords || []))
+      .catch(() => {});
   }, []);
+
+  async function createAppPass(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newAppPassName.trim()) return;
+    const res = await fetch("/api/settings/app-passwords", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newAppPassName.trim() }),
+    });
+    const data = await res.json();
+    if (res.ok && data.appPassword) {
+      setCreatedAppToken(data.appPassword.token);
+      setNewAppPassName("");
+      setAppPasswords((prev) => [
+        {
+          id: data.appPassword.id,
+          name: data.appPassword.name,
+          prefix: data.appPassword.prefix,
+          last_used_at: null,
+        },
+        ...prev,
+      ]);
+    }
+  }
+
+  async function revokeAppPass(id: string) {
+    const res = await fetch(`/api/settings/app-passwords?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      setAppPasswords((prev) => prev.filter((p) => p.id !== id));
+    }
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -400,6 +444,100 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
                   )}
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Email Apps (IMAP / SMTP) & App Passwords */}
+          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                <Mail className="h-4 w-4 text-blue-500" />
+                Email Apps (IMAP &amp; SMTP)
+              </div>
+              <a
+                href="/api/autoconfig/mobileconfig"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Apple .mobileconfig
+              </a>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800">
+              <div>
+                <div className="text-[11px] text-slate-400">IMAP (Incoming)</div>
+                <div className="font-mono text-slate-800 dark:text-zinc-200">
+                  Port 993 (SSL) · 143 (STARTTLS)
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-400">SMTP (Outgoing)</div>
+                <div className="font-mono text-slate-800 dark:text-zinc-200">
+                  Port 587 (STARTTLS) · 465 (SSL)
+                </div>
+              </div>
+              <div className="col-span-2">
+                <span className="text-[11px] text-slate-400">Username: </span>
+                <span className="font-mono text-slate-800 dark:text-zinc-200">{user.email}</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                <KeyRound className="h-3.5 w-3.5 text-amber-500" />
+                App Passwords
+              </div>
+              <form onSubmit={createAppPass} className="flex gap-2">
+                <input
+                  type="text"
+                  value={newAppPassName}
+                  onChange={(e) => setNewAppPassName(e.target.value)}
+                  placeholder="e.g. Apple Mail on MacBook"
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer"
+                >
+                  Generate
+                </button>
+              </form>
+              {createdAppToken && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs space-y-1">
+                  <div className="font-semibold text-emerald-700 dark:text-emerald-300">
+                    Copy this App Password now (shown once):
+                  </div>
+                  <div className="font-mono select-all text-emerald-900 dark:text-emerald-100">
+                    {createdAppToken}
+                  </div>
+                </div>
+              )}
+              {appPasswords.length > 0 && (
+                <div className="space-y-1.5">
+                  {appPasswords.map((ap) => (
+                    <div
+                      key={ap.id}
+                      className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 flex items-center justify-between text-xs"
+                    >
+                      <div>
+                        <span className="font-medium text-slate-800 dark:text-zinc-200">
+                          {ap.name}
+                        </span>
+                        <span className="ml-2 font-mono text-[11px] text-slate-400">
+                          {ap.prefix}••••
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => revokeAppPass(ap.id)}
+                        className="text-red-500 hover:text-red-600 p-1 cursor-pointer"
+                        title="Revoke app password"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -302,6 +302,124 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 4,
+    name: "004_imap_and_app_passwords",
+    up(db) {
+      addColumnIfMissing(db, "messages", "imap_uid", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "messages", "is_deleted", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "messages", "is_answered", "INTEGER NOT NULL DEFAULT 0");
+
+      db.execRaw(`
+        CREATE INDEX IF NOT EXISTS idx_messages_imap
+          ON messages(user_id, folder, imap_uid);
+
+        CREATE TABLE IF NOT EXISTS imap_mailboxes (
+          user_id TEXT NOT NULL,
+          folder TEXT NOT NULL,
+          uidvalidity INTEGER NOT NULL,
+          next_uid INTEGER NOT NULL DEFAULT 1,
+          highest_modseq INTEGER NOT NULL DEFAULT 1,
+          PRIMARY KEY (user_id, folder),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS app_passwords (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          token_hash TEXT NOT NULL,
+          prefix TEXT NOT NULL DEFAULT '',
+          last_used_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_app_passwords_user ON app_passwords(user_id);
+      `);
+
+      // Backfill IMAP UIDs for existing messages
+      const existing = db.queryAll<{ id: string; user_id: string; folder: string }>(
+        "SELECT id, user_id, folder FROM messages WHERE imap_uid = 0 ORDER BY user_id, folder, created_at ASC, rowid ASC"
+      );
+      const counters = new Map<string, number>();
+      const baseValidity = Math.floor(Date.now() / 1000);
+
+      for (const row of existing) {
+        const key = `${row.user_id}\0${row.folder}`;
+        const nextUid = (counters.get(key) || 0) + 1;
+        counters.set(key, nextUid);
+        db.execute("UPDATE messages SET imap_uid = ? WHERE id = ?", nextUid, row.id);
+      }
+
+      for (const [key, lastUid] of counters.entries()) {
+        const [userId, folder] = key.split("\0");
+        db.execute(
+          `INSERT OR IGNORE INTO imap_mailboxes (user_id, folder, uidvalidity, next_uid, highest_modseq)
+           VALUES (?, ?, ?, ?, 1)`,
+          userId,
+          folder,
+          baseValidity,
+          lastUid + 1
+        );
+      }
+    },
+  },
+  {
+    version: 5,
+    name: "005_migration_jobs",
+    up(db) {
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS migration_jobs (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          provider TEXT NOT NULL DEFAULT 'imap',
+          host TEXT NOT NULL DEFAULT '',
+          port INTEGER NOT NULL DEFAULT 993,
+          secure INTEGER NOT NULL DEFAULT 1,
+          username TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'pending',
+          total_folders INTEGER NOT NULL DEFAULT 0,
+          completed_folders INTEGER NOT NULL DEFAULT 0,
+          total_messages INTEGER NOT NULL DEFAULT 0,
+          imported_messages INTEGER NOT NULL DEFAULT 0,
+          skipped_messages INTEGER NOT NULL DEFAULT 0,
+          failed_messages INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT NOT NULL DEFAULT '',
+          cursor_state TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_migration_jobs_org ON migration_jobs(org_id, created_at DESC);
+      `);
+    },
+  },
+  {
+    version: 6,
+    name: "006_cloud_and_free_plans",
+    up(db) {
+      addColumnIfMissing(db, "organisations", "plan_id", "TEXT NOT NULL DEFAULT 'business'");
+      addColumnIfMissing(db, "organisations", "billing_cycle", "TEXT NOT NULL DEFAULT 'yearly'");
+      addColumnIfMissing(db, "organisations", "billing_status", "TEXT NOT NULL DEFAULT 'trialing'");
+      addColumnIfMissing(db, "organisations", "trial_ends_at", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(db, "organisations", "pooled_quota_bytes", "INTEGER NOT NULL DEFAULT 805306368000");
+      addColumnIfMissing(db, "organisations", "max_mailboxes", "INTEGER NOT NULL DEFAULT 50");
+      addColumnIfMissing(db, "organisations", "max_domains", "INTEGER NOT NULL DEFAULT -1");
+      addColumnIfMissing(db, "organisations", "status", "TEXT NOT NULL DEFAULT 'active'");
+
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS outbound_send_log (
+          user_id TEXT NOT NULL,
+          sent_date TEXT NOT NULL,
+          count INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (user_id, sent_date),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+      `);
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {
