@@ -103,7 +103,7 @@ export function canSendAs(
 
   if (!alias) return false;
 
-  if (alias.type === "shared_inbox") {
+  if (alias.type === "shared" || alias.type === "shared_inbox") {
     const member = db
       .prepare(
         "SELECT 1 FROM shared_inbox_members WHERE alias_id = ? AND user_id = ?"

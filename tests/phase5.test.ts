@@ -26,6 +26,12 @@ import {
 } from "../ee/src/retention";
 import { getAdminReport } from "../ee/src/reports";
 import { getSsoConfig, saveSsoConfig } from "../ee/src/sso";
+import { getBlobStorage } from "../src/lib/storage/blob";
+import {
+  hasStorageCapacity,
+  permanentlyDeleteMessage,
+} from "../src/lib/mail/message-cleanup";
+import { canSendAs } from "../src/lib/mail/mail-auth";
 
 test("Phase 5: Ed25519 offline license key signing, verification, and expiry", () => {
   const { publicKeyPem, privateKeyPem } = generateEeSigningKeyPair();
@@ -146,6 +152,79 @@ test("Phase 5: /ee audit logs, retention/legal hold, SSO config, and admin repor
   assert.ok(report.totalMailboxes >= 1);
   assert.ok(report.totpAdoptedCount >= 1);
   assert.ok(report.totalMessages >= 1);
+});
+
+test("Hardening: Legal Hold blocks delete, blob cleanup decrements storage, quota & shared inbox work", async () => {
+  const db = getDb();
+  const blob = getBlobStorage();
+
+  // Ensure shared inbox 'shared' type works in canSendAs
+  const dom = db
+    .prepare("SELECT id, org_id FROM domains WHERE name = 'ee.test'")
+    .get() as { id: string; org_id: string };
+
+  db.prepare(
+    `INSERT OR IGNORE INTO aliases (id, org_id, domain_id, address, type, targets)
+     VALUES ('alias-support', ?, ?, 'support@ee.test', 'shared', '[]')`
+  ).run(dom.org_id, dom.id);
+  db.prepare(
+    `INSERT OR IGNORE INTO shared_inbox_members (alias_id, user_id)
+     VALUES ('alias-support', 'u-ee-1')`
+  ).run();
+  assert.equal(
+    canSendAs(db, "u-ee-1", "ciso@ee.test", "support@ee.test"),
+    true
+  );
+
+  // Legal hold is enabled from previous test -> delete must be blocked when EE key is active
+  const { publicKeyPem, privateKeyPem } = generateEeSigningKeyPair();
+  const key = signEeLicenseKey(
+    {
+      org: "EE",
+      tier: "enterprise",
+      maxSeats: 100,
+      issuedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 86400_000).toISOString(),
+    },
+    privateKeyPem
+  );
+  process.env.ZINQ_EE_PUBLIC_KEY = publicKeyPem;
+  process.env.ZINQ_EE_LICENSE_KEY = key;
+
+  const blocked = await permanentlyDeleteMessage(db, blob, "msg-ee-1", "u-ee-1");
+  assert.equal(blocked.deleted, false);
+  assert.match(blocked.reason || "", /Legal Hold/);
+
+  // Disable Legal Hold -> delete succeeds & decrements storage_used_bytes
+  saveRetentionPolicy(db, "org-default", {
+    retainDays: 365,
+    legalHoldEnabled: false,
+    legalHoldEmails: [],
+  });
+  db.prepare(
+    "UPDATE users SET storage_used_bytes = 5000, storage_quota_bytes = 6000 WHERE id = 'u-ee-1'"
+  ).run();
+
+  assert.equal(hasStorageCapacity(db, "u-ee-1", 2000).ok, false);
+  assert.equal(hasStorageCapacity(db, "u-ee-1", 500).ok, true);
+
+  const rawKey = "raw/msg-ee-1.eml";
+  await blob.put(rawKey, Buffer.from("raw eml"), "message/rfc822");
+  db.prepare("UPDATE messages SET raw_storage_key = ? WHERE id = 'msg-ee-1'").run(
+    rawKey
+  );
+
+  const okDel = await permanentlyDeleteMessage(db, blob, "msg-ee-1", "u-ee-1");
+  assert.equal(okDel.deleted, true);
+  assert.equal(await blob.get(rawKey), null);
+
+  const afterUser = db
+    .prepare("SELECT storage_used_bytes FROM users WHERE id = 'u-ee-1'")
+    .get() as { storage_used_bytes: number };
+  assert.ok(afterUser.storage_used_bytes < 5000);
+
+  delete process.env.ZINQ_EE_LICENSE_KEY;
+  delete process.env.ZINQ_EE_PUBLIC_KEY;
 });
 
 test.after(() => {

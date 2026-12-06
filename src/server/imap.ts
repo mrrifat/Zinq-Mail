@@ -21,6 +21,7 @@ import {
   type StoredMessageRow,
 } from "../lib/mail/imap-store";
 import { addStorageUsage } from "../lib/mail/routing";
+import { permanentlyDeleteMessage } from "../lib/mail/message-cleanup";
 
 export interface ImapServerOptions {
   tls?: { key: Buffer; cert: Buffer } | null;
@@ -535,7 +536,7 @@ class ImapSession {
 
         case "CLOSE":
           if (this.state === "SELECTED" && !this.readOnly) {
-            this.expungeSelected(false);
+            await this.expungeSelected(false);
           }
           this.selectedFolder = null;
           this.messages = [];
@@ -548,7 +549,7 @@ class ImapSession {
             this.sendLine(`${tag} NO Select a writable mailbox first`);
             return;
           }
-          this.expungeSelected(true);
+          await this.expungeSelected(true);
           this.sendLine(`${tag} OK EXPUNGE completed`);
           return;
 
@@ -935,7 +936,7 @@ class ImapSession {
           this.sendLine(`${tag} NO Mailbox is read-only`);
           return;
         }
-        this.expungeSelected(true, subArgs);
+        await this.expungeSelected(true, subArgs);
         this.sendLine(`${tag} OK UID EXPUNGE completed`);
         return;
       default:
@@ -1303,7 +1304,7 @@ class ImapSession {
     return true;
   }
 
-  private expungeSelected(emitResponses: boolean, uidSubset?: string) {
+  private async expungeSelected(emitResponses: boolean, uidSubset?: string) {
     if (!this.user || !this.selectedFolder) return;
     this.loadSelectedMessages();
     const db = getDb();
@@ -1323,14 +1324,10 @@ class ImapSession {
 
     if (toExpunge.length === 0) return;
 
-    // Emit descending or adjusted sequence numbers
     let offset = 0;
     for (const msg of toExpunge) {
-      if (msg.raw_storage_key) {
-        void blob.delete(msg.raw_storage_key);
-      }
-      db.prepare("DELETE FROM messages WHERE id = ?").run(msg.id);
-      if (emitResponses) {
+      const res = await permanentlyDeleteMessage(db, blob, msg.id, this.user.id);
+      if (res.deleted && emitResponses) {
         this.sendLine(`* ${msg.seq - offset} EXPUNGE`);
         offset++;
       }

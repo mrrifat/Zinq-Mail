@@ -19,6 +19,7 @@ export default function HomePage() {
   const [sharedInboxes, setSharedInboxes] = useState<SharedInboxItem[]>([]);
   const [hasUsers, setHasUsers] = useState(true);
   const [allowSignup, setAllowSignup] = useState(true);
+  const [edition, setEdition] = useState<"community" | "free" | "cloud">("community");
   const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
 
   useEffect(() => {
@@ -45,6 +46,7 @@ export default function HomePage() {
         setSharedInboxes(data.sharedInboxes || []);
         setHasUsers(Boolean(data.hasUsers));
         setAllowSignup(data.allowSignup !== false);
+        if (data.edition) setEdition(data.edition);
       }
     } finally {
       setLoading(false);
@@ -82,6 +84,7 @@ export default function HomePage() {
   return (
     <WebmailApp
       user={user}
+      edition={edition}
       initialLabels={labels}
       sharedInboxes={sharedInboxes}
       themeId={themeId}
