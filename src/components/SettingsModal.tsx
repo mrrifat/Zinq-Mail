@@ -1,14 +1,37 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, Settings, Check, ShieldCheck, Laptop, LogOut, Mail, KeyRound, Download, Trash2, Palette, ChevronDown } from "lucide-react";
+import {
+  X,
+  Settings,
+  Check,
+  ShieldCheck,
+  Laptop,
+  LogOut,
+  Mail,
+  KeyRound,
+  Download,
+  Trash2,
+  Palette,
+  ChevronDown,
+  Keyboard,
+  User,
+} from "lucide-react";
 import type { UserProfile } from "@/lib/types";
 import { ZINQ_THEMES, type ThemeId } from "@/lib/themes";
+
+export type SettingsTab =
+  | "general"
+  | "appearance"
+  | "security"
+  | "apps"
+  | "shortcuts";
 
 interface SettingsModalProps {
   user: UserProfile;
   themeId: ThemeId;
   onSelectTheme: (id: ThemeId) => void;
+  initialTab?: SettingsTab;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -30,8 +53,29 @@ interface SessionRow {
   isCurrent: boolean;
 }
 
-export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }: SettingsModalProps) {
+const TABS: Array<{
+  id: SettingsTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "general", label: "General", icon: User },
+  { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "security", label: "Security", icon: ShieldCheck },
+  { id: "apps", label: "Email Apps", icon: Mail },
+  { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
+];
+
+export function SettingsModal({
+  user,
+  themeId,
+  onSelectTheme,
+  initialTab = "general",
+  onClose,
+  onSaved,
+}: SettingsModalProps) {
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [showMoreThemes, setShowMoreThemes] = useState(false);
+
   const [name, setName] = useState(user.name);
   const [signature, setSignature] = useState(user.signature || "");
   const [avatarColor, setAvatarColor] = useState(
@@ -48,11 +92,10 @@ export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }
     user.auto_reply_body || ""
   );
   const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState("");
 
   // 2FA state
-  const [totpEnabled, setTotpEnabled] = useState(
-    Boolean(user.totp_enabled)
-  );
+  const [totpEnabled, setTotpEnabled] = useState(Boolean(user.totp_enabled));
   const [pendingSecret, setPendingSecret] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [disablePassword, setDisablePassword] = useState("");
@@ -63,7 +106,12 @@ export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }
 
   // App passwords
   const [appPasswords, setAppPasswords] = useState<
-    Array<{ id: string; name: string; prefix: string; last_used_at: string | null }>
+    Array<{
+      id: string;
+      name: string;
+      prefix: string;
+      last_used_at: string | null;
+    }>
   >([]);
   const [newAppPassName, setNewAppPassName] = useState("");
   const [createdAppToken, setCreatedAppToken] = useState("");
@@ -104,9 +152,10 @@ export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }
   }
 
   async function revokeAppPass(id: string) {
-    const res = await fetch(`/api/settings/app-passwords?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
+    const res = await fetch(
+      `/api/settings/app-passwords?id=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
     if (res.ok) {
       setAppPasswords((prev) => prev.filter((p) => p.id !== id));
     }
@@ -115,6 +164,7 @@ export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
+    setSavedNotice("");
     try {
       const res = await fetch("/api/settings", {
         method: "PATCH",
@@ -130,8 +180,8 @@ export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }
         }),
       });
       if (res.ok) {
+        setSavedNotice("Settings saved");
         onSaved();
-        onClose();
       }
     } finally {
       setSaving(false);
@@ -155,7 +205,7 @@ export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }
     });
     const data = await res.json();
     if (!res.ok) {
-      setSecMsg(data.error || "Failed to enable 2FA");
+      setSecMsg(data.error || "Invalid code");
       return;
     }
     setTotpEnabled(true);
@@ -185,7 +235,7 @@ export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }
   }
 
   async function logoutOthers() {
-    const res = await fetch("/api/sessions?others=1", { method: "DELETE" });
+    const res = await fetch("/api/sessions", { method: "DELETE" });
     if (res.ok) {
       setSessions((prev) => prev.filter((s) => s.isCurrent));
       setSecMsg("Signed out other devices");
@@ -193,420 +243,526 @@ export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-lg max-h-[90vh] bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
+    <div
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl max-h-[88vh] bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <Settings className="h-4 w-4 text-indigo-500" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Mailbox &amp; Security Settings
+            <Settings className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+            <h2 className="font-[family-name:var(--font-display)] text-base font-semibold text-slate-900 dark:text-white">
+              Settings
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+            className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+            aria-label="Close settings"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Appearance / Theme */}
-          <div className="space-y-2.5 pb-4 border-b border-slate-100 dark:border-zinc-800">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <Palette className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
-                Appearance
-              </div>
+        {/* Tab Bar */}
+        <div className="px-4 py-2 border-b border-slate-100 dark:border-zinc-800 flex gap-1 overflow-x-auto shrink-0 bg-slate-50/70 dark:bg-zinc-950/60">
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
               <button
+                key={t.id}
                 type="button"
-                onClick={() => setShowMoreThemes(!showMoreThemes)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
-              >
-                <span>{showMoreThemes ? "Fewer themes" : "More themes"}</span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${showMoreThemes ? "rotate-180" : ""}`}
-                />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {ZINQ_THEMES.filter((t) => showMoreThemes || t.featured).map((theme) => {
-                const active = theme.id === themeId;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => onSelectTheme(theme.id)}
-                    className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
-                      active
-                        ? "border-[#11151B] dark:border-[var(--env-accent)] bg-slate-50 dark:bg-zinc-800"
-                        : "border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800/50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="flex -space-x-1 shrink-0">
-                        {theme.swatches.map((hex, i) => (
-                          <span
-                            key={i}
-                            style={{ backgroundColor: hex }}
-                            className="h-3.5 w-3.5 rounded-full border border-white dark:border-zinc-900"
-                          />
-                        ))}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                          {theme.name}
-                        </div>
-                        <div className="text-[10px] text-slate-400 truncate">
-                          {theme.tagline}
-                        </div>
-                      </div>
-                    </div>
-                    {active && (
-                      <Check
-                        className="h-3.5 w-3.5 shrink-0"
-                        style={{ color: "var(--env-accent)" }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <form onSubmit={handleSave} className="space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
-                Email Address
-              </label>
-              <input
-                type="text"
-                disabled
-                value={user.email}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-950 text-sm text-slate-500 dark:text-zinc-400"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
-                Display Name
-              </label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1.5">
-                Avatar Color
-              </label>
-              <div className="flex gap-2">
-                {COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setAvatarColor(c)}
-                    style={{ backgroundColor: c }}
-                    className="h-7 w-7 rounded-full flex items-center justify-center text-white cursor-pointer"
-                  >
-                    {avatarColor === c && <Check className="h-3.5 w-3.5" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
-                Email Signature
-              </label>
-              <textarea
-                rows={2}
-                value={signature}
-                onChange={(e) => setSignature(e.target.value)}
-                placeholder="Sent from Zinq Mail"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
-                Forward Incoming Mail To (optional)
-              </label>
-              <input
-                type="email"
-                value={forwardTo}
-                onChange={(e) => setForwardTo(e.target.value)}
-                placeholder="backup@example.com"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-2.5">
-              <label className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer">
-                <span>Out-of-Office Auto-Reply</span>
-                <input
-                  type="checkbox"
-                  checked={autoReplyEnabled}
-                  onChange={(e) => setAutoReplyEnabled(e.target.checked)}
-                />
-              </label>
-              {autoReplyEnabled && (
-                <>
-                  <input
-                    type="text"
-                    value={autoReplySubject}
-                    onChange={(e) => setAutoReplySubject(e.target.value)}
-                    placeholder="Subject (e.g. Out of Office)"
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
-                  />
-                  <textarea
-                    rows={2}
-                    value={autoReplyBody}
-                    onChange={(e) => setAutoReplyBody(e.target.value)}
-                    placeholder="I'm away and will reply when I return."
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
-                  />
-                </>
-              )}
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                {saving ? "Saving..." : "Save Profile"}
-              </button>
-            </div>
-          </form>
-
-          {/* 2FA Section */}
-          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                Two-Factor Authentication (TOTP)
-              </div>
-              <span
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                  totpEnabled
-                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
-                    : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
+                onClick={() => setTab(t.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
+                  active
+                    ? "btn-zinq-primary"
+                    : "text-slate-600 dark:text-zinc-400 hover:bg-slate-200/60 dark:hover:bg-zinc-800"
                 }`}
               >
-                {totpEnabled ? "Enabled" : "Off"}
-              </span>
-            </div>
-
-            {secMsg && (
-              <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
-                {secMsg}
-              </div>
-            )}
-
-            {!totpEnabled && !pendingSecret && (
-              <button
-                type="button"
-                onClick={start2fa}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer"
-              >
-                Set up Authenticator App
+                <Icon className="h-3.5 w-3.5" />
+                {t.label}
               </button>
-            )}
+            );
+          })}
+        </div>
 
-            {pendingSecret && (
-              <form
-                onSubmit={confirm2fa}
-                className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-2.5"
-              >
-                <div className="text-xs text-slate-600 dark:text-zinc-300">
-                  Add this secret key to Google Authenticator, 1Password, or
-                  Bitwarden:
-                </div>
-                <div className="font-mono text-xs p-2 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 select-all break-all">
-                  {pendingSecret}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    required
-                    value={totpCode}
-                    onChange={(e) => setTotpCode(e.target.value)}
-                    placeholder="Enter 6-digit code"
-                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Verify &amp; Enable
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {totpEnabled && (
-              <form onSubmit={disable2fa} className="flex gap-2">
-                <input
-                  type="password"
-                  required
-                  value={disablePassword}
-                  onChange={(e) => setDisablePassword(e.target.value)}
-                  placeholder="Current password to disable 2FA"
-                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-                />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold cursor-pointer"
-                >
-                  Disable 2FA
-                </button>
-              </form>
-            )}
-          </div>
-
-          {/* Active Sessions */}
-          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <Laptop className="h-4 w-4 text-blue-500" />
-                Active Sessions ({sessions.length})
-              </div>
-              {sessions.length > 1 && (
-                <button
-                  type="button"
-                  onClick={logoutOthers}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                >
-                  <LogOut className="h-3 w-3" />
-                  Log out other devices
-                </button>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              {sessions.map((s) => (
-                <div
-                  key={s.id}
-                  className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 flex items-center justify-between text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium text-slate-800 dark:text-zinc-200 truncate">
-                      {s.user_agent || "Browser session"}
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      {s.ip || "local"} · Last seen {s.last_seen_at}
-                    </div>
-                  </div>
-                  {s.isCurrent && (
-                    <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 text-[10px] font-semibold shrink-0">
-                      This device
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Email Apps (IMAP / SMTP) & App Passwords */}
-          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <Mail className="h-4 w-4 text-blue-500" />
-                Email Apps (IMAP &amp; SMTP)
-              </div>
-              <a
-                href="/api/autoconfig/mobileconfig"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Apple .mobileconfig
-              </a>
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-xs p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800">
+        <div className="flex-1 overflow-y-auto p-6">
+          {tab === "general" && (
+            <form onSubmit={handleSave} className="space-y-4">
               <div>
-                <div className="text-[11px] text-slate-400">IMAP (Incoming)</div>
-                <div className="font-mono text-slate-800 dark:text-zinc-200">
-                  Port 993 (SSL) · 143 (STARTTLS)
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-400">SMTP (Outgoing)</div>
-                <div className="font-mono text-slate-800 dark:text-zinc-200">
-                  Port 587 (STARTTLS) · 465 (SSL)
-                </div>
-              </div>
-              <div className="col-span-2">
-                <span className="text-[11px] text-slate-400">Username: </span>
-                <span className="font-mono text-slate-800 dark:text-zinc-200">{user.email}</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                <KeyRound className="h-3.5 w-3.5 text-amber-500" />
-                App Passwords
-              </div>
-              <form onSubmit={createAppPass} className="flex gap-2">
+                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
+                  Email Address
+                </label>
                 <input
                   type="text"
-                  value={newAppPassName}
-                  onChange={(e) => setNewAppPassName(e.target.value)}
-                  placeholder="e.g. Apple Mail on MacBook"
-                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+                  disabled
+                  value={user.email}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-100 dark:bg-zinc-950 text-sm text-slate-500 dark:text-zinc-400"
                 />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer"
-                >
-                  Generate
-                </button>
-              </form>
-              {createdAppToken && (
-                <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs space-y-1">
-                  <div className="font-semibold text-emerald-700 dark:text-emerald-300">
-                    Copy this App Password now (shown once):
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
+                  Display Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-2">
+                  Avatar Accent Color
+                </label>
+                <div className="flex gap-2.5">
+                  {COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setAvatarColor(c)}
+                      style={{ backgroundColor: c }}
+                      className={`h-7 w-7 rounded-full flex items-center justify-center transition cursor-pointer ${
+                        avatarColor === c
+                          ? "ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110"
+                          : "opacity-80 hover:opacity-100"
+                      }`}
+                    >
+                      {avatarColor === c && (
+                        <Check className="h-3.5 w-3.5 text-white" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
+                  Email Signature
+                </label>
+                <textarea
+                  rows={3}
+                  value={signature}
+                  onChange={(e) => setSignature(e.target.value)}
+                  placeholder="Best regards,&#10;Alex"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
+                  Auto-Forwarding Address (optional)
+                </label>
+                <input
+                  type="email"
+                  value={forwardTo}
+                  onChange={(e) => setForwardTo(e.target.value)}
+                  placeholder="backup@gmail.com"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800 space-y-2.5">
+                <label className="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-zinc-200 cursor-pointer">
+                  <span>Out-of-Office Auto-Reply</span>
+                  <input
+                    type="checkbox"
+                    checked={autoReplyEnabled}
+                    onChange={(e) => setAutoReplyEnabled(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                </label>
+                {autoReplyEnabled && (
+                  <div className="space-y-2 pt-1">
+                    <input
+                      type="text"
+                      value={autoReplySubject}
+                      onChange={(e) => setAutoReplySubject(e.target.value)}
+                      placeholder="Out of Office"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                    />
+                    <textarea
+                      rows={2}
+                      value={autoReplyBody}
+                      onChange={(e) => setAutoReplyBody(e.target.value)}
+                      placeholder="I am away and will respond when I return."
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs resize-none"
+                    />
                   </div>
-                  <div className="font-mono select-all text-emerald-900 dark:text-emerald-100">
-                    {createdAppToken}
-                  </div>
+                )}
+              </div>
+
+              {savedNotice && (
+                <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  {savedNotice}
                 </div>
               )}
-              {appPasswords.length > 0 && (
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-xl btn-zinq-primary text-sm font-semibold cursor-pointer"
+                >
+                  {saving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {tab === "appearance" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Theme
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Choose your preferred light or dark Zinq Mail theme.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMoreThemes(!showMoreThemes)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
+                >
+                  <span>{showMoreThemes ? "Fewer themes" : "More themes"}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      showMoreThemes ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {ZINQ_THEMES.filter((t) => showMoreThemes || t.featured).map(
+                  (theme) => {
+                    const active = theme.id === themeId;
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        onClick={() => onSelectTheme(theme.id)}
+                        className={`px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+                          active
+                            ? "border-[#11151B] dark:border-[var(--env-accent)] bg-slate-50 dark:bg-zinc-800"
+                            : "border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800/50"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex -space-x-1 shrink-0">
+                            {theme.swatches.map((hex, i) => (
+                              <span
+                                key={i}
+                                style={{ backgroundColor: hex }}
+                                className="h-4 w-4 rounded-full border border-white dark:border-zinc-900"
+                              />
+                            ))}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                              {theme.name}
+                            </div>
+                            <div className="text-[10px] text-slate-400 truncate">
+                              {theme.tagline}
+                            </div>
+                          </div>
+                        </div>
+                        {active && (
+                          <Check
+                            className="h-3.5 w-3.5 shrink-0"
+                            style={{ color: "var(--env-accent)" }}
+                          />
+                        )}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+            </div>
+          )}
+
+          {tab === "security" && (
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                    <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                    Two-Factor Authentication (TOTP)
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                      totpEnabled
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                        : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
+                    }`}
+                  >
+                    {totpEnabled ? "Enabled" : "Off"}
+                  </span>
+                </div>
+
+                {secMsg && (
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                    {secMsg}
+                  </p>
+                )}
+
+                {!totpEnabled && !pendingSecret && (
+                  <button
+                    type="button"
+                    onClick={start2fa}
+                    className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-zinc-800 text-white text-xs font-semibold hover:opacity-90 cursor-pointer"
+                  >
+                    Enable Authenticator App (2FA)
+                  </button>
+                )}
+
+                {pendingSecret && (
+                  <form
+                    onSubmit={confirm2fa}
+                    className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-2.5"
+                  >
+                    <p className="text-xs text-slate-600 dark:text-zinc-300">
+                      Add this Base32 secret to Google Authenticator, 1Password,
+                      or Authy:
+                    </p>
+                    <div className="font-mono text-xs p-2 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 select-all break-all">
+                      {pendingSecret}
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        value={totpCode}
+                        onChange={(e) => setTotpCode(e.target.value)}
+                        placeholder="Enter 6-digit code"
+                        className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Verify &amp; Enable
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {totpEnabled && (
+                  <form onSubmit={disable2fa} className="flex gap-2">
+                    <input
+                      type="password"
+                      required
+                      value={disablePassword}
+                      onChange={(e) => setDisablePassword(e.target.value)}
+                      placeholder="Current password to disable 2FA"
+                      className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold cursor-pointer"
+                    >
+                      Disable 2FA
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                    <Laptop className="h-4 w-4 text-slate-500" />
+                    Active Sessions ({sessions.length})
+                  </div>
+                  {sessions.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={logoutOthers}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                    >
+                      <LogOut className="h-3 w-3" />
+                      Log out other devices
+                    </button>
+                  )}
+                </div>
                 <div className="space-y-1.5">
-                  {appPasswords.map((ap) => (
+                  {sessions.map((s) => (
                     <div
-                      key={ap.id}
+                      key={s.id}
                       className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 flex items-center justify-between text-xs"
                     >
-                      <div>
-                        <span className="font-medium text-slate-800 dark:text-zinc-200">
-                          {ap.name}
-                        </span>
-                        <span className="ml-2 font-mono text-[11px] text-slate-400">
-                          {ap.prefix}••••
-                        </span>
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-800 dark:text-zinc-200 truncate">
+                          {s.user_agent || "Browser session"}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          {s.ip || "local"} · Last seen {s.last_seen_at}
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => revokeAppPass(ap.id)}
-                        className="text-red-500 hover:text-red-600 p-1 cursor-pointer"
-                        title="Revoke app password"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {s.isCurrent && (
+                        <span className="px-2 py-0.5 rounded-full btn-zinq-primary text-[10px] font-semibold shrink-0">
+                          This device
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
-              )}
+              </div>
             </div>
-          </div>
+          )}
+
+          {tab === "apps" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  IMAP &amp; SMTP Server Settings
+                </div>
+                <a
+                  href="/api/autoconfig/mobileconfig"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Apple .mobileconfig
+                </a>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-2.5 text-xs p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800">
+                <div>
+                  <div className="text-[11px] text-slate-400">
+                    IMAP (Incoming)
+                  </div>
+                  <div className="font-mono text-slate-800 dark:text-zinc-200">
+                    Port 993 (SSL) · 143 (STARTTLS)
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-400">
+                    SMTP (Outgoing)
+                  </div>
+                  <div className="font-mono text-slate-800 dark:text-zinc-200">
+                    Port 587 (STARTTLS) · 465 (SSL)
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-[11px] text-slate-400">Username: </span>
+                  <span className="font-mono text-slate-800 dark:text-zinc-200">
+                    {user.email}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 pt-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                  <KeyRound className="h-3.5 w-3.5 text-amber-500" />
+                  App Passwords (for Apple Mail, Outlook, Thunderbird)
+                </div>
+                <form onSubmit={createAppPass} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newAppPassName}
+                    onChange={(e) => setNewAppPassName(e.target.value)}
+                    placeholder="e.g. Apple Mail on MacBook"
+                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer"
+                  >
+                    Generate
+                  </button>
+                </form>
+                {createdAppToken && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs space-y-1">
+                    <div className="font-semibold text-emerald-700 dark:text-emerald-300">
+                      Copy this App Password now (shown once):
+                    </div>
+                    <div className="font-mono select-all text-emerald-900 dark:text-emerald-100">
+                      {createdAppToken}
+                    </div>
+                  </div>
+                )}
+                {appPasswords.length > 0 && (
+                  <div className="space-y-1.5">
+                    {appPasswords.map((ap) => (
+                      <div
+                        key={ap.id}
+                        className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800 flex items-center justify-between text-xs"
+                      >
+                        <div>
+                          <span className="font-medium text-slate-800 dark:text-zinc-200">
+                            {ap.name}
+                          </span>
+                          <span className="ml-2 font-mono text-[11px] text-slate-400">
+                            {ap.prefix}••••
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => revokeAppPass(ap.id)}
+                          className="text-red-500 hover:text-red-600 p-1 cursor-pointer"
+                          title="Revoke app password"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {tab === "shortcuts" && (
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Keyboard Shortcuts
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Press any shortcut while outside a text field.
+                </p>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-zinc-800 text-xs rounded-xl border border-slate-200 dark:border-zinc-800 px-4">
+                {[
+                  ["c", "Compose new email"],
+                  ["/", "Focus search bar"],
+                  ["r", "Reply to open thread"],
+                  ["Esc", "Close modal or open message"],
+                  ["?", "Open keyboard shortcuts in Settings"],
+                ].map(([key, desc]) => (
+                  <div
+                    key={key}
+                    className="py-2.5 flex items-center justify-between"
+                  >
+                    <span className="text-slate-700 dark:text-zinc-300">
+                      {desc}
+                    </span>
+                    <kbd className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 font-mono text-[11px] text-slate-700 dark:text-zinc-200">
+                      {key}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
