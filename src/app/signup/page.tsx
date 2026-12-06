@@ -17,6 +17,7 @@ export default function CloudSignupPage() {
   const [orgName, setOrgName] = useState("");
   const [planId, setPlanId] = useState<"solo" | "team" | "business" | "scale">("business");
   const [billingCycle, setBillingCycle] = useState<"yearly" | "monthly">("yearly");
+  const [dataRegion, setDataRegion] = useState<"us" | "eu">("us");
   const [domainName, setDomainName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [username, setUsername] = useState("");
@@ -36,6 +37,7 @@ export default function CloudSignupPage() {
           orgName,
           planId,
           billingCycle,
+          dataRegion,
           domainName,
           ownerName,
           username,
@@ -153,6 +155,46 @@ export default function CloudSignupPage() {
                         <span>{p.seats} · {p.storage}</span>
                         {active && <Check className="h-3.5 w-3.5 text-[#3F6E0A]" />}
                       </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-xs font-medium text-[#5A6370]">
+                Data storage region (Backblaze B2)
+              </span>
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {[
+                  {
+                    id: "us" as const,
+                    label: "United States (US)",
+                    sub: "us-west-004 · Low latency for Americas",
+                  },
+                  {
+                    id: "eu" as const,
+                    label: "European Union (EU)",
+                    sub: "eu-central-003 · GDPR data residency",
+                  },
+                ].map((r) => {
+                  const active = dataRegion === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setDataRegion(r.id)}
+                      className={`text-left p-3 rounded-xl border transition cursor-pointer ${
+                        active
+                          ? "border-[#11151B] bg-[#F7F8F4] ring-1 ring-[#11151B]"
+                          : "border-[#E3E6DE] hover:bg-[#F7F8F4]/60"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <span>{r.label}</span>
+                        {active && <Check className="h-3.5 w-3.5 text-[#3F6E0A]" />}
+                      </div>
+                      <div className="text-[11px] text-[#5A6370] mt-0.5">{r.sub}</div>
                     </button>
                   );
                 })}

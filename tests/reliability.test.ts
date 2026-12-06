@@ -20,6 +20,43 @@ import {
   restoreBackup,
   verifyBackup,
 } from "../src/lib/backup";
+import { runMigrations } from "../src/lib/migrations";
+import { SqliteAdapter } from "../src/lib/storage/db-adapter";
+import {
+  createDlpRule,
+  evaluateOutboundDlp,
+} from "../src/lib/compliance/dlp";
+import {
+  parseClamAvResponse,
+  scanAttachmentsWithClamAv,
+} from "../src/lib/mail/clamav";
+import {
+  createScimToken,
+  scimCreateUser,
+  scimDeleteUser,
+  scimListUsers,
+  scimSyncGroup,
+  scimUpdateUser,
+  verifyScimBearer,
+} from "../src/lib/compliance/scim";
+import {
+  acceptGdprDpa,
+  eraseGdprUserData,
+  exportGdprUserData,
+  getOrgDataRegion,
+  getSoc2ComplianceReport,
+  setOrgDataRegion,
+} from "../src/lib/compliance/soc2-gdpr";
+import {
+  DATA_REGIONS,
+  resolveS3RegionConfig,
+} from "../src/lib/storage/blob";
+import crypto from "node:crypto";
+import {
+  handleCreemWebhookEvent,
+  verifyCreemWebhookSignature,
+} from "../src/lib/cloud/creem";
+import { translateEmailContent } from "../src/lib/i18n/translate";
 
 test("Reliability: classifyDeliveryError distinguishes 4xx transient vs 5xx permanent", () => {
   const err421 = Object.assign(new Error("Try again later"), { responseCode: 421 });
@@ -246,5 +283,264 @@ test("Reliability: createBackup, verifyBackup, and restoreBackup round-trip SQLi
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("Compliance: ClamAV parser & attachment scanner block infected files", async () => {
+  assert.equal(parseClamAvResponse("stream: OK\0").clean, true);
+  const infected = parseClamAvResponse("stream: Eicar-Signature FOUND\0");
+  assert.equal(infected.clean, false);
+  assert.equal(infected.signature, "Eicar-Signature");
+
+  const scanClean = await scanAttachmentsWithClamAv(
+    [{ filename: "doc.txt", content: Buffer.from("hello") }],
+    async () => ({ clean: true, status: "clean" })
+  );
+  assert.equal(scanClean.clean, true);
+
+  const scanDirty = await scanAttachmentsWithClamAv(
+    [{ filename: "eicar.txt", content: Buffer.from("X5O!P%@AP") }],
+    async () => ({
+      clean: false,
+      status: "infected",
+      signature: "Eicar-Signature",
+    })
+  );
+  assert.equal(scanDirty.clean, false);
+  assert.equal(scanDirty.infectedFilename, "eicar.txt");
+});
+
+test("Compliance: DLP rules block SSNs/API keys and redact custom patterns", () => {
+  const db = new DatabaseSync(":memory:");
+  runMigrations(new SqliteAdapter(db));
+  db.prepare(
+    "INSERT INTO organisations (id, name, slug) VALUES ('org-1', 'Org', 'org')"
+  ).run();
+
+  createDlpRule(db, {
+    orgId: "org-1",
+    name: "Block SSN",
+    patternType: "builtin",
+    pattern: "ssn",
+    action: "block",
+  });
+  createDlpRule(db, {
+    orgId: "org-1",
+    name: "Redact Project Code",
+    patternType: "regex",
+    pattern: "SECRET-\\d{4}",
+    action: "redact",
+  });
+
+  const blocked = evaluateOutboundDlp(db, {
+    orgId: "org-1",
+    subject: "Tax form",
+    textBody: "My SSN is 123-45-6789",
+    htmlBody: "<p>My SSN is 123-45-6789</p>",
+  });
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.blockedBy, "Block SSN");
+
+  const redacted = evaluateOutboundDlp(db, {
+    orgId: "org-1",
+    subject: "Update",
+    textBody: "Code is SECRET-9021",
+    htmlBody: "<p>Code is SECRET-9021</p>",
+  });
+  assert.equal(redacted.allowed, true);
+  assert.equal(redacted.redactedTextBody, "Code is [REDACTED-BY-DLP]");
+});
+
+test("Compliance: SCIM 2.0 provisions, updates, suspends, deletes users & syncs groups", () => {
+  const db = new DatabaseSync(":memory:");
+  runMigrations(new SqliteAdapter(db));
+  db.prepare(
+    "INSERT INTO organisations (id, name, slug) VALUES ('org-scim', 'SCIM Org', 'scim')"
+  ).run();
+  db.prepare(
+    `INSERT INTO domains (id, org_id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
+     VALUES ('dom-1', 'org-scim', 'acme.dev', 'zinq', 'pub', 'priv', 1)`
+  ).run();
+
+  const { token } = createScimToken(db, "org-scim", "Okta");
+  const auth = verifyScimBearer(db, `Bearer ${token}`);
+  assert.equal(auth?.orgId, "org-scim");
+
+  const user = scimCreateUser(db, "org-scim", {
+    userName: "alice@acme.dev",
+    displayName: "Alice",
+    externalId: "okta-123",
+  });
+  assert.equal(user.userName, "alice@acme.dev");
+  assert.equal(user.active, true);
+
+  const list = scimListUsers(db, "org-scim");
+  assert.equal(list.totalResults, 1);
+
+  const suspended = scimUpdateUser(db, "org-scim", user.id, {
+    Operations: [{ op: "replace", path: "active", value: false }],
+  });
+  assert.equal(suspended?.active, false);
+
+  const group = scimSyncGroup(db, "org-scim", {
+    displayName: "engineering",
+    members: [{ value: user.id }],
+  });
+  assert.equal(group.displayName, "engineering@acme.dev");
+  assert.equal(group.members.length, 1);
+
+  assert.equal(scimDeleteUser(db, "org-scim", user.id), true);
+  assert.equal(scimListUsers(db, "org-scim").totalResults, 0);
+});
+
+test("Compliance: Backblaze B2 US/EU data regions, GDPR export/erasure, and SOC 2 report", async () => {
+  const prevUs = process.env.ZINQ_S3_BUCKET_US;
+  const prevEu = process.env.ZINQ_S3_BUCKET_EU;
+  process.env.ZINQ_S3_BUCKET_US = "zinq-b2-us";
+  process.env.ZINQ_S3_BUCKET_EU = "zinq-b2-eu";
+
+  try {
+    const usCfg = resolveS3RegionConfig("us");
+    const euCfg = resolveS3RegionConfig("eu");
+    assert.equal(usCfg?.bucket, "zinq-b2-us");
+    assert.equal(usCfg?.endpoint, DATA_REGIONS.us.defaultEndpoint);
+    assert.equal(euCfg?.bucket, "zinq-b2-eu");
+    assert.equal(euCfg?.endpoint, DATA_REGIONS.eu.defaultEndpoint);
+
+    const db = new DatabaseSync(":memory:");
+    runMigrations(new SqliteAdapter(db));
+    db.prepare(
+      "INSERT INTO organisations (id, name, slug) VALUES ('org-eu', 'EU Org', 'eu')"
+    ).run();
+    db.prepare(
+      `INSERT INTO domains (id, org_id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
+       VALUES ('dom-eu', 'org-eu', 'eu.dev', 'zinq', 'pub', 'priv', 1)`
+    ).run();
+    db.prepare(
+      `INSERT INTO users (id, org_id, email, name, password_hash, domain_id)
+       VALUES ('u-eu', 'org-eu', 'hans@eu.dev', 'Hans', 'hash', 'dom-eu')`
+    ).run();
+
+    setOrgDataRegion(db, "org-eu", "eu", { email: "admin@eu.dev" });
+    assert.equal(getOrgDataRegion(db, "org-eu"), "eu");
+    acceptGdprDpa(db, "org-eu", { email: "admin@eu.dev" });
+
+    const exp = exportGdprUserData(db, "org-eu", "u-eu", { email: "admin@eu.dev" });
+    assert.equal(exp.dataRegion, "eu");
+    assert.equal(exp.user.email, "hans@eu.dev");
+
+    const report = getSoc2ComplianceReport(db, "org-eu");
+    assert.equal(report.gdpr.euResidencyActive, true);
+    assert.ok(report.gdpr.dpaAcceptedAt);
+    assert.equal(report.soc2Controls.auditLoggingEnabled, true);
+
+    const erased = await eraseGdprUserData(db, "org-eu", "u-eu", {
+      email: "admin@eu.dev",
+    });
+    assert.equal(erased.deletedMessages, 0);
+    const gone = db.prepare("SELECT id FROM users WHERE id = 'u-eu'").get();
+    assert.equal(gone, undefined);
+  } finally {
+    if (prevUs === undefined) delete process.env.ZINQ_S3_BUCKET_US;
+    else process.env.ZINQ_S3_BUCKET_US = prevUs;
+    if (prevEu === undefined) delete process.env.ZINQ_S3_BUCKET_EU;
+    else process.env.ZINQ_S3_BUCKET_EU = prevEu;
+  }
+});
+
+test("Billing: Creem webhook signature verification & plan lifecycle", () => {
+  const secret = "whsec_test_123";
+  const body = JSON.stringify({
+    eventType: "subscription.active",
+    object: {
+      id: "sub_123",
+      customer: { id: "cust_456" },
+      metadata: { orgId: "org-bill", planId: "team", billing: "yearly" },
+    },
+  });
+  const sig = crypto.createHmac("sha256", secret).update(body).digest("hex");
+  assert.equal(verifyCreemWebhookSignature(body, sig, secret), true);
+  assert.equal(verifyCreemWebhookSignature(body, "bad", secret), false);
+
+  const db = new DatabaseSync(":memory:");
+  runMigrations(new SqliteAdapter(db));
+  db.prepare(
+    "INSERT INTO organisations (id, name, slug) VALUES ('org-bill', 'Bill Org', 'bill')"
+  ).run();
+
+  const res = handleCreemWebhookEvent(db, JSON.parse(body));
+  assert.equal(res.handled, true);
+
+  const org = db
+    .prepare(
+      "SELECT plan_id, billing_status, max_mailboxes, creem_subscription_id FROM organisations WHERE id = 'org-bill'"
+    )
+    .get() as {
+    plan_id: string;
+    billing_status: string;
+    max_mailboxes: number;
+    creem_subscription_id: string;
+  };
+  assert.equal(org.plan_id, "team");
+  assert.equal(org.billing_status, "active");
+  assert.equal(org.max_mailboxes, 15);
+  assert.equal(org.creem_subscription_id, "sub_123");
+
+  handleCreemWebhookEvent(db, {
+    eventType: "subscription.canceled",
+    object: { metadata: { orgId: "org-bill" } },
+  });
+  const canceled = db
+    .prepare("SELECT billing_status FROM organisations WHERE id = 'org-bill'")
+    .get() as { billing_status: string };
+  assert.equal(canceled.billing_status, "canceled");
+});
+
+test("i18n: translateEmailContent supports Azure Translator and LibreTranslate", async () => {
+  const prevAzure = process.env.AZURE_TRANSLATOR_KEY;
+  const prevLibre = process.env.LIBRETRANSLATE_URL;
+
+  try {
+    process.env.AZURE_TRANSLATOR_KEY = "az-test-key";
+    delete process.env.LIBRETRANSLATE_URL;
+    const azRes = await translateEmailContent(
+      { subject: "Hello", textBody: "Good morning", targetLang: "es" },
+      async () =>
+        new Response(
+          JSON.stringify([
+            { detectedLanguage: { language: "en" }, translations: [{ text: "Hola" }] },
+            { detectedLanguage: { language: "en" }, translations: [{ text: "Buenos días" }] },
+          ]),
+          { status: 200 }
+        )
+    );
+    assert.equal(azRes.provider, "azure");
+    assert.equal(azRes.subject, "Hola");
+    assert.equal(azRes.textBody, "Buenos días");
+
+    delete process.env.AZURE_TRANSLATOR_KEY;
+    process.env.LIBRETRANSLATE_URL = "http://localhost:5000";
+    let callCount = 0;
+    const ltRes = await translateEmailContent(
+      { subject: "Hello", textBody: "Thank you", targetLang: "fr" },
+      async () => {
+        callCount++;
+        return new Response(
+          JSON.stringify({
+            translatedText: callCount === 1 ? "Bonjour" : "Merci",
+            detectedLanguage: { language: "en" },
+          }),
+          { status: 200 }
+        );
+      }
+    );
+    assert.equal(ltRes.provider, "libretranslate");
+    assert.equal(ltRes.subject, "Bonjour");
+    assert.equal(ltRes.textBody, "Merci");
+  } finally {
+    if (prevAzure === undefined) delete process.env.AZURE_TRANSLATOR_KEY;
+    else process.env.AZURE_TRANSLATOR_KEY = prevAzure;
+    if (prevLibre === undefined) delete process.env.LIBRETRANSLATE_URL;
+    else process.env.LIBRETRANSLATE_URL = prevLibre;
   }
 });

@@ -1,0 +1,166 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { createDlpRule, listDlpRules } from "@/lib/compliance/dlp";
+import { createScimToken } from "@/lib/compliance/scim";
+import {
+  acceptGdprDpa,
+  eraseGdprUserData,
+  exportGdprUserData,
+  getSoc2ComplianceReport,
+  setOrgDataRegion,
+} from "@/lib/compliance/soc2-gdpr";
+import { DATA_REGIONS, normalizeDataRegion } from "@/lib/storage/blob";
+
+const actionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("set_region"),
+    region: z.enum(["us", "eu"]),
+  }),
+  z.object({
+    action: z.literal("accept_dpa"),
+  }),
+  z.object({
+    action: z.literal("create_dlp_rule"),
+    name: z.string().min(1).max(120),
+    patternType: z.enum(["builtin", "regex"]),
+    pattern: z.string().min(1).max(300),
+    dlpAction: z.enum(["block", "redact", "audit"]),
+  }),
+  z.object({
+    action: z.literal("toggle_dlp_rule"),
+    ruleId: z.string().min(1),
+    enabled: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("create_scim_token"),
+    name: z.string().min(1).max(100).default("Directory Sync"),
+  }),
+  z.object({
+    action: z.literal("revoke_scim_token"),
+    tokenId: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal("gdpr_export"),
+    userId: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal("gdpr_erasure"),
+    userId: z.string().min(1),
+  }),
+]);
+
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user || !isAdminRole(user.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const orgId = user.org_id || "org-default";
+  const db = getDb();
+  const report = getSoc2ComplianceReport(db, orgId);
+  const dlpRules = listDlpRules(db, orgId);
+  const scimTokens = db
+    .prepare(
+      "SELECT id, name, last_used_at, revoked_at, created_at FROM scim_tokens WHERE org_id = ? ORDER BY created_at DESC"
+    )
+    .all(orgId);
+  const gdprRequests = db
+    .prepare(
+      "SELECT id, user_email, request_type, status, requested_by, created_at FROM gdpr_requests WHERE org_id = ? ORDER BY created_at DESC LIMIT 50"
+    )
+    .all(orgId);
+
+  return NextResponse.json({
+    ...report,
+    availableRegions: Object.values(DATA_REGIONS),
+    dlpRules,
+    scimTokens,
+    gdprRequests,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user || !isAdminRole(user.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const orgId = user.org_id || "org-default";
+  const db = getDb();
+
+  try {
+    const parsed = actionSchema.parse(await req.json());
+    if (parsed.action === "set_region") {
+      const region = setOrgDataRegion(
+        db,
+        orgId,
+        normalizeDataRegion(parsed.region),
+        { id: user.id, email: user.email }
+      );
+      return NextResponse.json({ region, info: DATA_REGIONS[region] });
+    }
+
+    if (parsed.action === "accept_dpa") {
+      const acceptedAt = acceptGdprDpa(db, orgId, {
+        id: user.id,
+        email: user.email,
+      });
+      return NextResponse.json({ acceptedAt });
+    }
+
+    if (parsed.action === "create_dlp_rule") {
+      const id = createDlpRule(db, {
+        orgId,
+        name: parsed.name,
+        patternType: parsed.patternType,
+        pattern: parsed.pattern,
+        action: parsed.dlpAction,
+      });
+      return NextResponse.json({ id }, { status: 201 });
+    }
+
+    if (parsed.action === "toggle_dlp_rule") {
+      db.prepare(
+        "UPDATE dlp_rules SET enabled = ? WHERE id = ? AND org_id = ?"
+      ).run(parsed.enabled ? 1 : 0, parsed.ruleId, orgId);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (parsed.action === "create_scim_token") {
+      const created = createScimToken(db, orgId, parsed.name);
+      return NextResponse.json(created, { status: 201 });
+    }
+
+    if (parsed.action === "revoke_scim_token") {
+      db.prepare(
+        "UPDATE scim_tokens SET revoked_at = datetime('now') WHERE id = ? AND org_id = ?"
+      ).run(parsed.tokenId, orgId);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (parsed.action === "gdpr_export") {
+      const bundle = exportGdprUserData(db, orgId, parsed.userId, {
+        id: user.id,
+        email: user.email,
+      });
+      return NextResponse.json(bundle);
+    }
+
+    if (parsed.action === "gdpr_erasure") {
+      const res = await eraseGdprUserData(db, orgId, parsed.userId, {
+        id: user.id,
+        email: user.email,
+      });
+      return NextResponse.json(res);
+    }
+
+    return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Compliance action failed" },
+      { status: 400 }
+    );
+  }
+}
