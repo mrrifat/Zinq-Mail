@@ -1,0 +1,396 @@
+"use client";
+
+import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import type { SignatureItem, UserPreferences } from "@/lib/settings/preferences";
+import {
+  SectionHeader,
+  SegmentedControl,
+  SettingCard,
+  SettingRow,
+  ToggleSwitch,
+} from "./SettingsUi";
+
+const FONTS: UserPreferences["defaultFont"][] = [
+  "Inter",
+  "Arial",
+  "Georgia",
+  "JetBrains Mono",
+  "System UI",
+];
+
+const FONT_SIZES: UserPreferences["defaultFontSize"][] = [
+  "13px",
+  "14px",
+  "16px",
+  "18px",
+];
+
+export function SectionComposeReply({
+  prefs,
+  onChange,
+}: {
+  prefs: UserPreferences;
+  onChange: (patch: Partial<UserPreferences>) => void;
+}) {
+  const [selectedSigId, setSelectedSigId] = useState<string>(
+    prefs.signatures[0]?.id || ""
+  );
+
+  const activeSig =
+    prefs.signatures.find((s) => s.id === selectedSigId) ||
+    prefs.signatures[0] ||
+    null;
+
+  function addSignature() {
+    const id = `sig-${Date.now()}`;
+    const next: SignatureItem = {
+      id,
+      name: `Signature ${prefs.signatures.length + 1}`,
+      content: "",
+    };
+    const updated = [...prefs.signatures, next];
+    onChange({
+      signatures: updated,
+      defaultNewSignatureId: prefs.defaultNewSignatureId || id,
+    });
+    setSelectedSigId(id);
+  }
+
+  function updateSignature(id: string, patch: Partial<SignatureItem>) {
+    onChange({
+      signatures: prefs.signatures.map((s) =>
+        s.id === id ? { ...s, ...patch } : s
+      ),
+    });
+  }
+
+  function removeSignature(id: string) {
+    const remaining = prefs.signatures.filter((s) => s.id !== id);
+    onChange({
+      signatures: remaining,
+      defaultNewSignatureId:
+        prefs.defaultNewSignatureId === id
+          ? remaining[0]?.id || ""
+          : prefs.defaultNewSignatureId,
+      defaultReplySignatureId:
+        prefs.defaultReplySignatureId === id
+          ? ""
+          : prefs.defaultReplySignatureId,
+    });
+    setSelectedSigId(remaining[0]?.id || "");
+  }
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        title="Compose & reply"
+        description="Set your default message format, typography, signatures, and send safeguards."
+      />
+
+      <SettingCard
+        title="Message format & typography"
+        description="Applied automatically when opening a new draft or reply."
+      >
+        <SettingRow
+          label="Compose format"
+          description="Rich text supports formatting and links; plain text sends unformatted."
+        >
+          <SegmentedControl
+            ariaLabel="Compose format"
+            value={prefs.composeFormat}
+            onChange={(val) => onChange({ composeFormat: val })}
+            options={[
+              { value: "rich", label: "Rich text" },
+              { value: "plain", label: "Plain text" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="Default font & size"
+          description="Font family and size used in the composer."
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Default font"
+              value={prefs.defaultFont}
+              onChange={(e) =>
+                onChange({
+                  defaultFont: e.target.value as UserPreferences["defaultFont"],
+                })
+              }
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+            >
+              {FONTS.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Default font size"
+              value={prefs.defaultFontSize}
+              onChange={(e) =>
+                onChange({
+                  defaultFontSize: e.target
+                    .value as UserPreferences["defaultFontSize"],
+                })
+              }
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium font-mono focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+            >
+              {FONT_SIZES.map((sz) => (
+                <option key={sz} value={sz}>
+                  {sz}
+                </option>
+              ))}
+            </select>
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          label="Always show Cc & Bcc"
+          description="Keep Cc and Bcc recipient fields expanded in the composer."
+          htmlFor="toggle-ccbcc"
+        >
+          <ToggleSwitch
+            id="toggle-ccbcc"
+            label="Always show Cc and Bcc"
+            checked={prefs.alwaysShowCcBcc}
+            onChange={(val) => onChange({ alwaysShowCcBcc: val })}
+          />
+        </SettingRow>
+      </SettingCard>
+
+      <SettingCard
+        title="Email signatures"
+        description="Create multiple signatures and assign defaults for new messages and replies."
+      >
+        <div className="py-2 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {prefs.signatures.map((sig) => {
+                const selected = activeSig?.id === sig.id;
+                return (
+                  <button
+                    key={sig.id}
+                    type="button"
+                    onClick={() => setSelectedSigId(sig.id)}
+                    style={
+                      selected
+                        ? {
+                            backgroundColor: "var(--env-accent)",
+                            color: "var(--env-on-accent)",
+                          }
+                        : { borderColor: "var(--env-card-border)" }
+                    }
+                    className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium border cursor-pointer ${
+                      selected ? "border-transparent font-semibold" : ""
+                    }`}
+                  >
+                    {sig.name}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={addSignature}
+              style={{ borderColor: "var(--env-card-border)" }}
+              className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              New signature
+            </button>
+          </div>
+
+          {activeSig ? (
+            <div
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className="rounded-lg border p-3.5 space-y-3"
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  aria-label="Signature name"
+                  value={activeSig.name}
+                  onChange={(e) =>
+                    updateSignature(activeSig.id, { name: e.target.value })
+                  }
+                  style={{
+                    backgroundColor: "var(--env-card-bg)",
+                    borderColor: "var(--env-card-border)",
+                  }}
+                  className="flex-1 min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 py-1.5 text-xs font-medium"
+                />
+                <button
+                  type="button"
+                  onClick={() => removeSignature(activeSig.id)}
+                  aria-label="Delete signature"
+                  className="min-h-[44px] sm:min-h-[34px] px-2.5 rounded-lg border border-red-200 text-red-700 dark:border-red-800 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                aria-label="Signature content"
+                value={activeSig.content}
+                onChange={(e) =>
+                  updateSignature(activeSig.id, { content: e.target.value })
+                }
+                placeholder="Best regards,&#10;Alex Rivera"
+                style={{
+                  backgroundColor: "var(--env-card-bg)",
+                  borderColor: "var(--env-card-border)",
+                }}
+                className="w-full rounded-lg border p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+              />
+            </div>
+          ) : (
+            <p className="text-xs text-[#4B5563] dark:text-[#B4BDC8]">
+              No signatures created yet. Add one to insert it automatically.
+            </p>
+          )}
+        </div>
+
+        <SettingRow label="For new messages" description="Default signature on new drafts.">
+          <select
+            aria-label="Default signature for new messages"
+            value={prefs.defaultNewSignatureId}
+            onChange={(e) => onChange({ defaultNewSignatureId: e.target.value })}
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+          >
+            <option value="">None</option>
+            {prefs.signatures.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+
+        <SettingRow label="For replies & forwards" description="Default signature when replying.">
+          <select
+            aria-label="Default signature for replies"
+            value={prefs.defaultReplySignatureId}
+            onChange={(e) =>
+              onChange({ defaultReplySignatureId: e.target.value })
+            }
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+          >
+            <option value="">None</option>
+            {prefs.signatures.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+      </SettingCard>
+
+      <SettingCard
+        title="Reply, undo send & safeguards"
+        description="Configure reply defaults, send delay, and pre-send checks."
+      >
+        <SettingRow label="Default reply action">
+          <SegmentedControl
+            ariaLabel="Default reply action"
+            value={prefs.defaultReplyMode}
+            onChange={(val) => onChange({ defaultReplyMode: val })}
+            options={[
+              { value: "reply", label: "Reply" },
+              { value: "reply_all", label: "Reply all" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="Undo send delay"
+          description="Hold outgoing messages briefly so you can cancel accidental sends."
+        >
+          <SegmentedControl
+            ariaLabel="Undo send delay"
+            value={prefs.undoSendSeconds}
+            onChange={(val) => onChange({ undoSendSeconds: val })}
+            options={[
+              { value: 5, label: "5s" },
+              { value: 10, label: "10s" },
+              { value: 20, label: "20s" },
+              { value: 30, label: "30s" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="Send later default preset"
+          description="Quick-schedule suggestion shown in the Send later menu."
+        >
+          <select
+            aria-label="Send later default preset"
+            value={prefs.sendLaterDefault}
+            onChange={(e) =>
+              onChange({
+                sendLaterDefault: e.target
+                  .value as UserPreferences["sendLaterDefault"],
+              })
+            }
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+          >
+            <option value="tomorrow_8am">Tomorrow at 8:00 AM</option>
+            <option value="tomorrow_1pm">Tomorrow at 1:00 PM</option>
+            <option value="monday_8am">Next Monday at 8:00 AM</option>
+          </select>
+        </SettingRow>
+
+        <SettingRow
+          label="Ask before sending without a subject"
+          htmlFor="toggle-no-subject"
+        >
+          <ToggleSwitch
+            id="toggle-no-subject"
+            label="Ask before sending without a subject"
+            checked={prefs.askNoSubject}
+            onChange={(val) => onChange({ askNoSubject: val })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="Forgotten attachment detector"
+          description='Warn if you mention "attached" or "attachment" without attaching a file.'
+          htmlFor="toggle-missing-attach"
+        >
+          <ToggleSwitch
+            id="toggle-missing-attach"
+            label="Forgotten attachment detector"
+            checked={prefs.askMissingAttachment}
+            onChange={(val) => onChange({ askMissingAttachment: val })}
+          />
+        </SettingRow>
+      </SettingCard>
+    </div>
+  );
+}

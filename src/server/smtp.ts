@@ -13,6 +13,7 @@ import {
 } from "../lib/mail/routing";
 import { allocateImapUid, notifyMailboxChange } from "../lib/mail/imap-store";
 import { hasStorageCapacity } from "../lib/mail/message-cleanup";
+import { evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { createSubmissionServer } from "./submission";
 import { createImapServer } from "./imap";
 
@@ -187,9 +188,22 @@ const server = new SMTPServer({
             const msgId = crypto.randomUUID();
             const rawKey = `raw/${msgId}.eml`;
             await blob.put(rawKey, rawBuffer, "message/rfc822");
+
+            const ruleOutcome = evaluateInboundRulesAndLists(db, targetUserId, {
+              fromEmail,
+              toEmails: toEmails.length ? toEmails : [recipient],
+              subject,
+              textBody,
+              hasAttachment: Boolean(parsed.attachments?.length),
+              sizeBytes: rawBuffer.length,
+              initialFolder: folder,
+              spamScore: spam.score,
+            });
+            const targetFolder = ruleOutcome.folder;
+
             const imapUid = target.sharedAliasId
               ? 0
-              : allocateImapUid(db, targetUserId, folder);
+              : allocateImapUid(db, targetUserId, targetFolder);
 
             db.prepare(
               `INSERT INTO messages (
@@ -198,12 +212,12 @@ const server = new SMTPServer({
                 text_body, html_body, is_read, is_starred, imap_uid,
                 message_id_header, in_reply_to, raw_storage_key,
                 shared_alias_id, auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             ).run(
               msgId,
               targetUserId,
               threadId,
-              folder,
+              targetFolder,
               fromEmail,
               fromName,
               JSON.stringify(toEmails.length ? toEmails : [recipient]),
@@ -212,6 +226,8 @@ const server = new SMTPServer({
               snippet,
               textBody,
               htmlBody,
+              ruleOutcome.isRead,
+              ruleOutcome.isStarred,
               imapUid,
               messageIdHeader,
               inReplyTo,
@@ -223,8 +239,13 @@ const server = new SMTPServer({
               spam.score,
               JSON.stringify(spam.reasons)
             );
+            for (const labelId of ruleOutcome.labelIds) {
+              db.prepare(
+                "INSERT OR IGNORE INTO message_labels (message_id, label_id) VALUES (?, ?)"
+              ).run(msgId, labelId);
+            }
             if (!target.sharedAliasId) {
-              notifyMailboxChange(targetUserId, folder);
+              notifyMailboxChange(targetUserId, targetFolder);
             }
 
             if (parsed.attachments?.length) {
