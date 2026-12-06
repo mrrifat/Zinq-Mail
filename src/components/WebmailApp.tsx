@@ -47,7 +47,6 @@ import { ZINQ_THEMES } from "@/lib/themes";
 import { ComposeModal, type ComposeInitialData } from "./ComposeModal";
 import { DomainsModal } from "./DomainsModal";
 import { SettingsModal } from "./SettingsModal";
-import { ThemePicker } from "./ThemePicker";
 import { EmailBody } from "./EmailBody";
 
 interface WebmailAppProps {
@@ -557,14 +556,6 @@ export function WebmailApp({
               <span className="hidden xl:inline">Admin</span>
             </Link>
           )}
-          <div className="hidden sm:block">
-            <ThemePicker
-              currentTheme={themeId}
-              onSelectTheme={onSelectTheme}
-              placement="top-right"
-              variant={isLightSidebar ? "light" : "dark"}
-            />
-          </div>
           <button
             type="button"
             onClick={() => setShortcutsOpen(true)}
@@ -1574,6 +1565,8 @@ export function WebmailApp({
       {settingsOpen && (
         <SettingsModal
           user={user}
+          themeId={themeId}
+          onSelectTheme={onSelectTheme}
           onClose={() => setSettingsOpen(false)}
           onSaved={onRefreshSession}
         />
