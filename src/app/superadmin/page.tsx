@@ -130,7 +130,11 @@ export default function SuperAdminPage() {
 
     if (!staffRes.ok) {
       const data = await staffRes.json().catch(() => ({}));
-      setError(data.error || "Platform owner or staff access required.");
+      if (staffRes.status === 401) {
+        setError("You are not signed in. Please sign in as the owner (alex@zinq.local) or a staff member first.");
+      } else {
+        setError(data.error || "Platform owner or staff access required.");
+      }
       setLoading(false);
       return;
     }
@@ -344,12 +348,18 @@ export default function SuperAdminPage() {
         {loading ? (
           <div className="p-8 text-center text-sm text-[#5A6370]">Loading...</div>
         ) : error ? (
-          <div className="p-6 rounded-2xl bg-white border border-[#E3E6DE] text-sm text-red-600 space-y-2">
+          <div className="p-6 rounded-2xl bg-white border border-[#E3E6DE] text-sm text-red-600 space-y-3">
             <div className="font-semibold">{error}</div>
             <p className="text-xs text-[#5A6370]">
-              Sign in as the primary organisation owner, or ask the owner to add your email under{" "}
+              Sign in as the primary organisation owner (<code>alex@zinq.local</code>), or ask the owner to add your email under{" "}
               <strong>Platform Operations → Staff</strong>.
             </p>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold"
+            >
+              Go to Sign In
+            </Link>
           </div>
         ) : tab === "orgs" ? (
           <div className="rounded-2xl bg-white border border-[#E3E6DE] overflow-x-auto">
