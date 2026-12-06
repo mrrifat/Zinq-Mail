@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Building2,
   Users,
   Globe,
   GitBranch,
@@ -138,7 +137,7 @@ export function AdminConsole() {
     setTimeout(() => setToast(""), 3500);
   }
 
-  const loadAll = useCallback(async () => {
+  async function loadAll() {
     setError("");
     try {
       const [orgRes, usersRes, domRes, aliasRes] = await Promise.all([
@@ -180,12 +179,13 @@ export function AdminConsole() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }
 
   useEffect(() => {
     const t = setTimeout(() => void loadAll(), 0);
     return () => clearTimeout(t);
-  }, [loadAll]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
