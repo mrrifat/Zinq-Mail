@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
+import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
+import { isCloudEdition } from "@/lib/edition";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 
 export async function GET() {
@@ -62,6 +64,13 @@ export async function POST(req: NextRequest) {
 
   const db = getDb();
   const orgId = actor.org_id || "org-default";
+
+  if (isCloudEdition()) {
+    const check = canCreateMailboxInOrg(db, orgId, 1);
+    if (!check.allowed) {
+      return NextResponse.json({ error: check.reason }, { status: 403 });
+    }
+  }
   const domain = db
     .prepare("SELECT id, name FROM domains WHERE id = ? AND org_id = ?")
     .get(parsed.data.domainId, orgId) as

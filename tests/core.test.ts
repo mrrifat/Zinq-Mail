@@ -75,7 +75,7 @@ test("runMigrations applies versioned migrations idempotently", () => {
   const adapter = new SqliteAdapter(db);
 
   const first = runMigrations(adapter);
-  assert.deepEqual(first, [1, 2, 3]);
+  assert.deepEqual(first, [1, 2, 3, 4, 5, 6]);
 
   const second = runMigrations(adapter);
   assert.deepEqual(second, []);

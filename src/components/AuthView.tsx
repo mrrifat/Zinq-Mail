@@ -577,7 +577,7 @@ export function AuthView({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 rounded-xl btn-zinq-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {loading ? "Signing in..." : "Sign In"}
                   <ArrowRight className="h-4 w-4" />
@@ -644,7 +644,7 @@ export function AuthView({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 rounded-xl btn-zinq-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {loading ? "Creating..." : "Create Mailbox"}
                   <CheckCircle2 className="h-4 w-4" />

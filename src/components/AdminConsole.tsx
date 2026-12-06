@@ -15,7 +15,12 @@ import {
   PauseCircle,
   PlayCircle,
   Upload,
+  ArrowUpRight,
+  CloudDownload,
 } from "lucide-react";
+import type { DomainSummary } from "@/lib/types";
+import { DnsSetupCard } from "./DnsSetupCard";
+import { MigrationPanel } from "./MigrationPanel";
 
 interface OrgInfo {
   id: string;
@@ -40,9 +45,7 @@ interface MemberRow {
   storage_used_bytes: number;
 }
 
-interface DomainRow {
-  id: string;
-  name: string;
+interface DomainRow extends DomainSummary {
   verified: boolean;
   catch_all_user_id: string | null;
 }
@@ -63,9 +66,9 @@ function formatBytes(bytes: number): string {
 }
 
 export function AdminConsole() {
-  const [tab, setTab] = useState<"users" | "domains" | "aliases" | "org">(
-    "users"
-  );
+  const [tab, setTab] = useState<
+    "users" | "domains" | "aliases" | "import" | "org"
+  >("users");
   const [org, setOrg] = useState<OrgInfo | null>(null);
   const [stats, setStats] = useState<OrgStats | null>(null);
   const [users, setUsers] = useState<MemberRow[]>([]);
@@ -102,8 +105,33 @@ export function AdminConsole() {
   const [orgName, setOrgName] = useState("");
   const [defaultQuotaMb, setDefaultQuotaMb] = useState(5120);
 
-  // Add domain
+  // Add domain & verify
   const [newDomainName, setNewDomainName] = useState("");
+  const [verifyingId, setVerifyingId] = useState("");
+  const [verifyResults, setVerifyResults] = useState<
+    Record<
+      string,
+      {
+        verified: boolean;
+        checks?: Record<
+          "mx" | "spf" | "dkim" | "dmarc",
+          { ok: boolean; records: string[]; error?: string }
+        >;
+      }
+    >
+  >({});
+
+  async function handleVerifyDomain(id: string) {
+    setVerifyingId(id);
+    try {
+      const res = await fetch(`/api/domains/${id}/verify`, { method: "POST" });
+      const data = await res.json();
+      setVerifyResults((prev) => ({ ...prev, [id]: data }));
+      await loadAll();
+    } finally {
+      setVerifyingId("");
+    }
+  }
 
   function notify(msg: string) {
     setToast(msg);
@@ -320,7 +348,7 @@ export function AdminConsole() {
         <p className="text-sm font-semibold text-red-500">{error}</p>
         <Link
           href="/"
-          className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold"
+          className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold"
         >
           Back to Webmail
         </Link>
@@ -328,57 +356,126 @@ export function AdminConsole() {
     );
   }
 
+  const primaryDomain = domains[0]?.name || "zinq.local";
+  const navItems = [
+    ["users", "Mailboxes", Users, String(stats?.userCount || 0)],
+    ["domains", "Domains & DNS", Globe, String(domains.length)],
+    ["aliases", "Aliases & Groups", GitBranch, String(aliases.length)],
+    ["import", "Import Mail", CloudDownload, ""],
+    ["org", "Organisation", Settings, ""],
+  ] as const;
+
+  const activeLabel =
+    navItems.find(([key]) => key === tab)?.[1] || "Mailboxes";
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100">
-      <header className="border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-blue-600 text-white flex items-center justify-center">
-            <Building2 className="h-5 w-5" />
+    <div className="min-h-screen flex bg-[#F7F8F4] dark:bg-[#0D1014] text-[#11151B] dark:text-[#EEF1EA]">
+      {/* Dark #11151B Console Sidebar (matches Zinq Console.dc.html) */}
+      <aside className="hidden lg:flex w-[248px] shrink-0 flex-col gap-4 px-3.5 py-5 bg-[#11151B] text-[#EEF1EA]">
+        <div className="flex items-center gap-2.5 px-1.5">
+          <img src="/zinq-logo-dark.svg" alt="zinq mail" className="h-[26px] w-auto" />
+          <span className="font-mono text-[10.5px] px-1.5 py-0.5 rounded border border-[#3A434F] text-[#9AA3AE]">
+            console
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5 p-2.5 rounded-[10px] border border-[#262E38] bg-[#1B222B]">
+          <span className="w-8 h-8 shrink-0 rounded-md bg-[#EEF1EA] text-[#11151B] grid place-items-center font-[family-name:var(--font-display)] font-bold text-sm">
+            {(org?.name || "Z").slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="text-[13px] font-semibold truncate">
+              {org?.name || "Organisation"}
+            </div>
+            <div className="font-mono text-[11px] text-[#9AA3AE] truncate">
+              console.{primaryDomain}
+            </div>
           </div>
-          <div>
-            <h1 className="text-base font-bold">{org?.name || "Organisation"}</h1>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Zinq Mail Admin Console · {stats?.userCount || 0} mailboxes ·{" "}
-              {formatBytes(stats?.totalStorageBytes || 0)} used
-            </p>
+        </div>
+
+        <nav className="flex-1 flex flex-col gap-0.5">
+          {navItems.map(([key, label, Icon, badge]) => {
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`h-9 px-2.5 rounded-md flex items-center gap-2.5 text-[13.5px] transition cursor-pointer ${
+                  active
+                    ? "bg-[#1B222B] text-[#EEF1EA] font-semibold"
+                    : "text-[#9AA3AE] hover:bg-white/5 hover:text-[#EEF1EA]"
+                }`}
+              >
+                <Icon
+                  className={`h-4 w-4 ${active ? "text-[#C6F24E]" : ""}`}
+                />
+                <span className="flex-1 text-left">{label}</span>
+                {badge && (
+                  <span className="font-mono text-[11px] text-[#9AA3AE]">
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 rounded-[10px] border border-[#262E38] bg-[#1B222B] space-y-1">
+          <div className="text-[11px] text-[#9AA3AE]">Pooled storage used</div>
+          <div className="font-mono text-xs font-semibold text-[#EEF1EA]">
+            {formatBytes(stats?.totalStorageBytes || 0)}
           </div>
         </div>
 
         <Link
           href="/"
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+          className="h-9 px-3 rounded-[10px] border border-[#262E38] flex items-center gap-2.5 text-[13px] text-[#EEF1EA] hover:bg-white/5 transition"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Webmail
+          <ArrowLeft className="h-4 w-4" />
+          <span className="flex-1">Open Mail</span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-[#9AA3AE]" />
         </Link>
-      </header>
+      </aside>
 
-      <div className="max-w-6xl mx-auto p-6 space-y-6">
-        {/* Tabs */}
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["users", "Mailboxes", Users],
-              ["domains", "Domains & Catch-All", Globe],
-              ["aliases", "Aliases, Groups & Shared Inboxes", GitBranch],
-              ["org", "Organisation", Settings],
-            ] as const
-          ).map(([key, label, Icon]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
-                tab === key
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="h-[60px] shrink-0 border-b border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-1.5 text-[13.5px] min-w-0">
+            <span className="font-mono text-xs text-[#5A6370] dark:text-[#9AA3AE] truncate">
+              console.{primaryDomain} /
+            </span>
+            <span className="font-semibold truncate">{activeLabel}</span>
+          </div>
+
+          <Link
+            href="/"
+            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] text-xs font-semibold"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Mail
+          </Link>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-6">
+          <div className="max-w-5xl mx-auto space-y-6">
+            {/* Mobile Tabs */}
+            <div className="flex lg:hidden flex-wrap gap-2">
+              {navItems.map(([key, label, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
+                    tab === key
+                      ? "btn-zinq-primary"
+                      : "bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
 
         {tab === "users" && (
           <div className="space-y-5">
@@ -407,7 +504,7 @@ export function AdminConsole() {
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                    className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
                   >
                     Import CSV Mailboxes
                   </button>
@@ -464,7 +561,7 @@ export function AdminConsole() {
                   </select>
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add
@@ -569,27 +666,21 @@ export function AdminConsole() {
               </button>
             </form>
 
-            <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+            <div className="space-y-6 pt-2">
               {domains.map((d) => (
                 <div
                   key={d.id}
-                  className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                  className="pt-5 border-t border-slate-100 dark:border-zinc-800 space-y-4"
                 >
-                  <div>
-                    <span className="font-bold text-sm">{d.name}</span>
-                    <span
-                      className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        d.verified
-                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
-                          : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
-                      }`}
-                    >
-                      {d.verified ? "Verified" : "Pending DNS"}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-slate-400">Catch-all:</span>
+                  <DnsSetupCard
+                    domain={d}
+                    verifyResult={verifyResults[d.id]}
+                    verifying={verifyingId === d.id}
+                    onVerify={() => handleVerifyDomain(d.id)}
+                    onVerified={loadAll}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
+                    <span className="text-slate-500">Catch-all mailbox:</span>
                     <select
                       value={d.catch_all_user_id || ""}
                       onChange={(e) => handleSetCatchAll(d.id, e.target.value)}
@@ -693,6 +784,10 @@ export function AdminConsole() {
           </div>
         )}
 
+        {tab === "import" && (
+          <MigrationPanel users={users} domains={domains} onNotify={notify} />
+        )}
+
         {tab === "org" && (
           <form
             onSubmit={handleSaveOrg}
@@ -724,12 +819,14 @@ export function AdminConsole() {
             </div>
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
             >
               Save Organisation
             </button>
           </form>
         )}
+          </div>
+        </div>
       </div>
 
       {toast && (

@@ -7,6 +7,8 @@ import {
   buildRecommendedDnsRecords,
   generateDkimKeyPair,
 } from "@/lib/mail/dkim";
+import { canAddDomainInOrg } from "@/lib/cloud/plans";
+import { isCloudEdition, isFreeEdition } from "@/lib/edition";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -79,6 +81,18 @@ export async function POST(req: NextRequest) {
   }
 
   const db = getDb();
+  if (isFreeEdition()) {
+    return NextResponse.json(
+      { error: "Custom domains require a Solo plan or higher." },
+      { status: 403 }
+    );
+  }
+  if (isCloudEdition()) {
+    const check = canAddDomainInOrg(db, user.org_id || "org-default");
+    if (!check.allowed) {
+      return NextResponse.json({ error: check.reason }, { status: 403 });
+    }
+  }
   const name = parsed.data.name.toLowerCase().trim();
   const existing = db
     .prepare("SELECT id FROM domains WHERE name = ?")

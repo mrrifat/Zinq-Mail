@@ -8,6 +8,9 @@ import {
   canSendAutoReply,
   resolveLocalRecipient,
 } from "./routing";
+import { allocateImapUid, notifyMailboxChange } from "./imap-store";
+import { checkAndRecordOutboundSend } from "../cloud/plans";
+import { isCloudEdition, isFreeEdition } from "../edition";
 
 export interface OutgoingAttachment {
   filename: string;
@@ -28,6 +31,8 @@ export interface SendMailInput {
   htmlBody: string;
   inReplyTo?: string;
   threadId?: string;
+  messageIdHeader?: string;
+  rawMessage?: Buffer;
   attachments?: OutgoingAttachment[];
 }
 
@@ -68,20 +73,32 @@ export async function sendEmail(input: SendMailInput): Promise<{
       }
     | undefined;
 
-  const messageIdHeader = `<${crypto.randomUUID()}@${senderDomainName || "zinq.local"}>`;
+  const messageIdHeader =
+    input.messageIdHeader ||
+    `<${crypto.randomUUID()}@${senderDomainName || "zinq.local"}>`;
   const threadId = input.threadId || crypto.randomUUID();
   const sentMsgId = crypto.randomUUID();
   const cc = input.cc || [];
   const bcc = input.bcc || [];
   const snippet = makeSnippet(input.textBody, input.htmlBody);
+  const blob = getBlobStorage();
+
+  let sentRawKey = "";
+  if (input.rawMessage) {
+    sentRawKey = `raw/${sentMsgId}.eml`;
+    await blob.put(sentRawKey, input.rawMessage, "message/rfc822");
+  }
+
+  const sentUid = allocateImapUid(db, input.senderUserId, "sent");
 
   // 1. Store in sender's Sent folder
   db.prepare(
     `INSERT INTO messages (
       id, user_id, thread_id, folder, from_email, from_name,
       to_emails, cc_emails, bcc_emails, subject, snippet,
-      text_body, html_body, is_read, is_starred, message_id_header, in_reply_to
-    ) VALUES (?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?)`
+      text_body, html_body, is_read, is_starred, imap_uid,
+      message_id_header, in_reply_to, raw_storage_key
+    ) VALUES (?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?)`
   ).run(
     sentMsgId,
     input.senderUserId,
@@ -95,9 +112,12 @@ export async function sendEmail(input: SendMailInput): Promise<{
     snippet,
     input.textBody,
     input.htmlBody,
+    sentUid,
     messageIdHeader,
-    input.inReplyTo || ""
+    input.inReplyTo || "",
+    sentRawKey
   );
+  notifyMailboxChange(input.senderUserId, "sent");
 
   if (input.attachments?.length) {
     const blob = getBlobStorage();
@@ -153,13 +173,22 @@ export async function sendEmail(input: SendMailInput): Promise<{
 
       for (const target of plan.localTargets) {
         const inboxMsgId = crypto.randomUUID();
+        let inboxRawKey = "";
+        if (input.rawMessage) {
+          inboxRawKey = `raw/${inboxMsgId}.eml`;
+          await blob.put(inboxRawKey, input.rawMessage, "message/rfc822");
+        }
+        const inboxUid = target.sharedAliasId
+          ? 0
+          : allocateImapUid(db, target.userId, "inbox");
+
         db.prepare(
           `INSERT INTO messages (
             id, user_id, thread_id, folder, from_email, from_name,
             to_emails, cc_emails, bcc_emails, subject, snippet,
-            text_body, html_body, is_read, is_starred, message_id_header,
-            in_reply_to, shared_alias_id, auth_spf, auth_dkim, auth_dmarc
-          ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, 'pass', 'pass', 'pass')`
+            text_body, html_body, is_read, is_starred, imap_uid, message_id_header,
+            in_reply_to, raw_storage_key, shared_alias_id, auth_spf, auth_dkim, auth_dmarc
+          ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, 'pass', 'pass', 'pass')`
         ).run(
           inboxMsgId,
           target.userId,
@@ -172,10 +201,15 @@ export async function sendEmail(input: SendMailInput): Promise<{
           snippet,
           input.textBody,
           input.htmlBody,
+          inboxUid,
           messageIdHeader,
           input.inReplyTo || "",
+          inboxRawKey,
           target.sharedAliasId || ""
         );
+        if (!target.sharedAliasId) {
+          notifyMailboxChange(target.userId, "inbox");
+        }
 
         if (input.attachments?.length) {
           const blob = getBlobStorage();
@@ -243,8 +277,26 @@ export async function sendEmail(input: SendMailInput): Promise<{
     }
   }
 
-  // 3. Deliver external recipients via SMTP relay or direct MX
+  // 3. Deliver external recipients via Mailgun API, SMTP relay, or direct MX
   if (externalRecipients.length > 0) {
+    if (isCloudEdition() || isFreeEdition()) {
+      const sendCheck = checkAndRecordOutboundSend(
+        db,
+        input.senderUserId,
+        externalRecipients.length
+      );
+      if (!sendCheck.allowed) {
+        for (const r of externalRecipients) {
+          outcomes.push({
+            recipient: r,
+            status: "failed",
+            detail: sendCheck.reason || "Daily sending limit reached",
+          });
+        }
+        return { messageId: sentMsgId, threadId, outcomes };
+      }
+    }
+
     const dkimConfig = senderDomain
       ? {
           domainName: senderDomain.name,
@@ -259,9 +311,79 @@ export async function sendEmail(input: SendMailInput): Promise<{
       contentType: a.contentType,
     }));
 
+    const mailgunKey = process.env.MAILGUN_API_KEY;
+    const mailgunDomain =
+      (isFreeEdition() && process.env.MAILGUN_FREE_DOMAIN) ||
+      process.env.MAILGUN_DOMAIN ||
+      senderDomainName;
     const relayHost = process.env.SMTP_RELAY_HOST;
 
-    if (relayHost) {
+    if (mailgunKey && mailgunDomain) {
+      try {
+        const apiBase = (
+          process.env.MAILGUN_API_BASE || "https://api.mailgun.net"
+        ).replace(/\/+$/, "");
+        const form = new FormData();
+        form.append(
+          "from",
+          input.fromName
+            ? `"${input.fromName}" <${input.fromEmail}>`
+            : input.fromEmail
+        );
+        const extTo = input.to.filter((r) =>
+          externalRecipients.includes(r.toLowerCase())
+        );
+        const extCc = cc.filter((r) =>
+          externalRecipients.includes(r.toLowerCase())
+        );
+        const extBcc = bcc.filter((r) =>
+          externalRecipients.includes(r.toLowerCase())
+        );
+        for (const r of extTo.length ? extTo : externalRecipients) {
+          form.append("to", r);
+        }
+        for (const r of extCc) form.append("cc", r);
+        for (const r of extBcc) form.append("bcc", r);
+        form.append("subject", input.subject || "(No subject)");
+        if (input.textBody) form.append("text", input.textBody);
+        if (input.htmlBody) form.append("html", input.htmlBody);
+        form.append("h:Message-Id", messageIdHeader);
+        if (input.inReplyTo) form.append("h:In-Reply-To", input.inReplyTo);
+
+        for (const att of input.attachments || []) {
+          const bytes = new Uint8Array(Buffer.from(att.contentBase64, "base64"));
+          form.append(
+            "attachment",
+            new Blob([bytes], { type: att.contentType || "application/octet-stream" }),
+            att.filename
+          );
+        }
+
+        const authHeader = Buffer.from(`api:${mailgunKey}`).toString("base64");
+        const mgRes = await fetch(
+          `${apiBase}/v3/${encodeURIComponent(mailgunDomain)}/messages`,
+          {
+            method: "POST",
+            headers: { Authorization: `Basic ${authHeader}` },
+            body: form,
+          }
+        );
+
+        if (!mgRes.ok) {
+          const errText = await mgRes.text().catch(() => "Mailgun error");
+          throw new Error(`Mailgun HTTP ${mgRes.status}: ${errText.slice(0, 160)}`);
+        }
+
+        for (const r of externalRecipients) {
+          outcomes.push({ recipient: r, status: "relayed", detail: "Mailgun" });
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Mailgun delivery failed";
+        for (const r of externalRecipients) {
+          outcomes.push({ recipient: r, status: "failed", detail: msg });
+        }
+      }
+    } else if (relayHost) {
       try {
         const transporter = nodemailer.createTransport({
           host: relayHost,

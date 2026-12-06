@@ -494,33 +494,39 @@ export function WebmailApp({
   const sentTotal = counts.sent?.total || 0;
   const starredTotal = counts.starred?.total || 0;
 
+  const isLightSidebar =
+    themeId === "zinq-light" ||
+    themeId === "galvanized" ||
+    themeId === "high-contrast";
+
   return (
     <div
       style={{ backgroundColor: "var(--env-canvas-bg)" }}
       className="h-screen flex text-slate-900 dark:text-zinc-100 overflow-hidden transition-colors duration-300"
     >
-      {/* Obsidian Left Sidebar */}
+      {/* Left Sidebar (232px) */}
       <aside
         style={{
           backgroundColor: "var(--env-sidebar-bg)",
           borderColor: "var(--env-sidebar-border)",
+          color: "var(--env-sidebar-fg)",
         }}
         className={`${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        } fixed lg:static inset-y-0 left-0 z-40 w-64 text-zinc-400 flex flex-col justify-between p-4 transition-all duration-200 shrink-0 border-r`}
+        } fixed lg:static inset-y-0 left-0 z-40 w-[232px] flex flex-col justify-between px-3 py-4 transition-all duration-200 shrink-0 border-r`}
       >
         <div className="flex flex-col min-h-0 flex-1">
           {/* Brand */}
-          <div className="flex items-center justify-between px-2 py-2 mb-5">
+          <div className="flex items-center justify-between px-2 py-1 mb-4">
             <img
-              src="/zinq-logo-dark.svg"
-              alt="Zinq Mail"
-              className="h-7 w-auto"
+              src={isLightSidebar ? "/zinq-logo.svg" : "/zinq-logo-dark.svg"}
+              alt="zinq mail"
+              className="h-[26px] w-auto"
             />
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
-              className="lg:hidden p-1.5 rounded-lg text-zinc-400 hover:text-white"
+              className="lg:hidden p-2 rounded-lg opacity-70 hover:opacity-100"
             >
               <X className="h-4 w-4" />
             </button>
@@ -534,18 +540,15 @@ export function WebmailApp({
               setComposeOpen(true);
               setSidebarOpen(false);
             }}
-            style={{
-              backgroundColor: "var(--env-accent)",
-              color: "var(--env-on-accent)",
-            }}
-            className="w-full py-2.5 px-4 rounded-xl hover:brightness-95 font-semibold text-sm shadow-lg flex items-center justify-center gap-2 mb-5 transition cursor-pointer"
+            className="w-full h-[42px] px-3.5 rounded-[10px] btn-zinq-primary font-semibold text-sm flex items-center gap-2.5 mb-4 transition cursor-pointer"
           >
-            <PenSquare className="h-4 w-4" />
-            Compose
+            <PenSquare className="h-4 w-4 shrink-0" />
+            <span className="flex-1 text-left">Compose</span>
+            <span className="font-mono text-[11px] opacity-60">C</span>
           </button>
 
           {/* Navigation */}
-          <nav className="space-y-1 flex-1 overflow-y-auto pr-1">
+          <nav className="space-y-0.5 flex-1 overflow-y-auto pr-1">
             <button
               type="button"
               onClick={() => {
@@ -554,14 +557,19 @@ export function WebmailApp({
                 setDetail(null);
                 setSidebarOpen(false);
               }}
-              className={`w-full px-3 py-2 rounded-xl text-sm flex items-center gap-3 transition cursor-pointer ${
+              style={
                 activeView === "home"
-                  ? "bg-white/10 text-white font-medium"
-                  : "hover:bg-white/5 hover:text-zinc-200"
+                  ? { backgroundColor: "var(--env-sidebar-hover)" }
+                  : undefined
+              }
+              className={`w-full h-9 px-2.5 rounded-md text-[13.5px] flex items-center gap-2.5 transition cursor-pointer ${
+                activeView === "home"
+                  ? "font-semibold"
+                  : "opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)]"
               }`}
             >
               <Home
-                className={`h-4 w-4 ${activeView === "home" ? "text-blue-400" : ""}`}
+                className={`h-4 w-4 ${activeView === "home" ? "text-[#3F6E0A] dark:text-[var(--env-accent)]" : ""}`}
               />
               Home
             </button>
@@ -587,20 +595,25 @@ export function WebmailApp({
                     setDetail(null);
                     setSidebarOpen(false);
                   }}
-                  className={`w-full px-3 py-2 rounded-xl text-sm flex items-center justify-between transition cursor-pointer ${
+                  style={
                     active
-                      ? "bg-white/10 text-white font-medium"
-                      : "hover:bg-white/5 hover:text-zinc-200"
+                      ? { backgroundColor: "var(--env-sidebar-hover)" }
+                      : undefined
+                  }
+                  className={`w-full h-9 px-2.5 rounded-md text-[13.5px] flex items-center justify-between transition cursor-pointer ${
+                    active
+                      ? "font-semibold"
+                      : "opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)]"
                   }`}
                 >
-                  <span className="flex items-center gap-3">
+                  <span className="flex items-center gap-2.5">
                     <Icon
-                      className={`h-4 w-4 ${active ? "text-blue-400" : ""}`}
+                      className={`h-4 w-4 ${active ? "text-[#3F6E0A] dark:text-[var(--env-accent)]" : ""}`}
                     />
                     {f.label}
                   </span>
                   {unread > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-600 text-white">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold btn-zinq-primary">
                       {unread}
                     </span>
                   )}
@@ -650,7 +663,7 @@ export function WebmailApp({
                   />
                   <button
                     type="submit"
-                    className="px-2 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-medium"
+                    className="px-2 py-1 rounded-lg btn-zinq-primary text-[11px] font-medium"
                   >
                     Add
                   </button>
@@ -686,10 +699,15 @@ export function WebmailApp({
                       setDetail(null);
                       setSidebarOpen(false);
                     }}
-                    className={`w-full px-3 py-1.5 rounded-xl text-xs flex items-center gap-2.5 transition cursor-pointer ${
+                    style={
                       activeView === "mail" && activeSharedId === si.id
-                        ? "bg-white/10 text-white font-medium"
-                        : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+                        ? { backgroundColor: "var(--env-sidebar-hover)" }
+                        : undefined
+                    }
+                    className={`w-full px-2.5 py-1.5 rounded-md text-xs flex items-center gap-2.5 transition cursor-pointer ${
+                      activeView === "mail" && activeSharedId === si.id
+                        ? "font-semibold"
+                        : "opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)]"
                     }`}
                   >
                     <Users className="h-3.5 w-3.5 shrink-0" />
@@ -699,14 +717,14 @@ export function WebmailApp({
               </div>
             )}
 
-            <div className="pt-3 space-y-1">
+            <div className="pt-3 space-y-0.5">
               <button
                 type="button"
                 onClick={() => {
                   setDomainsOpen(true);
                   setSidebarOpen(false);
                 }}
-                className="w-full px-3 py-2 rounded-xl text-sm flex items-center gap-3 hover:bg-white/5 hover:text-zinc-200 transition cursor-pointer"
+                className="w-full h-9 px-2.5 rounded-md text-[13.5px] flex items-center gap-2.5 opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
               >
                 <Globe className="h-4 w-4" />
                 Domains &amp; DNS
@@ -715,9 +733,9 @@ export function WebmailApp({
               {(user.role === "owner" || user.role === "admin") && (
                 <Link
                   href="/admin"
-                  className="w-full px-3 py-2 rounded-xl text-sm flex items-center gap-3 hover:bg-white/5 hover:text-zinc-200 transition"
+                  className="w-full h-9 px-2.5 rounded-md text-[13.5px] flex items-center gap-2.5 opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)] transition"
                 >
-                  <Building2 className="h-4 w-4 text-blue-400" />
+                  <Building2 className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
                   Admin Console
                 </Link>
               )}
@@ -726,15 +744,18 @@ export function WebmailApp({
         </div>
 
         {/* Bottom Account & Sign Out */}
-        <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-zinc-400 truncate px-2">
+        <div
+          style={{ borderColor: "var(--env-sidebar-border)" }}
+          className="pt-3 border-t flex items-center justify-between gap-2"
+        >
+          <span className="text-[11px] opacity-75 truncate px-2">
             {user.email}
           </span>
 
           <button
             type="button"
             onClick={handleLogout}
-            className="p-2 rounded-xl text-zinc-400 hover:text-red-400 hover:bg-white/5 transition cursor-pointer shrink-0"
+            className="p-2 rounded-lg opacity-70 hover:opacity-100 hover:text-red-500 hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer shrink-0"
             title="Sign out"
           >
             <LogOut className="h-4 w-4" />
@@ -746,14 +767,18 @@ export function WebmailApp({
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Clean Top Bar */}
         <header
-          style={{ borderColor: "var(--env-card-border)" }}
-          className="h-16 px-4 sm:px-6 border-b flex items-center justify-between gap-3 shrink-0"
+          style={{
+            borderColor: "var(--env-card-border)",
+            backgroundColor: "var(--env-card-bg)",
+          }}
+          className="h-[60px] px-4 sm:px-5 border-b flex items-center justify-between gap-3 shrink-0"
         >
-          <div className="flex items-center gap-3 flex-1 max-w-xl">
+          <div className="flex items-center gap-3 flex-1 max-w-[580px]">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300"
+              className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[var(--env-canvas-bg)] border border-[var(--env-card-border)]"
+              aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -770,21 +795,39 @@ export function WebmailApp({
                     setActiveView("mail");
                   }
                 }}
-                placeholder="Search mail... (press /)"
-                className="w-full pl-10 pr-8 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                placeholder="Search mail, people and files"
+                style={{
+                  backgroundColor: "var(--env-canvas-bg)",
+                  borderColor: "var(--env-card-border)",
+                }}
+                className="w-full h-[38px] pl-10 pr-10 rounded-[10px] border text-[13.5px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition"
               />
-              {searchQuery && (
+              {searchQuery ? (
                 <button
                   onClick={() => setSearchQuery("")}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
+              ) : (
+                <kbd className="hidden sm:inline-block absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[11px] font-mono text-slate-400 border border-[var(--env-card-border)] rounded pointer-events-none">
+                  /
+                </kbd>
               )}
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            {(user.role === "owner" || user.role === "admin") && (
+              <Link
+                href="/admin"
+                style={{ borderColor: "var(--env-card-border)" }}
+                className="hidden md:inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[10px] border text-[13px] font-medium hover:opacity-80 transition"
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                Admin console
+              </Link>
+            )}
             <ThemePicker
               currentTheme={themeId}
               onSelectTheme={onSelectTheme}
@@ -1022,7 +1065,7 @@ export function WebmailApp({
                       key={idx}
                       className={`h-8 flex items-center justify-center rounded-lg ${
                         cell.isToday
-                          ? "bg-blue-600 text-white font-bold shadow-sm shadow-blue-500/30"
+                          ? "btn-zinq-primary font-bold"
                           : cell.day
                             ? "text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
                             : ""
@@ -1086,17 +1129,17 @@ export function WebmailApp({
                     setComposeInitial(undefined);
                     setComposeOpen(true);
                   }}
-                  className="sm:col-span-2 text-left rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-700 p-5 text-white shadow-lg shadow-teal-600/15 hover:brightness-105 transition cursor-pointer flex items-center justify-between gap-4"
+                  className="sm:col-span-2 text-left rounded-2xl btn-zinq-primary p-5 hover:brightness-95 transition cursor-pointer flex items-center justify-between gap-4"
                 >
                   <div>
                     <span className="text-base font-bold">Compose Email</span>
-                    <p className="text-xs text-teal-100/90 mt-1">
+                    <p className="text-xs opacity-80 mt-1">
                       Send DKIM-signed mail with attachments, Cc/Bcc, and rich
                       formatting.
                     </p>
                   </div>
-                  <div className="h-10 w-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                    <Sparkles className="h-5 w-5 text-teal-100" />
+                  <div className="h-10 w-10 rounded-xl bg-black/10 flex items-center justify-center shrink-0">
+                    <Sparkles className="h-5 w-5" />
                   </div>
                 </button>
 
@@ -1109,7 +1152,7 @@ export function WebmailApp({
                     <span className="text-sm font-bold text-slate-900 dark:text-white">
                       Domain &amp; DNS
                     </span>
-                    <div className="h-7 w-7 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                    <div className="h-7 w-7 rounded-full btn-zinq-primary flex items-center justify-center">
                       <Plus className="h-3.5 w-3.5" />
                     </div>
                   </div>
@@ -1140,7 +1183,7 @@ export function WebmailApp({
           </main>
         ) : (
           /* Split-Pane Mail View */
-          <div className="flex-1 flex min-h-0 overflow-hidden p-3 sm:p-4 gap-4">
+          <div className="flex-1 flex min-h-0 overflow-hidden p-3 sm:p-4 pb-20 md:pb-4 gap-4">
             {/* Message List Card */}
             <section
               style={{
@@ -1174,7 +1217,7 @@ export function WebmailApp({
                       )}
                     </button>
                   )}
-                  <h2 className="text-sm font-bold capitalize text-slate-800 dark:text-zinc-100">
+                  <h2 className="font-[family-name:var(--font-display)] text-[20px] font-semibold tracking-[-0.02em] capitalize text-slate-900 dark:text-zinc-100">
                     {activeSharedId
                       ? sharedInboxes.find((s) => s.id === activeSharedId)
                           ?.address || "Shared Inbox"
@@ -1241,7 +1284,7 @@ export function WebmailApp({
                     onClick={() => setListFilter(key)}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer shrink-0 ${
                       listFilter === key
-                        ? "bg-blue-600 text-white"
+                        ? "btn-zinq-primary"
                         : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700"
                     }`}
                   >
@@ -1388,7 +1431,7 @@ export function WebmailApp({
 
                           <div className="flex items-center gap-1.5 mt-0.5">
                             {unread && (
-                              <span className="h-2 w-2 rounded-full bg-blue-600 shrink-0" />
+                              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: "var(--env-accent)" }} />
                             )}
                             <span
                               className={`text-xs truncate ${
@@ -1718,7 +1761,7 @@ export function WebmailApp({
                           <button
                             type="submit"
                             disabled={sendingQuickReply || !quickReply.trim()}
-                            className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            className="px-4 py-1.5 rounded-xl btn-zinq-primary disabled:opacity-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                           >
                             <Send className="h-3.5 w-3.5" />
                             {sendingQuickReply ? "Sending..." : "Send Reply"}
@@ -1812,10 +1855,84 @@ export function WebmailApp({
       )}
 
       {toast && (
-        <div className="fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-zinc-800 text-white text-xs font-medium shadow-lg">
+        <div className="fixed bottom-20 md:bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg">
           {toast}
         </div>
       )}
+
+      {/* Mobile Floating Compose Button (matches Zinq Mobile.dc.html) */}
+      {!selectedId && (
+        <button
+          type="button"
+          onClick={() => {
+            setComposeInitial(undefined);
+            setComposeOpen(true);
+          }}
+          className="md:hidden fixed right-4 bottom-20 z-30 h-[52px] px-4 rounded-2xl btn-zinq-primary shadow-lg flex items-center gap-2 font-semibold text-sm cursor-pointer"
+          aria-label="Compose email"
+        >
+          <PenSquare className="h-4 w-4" />
+          <span>Compose</span>
+        </button>
+      )}
+
+      {/* Mobile Bottom Tab Bar (44px+ touch targets) */}
+      <nav
+        style={{
+          backgroundColor: "var(--env-card-bg)",
+          borderColor: "var(--env-card-border)",
+        }}
+        className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t flex items-center justify-around px-2 py-1"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setActiveView("home");
+            setSelectedId("");
+            setDetail(null);
+          }}
+          className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            activeView === "home" ? "text-[#3F6E0A] dark:text-[var(--env-accent)] font-semibold" : "text-slate-500 dark:text-zinc-400"
+          }`}
+        >
+          <Home className="h-5 w-5" />
+          <span>Home</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveView("mail");
+            setFolder("inbox");
+            setSelectedId("");
+            setDetail(null);
+          }}
+          className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+            activeView === "mail" ? "text-[#3F6E0A] dark:text-[var(--env-accent)] font-semibold" : "text-slate-500 dark:text-zinc-400"
+          }`}
+        >
+          <Inbox className="h-5 w-5" />
+          <span>Inbox</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveView("mail");
+            searchInputRef.current?.focus();
+          }}
+          className="flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400"
+        >
+          <Search className="h-5 w-5" />
+          <span>Search</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          className="flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400"
+        >
+          <Settings className="h-5 w-5" />
+          <span>Settings</span>
+        </button>
+      </nav>
     </div>
   );
 }

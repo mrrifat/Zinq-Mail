@@ -14,7 +14,7 @@
     "build": "next build",
     "start": "next start",
     "smtp": "tsx src/server/smtp.ts",
-    "test": "tsx --test tests/core.test.ts",
+    "test": "tsx --test --test-force-exit tests/core.test.ts tests/phase2.test.ts tests/phase3.test.ts tests/phase4.test.ts",
     "lint": "eslint"
   },
   "dependencies": {
