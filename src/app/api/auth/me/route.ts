@@ -57,9 +57,21 @@ export async function GET() {
     )
     .all(user.id);
 
+  const orgStorage = db
+    .prepare(
+      `SELECT COALESCE(SUM(storage_used_bytes), 0) as usedBytes,
+              COALESCE(SUM(storage_quota_bytes), 0) as quotaBytes
+       FROM users WHERE org_id = ?`
+    )
+    .get(user.org_id || "org-default") as {
+    usedBytes: number;
+    quotaBytes: number;
+  };
+
   return NextResponse.json({
     edition,
     user,
+    orgStorage,
     hasUsers: true,
     domains,
     labels,

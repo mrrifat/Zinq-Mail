@@ -1,6 +1,57 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+
+const updateLabelSchema = z.object({
+  name: z.string().trim().min(1).max(40).optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+});
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const parsed = updateLabelSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid label update" }, { status: 400 });
+  }
+
+  const { id } = await context.params;
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT id, name, color FROM labels WHERE id = ? AND user_id = ?")
+    .get(id, user.id) as { id: string; name: string; color: string } | undefined;
+
+  if (!existing) {
+    return NextResponse.json({ error: "Label not found" }, { status: 404 });
+  }
+
+  const nextName = parsed.data.name ?? existing.name;
+  const nextColor = parsed.data.color ?? existing.color;
+  db.prepare(
+    "UPDATE labels SET name = ?, color = ? WHERE id = ? AND user_id = ?"
+  ).run(nextName, nextColor, id, user.id);
+
+  return NextResponse.json({
+    label: { id, name: nextName, color: nextColor },
+  });
+}
 
 export async function DELETE(
   _req: NextRequest,

@@ -1,0 +1,136 @@
+import { z } from "zod";
+import type { DatabaseSync } from "node:sqlite";
+
+export const signatureItemSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().min(1).max(80),
+  content: z.string().max(4000),
+});
+
+export const userPreferencesSchema = z.object({
+  // 1. Account
+  timezone: z.string().min(1).max(80).default("UTC"),
+  language: z.enum(["en"]).default("en"),
+  dateFormat: z.enum(["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"]).default("YYYY-MM-DD"),
+  timeFormat: z.enum(["12h", "24h"]).default("12h"),
+
+  // 2. Mail layout
+  readingPane: z.enum(["right", "bottom", "off"]).default("right"),
+  density: z.enum(["comfortable", "compact"]).default("comfortable"),
+  conversationView: z.boolean().default(true),
+  previewLines: z.union([z.literal(0), z.literal(1), z.literal(2)]).default(1),
+  showAvatars: z.boolean().default(true),
+  markAsRead: z.enum(["immediate", "3s", "never"]).default("immediate"),
+  afterDeleteArchive: z.enum(["next", "previous", "list"]).default("next"),
+
+  // 3. Compose & reply
+  defaultFont: z
+    .enum(["Inter", "Arial", "Georgia", "JetBrains Mono", "System UI"])
+    .default("Inter"),
+  defaultFontSize: z.enum(["13px", "14px", "16px", "18px"]).default("14px"),
+  composeFormat: z.enum(["rich", "plain"]).default("rich"),
+  signatures: z.array(signatureItemSchema).max(20).default([]),
+  defaultNewSignatureId: z.string().max(64).default(""),
+  defaultReplySignatureId: z.string().max(64).default(""),
+  defaultReplyMode: z.enum(["reply", "reply_all"]).default("reply"),
+  undoSendSeconds: z
+    .union([z.literal(5), z.literal(10), z.literal(20), z.literal(30)])
+    .default(5),
+  sendLaterDefault: z
+    .enum(["tomorrow_8am", "tomorrow_1pm", "monday_8am"])
+    .default("tomorrow_8am"),
+  alwaysShowCcBcc: z.boolean().default(false),
+  askNoSubject: z.boolean().default(true),
+  askMissingAttachment: z.boolean().default(true),
+
+  // 4. Addresses & aliases
+  defaultFromAddress: z.string().max(254).default(""),
+  perAddressSignatures: z.record(z.string(), z.string()).default({}),
+
+  // 5. Automatic replies
+  autoReplyStart: z.string().max(32).default(""),
+  autoReplyEnd: z.string().max(32).default(""),
+  autoReplyAudience: z.enum(["everyone", "domain", "contacts"]).default("everyone"),
+
+  // 6. Forwarding
+  forwardMode: z.enum(["keep", "archive", "delete"]).default("keep"),
+  forwardVerified: z.boolean().default(false),
+
+  // 8. Spam sensitivity
+  spamSensitivity: z.enum(["standard", "strict"]).default("standard"),
+
+  // 9. Labels & folders
+  sidebarPrefs: z
+    .record(
+      z.string(),
+      z.object({
+        hidden: z.boolean().optional(),
+        showUnread: z.boolean().optional(),
+        order: z.number().int().optional(),
+      })
+    )
+    .default({}),
+
+  // 10. Notifications
+  desktopNotifications: z.boolean().default(false),
+  notificationSound: z.boolean().default(true),
+  notifyScope: z.enum(["all", "important"]).default("all"),
+  dailyDigest: z.boolean().default(false),
+
+  // 11. Security
+  recoveryEmail: z.string().max(254).default(""),
+
+  // 14. Appearance
+  themeId: z.string().max(40).default("zinq-light"),
+  followSystemDark: z.boolean().default(false),
+
+  // 15. Keyboard shortcuts
+  shortcutsEnabled: z.boolean().default(true),
+});
+
+export type UserPreferences = z.infer<typeof userPreferencesSchema>;
+export type SignatureItem = z.infer<typeof signatureItemSchema>;
+
+export const DEFAULT_USER_PREFERENCES: UserPreferences =
+  userPreferencesSchema.parse({});
+
+export function getUserPreferences(
+  db: DatabaseSync,
+  userId: string
+): UserPreferences {
+  const row = db
+    .prepare("SELECT preferences_json FROM user_preferences WHERE user_id = ?")
+    .get(userId) as { preferences_json: string } | undefined;
+
+  if (!row) {
+    return { ...DEFAULT_USER_PREFERENCES };
+  }
+
+  try {
+    const parsed = JSON.parse(row.preferences_json);
+    const result = userPreferencesSchema.safeParse(parsed);
+    if (result.success) {
+      return result.data;
+    }
+    return { ...DEFAULT_USER_PREFERENCES };
+  } catch {
+    return { ...DEFAULT_USER_PREFERENCES };
+  }
+}
+
+export function saveUserPreferences(
+  db: DatabaseSync,
+  userId: string,
+  patch: Partial<UserPreferences>
+): UserPreferences {
+  const current = getUserPreferences(db, userId);
+  const merged = userPreferencesSchema.parse({ ...current, ...patch });
+  db.prepare(
+    `INSERT INTO user_preferences (user_id, preferences_json, updated_at)
+     VALUES (?, ?, datetime('now'))
+     ON CONFLICT(user_id) DO UPDATE SET
+       preferences_json = excluded.preferences_json,
+       updated_at = datetime('now')`
+  ).run(userId, JSON.stringify(merged));
+  return merged;
+}
