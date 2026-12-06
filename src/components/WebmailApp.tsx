@@ -166,6 +166,21 @@ export function WebmailApp({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [density, setDensity] = useState<"comfortable" | "compact">(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("zinq_density") === "compact"
+        ? "compact"
+        : "comfortable";
+    }
+    return "comfortable";
+  });
+
+  function updateDensity(next: "comfortable" | "compact") {
+    setDensity(next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("zinq_density", next);
+    }
+  }
 
   const [newLabelName, setNewLabelName] = useState("");
   const [showNewLabel, setShowNewLabel] = useState(false);
@@ -547,16 +562,6 @@ export function WebmailApp({
         </div>
 
         <div className="flex items-center gap-0.5 ml-auto">
-          {(user.role === "owner" || user.role === "admin") && (
-            <Link
-              href="/admin"
-              className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-[13px] font-medium hover:bg-[var(--env-sidebar-hover)] transition"
-              title="Admin console"
-            >
-              <Building2 className="h-4 w-4" />
-              <span className="hidden xl:inline">Admin</span>
-            </Link>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -868,60 +873,7 @@ export function WebmailApp({
               </>
             )}
 
-            <div
-              style={{ borderColor: "var(--env-sidebar-border)" }}
-              className="mt-5 pt-3 border-t space-y-px"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setDomainsOpen(true);
-                  setSidebarOpen(false);
-                }}
-                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
-              >
-                <Globe className="h-4 w-4 shrink-0 opacity-75" />
-                <span className="flex-1 text-left">Domains &amp; DNS</span>
-              </button>
-              {(user.role === "owner" || user.role === "admin") && (
-                <Link
-                  href="/admin"
-                  className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
-                >
-                  <Building2 className="h-4 w-4 shrink-0 opacity-75" />
-                  <span className="flex-1 text-left">Admin console</span>
-                </Link>
-              )}
-            </div>
           </nav>
-
-          {/* Account */}
-          <div
-            style={{ borderColor: "var(--env-sidebar-border)" }}
-            className="border-t px-3 py-2.5 flex items-center gap-2.5"
-          >
-            <span
-              style={{ backgroundColor: user.avatar_color || "#2563eb" }}
-              className="h-8 w-8 rounded-full flex items-center justify-center text-white text-[11px] font-semibold shrink-0"
-            >
-              {getInitials(user.name, user.email)}
-            </span>
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="text-[13px] font-semibold truncate">{user.name}</div>
-              <div className="text-[11.5px] text-[var(--env-sidebar-muted)] truncate">
-                {user.email}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-sidebar-muted)] hover:text-red-500 hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer shrink-0"
-              title="Sign out"
-              aria-label="Sign out"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
         </aside>
 
         {/* ── Mail surface: message list + reading pane ── */}
@@ -1103,7 +1055,9 @@ export function WebmailApp({
                             ? { backgroundColor: "var(--env-row-selected)" }
                             : undefined
                         }
-                        className={`group relative pl-4 pr-3 py-2.5 flex gap-3 cursor-pointer border-b border-[var(--env-card-border)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
+                        className={`group relative pl-4 pr-3 ${
+                          density === "compact" ? "py-1.5" : "py-2.5"
+                        } flex gap-3 cursor-pointer border-b border-[var(--env-card-border)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
                           isSelected || isChecked ? "" : "hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
@@ -1637,6 +1591,8 @@ export function WebmailApp({
         <SettingsModal
           user={user}
           themeId={themeId}
+          density={density}
+          onChangeDensity={updateDensity}
           initialTab={settingsTab}
           onSelectTheme={onSelectTheme}
           onClose={() => setSettingsOpen(false)}
