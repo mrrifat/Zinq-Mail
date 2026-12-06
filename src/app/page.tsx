@@ -19,11 +19,11 @@ export default function HomePage() {
   const [sharedInboxes, setSharedInboxes] = useState<SharedInboxItem[]>([]);
   const [hasUsers, setHasUsers] = useState(true);
   const [allowSignup, setAllowSignup] = useState(true);
-  const [themeId, setThemeId] = useState<ThemeId>("obsidian");
+  const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
 
   useEffect(() => {
     const saved =
-      (localStorage.getItem("zinq_theme_id") as ThemeId) || "obsidian";
+      (localStorage.getItem("zinq_theme_id") as ThemeId) || "zinq-light";
     applyZinqTheme(saved);
     const id = requestAnimationFrame(() => setThemeId(saved));
     return () => cancelAnimationFrame(id);
