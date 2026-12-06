@@ -16,10 +16,12 @@ import {
   Upload,
   ArrowUpRight,
   CloudDownload,
+  ShieldCheck,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { DnsSetupCard } from "./DnsSetupCard";
 import { MigrationPanel } from "./MigrationPanel";
+import { EnterprisePanel } from "./EnterprisePanel";
 
 interface OrgInfo {
   id: string;
@@ -66,7 +68,7 @@ function formatBytes(bytes: number): string {
 
 export function AdminConsole() {
   const [tab, setTab] = useState<
-    "users" | "domains" | "aliases" | "import" | "org"
+    "users" | "domains" | "aliases" | "import" | "enterprise" | "org"
   >("users");
   const [org, setOrg] = useState<OrgInfo | null>(null);
   const [stats, setStats] = useState<OrgStats | null>(null);
@@ -362,6 +364,7 @@ export function AdminConsole() {
     ["domains", "Domains & DNS", Globe, String(domains.length)],
     ["aliases", "Aliases & Groups", GitBranch, String(aliases.length)],
     ["import", "Import Mail", CloudDownload, ""],
+    ["enterprise", "Enterprise", ShieldCheck, ""],
     ["org", "Organisation", Settings, ""],
   ] as const;
 
@@ -787,6 +790,8 @@ export function AdminConsole() {
         {tab === "import" && (
           <MigrationPanel users={users} domains={domains} onNotify={notify} />
         )}
+
+        {tab === "enterprise" && <EnterprisePanel onNotify={notify} />}
 
         {tab === "org" && (
           <form
