@@ -16,11 +16,14 @@ import {
   Moon,
   Search,
   Sun,
+  Terminal,
   X,
 } from "lucide-react";
 import {
   DOC_CATEGORIES,
   DOC_PAGES,
+  type DocCodeBlock,
+  type DocEndpoint,
   type DocPage,
 } from "@/lib/docs/content";
 import { applyZinqTheme } from "@/lib/themes";
@@ -54,6 +57,117 @@ function CopyCodeButton({ code }: { code: string }) {
   );
 }
 
+function TabbedCodeBlock({ block }: { block: DocCodeBlock }) {
+  const [tabIdx, setTabIdx] = useState(0);
+  const current = block.tabs[tabIdx] || block.tabs[0];
+  if (!current) return null;
+
+  return (
+    <div className="rounded-[10px] border border-[#262E38] bg-[#11151B] overflow-hidden">
+      <div className="px-3.5 py-2 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-1.5">
+          {block.filename && (
+            <span className="font-mono text-[#9AA3AE] mr-2">
+              {block.filename}
+            </span>
+          )}
+          {block.tabs.length > 1 &&
+            block.tabs.map((t, idx) => (
+              <button
+                key={t.label}
+                type="button"
+                onClick={() => setTabIdx(idx)}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium transition cursor-pointer ${
+                  idx === tabIdx
+                    ? "bg-[#C6F24E] text-[#11151B] font-semibold"
+                    : "text-[#9AA3AE] hover:text-[#EEF1EA]"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+        </div>
+        <CopyCodeButton code={current.code} />
+      </div>
+      <pre className="p-4 overflow-x-auto text-xs font-mono leading-6 text-[#EEF1EA]">
+        <code>{current.code}</code>
+      </pre>
+    </div>
+  );
+}
+
+const METHOD_STYLES: Record<DocEndpoint["method"], string> = {
+  GET: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+  POST: "bg-[#C6F24E]/35 text-[#11151B] dark:text-[#C6F24E] border-[#3F6E0A]/30",
+  PUT: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
+  PATCH: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
+  DELETE: "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30",
+};
+
+function EndpointCard({ endpoint }: { endpoint: DocEndpoint }) {
+  return (
+    <div className="rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] overflow-hidden">
+      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E3E6DE] dark:border-[#262E38] bg-[#F7F8F4]/70 dark:bg-[#1B222B]/70">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            className={`px-2 py-0.5 rounded border font-mono text-[11px] font-bold ${METHOD_STYLES[endpoint.method]}`}
+          >
+            {endpoint.method}
+          </span>
+          <code className="text-xs font-mono font-semibold text-[#11151B] dark:text-[#EEF1EA] truncate">
+            {endpoint.path}
+          </code>
+        </div>
+        <span className="rounded-full border border-[#E3E6DE] dark:border-[#262E38] px-2.5 py-0.5 text-[10px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">
+          {endpoint.auth}
+        </span>
+      </div>
+      <div className="p-4 space-y-3">
+        <p className="text-xs text-[#5A6370] dark:text-[#B4BDC8] leading-relaxed">
+          {endpoint.summary}
+        </p>
+
+        {endpoint.params && endpoint.params.length > 0 && (
+          <div className="border-t border-[#E3E6DE] dark:border-[#262E38] pt-3 space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5A6370] dark:text-[#9AA3AE]">
+              Body parameters
+            </div>
+            <div className="divide-y divide-[#E3E6DE] dark:divide-[#262E38]">
+              {endpoint.params.map((p) => (
+                <div
+                  key={p.name}
+                  className="py-1.5 flex flex-wrap items-baseline gap-2 text-xs"
+                >
+                  <code className="font-mono font-semibold">{p.name}</code>
+                  <span className="font-mono text-[11px] text-[#3F6E0A] dark:text-[#C6F24E]">
+                    {p.type}
+                  </span>
+                  {p.required && (
+                    <span className="text-[10px] font-semibold text-red-600 dark:text-red-400">
+                      required
+                    </span>
+                  )}
+                  <span className="text-[#5A6370] dark:text-[#9AA3AE]">
+                    — {p.desc}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {endpoint.responseExample && (
+          <div className="rounded-lg bg-[#11151B] p-3 text-[11px] font-mono text-[#EEF1EA] overflow-x-auto">
+            <pre>
+              <code>{endpoint.responseExample}</code>
+            </pre>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function DocsShell({
   page,
   isHome = false,
@@ -77,7 +191,6 @@ export function DocsShell({
     applyZinqTheme(isDark ? "zinq-dark" : "zinq-light");
   }, [isDark]);
 
-  // Cmd+K / Ctrl+K shortcut for docs search
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -91,7 +204,6 @@ export function DocsShell({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Scrollspy for right "On this page" TOC
   useEffect(() => {
     const ids = page.sections.map((s) => s.id);
     const observer = new IntersectionObserver(
@@ -128,7 +240,12 @@ export function DocsShell({
         p.sections.some(
           (s) =>
             s.title.toLowerCase().includes(q) ||
-            s.paragraphs.some((para) => para.toLowerCase().includes(q))
+            (s.paragraphs || []).some((para) =>
+              para.toLowerCase().includes(q)
+            ) ||
+            (s.endpoints || []).some((ep) =>
+              ep.path.toLowerCase().includes(q)
+            )
         )
     );
   }, [searchQuery]);
@@ -207,11 +324,20 @@ export function DocsShell({
               className="h-9 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] text-xs text-[#5A6370] dark:text-[#9AA3AE] flex items-center gap-2.5 hover:border-[#11151B]/30 dark:hover:border-white/25 transition cursor-pointer"
             >
               <Search className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Search documentation</span>
+              <span className="hidden sm:inline">Search docs &amp; API</span>
               <kbd className="hidden md:inline-block rounded border border-[#E3E6DE] dark:border-[#262E38] px-1.5 py-0.5 font-mono text-[10px]">
                 ⌘K
               </kbd>
             </button>
+
+            <a
+              href="https://github.com/mrrifat/Zinq-Mail"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden sm:inline-flex h-9 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] text-xs font-medium items-center hover:opacity-85"
+            >
+              GitHub
+            </a>
 
             <button
               type="button"
@@ -263,40 +389,47 @@ export function DocsShell({
             >
               <div className="inline-flex items-center gap-1.5 rounded-full bg-[#C6F24E]/15 px-3 py-1 text-xs font-medium text-[#C6F24E] mb-3">
                 <BookOpen className="w-3.5 h-3.5" />
-                Zinq Mail documentation
+                Zinq Mail Developer &amp; Operator Docs
               </div>
               <h1 className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tracking-[-0.02em]">
                 Business email without the per-seat tax
               </h1>
               <p className="mt-2 text-sm text-[#9AA3AE] max-w-xl leading-relaxed">
-                Everything you need to self-host Zinq Mail, configure DNS and
-                deliverability, connect IMAP/SMTP clients, and manage workspaces.
+                Deploy self-hosted infrastructure, configure DNS deliverability,
+                connect IMAP/SMTP clients, and integrate with the Zinq Mail REST
+                API.
               </p>
-              <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
                   {
+                    title: "Production & Docker",
+                    desc: "Docker Compose, Caddy TLS, firewall ports",
+                    href: "/docs/docker-production",
+                  },
+                  {
                     title: "Domains & DNS",
-                    desc: "MX, SPF, DKIM, DMARC, MTA-STS",
+                    desc: "MX, strict SPF, 2048-bit DKIM, DMARC, MTA-STS",
                     href: "/docs/domains-dns",
                   },
                   {
-                    title: "Mail clients",
-                    desc: "IMAP 993, SMTP 587, .mobileconfig",
+                    title: "IMAP, SMTP & Autoconfig",
+                    desc: "Ports 993/587/465, App Passwords, .mobileconfig",
                     href: "/docs/mail-clients",
                   },
                   {
-                    title: "Self-hosting",
-                    desc: "SQLite, Mailgun relay, editions",
-                    href: "/docs/self-hosting",
+                    title: "REST API Reference",
+                    desc: "Preferences, mail rules, sender lists, .mbox export",
+                    href: "/docs/messages-settings-api",
                   },
                 ].map((card) => (
                   <Link
                     key={card.href}
                     href={card.href}
-                    className="rounded-[10px] border border-white/10 bg-[#1B222B]/80 p-3.5 hover:border-[#C6F24E]/60 transition"
+                    className="rounded-[10px] border border-white/10 bg-[#1B222B]/85 p-3.5 hover:border-[#C6F24E]/60 transition"
                   >
-                    <div className="text-xs font-semibold text-[#EEF1EA]">
+                    <div className="text-xs font-semibold text-[#EEF1EA] flex items-center justify-between">
                       {card.title}
+                      <ArrowRight className="w-3.5 h-3.5 text-[#C6F24E]" />
                     </div>
                     <div className="mt-1 text-[11px] text-[#9AA3AE]">
                       {card.desc}
@@ -327,12 +460,16 @@ export function DocsShell({
           {/* Sections */}
           <article className="space-y-10">
             {page.sections.map((sec) => (
-              <section key={sec.id} id={sec.id} className="scroll-mt-24 space-y-4">
+              <section
+                key={sec.id}
+                id={sec.id}
+                className="scroll-mt-24 space-y-4"
+              >
                 <h3 className="font-[family-name:var(--font-display)] text-xl font-semibold tracking-[-0.015em]">
                   {sec.title}
                 </h3>
 
-                {sec.paragraphs.map((p, idx) => (
+                {sec.paragraphs?.map((p, idx) => (
                   <p
                     key={idx}
                     className="text-[15px] leading-7 text-[#11151B]/90 dark:text-[#EEF1EA]/90"
@@ -347,6 +484,48 @@ export function DocsShell({
                       <li key={i}>{b}</li>
                     ))}
                   </ul>
+                )}
+
+                {sec.steps && (
+                  <ol className="space-y-4">
+                    {sec.steps.map((st, idx) => (
+                      <li
+                        key={idx}
+                        className="rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-4 space-y-2.5"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="h-6 w-6 rounded-full bg-[#C6F24E] text-[#11151B] font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <span className="text-sm font-semibold">
+                            {st.title}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#5A6370] dark:text-[#9AA3AE] leading-relaxed">
+                          {st.body}
+                        </p>
+                        {st.code && (
+                          <div className="rounded-lg bg-[#11151B] p-3 flex items-center justify-between gap-2">
+                            <pre className="text-xs font-mono text-[#EEF1EA] overflow-x-auto">
+                              <code>{st.code}</code>
+                            </pre>
+                            <CopyCodeButton code={st.code} />
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+
+                {sec.endpoints && (
+                  <div className="space-y-3">
+                    {sec.endpoints.map((ep) => (
+                      <EndpointCard
+                        key={`${ep.method}-${ep.path}`}
+                        endpoint={ep}
+                      />
+                    ))}
+                  </div>
                 )}
 
                 {sec.table && (
@@ -386,19 +565,7 @@ export function DocsShell({
                   </div>
                 )}
 
-                {sec.code && (
-                  <div className="rounded-[10px] border border-[#262E38] bg-[#11151B] overflow-hidden">
-                    <div className="px-4 py-2 border-b border-white/10 flex items-center justify-between text-xs text-[#9AA3AE]">
-                      <span className="font-mono">
-                        {sec.code.filename || sec.code.language}
-                      </span>
-                      <CopyCodeButton code={sec.code.code} />
-                    </div>
-                    <pre className="p-4 overflow-x-auto text-xs font-mono leading-6 text-[#EEF1EA]">
-                      <code>{sec.code.code}</code>
-                    </pre>
-                  </div>
-                )}
+                {sec.code && <TabbedCodeBlock block={sec.code} />}
 
                 {sec.callout && (
                   <div
@@ -464,29 +631,47 @@ export function DocsShell({
 
         {/* Right "On this page" Scrollspy TOC */}
         <aside className="hidden xl:block">
-          <div className="sticky top-24">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5A6370] dark:text-[#9AA3AE] mb-2.5">
-              On this page
+          <div className="sticky top-24 space-y-6">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5A6370] dark:text-[#9AA3AE] mb-2.5">
+                On this page
+              </div>
+              <ul className="space-y-1.5 border-l border-[#E3E6DE] dark:border-[#262E38]">
+                {page.sections.map((sec) => {
+                  const active = activeId === sec.id;
+                  return (
+                    <li key={sec.id}>
+                      <a
+                        href={`#${sec.id}`}
+                        className={`block pl-3 py-0.5 text-xs -ml-px border-l-2 transition ${
+                          active
+                            ? "border-[#3F6E0A] dark:border-[#C6F24E] text-[#3F6E0A] dark:text-[#C6F24E] font-semibold"
+                            : "border-transparent text-[#5A6370] dark:text-[#9AA3AE] hover:text-[#11151B] dark:hover:text-[#EEF1EA]"
+                        }`}
+                      >
+                        {sec.title}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <ul className="space-y-1.5 border-l border-[#E3E6DE] dark:border-[#262E38]">
-              {page.sections.map((sec) => {
-                const active = activeId === sec.id;
-                return (
-                  <li key={sec.id}>
-                    <a
-                      href={`#${sec.id}`}
-                      className={`block pl-3 py-0.5 text-xs -ml-px border-l-2 transition ${
-                        active
-                          ? "border-[#3F6E0A] dark:border-[#C6F24E] text-[#3F6E0A] dark:text-[#C6F24E] font-semibold"
-                          : "border-transparent text-[#5A6370] dark:text-[#9AA3AE] hover:text-[#11151B] dark:hover:text-[#EEF1EA]"
-                      }`}
-                    >
-                      {sec.title}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+
+            <div className="rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-3.5 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold">
+                <Terminal className="w-3.5 h-3.5 text-[#3F6E0A] dark:text-[#C6F24E]" />
+                Need DNS help?
+              </div>
+              <p className="text-[11px] text-[#5A6370] dark:text-[#9AA3AE] leading-relaxed">
+                Check live MX, SPF, DKIM, and DMARC records with our DNS helper.
+              </p>
+              <Link
+                href="/dns-helper"
+                className="inline-block text-xs font-semibold text-[#3F6E0A] dark:text-[#C6F24E] hover:underline"
+              >
+                Open DNS helper →
+              </Link>
+            </div>
           </div>
         </aside>
       </div>
@@ -508,7 +693,7 @@ export function DocsShell({
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Zinq Mail docs..."
+                placeholder="Search guides, env vars, or API endpoints..."
                 className="flex-1 bg-transparent text-sm focus:outline-none"
               />
               <button
