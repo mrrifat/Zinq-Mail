@@ -1,593 +1,601 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import React from "react";
-import {
-  ArrowRight,
-  AtSign,
-  Check,
-  Inbox,
-  Mail,
-  Search,
-  Send,
-  Shield,
-  Sparkles,
-  Star,
-  Users,
-  Zap,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
-import { SavingsCalculator } from "@/components/marketing/SavingsCalculator";
+import {
+  CostChart,
+  HandleClaim,
+  No,
+  PricingSnapshot,
+  ProductTour,
+  SeatCounter,
+  Yes,
+} from "@/components/marketing/HomeInteractive";
 import { COMPARISONS } from "@/lib/marketing/comparisons";
 
+const SITE = (process.env.NEXT_PUBLIC_APP_URL || "https://zinqmail.com").replace(/\/+$/, "");
+
+const TITLE = "Zinq Mail: Business Email Hosting With No Per-User Fees";
+const DESCRIPTION =
+  "Custom-domain email for your whole team at one flat price. 15 mailboxes for $19/mo, 50 for $49/mo. Free personal email at zinqmail.app. Open source, no ads, works with any mail app.";
+
 export const metadata: Metadata = {
-  title: "Zinq Mail — Business Email Hosting Without Per-Seat Pricing",
-  description:
-    "Fast, private custom-domain email hosting on zinqmail.com for one flat monthly price, plus free personal email on zinq.email and zinq.im. Switch from Google Workspace or Microsoft 365 and save up to 85%.",
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
   keywords: [
     "business email hosting",
     "custom domain email",
+    "flat price business email",
+    "email hosting without per user pricing",
     "google workspace alternative",
     "microsoft 365 email alternative",
-    "cheap business email",
-    "free email address zinq.email",
-    "private email hosting",
+    "cheap professional email",
+    "free email address",
+    "zinqmail.app",
+    "open source email hosting",
   ],
-  alternates: {
-    canonical: "/landing",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Zinq Mail",
+    title: "Add 50 people. Pay the same. | Zinq Mail",
+    description: DESCRIPTION,
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Zinq Mail" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Add 50 people. Pay the same. | Zinq Mail",
+    description: DESCRIPTION,
+    images: ["/og-image.png"],
   },
 };
 
 const FAQS = [
   {
-    q: "How much can my team save compared to Google Workspace or Microsoft 365?",
-    a: "Most teams save 70% to 85% every year. Instead of paying $7 to $16.80 per person every month, Zinq Mail gives you flat-band pricing—$19/month covers up to 15 mailboxes, and $49/month covers up to 50 mailboxes.",
+    q: "How is Zinq Mail priced?",
+    a: "By team size band, not per person. Solo is $4/mo for up to 3 mailboxes, Team is $19/mo for up to 15, Business is $49/mo for up to 50 and Scale is $149/mo for up to 200 (prices billed yearly; monthly billing is a little higher). Aliases and shared inboxes like support@ never count as mailboxes.",
   },
   {
-    q: "Do I have to pay extra for shared addresses like support@ or billing@?",
-    a: "No. Shared team inboxes and unlimited email aliases are included in every custom-domain plan, so your team can collaborate without buying extra seats.",
+    q: "How much will we save compared to Google Workspace?",
+    a: "Google Workspace Business Starter is $7 per person a month on an annual plan. A 25-person team pays $175/mo there and $49/mo on Zinq Business, about $1,500 a year less. The gap grows each time you hire.",
   },
   {
-    q: "What is included with a free @zinq.email and @zinq.im account?",
-    a: "Every free personal account includes 1 GB of ad-free storage, both yourname@zinq.email and yourname@zinq.im addresses, two-factor security, and full support for Apple Mail, Outlook, and mobile mail apps.",
+    q: "Is the free @zinqmail.app address really free?",
+    a: "Yes. One person gets you@zinqmail.app with 1 GB of storage, plus the same name on zinq.email and zinq.im as aliases. There are no ads and we never read your mail to target anything. Sending is capped at 50 external emails a day to keep spammers out.",
   },
   {
-    q: "Is it hard to move my emails from Gmail, Outlook, or Zoho?",
-    a: "Not at all. Connect your old inbox and Zinq Mail imports your existing emails and folders automatically in the background with zero downtime.",
+    q: "Can I move my old email from Gmail or Outlook?",
+    a: "Yes. The admin console imports existing mailboxes and folders over IMAP in the background, so you can switch your domain's MX records once the copy is done.",
   },
   {
-    q: "Can I use my own email app like Apple Mail or Thunderbird?",
-    a: "Yes. Use our fast webmail in any browser or connect Apple Mail, Outlook, Thunderbird, or your phone's built-in mail app in seconds.",
+    q: "Which apps work with Zinq Mail?",
+    a: "Our webmail works in any browser and on phones. You can also use Apple Mail, Outlook, Thunderbird or the mail app on your phone over IMAP and SMTP. Calendars and contacts sync over CalDAV and CardDAV.",
+  },
+  {
+    q: "What happens if I want to leave?",
+    a: "Your mail stays in standard formats you can export over IMAP at any time. Zinq Mail is open source under AGPL-3.0, so you can also run the same software on your own server.",
+  },
+  {
+    q: "Can I cancel or get a refund?",
+    a: "Every paid plan starts with a 14-day free trial. You can cancel any time from the admin console and keep access until the end of the period you paid for. See the refund policy for details.",
   },
 ];
 
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQS.map((item) => ({
-    "@type": "Question",
-    name: item.q,
-    acceptedAnswer: {
-      "@type": "Answer",
-      text: item.a,
-    },
-  })),
-};
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Zinq Mail",
+    url: SITE,
+    logo: `${SITE}/icon-512.png`,
+    sameAs: ["https://github.com/mrrifat/Zinq-Mail"],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Zinq Mail",
+    url: SITE,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Zinq Mail",
+    applicationCategory: "CommunicationApplication",
+    operatingSystem: "Web, iOS, Android, macOS, Windows, Linux",
+    url: SITE,
+    description: DESCRIPTION,
+    offers: [
+      { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
+      { "@type": "Offer", name: "Solo", price: "4", priceCurrency: "USD" },
+      { "@type": "Offer", name: "Team", price: "19", priceCurrency: "USD" },
+      { "@type": "Offer", name: "Business", price: "49", priceCurrency: "USD" },
+      { "@type": "Offer", name: "Scale", price: "149", priceCurrency: "USD" },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQS.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  },
+];
+
+const dots = {
+  backgroundImage: "radial-gradient(#11151B 1px, transparent 1px)",
+  backgroundSize: "16px 16px",
+} as const;
+
+const dotsLight = {
+  backgroundImage: "radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1px)",
+  backgroundSize: "16px 16px",
+} as const;
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#F7F8F4] text-[#11151B]">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
       <MarketingNav />
 
       <main>
-        {/* Clean, High-Contrast Hero */}
-        <section className="relative overflow-hidden bg-[#0D1014] pb-20 pt-14 text-white sm:pb-24 sm:pt-20">
+        {/* ---------------------------------------------------------- */}
+        {/* Hero                                                       */}
+        {/* ---------------------------------------------------------- */}
+        <section className="relative overflow-hidden">
           <div
             aria-hidden
-            className="pointer-events-none absolute left-1/2 top-0 h-[480px] w-[760px] -translate-x-1/2 rounded-full bg-[#C6F24E]/12 blur-[140px]"
+            className="pointer-events-none absolute -right-24 top-10 hidden h-[560px] w-[420px] rounded-[48px] opacity-[0.07] lg:block"
+            style={dots}
           />
-
-          <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mx-auto max-w-3xl text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1 text-xs font-medium text-[#C6F24E]">
-                <Sparkles className="h-3.5 w-3.5" />
-                One flat price for your whole team
-              </div>
-
-              <h1 className="mt-6 font-display text-4xl font-bold tracking-tight text-white sm:text-6xl sm:leading-[1.06]">
-                Business email without the{" "}
-                <span className="text-[#C6F24E]">per-seat tax.</span>
+          <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:pb-24 lg:pt-20">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#3F6E0A]">
+                Business email on your domain
+              </p>
+              <h1 className="mt-5 font-display text-[44px] font-bold leading-[1.02] tracking-[-0.035em] sm:text-[68px]">
+                Add 50 people.
+                <br />
+                <span className="relative inline-block">
+                  <span
+                    aria-hidden
+                    className="absolute inset-x-[-6px] bottom-[6%] top-[52%] -z-0 rounded-md bg-[#C6F24E]"
+                  />
+                  <span className="relative">Pay the same.</span>
+                </span>
               </h1>
-
-              <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-                Get fast, ad-free email on your own domain with{" "}
-                <span className="font-medium text-white">zinqmail.com</span>—or
-                claim a free personal{" "}
-                <span className="font-medium text-white">@zinq.email</span>{" "}
-                inbox in seconds.
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-[#5A6370]">
+                Google and Microsoft charge for every person you hire. Zinq Mail
+                charges one flat price for the whole team: 15 mailboxes on
+                your own domain for $19 a month.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+              <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
-                  href="/signup"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#C6F24E] px-6 py-3 text-sm font-semibold text-[#11151B] shadow-lg transition hover:brightness-95"
+                  href="/signup?plan=team"
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#11151B] px-6 text-sm font-semibold text-white transition hover:bg-black"
                 >
-                  Start on zinqmail.com
+                  Start free for 14 days
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/free"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                  className="inline-flex h-12 items-center gap-2 rounded-full border border-[#11151B]/20 px-6 text-sm font-semibold transition hover:border-[#11151B]"
                 >
-                  Claim free @zinq.email
+                  Free address @zinqmail.app
                 </Link>
               </div>
 
-              <p className="mt-4 text-xs text-slate-400">
-                15 mailboxes for $19/mo · Free migration from Gmail &amp; Outlook · Zero ads
-              </p>
+              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#5A6370]">
+                <li>No card for the trial</li>
+                <li>Cancel any time</li>
+                <li>Open source (AGPL-3.0)</li>
+              </ul>
             </div>
 
-            {/* Real Zinq Webmail UI Preview (matches WebmailApp zinq-light layout) */}
-            <div className="mx-auto mt-14 max-w-5xl overflow-hidden rounded-2xl border border-white/15 bg-[#F7F8F4] text-[#11151B] shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
-              {/* Real Top App Bar */}
-              <div className="flex h-13 items-center justify-between gap-3 px-4">
-                <div className="flex items-center gap-2.5 lg:w-[200px]">
-                  <img
-                    src="/zinq-logo.svg"
-                    alt="Zinq Mail"
-                    className="h-5 w-auto"
-                  />
-                </div>
-                <div className="flex flex-1 max-w-md items-center gap-2 rounded-full border border-[#E3E6DE] bg-white px-3.5 py-1.5 text-xs text-[#5A6370]">
-                  <Search className="h-3.5 w-3.5 opacity-60" />
-                  <span>Search in mail</span>
-                </div>
-                <div className="hidden items-center gap-2 sm:flex">
-                  <span className="text-[11px] font-medium text-[#5A6370]">
-                    maya@acme.dev
-                  </span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#11151B] text-[11px] font-bold text-[#C6F24E]">
-                    M
-                  </span>
-                </div>
-              </div>
-
-              {/* App Body: Left Sidebar + Rounded White Split Card */}
-              <div className="grid min-h-[370px] gap-0 px-2 pb-2 md:grid-cols-12">
-                {/* Left Sidebar */}
-                <div className="hidden pr-2 pt-1 md:col-span-3 md:block">
-                  <div className="flex h-9 items-center gap-2 rounded-xl bg-[#C6F24E] px-4 text-xs font-semibold text-[#11151B] shadow-xs">
-                    <Send className="h-3.5 w-3.5" />
-                    <span>Compose</span>
-                  </div>
-
-                  <div className="mt-3 space-y-0.5 text-[12px]">
-                    <div className="flex h-8 items-center justify-between rounded-md bg-[#EEF1E8] px-3 font-semibold text-[#11151B]">
-                      <span className="flex items-center gap-2.5">
-                        <Inbox className="h-3.5 w-3.5" /> Inbox
-                      </span>
-                      <span className="text-[11px] font-bold">3</span>
-                    </div>
-                    <div className="flex h-7 items-center gap-2.5 px-3 text-[#5A6370]">
-                      <Star className="h-3.5 w-3.5" /> Starred
-                    </div>
-                    <div className="flex h-7 items-center gap-2.5 px-3 text-[#5A6370]">
-                      <Send className="h-3.5 w-3.5" /> Sent
-                    </div>
-                    <div className="flex h-7 items-center gap-2.5 px-3 text-[#5A6370]">
-                      <Mail className="h-3.5 w-3.5" /> Drafts
-                    </div>
-                  </div>
-
-                  <div className="mt-4 border-t border-[#E3E6DE] pt-3">
-                    <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-[#5A6370]">
-                      Labels
-                    </div>
-                    <div className="mt-1.5 space-y-1 px-3 text-[11px] text-[#5A6370]">
-                      <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-blue-500" /> Work
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" /> Receipts
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 border-t border-[#E3E6DE] pt-3">
-                    <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-[#5A6370]">
-                      Shared Inboxes
-                    </div>
-                    <div className="mt-1.5 space-y-1 px-3 text-[11px] text-[#5A6370]">
-                      <div>support@acme.dev</div>
-                      <div>billing@acme.dev</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Rounded White Split-Pane Card */}
-                <div className="grid overflow-hidden rounded-2xl border border-[#E3E6DE] bg-white md:col-span-9 md:grid-cols-12">
-                  {/* Message List */}
-                  <div className="border-r border-[#E3E6DE] md:col-span-5">
-                    <div className="flex items-center justify-between border-b border-[#E3E6DE] px-3.5 py-2 text-[11px] font-semibold text-[#5A6370]">
-                      <span>Inbox</span>
-                      <span>3 unread</span>
-                    </div>
-                    <div className="divide-y divide-[#E3E6DE]">
-                      <div className="bg-[#C6F24E]/20 p-3.5">
-                        <div className="flex items-center justify-between text-xs font-semibold">
-                          <span>Maya Lin</span>
-                          <span className="text-[11px] font-normal text-[#5A6370]">10:42 AM</span>
-                        </div>
-                        <div className="mt-0.5 text-xs font-medium">
-                          Re: Updated brand deck for launch
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-[#5A6370]">
-                          Looks super clean! Ready to share with the team...
-                        </div>
-                      </div>
-                      <div className="p-3.5">
-                        <div className="flex items-center justify-between text-xs font-semibold">
-                          <span>Stripe</span>
-                          <span className="text-[11px] font-normal text-[#5A6370]">Yesterday</span>
-                        </div>
-                        <div className="mt-0.5 text-xs text-[#11151B]">
-                          Payout of $4,280.00 is on the way
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-[#5A6370]">
-                          Your weekly payout has been initiated...
-                        </div>
-                      </div>
-                      <div className="p-3.5">
-                        <div className="flex items-center justify-between text-xs font-medium text-[#5A6370]">
-                          <span>Alex Rivera</span>
-                          <span className="text-[11px]">Dec 4</span>
-                        </div>
-                        <div className="mt-0.5 text-xs text-[#11151B]">
-                          Customer feedback from beta users
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-[#5A6370]">
-                          Everyone loved how fast the new inbox feels...
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Reading Pane + Quick Reply */}
-                  <div className="hidden flex-col justify-between p-5 md:col-span-7 md:flex">
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h2 className="font-display text-sm font-bold text-[#11151B]">
-                            Re: Updated brand deck for launch
-                          </h2>
-                          <p className="mt-0.5 text-[11px] text-[#5A6370]">
-                            Maya Lin &lt;maya@acme.dev&gt; · to Team
-                          </p>
-                        </div>
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-medium text-emerald-700">
-                          Verified sender
-                        </span>
-                      </div>
-                      <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-[#333B46]">
-                        <p>Hey everyone,</p>
-                        <p>
-                          Looks super clean! Ready to share with the whole team
-                          before we go live tomorrow morning.
-                        </p>
-                        <p>
-                          Also added our{" "}
-                          <span className="font-medium text-[#11151B]">
-                            support@acme.dev
-                          </span>{" "}
-                          shared inbox so everyone can reply from one place.
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Quick Reply Box */}
-                    <div className="mt-4 flex items-center justify-between rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] px-3.5 py-2 text-xs text-[#5A6370]">
-                      <span>Reply to Maya Lin...</span>
-                      <span className="rounded-lg bg-[#11151B] px-3 py-1 text-[11px] font-semibold text-[#C6F24E]">
-                        Send
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <SeatCounter />
           </div>
         </section>
 
-        {/* Customer-First Value Props */}
-        <section className="py-16 sm:py-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mx-auto max-w-2xl text-center">
-              <h2 className="font-display text-3xl font-bold tracking-tight text-[#11151B] sm:text-4xl">
-                Everything your team expects from email—without the bloated bill
+        {/* ---------------------------------------------------------- */}
+        {/* Product tour (real screenshots)                            */}
+        {/* ---------------------------------------------------------- */}
+        <section
+          id="product"
+          aria-labelledby="product-heading"
+          className="relative bg-[#11151B] py-16 text-white sm:py-24"
+        >
+          <div aria-hidden className="pointer-events-none absolute inset-0" style={dotsLight} />
+          <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="max-w-2xl">
+              <h2
+                id="product-heading"
+                className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[44px] sm:leading-[1.08]"
+              >
+                It&apos;s just good email. That&apos;s the point.
               </h2>
-              <p className="mt-3 text-sm text-[#5A6370] sm:text-base">
-                Simple, reliable email hosting built for startups, agencies, and
-                individuals who value speed and privacy.
+              <p className="mt-4 text-lg text-[#9AA3AE]">
+                Everything below is the real product, not a mockup. Your team
+                won&apos;t need training, and you won&apos;t need an IT person.
               </p>
             </div>
 
-            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="rounded-2xl border border-[#E3E6DE] bg-white p-7">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#11151B] text-[#C6F24E]">
-                  <Zap className="h-5 w-5" />
-                </div>
-                <h3 className="mt-4 font-display text-lg font-bold">
-                  One flat price as you grow
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#5A6370]">
-                  Onboard new hires, contractors, and seasonal staff without your
-                  monthly email bill jumping every time someone joins.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#E3E6DE] bg-white p-7">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#11151B] text-[#C6F24E]">
-                  <Users className="h-5 w-5" />
-                </div>
-                <h3 className="mt-4 font-display text-lg font-bold">
-                  Free shared inboxes &amp; aliases
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#5A6370]">
-                  Create <span className="font-medium text-[#11151B]">hello@</span>,{" "}
-                  <span className="font-medium text-[#11151B]">support@</span>, and{" "}
-                  <span className="font-medium text-[#11151B]">billing@</span>{" "}
-                  inboxes for your team at no extra cost.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#E3E6DE] bg-white p-7">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#11151B] text-[#C6F24E]">
-                  <Mail className="h-5 w-5" />
-                </div>
-                <h3 className="mt-4 font-display text-lg font-bold">
-                  Reliable inbox placement
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#5A6370]">
-                  Guided domain setup and automatic authentication ensure your
-                  important emails reach customers—not their spam folder.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#E3E6DE] bg-white p-7">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#11151B] text-[#C6F24E]">
-                  <Shield className="h-5 w-5" />
-                </div>
-                <h3 className="mt-4 font-display text-lg font-bold">
-                  Private by default, zero ads
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#5A6370]">
-                  Your conversations belong to you. We never scan your emails for
-                  advertising, and two-factor authentication keeps accounts locked
-                  down.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#E3E6DE] bg-white p-7">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#11151B] text-[#C6F24E]">
-                  <Inbox className="h-5 w-5" />
-                </div>
-                <h3 className="mt-4 font-display text-lg font-bold">
-                  5-minute switch from Gmail
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#5A6370]">
-                  Bring your entire email history, folders, and contacts over
-                  automatically with zero downtime for your domain.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#E3E6DE] bg-white p-7">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#11151B] text-[#C6F24E]">
-                  <AtSign className="h-5 w-5" />
-                </div>
-                <h3 className="mt-4 font-display text-lg font-bold">
-                  Use any mail app you love
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#5A6370]">
-                  Read and reply in our fast webmail or connect Apple Mail,
-                  Outlook, Thunderbird, and mobile mail apps in one click.
-                </p>
-              </div>
+            <div className="mt-10">
+              <ProductTour />
             </div>
           </div>
         </section>
 
-        {/* Two Products: zinqmail.com vs zinq.email / zinq.im */}
-        <section className="border-y border-[#E3E6DE] bg-white py-16 sm:py-20">
-          <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:px-6 lg:grid-cols-2">
-            <article className="flex flex-col justify-between rounded-3xl border border-[#E3E6DE] bg-[#F7F8F4] p-8">
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#5A6370]">
-                  zinqmail.com · For Businesses &amp; Teams
-                </div>
-                <h3 className="mt-3 font-display text-2xl font-bold text-[#11151B]">
-                  Custom Domain Email Hosting
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#5A6370]">
-                  Professional addresses on your own domain with pooled team
-                  storage, shared inboxes, and predictable flat-band pricing
-                  starting at $4/month.
+        {/* ---------------------------------------------------------- */}
+        {/* The per-seat tax                                           */}
+        {/* ---------------------------------------------------------- */}
+        <section aria-labelledby="tax-heading" className="py-16 sm:py-24">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+            <div>
+              <h2
+                id="tax-heading"
+                className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[44px] sm:leading-[1.08]"
+              >
+                The per-seat tax adds up quietly.
+              </h2>
+              <div className="mt-5 space-y-4 text-lg leading-relaxed text-[#5A6370]">
+                <p>
+                  Every new hire, intern and contractor adds another line to
+                  your email bill. So people share passwords for info@, or
+                  you hold off on giving the freelancer an address.
                 </p>
-                <ul className="mt-5 space-y-2 text-sm text-[#11151B]">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-emerald-600" />
-                    Up to 15 mailboxes for $19/mo (or 50 for $49/mo)
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-emerald-600" />
-                    150 GB to 10 TB pooled storage across your team
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-emerald-600" />
-                    Self-host free anytime with our open-source edition
-                  </li>
-                </ul>
-              </div>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link
-                  href="/pricing"
-                  className="rounded-full bg-[#11151B] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-                >
-                  See Pricing Plans
-                </Link>
-                <Link
-                  href="/signup"
-                  className="rounded-full border border-[#E3E6DE] bg-white px-5 py-2.5 text-sm font-semibold text-[#11151B] transition hover:bg-slate-50"
-                >
-                  Start Free Trial
-                </Link>
-              </div>
-            </article>
-
-            <article className="flex flex-col justify-between rounded-3xl bg-[#0D1014] p-8 text-white">
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#C6F24E]">
-                  zinq.email &amp; zinq.im · Free Personal Email
-                </div>
-                <h3 className="mt-3 font-display text-2xl font-bold text-white">
-                  Claim Your Free Personal Address
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                  Pick your username once and get both{" "}
-                  <strong className="text-white">you@zinq.email</strong> and{" "}
-                  <strong className="text-white">you@zinq.im</strong>—clean,
-                  short, and free forever.
-                </p>
-                <ul className="mt-5 space-y-2 text-sm text-slate-200">
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-[#C6F24E]" />
-                    1 GB ad-free personal inbox
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-[#C6F24E]" />
-                    Both @zinq.email and @zinq.im included
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-[#C6F24E]" />
-                    Works with Apple Mail, Outlook, and mobile apps
-                  </li>
-                </ul>
-              </div>
-              <div className="mt-8">
-                <Link
-                  href="/free"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#C6F24E] px-5 py-2.5 text-sm font-semibold text-[#11151B] transition hover:brightness-95"
-                >
-                  Reserve Your Handle <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        {/* Interactive Calculator */}
-        <section className="py-16 sm:py-20">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6">
-            <SavingsCalculator />
-          </div>
-        </section>
-
-        {/* Comparisons */}
-        <section className="border-t border-[#E3E6DE] bg-white py-16 sm:py-20">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h2 className="font-display text-2xl font-bold tracking-tight text-[#11151B] sm:text-3xl">
-                  See how Zinq Mail compares
-                </h2>
-                <p className="mt-1 text-sm text-[#5A6370]">
-                  Side-by-side breakdowns against Google Workspace, Microsoft 365,
-                  Proton Mail, and Fastmail.
+                <p>
+                  With Zinq the price only moves when you cross a band. Inside
+                  it, adding someone costs nothing.
                 </p>
               </div>
               <Link
-                href="/compare"
-                className="text-sm font-semibold text-[#11151B] underline decoration-[#C6F24E] decoration-2 underline-offset-4"
+                href="/pricing"
+                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#3F6E0A] underline decoration-2 underline-offset-4"
               >
-                All comparisons →
+                See every plan and limit
+                <ArrowUpRight className="h-4 w-4" />
               </Link>
             </div>
+            <CostChart />
+          </div>
+          <p className="mx-auto mt-6 max-w-6xl px-4 text-xs text-[#5A6370] sm:px-6">
+            Per-seat line uses Google Workspace Business Starter at $7 per user
+            a month (US list price, annual plan, December 2026). Zinq prices
+            are billed yearly.
+          </p>
+        </section>
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* ---------------------------------------------------------- */}
+        {/* What you get                                               */}
+        {/* ---------------------------------------------------------- */}
+        <section aria-labelledby="features-heading" className="border-t border-[#E3E6DE] py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <h2
+              id="features-heading"
+              className="max-w-3xl font-display text-3xl font-bold tracking-[-0.02em] sm:text-[44px] sm:leading-[1.08]"
+            >
+              What a small business actually needs from email.
+            </h2>
+
+            <div className="mt-14 grid gap-14 lg:grid-cols-2 lg:gap-10">
+              <article>
+                <div className="overflow-hidden rounded-[18px] border border-[#E3E6DE] bg-white">
+                  <Image
+                    src="/screens/admin-dns.webp"
+                    alt="Domain setup in Zinq Mail with three ways to add DNS records"
+                    width={1920}
+                    height={1200}
+                    sizes="(min-width: 1024px) 560px, 100vw"
+                    className="h-auto w-full"
+                  />
+                </div>
+                <h3 className="mt-6 font-display text-xl font-bold">
+                  Your domain, set up for you
+                </h3>
+                <p className="mt-2 text-[#5A6370]">
+                  Connect Cloudflare and we add MX, SPF, DKIM and DMARC
+                  records ourselves. Or send a setup link to whoever runs your
+                  website. Mail from you lands in inboxes, not spam.
+                </p>
+              </article>
+
+              <article>
+                <div className="overflow-hidden rounded-[18px] border border-[#E3E6DE] bg-white">
+                  <Image
+                    src="/screens/admin-mailboxes.webp"
+                    alt="Zinq Mail admin console with 12 mailboxes and pooled storage"
+                    width={1920}
+                    height={1200}
+                    sizes="(min-width: 1024px) 560px, 100vw"
+                    className="h-auto w-full"
+                  />
+                </div>
+                <h3 className="mt-6 font-display text-xl font-bold">
+                  Mailboxes without a meter
+                </h3>
+                <p className="mt-2 text-[#5A6370]">
+                  Add people one by one or import a CSV. Storage is pooled, so
+                  the heavy user and the light user share one allowance
+                  instead of each paying for their own.
+                </p>
+              </article>
+            </div>
+
+            <dl className="mt-16 grid gap-px overflow-hidden rounded-[20px] border border-[#E3E6DE] bg-[#E3E6DE] sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Shared inboxes, free", "support@, hello@ and billing@ for the whole team. They never count as seats."],
+                ["Any mail app", "Webmail, or Apple Mail, Outlook, Thunderbird and phone apps over IMAP and SMTP."],
+                ["Calendar and contacts", "Sync across devices with CalDAV and CardDAV."],
+                ["Move in an afternoon", "Import existing mail from Gmail, Outlook or Zoho in the background."],
+                ["No ads, no scanning", "We don't read your mail for advertising. Two-factor sign-in on every account."],
+                ["US or EU storage", "Pick where your mail lives when you create your organisation."],
+                ["Built-in deliverability", "DKIM signing, DMARC reports and IP health in the admin console."],
+                ["Leave any time", "Open source under AGPL-3.0. Export over IMAP or run it yourself."],
+              ].map(([t, d]) => (
+                <div key={t} className="bg-white p-6">
+                  <dt className="font-semibold">{t}</dt>
+                  <dd className="mt-1.5 text-sm leading-relaxed text-[#5A6370]">{d}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------------- */}
+        {/* Free mail                                                  */}
+        {/* ---------------------------------------------------------- */}
+        <section
+          id="free"
+          aria-labelledby="free-heading"
+          className="relative overflow-hidden bg-[#11151B] py-16 text-white sm:py-24"
+        >
+          <div aria-hidden className="pointer-events-none absolute inset-0" style={dotsLight} />
+          <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_0.9fr_0.55fr] lg:items-center">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#C6F24E]">
+                Zinq Free
+              </p>
+              <h2
+                id="free-heading"
+                className="mt-4 font-display text-3xl font-bold tracking-[-0.02em] sm:text-[44px] sm:leading-[1.08]"
+              >
+                Just need one address? Have one on us.
+              </h2>
+              <p className="mt-4 text-lg leading-relaxed text-[#9AA3AE]">
+                Get a short, clean you@zinqmail.app for free. The same name on
+                zinq.email and zinq.im comes with it, so nobody else can take
+                it.
+              </p>
+            </div>
+            <HandleClaim />
+            <div className="mx-auto hidden w-full max-w-[220px] overflow-hidden rounded-[28px] border-4 border-[#1B222B] lg:block">
+              <Image
+                src="/screens/webmail-mobile.webp"
+                alt="Zinq Mail inbox on a phone"
+                width={780}
+                height={1688}
+                sizes="220px"
+                className="h-auto w-full"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------------- */}
+        {/* Pricing                                                    */}
+        {/* ---------------------------------------------------------- */}
+        <section id="pricing" aria-labelledby="pricing-heading" className="py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <div className="max-w-2xl">
+                <h2
+                  id="pricing-heading"
+                  className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[44px] sm:leading-[1.08]"
+                >
+                  Pick a band. Hire freely inside it.
+                </h2>
+                <p className="mt-4 text-lg text-[#5A6370]">
+                  Prices are in USD for the whole team. Every paid plan has a
+                  14-day free trial.
+                </p>
+              </div>
+              <Link
+                href="/pricing"
+                className="text-sm font-semibold underline decoration-[#C6F24E] decoration-[3px] underline-offset-4"
+              >
+                Scale, Enterprise and self-hosting →
+              </Link>
+            </div>
+            <div className="mt-10">
+              <PricingSnapshot />
+            </div>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------------- */}
+        {/* Honest comparison                                          */}
+        {/* ---------------------------------------------------------- */}
+        <section aria-labelledby="compare-heading" className="border-t border-[#E3E6DE] bg-white py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <h2
+              id="compare-heading"
+              className="max-w-3xl font-display text-3xl font-bold tracking-[-0.02em] sm:text-[44px] sm:leading-[1.08]"
+            >
+              Where we fit, and where we don&apos;t.
+            </h2>
+            <p className="mt-4 max-w-2xl text-lg text-[#5A6370]">
+              If your team lives in Google Docs or Teams calls, keep that suite.
+              If you mostly need email that works on your domain, you&apos;re
+              overpaying.
+            </p>
+
+            <div className="mt-10 overflow-x-auto rounded-[20px] border border-[#E3E6DE]">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <caption className="sr-only">
+                  Zinq Mail compared with Google Workspace and Microsoft 365 for a 25-person team
+                </caption>
+                <thead>
+                  <tr className="border-b border-[#E3E6DE] bg-[#F7F8F4]">
+                    <th scope="col" className="px-5 py-4 font-medium text-[#5A6370]">25-person team</th>
+                    <th scope="col" className="bg-[#11151B] px-5 py-4 font-semibold text-white">Zinq Business</th>
+                    <th scope="col" className="px-5 py-4 font-semibold">Google Workspace Starter</th>
+                    <th scope="col" className="px-5 py-4 font-semibold">Microsoft 365 Basic</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E3E6DE]">
+                  <tr>
+                    <th scope="row" className="px-5 py-4 font-medium">Monthly price</th>
+                    <td className="bg-[#11151B]/[0.03] px-5 py-4 font-display text-lg font-bold">$49</td>
+                    <td className="px-5 py-4">$175</td>
+                    <td className="px-5 py-4">Per user</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-5 py-4 font-medium">Cost of the 26th hire</th>
+                    <td className="bg-[#11151B]/[0.03] px-5 py-4 font-semibold">$0</td>
+                    <td className="px-5 py-4">+$7/mo</td>
+                    <td className="px-5 py-4">+1 licence</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-5 py-4 font-medium">Shared inboxes</th>
+                    <td className="bg-[#11151B]/[0.03] px-5 py-4"><Yes /></td>
+                    <td className="px-5 py-4">Groups only</td>
+                    <td className="px-5 py-4"><Yes /></td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-5 py-4 font-medium">Open source, self-host option</th>
+                    <td className="bg-[#11151B]/[0.03] px-5 py-4"><Yes /></td>
+                    <td className="px-5 py-4"><No /></td>
+                    <td className="px-5 py-4"><No /></td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-5 py-4 font-medium">Docs, spreadsheets, video calls</th>
+                    <td className="bg-[#11151B]/[0.03] px-5 py-4"><No /></td>
+                    <td className="px-5 py-4"><Yes /></td>
+                    <td className="px-5 py-4"><Yes /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-2">
               {COMPARISONS.map((c) => (
                 <Link
                   key={c.slug}
                   href={`/compare/${c.slug}`}
-                  className="group rounded-2xl border border-[#E3E6DE] bg-[#F7F8F4] p-5 transition hover:border-[#11151B]"
+                  className="rounded-full border border-[#E3E6DE] px-4 py-2 text-sm font-medium transition hover:border-[#11151B]"
                 >
-                  <div className="font-display text-base font-bold text-[#11151B]">
-                    Zinq vs {c.competitorName}
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-[#5A6370]">
-                    {c.subheadline}
-                  </p>
-                  <div className="mt-4 text-xs font-semibold text-[#11151B] group-hover:underline">
-                    Compare now →
-                  </div>
+                  Zinq vs {c.competitorName}
                 </Link>
               ))}
             </div>
           </div>
         </section>
 
-        {/* FAQ */}
-        <section className="border-t border-[#E3E6DE] bg-[#F7F8F4] py-16 sm:py-20">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6">
-            <h2 className="text-center font-display text-2xl font-bold text-[#11151B] sm:text-3xl">
-              Frequently Asked Questions
+        {/* ---------------------------------------------------------- */}
+        {/* Switching                                                  */}
+        {/* ---------------------------------------------------------- */}
+        <section aria-labelledby="switch-heading" className="py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <h2
+              id="switch-heading"
+              className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[44px] sm:leading-[1.08]"
+            >
+              Switching takes an afternoon.
             </h2>
-            <div className="mt-10 space-y-4">
-              {FAQS.map((item) => (
-                <article
-                  key={item.q}
-                  className="rounded-2xl border border-[#E3E6DE] bg-white p-6"
-                >
-                  <h3 className="font-display text-base font-bold text-[#11151B]">
-                    {item.q}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#5A6370]">
-                    {item.a}
-                  </p>
-                </article>
+            <ol className="mt-10 grid gap-4 md:grid-cols-3">
+              {[
+                ["Add your domain", "Type your domain. We show the DNS records or add them for you through Cloudflare."],
+                ["Create mailboxes", "Add your team or upload a CSV. Old mail copies over in the background."],
+                ["Point your MX", "Flip one record when the import finishes. New mail arrives at Zinq, nothing bounces."],
+              ].map(([t, d], i) => (
+                <li key={t} className="rounded-[20px] border border-[#E3E6DE] bg-white p-6">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#C6F24E] font-display text-sm font-bold">
+                    {i + 1}
+                  </span>
+                  <h3 className="mt-5 font-display text-lg font-bold">{t}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#5A6370]">{d}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------------- */}
+        {/* FAQ                                                        */}
+        {/* ---------------------------------------------------------- */}
+        <section aria-labelledby="faq-heading" className="border-t border-[#E3E6DE] py-16 sm:py-24">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-[0.7fr_1.3fr]">
+            <div>
+              <h2
+                id="faq-heading"
+                className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[44px] sm:leading-[1.08]"
+              >
+                Questions people ask before switching
+              </h2>
+              <p className="mt-4 text-[#5A6370]">
+                Something else?{" "}
+                <a href="mailto:support@zinqmail.com" className="font-medium text-[#3F6E0A] underline underline-offset-4">
+                  support@zinqmail.com
+                </a>
+              </p>
+            </div>
+            <div className="divide-y divide-[#E3E6DE] border-y border-[#E3E6DE]">
+              {FAQS.map((f, i) => (
+                <details key={f.q} className="group py-5" open={i === 0}>
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 font-display text-lg font-semibold [&::-webkit-details-marker]:hidden">
+                    {f.q}
+                    <span
+                      aria-hidden
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#E3E6DE] text-base transition group-open:rotate-45 group-open:bg-[#C6F24E]"
+                    >
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-3 max-w-2xl leading-relaxed text-[#5A6370]">{f.a}</p>
+                </details>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Final CTA */}
-        <section className="bg-[#0D1014] py-16 text-center text-white sm:py-20">
-          <div className="mx-auto max-w-3xl px-4 sm:px-6">
-            <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-              Switch to email pricing that makes sense
-            </h2>
-            <p className="mt-3 text-sm text-slate-300 sm:text-base">
-              Start your team on{" "}
-              <strong className="text-white">zinqmail.com</strong> or claim your
-              free <strong className="text-white">@zinq.email</strong> address
-              today.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/signup"
-                className="inline-flex items-center gap-2 rounded-full bg-[#C6F24E] px-6 py-3 text-sm font-semibold text-[#11151B] hover:brightness-95"
-              >
-                Get Started on zinqmail.com <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/free"
-                className="rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10"
-              >
-                Claim @zinq.email
-              </Link>
+        {/* ---------------------------------------------------------- */}
+        {/* Final CTA                                                  */}
+        {/* ---------------------------------------------------------- */}
+        <section className="px-4 pb-16 sm:px-6 sm:pb-24">
+          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[28px] bg-[#C6F24E] px-6 py-14 sm:px-14 sm:py-20">
+            <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.12]" style={dots} />
+            <div className="relative max-w-2xl">
+              <h2 className="font-display text-4xl font-bold leading-[1.04] tracking-[-0.03em] sm:text-6xl">
+                Stop paying for headcount.
+              </h2>
+              <p className="mt-5 text-lg text-[#11151B]/75">
+                Try Zinq Mail on your domain for 14 days. If it isn&apos;t
+                right, cancel and keep your old setup.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link
+                  href="/signup?plan=team"
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#11151B] px-6 text-sm font-semibold text-white transition hover:bg-black"
+                >
+                  Start your free trial
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/free"
+                  className="inline-flex h-12 items-center rounded-full border border-[#11151B] px-6 text-sm font-semibold transition hover:bg-[#11151B] hover:text-white"
+                >
+                  Or get a free @zinqmail.app
+                </Link>
+              </div>
             </div>
           </div>
         </section>
