@@ -199,7 +199,6 @@ export function AdminConsole() {
   useEffect(() => {
     const t = setTimeout(() => void loadAll(), 0);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleCreateUser(e: React.FormEvent) {
