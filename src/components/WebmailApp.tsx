@@ -27,7 +27,6 @@ import {
   Tag,
   Download,
   ShieldCheck,
-  Keyboard,
   CheckSquare,
   Square,
   Building2,
@@ -46,7 +45,7 @@ import type { ThemeId } from "@/lib/themes";
 import { ZINQ_THEMES } from "@/lib/themes";
 import { ComposeModal, type ComposeInitialData } from "./ComposeModal";
 import { DomainsModal } from "./DomainsModal";
-import { SettingsModal } from "./SettingsModal";
+import { SettingsModal, type SettingsTab } from "./SettingsModal";
 import { EmailBody } from "./EmailBody";
 
 interface WebmailAppProps {
@@ -165,6 +164,8 @@ export function WebmailApp({
   >(undefined);
   const [domainsOpen, setDomainsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   const [newLabelName, setNewLabelName] = useState("");
   const [showNewLabel, setShowNewLabel] = useState(false);
@@ -175,7 +176,6 @@ export function WebmailApp({
   >("all");
   const [quickReply, setQuickReply] = useState("");
   const [sendingQuickReply, setSendingQuickReply] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
 
@@ -234,7 +234,7 @@ export function WebmailApp({
           target.isContentEditable);
 
       if (e.key === "Escape") {
-        if (shortcutsOpen) return setShortcutsOpen(false);
+        if (accountMenuOpen) return setAccountMenuOpen(false);
         if (composeOpen) return setComposeOpen(false);
         if (domainsOpen) return setDomainsOpen(false);
         if (settingsOpen) return setSettingsOpen(false);
@@ -256,7 +256,8 @@ export function WebmailApp({
         searchInputRef.current?.focus();
       } else if (e.key === "?") {
         e.preventDefault();
-        setShortcutsOpen((v) => !v);
+        setSettingsTab("shortcuts");
+        setSettingsOpen(true);
       } else if (e.key === "r" && detail?.message) {
         e.preventDefault();
         openReply(detail.message, false);
@@ -264,7 +265,7 @@ export function WebmailApp({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [shortcutsOpen, composeOpen, domainsOpen, settingsOpen, selectedId, detail]);
+  }, [accountMenuOpen, composeOpen, domainsOpen, settingsOpen, selectedId, detail]);
 
   function toggleChecked(id: string) {
     setCheckedIds((prev) =>
@@ -558,33 +559,103 @@ export function WebmailApp({
           )}
           <button
             type="button"
-            onClick={() => setShortcutsOpen(true)}
-            className="hidden sm:flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
-            title="Keyboard shortcuts (?)"
-          >
-            <Keyboard className="h-[18px] w-[18px]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => {
+              setSettingsTab("general");
+              setSettingsOpen(true);
+            }}
             className="h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
             title="Settings"
           >
             <Settings className="h-[18px] w-[18px]" />
           </button>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="ml-1 h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
-            title={`${user.name} · ${user.email}`}
-          >
-            <span
-              style={{ backgroundColor: user.avatar_color || "#2563eb" }}
-              className="h-8 w-8 rounded-full flex items-center justify-center text-white text-[12px] font-semibold"
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setAccountMenuOpen((v) => !v)}
+              className="ml-1 h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
+              title={`${user.name} · ${user.email}`}
+              aria-expanded={accountMenuOpen}
             >
-              {getInitials(user.name, user.email)}
-            </span>
-          </button>
+              <span
+                style={{ backgroundColor: user.avatar_color || "#2563eb" }}
+                className="h-8 w-8 rounded-full flex items-center justify-center text-white text-[12px] font-semibold"
+              >
+                {getInitials(user.name, user.email)}
+              </span>
+            </button>
+
+            {accountMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setAccountMenuOpen(false)}
+                />
+                <div
+                  style={{
+                    backgroundColor: "var(--env-card-bg)",
+                    borderColor: "var(--env-card-border)",
+                  }}
+                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl border shadow-2xl p-2 z-50 space-y-1"
+                >
+                  <div className="px-3 py-2 border-b border-[var(--env-card-border)]">
+                    <div className="text-xs font-semibold truncate">
+                      {user.name}
+                    </div>
+                    <div className="text-[11px] text-[var(--env-sidebar-muted)] truncate">
+                      {user.email}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setSettingsTab("general");
+                      setSettingsOpen(true);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer text-left"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                    Settings
+                  </button>
+                  {(user.role === "owner" || user.role === "admin") && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          setDomainsOpen(true);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer text-left"
+                      >
+                        <Globe className="h-3.5 w-3.5" />
+                        Domains &amp; DNS
+                      </button>
+                      <Link
+                        href="/admin"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-sidebar-hover)] transition text-left"
+                      >
+                        <Building2 className="h-3.5 w-3.5" />
+                        Admin console
+                      </Link>
+                    </>
+                  )}
+                  <div className="border-t border-[var(--env-card-border)] my-1" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      void handleLogout();
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2.5 hover:bg-red-50 dark:hover:bg-red-500/10 transition cursor-pointer text-left"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Sign out
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1566,57 +1637,11 @@ export function WebmailApp({
         <SettingsModal
           user={user}
           themeId={themeId}
+          initialTab={settingsTab}
           onSelectTheme={onSelectTheme}
           onClose={() => setSettingsOpen(false)}
           onSaved={onRefreshSession}
         />
-      )}
-
-      {shortcutsOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setShortcutsOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-5 space-y-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Keyboard className="h-4 w-4 text-blue-500" />
-                Keyboard Shortcuts
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShortcutsOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="divide-y divide-slate-100 dark:divide-zinc-800 text-xs">
-              {[
-                ["c", "Compose new email"],
-                ["/", "Focus search bar"],
-                ["r", "Reply to open thread"],
-                ["Esc", "Close modal or thread"],
-                ["?", "Toggle this shortcuts guide"],
-              ].map(([key, desc]) => (
-                <div
-                  key={key}
-                  className="py-2 flex items-center justify-between"
-                >
-                  <span className="text-slate-600 dark:text-zinc-300">
-                    {desc}
-                  </span>
-                  <kbd className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 font-mono text-[11px] text-slate-700 dark:text-zinc-200">
-                    {key}
-                  </kbd>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
       )}
 
       {toast && (
