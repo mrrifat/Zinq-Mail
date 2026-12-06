@@ -5,6 +5,8 @@ import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition } from "@/lib/edition";
+import { recordEeAuditIfActive } from "@/lib/ee-guard";
+import { getClientIp } from "@/lib/rate-limit";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 
 export async function GET() {
@@ -119,6 +121,15 @@ export async function POST(req: NextRequest) {
 
   createDefaultLabelsForUser(db, userId);
   seedWelcomeMessages(db, userId, email, parsed.data.name.trim(), domain.name);
+
+  recordEeAuditIfActive(orgId, {
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "user.created",
+    target: email,
+    metadata: { role: parsed.data.role },
+    ip: getClientIp(req.headers),
+  });
 
   return NextResponse.json({
     user: {

@@ -11,6 +11,7 @@ import {
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { checkAndRecordOutboundSend } from "../cloud/plans";
 import { isCloudEdition, isFreeEdition } from "../edition";
+import { hasStorageCapacity } from "./message-cleanup";
 
 export interface OutgoingAttachment {
   filename: string;
@@ -58,6 +59,14 @@ export async function sendEmail(input: SendMailInput): Promise<{
   outcomes: DeliveryOutcome[];
 }> {
   const db = getDb();
+  const estBytes =
+    Buffer.byteLength(input.textBody || "", "utf8") +
+    Buffer.byteLength(input.htmlBody || "", "utf8") +
+    (input.attachments || []).reduce((s, a) => s + (a.size || 0), 0);
+  const cap = hasStorageCapacity(db, input.senderUserId, estBytes);
+  if (!cap.ok) {
+    throw new Error(cap.reason || "Storage quota exceeded");
+  }
   const senderDomainName = input.fromEmail.split("@")[1]?.toLowerCase() || "";
 
   const senderDomain = db
