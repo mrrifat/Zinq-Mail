@@ -11,7 +11,11 @@ import {
   addStorageUsage,
   resolveLocalRecipient,
 } from "../lib/mail/routing";
-import { allocateImapUid, notifyMailboxChange } from "../lib/mail/imap-store";
+import {
+  allocateImapUid,
+  notifyMailboxChange,
+  startMailboxEventListener,
+} from "../lib/mail/imap-store";
 import { hasStorageCapacity } from "../lib/mail/message-cleanup";
 import { evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { createSubmissionServer } from "./submission";
@@ -364,3 +368,4 @@ if (tls) {
 
 startOutboundQueueWorker(Number(process.env.ZINQ_QUEUE_INTERVAL_MS || 30_000));
 console.log("[Zinq Queue] Outbound retry queue worker started");
+startMailboxEventListener();

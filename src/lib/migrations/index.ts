@@ -339,7 +339,7 @@ export const MIGRATIONS: Migration[] = [
 
       // Backfill IMAP UIDs for existing messages
       const existing = db.queryAll<{ id: string; user_id: string; folder: string }>(
-        "SELECT id, user_id, folder FROM messages WHERE imap_uid = 0 ORDER BY user_id, folder, created_at ASC, rowid ASC"
+        "SELECT id, user_id, folder FROM messages WHERE imap_uid = 0 ORDER BY user_id, folder, created_at ASC, id ASC"
       );
       const counters = new Map<string, number>();
       const baseValidity = Math.floor(Date.now() / 1000);
@@ -557,6 +557,155 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_outbound_queue_due
           ON outbound_queue(status, next_attempt_at);
       `);
+    },
+  },
+  {
+    version: 11,
+    name: "011_productivity_contacts_dmarc_pwa",
+    up(db) {
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS contacts (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          email TEXT NOT NULL,
+          name TEXT NOT NULL DEFAULT '',
+          company TEXT NOT NULL DEFAULT '',
+          phone TEXT NOT NULL DEFAULT '',
+          notes TEXT NOT NULL DEFAULT '',
+          is_favorite INTEGER NOT NULL DEFAULT 0,
+          last_contacted_at TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(user_id, email),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_contacts_user ON contacts(user_id, name, email);
+
+        CREATE TABLE IF NOT EXISTS scheduled_messages (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          from_email TEXT NOT NULL,
+          from_name TEXT NOT NULL DEFAULT '',
+          to_emails TEXT NOT NULL DEFAULT '[]',
+          cc_emails TEXT NOT NULL DEFAULT '[]',
+          bcc_emails TEXT NOT NULL DEFAULT '[]',
+          subject TEXT NOT NULL DEFAULT '(No subject)',
+          text_body TEXT NOT NULL DEFAULT '',
+          html_body TEXT NOT NULL DEFAULT '',
+          in_reply_to TEXT NOT NULL DEFAULT '',
+          thread_id TEXT NOT NULL DEFAULT '',
+          attachments_json TEXT NOT NULL DEFAULT '[]',
+          send_at TEXT NOT NULL,
+          kind TEXT NOT NULL DEFAULT 'scheduled',
+          status TEXT NOT NULL DEFAULT 'pending',
+          error TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_scheduled_due ON scheduled_messages(status, send_at);
+
+        CREATE TABLE IF NOT EXISTS email_templates (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          subject TEXT NOT NULL DEFAULT '',
+          body TEXT NOT NULL DEFAULT '',
+          category TEXT NOT NULL DEFAULT 'general',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_email_templates_user ON email_templates(user_id);
+
+        CREATE TABLE IF NOT EXISTS push_subscriptions (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          endpoint TEXT NOT NULL UNIQUE,
+          p256dh TEXT NOT NULL,
+          auth TEXT NOT NULL,
+          user_agent TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_push_sub_user ON push_subscriptions(user_id);
+
+        CREATE TABLE IF NOT EXISTS dmarc_reports (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL,
+          domain TEXT NOT NULL,
+          report_id TEXT NOT NULL,
+          reporter_org TEXT NOT NULL DEFAULT '',
+          reporter_email TEXT NOT NULL DEFAULT '',
+          date_begin TEXT NOT NULL,
+          date_end TEXT NOT NULL,
+          policy_p TEXT NOT NULL DEFAULT 'none',
+          policy_sp TEXT NOT NULL DEFAULT '',
+          policy_pct INTEGER NOT NULL DEFAULT 100,
+          total_count INTEGER NOT NULL DEFAULT 0,
+          pass_count INTEGER NOT NULL DEFAULT 0,
+          fail_count INTEGER NOT NULL DEFAULT 0,
+          raw_xml TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(org_id, reporter_org, report_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_dmarc_reports_org ON dmarc_reports(org_id, date_end DESC);
+
+        CREATE TABLE IF NOT EXISTS dmarc_report_records (
+          id TEXT PRIMARY KEY,
+          report_id TEXT NOT NULL,
+          source_ip TEXT NOT NULL,
+          count INTEGER NOT NULL DEFAULT 1,
+          disposition TEXT NOT NULL DEFAULT 'none',
+          dkim_result TEXT NOT NULL DEFAULT 'none',
+          spf_result TEXT NOT NULL DEFAULT 'none',
+          header_from TEXT NOT NULL DEFAULT '',
+          dkim_domain TEXT NOT NULL DEFAULT '',
+          spf_domain TEXT NOT NULL DEFAULT '',
+          FOREIGN KEY (report_id) REFERENCES dmarc_reports(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_dmarc_records_report ON dmarc_report_records(report_id);
+      `);
+
+      addColumnIfMissing(db, "messages", "snoozed_until", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(db, "messages", "remind_at", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(db, "messages", "reminder_note", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(db, "messages", "reminder_triggered", "INTEGER NOT NULL DEFAULT 0");
+
+      try {
+        db.execRaw(`
+          CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+            message_id UNINDEXED,
+            user_id UNINDEXED,
+            subject,
+            from_email,
+            from_name,
+            to_emails,
+            text_body
+          );
+
+          CREATE TRIGGER IF NOT EXISTS trg_messages_fts_insert AFTER INSERT ON messages BEGIN
+            INSERT INTO messages_fts(message_id, user_id, subject, from_email, from_name, to_emails, text_body)
+            VALUES (NEW.id, NEW.user_id, NEW.subject, NEW.from_email, NEW.from_name, NEW.to_emails, NEW.text_body);
+          END;
+
+          CREATE TRIGGER IF NOT EXISTS trg_messages_fts_update AFTER UPDATE OF subject, from_email, from_name, to_emails, text_body ON messages BEGIN
+            DELETE FROM messages_fts WHERE message_id = OLD.id;
+            INSERT INTO messages_fts(message_id, user_id, subject, from_email, from_name, to_emails, text_body)
+            VALUES (NEW.id, NEW.user_id, NEW.subject, NEW.from_email, NEW.from_name, NEW.to_emails, NEW.text_body);
+          END;
+
+          CREATE TRIGGER IF NOT EXISTS trg_messages_fts_delete AFTER DELETE ON messages BEGIN
+            DELETE FROM messages_fts WHERE message_id = OLD.id;
+          END;
+
+          INSERT INTO messages_fts(message_id, user_id, subject, from_email, from_name, to_emails, text_body)
+          SELECT id, user_id, subject, from_email, from_name, to_emails, text_body
+          FROM messages
+          WHERE id NOT IN (SELECT message_id FROM messages_fts);
+        `);
+      } catch (err) {
+        console.warn("[Migration 011] FTS5 setup skipped:", err);
+      }
     },
   },
 ];

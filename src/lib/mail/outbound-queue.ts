@@ -354,9 +354,16 @@ export function enqueueOutboundRetry(
   return id;
 }
 
-function recordBounceDsn(
+export function recordBounceDsn(
   db: DatabaseSync,
-  row: OutboundQueueRow,
+  row: {
+    sender_user_id: string;
+    from_email: string;
+    recipient: string;
+    subject: string;
+    message_id_header?: string;
+    attempts: number;
+  },
   errorDetail: string
 ) {
   const senderDomain = row.from_email.split("@")[1] || "zinq.local";
