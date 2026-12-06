@@ -4,19 +4,46 @@ import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { isCommunityEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
+import { getClientIp } from "@/lib/rate-limit";
+import { recordEeAuditIfActive } from "@/lib/ee-guard";
 
-function isSuperAdmin(email: string, orgId: string, role: string): boolean {
+function isSuperAdminAllowed(
+  req: NextRequest,
+  user: { email: string; org_id: string; role: string; totp_enabled: number }
+): { ok: boolean; reason?: string } {
   const configured = (process.env.ZINQ_SUPERADMIN_EMAILS || "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
-  if (configured.length > 0) {
-    return configured.includes(email.toLowerCase());
+  const isListed =
+    configured.length > 0
+      ? configured.includes(user.email.toLowerCase())
+      : user.org_id === "org-default" && user.role === "owner";
+
+  if (!isListed) return { ok: false, reason: "Forbidden" };
+
+  if (
+    process.env.ZINQ_SUPERADMIN_REQUIRE_2FA !== "false" &&
+    user.totp_enabled !== 1
+  ) {
+    return { ok: false, reason: "Super-admin requires 2FA enabled" };
   }
-  return orgId === "org-default" && role === "owner";
+
+  const allowedIps = (process.env.ZINQ_SUPERADMIN_IPS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (allowedIps.length > 0) {
+    const ip = getClientIp(req.headers);
+    if (!allowedIps.includes(ip)) {
+      return { ok: false, reason: "IP not in super-admin allow-list" };
+    }
+  }
+
+  return { ok: true };
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   if (isCommunityEdition()) {
     return NextResponse.json(
       { error: "Super-admin is only available in Cloud/Free editions" },
@@ -24,8 +51,12 @@ export async function GET() {
     );
   }
   const user = await getSessionUser();
-  if (!user || !isSuperAdmin(user.email, user.org_id, user.role)) {
+  if (!user) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const check = isSuperAdminAllowed(req, user);
+  if (!check.ok) {
+    return NextResponse.json({ error: check.reason }, { status: 403 });
   }
 
   const db = getDb();
@@ -58,8 +89,12 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const user = await getSessionUser();
-  if (!user || !isSuperAdmin(user.email, user.org_id, user.role)) {
+  if (!user) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const check = isSuperAdminAllowed(req, user);
+  if (!check.ok) {
+    return NextResponse.json({ error: check.reason }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null);
@@ -95,6 +130,15 @@ export async function PATCH(req: NextRequest) {
       parsed.data.orgId
     );
   }
+
+  recordEeAuditIfActive(user.org_id || "org-default", {
+    actorId: user.id,
+    actorEmail: user.email,
+    action: "superadmin.org_updated",
+    target: parsed.data.orgId,
+    metadata: parsed.data,
+    ip: getClientIp(req.headers),
+  });
 
   return NextResponse.json({ ok: true });
 }

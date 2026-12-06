@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { assertPublicHost } from "../../src/lib/ssrf";
 
 export interface SsoConfig {
   org_id: string;
@@ -95,6 +96,7 @@ export async function discoverOidcEndpoints(issuerUrl: string): Promise<{
   token_endpoint: string;
   userinfo_endpoint?: string;
 }> {
+  assertPublicHost(issuerUrl);
   const base = issuerUrl.replace(/\/+$/, "");
   const res = await fetch(`${base}/.well-known/openid-configuration`);
   if (!res.ok) {

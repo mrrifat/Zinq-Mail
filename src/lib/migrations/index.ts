@@ -464,6 +464,26 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 8,
+    name: "008_suppressions_and_ratelimits",
+    up(db) {
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS suppressions (
+          email TEXT PRIMARY KEY,
+          reason TEXT NOT NULL DEFAULT 'bounce',
+          source TEXT NOT NULL DEFAULT 'mailgun',
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+
+        CREATE TABLE IF NOT EXISTS rate_limits (
+          key TEXT PRIMARY KEY,
+          count INTEGER NOT NULL DEFAULT 0,
+          reset_at INTEGER NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {
