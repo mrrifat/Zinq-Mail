@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import EventEmitter from "node:events";
 import type { DatabaseSync } from "node:sqlite";
 import MailComposer from "nodemailer/lib/mail-composer";
+import { Client as PgClient } from "pg";
+import { getDatabaseDriver, getDatabaseUrl, getDb } from "../db";
 import type { BlobStorage } from "../storage/blob";
 
 export interface ImapFolderDef {
@@ -22,9 +24,100 @@ export const IMAP_FOLDERS: ImapFolderDef[] = [
 export const mailEvents = new EventEmitter();
 mailEvents.setMaxListeners(200);
 
+const INSTANCE_ID = crypto.randomUUID();
+const MAILBOX_NOTIFY_CHANNEL = "zinq_mailbox_events";
+
 export function notifyMailboxChange(userId: string, folder: string) {
   mailEvents.emit(`mailbox:${userId}:${folder}`);
   mailEvents.emit(`mailbox:${userId}:*`);
+
+  if (getDatabaseDriver() === "postgres") {
+    try {
+      const payload = JSON.stringify({ userId, folder, origin: INSTANCE_ID });
+      getDb()
+        .prepare(`SELECT pg_notify('${MAILBOX_NOTIFY_CHANNEL}', ?)`)
+        .get(payload);
+    } catch (err) {
+      console.error("[Zinq IMAP] pg_notify failed:", err);
+    }
+  }
+}
+
+const globalForImapEvents = globalThis as unknown as {
+  __zinqMailboxListenerStop?: () => void;
+};
+
+export function startMailboxEventListener(): () => void {
+  if (getDatabaseDriver() !== "postgres") {
+    return () => {};
+  }
+  if (globalForImapEvents.__zinqMailboxListenerStop) {
+    return globalForImapEvents.__zinqMailboxListenerStop;
+  }
+
+  const connectionString = getDatabaseUrl();
+  if (!connectionString) {
+    return () => {};
+  }
+
+  let stopped = false;
+  let client: PgClient | null = null;
+  let reconnectTimer: NodeJS.Timeout | null = null;
+
+  const connect = async () => {
+    if (stopped) return;
+    try {
+      const c = new PgClient({ connectionString });
+      client = c;
+      c.on("notification", (msg) => {
+        if (msg.channel !== MAILBOX_NOTIFY_CHANNEL || !msg.payload) return;
+        try {
+          const parsed = JSON.parse(msg.payload) as {
+            userId?: string;
+            folder?: string;
+            origin?: string;
+          };
+          if (!parsed.userId || !parsed.folder) return;
+          if (parsed.origin === INSTANCE_ID) return;
+          mailEvents.emit(`mailbox:${parsed.userId}:${parsed.folder}`);
+          mailEvents.emit(`mailbox:${parsed.userId}:*`);
+        } catch {
+          // Ignore malformed payloads
+        }
+      });
+      c.on("error", (err) => {
+        console.error("[Zinq IMAP] LISTEN client error:", err);
+      });
+      c.on("end", () => {
+        if (!stopped) {
+          reconnectTimer = setTimeout(() => void connect(), 2000);
+          reconnectTimer.unref();
+        }
+      });
+      await c.connect();
+      await c.query(`LISTEN ${MAILBOX_NOTIFY_CHANNEL}`);
+    } catch (err) {
+      console.error("[Zinq IMAP] Failed to start LISTEN client:", err);
+      if (!stopped) {
+        reconnectTimer = setTimeout(() => void connect(), 2000);
+        reconnectTimer.unref();
+      }
+    }
+  };
+
+  void connect();
+
+  const stop = () => {
+    stopped = true;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (client) {
+      void client.end().catch(() => {});
+      client = null;
+    }
+    globalForImapEvents.__zinqMailboxListenerStop = undefined;
+  };
+  globalForImapEvents.__zinqMailboxListenerStop = stop;
+  return stop;
 }
 
 export function normalizeImapFolder(name: string): ImapFolderDef | null {
@@ -85,7 +178,7 @@ export function ensureMailbox(
     .prepare(
       `SELECT id FROM messages
        WHERE user_id = ? AND folder = ? AND shared_alias_id = '' AND imap_uid = 0
-       ORDER BY created_at ASC, rowid ASC`
+       ORDER BY created_at ASC, id ASC`
     )
     .all(userId, dbFolder) as Array<{ id: string }>;
 

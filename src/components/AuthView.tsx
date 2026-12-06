@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState } from "react";
 import {
   Mail,
@@ -146,13 +147,22 @@ export function AuthView({
           />
         </div>
 
-        <nav className="hidden md:flex items-center gap-8 text-sm text-blue-100/80 font-medium">
+        <nav className="hidden md:flex items-center gap-7 text-sm text-blue-100/80 font-medium">
           <a href="#preview" className="hover:text-white transition">
             Workspace
           </a>
-          <a href="#features" className="hover:text-white transition">
-            DNS &amp; DKIM
-          </a>
+          <Link href="/pricing" className="hover:text-white transition">
+            Pricing
+          </Link>
+          <Link href="/compare" className="hover:text-white transition">
+            Compare
+          </Link>
+          <Link href="/docs" className="hover:text-white transition">
+            Docs
+          </Link>
+          <Link href="/free" className="text-[#C6F24E] hover:brightness-110 transition">
+            @zinq.email
+          </Link>
           <button
             type="button"
             onClick={handleDemo}

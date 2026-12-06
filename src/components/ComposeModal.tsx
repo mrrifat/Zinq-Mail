@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   X,
   Minimize2,
@@ -14,11 +14,19 @@ import {
   Save,
   Link2,
   Quote,
+  Clock,
+  ChevronDown,
+  FileText,
+  Plus,
 } from "lucide-react";
+import { EmailAutocompleteInput } from "./EmailAutocompleteInput";
+import type { EmailTemplateItem } from "@/lib/types";
 
 export interface ComposeInitialData {
   to?: string;
   cc?: string;
+  bcc?: string;
+  fromEmail?: string;
   subject?: string;
   textBody?: string;
   inReplyTo?: string;
@@ -26,12 +34,30 @@ export interface ComposeInitialData {
   draftId?: string;
 }
 
+export interface UndoPendingPayload {
+  scheduledId: string;
+  undoSeconds: number;
+  to: string[];
+  subject: string;
+}
+
+interface AddressOption {
+  id: string;
+  address: string;
+  kind: "primary" | "alias" | "shared";
+  label: string;
+}
+
 interface ComposeModalProps {
   fromEmail: string;
   signature: string;
+  perAddressSignatures?: Record<string, string>;
+  defaultFromAddress?: string;
+  undoSendSeconds?: number;
   initial?: ComposeInitialData;
   onClose: () => void;
   onSent: (summary: string) => void;
+  onUndoPending?: (payload: UndoPendingPayload) => void;
 }
 
 interface AttachmentDraft {
@@ -48,29 +74,155 @@ function parseEmailList(raw: string): string[] {
     .filter((s) => s.includes("@"));
 }
 
+function nextSchedulePresets(): Array<{ label: string; iso: string }> {
+  const now = new Date();
+  const tomorrow8 = new Date(now);
+  tomorrow8.setDate(now.getDate() + 1);
+  tomorrow8.setHours(8, 0, 0, 0);
+
+  const tomorrow13 = new Date(now);
+  tomorrow13.setDate(now.getDate() + 1);
+  tomorrow13.setHours(13, 0, 0, 0);
+
+  const monday8 = new Date(now);
+  const daysUntilMonday = (8 - now.getDay()) % 7 || 7;
+  monday8.setDate(now.getDate() + daysUntilMonday);
+  monday8.setHours(8, 0, 0, 0);
+
+  return [
+    { label: "Tomorrow 8:00 AM", iso: tomorrow8.toISOString() },
+    { label: "Tomorrow 1:00 PM", iso: tomorrow13.toISOString() },
+    { label: "Monday 8:00 AM", iso: monday8.toISOString() },
+  ];
+}
+
 export function ComposeModal({
   fromEmail,
   signature,
+  perAddressSignatures = {},
+  defaultFromAddress,
+  undoSendSeconds = 5,
   initial,
   onClose,
   onSent,
+  onUndoPending,
 }: ComposeModalProps) {
   const [minimized, setMinimized] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const [showCcBcc, setShowCcBcc] = useState(Boolean(initial?.cc));
+  const [showCcBcc, setShowCcBcc] = useState(
+    Boolean(initial?.cc || initial?.bcc)
+  );
+
+  const initialFrom =
+    initial?.fromEmail || defaultFromAddress || fromEmail;
+  const [selectedFrom, setSelectedFrom] = useState(initialFrom);
+  const [addresses, setAddresses] = useState<AddressOption[]>([
+    { id: "primary", address: fromEmail, kind: "primary", label: "Primary" },
+  ]);
+
+  const resolveSignature = (addr: string) => {
+    const override = perAddressSignatures[addr];
+    if (override !== undefined && override.trim() !== "") return override;
+    return signature;
+  };
+
+  const initialSig = resolveSignature(initialFrom);
 
   const [to, setTo] = useState(initial?.to || "");
   const [cc, setCc] = useState(initial?.cc || "");
-  const [bcc, setBcc] = useState("");
+  const [bcc, setBcc] = useState(initial?.bcc || "");
   const [subject, setSubject] = useState(initial?.subject || "");
   const [body, setBody] = useState(
-    initial?.textBody ?? (signature ? `\n\n--\n${signature}` : "")
+    initial?.textBody ?? (initialSig ? `\n\n--\n${initialSig}` : "")
   );
+  const lastAppliedSigRef = useRef<string>(initialSig);
+
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Schedule menu
+  const [showScheduleMenu, setShowScheduleMenu] = useState(false);
+  const [customSendAt, setCustomSendAt] = useState("");
+
+  // Templates menu
+  const [showTemplatesMenu, setShowTemplatesMenu] = useState(false);
+  const [templates, setTemplates] = useState<EmailTemplateItem[]>([]);
+  const [newTemplateName, setNewTemplateName] = useState("");
+  const [savingTemplate, setSavingTemplate] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/settings/addresses")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.addresses?.length) {
+          setAddresses(d.addresses);
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/templates")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.templates) setTemplates(d.templates);
+      })
+      .catch(() => {});
+  }, []);
+
+  function handleFromChange(nextFrom: string) {
+    setSelectedFrom(nextFrom);
+    const prevSig = lastAppliedSigRef.current;
+    const nextSig = resolveSignature(nextFrom);
+    if (prevSig !== nextSig) {
+      const prevMarker = prevSig ? `\n\n--\n${prevSig}` : "";
+      const nextMarker = nextSig ? `\n\n--\n${nextSig}` : "";
+      setBody((current) => {
+        if (prevMarker && current.endsWith(prevMarker)) {
+          return current.slice(0, current.length - prevMarker.length) + nextMarker;
+        }
+        if (!prevMarker && nextMarker && !current.includes("\n--\n")) {
+          return current + nextMarker;
+        }
+        return current;
+      });
+      lastAppliedSigRef.current = nextSig;
+    }
+  }
+
+  function applyTemplate(tpl: EmailTemplateItem) {
+    if (!subject.trim() && tpl.subject) {
+      setSubject(tpl.subject);
+    }
+    const sig = resolveSignature(selectedFrom);
+    const sigMarker = sig ? `\n\n--\n${sig}` : "";
+    setBody(`${tpl.body}${sigMarker}`);
+    setShowTemplatesMenu(false);
+  }
+
+  async function handleSaveAsTemplate() {
+    if (!newTemplateName.trim()) return;
+    setSavingTemplate(true);
+    try {
+      const res = await fetch("/api/templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newTemplateName.trim(),
+          subject: subject.trim(),
+          body,
+        }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.template) setTemplates((prev) => [...prev, d.template]);
+        setNewTemplateName("");
+      }
+    } finally {
+      setSavingTemplate(false);
+    }
+  }
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
@@ -109,7 +261,7 @@ export function ComposeModal({
     setBody(next);
   }
 
-  async function handleSubmit(isDraft = false) {
+  async function handleSubmit(isDraft = false, sendAt?: string) {
     setError("");
     const toList = parseEmailList(to);
     if (!isDraft && toList.length === 0) {
@@ -118,6 +270,7 @@ export function ComposeModal({
     }
 
     setSending(true);
+    setShowScheduleMenu(false);
     try {
       const htmlBody = body
         .replace(/&/g, "&amp;")
@@ -131,10 +284,13 @@ export function ComposeModal({
         )
         .replace(/\n/g, "<br/>");
 
+      const useUndo = !isDraft && !sendAt && undoSendSeconds > 0 && Boolean(onUndoPending);
+
       const res = await fetch("/api/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          fromEmail: selectedFrom,
           to: toList,
           cc: parseEmailList(cc),
           bcc: parseEmailList(bcc),
@@ -145,6 +301,8 @@ export function ComposeModal({
           threadId: initial?.threadId,
           draftId: initial?.draftId,
           isDraft,
+          sendAt,
+          undoSeconds: useUndo ? undoSendSeconds : 0,
           attachments,
         }),
       });
@@ -157,6 +315,17 @@ export function ComposeModal({
 
       if (isDraft) {
         onSent("Draft saved");
+      } else if (data.status === "scheduled") {
+        onSent(
+          `Scheduled for ${new Date(data.sendAt).toLocaleString()}`
+        );
+      } else if (data.status === "undo_pending" && onUndoPending) {
+        onUndoPending({
+          scheduledId: data.scheduledId,
+          undoSeconds: data.undoSeconds,
+          to: toList,
+          subject: subject.trim() || "(No subject)",
+        });
       } else {
         const failed = (data.outcomes || []).filter(
           (o: { status: string }) => o.status === "failed"
@@ -183,7 +352,7 @@ export function ComposeModal({
           ? "inset-6 rounded-2xl"
           : minimized
             ? "bottom-0 right-6 w-80 rounded-t-2xl"
-            : "bottom-0 right-4 sm:right-8 w-[calc(100vw-2rem)] sm:w-[560px] h-[520px] rounded-t-2xl"
+            : "bottom-0 right-4 sm:right-8 w-[calc(100vw-2rem)] sm:w-[580px] h-[540px] rounded-t-2xl"
       }`}
     >
       {/* Header */}
@@ -238,27 +407,46 @@ export function ComposeModal({
           {/* Fields */}
           <div className="divide-y divide-slate-100 dark:divide-zinc-800 text-sm">
             <div className="px-4 py-2 flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
-              <span>From</span>
-              <span className="font-medium text-slate-800 dark:text-zinc-200">
-                {fromEmail}
-              </span>
+              <span className="w-8">From</span>
+              {addresses.length > 1 ? (
+                <select
+                  aria-label="Send from address"
+                  value={selectedFrom}
+                  onChange={(e) => handleFromChange(e.target.value)}
+                  className="bg-transparent font-medium text-slate-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
+                >
+                  {addresses.map((a) => (
+                    <option
+                      key={a.id}
+                      value={a.address}
+                      className="bg-white dark:bg-zinc-900"
+                    >
+                      {a.address} ({a.label})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="font-medium text-slate-800 dark:text-zinc-200">
+                  {selectedFrom}
+                </span>
+              )}
             </div>
 
             <div className="px-4 py-2 flex items-center gap-2">
               <span className="text-xs text-slate-500 dark:text-zinc-400 w-8">
                 To
               </span>
-              <input
-                type="text"
+              <EmailAutocompleteInput
+                ariaLabel="To recipients"
                 value={to}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={setTo}
                 placeholder="recipient@example.com"
-                className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
+                className="w-full bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowCcBcc(!showCcBcc)}
-                className="text-xs text-slate-500 hover:text-indigo-600 dark:text-zinc-400"
+                className="text-xs text-slate-500 hover:text-indigo-600 dark:text-zinc-400 shrink-0"
               >
                 Cc/Bcc
               </button>
@@ -270,24 +458,24 @@ export function ComposeModal({
                   <span className="text-xs text-slate-500 dark:text-zinc-400 w-8">
                     Cc
                   </span>
-                  <input
-                    type="text"
+                  <EmailAutocompleteInput
+                    ariaLabel="Cc recipients"
                     value={cc}
-                    onChange={(e) => setCc(e.target.value)}
+                    onChange={setCc}
                     placeholder="cc@example.com"
-                    className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
+                    className="w-full bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
                   />
                 </div>
                 <div className="px-4 py-2 flex items-center gap-2">
                   <span className="text-xs text-slate-500 dark:text-zinc-400 w-8">
                     Bcc
                   </span>
-                  <input
-                    type="text"
+                  <EmailAutocompleteInput
+                    ariaLabel="Bcc recipients"
                     value={bcc}
-                    onChange={(e) => setBcc(e.target.value)}
+                    onChange={setBcc}
                     placeholder="bcc@example.com"
-                    className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
+                    className="w-full bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
                   />
                 </div>
               </>
@@ -350,17 +538,72 @@ export function ComposeModal({
           )}
 
           {/* Footer Toolbar */}
-          <div className="px-4 py-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-zinc-950/60">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={sending}
-                onClick={() => handleSubmit(false)}
-                className="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-2 shadow-sm shadow-indigo-500/20 transition cursor-pointer"
-              >
-                <Send className="h-3.5 w-3.5" />
-                {sending ? "Sending..." : "Send"}
-              </button>
+          <div className="relative px-4 py-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-zinc-950/60">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {/* Split Send + Schedule Send button */}
+              <div className="relative inline-flex rounded-full shadow-sm shadow-indigo-500/20">
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => handleSubmit(false)}
+                  className="px-3.5 py-2 rounded-l-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {sending ? "Sending..." : "Send"}
+                </button>
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => {
+                    setShowScheduleMenu((v) => !v);
+                    setShowTemplatesMenu(false);
+                  }}
+                  title="Schedule send"
+                  className="px-2 py-2 rounded-r-full bg-indigo-700 hover:bg-indigo-800 disabled:opacity-50 text-white border-l border-indigo-500/40 transition cursor-pointer"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+
+                {showScheduleMenu && (
+                  <div className="absolute left-0 bottom-full mb-2 w-64 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl p-2 z-50 space-y-1">
+                    <div className="px-2 py-1 text-[11px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
+                      <Clock className="w-3 h-3" />
+                      Schedule send
+                    </div>
+                    {nextSchedulePresets().map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => void handleSubmit(false, preset.iso)}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-zinc-800 dark:text-zinc-200"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                    <div className="pt-1.5 mt-1.5 border-t border-zinc-100 dark:border-zinc-800 space-y-1.5 px-1">
+                      <input
+                        type="datetime-local"
+                        value={customSendAt}
+                        onChange={(e) => setCustomSendAt(e.target.value)}
+                        className="w-full px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={!customSendAt}
+                        onClick={() => {
+                          const dt = new Date(customSendAt);
+                          if (!Number.isNaN(dt.getTime())) {
+                            void handleSubmit(false, dt.toISOString());
+                          }
+                        }}
+                        className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-medium"
+                      >
+                        Schedule custom time
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
@@ -372,7 +615,65 @@ export function ComposeModal({
                 <Save className="h-4 w-4" />
               </button>
 
-              <div className="h-4 w-px bg-slate-200 dark:bg-zinc-800 mx-1" />
+              {/* Templates button */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTemplatesMenu((v) => !v);
+                    setShowScheduleMenu(false);
+                  }}
+                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-200/70 dark:text-zinc-400 dark:hover:bg-zinc-800 transition"
+                  title="Email templates"
+                >
+                  <FileText className="h-4 w-4" />
+                </button>
+                {showTemplatesMenu && (
+                  <div className="absolute left-0 bottom-full mb-2 w-72 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl p-2 z-50 space-y-1.5">
+                    <div className="px-2 py-1 text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                      Insert template
+                    </div>
+                    <div className="max-h-40 overflow-y-auto space-y-0.5">
+                      {templates.length === 0 ? (
+                        <p className="px-2 py-2 text-xs text-zinc-400">
+                          No templates saved yet.
+                        </p>
+                      ) : (
+                        templates.map((tpl) => (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            onClick={() => applyTemplate(tpl)}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-zinc-800 dark:text-zinc-200 truncate"
+                          >
+                            {tpl.name}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                    <div className="pt-1.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-1.5 px-1">
+                      <input
+                        type="text"
+                        value={newTemplateName}
+                        onChange={(e) => setNewTemplateName(e.target.value)}
+                        placeholder="Save draft as template..."
+                        className="flex-1 min-w-0 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingTemplate || !newTemplateName.trim()}
+                        onClick={() => void handleSaveAsTemplate()}
+                        className="p-1.5 rounded-lg bg-indigo-600 text-white disabled:opacity-40"
+                        title="Save template"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="h-4 w-px bg-slate-200 dark:bg-zinc-800 mx-0.5" />
 
               <button
                 type="button"

@@ -1,3 +1,9 @@
+import {
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -295,4 +301,174 @@ export function restoreBackup(
   } finally {
     fs.rmSync(stagingDir, { recursive: true, force: true });
   }
+}
+
+export interface BackupS3Config {
+  bucket: string;
+  endpoint?: string;
+  region: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  prefix: string;
+}
+
+export function getBackupS3Config(): BackupS3Config | null {
+  const bucket = (
+    process.env.ZINQ_BACKUP_S3_BUCKET ||
+    process.env.ZINQ_S3_BUCKET ||
+    ""
+  ).trim();
+  const accessKeyId = (process.env.ZINQ_S3_ACCESS_KEY_ID || "").trim();
+  const secretAccessKey = (process.env.ZINQ_S3_SECRET_ACCESS_KEY || "").trim();
+  if (!bucket || !accessKeyId || !secretAccessKey) {
+    return null;
+  }
+  const prefixRaw = (process.env.ZINQ_BACKUP_S3_PREFIX || "backups/").trim();
+  const prefix = prefixRaw.endsWith("/") ? prefixRaw : `${prefixRaw}/`;
+  return {
+    bucket,
+    endpoint: process.env.ZINQ_S3_ENDPOINT?.trim() || undefined,
+    region: process.env.ZINQ_S3_REGION?.trim() || "auto",
+    accessKeyId,
+    secretAccessKey,
+    prefix,
+  };
+}
+
+function createS3Client(cfg: BackupS3Config): S3Client {
+  return new S3Client({
+    region: cfg.region,
+    endpoint: cfg.endpoint,
+    forcePathStyle: Boolean(cfg.endpoint),
+    credentials: {
+      accessKeyId: cfg.accessKeyId,
+      secretAccessKey: cfg.secretAccessKey,
+    },
+  });
+}
+
+export async function uploadBackupToS3(
+  archivePath: string,
+  customKey?: string
+): Promise<{ bucket: string; key: string; uri: string }> {
+  const cfg = getBackupS3Config();
+  if (!cfg) {
+    throw new Error(
+      "S3/R2 backup is not configured. Set ZINQ_S3_BUCKET, ZINQ_S3_ACCESS_KEY_ID, and ZINQ_S3_SECRET_ACCESS_KEY."
+    );
+  }
+  const client = createS3Client(cfg);
+  const key = customKey || `${cfg.prefix}${path.basename(archivePath)}`;
+  const body = fs.readFileSync(archivePath);
+  await client.send(
+    new PutObjectCommand({
+      Bucket: cfg.bucket,
+      Key: key,
+      Body: body,
+      ContentType: "application/gzip",
+    })
+  );
+  return { bucket: cfg.bucket, key, uri: `s3://${cfg.bucket}/${key}` };
+}
+
+export async function listS3Backups(): Promise<
+  Array<{ key: string; size: number; lastModified?: string }>
+> {
+  const cfg = getBackupS3Config();
+  if (!cfg) {
+    throw new Error("S3/R2 backup is not configured.");
+  }
+  const client = createS3Client(cfg);
+  const res = await client.send(
+    new ListObjectsV2Command({
+      Bucket: cfg.bucket,
+      Prefix: cfg.prefix,
+    })
+  );
+  return (res.Contents || [])
+    .filter((o) => Boolean(o.Key))
+    .map((o) => ({
+      key: o.Key!,
+      size: o.Size || 0,
+      lastModified: o.LastModified?.toISOString(),
+    }))
+    .sort((a, b) => (b.lastModified || "").localeCompare(a.lastModified || ""));
+}
+
+export async function downloadBackupFromS3(
+  s3UriOrKey: string,
+  destPath?: string
+): Promise<string> {
+  const cfg = getBackupS3Config();
+  if (!cfg) {
+    throw new Error("S3/R2 backup is not configured.");
+  }
+  let bucket = cfg.bucket;
+  let key = s3UriOrKey;
+  const s3Match = s3UriOrKey.match(/^s3:\/\/([^/]+)\/(.+)$/);
+  if (s3Match) {
+    bucket = s3Match[1];
+    key = s3Match[2];
+  }
+
+  const client = createS3Client(cfg);
+  const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  if (!res.Body) {
+    throw new Error(`Empty response downloading s3://${bucket}/${key}`);
+  }
+  const bytes = await res.Body.transformToByteArray();
+  const out =
+    destPath ||
+    path.join(os.tmpdir(), `zinq-s3-restore-${Date.now()}-${path.basename(key)}`);
+  fs.writeFileSync(out, Buffer.from(bytes));
+  return out;
+}
+
+export async function restoreFromS3(
+  s3UriOrKey: string,
+  options?: {
+    dbPath?: string;
+    storageDir?: string;
+    databaseUrl?: string;
+    force?: boolean;
+  }
+) {
+  const localTmp = await downloadBackupFromS3(s3UriOrKey);
+  try {
+    return restoreBackup(localTmp, options);
+  } finally {
+    fs.rmSync(localTmp, { force: true });
+  }
+}
+
+export async function runNightlyBackup(options?: {
+  requireS3?: boolean;
+  retentionDays?: number;
+}) {
+  const { archivePath, manifest } = createBackup();
+  let s3Result: { bucket: string; key: string; uri: string } | null = null;
+  const cfg = getBackupS3Config();
+  if (cfg) {
+    s3Result = await uploadBackupToS3(archivePath);
+  } else if (options?.requireS3) {
+    throw new Error("S3/R2 backup is not configured.");
+  }
+
+  // Prune old local backups
+  const retentionDays =
+    options?.retentionDays ?? Number(process.env.ZINQ_BACKUP_RETENTION_DAYS || 7);
+  if (retentionDays > 0) {
+    const backupDir = path.dirname(archivePath);
+    const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+    for (const file of fs.readdirSync(backupDir)) {
+      if (!file.startsWith("zinq-backup-") || !file.endsWith(".tar.gz")) continue;
+      const full = path.join(backupDir, file);
+      const stat = fs.statSync(full);
+      if (stat.mtimeMs < cutoff && full !== archivePath) {
+        fs.unlinkSync(full);
+      }
+    }
+  }
+
+  return { archivePath, manifest, s3: s3Result };
 }

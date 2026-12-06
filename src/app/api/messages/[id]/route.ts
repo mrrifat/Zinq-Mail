@@ -86,10 +86,14 @@ const patchSchema = z.object({
   isRead: z.boolean().optional(),
   isStarred: z.boolean().optional(),
   folder: z
-    .enum(["inbox", "sent", "drafts", "spam", "trash", "archive"])
+    .enum(["inbox", "sent", "drafts", "spam", "trash", "archive", "snoozed"])
     .optional(),
   addLabelId: z.string().optional(),
   removeLabelId: z.string().optional(),
+  snoozedUntil: z.string().nullable().optional(),
+  remindAt: z.string().nullable().optional(),
+  reminderNote: z.string().max(240).optional(),
+  dismissReminder: z.boolean().optional(),
 });
 
 export async function PATCH(
@@ -117,7 +121,17 @@ export async function PATCH(
     return NextResponse.json({ error: "Message not found" }, { status: 404 });
   }
 
-  const { isRead, isStarred, folder, addLabelId, removeLabelId } = parsed.data;
+  const {
+    isRead,
+    isStarred,
+    folder,
+    addLabelId,
+    removeLabelId,
+    snoozedUntil,
+    remindAt,
+    reminderNote,
+    dismissReminder,
+  } = parsed.data;
 
   if (typeof isRead === "boolean") {
     db.prepare("UPDATE messages SET is_read = ? WHERE id = ?").run(
@@ -133,6 +147,44 @@ export async function PATCH(
   }
   if (folder) {
     db.prepare("UPDATE messages SET folder = ? WHERE id = ?").run(folder, id);
+    if (folder !== "snoozed") {
+      db.prepare("UPDATE messages SET snoozed_until = '' WHERE id = ?").run(id);
+    }
+  }
+  if (snoozedUntil !== undefined) {
+    if (snoozedUntil === null || snoozedUntil === "") {
+      db.prepare(
+        "UPDATE messages SET folder = 'inbox', snoozed_until = '' WHERE id = ?"
+      ).run(id);
+    } else {
+      const dt = new Date(snoozedUntil);
+      if (Number.isNaN(dt.getTime())) {
+        return NextResponse.json({ error: "Invalid snooze date" }, { status: 400 });
+      }
+      db.prepare(
+        "UPDATE messages SET folder = 'snoozed', snoozed_until = ? WHERE id = ?"
+      ).run(dt.toISOString(), id);
+    }
+  }
+  if (remindAt !== undefined) {
+    if (remindAt === null || remindAt === "") {
+      db.prepare(
+        "UPDATE messages SET remind_at = '', reminder_note = '', reminder_triggered = 0 WHERE id = ?"
+      ).run(id);
+    } else {
+      const dt = new Date(remindAt);
+      if (Number.isNaN(dt.getTime())) {
+        return NextResponse.json({ error: "Invalid reminder date" }, { status: 400 });
+      }
+      db.prepare(
+        "UPDATE messages SET remind_at = ?, reminder_note = ?, reminder_triggered = 0 WHERE id = ?"
+      ).run(dt.toISOString(), (reminderNote || "").trim(), id);
+    }
+  }
+  if (dismissReminder) {
+    db.prepare(
+      "UPDATE messages SET reminder_triggered = 1, remind_at = '', reminder_note = '' WHERE id = ?"
+    ).run(id);
   }
   if (addLabelId) {
     db.prepare(

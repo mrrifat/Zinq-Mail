@@ -7,6 +7,7 @@ import {
   resolveLocalRecipient,
 } from "./routing";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
+import { sendWebPushToUser } from "../push";
 import { checkAndRecordOutboundSend } from "../cloud/plans";
 import { isCloudEdition, isFreeEdition } from "../edition";
 import { hasStorageCapacity } from "./message-cleanup";
@@ -15,6 +16,7 @@ import {
   classifyDeliveryError,
   deliverViaTransport,
   enqueueOutboundRetry,
+  recordBounceDsn,
   type QueuedAttachmentRef,
 } from "./outbound-queue";
 
@@ -242,6 +244,12 @@ export async function sendEmail(input: SendMailInput): Promise<{
         );
         if (!target.sharedAliasId) {
           notifyMailboxChange(target.userId, "inbox");
+          void sendWebPushToUser(target.userId, {
+            title: input.fromName || input.fromEmail,
+            body: input.subject || "(No subject)",
+            url: "/",
+            tag: `msg-${inboxMsgId}`,
+          }).catch(() => {});
         }
 
         if (input.attachments?.length) {
@@ -414,6 +422,22 @@ export async function sendEmail(input: SendMailInput): Promise<{
             detail: `Queued for retry: ${classified.message}`,
           });
         } else {
+          try {
+            recordBounceDsn(
+              db,
+              {
+                sender_user_id: input.senderUserId,
+                from_email: input.fromEmail,
+                recipient: r,
+                subject: input.subject || "(No subject)",
+                message_id_header: messageIdHeader,
+                attempts: 1,
+              },
+              classified.message
+            );
+          } catch (dsnErr) {
+            console.error("[Zinq Sender] Failed to store immediate bounce NDR:", dsnErr);
+          }
           outcomes.push({
             recipient: r,
             status: "failed",

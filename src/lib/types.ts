@@ -56,6 +56,10 @@ export interface MessageSummary {
   created_at: string;
   attachment_count: number;
   labels: LabelItem[];
+  snoozed_until?: string;
+  remind_at?: string;
+  reminder_note?: string;
+  reminder_triggered?: number;
 }
 
 export interface MessageDetail extends MessageSummary {
@@ -79,9 +83,34 @@ export interface MessageDetail extends MessageSummary {
 export type FolderKey =
   | "inbox"
   | "starred"
+  | "snoozed"
+  | "scheduled"
   | "sent"
   | "drafts"
   | "archive"
   | "spam"
   | "trash"
   | "all";
+
+export interface ContactItem {
+  id: string;
+  email: string;
+  name: string;
+  company: string;
+  phone: string;
+  notes: string;
+  is_favorite: number;
+  last_contacted_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmailTemplateItem {
+  id: string;
+  name: string;
+  subject: string;
+  body: string;
+  category: string;
+  created_at: string;
+  updated_at: string;
+}
