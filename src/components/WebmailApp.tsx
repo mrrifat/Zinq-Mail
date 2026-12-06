@@ -470,9 +470,11 @@ export function WebmailApp({
   useEffect(() => {
     if (!undoState) return;
     if (undoState.remaining <= 0) {
-      setUndoState(null);
-      void fetchMessages();
-      return;
+      const doneTimer = setTimeout(() => {
+        setUndoState(null);
+        void fetchMessages();
+      }, 0);
+      return () => clearTimeout(doneTimer);
     }
     const t = setTimeout(() => {
       setUndoState((prev) =>

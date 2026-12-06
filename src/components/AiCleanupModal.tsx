@@ -23,21 +23,19 @@ export function AiCleanupModal({
   const [loading, setLoading] = useState(true);
   const [busyEmail, setBusyEmail] = useState("");
 
-  async function load() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/ai/cleanup");
-      if (res.ok) {
-        const d = await res.json();
-        setItems(d.newsletters || []);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
-    void load();
+    let active = true;
+    fetch("/api/ai/cleanup")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (active && d) setItems(d.newsletters || []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleCleanup(

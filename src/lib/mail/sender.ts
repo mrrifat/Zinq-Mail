@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { getDb } from "../db";
-import { getBlobStorage } from "../storage/blob";
+import { getBlobStorage, normalizeDataRegion } from "../storage/blob";
+import { scanAttachmentsWithClamAv } from "./clamav";
+import { evaluateOutboundDlp } from "../compliance/dlp";
 import {
   addStorageUsage,
   canSendAutoReply,
@@ -80,6 +82,42 @@ export async function sendEmail(input: SendMailInput): Promise<{
       }
     }
   }
+
+  if (input.attachments?.length) {
+    const clamRes = await scanAttachmentsWithClamAv(
+      input.attachments.map((a) => ({
+        filename: a.filename,
+        content: Buffer.from(a.contentBase64, "base64"),
+      }))
+    );
+    if (!clamRes.clean) {
+      throw new Error(clamRes.reason || "Attachment blocked by malware scanner");
+    }
+  }
+
+  const senderUserOrg = db
+    .prepare(
+      `SELECT u.org_id, o.data_region FROM users u
+       LEFT JOIN organisations o ON o.id = u.org_id
+       WHERE u.id = ?`
+    )
+    .get(input.senderUserId) as { org_id?: string; data_region?: string } | undefined;
+
+  if (senderUserOrg?.org_id) {
+    const dlp = evaluateOutboundDlp(db, {
+      orgId: senderUserOrg.org_id,
+      actorId: input.senderUserId,
+      actorEmail: input.fromEmail,
+      subject: input.subject || "",
+      textBody: input.textBody || "",
+      htmlBody: input.htmlBody || "",
+    });
+    if (!dlp.allowed) {
+      throw new Error(`Blocked by DLP policy: ${dlp.blockedBy}`);
+    }
+    input.textBody = dlp.redactedTextBody;
+    input.htmlBody = dlp.redactedHtmlBody;
+  }
   const estBytes =
     Buffer.byteLength(input.textBody || "", "utf8") +
     Buffer.byteLength(input.htmlBody || "", "utf8") +
@@ -111,7 +149,11 @@ export async function sendEmail(input: SendMailInput): Promise<{
   const cc = input.cc || [];
   const bcc = input.bcc || [];
   const snippet = makeSnippet(input.textBody, input.htmlBody);
-  const blob = getBlobStorage();
+  const blob = getBlobStorage(
+    senderUserOrg?.data_region
+      ? normalizeDataRegion(senderUserOrg.data_region)
+      : undefined
+  );
 
   let sentRawKey = "";
   if (input.rawMessage) {
@@ -151,7 +193,11 @@ export async function sendEmail(input: SendMailInput): Promise<{
 
   const sentAttachmentRefs: QueuedAttachmentRef[] = [];
   if (input.attachments?.length) {
-    const blob = getBlobStorage();
+    const blob = getBlobStorage(
+    senderUserOrg?.data_region
+      ? normalizeDataRegion(senderUserOrg.data_region)
+      : undefined
+  );
     const attStmt = db.prepare(
       `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
        VALUES (?, ?, ?, ?, ?, '', ?)`
@@ -260,7 +306,11 @@ export async function sendEmail(input: SendMailInput): Promise<{
         }
 
         if (input.attachments?.length) {
-          const blob = getBlobStorage();
+          const blob = getBlobStorage(
+    senderUserOrg?.data_region
+      ? normalizeDataRegion(senderUserOrg.data_region)
+      : undefined
+  );
           const attStmt = db.prepare(
             `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
              VALUES (?, ?, ?, ?, ?, '', ?)`

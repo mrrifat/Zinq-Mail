@@ -51,9 +51,23 @@ export default function StatusPage() {
   }
 
   useEffect(() => {
-    void loadStatus();
-    const t = setInterval(() => void loadStatus(), 30000);
-    return () => clearInterval(t);
+    let active = true;
+    const poll = () => {
+      fetch("/api/status", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((d) => {
+          if (active && d) setData(d);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    poll();
+    const t = setInterval(poll, 30000);
+    return () => {
+      active = false;
+      clearInterval(t);
+    };
   }, []);
 
   return (
