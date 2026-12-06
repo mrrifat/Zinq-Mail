@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, Settings, Check, ShieldCheck, Laptop, LogOut, Mail, KeyRound, Download, Trash2 } from "lucide-react";
+import { X, Settings, Check, ShieldCheck, Laptop, LogOut, Mail, KeyRound, Download, Trash2, Palette, ChevronDown } from "lucide-react";
 import type { UserProfile } from "@/lib/types";
+import { ZINQ_THEMES, type ThemeId } from "@/lib/themes";
 
 interface SettingsModalProps {
   user: UserProfile;
+  themeId: ThemeId;
+  onSelectTheme: (id: ThemeId) => void;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -27,7 +30,8 @@ interface SessionRow {
   isCurrent: boolean;
 }
 
-export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
+export function SettingsModal({ user, themeId, onSelectTheme, onClose, onSaved }: SettingsModalProps) {
+  const [showMoreThemes, setShowMoreThemes] = useState(false);
   const [name, setName] = useState(user.name);
   const [signature, setSignature] = useState(user.signature || "");
   const [avatarColor, setAvatarColor] = useState(
@@ -207,6 +211,69 @@ export function SettingsModal({ user, onClose, onSaved }: SettingsModalProps) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {/* Appearance / Theme */}
+          <div className="space-y-2.5 pb-4 border-b border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                <Palette className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+                Appearance
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMoreThemes(!showMoreThemes)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <span>{showMoreThemes ? "Fewer themes" : "More themes"}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${showMoreThemes ? "rotate-180" : ""}`}
+                />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {ZINQ_THEMES.filter((t) => showMoreThemes || t.featured).map((theme) => {
+                const active = theme.id === themeId;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => onSelectTheme(theme.id)}
+                    className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+                      active
+                        ? "border-[#11151B] dark:border-[var(--env-accent)] bg-slate-50 dark:bg-zinc-800"
+                        : "border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800/50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex -space-x-1 shrink-0">
+                        {theme.swatches.map((hex, i) => (
+                          <span
+                            key={i}
+                            style={{ backgroundColor: hex }}
+                            className="h-3.5 w-3.5 rounded-full border border-white dark:border-zinc-900"
+                          />
+                        ))}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                          {theme.name}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {theme.tagline}
+                        </div>
+                      </div>
+                    </div>
+                    {active && (
+                      <Check
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: "var(--env-accent)" }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <form onSubmit={handleSave} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">
