@@ -5,11 +5,42 @@ import Link from "next/link";
 import { Calculator, ArrowRight } from "lucide-react";
 
 const COMPETITORS = [
-  { id: "gws_standard", label: "Google Workspace Business Standard", pricePerSeat: 14.0 },
-  { id: "gws_starter", label: "Google Workspace Business Starter", pricePerSeat: 7.2 },
-  { id: "m365_basic", label: "Microsoft 365 Business Basic", pricePerSeat: 6.0 },
-  { id: "proton_biz", label: "Proton Mail Essentials", pricePerSeat: 6.99 },
-  { id: "fastmail", label: "Fastmail Standard", pricePerSeat: 5.0 },
+  {
+    id: "gws_starter",
+    label: "Google Workspace Business Starter",
+    yearlyPerSeat: 7.0,
+    monthlyPerSeat: 8.4,
+  },
+  {
+    id: "gws_standard",
+    label: "Google Workspace Business Standard",
+    yearlyPerSeat: 14.0,
+    monthlyPerSeat: 16.8,
+  },
+  {
+    id: "m365_basic",
+    label: "Microsoft 365 Business Basic",
+    yearlyPerSeat: 7.0,
+    monthlyPerSeat: 8.4,
+  },
+  {
+    id: "m365_standard",
+    label: "Microsoft 365 Business Standard",
+    yearlyPerSeat: 14.0,
+    monthlyPerSeat: 16.8,
+  },
+  {
+    id: "proton_essentials",
+    label: "Proton Mail Essentials",
+    yearlyPerSeat: 6.99,
+    monthlyPerSeat: 7.99,
+  },
+  {
+    id: "fastmail_standard",
+    label: "Fastmail Standard",
+    yearlyPerSeat: 5.0,
+    monthlyPerSeat: 6.0,
+  },
 ] as const;
 
 const BANDS = [
@@ -29,7 +60,9 @@ export function SavingsCalculator() {
     const comp = COMPETITORS.find((c) => c.id === competitorId) || COMPETITORS[0];
     const band = BANDS.find((b) => seats <= b.maxSeats) || BANDS[BANDS.length - 1];
     const zinqMonthly = billing === "yearly" ? band.yearly : band.monthly;
-    const compMonthly = seats * comp.pricePerSeat;
+    const compPerSeat =
+      billing === "yearly" ? comp.yearlyPerSeat : comp.monthlyPerSeat;
+    const compMonthly = seats * compPerSeat;
     const monthlySavings = Math.max(0, compMonthly - zinqMonthly);
     const annualSavings = monthlySavings * 12;
     const savingsPct = compMonthly > 0 ? Math.round((monthlySavings / compMonthly) * 100) : 0;
@@ -123,11 +156,14 @@ export function SavingsCalculator() {
               onChange={(e) => setCompetitorId(e.target.value)}
               className="mt-2 w-full rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] px-3.5 py-2.5 text-sm text-[#11151B] focus:border-[#11151B] focus:outline-none"
             >
-              {COMPETITORS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label} (${c.pricePerSeat.toFixed(2)}/seat/mo)
-                </option>
-              ))}
+              {COMPETITORS.map((c) => {
+                const rate = billing === "yearly" ? c.yearlyPerSeat : c.monthlyPerSeat;
+                return (
+                  <option key={c.id} value={c.id}>
+                    {c.label} (${rate.toFixed(2)}/seat/mo)
+                  </option>
+                );
+              })}
             </select>
           </div>
         </div>
