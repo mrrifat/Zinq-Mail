@@ -105,7 +105,7 @@ export function SavingsCalculator() {
                 : "text-[#5A6370] hover:text-[#11151B]"
             }`}
           >
-            Annual (Save 20%)
+            Annual (Save up to 20%)
           </button>
           <button
             type="button"

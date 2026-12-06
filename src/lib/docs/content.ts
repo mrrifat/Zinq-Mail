@@ -81,7 +81,7 @@ export const DOC_PAGES: DocPage[] = [
         steps: [
           {
             title: "Sign up at zinqmail.com/signup",
-            body: "Enter your organization name, owner email (e.g. founder@yourcompany.com), password, and select a flat mailbox band (10, 25, 100, or Unlimited mailboxes).",
+            body: "Enter your organization name, owner email (e.g. founder@yourcompany.com), password, and choose a plan (Solo, Team, Business, Scale or Enterprise). Every new organisation gets a 14-day free trial with no card required.",
           },
           {
             title: "Connect your custom domain",
@@ -186,7 +186,7 @@ export const DOC_PAGES: DocPage[] = [
           headers: ["Feature", "Community (Self-Hosted)", "Zinq Free", "Zinq Cloud"],
           rows: [
             ["ZINQ_EDITION", "community", "free", "cloud"],
-            ["Mailboxes", "Unlimited", "1 mailbox (@zinqmail.com)", "Flat bands (10 / 25 / 100 / Unlimited)"],
+            ["Mailboxes", "Unlimited", "1 mailbox (@zinq.email + @zinq.im)", "Plan bands (3 / 15 / 50 / 200 / custom)"],
             ["Custom domains", "Unlimited", "Not included", "Included per band"],
             ["Outbound guard", "200/hr rate limit", "10/day first week", "Plan-tier limits"],
             ["Enterprise (/ee)", "Offline Ed25519 license", "Not included", "Included on Business+"],

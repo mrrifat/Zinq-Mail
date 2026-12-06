@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     template: "%s | Zinq Mail",
   },
   description:
-    "Unlimited mailboxes on your own domain for one flat price. Self-host free under AGPL-3.0 with built-in SMTP, DKIM signing, and DNS verification.",
+    "Business email on your own domain for one flat price per team, not per seat. Self-host free under AGPL-3.0 with built-in SMTP, DKIM signing, and DNS verification.",
   keywords: [
     "self-hosted email server",
     "open source webmail",
@@ -68,7 +68,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Zinq Mail — Business Email Without the Per-Seat Tax",
     description:
-      "Unlimited mailboxes on your own domain. Built-in SMTP, DKIM signing, live DNS checks, and SQLite storage.",
+      "Flat-price business email on your own domain. Built-in SMTP, DKIM signing, live DNS checks, and SQLite storage.",
     type: "website",
     siteName: "Zinq Mail",
     images: [{ url: "/og-image.png", width: 1200, height: 630 }],
@@ -77,7 +77,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Zinq Mail — Business Email Without the Per-Seat Tax",
     description:
-      "Unlimited mailboxes on your own domain. Built-in SMTP, DKIM signing, live DNS checks, and SQLite storage.",
+      "Flat-price business email on your own domain. Built-in SMTP, DKIM signing, live DNS checks, and SQLite storage.",
     images: ["/og-image.png"],
   },
 };
