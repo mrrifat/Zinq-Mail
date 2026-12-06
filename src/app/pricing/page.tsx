@@ -5,11 +5,12 @@ import { Check } from "lucide-react";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
 import { SavingsCalculator } from "@/components/marketing/SavingsCalculator";
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
+import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
 
 export const metadata: Metadata = {
   title: "Pricing — Zinq Mail",
   description:
-    "Flat-band email hosting pricing for teams, plus free AGPL-3.0 self-hosting and free @zinq.email accounts.",
+    "Flat-band email hosting pricing for teams, plus free AGPL-3.0 self-hosting.",
 };
 
 function formatStorage(bytes: number): string {
@@ -46,6 +47,7 @@ export default function PricingPage() {
         {/* Cloud Plan Cards */}
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {/* Zinq Free (zinq.email / zinq.im) */}
+          {FREE_MAIL_ENABLED && (
           <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#11151B] p-6 text-white">
             <div>
               <div className="flex items-center justify-between">
@@ -76,6 +78,7 @@ export default function PricingPage() {
               Claim @zinq.email
             </Link>
           </div>
+          )}
 
           {/* Self-Hosted */}
           <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-6">
