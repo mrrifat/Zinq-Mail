@@ -37,6 +37,8 @@ export interface DeliveryPayload {
     keySelector: string;
     privateKey: string;
   };
+  localAddress?: string;
+  pool?: "free" | "paid";
 }
 
 export interface OutboundQueueRow {
@@ -181,6 +183,7 @@ export async function deliverViaTransport(
     if (payload.htmlBody) form.append("html", payload.htmlBody);
     form.append("h:Message-Id", payload.messageIdHeader);
     if (payload.inReplyTo) form.append("h:In-Reply-To", payload.inReplyTo);
+    if (payload.pool) form.append("o:tag", `pool-${payload.pool}`);
 
     for (const att of payload.attachments) {
       const bytes = new Uint8Array(att.content);
@@ -222,6 +225,7 @@ export async function deliverViaTransport(
           }
         : undefined,
       dkim: payload.dkim,
+      ...(payload.localAddress ? { localAddress: payload.localAddress } : {}),
     });
 
     await transporter.sendMail({
