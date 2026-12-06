@@ -4,12 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
+import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
 
-const NAV_LINKS = [
+const NAV_LINKS: { href: string; label: string; highlight?: boolean }[] = [
   { href: "/pricing", label: "Pricing" },
   { href: "/compare", label: "Compare" },
   { href: "/docs", label: "Docs" },
-  { href: "/free", label: "Free @zinqmail.app", highlight: true },
+  ...(FREE_MAIL_ENABLED
+    ? [{ href: "/free", label: "Free @zinqmail.app", highlight: true }]
+    : []),
 ];
 
 export function MarketingNav() {
@@ -133,9 +136,14 @@ export function MarketingFooter() {
             <p className="mt-4 max-w-sm text-xs leading-relaxed text-slate-400">
               Business email hosting on{" "}
               <span className="font-medium text-slate-200">zinqmail.com</span>{" "}
-              with flat-band pricing, free personal addresses on{" "}
-              <span className="font-medium text-slate-200">zinqmail.app</span>,
-              and an open-source self-hosted edition.
+              with flat-band pricing
+              {FREE_MAIL_ENABLED && (
+                <>
+                  , free personal addresses on{" "}
+                  <span className="font-medium text-slate-200">zinqmail.app</span>
+                </>
+              )}
+              , and an open-source self-hosted edition.
             </p>
 
             <div className="mt-5 flex flex-wrap gap-2.5 text-xs">
@@ -145,12 +153,14 @@ export function MarketingFooter() {
               >
                 Start Cloud Trial
               </Link>
-              <Link
-                href="/free"
-                className="rounded-full border border-white/15 px-3.5 py-1.5 font-medium text-slate-200 hover:bg-white/5"
-              >
-                Free @zinqmail.app
-              </Link>
+              {FREE_MAIL_ENABLED && (
+                <Link
+                  href="/free"
+                  className="rounded-full border border-white/15 px-3.5 py-1.5 font-medium text-slate-200 hover:bg-white/5"
+                >
+                  Free @zinqmail.app
+                </Link>
+              )}
             </div>
           </div>
 
@@ -171,11 +181,13 @@ export function MarketingFooter() {
                     Pricing &amp; Calculator
                   </Link>
                 </li>
-                <li>
-                  <Link href="/free" className="hover:text-white transition">
-                    Zinq Free (@zinqmail.app)
-                  </Link>
-                </li>
+                {FREE_MAIL_ENABLED && (
+                  <li>
+                    <Link href="/free" className="hover:text-white transition">
+                      Zinq Free (@zinqmail.app)
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <Link href="/dns-helper" className="hover:text-white transition">
                     DNS &amp; DKIM Checker
@@ -286,7 +298,7 @@ export function MarketingFooter() {
         {/* Bottom Legal & Domain Strip */}
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-7 text-xs text-slate-500 sm:flex-row sm:items-center">
           <div>
-            © {new Date().getFullYear()} Zinq Mail · zinqmail.com · zinqmail.app ·{" "}
+            © {new Date().getFullYear()} Zinq Mail · zinqmail.com ·{" "}
             <a href="mailto:support@zinqmail.com" className="hover:text-slate-300">
               support@zinqmail.com
             </a>
