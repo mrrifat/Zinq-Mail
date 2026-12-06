@@ -1,15 +1,17 @@
-const attempts = new Map<string, { count: number; resetAt: number }>();
+import { getDb } from "./db";
 
-export function checkRateLimit(
+const memoryAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function checkMemoryRateLimit(
   key: string,
-  maxRequests = 15,
-  windowMs = 60_000
+  maxRequests: number,
+  windowMs: number
 ): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
-  const entry = attempts.get(key);
+  const entry = memoryAttempts.get(key);
 
   if (!entry || now > entry.resetAt) {
-    attempts.set(key, { count: 1, resetAt: now + windowMs });
+    memoryAttempts.set(key, { count: 1, resetAt: now + windowMs });
     return { allowed: true, retryAfterSec: 0 };
   }
 
@@ -24,8 +26,63 @@ export function checkRateLimit(
   return { allowed: true, retryAfterSec: 0 };
 }
 
+export function checkRateLimit(
+  key: string,
+  maxRequests = 15,
+  windowMs = 60_000
+): { allowed: boolean; retryAfterSec: number } {
+  try {
+    const db = getDb();
+    const now = Date.now();
+    const row = db
+      .prepare("SELECT count, reset_at FROM rate_limits WHERE key = ?")
+      .get(key) as { count: number; reset_at: number } | undefined;
+
+    if (!row || now > row.reset_at) {
+      db.prepare(
+        `INSERT INTO rate_limits (key, count, reset_at)
+         VALUES (?, 1, ?)
+         ON CONFLICT(key) DO UPDATE SET count = 1, reset_at = excluded.reset_at`
+      ).run(key, now + windowMs);
+      return { allowed: true, retryAfterSec: 0 };
+    }
+
+    if (row.count >= maxRequests) {
+      return {
+        allowed: false,
+        retryAfterSec: Math.max(1, Math.ceil((row.reset_at - now) / 1000)),
+      };
+    }
+
+    db.prepare("UPDATE rate_limits SET count = count + 1 WHERE key = ?").run(
+      key
+    );
+    return { allowed: true, retryAfterSec: 0 };
+  } catch {
+    return checkMemoryRateLimit(key, maxRequests, windowMs);
+  }
+}
+
+/**
+ * Extracts client IP using TRUSTED_PROXY_COUNT (default 1) from the right side
+ * of X-Forwarded-For so attackers cannot spoof the leftmost header value.
+ */
 export function getClientIp(headers: Headers): string {
+  const realIp = headers.get("x-real-ip")?.trim();
   const fwd = headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return headers.get("x-real-ip") || "unknown";
+  if (fwd) {
+    const parts = fwd
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      const trustedCount = Math.max(
+        1,
+        Number(process.env.TRUSTED_PROXY_COUNT || 1)
+      );
+      const idx = Math.max(0, parts.length - trustedCount);
+      return parts[idx];
+    }
+  }
+  return realIp || "unknown";
 }

@@ -1,0 +1,69 @@
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { getDb } from "@/lib/db";
+import { addSuppression } from "@/lib/mail/suppression";
+
+function verifyMailgunSignature(
+  signingKey: string,
+  timestamp: string,
+  token: string,
+  signature: string
+): boolean {
+  if (!timestamp || !token || !signature) return false;
+  const expected = crypto
+    .createHmac("sha256", signingKey)
+    .update(timestamp + token)
+    .digest("hex");
+  try {
+    return crypto.timingSafeEqual(
+      Buffer.from(expected, "hex"),
+      Buffer.from(signature, "hex")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const body = (await req.json().catch(() => null)) as {
+    signature?: { timestamp?: string; token?: string; signature?: string };
+    "event-data"?: {
+      event?: string;
+      severity?: string;
+      recipient?: string;
+    };
+  } | null;
+
+  if (!body) {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const signingKey = process.env.MAILGUN_WEBHOOK_SIGNING_KEY;
+  if (signingKey) {
+    const sig = body.signature;
+    const valid = verifyMailgunSignature(
+      signingKey,
+      sig?.timestamp || "",
+      sig?.token || "",
+      sig?.signature || ""
+    );
+    if (!valid) {
+      return NextResponse.json({ error: "Invalid webhook signature" }, { status: 403 });
+    }
+  }
+
+  const evt = body["event-data"];
+  const eventType = (evt?.event || "").toLowerCase();
+  const recipient = (evt?.recipient || "").trim().toLowerCase();
+
+  if (
+    recipient &&
+    (eventType === "complained" ||
+      (eventType === "failed" && evt?.severity === "permanent"))
+  ) {
+    const db = getDb();
+    addSuppression(db, recipient, eventType, "mailgun");
+  }
+
+  return NextResponse.json({ ok: true });
+}
