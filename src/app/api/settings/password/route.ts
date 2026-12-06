@@ -1,0 +1,75 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import {
+  getSessionUser,
+  hashPassword,
+  revokeOtherSessions,
+  verifyPassword,
+} from "@/lib/auth";
+import { recordEeAuditIfActive } from "@/lib/ee-guard";
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(128),
+  revokeOthers: z.boolean().optional(),
+});
+
+export async function POST(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const parsed = changePasswordSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "New password must be at least 8 characters" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const row = db
+    .prepare("SELECT password_hash FROM users WHERE id = ?")
+    .get(user.id) as { password_hash: string } | undefined;
+
+  if (!row) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+
+  const valid = await verifyPassword(parsed.data.currentPassword, row.password_hash);
+  if (!valid) {
+    return NextResponse.json(
+      { error: "Current password is incorrect" },
+      { status: 403 }
+    );
+  }
+
+  const nextHash = await hashPassword(parsed.data.newPassword);
+  db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+    nextHash,
+    user.id
+  );
+
+  if (parsed.data.revokeOthers && user.sessionId) {
+    revokeOtherSessions(user.sessionId, user.id);
+  }
+
+  recordEeAuditIfActive(user.org_id, {
+    actorId: user.id,
+    actorEmail: user.email,
+    action: "auth.password_changed",
+    target: user.id,
+    metadata: { revokeOthers: Boolean(parsed.data.revokeOthers) },
+  });
+
+  return NextResponse.json({ ok: true });
+}
