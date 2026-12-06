@@ -161,7 +161,7 @@ export function AuthView({
             Docs
           </Link>
           <Link href="/free" className="text-[#C6F24E] hover:brightness-110 transition">
-            @zinq.email
+            Free @zinqmail.app
           </Link>
           <button
             type="button"
