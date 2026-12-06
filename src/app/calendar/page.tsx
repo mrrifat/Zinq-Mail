@@ -35,7 +35,7 @@ export default function CalendarPage() {
   const [description, setDescription] = useState("");
   const [copiedUrl, setCopiedUrl] = useState<string>("");
 
-  async function loadEvents() {
+  const loadEvents = async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/calendar");
@@ -46,10 +46,21 @@ export default function CalendarPage() {
     } finally {
       setLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
-    void loadEvents();
+    let active = true;
+    fetch("/api/calendar")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data) setEvents(data.events || []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleCreate(e: React.FormEvent) {

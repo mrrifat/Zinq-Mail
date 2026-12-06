@@ -40,7 +40,19 @@ export function SectionDevelopers() {
   }
 
   useEffect(() => {
-    void load();
+    let active = true;
+    fetch("/api/settings/developer")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (active && d) {
+          setApiKeys(d.apiKeys || []);
+          setWebhooks(d.webhooks || []);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function createKey(e: React.FormEvent) {

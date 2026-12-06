@@ -924,6 +924,66 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "messages", "unsubscribe_url", "TEXT NOT NULL DEFAULT ''");
     },
   },
+  {
+    version: 15,
+    name: "015_enterprise_scim_dlp_regions_gdpr",
+    up(db) {
+      addColumnIfMissing(db, "organisations", "data_region", "TEXT NOT NULL DEFAULT 'us'");
+      addColumnIfMissing(db, "organisations", "gdpr_dpa_accepted_at", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(db, "organisations", "soc2_controls_json", "TEXT NOT NULL DEFAULT '{}'");
+      addColumnIfMissing(db, "users", "scim_external_id", "TEXT NOT NULL DEFAULT ''");
+
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS scim_tokens (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL,
+          name TEXT NOT NULL DEFAULT 'Directory Sync',
+          token_hash TEXT NOT NULL UNIQUE,
+          last_used_at TEXT NOT NULL DEFAULT '',
+          revoked_at TEXT,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_scim_tokens_org ON scim_tokens(org_id);
+
+        CREATE TABLE IF NOT EXISTS dlp_rules (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          pattern_type TEXT NOT NULL DEFAULT 'builtin',
+          pattern TEXT NOT NULL,
+          action TEXT NOT NULL DEFAULT 'block',
+          enabled INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_dlp_rules_org ON dlp_rules(org_id, enabled);
+
+        CREATE TABLE IF NOT EXISTS gdpr_requests (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL,
+          user_id TEXT NOT NULL DEFAULT '',
+          user_email TEXT NOT NULL,
+          request_type TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'completed',
+          requested_by TEXT NOT NULL DEFAULT '',
+          completed_at TEXT NOT NULL DEFAULT (datetime('now')),
+          summary_json TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_gdpr_requests_org ON gdpr_requests(org_id, created_at DESC);
+      `);
+    },
+  },
+  {
+    version: 16,
+    name: "016_creem_billing_and_translation",
+    up(db) {
+      addColumnIfMissing(db, "organisations", "creem_customer_id", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(db, "organisations", "creem_subscription_id", "TEXT NOT NULL DEFAULT ''");
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {

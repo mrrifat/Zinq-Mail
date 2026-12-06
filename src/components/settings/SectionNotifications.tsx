@@ -32,7 +32,9 @@ export function SectionNotifications({
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
-  const [canInstall, setCanInstall] = useState(false);
+  const [canInstall, setCanInstall] = useState(
+    () => typeof window !== "undefined" && Boolean(window.__zinqInstallPrompt)
+  );
 
   useEffect(() => {
     fetch("/api/push/subscribe")
@@ -42,9 +44,6 @@ export function SectionNotifications({
       })
       .catch(() => {});
 
-    if (typeof window !== "undefined" && window.__zinqInstallPrompt) {
-      setCanInstall(true);
-    }
     const onAvail = () => setCanInstall(true);
     window.addEventListener("zinq:install-available", onAvail);
     return () => window.removeEventListener("zinq:install-available", onAvail);

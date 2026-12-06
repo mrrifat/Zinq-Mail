@@ -7,6 +7,7 @@ import { getDb } from "../lib/db";
 import { getBlobStorage } from "../lib/storage/blob";
 import { verifyInboundAuth } from "../lib/mail/inbound-auth";
 import { evaluateSpam } from "../lib/mail/spam";
+import { scanAttachmentsWithClamAv } from "../lib/mail/clamav";
 import {
   addStorageUsage,
   resolveLocalRecipient,
@@ -143,6 +144,20 @@ const server = new SMTPServer({
             .replace(/\s+/g, " ")
             .trim()
         ).slice(0, 140);
+
+        const clamRes = await scanAttachmentsWithClamAv(
+          (parsed.attachments || []).map((a) => ({
+            filename: a.filename || "attachment",
+            content: a.content,
+          }))
+        );
+        if (!clamRes.clean) {
+          const err = new Error(
+            `554 5.7.1 ${clamRes.reason || "Malware detected in attachment"}`
+          ) as Error & { responseCode?: number };
+          err.responseCode = 554;
+          return callback(err);
+        }
 
         const spam = await evaluateSpam({
           rawMessage: rawBuffer,

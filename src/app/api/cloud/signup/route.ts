@@ -30,6 +30,7 @@ const signupSchema = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9._-]+$/, "Invalid mailbox username"),
   password: z.string().min(8).max(128),
+  dataRegion: z.enum(["us", "eu"]).default("us"),
   turnstileToken: z.string().optional(),
 });
 
@@ -97,8 +98,8 @@ export async function POST(req: NextRequest) {
   db.prepare(
     `INSERT INTO organisations (
       id, name, slug, default_quota_bytes, plan_id, billing_cycle,
-      billing_status, trial_ends_at, pooled_quota_bytes, max_mailboxes, max_domains
-    ) VALUES (?, ?, ?, ?, ?, ?, 'trialing', ?, ?, ?, ?)`
+      billing_status, trial_ends_at, pooled_quota_bytes, max_mailboxes, max_domains, data_region
+    ) VALUES (?, ?, ?, ?, ?, ?, 'trialing', ?, ?, ?, ?, ?)`
   ).run(
     orgId,
     parsed.data.orgName,
@@ -109,7 +110,8 @@ export async function POST(req: NextRequest) {
     trialEndsAt,
     plan.pooledStorageBytes,
     plan.maxMailboxes,
-    plan.maxDomains
+    plan.maxDomains,
+    parsed.data.dataRegion
   );
 
   db.prepare(

@@ -126,30 +126,123 @@ export class S3BlobStorage implements BlobStorage {
   }
 }
 
-const globalForBlob = globalThis as unknown as {
-  __zinqBlob?: BlobStorage;
+export type DataRegion = "us" | "eu";
+
+export const DATA_REGIONS: Record<
+  DataRegion,
+  { id: DataRegion; label: string; b2Region: string; defaultEndpoint: string }
+> = {
+  us: {
+    id: "us",
+    label: "United States (Backblaze B2 US)",
+    b2Region: "us-west-004",
+    defaultEndpoint: "https://s3.us-west-004.backblazeb2.com",
+  },
+  eu: {
+    id: "eu",
+    label: "European Union (Backblaze B2 EU — GDPR)",
+    b2Region: "eu-central-003",
+    defaultEndpoint: "https://s3.eu-central-003.backblazeb2.com",
+  },
 };
 
-export function getBlobStorage(): BlobStorage {
-  if (globalForBlob.__zinqBlob) {
+export function normalizeDataRegion(raw?: string | null): DataRegion {
+  return (raw || "").trim().toLowerCase() === "eu" ? "eu" : "us";
+}
+
+export function resolveS3RegionConfig(region: DataRegion) {
+  if (region === "eu") {
+    const bucket = process.env.ZINQ_S3_BUCKET_EU || process.env.ZINQ_S3_BUCKET;
+    if (!bucket) return null;
+    return {
+      bucket,
+      endpoint:
+        process.env.ZINQ_S3_ENDPOINT_EU ||
+        process.env.ZINQ_S3_ENDPOINT ||
+        DATA_REGIONS.eu.defaultEndpoint,
+      region:
+        process.env.ZINQ_S3_REGION_EU ||
+        process.env.ZINQ_S3_REGION ||
+        DATA_REGIONS.eu.b2Region,
+      accessKeyId:
+        process.env.ZINQ_S3_ACCESS_KEY_ID_EU || process.env.ZINQ_S3_ACCESS_KEY_ID,
+      secretAccessKey:
+        process.env.ZINQ_S3_SECRET_ACCESS_KEY_EU ||
+        process.env.ZINQ_S3_SECRET_ACCESS_KEY,
+    };
+  }
+
+  const bucket = process.env.ZINQ_S3_BUCKET_US || process.env.ZINQ_S3_BUCKET;
+  if (!bucket) return null;
+  return {
+    bucket,
+    endpoint:
+      process.env.ZINQ_S3_ENDPOINT_US ||
+      process.env.ZINQ_S3_ENDPOINT ||
+      DATA_REGIONS.us.defaultEndpoint,
+    region:
+      process.env.ZINQ_S3_REGION_US ||
+      process.env.ZINQ_S3_REGION ||
+      DATA_REGIONS.us.b2Region,
+    accessKeyId:
+      process.env.ZINQ_S3_ACCESS_KEY_ID_US || process.env.ZINQ_S3_ACCESS_KEY_ID,
+    secretAccessKey:
+      process.env.ZINQ_S3_SECRET_ACCESS_KEY_US ||
+      process.env.ZINQ_S3_SECRET_ACCESS_KEY,
+  };
+}
+
+const globalForBlob = globalThis as unknown as {
+  __zinqBlob?: BlobStorage;
+  __zinqBlobByRegion?: Partial<Record<DataRegion, BlobStorage>>;
+};
+
+export function getBlobStorage(region?: DataRegion): BlobStorage {
+  if (!region) {
+    if (globalForBlob.__zinqBlob) {
+      return globalForBlob.__zinqBlob;
+    }
+    const bucket = process.env.ZINQ_S3_BUCKET || process.env.ZINQ_S3_BUCKET_US;
+    if (bucket) {
+      globalForBlob.__zinqBlob = new S3BlobStorage(bucket, {
+        endpoint: process.env.ZINQ_S3_ENDPOINT || process.env.ZINQ_S3_ENDPOINT_US,
+        region: process.env.ZINQ_S3_REGION || process.env.ZINQ_S3_REGION_US || "auto",
+        accessKeyId:
+          process.env.ZINQ_S3_ACCESS_KEY_ID || process.env.ZINQ_S3_ACCESS_KEY_ID_US,
+        secretAccessKey:
+          process.env.ZINQ_S3_SECRET_ACCESS_KEY ||
+          process.env.ZINQ_S3_SECRET_ACCESS_KEY_US,
+      });
+    } else {
+      const dir =
+        process.env.ZINQ_STORAGE_DIR || path.join(process.cwd(), "data", "storage");
+      globalForBlob.__zinqBlob = new LocalBlobStorage(dir);
+    }
     return globalForBlob.__zinqBlob;
   }
 
-  const bucket = process.env.ZINQ_S3_BUCKET;
-  if (bucket) {
-    globalForBlob.__zinqBlob = new S3BlobStorage(bucket, {
-      endpoint: process.env.ZINQ_S3_ENDPOINT,
-      region: process.env.ZINQ_S3_REGION || "auto",
-      accessKeyId: process.env.ZINQ_S3_ACCESS_KEY_ID,
-      secretAccessKey: process.env.ZINQ_S3_SECRET_ACCESS_KEY,
-    });
-  } else {
-    const dir =
-      process.env.ZINQ_STORAGE_DIR || path.join(process.cwd(), "data", "storage");
-    globalForBlob.__zinqBlob = new LocalBlobStorage(dir);
-  }
+  const normalized = normalizeDataRegion(region);
+  globalForBlob.__zinqBlobByRegion ??= {};
+  const cached = globalForBlob.__zinqBlobByRegion[normalized];
+  if (cached) return cached;
 
-  return globalForBlob.__zinqBlob;
+  const s3Cfg = resolveS3RegionConfig(normalized);
+  const instance: BlobStorage = s3Cfg
+    ? new S3BlobStorage(s3Cfg.bucket, {
+        endpoint: s3Cfg.endpoint,
+        region: s3Cfg.region,
+        accessKeyId: s3Cfg.accessKeyId,
+        secretAccessKey: s3Cfg.secretAccessKey,
+      })
+    : new LocalBlobStorage(
+        path.join(
+          process.env.ZINQ_STORAGE_DIR || path.join(process.cwd(), "data", "storage"),
+          `region-${normalized}`
+        )
+      );
+
+  globalForBlob.__zinqBlobByRegion[normalized] = instance;
+  return instance;
 }
 
 export async function migrateBase64Attachments(
