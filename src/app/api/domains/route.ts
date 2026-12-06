@@ -9,6 +9,8 @@ import {
 } from "@/lib/mail/dkim";
 import { canAddDomainInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition, isFreeEdition } from "@/lib/edition";
+import { recordEeAuditIfActive } from "@/lib/ee-guard";
+import { getClientIp } from "@/lib/rate-limit";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -110,6 +112,14 @@ export async function POST(req: NextRequest) {
     `INSERT INTO domains (id, org_id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
      VALUES (?, ?, ?, ?, ?, ?, 0)`
   ).run(id, user.org_id || "org-default", name, dkim.selector, dkim.publicKey, dkim.privateKey);
+
+  recordEeAuditIfActive(user.org_id || "org-default", {
+    actorId: user.id,
+    actorEmail: user.email,
+    action: "domain.added",
+    target: name,
+    ip: getClientIp(req.headers),
+  });
 
   return NextResponse.json({
     domain: {

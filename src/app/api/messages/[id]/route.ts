@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { getBlobStorage } from "@/lib/storage/blob";
+import { permanentlyDeleteMessage } from "@/lib/mail/message-cleanup";
 
 export async function GET(
   _req: NextRequest,
@@ -157,9 +159,13 @@ export async function DELETE(
 
   const { id } = await context.params;
   const db = getDb();
-  db.prepare("DELETE FROM messages WHERE id = ? AND user_id = ?").run(
-    id,
-    user.id
-  );
+  const blob = getBlobStorage();
+  const result = await permanentlyDeleteMessage(db, blob, id, user.id);
+  if (!result.deleted) {
+    return NextResponse.json(
+      { error: result.reason || "Cannot delete message" },
+      { status: result.reason?.includes("Legal Hold") ? 403 : 404 }
+    );
+  }
   return NextResponse.json({ ok: true });
 }

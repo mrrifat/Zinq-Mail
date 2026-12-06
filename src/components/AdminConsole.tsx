@@ -72,6 +72,17 @@ export function AdminConsole() {
   >("users");
   const [org, setOrg] = useState<OrgInfo | null>(null);
   const [stats, setStats] = useState<OrgStats | null>(null);
+  const [edition, setEdition] = useState<string>("community");
+  const [usage, setUsage] = useState<{
+    plan: { name: string; yearlyPriceUsd: number };
+    mailboxCount: number;
+    maxMailboxes: number;
+    mailboxUsagePct: number;
+    nearBandLimit: boolean;
+    pooledUsedBytes: number;
+    pooledQuotaBytes: number;
+    billingStatus: string;
+  } | null>(null);
   const [users, setUsers] = useState<MemberRow[]>([]);
   const [domains, setDomains] = useState<DomainRow[]>([]);
   const [aliases, setAliases] = useState<AliasRow[]>([]);
@@ -164,6 +175,8 @@ export function AdminConsole() {
 
       setOrg(orgData.org || null);
       setStats(orgData.stats || null);
+      if (orgData.edition) setEdition(orgData.edition);
+      if (orgData.usage) setUsage(orgData.usage);
       if (orgData.org) {
         setOrgName(orgData.org.name);
         setDefaultQuotaMb(
@@ -482,6 +495,27 @@ export function AdminConsole() {
 
         {tab === "users" && (
           <div className="space-y-5">
+            {edition === "cloud" && usage && (
+              <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+                <div>
+                  <div className="font-bold text-slate-900 dark:text-white">
+                    {usage.plan.name} Plan ({usage.billingStatus})
+                  </div>
+                  <div className="text-slate-500 mt-0.5">
+                    {usage.mailboxCount} of{" "}
+                    {usage.maxMailboxes > 0 ? usage.maxMailboxes : "unlimited"}{" "}
+                    mailboxes · {formatBytes(usage.pooledUsedBytes)} /{" "}
+                    {formatBytes(usage.pooledQuotaBytes)} pooled storage
+                  </div>
+                </div>
+                {usage.nearBandLimit && (
+                  <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 font-semibold">
+                    {usage.mailboxUsagePct}% of band used — price locks until{" "}
+                    {usage.maxMailboxes}
+                  </span>
+                )}
+              </div>
+            )}
             <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold">

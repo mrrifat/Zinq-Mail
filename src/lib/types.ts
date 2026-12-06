@@ -8,6 +8,8 @@ export interface UserProfile {
   signature: string;
   avatar_color: string;
   totp_enabled?: number;
+  storage_quota_bytes?: number;
+  storage_used_bytes?: number;
   forward_to?: string;
   auto_reply_enabled?: number;
   auto_reply_subject?: string;

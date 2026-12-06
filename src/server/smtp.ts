@@ -12,6 +12,7 @@ import {
   resolveLocalRecipient,
 } from "../lib/mail/routing";
 import { allocateImapUid, notifyMailboxChange } from "../lib/mail/imap-store";
+import { hasStorageCapacity } from "../lib/mail/message-cleanup";
 import { createSubmissionServer } from "./submission";
 import { createImapServer } from "./imap";
 
@@ -163,6 +164,11 @@ const server = new SMTPServer({
 
           for (const target of plan.localTargets) {
             const targetUserId = target.userId;
+            const cap = hasStorageCapacity(db, targetUserId, rawBuffer.length);
+            if (!cap.ok) {
+              console.warn(`[Zinq SMTP] Skipping delivery to ${recipient}: ${cap.reason}`);
+              continue;
+            }
 
             let threadId: string = crypto.randomUUID();
             if (inReplyTo) {

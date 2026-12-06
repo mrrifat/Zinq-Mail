@@ -50,6 +50,7 @@ import { EmailBody } from "./EmailBody";
 
 interface WebmailAppProps {
   user: UserProfile;
+  edition?: "community" | "free" | "cloud";
   initialLabels: LabelItem[];
   sharedInboxes: SharedInboxItem[];
   themeId: ThemeId;
@@ -133,6 +134,7 @@ function getInitials(name: string, email: string): string {
 
 export function WebmailApp({
   user,
+  edition = "community",
   initialLabels,
   sharedInboxes,
   themeId,
@@ -622,7 +624,8 @@ export function WebmailApp({
                     <Settings className="h-3.5 w-3.5" />
                     Settings
                   </button>
-                  {(user.role === "owner" || user.role === "admin") && (
+                  {edition !== "free" &&
+                    (user.role === "owner" || user.role === "admin") && (
                     <>
                       <button
                         type="button"
@@ -874,6 +877,44 @@ export function WebmailApp({
             )}
 
           </nav>
+
+          {/* Storage meter & Free-tier upgrade */}
+          <div className="px-3.5 py-3 space-y-2 border-t border-[var(--env-sidebar-border)]">
+            {(() => {
+              const used = user.storage_used_bytes || 0;
+              const quota = user.storage_quota_bytes || 5368709120;
+              const pct = Math.min(100, Math.round((used / quota) * 100));
+              const fmt = (b: number) =>
+                b >= 1024 * 1024 * 1024
+                  ? `${(b / (1024 * 1024 * 1024)).toFixed(1)} GB`
+                  : `${Math.max(0, Math.round(b / (1024 * 1024)))} MB`;
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[11px] text-[var(--env-sidebar-muted)]">
+                    <span>Storage</span>
+                    <span className="font-mono">
+                      {fmt(used)} / {fmt(quota)}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[var(--env-sidebar-border)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[var(--env-accent-ink)]"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
+
+            {edition === "free" && (
+              <Link
+                href="/signup"
+                className="block p-2 rounded-lg border border-[var(--env-sidebar-border)] text-[11px] text-[var(--env-sidebar-muted)] hover:opacity-90"
+              >
+                Use your own domain from <span className="font-semibold text-[var(--env-accent-ink)]">$4/mo</span>
+              </Link>
+            )}
+          </div>
         </aside>
 
         {/* ── Mail surface: message list + reading pane ── */}

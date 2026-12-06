@@ -1,0 +1,140 @@
+import type { DatabaseSync } from "node:sqlite";
+import type { BlobStorage } from "../storage/blob";
+import { getEnterpriseStatus } from "@ee/index";
+import { getRetentionPolicy } from "@ee/retention";
+import { isCloudEdition } from "../edition";
+
+export function isMailboxUnderLegalHold(
+  db: DatabaseSync,
+  userId: string
+): boolean {
+  const user = db
+    .prepare("SELECT email, org_id FROM users WHERE id = ?")
+    .get(userId) as { email: string; org_id: string } | undefined;
+  if (!user) return false;
+
+  const orgId = user.org_id || "org-default";
+  const org = db
+    .prepare("SELECT plan_id FROM organisations WHERE id = ?")
+    .get(orgId) as { plan_id?: string } | undefined;
+
+  const ee = getEnterpriseStatus({ cloudPlanId: org?.plan_id });
+  if (!ee.active || !ee.features.retentionHold) return false;
+
+  const policy = getRetentionPolicy(db, orgId);
+  if (!policy.legal_hold_enabled) return false;
+  if (policy.legal_hold_emails.length === 0) return true;
+  return policy.legal_hold_emails.includes(user.email.toLowerCase());
+}
+
+export async function permanentlyDeleteMessage(
+  db: DatabaseSync,
+  blob: BlobStorage,
+  messageId: string,
+  userId: string
+): Promise<{ deleted: boolean; reason?: string }> {
+  if (isMailboxUnderLegalHold(db, userId)) {
+    return {
+      deleted: false,
+      reason: "Message cannot be permanently deleted while Legal Hold is active.",
+    };
+  }
+
+  const msg = db
+    .prepare(
+      `SELECT id, text_body, html_body, raw_storage_key
+       FROM messages WHERE id = ? AND user_id = ?`
+    )
+    .get(messageId, userId) as
+    | {
+        id: string;
+        text_body: string;
+        html_body: string;
+        raw_storage_key: string;
+      }
+    | undefined;
+
+  if (!msg) return { deleted: false, reason: "Message not found" };
+
+  const attachments = db
+    .prepare("SELECT size, storage_key FROM attachments WHERE message_id = ?")
+    .all(msg.id) as Array<{ size: number; storage_key: string }>;
+
+  let freedBytes =
+    Buffer.byteLength(msg.text_body || "", "utf8") +
+    Buffer.byteLength(msg.html_body || "", "utf8");
+
+  for (const att of attachments) {
+    freedBytes += att.size || 0;
+    if (att.storage_key) {
+      await blob.delete(att.storage_key);
+    }
+  }
+
+  if (msg.raw_storage_key) {
+    await blob.delete(msg.raw_storage_key);
+  }
+
+  db.prepare("DELETE FROM messages WHERE id = ? AND user_id = ?").run(
+    msg.id,
+    userId
+  );
+
+  if (freedBytes > 0) {
+    db.prepare(
+      `UPDATE users
+       SET storage_used_bytes = MAX(0, storage_used_bytes - ?)
+       WHERE id = ?`
+    ).run(freedBytes, userId);
+  }
+
+  return { deleted: true };
+}
+
+export function hasStorageCapacity(
+  db: DatabaseSync,
+  userId: string,
+  incomingBytes: number
+): { ok: boolean; reason?: string } {
+  const user = db
+    .prepare(
+      "SELECT org_id, storage_used_bytes, storage_quota_bytes FROM users WHERE id = ?"
+    )
+    .get(userId) as
+    | {
+        org_id: string;
+        storage_used_bytes: number;
+        storage_quota_bytes: number;
+      }
+    | undefined;
+  if (!user) return { ok: false, reason: "Mailbox not found" };
+
+  if (
+    user.storage_quota_bytes > 0 &&
+    user.storage_used_bytes + incomingBytes > user.storage_quota_bytes
+  ) {
+    return { ok: false, reason: "Mailbox storage quota exceeded" };
+  }
+
+  if (isCloudEdition()) {
+    const org = db
+      .prepare("SELECT pooled_quota_bytes FROM organisations WHERE id = ?")
+      .get(user.org_id || "org-default") as
+      | { pooled_quota_bytes: number }
+      | undefined;
+    if (org && org.pooled_quota_bytes > 0) {
+      const used = (
+        db
+          .prepare(
+            "SELECT COALESCE(SUM(storage_used_bytes), 0) as total FROM users WHERE org_id = ?"
+          )
+          .get(user.org_id || "org-default") as { total: number }
+      ).total;
+      if (used + incomingBytes > org.pooled_quota_bytes) {
+        return { ok: false, reason: "Organisation pooled storage quota exceeded" };
+      }
+    }
+  }
+
+  return { ok: true };
+}
