@@ -327,8 +327,10 @@ export function getBackupS3Config(): BackupS3Config | null {
   const prefix = prefixRaw.endsWith("/") ? prefixRaw : `${prefixRaw}/`;
   return {
     bucket,
-    endpoint: process.env.ZINQ_S3_ENDPOINT?.trim() || undefined,
-    region: process.env.ZINQ_S3_REGION?.trim() || "auto",
+    endpoint:
+      process.env.ZINQ_S3_ENDPOINT?.trim() ||
+      "https://s3.us-west-004.backblazeb2.com",
+    region: process.env.ZINQ_S3_REGION?.trim() || "us-west-004",
     accessKeyId,
     secretAccessKey,
     prefix,
@@ -354,7 +356,7 @@ export async function uploadBackupToS3(
   const cfg = getBackupS3Config();
   if (!cfg) {
     throw new Error(
-      "S3/R2 backup is not configured. Set ZINQ_S3_BUCKET, ZINQ_S3_ACCESS_KEY_ID, and ZINQ_S3_SECRET_ACCESS_KEY."
+      "Backblaze B2 backup is not configured. Set ZINQ_S3_BUCKET, ZINQ_S3_ACCESS_KEY_ID, and ZINQ_S3_SECRET_ACCESS_KEY."
     );
   }
   const client = createS3Client(cfg);
@@ -376,7 +378,7 @@ export async function listS3Backups(): Promise<
 > {
   const cfg = getBackupS3Config();
   if (!cfg) {
-    throw new Error("S3/R2 backup is not configured.");
+    throw new Error("Backblaze B2 backup is not configured.");
   }
   const client = createS3Client(cfg);
   const res = await client.send(
@@ -401,7 +403,7 @@ export async function downloadBackupFromS3(
 ): Promise<string> {
   const cfg = getBackupS3Config();
   if (!cfg) {
-    throw new Error("S3/R2 backup is not configured.");
+    throw new Error("Backblaze B2 backup is not configured.");
   }
   let bucket = cfg.bucket;
   let key = s3UriOrKey;
@@ -451,7 +453,7 @@ export async function runNightlyBackup(options?: {
   if (cfg) {
     s3Result = await uploadBackupToS3(archivePath);
   } else if (options?.requireS3) {
-    throw new Error("S3/R2 backup is not configured.");
+    throw new Error("Backblaze B2 backup is not configured.");
   }
 
   // Prune old local backups
