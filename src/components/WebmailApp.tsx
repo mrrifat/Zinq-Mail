@@ -512,14 +512,11 @@ export function WebmailApp({
         <div className="flex flex-col min-h-0 flex-1">
           {/* Brand */}
           <div className="flex items-center justify-between px-2 py-2 mb-5">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/25">
-                <Mail className="h-4 w-4" />
-              </div>
-              <span className="text-lg font-bold tracking-tight text-white">
-                Zinq Mail
-              </span>
-            </div>
+            <img
+              src="/zinq-logo-dark.svg"
+              alt="Zinq Mail"
+              className="h-7 w-auto"
+            />
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
@@ -537,8 +534,11 @@ export function WebmailApp({
               setComposeOpen(true);
               setSidebarOpen(false);
             }}
-            style={{ backgroundColor: "var(--env-accent)" }}
-            className="w-full py-2.5 px-4 rounded-xl hover:brightness-110 text-white font-semibold text-sm shadow-lg flex items-center justify-center gap-2 mb-5 transition cursor-pointer"
+            style={{
+              backgroundColor: "var(--env-accent)",
+              color: "var(--env-on-accent)",
+            }}
+            className="w-full py-2.5 px-4 rounded-xl hover:brightness-95 font-semibold text-sm shadow-lg flex items-center justify-center gap-2 mb-5 transition cursor-pointer"
           >
             <PenSquare className="h-4 w-4" />
             Compose

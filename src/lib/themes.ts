@@ -1,4 +1,6 @@
 export type ThemeId =
+  | "zinq-light"
+  | "zinq-dark"
   | "obsidian"
   | "nebula"
   | "forest"
@@ -15,6 +17,20 @@ export interface ZinqTheme {
 }
 
 export const ZINQ_THEMES: ZinqTheme[] = [
+  {
+    id: "zinq-light",
+    name: "Zinq Light",
+    tagline: "Ink & lime on warm zinc",
+    isDark: false,
+    swatches: ["#11151B", "#F7F8F4", "#C6F24E"],
+  },
+  {
+    id: "zinq-dark",
+    name: "Zinq Dark",
+    tagline: "Deep zinc & lime highlights",
+    isDark: true,
+    swatches: ["#1B222B", "#0D1014", "#C6F24E"],
+  },
   {
     id: "obsidian",
     name: "Obsidian Frost",

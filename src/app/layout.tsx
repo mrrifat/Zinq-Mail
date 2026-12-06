@@ -1,15 +1,24 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin"],
+  display: "swap",
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -17,11 +26,11 @@ const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Zinq Mail — Self-Hosted Email Server & Webmail",
+    default: "Zinq Mail — Business Email Without the Per-Seat Tax",
     template: "%s | Zinq Mail",
   },
   description:
-    "Run email hosting on your own domain with Docker. Zinq Mail bundles an inbound SMTP server, RSA-2048 DKIM signing, live DNS verification, and a modern webmail client.",
+    "Unlimited mailboxes on your own domain for one flat price. Self-host free under AGPL-3.0 with built-in SMTP, DKIM signing, and DNS verification.",
   keywords: [
     "self-hosted email server",
     "open source webmail",
@@ -35,22 +44,31 @@ export const metadata: Metadata = {
     { name: "Md Rokonuzzaman Rifat", url: "https://github.com/mrrifat" },
   ],
   creator: "Md Rokonuzzaman Rifat",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
   robots: {
     index: true,
     follow: true,
   },
   openGraph: {
-    title: "Zinq Mail — Self-Hosted Email Server & Webmail",
+    title: "Zinq Mail — Business Email Without the Per-Seat Tax",
     description:
-      "Self-hosted SMTP server and webmail client with custom domain DNS checks, DKIM signing, and SQLite storage.",
+      "Unlimited mailboxes on your own domain. Built-in SMTP, DKIM signing, live DNS checks, and SQLite storage.",
     type: "website",
     siteName: "Zinq Mail",
+    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Zinq Mail — Self-Hosted Email Server & Webmail",
+    title: "Zinq Mail — Business Email Without the Per-Seat Tax",
     description:
-      "Self-hosted SMTP server and webmail client with custom domain DNS checks, DKIM signing, and SQLite storage.",
+      "Unlimited mailboxes on your own domain. Built-in SMTP, DKIM signing, live DNS checks, and SQLite storage.",
+    images: ["/og-image.png"],
   },
 };
 
@@ -80,10 +98,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col font-sans bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <body className="min-h-full flex flex-col font-sans bg-[#F7F8F4] text-[#11151B] dark:bg-[#0D1014] dark:text-[#EEF1EA]">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
