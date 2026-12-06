@@ -65,6 +65,49 @@ export const DOC_CATEGORIES = [
 
 export const DOC_PAGES: DocPage[] = [
   {
+    slug: "zinqmail-onboarding",
+    category: "Get started",
+    title: "Onboard your organization (zinqmail.com)",
+    description:
+      "Step-by-step guide to onboarding your company on zinqmail.com, connecting your domain, migrating mail, and inviting your team.",
+    readTime: "4 min read",
+    sections: [
+      {
+        id: "create-workspace",
+        title: "Step 1: Create your organization on zinqmail.com",
+        paragraphs: [
+          "zinqmail.com is the primary hosted platform where organizations onboard their teams without paying per-seat fees.",
+        ],
+        steps: [
+          {
+            title: "Sign up at zinqmail.com/signup",
+            body: "Enter your organization name, owner email (e.g. founder@yourcompany.com), password, and select a flat mailbox band (10, 25, 100, or Unlimited mailboxes).",
+          },
+          {
+            title: "Connect your custom domain",
+            body: "In Admin Console -> Domains & DNS, add yourcompany.com. Zinq Mail generates a 2048-bit RSA DKIM keypair and your exact DNS records.",
+          },
+          {
+            title: "Verify DNS records",
+            body: "Point your MX record to mail.zinqmail.com (priority 10), add SPF, DKIM, DMARC, MTA-STS, and TLS-RPT, or sync automatically via Cloudflare.",
+          },
+          {
+            title: "Migrate mail & invite your team",
+            body: "Run the Gmail / Microsoft 365 / IMAP migration wizard in /admin, create unlimited mailboxes and aliases, and share mail.zinqmail.com for IMAP/SMTP apps.",
+          },
+        ],
+      },
+      {
+        id: "free-and-superadmin",
+        title: "Personal accounts & platform operations",
+        paragraphs: [
+          "Individuals who want a free @zinqmail.com mailbox can register at zinqmail.com/free (10/day first-week outbound guard applies to prevent abuse).",
+          "Platform operators manage hosted organizations, quotas, and plans from /superadmin.",
+        ],
+      },
+    ],
+  },
+  {
     slug: "quickstart",
     category: "Get started",
     title: "Quickstart",
@@ -501,18 +544,18 @@ max_age: 86400`,
             {
               label: "cURL",
               language: "bash",
-              code: `curl -c cookies.txt -X POST https://mail.example.com/api/auth/login \\
+              code: `curl -c cookies.txt -X POST https://zinqmail.com/api/auth/login \\
   -H "Content-Type: application/json" \\
-  -d '{"email":"alex@example.com","password":"your-password"}'`,
+  -d '{"email":"alex@yourcompany.com","password":"your-password"}'`,
             },
             {
               label: "TypeScript",
               language: "typescript",
-              code: `const res = await fetch("https://mail.example.com/api/auth/login", {
+              code: `const res = await fetch("https://zinqmail.com/api/auth/login", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   credentials: "include",
-  body: JSON.stringify({ email: "alex@example.com", password: "your-password" }),
+  body: JSON.stringify({ email: "alex@yourcompany.com", password: "your-password" }),
 });`,
             },
           ],
