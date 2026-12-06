@@ -402,6 +402,11 @@ export function DocsShell({
               <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
                   {
+                    title: "Onboard on zinqmail.com",
+                    desc: "Create org workspace, connect domain, invite team",
+                    href: "/docs/zinqmail-onboarding",
+                  },
+                  {
                     title: "Production & Docker",
                     desc: "Docker Compose, Caddy TLS, firewall ports",
                     href: "/docs/docker-production",
@@ -410,11 +415,6 @@ export function DocsShell({
                     title: "Domains & DNS",
                     desc: "MX, strict SPF, 2048-bit DKIM, DMARC, MTA-STS",
                     href: "/docs/domains-dns",
-                  },
-                  {
-                    title: "IMAP, SMTP & Autoconfig",
-                    desc: "Ports 993/587/465, App Passwords, .mobileconfig",
-                    href: "/docs/mail-clients",
                   },
                   {
                     title: "REST API Reference",
@@ -627,6 +627,60 @@ export function DocsShell({
               </Link>
             )}
           </div>
+
+          {isHome && (
+            <section className="mt-10 rounded-[14px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-6 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {[
+                  {
+                    title: "No per-seat tax",
+                    body: "Add 50 mailboxes on your domain for the same flat price, or self-host free under AGPL-3.0.",
+                  },
+                  {
+                    title: "Complete mail stack",
+                    body: "Webmail, Admin Console, SMTP (25/587/465), IMAP4rev1/2 IDLE, and 7-record DNS verification.",
+                  },
+                  {
+                    title: "Built-in compliance",
+                    body: "TOTP 2FA, SSRF & attachment guards, bounce suppression, Legal Hold, and .mbox export.",
+                  },
+                ].map((feat) => (
+                  <div key={feat.title} className="space-y-1">
+                    <div className="text-xs font-semibold text-[#11151B] dark:text-[#EEF1EA]">
+                      {feat.title}
+                    </div>
+                    <p className="text-xs text-[#5A6370] dark:text-[#9AA3AE] leading-relaxed">
+                      {feat.body}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-4 border-t border-[#E3E6DE] dark:border-[#262E38] flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="text-[#5A6370] dark:text-[#9AA3AE]">
+                  Open source under <strong className="text-[#11151B] dark:text-[#EEF1EA]">AGPL-3.0</strong> · Maintained by contributors on GitHub.
+                </div>
+                <div className="flex items-center gap-3">
+                  <a
+                    href="https://github.com/mrrifat/Zinq-Mail"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-[#3F6E0A] dark:text-[#C6F24E] hover:underline"
+                  >
+                    Contributors &amp; Source
+                  </a>
+                  <a
+                    href="https://github.com/sponsors/mrrifat"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-lg border border-[#E3E6DE] dark:border-[#262E38] px-3 py-1.5 font-medium hover:bg-black/5 dark:hover:bg-white/5"
+                  >
+                    Sponsor project
+                  </a>
+                </div>
+              </div>
+            </section>
+          )}
         </main>
 
         {/* Right "On this page" Scrollspy TOC */}
