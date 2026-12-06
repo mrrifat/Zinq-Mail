@@ -1,34 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { isCommunityEdition } from "@/lib/edition";
 import {
   openAbuseCaseIfNew,
   resolveAbuseCase,
   scanForAbuseSignals,
 } from "@/lib/cloud/abuse";
 import { evaluateOrgUsageAlerts } from "@/lib/cloud/billing-alerts";
+import { getPlatformActor } from "@/lib/superadmin-auth";
 
-async function requireSuperAdmin() {
-  if (isCommunityEdition()) return null;
-  const user = await getSessionUser();
-  if (!user) return null;
-  const configured = (process.env.ZINQ_SUPERADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  const ok =
-    configured.length > 0
-      ? configured.includes(user.email.toLowerCase())
-      : user.org_id === "org-default" && user.role === "owner";
-  return ok ? user : null;
-}
-
-export async function GET() {
-  const admin = await requireSuperAdmin();
-  if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+export async function GET(req: NextRequest) {
+  const { actor, error, status } = await getPlatformActor(req, "abuse:read");
+  if (!actor) {
+    return NextResponse.json({ error }, { status: status || 403 });
   }
 
   scanForAbuseSignals();
@@ -52,9 +36,9 @@ const createSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const admin = await requireSuperAdmin();
-  if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { actor, error, status } = await getPlatformActor(req, "abuse:write");
+  if (!actor) {
+    return NextResponse.json({ error }, { status: status || 403 });
   }
 
   const body = await req.json().catch(() => ({}));
@@ -103,10 +87,11 @@ const patchSchema = z.object({
 });
 
 export async function PATCH(req: NextRequest) {
-  const admin = await requireSuperAdmin();
-  if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { actor, error, status } = await getPlatformActor(req, "abuse:write");
+  if (!actor) {
+    return NextResponse.json({ error }, { status: status || 403 });
   }
+  const admin = actor.user;
 
   const body = await req.json().catch(() => null);
   const parsed = patchSchema.safeParse(body);

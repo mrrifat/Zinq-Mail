@@ -1,62 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { isCommunityEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { getClientIp } from "@/lib/rate-limit";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
-
-function isSuperAdminAllowed(
-  req: NextRequest,
-  user: { email: string; org_id: string; role: string; totp_enabled: number }
-): { ok: boolean; reason?: string } {
-  const configured = (process.env.ZINQ_SUPERADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  const isListed =
-    configured.length > 0
-      ? configured.includes(user.email.toLowerCase())
-      : user.org_id === "org-default" && user.role === "owner";
-
-  if (!isListed) return { ok: false, reason: "Forbidden" };
-
-  if (
-    process.env.ZINQ_SUPERADMIN_REQUIRE_2FA !== "false" &&
-    user.totp_enabled !== 1
-  ) {
-    return { ok: false, reason: "Super-admin requires 2FA enabled" };
-  }
-
-  const allowedIps = (process.env.ZINQ_SUPERADMIN_IPS || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (allowedIps.length > 0) {
-    const ip = getClientIp(req.headers);
-    if (!allowedIps.includes(ip)) {
-      return { ok: false, reason: "IP not in super-admin allow-list" };
-    }
-  }
-
-  return { ok: true };
-}
+import { getPlatformActor } from "@/lib/superadmin-auth";
 
 export async function GET(req: NextRequest) {
-  if (isCommunityEdition()) {
-    return NextResponse.json(
-      { error: "Super-admin is only available in Cloud/Free editions" },
-      { status: 403 }
-    );
-  }
-  const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-  const check = isSuperAdminAllowed(req, user);
-  if (!check.ok) {
-    return NextResponse.json({ error: check.reason }, { status: 403 });
+  const { actor, error, status } = await getPlatformActor(req, "orgs:read");
+  if (!actor) {
+    return NextResponse.json({ error }, { status: status || 403 });
   }
 
   const db = getDb();
@@ -85,17 +38,11 @@ const patchSchema = z.object({
 });
 
 export async function PATCH(req: NextRequest) {
-  if (isCommunityEdition()) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { actor, error, status } = await getPlatformActor(req, "orgs:write");
+  if (!actor) {
+    return NextResponse.json({ error }, { status: status || 403 });
   }
-  const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-  const check = isSuperAdminAllowed(req, user);
-  if (!check.ok) {
-    return NextResponse.json({ error: check.reason }, { status: 403 });
-  }
+  const user = actor.user;
 
   const body = await req.json().catch(() => null);
   const parsed = patchSchema.safeParse(body);

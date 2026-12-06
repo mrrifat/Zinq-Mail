@@ -804,6 +804,23 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 13,
+    name: "013_platform_staff",
+    up(db) {
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS platform_staff (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL DEFAULT '',
+          email TEXT NOT NULL UNIQUE,
+          staff_role TEXT NOT NULL DEFAULT 'support',
+          added_by TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_platform_staff_email ON platform_staff(email);
+      `);
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {

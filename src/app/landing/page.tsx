@@ -40,7 +40,7 @@ export const metadata: Metadata = {
 const FAQS = [
   {
     q: "How much can my team save compared to Google Workspace or Microsoft 365?",
-    a: "Most teams save 70% to 85% every year. Instead of paying $6 to $14 per person every month, Zinq Mail gives you flat-band pricing—$19/month covers up to 15 mailboxes, and $49/month covers up to 50 mailboxes.",
+    a: "Most teams save 70% to 85% every year. Instead of paying $7 to $16.80 per person every month, Zinq Mail gives you flat-band pricing—$19/month covers up to 15 mailboxes, and $49/month covers up to 50 mailboxes.",
   },
   {
     q: "Do I have to pay extra for shared addresses like support@ or billing@?",
