@@ -291,6 +291,15 @@ export function MarketingFooter() {
             zinq.im
           </div>
           <div className="flex flex-wrap items-center gap-5">
+            <Link href="/terms" className="hover:text-slate-300">
+              Terms
+            </Link>
+            <Link href="/privacy" className="hover:text-slate-300">
+              Privacy
+            </Link>
+            <Link href="/refund" className="hover:text-slate-300">
+              Refunds
+            </Link>
             <Link href="/.well-known/security.txt" className="hover:text-slate-300">
               Security
             </Link>

@@ -1,0 +1,350 @@
+import { ZINQ_PLANS } from "@/lib/cloud/plans";
+
+export const LEGAL_EFFECTIVE_DATE = "7 December 2026";
+export const LEGAL_OPERATOR = "Md Rokonuzzaman Rifat";
+export const LEGAL_CONTACT = "support@zinqmail.com";
+
+export type LegalBlock =
+  | string
+  | { list: string[] }
+  | { table: { headers: string[]; rows: string[][] } };
+
+export interface LegalSection {
+  heading: string;
+  blocks: LegalBlock[];
+}
+
+const CONTACT_LINE = `${LEGAL_OPERATOR}, trading as Zinq Mail, Dhaka, Bangladesh. Email: [${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT})`;
+
+const P = ZINQ_PLANS;
+const sendLimits = `Fair-use sending limits apply per mailbox per day (external recipients): Zinq Free ${P.free.dailySendLimitPerMailbox} (${P.free.firstWeekSendLimitPerMailbox} during the first 7 days), Solo, Team and Business ${P.business.dailySendLimitPerMailbox}, Scale ${P.scale.dailySendLimitPerMailbox}, Enterprise ${P.enterprise.dailySendLimitPerMailbox}.`;
+
+/* ------------------------------------------------------------------ */
+/* Terms of Service                                                    */
+/* ------------------------------------------------------------------ */
+
+export const TERMS_INTRO: LegalBlock[] = [
+  `These Terms are an agreement between you and ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh, trading as Zinq Mail ("Zinq Mail", "we", "us"). They apply to zinqmail.com, mail.zinqmail.com, the @zinq.email and @zinq.im free addresses, and our IMAP/SMTP services (together, the "Service").`,
+  "By creating an account or using the Service you agree to these Terms, our [Privacy Policy](/privacy) and our [Refund Policy](/refund). If you sign up on behalf of an organisation, you confirm you are authorised to accept these Terms for it, and \"you\" means that organisation.",
+];
+
+export const TERMS_SECTIONS: LegalSection[] = [
+  {
+    heading: "The Service",
+    blocks: [
+      "Zinq Mail is hosted email. Zinq Free gives one personal inbox with @zinq.email and @zinq.im addresses. Zinq Cloud plans (Solo, Team, Business, Scale, Enterprise) give mailboxes on domains you own. Mailbox, storage and domain limits and prices for each plan are listed on our [Pricing](/pricing) page.",
+      "The open-source Zinq Mail software (AGPL-3.0) is separate. These Terms do not apply to copies you host yourself.",
+    ],
+  },
+  {
+    heading: "Your account",
+    blocks: [
+      {
+        list: [
+          "You must be at least 16 years old.",
+          "Give accurate information and keep it up to date.",
+          "Keep your password safe. We strongly recommend turning on two-factor authentication.",
+          "You are responsible for activity in your account, including mailboxes you create for other people.",
+          `Tell us straight away at ${LEGAL_CONTACT} if you think your account has been compromised.`,
+        ],
+      },
+    ],
+  },
+  {
+    heading: "Your domains",
+    blocks: [
+      "You must own, or be authorised to use, every domain you connect. You are responsible for registering and renewing your domain and keeping its DNS records correct. If your domain lapses or its records are wrong, mail cannot be delivered.",
+    ],
+  },
+  {
+    heading: "Acceptable use",
+    blocks: [
+      "Email only works when senders can be trusted, so we take abuse seriously. You must not use the Service to:",
+      {
+        list: [
+          "send spam: unsolicited bulk or commercial email, or mail to bought, rented or scraped lists;",
+          "send phishing, malware or scams, or impersonate any person or organisation;",
+          "send unlawful, harassing, threatening or abusive content, or any content that sexually exploits minors;",
+          "infringe anyone's intellectual property or privacy;",
+          "get around sending limits, or attempt to break into or disrupt the Service or anyone else's systems;",
+          "resell the Service without our written permission.",
+        ],
+      },
+      `Zinq Mail is not a bulk-marketing platform. Use a dedicated email-marketing provider for newsletters and campaigns. ${sendLimits}`,
+      "We may pause sending or suspend an account that breaks these rules. Where we reasonably can, we will tell you why and give you a chance to fix it. For serious abuse (phishing, malware, child sexual abuse material) we may act immediately and report it to the authorities.",
+    ],
+  },
+  {
+    heading: "Your content",
+    blocks: [
+      "You own your email and data. You give us only the permission needed to store, process and transmit it to run the Service. We do not use your content for advertising and we do not sell it. See our [Privacy Policy](/privacy).",
+      "Keep your own copies of anything important. You can export your mail at any time over IMAP.",
+    ],
+  },
+  {
+    heading: "Trial, payment and renewal",
+    blocks: [
+      {
+        list: [
+          "New Zinq Cloud organisations get a 14-day free trial. No card is needed during the trial. To keep using a paid plan after it, choose a plan and pay.",
+          "Payments are handled by our reseller and Merchant of Record, Creem (creem.io). Creem's checkout terms also apply to your purchase, and your receipt and invoice come from Creem.",
+          "Plans are billed monthly or yearly, in advance, and renew automatically until you cancel. You can cancel any time. Cancelling stops future charges, and you keep access until the end of the period you paid for.",
+          "We will email account owners at least 30 days before a price increase affects them. The new price applies from your next renewal after that notice.",
+          "Taxes may be added at checkout.",
+          "Refunds follow our [Refund Policy](/refund).",
+          "If a payment fails, Creem will retry it and we will email you. If it is still unpaid after 14 days, we may restrict the account. After 30 days unpaid, we may close it.",
+        ],
+      },
+    ],
+  },
+  {
+    heading: "Availability and support",
+    blocks: [
+      "We work to keep the Service running at all times, but we cannot promise it will never be interrupted. Maintenance and events outside our control can cause downtime. We do not currently offer a contractual uptime guarantee (SLA). Support is by email at " +
+        LEGAL_CONTACT +
+        ".",
+    ],
+  },
+  {
+    heading: "Ending the Service",
+    blocks: [
+      {
+        list: [
+          "You can close your account at any time.",
+          "We may suspend or close your account if you break these Terms or do not pay. We may also close an account for any other reason with 30 days' notice, in which case we refund any prepaid time you have not used.",
+          "After an account is closed or a paid plan ends without renewal, you have 30 days to export your data. We then delete it, as described in our Privacy Policy.",
+        ],
+      },
+    ],
+  },
+  {
+    heading: "Disclaimers",
+    blocks: [
+      'The Service is provided "as is" and "as available". As far as the law allows, we make no warranties beyond those stated in these Terms. For example, we do not promise that every message will be delivered or that spam filtering will be perfect.',
+    ],
+  },
+  {
+    heading: "Limit of liability",
+    blocks: [
+      "As far as the law allows, we are not liable for indirect, incidental or consequential losses, or for lost profits, revenue or data. Our total liability for any claim about the Service is limited to the amount you paid us in the 12 months before the claim.",
+      "Nothing in these Terms limits liability that cannot be limited by law, or your rights as a consumer under the law of the country where you live.",
+    ],
+  },
+  {
+    heading: "Indemnity",
+    blocks: [
+      "If someone makes a claim against us because of content you sent or because you broke these Terms, you agree to cover our reasonable losses and costs from that claim.",
+    ],
+  },
+  {
+    heading: "Changes to these Terms",
+    blocks: [
+      "We may update these Terms. We will post the new version here, and for significant changes we will email account owners at least 14 days before they take effect. If you keep using the Service after that, you accept the new Terms. If you don't agree, you can cancel before then.",
+    ],
+  },
+  {
+    heading: "Governing law",
+    blocks: [
+      "These Terms are governed by the laws of Bangladesh. Disputes go to the courts of Dhaka, unless the consumer law of the country where you live gives you the right to bring a claim there.",
+    ],
+  },
+  {
+    heading: "Trademarks",
+    blocks: [`"Zinq" and "Zinq Mail" are trademarks of ${LEGAL_OPERATOR}.`],
+  },
+  { heading: "Contact", blocks: [CONTACT_LINE] },
+];
+
+/* ------------------------------------------------------------------ */
+/* Privacy Policy                                                      */
+/* ------------------------------------------------------------------ */
+
+export const PRIVACY_INTRO: LegalBlock[] = [
+  `This policy explains what personal data Zinq Mail collects, why, who we share it with, and the choices you have. It covers zinqmail.com, mail.zinqmail.com, the @zinq.email and @zinq.im free addresses, and our IMAP/SMTP services (the "Service"). Zinq Mail is operated by ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh ("we", "us").`,
+  "This policy does not cover self-hosted copies of the open-source Zinq Mail software. Whoever runs a self-hosted server is responsible for the data on it.",
+];
+
+export const PRIVACY_SECTIONS: LegalSection[] = [
+  {
+    heading: "What we collect",
+    blocks: [
+      {
+        list: [
+          "Account data: your name, account email, password (stored only as a hash), organisation name, the domains you connect, your chosen data region and your 2FA settings.",
+          "Email content: the messages, attachments, contacts, labels, drafts and settings in your mailboxes.",
+          "Mail delivery data: sender and recipient addresses, message IDs, timestamps, message size, delivery status, and SPF, DKIM, DMARC and spam-check results.",
+          "Technical and security data: IP addresses, browser and device type, login times, active sessions, and rate-limit, audit and error logs.",
+          "Billing data: payments are handled by Creem. We never see or store your full card number. Creem tells us your billing email, plan, subscription status and payment status.",
+          "Optional integrations: if you connect a Cloudflare API token to set up DNS automatically, we store that token and use it only to manage DNS records for your domain.",
+          `Support messages you send to ${LEGAL_CONTACT}.`,
+        ],
+      },
+    ],
+  },
+  {
+    heading: "Why we use it",
+    blocks: [
+      {
+        list: [
+          "To provide, run and secure your email: sending, receiving, storing, searching and syncing mail. (Legal basis: performing our contract with you.)",
+          "To filter spam and malware and to prevent abuse and fraud. (Our legitimate interests and legal obligations.)",
+          "To process payments and refunds through Creem. (Contract and legal obligations.)",
+          "To send service messages such as security alerts, billing notices and policy changes. (Contract.)",
+          "To answer support requests. (Contract and legitimate interests.)",
+          "To meet legal obligations. (Legal obligation.)",
+        ],
+      },
+      "We do not show ads. We do not read or scan your email for advertising or profiling. We do not sell or rent your personal data. We do not use your email content to train AI models.",
+      "Your mail is processed automatically to deliver it, index it for your own search and check it for spam. A person on our side looks at message content only if you ask us to (for support), when we must investigate a specific abuse report or security incident, or when the law requires it.",
+    ],
+  },
+  {
+    heading: "Who we share it with",
+    blocks: [
+      "We use these service providers to run the Service. They process data only to provide their service to us:",
+      {
+        table: {
+          headers: ["Provider", "Purpose", "Data involved"],
+          rows: [
+            ["Webdock (Denmark, EU)", "Servers that run the app and mail system", "All Service data"],
+            [
+              "Backblaze B2 (US: us-west-004, or EU: eu-central-003, chosen at signup)",
+              "Storage for mail, attachments and backups",
+              "Email content, attachments, backups",
+            ],
+            ["Mailgun", "Outbound email delivery", "Outgoing messages and delivery data"],
+            ["Creem", "Payments, tax and invoicing (Merchant of Record)", "Billing data"],
+            ["Cloudflare Turnstile", "Bot protection on signup forms", "IP address, browser signals"],
+          ],
+        },
+      },
+      "We may also share data when the law requires it (for example a valid court order, and where allowed we will tell you first), to protect the Service, users or the public from fraud, abuse or security threats, or with a buyer or successor if Zinq Mail is sold or merged, in which case this policy continues to apply.",
+    ],
+  },
+  {
+    heading: "Where your data is stored",
+    blocks: [
+      "Application servers are in the EU (Denmark). Stored mail, attachments and backups are kept in the Backblaze B2 region you chose at signup (US or EU). Mailgun, Creem and Cloudflare may process data in other countries, including the United States. Where data is transferred internationally, we rely on our providers' safeguards, such as the EU Standard Contractual Clauses where they apply.",
+    ],
+  },
+  {
+    heading: "How long we keep it",
+    blocks: [
+      {
+        list: [
+          "Account and email data: while your account is active. After you delete your account, or 30 days after a paid plan ends without renewal, we delete your mailbox data. Copies in backups are removed as backups rotate, within a further 30 days.",
+          "Delivery, security and audit logs: up to 90 days, unless needed longer to investigate abuse.",
+          "Billing records: as long as tax and accounting law requires. Creem keeps its own records.",
+          "Support emails: up to 2 years after the issue is closed.",
+        ],
+      },
+    ],
+  },
+  {
+    heading: "Security",
+    blocks: [
+      "We protect data with TLS in transit, DKIM signing, hashed passwords, optional TOTP two-factor authentication, HTTP-only sessions, rate limiting, sandboxed rendering of HTML email, and limited access to production systems.",
+      `No system is perfectly secure. If a breach affects your personal data, we will notify you and the authorities as the law requires. Report security issues to ${LEGAL_CONTACT}.`,
+    ],
+  },
+  {
+    heading: "Cookies",
+    blocks: [
+      "We use only essential cookies, such as the one that keeps you signed in and protects against misuse, and storage for settings like your theme. We do not use advertising or tracking cookies. Cloudflare Turnstile may set a cookie needed for its bot check on signup forms.",
+    ],
+  },
+  {
+    heading: "Your rights",
+    blocks: [
+      "Depending on where you live (for example under the GDPR in the EU or UK), you may have the right to access, correct, delete or export your data, and to object to or restrict some processing.",
+      `You can export your mail over IMAP at any time. For any other request, email ${LEGAL_CONTACT}. We will reply within 30 days. You can also complain to your local data protection authority.`,
+      "If your mailbox is provided by your employer or another organisation, that organisation controls the mailbox and its data. Please send requests to them first.",
+    ],
+  },
+  {
+    heading: "Children",
+    blocks: [
+      "The Service is not meant for children under 16, and we do not knowingly collect their data. If you think a child has given us data, contact us and we will delete it.",
+    ],
+  },
+  {
+    heading: "Changes",
+    blocks: [
+      "We will post any change here with a new effective date. For significant changes we will also email account owners at least 14 days before they take effect.",
+    ],
+  },
+  { heading: "Contact", blocks: [CONTACT_LINE] },
+];
+
+/* ------------------------------------------------------------------ */
+/* Refund Policy                                                       */
+/* ------------------------------------------------------------------ */
+
+export const REFUND_INTRO: LegalBlock[] = [
+  `This policy covers paid Zinq Cloud subscriptions bought at zinqmail.com. Zinq Mail is operated by ${LEGAL_OPERATOR}, Dhaka, Bangladesh. Payments are processed by our reseller and Merchant of Record, Creem, which issues all refunds.`,
+  "Every new Zinq Cloud organisation starts with a 14-day free trial with no card required, so you can test Zinq Mail before you pay anything.",
+];
+
+export const REFUND_SECTIONS: LegalSection[] = [
+  {
+    heading: "14-day money-back guarantee",
+    blocks: [
+      "If you're not happy, you can get a full refund of your first payment on a new paid subscription if you ask within 14 days of that payment. This applies to monthly and yearly plans. You don't need to give a reason.",
+    ],
+  },
+  {
+    heading: "After 14 days",
+    blocks: [
+      {
+        list: [
+          "Monthly plans: we don't give refunds or partial refunds for the current month. Cancel any time and you won't be charged again. You keep access until the end of the month you paid for.",
+          "Yearly plans: if you cancel after the first 14 days, you won't be charged at renewal. The unused part of the year is not refunded, except as described below.",
+          "Yearly renewals: if you ask within 7 days of a yearly renewal charge and haven't used the Service since that renewal date, we will refund it.",
+          "Upgrades: the extra amount charged for an upgrade is refundable if you ask within 14 days of the upgrade.",
+        ],
+      },
+    ],
+  },
+  {
+    heading: "When we always refund",
+    blocks: [
+      {
+        list: [
+          "You were charged twice, or charged after you cancelled.",
+          "We closed your paid account without cause, or a problem on our side stopped the Service from working for more than 72 hours in a row. In those cases we refund the unused part of your current period.",
+        ],
+      },
+    ],
+  },
+  {
+    heading: "When refunds are not available",
+    blocks: [
+      {
+        list: [
+          "The account was suspended or closed for breaking our [Terms of Service](/terms), for example for spam or phishing.",
+          "The request is made outside the time limits above.",
+        ],
+      },
+    ],
+  },
+  {
+    heading: "How to request a refund",
+    blocks: [
+      `Email ${LEGAL_CONTACT} from your account email with the billing email and the date of the charge. You can also contact Creem through the link on your receipt. We reply within 3 business days. Approved refunds go back to your original payment method, usually within 5 to 10 business days depending on your bank.`,
+      "After a refund your paid plan ends. Please export any mail you want to keep. We keep the data for 30 days and then delete it.",
+    ],
+  },
+  {
+    heading: "Your legal rights",
+    blocks: [
+      "Nothing in this policy removes any refund or cancellation rights you have under consumer law in the country where you live.",
+    ],
+  },
+  {
+    heading: "Changes",
+    blocks: [
+      "If we change this policy, we will post the new version here with a new effective date. Changes don't apply to payments made before the change.",
+    ],
+  },
+  { heading: "Contact", blocks: [CONTACT_LINE] },
+];

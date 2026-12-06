@@ -173,6 +173,23 @@ export default function PricingPage() {
           })}
         </div>
 
+        {/* Billing notes */}
+        <section className="mx-auto mt-12 max-w-3xl rounded-2xl border border-slate-200 bg-slate-50/70 p-6 text-sm text-slate-700">
+          <h2 className="text-base font-semibold text-slate-900">Billing, plainly</h2>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5">
+            <li>Every new Zinq Cloud organisation gets a 14-day free trial. No card required.</li>
+            <li>Prices are in US dollars. Taxes may be added at checkout depending on where you live.</li>
+            <li>Payments are processed by our reseller and Merchant of Record, Creem. Your receipt and invoice come from Creem.</li>
+            <li>Plans renew automatically. Cancel any time and keep access until the end of the period you paid for.</li>
+            <li>
+              14-day money-back guarantee on your first payment. See our{" "}
+              <Link href="/refund" className="text-indigo-600 underline">Refund Policy</Link>,{" "}
+              <Link href="/terms" className="text-indigo-600 underline">Terms</Link> and{" "}
+              <Link href="/privacy" className="text-indigo-600 underline">Privacy Policy</Link>.
+            </li>
+          </ul>
+        </section>
+
         {/* Interactive Calculator */}
         <section className="mt-16">
           <SavingsCalculator />
