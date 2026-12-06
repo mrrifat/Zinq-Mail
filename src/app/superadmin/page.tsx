@@ -43,7 +43,8 @@ export default function SuperAdminPage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const t = setTimeout(() => void load(), 0);
+    return () => clearTimeout(t);
   }, [load]);
 
   async function updateOrg(orgId: string, patch: Record<string, string>) {

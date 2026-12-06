@@ -147,7 +147,7 @@ function tokenizeImapArgs(input: string): string[] {
       tokens.push(val);
     } else if (input[i] === "(") {
       let depth = 1;
-      let start = i;
+      const start = i;
       i++;
       while (i < len && depth > 0) {
         if (input[i] === '"') {
@@ -165,7 +165,7 @@ function tokenizeImapArgs(input: string): string[] {
       }
       tokens.push(input.slice(start, i));
     } else {
-      let start = i;
+      const start = i;
       while (i < len && input[i] !== " ") {
         if (input[i] === "[") {
           while (i < len && input[i] !== "]") i++;
@@ -1064,7 +1064,7 @@ class ImapSession {
     while (i < inner.length) {
       while (i < inner.length && inner[i] === " ") i++;
       if (i >= inner.length) break;
-      let start = i;
+      const start = i;
       while (i < inner.length && inner[i] !== " ") {
         if (inner[i] === "[") {
           while (i < inner.length && inner[i] !== "]") i++;

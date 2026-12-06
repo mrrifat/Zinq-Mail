@@ -22,7 +22,6 @@ export default function ZinqFreeSignupPage() {
   useEffect(() => {
     const clean = username.trim().toLowerCase();
     if (clean.length < 3) {
-      setAvailability(null);
       return;
     }
     const t = setTimeout(async () => {
@@ -109,7 +108,11 @@ export default function ZinqFreeSignupPage() {
                   required
                   minLength={3}
                   value={username}
-                  onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                  onChange={(e) => {
+                    const val = e.target.value.toLowerCase();
+                    setUsername(val);
+                    if (val.trim().length < 3) setAvailability(null);
+                  }}
                   placeholder="alex"
                   className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm font-mono"
                 />
