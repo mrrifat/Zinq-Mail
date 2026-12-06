@@ -68,7 +68,7 @@ export function seedWelcomeMessages(
       id, user_id, thread_id, folder, from_email, from_name,
       to_emails, cc_emails, bcc_emails, subject, snippet,
       text_body, html_body, is_read, is_starred, message_id_header, created_at
-    ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, '[]', '[]', ?, ?, ?, ?, ?, ?, ?, datetime('now', ?))`
+    ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, '[]', '[]', ?, ?, ?, ?, ?, ?, ?, ?)`
   );
 
   for (const s of samples) {
@@ -86,7 +86,11 @@ export function seedWelcomeMessages(
       s.isRead,
       s.isStarred,
       `<${crypto.randomUUID()}@${domainName}>`,
-      `-${s.minutesAgo} minutes`
+      // Computed in JS: datetime('now', ?) is SQLite-only and breaks on Postgres.
+      new Date(Date.now() - s.minutesAgo * 60_000)
+        .toISOString()
+        .replace("T", " ")
+        .slice(0, 19)
     );
   }
 }
