@@ -92,7 +92,7 @@ export default function PricingPage() {
               </p>
               <ul className="mt-5 space-y-2 text-xs text-slate-700">
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-600" /> Unlimited mailboxes (hardware-bound)</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-600" /> SQLite or PostgreSQL + S3/R2</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-600" /> SQLite or PostgreSQL + Backblaze B2</li>
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-600" /> Full SMTP, Submission &amp; IMAP</li>
               </ul>
             </div>

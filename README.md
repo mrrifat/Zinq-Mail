@@ -8,7 +8,7 @@ Open-source, self-hosted email server and webmail client built with Next.js, Typ
 - **6 Studio Themes** — Switchable palettes (*Obsidian Frost*, *Midnight Nebula*, *Emerald Forest*, *Warm Paper*, *Sunset Rose*, *Nordic Slate*) with theme-aware email rendering.
 - **Organisations & Admin Console (`/admin`)** — Multi-user company mailboxes with `owner`/`admin`/`member` roles, unlimited mailboxes, storage quotas, CSV bulk import, aliases, distribution groups, shared inboxes, forwarding, catch-alls, and Out-of-Office auto-reply.
 - **Inbound SMTP Server** — Built on `smtp-server` and `mailparser` (`src/server/smtp.ts`) with `STARTTLS` support, `SPF`/`DKIM`/`DMARC` verification (`mailauth`), spam scoring (built-in + optional `rspamd`), MIME parsing, and catch-all support.
-- **Attachment & Raw `.eml` Storage** — Local disk (`./data/storage`) by default or S3-compatible object storage (Cloudflare R2, MinIO, AWS S3) via `ZINQ_S3_BUCKET`.
+- **Attachment & Raw `.eml` Storage** — Local disk (`./data/storage`) by default or Backblaze B2 object storage (US `us-west-004` / EU `eu-central-003`) via `ZINQ_S3_BUCKET`.
 - **Account Security** — TOTP 2FA, active session tracking (*Log out other devices*), admin password reset, rate limiting, and locked public signup by default.
 - **Outbound Delivery & DKIM** — Automatic RSA-2048 DKIM signing, instant local-domain delivery, direct MX delivery, or optional SMTP relay fallback.
 - **Domain & DNS Wizard** — Generates DKIM keypairs and ready-to-copy `MX`, `A`, `SPF`, `DKIM`, and `DMARC` records with live DNS verification.
@@ -56,7 +56,7 @@ Open `http://localhost:3000` and use **Launch 1-Click Demo Inbox** or create a l
 | `ZINQ_DEFAULT_QUOTA_MB` | `5120` | Default mailbox storage quota in MB (5 GB) |
 | `ZINQ_DB_PATH` | `./data/zinq.db` | SQLite database file path |
 | `ZINQ_STORAGE_DIR` | `./data/storage` | Local directory for attachments & raw `.eml` |
-| `ZINQ_S3_BUCKET` | — | Optional S3/R2 bucket for blob storage |
+| `ZINQ_S3_BUCKET` | — | Optional Backblaze B2 bucket for blob storage |
 | `ZINQ_JWT_SECRET` | Auto-generated | Signing secret for session cookies |
 | `SMTP_PORT` | `2525` | Inbound SMTP port (`25` in Docker) |
 | `SMTP_TLS_CERT` / `SMTP_TLS_KEY` | — | TLS cert/key paths to enable inbound `STARTTLS` |

@@ -275,7 +275,7 @@ export const DOC_PAGES: DocPage[] = [
     category: "Self-hosting & DNS",
     title: "Environment & storage",
     description:
-      "Complete reference for environment variables, Mailgun HTTP outbound delivery, SMTP relays, and S3/R2 blob storage.",
+      "Complete reference for environment variables, Mailgun HTTP outbound delivery, SMTP relays, and Backblaze B2 blob storage.",
     readTime: "5 min read",
     sections: [
       {
@@ -299,7 +299,7 @@ export const DOC_PAGES: DocPage[] = [
         id: "outbound-providers",
         title: "Outbound mail & object storage",
         paragraphs: [
-          "Configure Mailgun HTTP API (recommended for cloud VMs) or an SMTP relay, plus optional S3/Cloudflare R2 storage for attachment blobs.",
+          "Configure Mailgun HTTP API (recommended for cloud VMs) or an SMTP relay, plus optional Backblaze B2 storage (US or EU) for attachment blobs.",
         ],
         code: {
           filename: ".env.production",
@@ -320,14 +320,13 @@ SMTP_RELAY_USER=postmaster@yourdomain.com
 SMTP_RELAY_PASS=app-secret`,
             },
             {
-              label: "S3 / R2 Blobs",
+              label: "Backblaze B2 Blobs",
               language: "env",
-              code: `ZINQ_BLOB_DRIVER=s3
-S3_BUCKET=zinq-mail-blobs
-S3_REGION=auto
-S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com
-S3_ACCESS_KEY_ID=xxxxxxxx
-S3_SECRET_ACCESS_KEY=xxxxxxxx`,
+              code: `ZINQ_S3_BUCKET=zinq-mail-blobs
+ZINQ_S3_REGION=us-west-004
+ZINQ_S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+ZINQ_S3_ACCESS_KEY_ID=xxxxxxxx
+ZINQ_S3_SECRET_ACCESS_KEY=xxxxxxxx`,
             },
           ],
         },
