@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Home,
   Inbox,
   Star,
   Send,
@@ -28,9 +27,6 @@ import {
   Tag,
   Download,
   ShieldCheck,
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
   Keyboard,
   CheckSquare,
   Square,
@@ -92,15 +88,40 @@ function avatarClassFor(str: string): string {
   return AVATAR_PALETTES[Math.abs(hash) % AVATAR_PALETTES.length];
 }
 
-function formatRelativeDate(iso: string): string {
-  const date = new Date(iso.endsWith("Z") ? iso : `${iso}Z`);
-  const diffMs = Date.now() - date.getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+function parseDate(iso: string): Date {
+  return new Date(iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`);
+}
+
+/** Outlook-style list date: time today, weekday this week, else short date. */
+function formatListDate(iso: string): string {
+  const date = parseDate(iso);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+  const diffDays = (now.getTime() - date.getTime()) / 86400000;
+  if (diffDays < 6) {
+    return date.toLocaleDateString(undefined, { weekday: "short" });
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function formatFullDate(iso: string): string {
+  return parseDate(iso).toLocaleString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function getInitials(name: string, email: string): string {
@@ -121,7 +142,6 @@ export function WebmailApp({
   onRefreshSession,
 }: WebmailAppProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeView, setActiveView] = useState<"home" | "mail">("home");
   const [folder, setFolder] = useState<FolderKey>("inbox");
   const [activeLabelId, setActiveLabelId] = useState<string>("");
   const [activeSharedId, setActiveSharedId] = useState<string>("");
@@ -156,20 +176,9 @@ export function WebmailApp({
   >("all");
   const [quickReply, setQuickReply] = useState("");
   const [sendingQuickReply, setSendingQuickReply] = useState(false);
-  const [recentAttachments, setRecentAttachments] = useState<
-    Array<{
-      id: string;
-      filename: string;
-      size: number;
-      from_email: string;
-      created_at: string;
-    }>
-  >([]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
-  // Mini calendar state
-  const [calMonthOffset, setCalMonthOffset] = useState(0);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -180,9 +189,7 @@ export function WebmailApp({
     setLoadingList(true);
     try {
       const params = new URLSearchParams();
-      if (activeView === "home") {
-        params.set("folder", "inbox");
-      } else if (activeSharedId) {
+      if (activeSharedId) {
         params.set("sharedAliasId", activeSharedId);
       } else if (activeLabelId) {
         params.set("labelId", activeLabelId);
@@ -198,17 +205,10 @@ export function WebmailApp({
         setMessages(data.messages || []);
         setCounts(data.counts || {});
       }
-      if (activeView === "home") {
-        const attRes = await fetch("/api/attachments");
-        if (attRes.ok) {
-          const attData = await attRes.json();
-          setRecentAttachments(attData.attachments || []);
-        }
-      }
     } finally {
       setLoadingList(false);
     }
-  }, [activeView, folder, activeLabelId, activeSharedId, searchQuery]);
+  }, [folder, activeLabelId, activeSharedId, searchQuery]);
 
   useEffect(() => {
     const initTimer = setTimeout(() => {
@@ -316,7 +316,6 @@ export function WebmailApp({
       return;
     }
 
-    setActiveView("mail");
     setSelectedId(msg.id);
     setLoadingDetail(true);
     try {
@@ -407,36 +406,6 @@ export function WebmailApp({
     setComposeOpen(true);
   }
 
-  // Mini Calendar computation
-  const calendarData = useMemo(() => {
-    const now = new Date();
-    const viewDate = new Date(
-      now.getFullYear(),
-      now.getMonth() + calMonthOffset,
-      1
-    );
-    const year = viewDate.getFullYear();
-    const month = viewDate.getMonth();
-    const monthLabel = viewDate.toLocaleDateString(undefined, {
-      month: "long",
-      year: "numeric",
-    });
-    const firstDay = (viewDate.getDay() + 6) % 7; // Monday = 0
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const cells: Array<{ day: number | null; isToday: boolean }> = [];
-    for (let i = 0; i < firstDay; i++) cells.push({ day: null, isToday: false });
-    for (let d = 1; d <= daysInMonth; d++) {
-      const isToday =
-        calMonthOffset === 0 &&
-        d === now.getDate() &&
-        month === now.getMonth() &&
-        year === now.getFullYear();
-      cells.push({ day: d, isToday });
-    }
-    return { monthLabel, cells };
-  }, [calMonthOffset]);
-
-  const firstName = (user.name || user.email.split("@")[0]).split(" ")[0];
   const isDarkTheme =
     ZINQ_THEMES.find((t) => t.id === themeId)?.isDark ?? false;
 
@@ -489,897 +458,654 @@ export function WebmailApp({
     }
   }
   const inboxUnread = counts.inbox?.unread || 0;
-  const inboxTotal = counts.inbox?.total || 0;
-  const sentTotal = counts.sent?.total || 0;
-  const starredTotal = counts.starred?.total || 0;
 
   const isLightSidebar =
     themeId === "zinq-light" ||
     themeId === "galvanized" ||
     themeId === "high-contrast";
 
+  const currentTitle = activeSharedId
+    ? sharedInboxes.find((s) => s.id === activeSharedId)?.address ||
+      "Shared inbox"
+    : activeLabelId
+      ? labels.find((l) => l.id === activeLabelId)?.name || "Label"
+      : FOLDERS.find((f) => f.key === folder)?.label || "Inbox";
+
+  const allChecked =
+    filteredMessages.length > 0 &&
+    checkedIds.length === filteredMessages.length;
+
+  function goToFolder(key: FolderKey) {
+    setFolder(key);
+    setActiveLabelId("");
+    setActiveSharedId("");
+    setSelectedId("");
+    setDetail(null);
+    setCheckedIds([]);
+    setSidebarOpen(false);
+  }
+
+  const navRowBase =
+    "w-full h-8 pl-3 pr-2.5 rounded-md text-[13px] flex items-center gap-2.5 transition cursor-pointer";
+
   return (
     <div
-      style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="h-screen flex text-slate-900 dark:text-zinc-100 overflow-hidden transition-colors duration-300"
+      style={{
+        backgroundColor: "var(--env-sidebar-bg)",
+        color: "var(--env-sidebar-fg)",
+      }}
+      className="h-screen flex flex-col overflow-hidden transition-colors duration-300"
     >
-      {/* Left Sidebar (232px) */}
-      <aside
-        style={{
-          backgroundColor: "var(--env-sidebar-bg)",
-          borderColor: "var(--env-sidebar-border)",
-          color: "var(--env-sidebar-fg)",
-        }}
-        className={`${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        } fixed lg:static inset-y-0 left-0 z-40 w-[232px] flex flex-col justify-between px-3 py-4 transition-all duration-200 shrink-0 border-r`}
-      >
-        <div className="flex flex-col min-h-0 flex-1">
-          {/* Brand */}
-          <div className="flex items-center justify-between px-2 py-1 mb-4">
+      {/* ── App bar (full width, like Outlook / Gmail) ── */}
+      <header className="h-14 shrink-0 flex items-center gap-2 pl-2 pr-3 lg:pl-0">
+        <div className="flex items-center gap-1 lg:w-[240px] lg:pl-5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            className="lg:hidden h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)]"
+            aria-label="Open folders"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <img
+            src={isLightSidebar ? "/zinq-logo.svg" : "/zinq-logo-dark.svg"}
+            alt="Zinq Mail"
+            className="h-[24px] w-auto hidden sm:block"
+          />
+        </div>
+
+        <div className="relative flex-1 max-w-[720px]">
+          <Search className="h-4 w-4 opacity-60 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search mail"
+            aria-label="Search mail"
+            style={{
+              backgroundColor: "var(--env-search-bg)",
+              color: "var(--env-sidebar-fg)",
+              borderColor: "var(--env-sidebar-border)",
+            }}
+            className="w-full h-10 pl-11 pr-10 rounded-full border text-[14px] placeholder:opacity-60 placeholder:text-current focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)] transition"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full opacity-60 hover:opacity-100"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : (
+            <kbd className="hidden sm:inline-block absolute right-3.5 top-1/2 -translate-y-1/2 px-1.5 text-[11px] font-mono opacity-50 border border-current/30 rounded pointer-events-none">
+              /
+            </kbd>
+          )}
+        </div>
+
+        <div className="flex items-center gap-0.5 ml-auto">
+          {(user.role === "owner" || user.role === "admin") && (
+            <Link
+              href="/admin"
+              className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-[13px] font-medium hover:bg-[var(--env-sidebar-hover)] transition"
+              title="Admin console"
+            >
+              <Building2 className="h-4 w-4" />
+              <span className="hidden xl:inline">Admin</span>
+            </Link>
+          )}
+          <div className="hidden sm:block">
+            <ThemePicker
+              currentTheme={themeId}
+              onSelectTheme={onSelectTheme}
+              placement="top-right"
+              variant={isLightSidebar ? "light" : "dark"}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            className="hidden sm:flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
+            title="Keyboard shortcuts (?)"
+          >
+            <Keyboard className="h-[18px] w-[18px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
+            title="Settings"
+          >
+            <Settings className="h-[18px] w-[18px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="ml-1 h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
+            title={`${user.name} · ${user.email}`}
+          >
+            <span
+              style={{ backgroundColor: user.avatar_color || "#2563eb" }}
+              className="h-8 w-8 rounded-full flex items-center justify-center text-white text-[12px] font-semibold"
+            >
+              {getInitials(user.name, user.email)}
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <div className="flex-1 flex min-h-0">
+        {/* Mobile scrim */}
+        {sidebarOpen && (
+          <div
+            className="lg:hidden fixed inset-0 z-30 bg-black/40"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
+        {/* ── Folder pane ── */}
+        <aside
+          style={{
+            backgroundColor: "var(--env-sidebar-bg)",
+            color: "var(--env-sidebar-fg)",
+          }}
+          className={`${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          } fixed lg:static inset-y-0 left-0 z-40 w-[260px] lg:w-[240px] flex flex-col shrink-0 transition-transform duration-200 lg:transition-none`}
+        >
+          <div className="lg:hidden h-14 flex items-center justify-between px-4">
             <img
               src={isLightSidebar ? "/zinq-logo.svg" : "/zinq-logo-dark.svg"}
-              alt="zinq mail"
-              className="h-[26px] w-auto"
+              alt="Zinq Mail"
+              className="h-[24px] w-auto"
             />
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
-              className="lg:hidden p-2 rounded-lg opacity-70 hover:opacity-100"
+              className="h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)]"
+              aria-label="Close folders"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
-          {/* Compose CTA */}
-          <button
-            type="button"
-            onClick={() => {
-              setComposeInitial(undefined);
-              setComposeOpen(true);
-              setSidebarOpen(false);
-            }}
-            className="w-full h-[42px] px-3.5 rounded-[10px] btn-zinq-primary font-semibold text-sm flex items-center gap-2.5 mb-4 transition cursor-pointer"
-          >
-            <PenSquare className="h-4 w-4 shrink-0" />
-            <span className="flex-1 text-left">Compose</span>
-            <span className="font-mono text-[11px] opacity-60">C</span>
-          </button>
-
-          {/* Navigation */}
-          <nav className="space-y-0.5 flex-1 overflow-y-auto pr-1">
+          <div className="px-3 pt-1 pb-3">
             <button
               type="button"
               onClick={() => {
-                setActiveView("home");
-                setSelectedId("");
-                setDetail(null);
+                setComposeInitial(undefined);
+                setComposeOpen(true);
                 setSidebarOpen(false);
               }}
-              style={
-                activeView === "home"
-                  ? { backgroundColor: "var(--env-sidebar-hover)" }
-                  : undefined
-              }
-              className={`w-full h-9 px-2.5 rounded-md text-[13.5px] flex items-center gap-2.5 transition cursor-pointer ${
-                activeView === "home"
-                  ? "font-semibold"
-                  : "opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)]"
-              }`}
+              className="h-11 pl-4 pr-5 rounded-xl btn-zinq-primary font-semibold text-[14px] inline-flex items-center gap-2.5 shadow-sm transition cursor-pointer"
+              title="New message (C)"
             >
-              <Home
-                className={`h-4 w-4 ${activeView === "home" ? "text-[#3F6E0A] dark:text-[var(--env-accent)]" : ""}`}
-              />
-              Home
+              <PenSquare className="h-[18px] w-[18px]" />
+              New message
             </button>
+          </div>
 
-            {FOLDERS.map((f) => {
-              const active =
-                activeView === "mail" &&
-                !activeLabelId &&
-                !activeSharedId &&
-                folder === f.key;
-              const unread = counts[f.key]?.unread || 0;
-              const Icon = f.icon;
-              return (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => {
-                    setActiveView("mail");
-                    setFolder(f.key);
-                    setActiveLabelId("");
-                    setActiveSharedId("");
-                    setSelectedId("");
-                    setDetail(null);
-                    setSidebarOpen(false);
-                  }}
-                  style={
-                    active
-                      ? { backgroundColor: "var(--env-sidebar-hover)" }
-                      : undefined
-                  }
-                  className={`w-full h-9 px-2.5 rounded-md text-[13.5px] flex items-center justify-between transition cursor-pointer ${
-                    active
-                      ? "font-semibold"
-                      : "opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)]"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon
-                      className={`h-4 w-4 ${active ? "text-[#3F6E0A] dark:text-[var(--env-accent)]" : ""}`}
-                    />
-                    {f.label}
-                  </span>
-                  {unread > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold btn-zinq-primary">
-                      {unread}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-
-            {/* Labels Tree (Connectify-inspired connector) */}
-            <div className="pt-4 pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              Labels
-            </div>
-            <div className="ml-4 pl-3 border-l border-zinc-800 space-y-1">
-              {labels.map((lbl) => (
-                <button
-                  key={lbl.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveView("mail");
-                    setActiveLabelId(lbl.id);
-                    setActiveSharedId("");
-                    setSelectedId("");
-                    setDetail(null);
-                    setSidebarOpen(false);
-                  }}
-                  className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2.5 transition cursor-pointer ${
-                    activeView === "mail" && activeLabelId === lbl.id
-                      ? "bg-white/10 text-white font-medium"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-white/5"
-                  }`}
-                >
-                  <span
-                    style={{ backgroundColor: lbl.color }}
-                    className="h-2 w-2 rounded-full shrink-0"
-                  />
-                  <span className="truncate">{lbl.name}</span>
-                </button>
-              ))}
-
-              {showNewLabel ? (
-                <form onSubmit={handleCreateLabel} className="pt-1 flex gap-1">
-                  <input
-                    type="text"
-                    value={newLabelName}
-                    onChange={(e) => setNewLabelName(e.target.value)}
-                    placeholder="Label name..."
-                    className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white focus:outline-none"
-                  />
+          <nav className="flex-1 overflow-y-auto px-2 pb-3" aria-label="Folders">
+            <div className="space-y-px">
+              {FOLDERS.map((f) => {
+                const active = !activeLabelId && !activeSharedId && folder === f.key;
+                const unread = counts[f.key]?.unread || 0;
+                const draftCount =
+                  f.key === "drafts" ? counts.drafts?.total || 0 : 0;
+                const badge = f.key === "drafts" ? draftCount : unread;
+                const Icon = f.icon;
+                return (
                   <button
-                    type="submit"
-                    className="px-2 py-1 rounded-lg btn-zinq-primary text-[11px] font-medium"
+                    key={f.key}
+                    type="button"
+                    onClick={() => goToFolder(f.key)}
+                    style={
+                      active
+                        ? { backgroundColor: "var(--env-nav-active)" }
+                        : undefined
+                    }
+                    aria-current={active ? "page" : undefined}
+                    className={`${navRowBase} ${
+                      active
+                        ? "font-semibold"
+                        : "hover:bg-[var(--env-sidebar-hover)]"
+                    }`}
                   >
-                    Add
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-accent-ink)]" : "opacity-75"}`}
+                    />
+                    <span className="flex-1 text-left truncate">{f.label}</span>
+                    {badge > 0 && (
+                      <span
+                        className={`text-[12px] tabular-nums ${
+                          f.key === "inbox"
+                            ? "font-semibold text-[var(--env-accent-ink)]"
+                            : "opacity-70"
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
                   </button>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowNewLabel(true)}
-                  className="w-full px-2.5 py-1.5 rounded-lg text-xs text-white font-medium flex items-center gap-2 hover:bg-white/5 transition cursor-pointer"
-                >
-                  <span className="h-4 w-4 rounded-full bg-white text-black flex items-center justify-center">
-                    <Plus className="h-2.5 w-2.5" />
-                  </span>
-                  Create New
-                </button>
-              )}
+                );
+              })}
             </div>
 
-            {sharedInboxes.length > 0 && (
-              <div className="pt-3">
-                <div className="pb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  Shared Inboxes
-                </div>
-                {sharedInboxes.map((si) => (
+            {/* Labels */}
+            <div className="mt-5 mb-1 pl-3 pr-1.5 flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--env-sidebar-muted)]">
+                Labels
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowNewLabel((v) => !v)}
+                className="h-6 w-6 flex items-center justify-center rounded-md text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)]"
+                title="Create label"
+                aria-label="Create label"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {showNewLabel && (
+              <form onSubmit={handleCreateLabel} className="px-1.5 pb-1.5 flex gap-1">
+                <input
+                  type="text"
+                  autoFocus
+                  value={newLabelName}
+                  onChange={(e) => setNewLabelName(e.target.value)}
+                  placeholder="Label name"
+                  style={{
+                    backgroundColor: "var(--env-search-bg)",
+                    color: "var(--env-sidebar-fg)",
+                    borderColor: "var(--env-sidebar-border)",
+                  }}
+                  className="flex-1 min-w-0 h-8 px-2.5 rounded-md border text-[12.5px] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+                />
+                <button
+                  type="submit"
+                  className="h-8 px-2.5 rounded-md btn-zinq-primary text-[12px] font-semibold"
+                >
+                  Add
+                </button>
+              </form>
+            )}
+            <div className="space-y-px">
+              {labels.map((lbl) => {
+                const active = activeLabelId === lbl.id;
+                return (
                   <button
-                    key={si.id}
+                    key={lbl.id}
                     type="button"
                     onClick={() => {
-                      setActiveView("mail");
-                      setActiveSharedId(si.id);
-                      setActiveLabelId("");
+                      setActiveLabelId(lbl.id);
+                      setActiveSharedId("");
                       setSelectedId("");
                       setDetail(null);
+                      setCheckedIds([]);
                       setSidebarOpen(false);
                     }}
                     style={
-                      activeView === "mail" && activeSharedId === si.id
-                        ? { backgroundColor: "var(--env-sidebar-hover)" }
+                      active
+                        ? { backgroundColor: "var(--env-nav-active)" }
                         : undefined
                     }
-                    className={`w-full px-2.5 py-1.5 rounded-md text-xs flex items-center gap-2.5 transition cursor-pointer ${
-                      activeView === "mail" && activeSharedId === si.id
-                        ? "font-semibold"
-                        : "opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)]"
+                    className={`${navRowBase} ${
+                      active ? "font-semibold" : "hover:bg-[var(--env-sidebar-hover)]"
                     }`}
                   >
-                    <Users className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{si.address}</span>
+                    <span
+                      style={{ backgroundColor: lbl.color }}
+                      className="h-2.5 w-2.5 rounded-sm shrink-0 ml-[3px] mr-[3px]"
+                    />
+                    <span className="flex-1 text-left truncate">{lbl.name}</span>
                   </button>
-                ))}
-              </div>
+                );
+              })}
+            </div>
+
+            {sharedInboxes.length > 0 && (
+              <>
+                <div className="mt-5 mb-1 pl-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--env-sidebar-muted)]">
+                  Shared inboxes
+                </div>
+                <div className="space-y-px">
+                  {sharedInboxes.map((si) => {
+                    const active = activeSharedId === si.id;
+                    return (
+                      <button
+                        key={si.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveSharedId(si.id);
+                          setActiveLabelId("");
+                          setSelectedId("");
+                          setDetail(null);
+                          setCheckedIds([]);
+                          setSidebarOpen(false);
+                        }}
+                        style={
+                          active
+                            ? { backgroundColor: "var(--env-nav-active)" }
+                            : undefined
+                        }
+                        className={`${navRowBase} ${
+                          active ? "font-semibold" : "hover:bg-[var(--env-sidebar-hover)]"
+                        }`}
+                      >
+                        <Users
+                          className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-accent-ink)]" : "opacity-75"}`}
+                        />
+                        <span className="flex-1 text-left truncate">{si.address}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             )}
 
-            <div className="pt-3 space-y-0.5">
+            <div
+              style={{ borderColor: "var(--env-sidebar-border)" }}
+              className="mt-5 pt-3 border-t space-y-px"
+            >
               <button
                 type="button"
                 onClick={() => {
                   setDomainsOpen(true);
                   setSidebarOpen(false);
                 }}
-                className="w-full h-9 px-2.5 rounded-md text-[13.5px] flex items-center gap-2.5 opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
+                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
               >
-                <Globe className="h-4 w-4" />
-                Domains &amp; DNS
+                <Globe className="h-4 w-4 shrink-0 opacity-75" />
+                <span className="flex-1 text-left">Domains &amp; DNS</span>
               </button>
-
               {(user.role === "owner" || user.role === "admin") && (
                 <Link
                   href="/admin"
-                  className="w-full h-9 px-2.5 rounded-md text-[13.5px] flex items-center gap-2.5 opacity-80 hover:opacity-100 hover:bg-[var(--env-sidebar-hover)] transition"
+                  className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
                 >
-                  <Building2 className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
-                  Admin Console
+                  <Building2 className="h-4 w-4 shrink-0 opacity-75" />
+                  <span className="flex-1 text-left">Admin console</span>
                 </Link>
               )}
             </div>
           </nav>
-        </div>
 
-        {/* Bottom Account & Sign Out */}
-        <div
-          style={{ borderColor: "var(--env-sidebar-border)" }}
-          className="pt-3 border-t flex items-center justify-between gap-2"
-        >
-          <span className="text-[11px] opacity-75 truncate px-2">
-            {user.email}
-          </span>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="p-2 rounded-lg opacity-70 hover:opacity-100 hover:text-red-500 hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer shrink-0"
-            title="Sign out"
+          {/* Account */}
+          <div
+            style={{ borderColor: "var(--env-sidebar-border)" }}
+            className="border-t px-3 py-2.5 flex items-center gap-2.5"
           >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Workspace */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Clean Top Bar */}
-        <header
-          style={{
-            borderColor: "var(--env-card-border)",
-            backgroundColor: "var(--env-card-bg)",
-          }}
-          className="h-[60px] px-4 sm:px-5 border-b flex items-center justify-between gap-3 shrink-0"
-        >
-          <div className="flex items-center gap-3 flex-1 max-w-[580px]">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[var(--env-canvas-bg)] border border-[var(--env-card-border)]"
-              aria-label="Open menu"
+            <span
+              style={{ backgroundColor: user.avatar_color || "#2563eb" }}
+              className="h-8 w-8 rounded-full flex items-center justify-center text-white text-[11px] font-semibold shrink-0"
             >
-              <Menu className="h-4 w-4" />
-            </button>
-
-            <div className="relative flex-1">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (e.target.value && activeView === "home") {
-                    setActiveView("mail");
-                  }
-                }}
-                placeholder="Search mail, people and files"
-                style={{
-                  backgroundColor: "var(--env-canvas-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="w-full h-[38px] pl-10 pr-10 rounded-[10px] border text-[13.5px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition"
-              />
-              {searchQuery ? (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              ) : (
-                <kbd className="hidden sm:inline-block absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[11px] font-mono text-slate-400 border border-[var(--env-card-border)] rounded pointer-events-none">
-                  /
-                </kbd>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {(user.role === "owner" || user.role === "admin") && (
-              <Link
-                href="/admin"
-                style={{ borderColor: "var(--env-card-border)" }}
-                className="hidden md:inline-flex items-center gap-1.5 h-[34px] px-3 rounded-[10px] border text-[13px] font-medium hover:opacity-80 transition"
-              >
-                <Building2 className="h-3.5 w-3.5" />
-                Admin console
-              </Link>
-            )}
-            <ThemePicker
-              currentTheme={themeId}
-              onSelectTheme={onSelectTheme}
-              placement="top-right"
-              variant="light"
-            />
-
-            <button
-              type="button"
-              onClick={fetchMessages}
-              className="p-2 rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
-              title="Refresh"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${loadingList ? "animate-spin" : ""}`}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShortcutsOpen(true)}
-              className="hidden sm:inline-flex p-2 rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
-              title="Keyboard shortcuts (?)"
-            >
-              <Keyboard className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
-              title="Settings"
-            >
-              <Settings className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="hidden sm:flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 transition cursor-pointer"
-            >
-              <div
-                style={{ backgroundColor: user.avatar_color || "#2563eb" }}
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-white text-xs font-bold"
-              >
-                {getInitials(user.name, user.email)}
-              </div>
-              <span className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
-                {user.name}
-              </span>
-            </button>
-          </div>
-        </header>
-
-        {/* Content Area */}
-        {activeView === "home" ? (
-          <main className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Welcome back,{" "}
-                <span className="font-semibold text-slate-700 dark:text-zinc-300">
-                  {firstName}!
-                </span>
-              </h1>
-              <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800">
+              {getInitials(user.name, user.email)}
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="text-[13px] font-semibold truncate">{user.name}</div>
+              <div className="text-[11.5px] text-[var(--env-sidebar-muted)] truncate">
                 {user.email}
-              </span>
-            </div>
-
-            {/* Bento Dashboard Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              {/* Priority Inbox Card */}
-              <div className="lg:col-span-5 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5 flex flex-col">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-sm font-bold text-slate-800 dark:text-white">
-                    Email — All Inbox
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveView("mail");
-                      setFolder("inbox");
-                    }}
-                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                  >
-                    Open Inbox →
-                  </button>
-                </div>
-
-                <div className="space-y-1.5 flex-1">
-                  {messages.slice(0, 5).map((msg) => (
-                    <button
-                      key={msg.id}
-                      type="button"
-                      onClick={() => openMessage(msg)}
-                      className="w-full text-left flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800/70 transition cursor-pointer"
-                    >
-                      <div
-                        className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${avatarClassFor(msg.from_email)}`}
-                      >
-                        {getInitials(msg.from_name, msg.from_email)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`text-xs truncate ${
-                              msg.is_read === 0
-                                ? "font-bold text-slate-900 dark:text-white"
-                                : "font-medium text-slate-700 dark:text-zinc-300"
-                            }`}
-                          >
-                            {msg.from_name || msg.from_email}
-                          </span>
-                          <span className="text-[11px] text-slate-400 shrink-0">
-                            {formatRelativeDate(msg.created_at)}
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-zinc-400 truncate">
-                          {msg.subject}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-
-                  {messages.length === 0 && (
-                    <div className="py-10 text-center text-xs text-slate-400">
-                      Your inbox is empty. Send your first message!
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Mailbox Overview Stats Card */}
-              <div className="lg:col-span-3 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5 space-y-4">
-                <h2 className="text-sm font-bold text-slate-800 dark:text-white">
-                  Mailbox Overview
-                </h2>
-
-                <div className="space-y-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveView("mail");
-                      setFolder("inbox");
-                    }}
-                    className="w-full flex items-center gap-3.5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition text-left cursor-pointer"
-                  >
-                    <div className="h-9 w-9 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                      <Inbox className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-slate-800 dark:text-white">
-                        Unread Inbox
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {inboxUnread} Unread · {inboxTotal} Total
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveView("mail");
-                      setFolder("sent");
-                    }}
-                    className="w-full flex items-center gap-3.5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition text-left cursor-pointer"
-                  >
-                    <div className="h-9 w-9 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                      <Send className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-slate-800 dark:text-white">
-                        Sent Messages
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {sentTotal} Delivered
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveView("mail");
-                      setFolder("starred");
-                    }}
-                    className="w-full flex items-center gap-3.5 p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition text-left cursor-pointer"
-                  >
-                    <div className="h-9 w-9 rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                      <Star className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-slate-800 dark:text-white">
-                        Starred Threads
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {starredTotal} Flagged
-                      </div>
-                    </div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Mini Calendar Card */}
-              <div className="lg:col-span-4 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <button
-                    type="button"
-                    onClick={() => setCalMonthOffset((o) => o - 1)}
-                    className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <span className="text-sm font-bold text-slate-800 dark:text-white">
-                    {calendarData.monthLabel}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setCalMonthOffset((o) => o + 1)}
-                    className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-slate-400 mb-2">
-                  {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
-                    <div key={d}>{d}</div>
-                  ))}
-                </div>
-                <div className="grid grid-cols-7 gap-1 text-center text-xs">
-                  {calendarData.cells.map((cell, idx) => (
-                    <div
-                      key={idx}
-                      className={`h-8 flex items-center justify-center rounded-lg ${
-                        cell.isToday
-                          ? "btn-zinq-primary font-bold"
-                          : cell.day
-                            ? "text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"
-                            : ""
-                      }`}
-                    >
-                      {cell.day || ""}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Recent Attachments & Quick Actions */}
-              <div className="lg:col-span-5 bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 p-5 flex flex-col">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-bold text-slate-800 dark:text-white">
-                    Recent Attachments
-                  </h2>
-                  <span className="text-[11px] text-slate-400">
-                    {recentAttachments.length} files
-                  </span>
-                </div>
-                {recentAttachments.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center py-6 text-center text-xs text-slate-400">
-                    <Paperclip className="h-5 w-5 mb-2 opacity-60" />
-                    Files sent or received will appear here
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {recentAttachments.map((att) => (
-                      <a
-                        key={att.id}
-                        href={`/api/attachments/${att.id}`}
-                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="h-8 w-8 rounded-lg bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                            <Paperclip className="h-3.5 w-3.5" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200 truncate">
-                              {att.filename}
-                            </div>
-                            <div className="text-[10px] text-slate-400 truncate">
-                              {att.from_email} ·{" "}
-                              {Math.max(1, Math.round(att.size / 1024))} KB
-                            </div>
-                          </div>
-                        </div>
-                        <Download className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Quick Actions / Creative Cards */}
-              <div className="lg:col-span-7 grid sm:grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setComposeInitial(undefined);
-                    setComposeOpen(true);
-                  }}
-                  className="sm:col-span-2 text-left rounded-2xl btn-zinq-primary p-5 hover:brightness-95 transition cursor-pointer flex items-center justify-between gap-4"
-                >
-                  <div>
-                    <span className="text-base font-bold">Compose Email</span>
-                    <p className="text-xs opacity-80 mt-1">
-                      Send DKIM-signed mail with attachments, Cc/Bcc, and rich
-                      formatting.
-                    </p>
-                  </div>
-                  <div className="h-10 w-10 rounded-xl bg-black/10 flex items-center justify-center shrink-0">
-                    <Sparkles className="h-5 w-5" />
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setDomainsOpen(true)}
-                  className="text-left rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 hover:border-blue-400 dark:hover:border-blue-500/50 transition cursor-pointer flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-slate-900 dark:text-white">
-                      Domain &amp; DNS
-                    </span>
-                    <div className="h-7 w-7 rounded-full btn-zinq-primary flex items-center justify-center">
-                      <Plus className="h-3.5 w-3.5" />
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">
-                    Copy MX/SPF/DKIM/DMARC &amp; verify live.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="text-left rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 p-4 hover:border-indigo-400 dark:hover:border-indigo-500/50 transition cursor-pointer flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-slate-900 dark:text-white">
-                      Signature &amp; Profile
-                    </span>
-                    <div className="h-7 w-7 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">
-                    Update display name, color &amp; signature.
-                  </p>
-                </button>
               </div>
             </div>
-          </main>
-        ) : (
-          /* Split-Pane Mail View */
-          <div className="flex-1 flex min-h-0 overflow-hidden p-3 sm:p-4 pb-20 md:pb-4 gap-4">
-            {/* Message List Card */}
-            <section
-              style={{
-                backgroundColor: "var(--env-card-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className={`${
-                selectedId ? "hidden md:flex md:w-[370px] lg:w-[410px]" : "flex-1"
-              } flex-col rounded-2xl border overflow-hidden min-w-0`}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-sidebar-muted)] hover:text-red-500 hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer shrink-0"
+              title="Sign out"
+              aria-label="Sign out"
             >
-              <div className="px-4 py-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  {messages.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCheckedIds(
-                          checkedIds.length === messages.length
-                            ? []
-                            : messages.map((m) => m.id)
-                        )
-                      }
-                      className="text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
-                      title="Select all"
-                    >
-                      {checkedIds.length === messages.length &&
-                      messages.length > 0 ? (
-                        <CheckSquare className="h-4 w-4 text-blue-500" />
-                      ) : (
-                        <Square className="h-4 w-4" />
-                      )}
-                    </button>
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </aside>
+
+        {/* ── Mail surface: message list + reading pane ── */}
+        <div className="flex-1 min-w-0 flex lg:pr-2 lg:pb-2">
+          <div
+            style={{
+              backgroundColor: "var(--env-card-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="flex-1 min-w-0 flex overflow-hidden lg:rounded-xl border-t lg:border text-slate-900 dark:text-zinc-100"
+          >
+            {/* Message list */}
+            <section
+              style={{ borderColor: "var(--env-card-border)" }}
+              className={`${
+                selectedId ? "hidden md:flex" : "flex"
+              } flex-col min-w-0 w-full md:w-[360px] lg:w-[400px] xl:w-[440px] md:border-r shrink-0`}
+              aria-label="Message list"
+            >
+              {/* List header */}
+              <div className="px-4 pt-3 pb-1 flex items-baseline justify-between gap-3">
+                <h1 className="font-[family-name:var(--font-display)] text-[18px] font-semibold tracking-[-0.01em] truncate">
+                  {currentTitle}
+                </h1>
+                <span className="text-[12px] text-[var(--env-muted)] tabular-nums shrink-0">
+                  {searchQuery
+                    ? `${filteredMessages.length} results`
+                    : `${filteredMessages.length} ${filteredMessages.length === 1 ? "message" : "messages"}`}
+                </span>
+              </div>
+
+              {/* Command bar */}
+              <div
+                style={{ borderColor: "var(--env-card-border)" }}
+                className="h-11 px-2 flex items-center gap-0.5 border-b"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCheckedIds(
+                      allChecked ? [] : filteredMessages.map((m) => m.id)
+                    )
+                  }
+                  disabled={filteredMessages.length === 0}
+                  className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] disabled:opacity-40 cursor-pointer"
+                  title={allChecked ? "Clear selection" : "Select all"}
+                  aria-label={allChecked ? "Clear selection" : "Select all"}
+                >
+                  {allChecked ? (
+                    <CheckSquare className="h-4 w-4 text-[var(--env-accent-ink)]" />
+                  ) : (
+                    <Square className="h-4 w-4" />
                   )}
-                  <h2 className="font-[family-name:var(--font-display)] text-[20px] font-semibold tracking-[-0.02em] capitalize text-slate-900 dark:text-zinc-100">
-                    {activeSharedId
-                      ? sharedInboxes.find((s) => s.id === activeSharedId)
-                          ?.address || "Shared Inbox"
-                      : activeLabelId
-                        ? labels.find((l) => l.id === activeLabelId)?.name ||
-                          "Label"
-                        : FOLDERS.find((f) => f.key === folder)?.label}
-                  </h2>
-                </div>
+                </button>
 
                 {checkedIds.length > 0 ? (
-                  <div className="flex items-center gap-1">
+                  <>
+                    <span className="px-1.5 text-[12.5px] font-medium">
+                      {checkedIds.length} selected
+                    </span>
+                    <span className="mx-1 h-5 w-px bg-[var(--env-card-border)]" />
                     <button
                       type="button"
-                      onClick={() =>
-                        runBulkAction({ isRead: true }, "Marked read")
-                      }
-                      className="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 cursor-pointer"
+                      onClick={() => runBulkAction({ isRead: true }, "Marked read")}
+                      className="h-8 px-2 rounded-md text-[12.5px] flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title="Mark as read"
                     >
-                      Read
+                      <MailOpen className="h-4 w-4" />
+                      <span className="hidden sm:inline">Read</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        runBulkAction({ folder: "archive" }, "Archived")
-                      }
-                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
-                      title="Archive selected"
+                      onClick={() => runBulkAction({ folder: "archive" }, "Archived")}
+                      className="h-8 px-2 rounded-md text-[12.5px] flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title="Archive"
                     >
-                      <Archive className="h-3.5 w-3.5" />
+                      <Archive className="h-4 w-4" />
+                      <span className="hidden sm:inline">Archive</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        runBulkAction({ folder: "trash" }, "Moved to Trash")
-                      }
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
-                      title="Trash selected"
+                      onClick={() => runBulkAction({ folder: "trash" }, "Moved to Trash")}
+                      className="h-8 px-2 rounded-md text-[12.5px] flex items-center gap-1.5 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 cursor-pointer"
+                      title="Delete"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
+                      <span className="hidden sm:inline">Delete</span>
                     </button>
-                  </div>
+                  </>
                 ) : (
-                  <span className="text-xs text-slate-400">
-                    {messages.length}{" "}
-                    {messages.length === 1 ? "message" : "messages"}
-                  </span>
+                  <>
+                    <button
+                      type="button"
+                      onClick={fetchMessages}
+                      className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title="Refresh"
+                      aria-label="Refresh"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${loadingList ? "animate-spin" : ""}`} />
+                    </button>
+                    <div className="ml-auto flex items-center gap-0.5" role="tablist">
+                      {(
+                        [
+                          ["all", "All"],
+                          ["unread", "Unread"],
+                          ["starred", "Starred"],
+                          ["attachments", "Files"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={listFilter === key}
+                          onClick={() => setListFilter(key)}
+                          className={`relative h-8 px-2.5 text-[12.5px] rounded-md transition cursor-pointer ${
+                            listFilter === key
+                              ? "font-semibold"
+                              : "text-[var(--env-muted)] hover:bg-[var(--env-row-hover)]"
+                          }`}
+                        >
+                          {label}
+                          {listFilter === key && (
+                            <span className="absolute left-2.5 right-2.5 -bottom-[7px] h-[2px] rounded-full bg-[var(--env-accent-ink)]" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
 
-              {/* Quick Filter Chips */}
-              <div className="px-4 py-2 border-b border-slate-100 dark:border-zinc-800/80 flex items-center gap-1.5 overflow-x-auto">
-                {(
-                  [
-                    ["all", "All"],
-                    ["unread", "Unread"],
-                    ["starred", "Starred"],
-                    ["attachments", "Attachments"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setListFilter(key)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition cursor-pointer shrink-0 ${
-                      listFilter === key
-                        ? "btn-zinq-primary"
-                        : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800/80">
-                {filteredMessages.length === 0 ? (
+              {/* Rows */}
+              <div className="flex-1 overflow-y-auto pb-24 md:pb-0">
+                {loadingList && messages.length === 0 ? (
+                  <div aria-hidden className="divide-y divide-[var(--env-card-border)]">
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <div key={i} className="px-4 py-3.5 flex gap-3 animate-pulse">
+                        <div className="h-8 w-8 rounded-full bg-[var(--env-row-hover)]" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-3 w-1/3 rounded bg-[var(--env-row-hover)]" />
+                          <div className="h-3 w-3/4 rounded bg-[var(--env-row-hover)]" />
+                          <div className="h-3 w-2/3 rounded bg-[var(--env-row-hover)]" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : filteredMessages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center p-8 text-center">
-                    <div className="h-12 w-12 rounded-2xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-400 mb-3">
-                      <Inbox className="h-6 w-6" />
-                    </div>
-                    <p className="text-sm font-medium text-slate-600 dark:text-zinc-300">
-                      Nothing here yet
+                    <Inbox className="h-10 w-10 text-[var(--env-muted)] opacity-50 mb-3" />
+                    <p className="text-[14px] font-medium">
+                      {searchQuery ? "No results" : "Nothing in here"}
                     </p>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-[12.5px] text-[var(--env-muted)] mt-1">
                       {searchQuery
-                        ? "Try a different search term"
-                        : "Emails matching this view will appear here"}
+                        ? `No messages match “${searchQuery}”.`
+                        : listFilter !== "all"
+                          ? "Try another filter."
+                          : `${currentTitle} is empty.`}
                     </p>
                   </div>
                 ) : (
                   filteredMessages.map((msg) => {
                     const isSelected = selectedId === msg.id;
+                    const isChecked = checkedIds.includes(msg.id);
                     const unread = msg.is_read === 0;
+                    const showCheckbox = isChecked || checkedIds.length > 0;
                     return (
                       <div
                         key={msg.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => openMessage(msg)}
-                        className={`group relative px-4 py-3 flex items-start gap-3 cursor-pointer transition ${
-                          isSelected
-                            ? "bg-blue-50/80 dark:bg-blue-500/10"
-                            : unread
-                              ? "bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800/60"
-                              : "bg-slate-50/40 dark:bg-zinc-950/30 hover:bg-slate-100/70 dark:hover:bg-zinc-800/40"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") openMessage(msg);
+                        }}
+                        style={
+                          isSelected || isChecked
+                            ? { backgroundColor: "var(--env-row-selected)" }
+                            : undefined
+                        }
+                        className={`group relative pl-4 pr-3 py-2.5 flex gap-3 cursor-pointer border-b border-[var(--env-card-border)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
+                          isSelected || isChecked ? "" : "hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
+                        {unread && (
+                          <span
+                            aria-hidden
+                            className="absolute left-0 top-0 bottom-0 w-[3px] bg-[var(--env-accent-ink)]"
+                          />
+                        )}
+
+                        {/* Avatar / checkbox swap */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             toggleChecked(msg.id);
                           }}
-                          className="mt-1.5 text-slate-300 hover:text-blue-500 dark:text-zinc-600 transition cursor-pointer"
-                          title="Select"
+                          className="relative h-8 w-8 shrink-0 mt-0.5 cursor-pointer"
+                          aria-label={isChecked ? "Deselect" : "Select"}
                         >
-                          {checkedIds.includes(msg.id) ? (
-                            <CheckSquare className="h-4 w-4 text-blue-500" />
-                          ) : (
-                            <Square className="h-4 w-4" />
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            patchMessage(msg.id, { isStarred: !msg.is_starred });
-                          }}
-                          className="mt-1.5 text-slate-300 hover:text-amber-400 dark:text-zinc-600 transition"
-                        >
-                          <Star
-                            className={`h-4 w-4 ${
-                              msg.is_starred
-                                ? "fill-amber-400 text-amber-400"
-                                : ""
+                          <span
+                            className={`absolute inset-0 rounded-full flex items-center justify-center text-[11px] font-semibold ${avatarClassFor(msg.from_email)} ${
+                              showCheckbox ? "opacity-0" : "group-hover:opacity-0"
                             }`}
-                          />
+                          >
+                            {getInitials(
+                              msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_name,
+                              msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_email
+                            )}
+                          </span>
+                          <span
+                            className={`absolute inset-0 flex items-center justify-center ${
+                              showCheckbox ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                            }`}
+                          >
+                            {isChecked ? (
+                              <CheckSquare className="h-[18px] w-[18px] text-[var(--env-accent-ink)]" />
+                            ) : (
+                              <Square className="h-[18px] w-[18px] text-[var(--env-muted)]" />
+                            )}
+                          </span>
                         </button>
-
-                        <div
-                          className={`h-8 w-8 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5 ${avatarClassFor(msg.from_email)}`}
-                        >
-                          {getInitials(msg.from_name, msg.from_email)}
-                        </div>
 
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
                             <span
-                              className={`text-sm truncate ${
-                                unread
-                                  ? "font-bold text-slate-900 dark:text-white"
-                                  : "font-medium text-slate-700 dark:text-zinc-300"
+                              className={`flex-1 text-[13.5px] truncate ${
+                                unread ? "font-semibold" : ""
                               }`}
                             >
                               {msg.folder === "sent"
                                 ? `To: ${msg.to_emails.join(", ")}`
                                 : msg.from_name || msg.from_email}
                             </span>
-                            <span className="text-[11px] text-slate-400 shrink-0 group-hover:hidden">
-                              {formatRelativeDate(msg.created_at)}
+                            <span
+                              className={`text-[12px] tabular-nums shrink-0 group-hover:hidden ${
+                                unread
+                                  ? "font-semibold text-[var(--env-accent-ink)]"
+                                  : "text-[var(--env-muted)]"
+                              }`}
+                            >
+                              {formatListDate(msg.created_at)}
                             </span>
-                            {/* Hover Quick Actions */}
-                            <div className="hidden group-hover:flex items-center gap-1 shrink-0">
+                            <div className="hidden group-hover:flex items-center -my-1 shrink-0">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1390,8 +1116,8 @@ export function WebmailApp({
                                     unread ? "Marked read" : "Marked unread"
                                   );
                                 }}
-                                className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-zinc-700"
-                                title={unread ? "Mark read" : "Mark unread"}
+                                className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
+                                title={unread ? "Mark as read" : "Mark as unread"}
                               >
                                 <MailOpen className="h-3.5 w-3.5" />
                               </button>
@@ -1399,13 +1125,9 @@ export function WebmailApp({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  void patchMessage(
-                                    msg.id,
-                                    { folder: "archive" },
-                                    "Archived"
-                                  );
+                                  void patchMessage(msg.id, { folder: "archive" }, "Archived");
                                 }}
-                                className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-zinc-700"
+                                className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
                                 title="Archive"
                               >
                                 <Archive className="h-3.5 w-3.5" />
@@ -1414,13 +1136,9 @@ export function WebmailApp({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  void patchMessage(
-                                    msg.id,
-                                    { folder: "trash" },
-                                    "Moved to Trash"
-                                  );
+                                  void patchMessage(msg.id, { folder: "trash" }, "Moved to Trash");
                                 }}
-                                className="p-1 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
+                                className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
                                 title="Delete"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1428,44 +1146,55 @@ export function WebmailApp({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            {unread && (
-                              <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: "var(--env-accent)" }} />
-                            )}
+                          <div className="flex items-center gap-1.5 mt-px">
                             <span
-                              className={`text-xs truncate ${
-                                unread
-                                  ? "font-semibold text-slate-800 dark:text-zinc-100"
-                                  : "text-slate-600 dark:text-zinc-300"
+                              className={`flex-1 text-[13px] truncate ${
+                                unread ? "font-semibold" : ""
                               }`}
                             >
-                              {msg.subject}
+                              {msg.subject || "(No subject)"}
                             </span>
                             {msg.attachment_count > 0 && (
-                              <Paperclip className="h-3 w-3 text-slate-400 shrink-0" />
+                              <Paperclip className="h-3.5 w-3.5 text-[var(--env-muted)] shrink-0" />
                             )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                patchMessage(msg.id, { isStarred: !msg.is_starred });
+                              }}
+                              className={`shrink-0 -mr-0.5 p-0.5 rounded transition ${
+                                msg.is_starred
+                                  ? ""
+                                  : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+                              }`}
+                              title={msg.is_starred ? "Unstar" : "Star"}
+                              aria-label={msg.is_starred ? "Unstar" : "Star"}
+                            >
+                              <Star
+                                className={`h-3.5 w-3.5 ${
+                                  msg.is_starred
+                                    ? "fill-amber-400 text-amber-400"
+                                    : "text-[var(--env-muted)]"
+                                }`}
+                              />
+                            </button>
                           </div>
 
-                          <p className="text-xs text-slate-400 dark:text-zinc-500 truncate mt-0.5">
-                            {msg.snippet}
-                          </p>
-
-                          {msg.labels.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-1.5">
-                              {msg.labels.map((l) => (
-                                <span
-                                  key={l.id}
-                                  style={{
-                                    backgroundColor: `${l.color}20`,
-                                    color: l.color,
-                                  }}
-                                  className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
-                                >
-                                  {l.name}
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                          <div className="flex items-center gap-1.5 mt-px">
+                            {msg.labels.slice(0, 2).map((l) => (
+                              <span
+                                key={l.id}
+                                style={{ backgroundColor: `${l.color}1f`, color: l.color }}
+                                className="px-1.5 rounded text-[10.5px] font-semibold leading-[18px] shrink-0"
+                              >
+                                {l.name}
+                              </span>
+                            ))}
+                            <p className="flex-1 text-[12.5px] text-[var(--env-muted)] truncate">
+                              {msg.snippet}
+                            </p>
+                          </div>
                         </div>
                       </div>
                     );
@@ -1474,306 +1203,350 @@ export function WebmailApp({
               </div>
             </section>
 
-            {/* Reading Pane Card */}
-            {selectedId && (
-              <main
-                style={{
-                  backgroundColor: "var(--env-card-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="flex-1 flex flex-col rounded-2xl border min-w-0 overflow-hidden"
-              >
-                {loadingDetail || !detail ? (
-                  <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
-                    Loading conversation...
+            {/* Reading pane */}
+            <main
+              className={`${selectedId ? "flex" : "hidden md:flex"} flex-1 flex-col min-w-0`}
+              aria-label="Reading pane"
+            >
+              {!selectedId ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
+                  <div className="h-16 w-16 rounded-2xl bg-[var(--env-row-hover)] flex items-center justify-center mb-4">
+                    <MailOpen className="h-7 w-7 text-[var(--env-muted)]" />
                   </div>
-                ) : (
-                  <>
-                    <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedId("");
-                            setDetail(null);
-                          }}
-                          className="md:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800"
-                        >
-                          <ArrowLeft className="h-4 w-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            patchMessage(
-                              detail.message.id,
-                              { folder: "archive" },
-                              "Moved to Archive"
-                            )
-                          }
-                          className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                          title="Archive"
-                        >
-                          <Archive className="h-4 w-4" />
-                        </button>
-
-                        {detail.message.folder === "trash" ? (
-                          <button
-                            type="button"
-                            onClick={() => deleteForever(detail.message.id)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
-                          >
-                            Delete forever
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              patchMessage(
-                                detail.message.id,
-                                { folder: "trash" },
-                                "Moved to Trash"
-                              )
-                            }
-                            className="p-2 rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-50 dark:text-zinc-400 dark:hover:bg-red-500/10"
-                            title="Delete"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            patchMessage(
-                              detail.message.id,
-                              { isRead: false },
-                              "Marked as unread"
-                            )
-                          }
-                          className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                          title="Mark unread"
-                        >
-                          <MailOpen className="h-4 w-4" />
-                        </button>
-
-                        <div className="relative group">
-                          <button
-                            type="button"
-                            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                            title="Apply label"
-                          >
-                            <Tag className="h-4 w-4" />
-                          </button>
-                          <div className="hidden group-hover:block absolute left-0 top-full mt-1 w-44 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-lg p-1.5 z-20">
-                            {labels.map((l) => {
-                              const has = detail.message.labels.some(
-                                (ml) => ml.id === l.id
-                              );
-                              return (
-                                <button
-                                  key={l.id}
-                                  type="button"
-                                  onClick={() =>
-                                    patchMessage(
-                                      detail.message.id,
-                                      has
-                                        ? { removeLabelId: l.id }
-                                        : { addLabelId: l.id }
-                                    )
-                                  }
-                                  className="w-full px-2.5 py-1.5 rounded-lg text-xs text-left flex items-center justify-between hover:bg-slate-100 dark:hover:bg-zinc-800"
-                                >
-                                  <span className="flex items-center gap-2">
-                                    <span
-                                      style={{ backgroundColor: l.color }}
-                                      className="h-2 w-2 rounded-full"
-                                    />
-                                    {l.name}
-                                  </span>
-                                  {has && (
-                                    <span className="text-blue-500 font-bold">
-                                      ✓
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
+                  <p className="text-[15px] font-medium">Select a message to read</p>
+                  <p className="text-[12.5px] text-[var(--env-muted)] mt-1">
+                    {inboxUnread > 0
+                      ? `You have ${inboxUnread} unread in Inbox.`
+                      : "You’re all caught up."}
+                  </p>
+                </div>
+              ) : loadingDetail || !detail ? (
+                <div className="flex-1 p-6 space-y-4 animate-pulse" aria-busy="true">
+                  <div className="h-5 w-2/3 rounded bg-[var(--env-row-hover)]" />
+                  <div className="flex gap-3">
+                    <div className="h-10 w-10 rounded-full bg-[var(--env-row-hover)]" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3 w-1/3 rounded bg-[var(--env-row-hover)]" />
+                      <div className="h-3 w-1/4 rounded bg-[var(--env-row-hover)]" />
+                    </div>
+                  </div>
+                  <div className="h-3 w-full rounded bg-[var(--env-row-hover)]" />
+                  <div className="h-3 w-5/6 rounded bg-[var(--env-row-hover)]" />
+                </div>
+              ) : (
+                <>
+                  {/* Reading toolbar */}
+                  <div
+                    style={{ borderColor: "var(--env-card-border)" }}
+                    className="h-12 px-2 sm:px-3 border-b flex items-center gap-0.5 shrink-0"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedId("");
+                        setDetail(null);
+                      }}
+                      className="md:hidden h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)]"
+                      aria-label="Back to list"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openReply(detail.message, false)}
+                      className="h-9 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title="Reply (R)"
+                    >
+                      <Reply className="h-4 w-4" />
+                      <span className="hidden sm:inline">Reply</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openReply(detail.message, true)}
+                      className="h-9 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title="Forward"
+                    >
+                      <Forward className="h-4 w-4" />
+                      <span className="hidden sm:inline">Forward</span>
+                    </button>
+                    <span className="mx-1.5 h-5 w-px bg-[var(--env-card-border)]" />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patchMessage(detail.message.id, { folder: "archive" }, "Moved to Archive")
+                      }
+                      className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title="Archive"
+                    >
+                      <Archive className="h-4 w-4" />
+                    </button>
+                    {detail.message.folder === "trash" ? (
+                      <button
+                        type="button"
+                        onClick={() => deleteForever(detail.message.id)}
+                        className="h-9 px-2.5 rounded-md text-[13px] font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
+                      >
+                        Delete forever
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchMessage(detail.message.id, { folder: "trash" }, "Moved to Trash")
+                        }
+                        className="h-9 w-9 flex items-center justify-center rounded-md hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                    {detail.message.folder !== "spam" ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchMessage(detail.message.id, { folder: "spam" }, "Moved to Spam")
+                        }
+                        className="hidden sm:flex h-9 w-9 items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Report spam"
+                      >
+                        <AlertOctagon className="h-4 w-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchMessage(detail.message.id, { folder: "inbox" }, "Moved to Inbox")
+                        }
+                        className="h-9 px-2.5 rounded-md text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      >
+                        Not spam
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patchMessage(detail.message.id, { isRead: false }, "Marked as unread")
+                      }
+                      className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title="Mark as unread"
+                    >
+                      <MailOpen className="h-4 w-4" />
+                    </button>
+                    <div className="relative group">
+                      <button
+                        type="button"
+                        className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Label"
+                        aria-haspopup="menu"
+                      >
+                        <Tag className="h-4 w-4" />
+                      </button>
+                      <div
+                        style={{
+                          backgroundColor: "var(--env-card-bg)",
+                          borderColor: "var(--env-card-border)",
+                        }}
+                        className="hidden group-hover:block group-focus-within:block absolute left-0 top-full w-48 border rounded-lg shadow-lg p-1 z-20"
+                        role="menu"
+                      >
+                        <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--env-muted)]">
+                          Label as
                         </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openReply(detail.message, false)}
-                          className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-blue-100 dark:hover:bg-blue-500/25 cursor-pointer"
-                        >
-                          <Reply className="h-3.5 w-3.5" />
-                          Reply
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openReply(detail.message, true)}
-                          className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-800 text-xs font-medium text-slate-600 dark:text-zinc-300 flex items-center gap-1.5 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
-                        >
-                          <Forward className="h-3.5 w-3.5" />
-                          Forward
-                        </button>
+                        {labels.map((l) => {
+                          const has = detail.message.labels.some((ml) => ml.id === l.id);
+                          return (
+                            <button
+                              key={l.id}
+                              type="button"
+                              role="menuitemcheckbox"
+                              aria-checked={has}
+                              onClick={() =>
+                                patchMessage(
+                                  detail.message.id,
+                                  has ? { removeLabelId: l.id } : { addLabelId: l.id }
+                                )
+                              }
+                              className="w-full h-8 px-2.5 rounded-md text-[13px] text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)]"
+                            >
+                              <span style={{ backgroundColor: l.color }} className="h-2.5 w-2.5 rounded-sm" />
+                              <span className="flex-1">{l.name}</span>
+                              {has && <CheckSquare className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedId("");
+                        setDetail(null);
+                      }}
+                      className="hidden md:flex ml-auto h-9 w-9 items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title="Close (Esc)"
+                      aria-label="Close message"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
 
-                    <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                      <div>
-                        <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-                          {detail.message.subject}
-                        </h1>
-                        {detail.message.labels.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mt-2">
-                            {detail.message.labels.map((l) => (
-                              <span
-                                key={l.id}
-                                style={{
-                                  backgroundColor: `${l.color}20`,
-                                  color: l.color,
-                                }}
-                                className="px-2 py-0.5 rounded-md text-xs font-semibold"
-                              >
-                                {l.name}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                  <div className="flex-1 overflow-y-auto">
+                    <div className="max-w-[920px] px-5 sm:px-8 pt-5 pb-24 md:pb-6">
+                      <div className="flex flex-wrap items-center gap-2 mb-4">
+                        <h2 className="font-[family-name:var(--font-display)] text-[21px] leading-tight font-semibold tracking-[-0.01em] mr-1">
+                          {detail.message.subject || "(No subject)"}
+                        </h2>
+                        {detail.message.labels.map((l) => (
+                          <span
+                            key={l.id}
+                            style={{ backgroundColor: `${l.color}1f`, color: l.color }}
+                            className="px-1.5 rounded text-[11px] font-semibold leading-5"
+                          >
+                            {l.name}
+                          </span>
+                        ))}
                       </div>
 
-                      {detail.thread.map((msg) => (
-                        <div
+                      {detail.thread.map((msg, idx) => (
+                        <article
                           key={msg.id}
-                          className="rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/60 p-5 space-y-4"
+                          style={{ borderColor: "var(--env-card-border)" }}
+                          className={`py-4 ${idx < detail.thread.length - 1 ? "border-b" : ""}`}
                         >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-center gap-3">
-                              <div
-                                className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold ${avatarClassFor(msg.from_email)}`}
-                              >
-                                {getInitials(msg.from_name, msg.from_email)}
-                              </div>
-                              <div>
-                                <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                                  {msg.from_name || msg.from_email}{" "}
-                                  <span className="font-normal text-xs text-slate-400">
-                                    &lt;{msg.from_email}&gt;
+                          <header className="flex items-start gap-3 mb-4">
+                            <div
+                              className={`h-10 w-10 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0 ${avatarClassFor(msg.from_email)}`}
+                            >
+                              {getInitials(msg.from_name, msg.from_email)}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-baseline gap-x-2">
+                                <span className="text-[14px] font-semibold">
+                                  {msg.from_name || msg.from_email}
+                                </span>
+                                <span className="text-[12.5px] text-[var(--env-muted)] truncate">
+                                  &lt;{msg.from_email}&gt;
+                                </span>
+                                {(msg.auth_dkim === "pass" || msg.auth_dmarc === "pass") && (
+                                  <span
+                                    title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
+                                    className="inline-flex items-center gap-1 px-1.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold leading-5"
+                                  >
+                                    <ShieldCheck className="h-3 w-3" />
+                                    Verified
                                   </span>
-                                </div>
-                                <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2">
-                                  <span>to {msg.to_emails.join(", ")}</span>
-                                  {(msg.auth_dkim === "pass" ||
-                                    msg.auth_dmarc === "pass") && (
-                                    <span
-                                      title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
-                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[10px] font-semibold"
-                                    >
-                                      <ShieldCheck className="h-3 w-3" />
-                                      Verified sender
-                                    </span>
-                                  )}
-                                  {(msg.auth_dmarc === "fail" ||
-                                    msg.auth_spf === "fail") && (
-                                    <span
-                                      title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
-                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[10px] font-semibold"
-                                    >
-                                      Unverified sender
-                                    </span>
-                                  )}
-                                </div>
+                                )}
+                                {(msg.auth_dmarc === "fail" || msg.auth_spf === "fail") && (
+                                  <span
+                                    title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
+                                    className="inline-flex items-center gap-1 px-1.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[11px] font-semibold leading-5"
+                                  >
+                                    <AlertOctagon className="h-3 w-3" />
+                                    Unverified sender
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[12.5px] text-[var(--env-muted)] truncate">
+                                To: {msg.to_emails.join(", ")}
+                                {msg.cc_emails?.length ? ` · Cc: ${msg.cc_emails.join(", ")}` : ""}
                               </div>
                             </div>
-                            <span className="text-xs text-slate-400 shrink-0">
-                              {formatRelativeDate(msg.created_at)}
-                            </span>
-                          </div>
+                            <time
+                              className="text-[12px] text-[var(--env-muted)] shrink-0 tabular-nums text-right"
+                              title={formatFullDate(msg.created_at)}
+                            >
+                              {formatFullDate(msg.created_at)}
+                            </time>
+                          </header>
 
-                          <EmailBody
-                            htmlBody={msg.html_body}
-                            textBody={msg.text_body}
-                            isDark={isDarkTheme}
-                          />
-                        </div>
+                          <div className="sm:pl-[52px]">
+                            <EmailBody
+                              htmlBody={msg.html_body}
+                              textBody={msg.text_body}
+                              isDark={isDarkTheme}
+                            />
+                          </div>
+                        </article>
                       ))}
 
                       {detail.message.attachments.length > 0 && (
-                        <div className="pt-2">
-                          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                            Attachments ({detail.message.attachments.length})
-                          </h3>
+                        <div className="sm:pl-[52px] pb-2">
+                          <div className="text-[12px] font-medium text-[var(--env-muted)] mb-2">
+                            {detail.message.attachments.length}{" "}
+                            {detail.message.attachments.length === 1 ? "attachment" : "attachments"}
+                          </div>
                           <div className="flex flex-wrap gap-2">
                             {detail.message.attachments.map((att) => (
                               <a
                                 key={att.id}
                                 href={`/api/attachments/${att.id}`}
-                                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-medium transition"
+                                style={{ borderColor: "var(--env-card-border)" }}
+                                className="w-[220px] flex items-center gap-2.5 p-2.5 rounded-lg border hover:bg-[var(--env-row-hover)] transition"
                               >
-                                <Paperclip className="h-3.5 w-3.5 text-blue-500" />
-                                <span>{att.filename}</span>
-                                <span className="text-slate-400">
-                                  ({Math.max(1, Math.round(att.size / 1024))} KB)
+                                <span className="h-9 w-9 rounded-md bg-[var(--env-row-hover)] flex items-center justify-center shrink-0">
+                                  <Paperclip className="h-4 w-4 text-[var(--env-muted)]" />
                                 </span>
-                                <Download className="h-3.5 w-3.5 text-slate-400" />
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-[12.5px] font-medium truncate">
+                                    {att.filename}
+                                  </span>
+                                  <span className="block text-[11.5px] text-[var(--env-muted)] font-mono">
+                                    {formatSize(att.size)}
+                                  </span>
+                                </span>
+                                <Download className="h-4 w-4 text-[var(--env-muted)] shrink-0" />
                               </a>
                             ))}
                           </div>
                         </div>
                       )}
 
-                      {/* Inline Quick Reply */}
+                      {/* Inline reply */}
                       <form
                         onSubmit={handleQuickReplySubmit}
-                        className="rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 p-4 space-y-3"
+                        style={{ borderColor: "var(--env-card-border)" }}
+                        className="mt-5 sm:ml-[52px] rounded-lg border focus-within:ring-2 focus-within:ring-[var(--env-accent)] overflow-hidden"
                       >
-                        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-                          <span>
-                            Quick reply to{" "}
-                            <strong className="text-slate-700 dark:text-zinc-200">
-                              {detail.message.from_email.toLowerCase() ===
-                              user.email.toLowerCase()
-                                ? detail.message.to_emails[0]
-                                : detail.message.from_email}
-                            </strong>
+                        <div className="px-3 pt-2.5 flex items-center gap-1.5 text-[12.5px] text-[var(--env-muted)]">
+                          <Reply className="h-3.5 w-3.5" />
+                          <span className="truncate">
+                            {detail.message.from_email.toLowerCase() === user.email.toLowerCase()
+                              ? detail.message.to_emails[0]
+                              : detail.message.from_name || detail.message.from_email}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => openReply(detail.message, false)}
-                            className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                          >
-                            Expand composer
-                          </button>
                         </div>
                         <textarea
                           rows={3}
                           value={quickReply}
                           onChange={(e) => setQuickReply(e.target.value)}
-                          placeholder="Write a quick reply..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm text-slate-800 dark:text-zinc-100 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          placeholder="Write a reply…"
+                          className="w-full px-3 py-2 bg-transparent text-[14px] resize-none focus:outline-none"
                         />
-                        <div className="flex justify-end">
+                        <div className="px-2.5 pb-2.5 flex items-center gap-2">
                           <button
                             type="submit"
                             disabled={sendingQuickReply || !quickReply.trim()}
-                            className="px-4 py-1.5 rounded-xl btn-zinq-primary disabled:opacity-50 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            className="h-8 px-4 rounded-md btn-zinq-primary disabled:opacity-50 text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer"
                           >
                             <Send className="h-3.5 w-3.5" />
-                            {sendingQuickReply ? "Sending..." : "Send Reply"}
+                            {sendingQuickReply ? "Sending…" : "Send"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openReply(detail.message, false)}
+                            className="h-8 px-2.5 rounded-md text-[12.5px] text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                          >
+                            Open full editor
                           </button>
                         </div>
                       </form>
                     </div>
-                  </>
-                )}
-              </main>
-            )}
+                  </div>
+                </>
+              )}
+            </main>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Modals */}
@@ -1859,7 +1632,7 @@ export function WebmailApp({
         </div>
       )}
 
-      {/* Mobile Floating Compose Button (matches Zinq Mobile.dc.html) */}
+      {/* Mobile floating compose (list padding keeps it off the last row) */}
       {!selectedId && (
         <button
           type="button"
@@ -1867,46 +1640,37 @@ export function WebmailApp({
             setComposeInitial(undefined);
             setComposeOpen(true);
           }}
-          className="md:hidden fixed right-4 bottom-20 z-30 h-[52px] px-4 rounded-2xl btn-zinq-primary shadow-lg flex items-center gap-2 font-semibold text-sm cursor-pointer"
-          aria-label="Compose email"
+          className="md:hidden fixed right-4 bottom-20 z-30 h-14 pl-4 pr-5 rounded-2xl btn-zinq-primary shadow-lg flex items-center gap-2 font-semibold text-sm cursor-pointer"
+          aria-label="New message"
         >
-          <PenSquare className="h-4 w-4" />
-          <span>Compose</span>
+          <PenSquare className="h-5 w-5" />
+          <span>New</span>
         </button>
       )}
 
-      {/* Mobile Bottom Tab Bar (44px+ touch targets) */}
+      {/* Mobile bottom tab bar (44px+ touch targets) */}
       <nav
         style={{
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t flex items-center justify-around px-2 py-1"
+        className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t flex items-center justify-around px-2 py-1 text-slate-600 dark:text-zinc-300"
       >
         <button
           type="button"
-          onClick={() => {
-            setActiveView("home");
-            setSelectedId("");
-            setDetail(null);
-          }}
-          className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-            activeView === "home" ? "text-[#3F6E0A] dark:text-[var(--env-accent)] font-semibold" : "text-slate-500 dark:text-zinc-400"
-          }`}
+          onClick={() => setSidebarOpen(true)}
+          className="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
         >
-          <Home className="h-5 w-5" />
-          <span>Home</span>
+          <Menu className="h-5 w-5" />
+          <span>Folders</span>
         </button>
         <button
           type="button"
-          onClick={() => {
-            setActiveView("mail");
-            setFolder("inbox");
-            setSelectedId("");
-            setDetail(null);
-          }}
-          className={`flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-            activeView === "mail" ? "text-[#3F6E0A] dark:text-[var(--env-accent)] font-semibold" : "text-slate-500 dark:text-zinc-400"
+          onClick={() => goToFolder("inbox")}
+          className={`flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] ${
+            folder === "inbox" && !activeLabelId && !activeSharedId
+              ? "font-semibold text-[var(--env-accent-ink)]"
+              : "font-medium"
           }`}
         >
           <Inbox className="h-5 w-5" />
@@ -1914,11 +1678,8 @@ export function WebmailApp({
         </button>
         <button
           type="button"
-          onClick={() => {
-            setActiveView("mail");
-            searchInputRef.current?.focus();
-          }}
-          className="flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400"
+          onClick={() => searchInputRef.current?.focus()}
+          className="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
         >
           <Search className="h-5 w-5" />
           <span>Search</span>
@@ -1926,7 +1687,7 @@ export function WebmailApp({
         <button
           type="button"
           onClick={() => setSettingsOpen(true)}
-          className="flex-1 min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400"
+          className="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
         >
           <Settings className="h-5 w-5" />
           <span>Settings</span>
