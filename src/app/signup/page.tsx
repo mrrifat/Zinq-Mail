@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
@@ -23,6 +23,16 @@ export default function CloudSignupPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+
+  // Preselect the plan chosen on the homepage (/signup?plan=team).
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("plan");
+    const match = PLANS.find((p) => p.id === requested);
+    if (match) {
+      const id = requestAnimationFrame(() => setPlanId(match.id));
+      return () => cancelAnimationFrame(id);
+    }
+  }, []);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {

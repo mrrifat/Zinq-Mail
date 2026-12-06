@@ -21,6 +21,9 @@ const RESERVED_FREE_USERNAMES = new Set([
   "zinq", "zinqmail",
 ]);
 
+const FREE_DOMAINS = ["zinqmail.app", "zinq.email", "zinq.im"] as const;
+type FreeDomain = (typeof FREE_DOMAINS)[number];
+
 const freeSignupSchema = z.object({
   name: z.string().trim().min(2).max(80),
   username: z
@@ -30,7 +33,7 @@ const freeSignupSchema = z.object({
     .min(3)
     .max(32)
     .regex(/^[a-z0-9._-]+$/, "Only letters, numbers, dots, hyphens, underscores"),
-  primaryDomain: z.enum(["zinq.email", "zinq.im"]).default("zinq.email"),
+  primaryDomain: z.enum(FREE_DOMAINS).default("zinqmail.app"),
   claimBoth: z.boolean().default(true),
   password: z.string().min(8).max(128),
   turnstileToken: z.string().optional(),
@@ -48,12 +51,9 @@ function ensureFreeOrgAndDomains() {
     ) VALUES (?, 'Zinq Free', 'zinq-free', ?, 'free', 'active', ?, -1, 0)`
   ).run(orgId, freePlan.pooledStorageBytes, freePlan.pooledStorageBytes);
 
-  const ids: Record<"zinq.email" | "zinq.im", string> = {
-    "zinq.email": "",
-    "zinq.im": "",
-  };
+  const ids = {} as Record<FreeDomain, string>;
 
-  for (const domName of ["zinq.email", "zinq.im"] as const) {
+  for (const domName of FREE_DOMAINS) {
     let row = db
       .prepare("SELECT id FROM domains WHERE name = ?")
       .get(domName) as { id: string } | undefined;
@@ -88,17 +88,21 @@ export async function GET(req: NextRequest) {
   }
 
   const db = getDb();
-  const emailTaken = db
-    .prepare("SELECT 1 FROM users WHERE lower(email) = ?")
-    .get(`${username}@zinq.email`);
-  const imTaken = db
-    .prepare("SELECT 1 FROM users WHERE lower(email) = ?")
-    .get(`${username}@zinq.im`);
+  const available = {} as Record<FreeDomain, boolean>;
+  for (const dom of FREE_DOMAINS) {
+    const address = `${username}@${dom}`;
+    const taken =
+      db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(address) ||
+      db.prepare("SELECT 1 FROM aliases WHERE lower(address) = ?").get(address);
+    available[dom] = !taken;
+  }
 
   return NextResponse.json({
     username,
-    zinqEmailAvailable: !emailTaken,
-    zinqImAvailable: !imTaken,
+    available,
+    zinqmailAppAvailable: available["zinqmail.app"],
+    zinqEmailAvailable: available["zinq.email"],
+    zinqImAvailable: available["zinq.im"],
   });
 }
 
@@ -149,13 +153,18 @@ export async function POST(req: NextRequest) {
   const db = getDb();
   const { orgId, domainIds } = ensureFreeOrgAndDomains();
   const primaryEmail = `${parsed.data.username}@${parsed.data.primaryDomain}`;
-  const secondaryDomain =
-    parsed.data.primaryDomain === "zinq.email" ? "zinq.im" : "zinq.email";
-  const secondaryEmail = `${parsed.data.username}@${secondaryDomain}`;
+  const secondaryDomains = FREE_DOMAINS.filter(
+    (d) => d !== parsed.data.primaryDomain
+  );
+  const secondaryEmails = secondaryDomains.map(
+    (d) => `${parsed.data.username}@${d}`
+  );
 
-  const taken = db
-    .prepare("SELECT 1 FROM users WHERE lower(email) = ? OR lower(email) = ?")
-    .get(primaryEmail, secondaryEmail);
+  const taken = [primaryEmail, ...secondaryEmails].some(
+    (address) =>
+      db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(address) ||
+      db.prepare("SELECT 1 FROM aliases WHERE lower(address) = ?").get(address)
+  );
   if (taken) {
     return NextResponse.json(
       { error: "That username is already taken." },
@@ -180,17 +189,22 @@ export async function POST(req: NextRequest) {
     freeQuota
   );
 
+  // claimBoth (kept for API compatibility) reserves the username on every
+  // other free domain as an alias that delivers to the primary inbox.
   if (parsed.data.claimBoth) {
-    db.prepare(
+    const insertAlias = db.prepare(
       `INSERT OR IGNORE INTO aliases (id, org_id, domain_id, address, type, targets)
        VALUES (?, ?, ?, ?, 'alias', ?)`
-    ).run(
-      crypto.randomUUID(),
-      orgId,
-      domainIds[secondaryDomain],
-      secondaryEmail,
-      JSON.stringify([primaryEmail])
     );
+    secondaryDomains.forEach((dom, i) => {
+      insertAlias.run(
+        crypto.randomUUID(),
+        orgId,
+        domainIds[dom],
+        secondaryEmails[i],
+        JSON.stringify([primaryEmail])
+      );
+    });
   }
 
   const sessionId = createUserSession(userId, {
@@ -210,7 +224,8 @@ export async function POST(req: NextRequest) {
       user: {
         id: userId,
         email: primaryEmail,
-        aliasEmail: parsed.data.claimBoth ? secondaryEmail : null,
+        aliasEmail: parsed.data.claimBoth ? secondaryEmails[0] : null,
+        aliasEmails: parsed.data.claimBoth ? secondaryEmails : [],
         name: parsed.data.name,
       },
     },
