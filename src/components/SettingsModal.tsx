@@ -31,6 +31,8 @@ interface SettingsModalProps {
   user: UserProfile;
   themeId: ThemeId;
   onSelectTheme: (id: ThemeId) => void;
+  density: "comfortable" | "compact";
+  onChangeDensity: (d: "comfortable" | "compact") => void;
   initialTab?: SettingsTab;
   onClose: () => void;
   onSaved: () => void;
@@ -69,6 +71,8 @@ export function SettingsModal({
   user,
   themeId,
   onSelectTheme,
+  density,
+  onChangeDensity,
   initialTab = "general",
   onClose,
   onSaved,
@@ -426,8 +430,42 @@ export function SettingsModal({
           )}
 
           {tab === "appearance" && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Display Density
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Choose how compact the message list appears.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(["comfortable", "compact"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => onChangeDensity(mode)}
+                      className={`px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        density === mode
+                          ? "border-[#11151B] dark:border-[var(--env-accent)] bg-slate-50 dark:bg-zinc-800"
+                          : "border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800/50"
+                      }`}
+                    >
+                      <div className="text-xs font-semibold capitalize text-slate-900 dark:text-white">
+                        {mode}
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        {mode === "comfortable"
+                          ? "Relaxed spacing between rows"
+                          : "Fit more threads on screen"}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-zinc-800">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     Theme
