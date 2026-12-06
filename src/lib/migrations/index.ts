@@ -525,6 +525,40 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 10,
+    name: "010_outbound_queue",
+    up(db) {
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS outbound_queue (
+          id TEXT PRIMARY KEY,
+          sent_message_id TEXT NOT NULL,
+          sender_user_id TEXT NOT NULL,
+          from_email TEXT NOT NULL,
+          from_name TEXT NOT NULL DEFAULT '',
+          recipient TEXT NOT NULL,
+          to_emails TEXT NOT NULL DEFAULT '[]',
+          cc_emails TEXT NOT NULL DEFAULT '[]',
+          subject TEXT NOT NULL DEFAULT '(No subject)',
+          text_body TEXT NOT NULL DEFAULT '',
+          html_body TEXT NOT NULL DEFAULT '',
+          message_id_header TEXT NOT NULL DEFAULT '',
+          in_reply_to TEXT NOT NULL DEFAULT '',
+          attachments_json TEXT NOT NULL DEFAULT '[]',
+          status TEXT NOT NULL DEFAULT 'pending',
+          attempts INTEGER NOT NULL DEFAULT 0,
+          max_attempts INTEGER NOT NULL DEFAULT 8,
+          last_error TEXT NOT NULL DEFAULT '',
+          last_smtp_code INTEGER NOT NULL DEFAULT 0,
+          next_attempt_at TEXT NOT NULL DEFAULT (datetime('now')),
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_outbound_queue_due
+          ON outbound_queue(status, next_attempt_at);
+      `);
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {
