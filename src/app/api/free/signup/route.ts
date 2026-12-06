@@ -12,6 +12,14 @@ import { isFreeEdition } from "@/lib/edition";
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { verifyTurnstileToken } from "@/lib/turnstile";
+
+const RESERVED_FREE_USERNAMES = new Set([
+  "admin", "administrator", "postmaster", "abuse", "support", "security",
+  "noreply", "no-reply", "hostmaster", "webmaster", "billing", "help",
+  "root", "paypal", "google", "apple", "microsoft", "amazon", "bank",
+  "zinq", "zinqmail",
+]);
 
 const freeSignupSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -25,6 +33,7 @@ const freeSignupSchema = z.object({
   primaryDomain: z.enum(["zinq.email", "zinq.im"]).default("zinq.email"),
   claimBoth: z.boolean().default(true),
   password: z.string().min(8).max(128),
+  turnstileToken: z.string().optional(),
 });
 
 function ensureFreeOrgAndDomains() {
@@ -69,6 +78,14 @@ export async function GET(req: NextRequest) {
   if (!username || !/^[a-z0-9._-]{3,32}$/.test(username)) {
     return NextResponse.json({ available: false, reason: "Invalid username" });
   }
+  if (RESERVED_FREE_USERNAMES.has(username)) {
+    return NextResponse.json({
+      username,
+      zinqEmailAvailable: false,
+      zinqImAvailable: false,
+      reason: "Reserved username",
+    });
+  }
 
   const db = getDb();
   const emailTaken = db
@@ -92,6 +109,12 @@ export async function POST(req: NextRequest) {
       { status: 403 }
     );
   }
+  if (process.env.ZINQ_FREE_SIGNUPS_ENABLED === "false") {
+    return NextResponse.json(
+      { error: "Free signups are temporarily paused. Please try again later." },
+      { status: 503 }
+    );
+  }
 
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`free-signup:${ip}`, 5, 60_000);
@@ -107,6 +130,18 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Invalid signup details" },
+      { status: 400 }
+    );
+  }
+  if (RESERVED_FREE_USERNAMES.has(parsed.data.username)) {
+    return NextResponse.json(
+      { error: "That username is reserved." },
+      { status: 400 }
+    );
+  }
+  if (!(await verifyTurnstileToken(parsed.data.turnstileToken, ip))) {
+    return NextResponse.json(
+      { error: "CAPTCHA verification failed" },
       { status: 400 }
     );
   }

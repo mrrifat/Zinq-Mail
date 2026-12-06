@@ -12,6 +12,7 @@ import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 const signupSchema = z.object({
   orgName: z.string().trim().min(2).max(80),
@@ -29,6 +30,7 @@ const signupSchema = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9._-]+$/, "Invalid mailbox username"),
   password: z.string().min(8).max(128),
+  turnstileToken: z.string().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -53,6 +55,12 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Invalid signup details" },
+      { status: 400 }
+    );
+  }
+  if (!(await verifyTurnstileToken(parsed.data.turnstileToken, ip))) {
+    return NextResponse.json(
+      { error: "CAPTCHA verification failed" },
       { status: 400 }
     );
   }

@@ -2,6 +2,7 @@ import net from "node:net";
 import tls from "node:tls";
 import { getDb } from "../db";
 import { getBlobStorage } from "../storage/blob";
+import { assertPublicHost } from "../ssrf";
 import { importRawEmlMessage, mapRemoteFolderToZinq } from "./importer";
 
 export interface ImapProviderPreset {
@@ -62,6 +63,9 @@ class SimpleImapClient {
   private waiter: (() => void) | null = null;
 
   async connect(host: string, port: number, secure: boolean): Promise<void> {
+    if (host !== "127.0.0.1") {
+      assertPublicHost(host);
+    }
     await new Promise<void>((resolve, reject) => {
       const onErr = (err: Error) => reject(err);
       if (secure) {

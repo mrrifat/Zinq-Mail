@@ -12,6 +12,11 @@ import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { checkAndRecordOutboundSend } from "../cloud/plans";
 import { isCloudEdition, isFreeEdition } from "../edition";
 import { hasStorageCapacity } from "./message-cleanup";
+import { isEmailSuppressed } from "./suppression";
+
+const OUTBOUND_DANGEROUS_EXT = new Set([
+  ".exe", ".bat", ".cmd", ".scr", ".vbs", ".js", ".msi", ".ps1", ".hta", ".com",
+]);
 
 export interface OutgoingAttachment {
   filename: string;
@@ -59,6 +64,14 @@ export async function sendEmail(input: SendMailInput): Promise<{
   outcomes: DeliveryOutcome[];
 }> {
   const db = getDb();
+  for (const att of input.attachments || []) {
+    const lowerName = (att.filename || "").toLowerCase();
+    for (const ext of OUTBOUND_DANGEROUS_EXT) {
+      if (lowerName.endsWith(ext)) {
+        throw new Error(`Executable attachment "${att.filename}" is blocked outbound.`);
+      }
+    }
+  }
   const estBytes =
     Buffer.byteLength(input.textBody || "", "utf8") +
     Buffer.byteLength(input.htmlBody || "", "utf8") +
@@ -288,6 +301,42 @@ export async function sendEmail(input: SendMailInput): Promise<{
 
   // 3. Deliver external recipients via Mailgun API, SMTP relay, or direct MX
   if (externalRecipients.length > 0) {
+    if ((isCloudEdition() || isFreeEdition()) && externalRecipients.length > 50) {
+      const senderOrg = db
+        .prepare(
+          "SELECT o.plan_id FROM users u LEFT JOIN organisations o ON o.id = u.org_id WHERE u.id = ?"
+        )
+        .get(input.senderUserId) as { plan_id?: string } | undefined;
+      if (senderOrg?.plan_id === "free" || senderOrg?.plan_id === "solo") {
+        for (const r of externalRecipients) {
+          outcomes.push({
+            recipient: r,
+            status: "failed",
+            detail: "Bulk sends over 50 recipients are blocked on Free and Solo plans.",
+          });
+        }
+        return { messageId: sentMsgId, threadId, outcomes };
+      }
+    }
+
+    const activeExternal: string[] = [];
+    for (const r of externalRecipients) {
+      if (isEmailSuppressed(db, r)) {
+        outcomes.push({
+          recipient: r,
+          status: "failed",
+          detail: "Recipient suppressed due to prior bounce or complaint",
+        });
+      } else {
+        activeExternal.push(r);
+      }
+    }
+    if (activeExternal.length === 0) {
+      return { messageId: sentMsgId, threadId, outcomes };
+    }
+    externalRecipients.length = 0;
+    externalRecipients.push(...activeExternal);
+
     if (isCloudEdition() || isFreeEdition()) {
       const sendCheck = checkAndRecordOutboundSend(
         db,
