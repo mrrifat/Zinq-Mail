@@ -8,6 +8,7 @@ import {
 } from "./routing";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { sendWebPushToUser } from "../push";
+import { poolForPlan, selectSendingIpForPlan } from "./ip-pools";
 import { checkAndRecordOutboundSend } from "../cloud/plans";
 import { isCloudEdition, isFreeEdition } from "../edition";
 import { hasStorageCapacity } from "./message-cleanup";
@@ -447,6 +448,14 @@ export async function sendEmail(input: SendMailInput): Promise<{
       }
     };
 
+    const senderOrgRow = db
+      .prepare(
+        "SELECT o.plan_id FROM users u LEFT JOIN organisations o ON o.id = u.org_id WHERE u.id = ?"
+      )
+      .get(input.senderUserId) as { plan_id?: string } | undefined;
+    const senderPool = poolForPlan(senderOrgRow?.plan_id);
+    const selectedIp = selectSendingIpForPlan(senderOrgRow?.plan_id);
+
     if ((mailgunKey && mailgunDomain) || relayHost) {
       try {
         const res = await deliverViaTransport({
@@ -463,6 +472,8 @@ export async function sendEmail(input: SendMailInput): Promise<{
           inReplyTo: input.inReplyTo,
           attachments: nodemailerAttachments,
           dkim: dkimConfig,
+          localAddress: selectedIp?.ip_address,
+          pool: senderPool,
         });
         for (const r of externalRecipients) {
           outcomes.push({
@@ -492,6 +503,8 @@ export async function sendEmail(input: SendMailInput): Promise<{
             inReplyTo: input.inReplyTo,
             attachments: nodemailerAttachments,
             dkim: dkimConfig,
+            localAddress: selectedIp?.ip_address,
+            pool: senderPool,
           });
           outcomes.push({
             recipient,

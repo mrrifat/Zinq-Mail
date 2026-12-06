@@ -708,6 +708,102 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 12,
+    name: "012_platform_ops_pg_queue_ips_abuse_status",
+    up(db) {
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS worker_jobs (
+          id TEXT PRIMARY KEY,
+          queue TEXT NOT NULL DEFAULT 'default',
+          job_type TEXT NOT NULL,
+          payload_json TEXT NOT NULL DEFAULT '{}',
+          status TEXT NOT NULL DEFAULT 'pending',
+          priority INTEGER NOT NULL DEFAULT 0,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          max_attempts INTEGER NOT NULL DEFAULT 5,
+          run_at TEXT NOT NULL DEFAULT (datetime('now')),
+          locked_by TEXT NOT NULL DEFAULT '',
+          locked_at TEXT NOT NULL DEFAULT '',
+          last_error TEXT NOT NULL DEFAULT '',
+          result_json TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_worker_jobs_claim
+          ON worker_jobs(status, queue, priority DESC, run_at ASC);
+
+        CREATE TABLE IF NOT EXISTS sending_ips (
+          id TEXT PRIMARY KEY,
+          ip_address TEXT NOT NULL UNIQUE,
+          pool TEXT NOT NULL DEFAULT 'paid',
+          status TEXT NOT NULL DEFAULT 'warming',
+          warmup_stage INTEGER NOT NULL DEFAULT 1,
+          warmup_started_at TEXT NOT NULL DEFAULT (datetime('now')),
+          daily_limit INTEGER NOT NULL DEFAULT 50,
+          sent_today INTEGER NOT NULL DEFAULT 0,
+          last_sent_date TEXT NOT NULL DEFAULT '',
+          ptr_hostname TEXT NOT NULL DEFAULT '',
+          notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_sending_ips_pool ON sending_ips(pool, status);
+
+        CREATE TABLE IF NOT EXISTS billing_alerts (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL,
+          alert_type TEXT NOT NULL,
+          threshold_pct INTEGER NOT NULL DEFAULT 80,
+          current_value INTEGER NOT NULL DEFAULT 0,
+          limit_value INTEGER NOT NULL DEFAULT 0,
+          message TEXT NOT NULL DEFAULT '',
+          acknowledged INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(org_id, alert_type)
+        );
+        CREATE INDEX IF NOT EXISTS idx_billing_alerts_org ON billing_alerts(org_id, acknowledged);
+
+        CREATE TABLE IF NOT EXISTS abuse_cases (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL DEFAULT '',
+          user_id TEXT NOT NULL DEFAULT '',
+          email TEXT NOT NULL DEFAULT '',
+          reason TEXT NOT NULL,
+          severity TEXT NOT NULL DEFAULT 'medium',
+          evidence_json TEXT NOT NULL DEFAULT '{}',
+          status TEXT NOT NULL DEFAULT 'open',
+          resolved_by TEXT NOT NULL DEFAULT '',
+          resolved_at TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_abuse_cases_status ON abuse_cases(status, severity, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS uptime_checks (
+          id TEXT PRIMARY KEY,
+          component TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'operational',
+          latency_ms INTEGER NOT NULL DEFAULT 0,
+          detail TEXT NOT NULL DEFAULT '',
+          checked_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_uptime_checks_comp ON uptime_checks(component, checked_at DESC);
+
+        CREATE TABLE IF NOT EXISTS error_events (
+          id TEXT PRIMARY KEY,
+          source TEXT NOT NULL DEFAULT 'server',
+          level TEXT NOT NULL DEFAULT 'error',
+          message TEXT NOT NULL,
+          stack TEXT NOT NULL DEFAULT '',
+          context_json TEXT NOT NULL DEFAULT '{}',
+          sentry_event_id TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_error_events_created ON error_events(created_at DESC);
+      `);
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {
