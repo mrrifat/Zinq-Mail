@@ -1,0 +1,504 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Check, Copy, KeyRound, Laptop, Lock, Trash2 } from "lucide-react";
+import type { UserPreferences } from "@/lib/settings/preferences";
+import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
+
+interface SessionItem {
+  id: string;
+  user_agent: string;
+  ip: string;
+  created_at: string;
+  last_seen_at: string;
+  isCurrent: boolean;
+}
+
+interface AppPasswordItem {
+  id: string;
+  label: string;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export function SectionSecurity({
+  initialTotpEnabled,
+  prefs,
+  onPrefsChange,
+}: {
+  initialTotpEnabled: boolean;
+  prefs: UserPreferences;
+  onPrefsChange: (patch: Partial<UserPreferences>) => void;
+}) {
+  const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null
+  );
+
+  // Password change
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [revokeOthers, setRevokeOthers] = useState(true);
+  const [pwSaving, setPwSaving] = useState(false);
+
+  // 2FA
+  const [totpEnabled, setTotpEnabled] = useState(initialTotpEnabled);
+  const [totpSecret, setTotpSecret] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [disablePw, setDisablePw] = useState("");
+
+  // Sessions & App passwords
+  const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [appPasswords, setAppPasswords] = useState<AppPasswordItem[]>([]);
+  const [newAppLabel, setNewAppLabel] = useState("");
+  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
+  const [copiedSecret, setCopiedSecret] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/sessions").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/settings/app-passwords").then((r) => (r.ok ? r.json() : null)),
+    ]).then(([s, a]) => {
+      if (!active) return;
+      if (s?.sessions) setSessions(s.sessions);
+      if (a?.appPasswords) setAppPasswords(a.appPasswords);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    if (newPassword !== confirmPassword) {
+      setMsg({ type: "err", text: "New passwords do not match" });
+      return;
+    }
+    setPwSaving(true);
+    try {
+      const res = await fetch("/api/settings/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword, revokeOthers }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMsg({ type: "err", text: data.error || "Password update failed" });
+        return;
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setMsg({ type: "ok", text: "Password updated successfully." });
+    } finally {
+      setPwSaving(false);
+    }
+  }
+
+  async function start2fa() {
+    const res = await fetch("/api/settings/2fa", { method: "POST" });
+    if (res.ok) {
+      const data = await res.json();
+      setTotpSecret(data.secret);
+    }
+  }
+
+  async function confirm2fa(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/settings/2fa", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: totpCode }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg({ type: "err", text: data.error || "Invalid verification code" });
+      return;
+    }
+    setTotpEnabled(true);
+    setTotpSecret(null);
+    setTotpCode("");
+    setMsg({ type: "ok", text: "Two-factor authentication enabled." });
+  }
+
+  async function disable2fa(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/settings/2fa", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: disablePw }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg({ type: "err", text: data.error || "Could not disable 2FA" });
+      return;
+    }
+    setTotpEnabled(false);
+    setDisablePw("");
+    setMsg({ type: "ok", text: "Two-factor authentication disabled." });
+  }
+
+  async function signOutOtherSessions() {
+    const res = await fetch("/api/sessions", { method: "DELETE" });
+    if (res.ok) {
+      setSessions((prev) => prev.filter((s) => s.isCurrent));
+      setMsg({ type: "ok", text: "Signed out all other active sessions." });
+    }
+  }
+
+  async function createAppPassword(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/settings/app-passwords", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: newAppLabel || "Mail App" }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setCreatedSecret(data.password);
+      setNewAppLabel("");
+      setAppPasswords((prev) => [
+        {
+          id: data.id,
+          label: data.label,
+          last_used_at: null,
+          created_at: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    }
+  }
+
+  async function deleteAppPassword(id: string) {
+    const res = await fetch(
+      `/api/settings/app-passwords?id=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      setAppPasswords((prev) => prev.filter((a) => a.id !== id));
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <SectionHeader
+        title="Security"
+        description="Manage your password, two-factor authentication, app passwords, recovery email, and active sessions."
+      />
+
+      {msg && (
+        <div
+          role="status"
+          className={`rounded-lg px-4 py-2.5 text-xs font-medium border ${
+            msg.type === "ok"
+              ? "bg-[#EFF8D8] border-[#C6F24E] text-[#1F3A03]"
+              : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
+          }`}
+        >
+          {msg.text}
+        </div>
+      )}
+
+      <SettingCard
+        title="Change password"
+        description="Choose a strong password of at least 8 characters."
+      >
+        <form onSubmit={handleChangePassword} className="py-2 space-y-3 max-w-md">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#4B5563] dark:text-[#B4BDC8]">
+            <KeyRound className="w-3.5 h-3.5" />
+            Account password
+          </div>
+          <input
+            type="password"
+            required
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="Current password"
+            aria-label="Current password"
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="w-full min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 text-sm"
+          />
+          <input
+            type="password"
+            required
+            minLength={8}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="New password (min 8 chars)"
+            aria-label="New password"
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="w-full min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 text-sm"
+          />
+          <input
+            type="password"
+            required
+            minLength={8}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Confirm new password"
+            aria-label="Confirm new password"
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="w-full min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 text-sm"
+          />
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={revokeOthers}
+              onChange={(e) => setRevokeOthers(e.target.checked)}
+            />
+            Sign out all other devices
+          </label>
+          <button
+            type="submit"
+            disabled={pwSaving}
+            style={{
+              backgroundColor: "var(--env-accent)",
+              color: "var(--env-on-accent)",
+            }}
+            className="min-h-[44px] sm:min-h-[36px] rounded-lg px-4 text-xs font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {pwSaving ? "Updating..." : "Update password"}
+          </button>
+        </form>
+      </SettingCard>
+
+      <SettingCard
+        title="Two-factor authentication (TOTP)"
+        description="Require an authenticator code when signing in."
+      >
+        <SettingRow
+          label="Status"
+          description={
+            totpEnabled
+              ? "Two-factor authentication is active."
+              : "Not enabled yet."
+          }
+        >
+          {totpEnabled ? (
+            <form onSubmit={disable2fa} className="flex gap-2">
+              <input
+                type="password"
+                required
+                value={disablePw}
+                onChange={(e) => setDisablePw(e.target.value)}
+                placeholder="Confirm password"
+                style={{
+                  backgroundColor: "var(--env-canvas-bg)",
+                  borderColor: "var(--env-card-border)",
+                }}
+                className="min-h-[36px] rounded-lg border px-2.5 text-xs w-36"
+              />
+              <button
+                type="submit"
+                className="min-h-[36px] rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700 dark:border-red-800 dark:text-red-300 cursor-pointer"
+              >
+                Disable 2FA
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={start2fa}
+              style={{
+                backgroundColor: "var(--env-accent)",
+                color: "var(--env-on-accent)",
+              }}
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              Enable 2FA
+            </button>
+          )}
+        </SettingRow>
+
+        {totpSecret && (
+          <form onSubmit={confirm2fa} className="pt-3 space-y-2.5">
+            <div className="text-xs">
+              Add this secret key to your authenticator app:
+            </div>
+            <code className="block rounded-lg bg-black/5 dark:bg-white/10 px-3 py-2 text-xs font-mono">
+              {totpSecret}
+            </code>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                required
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                placeholder="6-digit code"
+                style={{
+                  backgroundColor: "var(--env-canvas-bg)",
+                  borderColor: "var(--env-card-border)",
+                }}
+                className="min-h-[36px] rounded-lg border px-3 text-xs font-mono w-36"
+              />
+              <button
+                type="submit"
+                style={{
+                  backgroundColor: "var(--env-accent)",
+                  color: "var(--env-on-accent)",
+                }}
+                className="min-h-[36px] rounded-lg px-3.5 text-xs font-semibold cursor-pointer"
+              >
+                Verify & activate
+              </button>
+            </div>
+          </form>
+        )}
+      </SettingCard>
+
+      <SettingCard
+        title="Recovery email"
+        description="Used for security alerts and account recovery."
+      >
+        <SettingRow label="Recovery address" htmlFor="recovery-email-input">
+          <input
+            id="recovery-email-input"
+            type="email"
+            value={prefs.recoveryEmail}
+            onChange={(e) => onPrefsChange({ recoveryEmail: e.target.value })}
+            placeholder="backup@example.com"
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="w-64 min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 text-xs font-mono"
+          />
+        </SettingRow>
+      </SettingCard>
+
+      <SettingCard
+        title="App passwords"
+        description="Generate dedicated passwords for IMAP/SMTP mail clients."
+      >
+        <div className="py-2 space-y-3">
+          {createdSecret && (
+            <div className="rounded-lg border border-[#C6F24E] bg-[#EFF8D8] p-3 flex items-center justify-between gap-2 text-[#11151B]">
+              <div>
+                <div className="text-xs font-semibold">
+                  Copy this password now (shown once):
+                </div>
+                <code className="text-xs font-mono">{createdSecret}</code>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(createdSecret);
+                  setCopiedSecret(true);
+                  setTimeout(() => setCopiedSecret(false), 1500);
+                }}
+                className="px-2.5 py-1 rounded bg-white text-xs font-medium border inline-flex items-center gap-1"
+              >
+                {copiedSecret ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                {copiedSecret ? "Copied" : "Copy"}
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={createAppPassword} className="flex gap-2">
+            <input
+              type="text"
+              value={newAppLabel}
+              onChange={(e) => setNewAppLabel(e.target.value)}
+              placeholder="e.g. Apple Mail on iPhone"
+              aria-label="App password label"
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className="flex-1 min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 text-xs"
+            />
+            <button
+              type="submit"
+              style={{
+                backgroundColor: "var(--env-accent)",
+                color: "var(--env-on-accent)",
+              }}
+              className="min-h-[44px] sm:min-h-[34px] rounded-lg px-3.5 text-xs font-semibold cursor-pointer"
+            >
+              Generate
+            </button>
+          </form>
+
+          {appPasswords.map((ap) => (
+            <div
+              key={ap.id}
+              className="py-2 flex items-center justify-between border-t border-[var(--env-card-border)]"
+            >
+              <div>
+                <div className="text-xs font-medium">{ap.label}</div>
+                <div className="text-[11px] font-mono text-[#4B5563] dark:text-[#B4BDC8]">
+                  Created {ap.created_at}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => deleteAppPassword(ap.id)}
+                aria-label={`Revoke ${ap.label}`}
+                className="p-1.5 text-red-600 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </SettingCard>
+
+      <SettingCard
+        title="Active sessions & recent login activity"
+        description="Review devices signed in to your mailbox."
+      >
+        <div className="py-2 space-y-2">
+          {sessions.some((s) => !s.isCurrent) && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={signOutOtherSessions}
+                className="text-xs font-medium text-red-600 hover:underline cursor-pointer"
+              >
+                Sign out all other devices
+              </button>
+            </div>
+          )}
+          {sessions.map((s) => (
+            <div
+              key={s.id}
+              className="py-2.5 flex items-center gap-3 border-t border-[var(--env-card-border)]"
+            >
+              <Laptop className="w-4 h-4 shrink-0 text-[#4B5563] dark:text-[#B4BDC8]" />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-medium truncate">
+                  {s.user_agent || "Web browser"}{" "}
+                  {s.isCurrent && (
+                    <span className="ml-1.5 rounded-full bg-[var(--env-accent-soft)] px-2 py-0.5 text-[10px] font-semibold">
+                      Current
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] font-mono text-[#4B5563] dark:text-[#B4BDC8]">
+                  IP: {s.ip || "Unknown"} · Signed in {s.created_at} · Last seen{" "}
+                  {s.last_seen_at}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </SettingCard>
+    </div>
+  );
+}
