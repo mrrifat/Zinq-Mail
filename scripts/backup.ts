@@ -57,9 +57,9 @@ async function main() {
     const res = await runNightlyBackup({ requireS3 });
     console.log(`[Zinq Nightly Backup] Local: ${res.archivePath}`);
     if (res.s3) {
-      console.log(`[Zinq Nightly Backup] S3/R2: ${res.s3.uri}`);
+      console.log(`[Zinq Nightly Backup] Backblaze B2: ${res.s3.uri}`);
     } else {
-      console.log("[Zinq Nightly Backup] S3/R2 not configured; local only.");
+      console.log("[Zinq Nightly Backup] Backblaze B2 not configured; local only.");
     }
     return;
   }
@@ -67,7 +67,7 @@ async function main() {
   if (cmd === "list-s3") {
     const items = await listS3Backups();
     if (items.length === 0) {
-      console.log("[Zinq Backup] No backups found in S3/R2.");
+      console.log("[Zinq Backup] No backups found in Backblaze B2.");
       return;
     }
     for (const item of items) {

@@ -33,7 +33,7 @@ export const COMPARISONS: ComparisonPageData[] = [
       { feature: "Self-hosting option", zinq: "Yes (AGPL-3.0 Docker + Postgres/SQLite)", competitor: "No" },
       { feature: "Shared inboxes & aliases", zinq: "Included in all plans", competitor: "Requires Google Groups or extra seats" },
       { feature: "IMAP / SMTP access", zinq: "Native IMAP4rev1/2 + Submission (587/465)", competitor: "OAuth-restricted / App Passwords" },
-      { feature: "Data ownership & export", zinq: "Full .eml + S3/R2 + SQLite/Postgres backup", competitor: "Google Takeout" },
+      { feature: "Data ownership & export", zinq: "Full .eml + Backblaze B2 + SQLite/Postgres backup", competitor: "Google Takeout" },
     ],
     bestForZinq: [
       "Teams tired of paying $1,300+/yr just for custom-domain email",
@@ -100,7 +100,7 @@ export const COMPARISONS: ComparisonPageData[] = [
     rows: [
       { feature: "15-user team cost", zinq: "$19/mo (150 GB pooled)", competitor: "$75–$90/mo" },
       { feature: "Open-source & self-hostable", zinq: "Yes (AGPL-3.0)", competitor: "No (hosted only)" },
-      { feature: "S3 / Cloudflare R2 blob storage", zinq: "Built-in", competitor: "N/A" },
+      { feature: "Backblaze B2 blob storage", zinq: "Built-in (US & EU regions)", competitor: "N/A" },
       { feature: "IMAP/SMTP & Autoconfig", zinq: "Included", competitor: "Included" },
       { feature: "Free @zinq.email tier", zinq: "Yes (1 GB free)", competitor: "30-day trial only" },
     ],

@@ -13,7 +13,7 @@ Tagline: **"Business email without the per-seat tax."**
 ### Phase 0: Foundations & Security
 - [x] Versioned SQLite migrations (`schema_migrations` table, `#1` baseline + `#2` Phase 0 schema)
 - [x] `DbAdapter` boundary (`src/lib/storage/db-adapter.ts`) for future Postgres support
-- [x] `BlobStorage` layer (`src/lib/storage/blob.ts`) supporting local disk + S3/R2, plus one-time base64 attachment migration
+- [x] `BlobStorage` layer (`src/lib/storage/blob.ts`) supporting local disk + Backblaze B2 (US & EU), plus one-time base64 attachment migration
 - [x] Inbound `STARTTLS` support on SMTP (`SMTP_TLS_CERT` / `SMTP_TLS_KEY` / `SMTP_TLS_DIR`)
 - [x] Inbound `SPF`, `DKIM`, `DMARC` verification (`mailauth`) + heuristic/`rspamd` spam filter + UI sender badges
 - [x] TOTP 2FA, active sessions list (*Log out other devices*), admin password reset, and locked public signup
@@ -56,7 +56,7 @@ Tagline: **"Business email without the per-seat tax."**
 - [x] Outgoing mail retry queue with exponential backoff (`outbound_queue`) + bounce NDRs
 - [x] PostgreSQL adapter (`PostgresSyncDb`, `PostgresAdapter`, `translateSqlForPostgres`) + `LISTEN/NOTIFY` for cross-replica IMAP `IDLE`
 - [x] Process supervision (`scripts/supervise.mjs`), split `web`/`mail`/`backup` Docker services, and per-port mail healthchecks (`scripts/mail-healthcheck.mjs`)
-- [x] Nightly S3/R2 & local `.tar.gz` backups with SHA-256 verification and restore CLI (`npm run backup`, `npm run restore`)
+- [x] Nightly Backblaze B2 & local `.tar.gz` backups with SHA-256 verification and restore CLI (`npm run backup`, `npm run restore`)
 
 ### Phase 8: Productivity, Ecosystem & Enterprise Compliance
 - [x] Contacts, scheduled send, undo send, reminders, email templates, FTS5 search, DMARC RUA analytics, and PWA push
