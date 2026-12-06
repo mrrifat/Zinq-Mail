@@ -4,6 +4,10 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { generateDkimKeyPair } from "./mail/dkim";
 import { SqliteAdapter, type DbAdapter } from "./storage/db-adapter";
+import {
+  PostgresAdapter,
+  PostgresSyncDb,
+} from "./storage/postgres-adapter";
 import { runMigrations } from "./migrations";
 import { getBlobStorage, migrateBase64Attachments } from "./storage/blob";
 
@@ -12,6 +16,18 @@ const globalForDb = globalThis as unknown as {
   __zinqAdapter?: DbAdapter;
 };
 
+export function getDatabaseDriver(): "sqlite" | "postgres" {
+  const explicit = (process.env.ZINQ_DB_DRIVER || "").toLowerCase();
+  if (explicit === "postgres" || explicit === "postgresql") return "postgres";
+  const url = process.env.DATABASE_URL || process.env.ZINQ_DATABASE_URL || "";
+  if (/^postgres(ql)?:\/\//i.test(url)) return "postgres";
+  return "sqlite";
+}
+
+export function getDatabaseUrl(): string {
+  return process.env.DATABASE_URL || process.env.ZINQ_DATABASE_URL || "";
+}
+
 export function getDbPath(): string {
   return (
     process.env.ZINQ_DB_PATH ||
@@ -19,14 +35,7 @@ export function getDbPath(): string {
   );
 }
 
-function initDatabase(db: DatabaseSync): DbAdapter {
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA busy_timeout = 5000;
-    PRAGMA foreign_keys = ON;
-  `);
-
-  const adapter = new SqliteAdapter(db);
+function seedInitialData(adapter: DbAdapter) {
   runMigrations(adapter);
   void migrateBase64Attachments(adapter, getBlobStorage()).catch((err) => {
     console.error("[Zinq Storage] Legacy attachment migration failed:", err);
@@ -66,13 +75,39 @@ function initDatabase(db: DatabaseSync): DbAdapter {
       dkim.privateKey
     );
   }
+}
 
+function initDatabase(db: DatabaseSync): DbAdapter {
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA busy_timeout = 5000;
+    PRAGMA foreign_keys = ON;
+  `);
+
+  const adapter = new SqliteAdapter(db);
+  seedInitialData(adapter);
   return adapter;
 }
 
 export function getDb(): DatabaseSync {
   if (globalForDb.__zinqDb) {
     return globalForDb.__zinqDb;
+  }
+
+  if (getDatabaseDriver() === "postgres") {
+    const url = getDatabaseUrl();
+    if (!url) {
+      throw new Error(
+        "DATABASE_URL (or ZINQ_DATABASE_URL) must be set when using the postgres driver"
+      );
+    }
+    const pgSync = new PostgresSyncDb(url);
+    const adapter = new PostgresAdapter(pgSync);
+    seedInitialData(adapter);
+    const dbCompat = adapter.asDatabaseSync();
+    globalForDb.__zinqDb = dbCompat;
+    globalForDb.__zinqAdapter = adapter;
+    return dbCompat;
   }
 
   const dbPath = getDbPath();

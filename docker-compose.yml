@@ -1,31 +1,82 @@
+x-zinq-env: &zinq-env
+  ZINQ_DEFAULT_DOMAIN: ${ZINQ_DEFAULT_DOMAIN:-yourdomain.com}
+  ZINQ_MAIL_HOST: ${ZINQ_MAIL_HOST:-}
+  ZINQ_DB_PATH: /app/data/zinq.db
+  ZINQ_STORAGE_DIR: /app/data/storage
+  DATABASE_URL: ${DATABASE_URL:-}
+  ZINQ_JWT_SECRET: ${ZINQ_JWT_SECRET:-}
+  SMTP_PORT: "25"
+  SMTP_SUBMISSION_PORT: "587"
+  SMTPS_PORT: "465"
+  IMAP_PORT: "143"
+  IMAPS_PORT: "993"
+  SMTP_RELAY_HOST: ${SMTP_RELAY_HOST:-}
+  SMTP_RELAY_PORT: ${SMTP_RELAY_PORT:-587}
+  SMTP_RELAY_SECURE: ${SMTP_RELAY_SECURE:-false}
+  SMTP_RELAY_USER: ${SMTP_RELAY_USER:-}
+  SMTP_RELAY_PASS: ${SMTP_RELAY_PASS:-}
+  ZINQ_ALLOW_SIGNUP: ${ZINQ_ALLOW_SIGNUP:-true}
+  ZINQ_DEMO_MODE: ${ZINQ_DEMO_MODE:-false}
+
 services:
-  zinq:
+  web:
     build: .
-    container_name: zinq-mail
+    container_name: zinq-web
+    command: ["node", "server.js"]
     restart: unless-stopped
     ports:
       - "3000:3000"
+    environment:
+      <<: *zinq-env
+      ZINQ_SERVICE: web
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  mail:
+    build: .
+    container_name: zinq-mail
+    command: ["./node_modules/.bin/tsx", "src/server/smtp.ts"]
+    restart: unless-stopped
+    ports:
       - "25:25"
       - "465:465"
       - "587:587"
       - "143:143"
       - "993:993"
     environment:
-      - ZINQ_DEFAULT_DOMAIN=${ZINQ_DEFAULT_DOMAIN:-yourdomain.com}
-      - ZINQ_MAIL_HOST=${ZINQ_MAIL_HOST:-}
-      - ZINQ_DB_PATH=/app/data/zinq.db
-      - ZINQ_JWT_SECRET=${ZINQ_JWT_SECRET:-}
-      - SMTP_PORT=25
-      - SMTP_SUBMISSION_PORT=587
-      - SMTPS_PORT=465
-      - IMAP_PORT=143
-      - IMAPS_PORT=993
-      - SMTP_RELAY_HOST=${SMTP_RELAY_HOST:-}
-      - SMTP_RELAY_PORT=${SMTP_RELAY_PORT:-587}
-      - SMTP_RELAY_SECURE=${SMTP_RELAY_SECURE:-false}
-      - SMTP_RELAY_USER=${SMTP_RELAY_USER:-}
-      - SMTP_RELAY_PASS=${SMTP_RELAY_PASS:-}
-      - ZINQ_ALLOW_SIGNUP=${ZINQ_ALLOW_SIGNUP:-true}
-      - ZINQ_DEMO_MODE=${ZINQ_DEMO_MODE:-false}
+      <<: *zinq-env
+      ZINQ_SERVICE: mail
     volumes:
       - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "const n=require('net');const s=n.connect(25,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: zinq-postgres
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-zinq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zinq}
+      POSTGRES_DB: ${POSTGRES_DB:-zinq_mail}
+    volumes:
+      - zinq_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-zinq} -d ${POSTGRES_DB:-zinq_mail}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  zinq_pgdata:

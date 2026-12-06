@@ -16,6 +16,7 @@ import { hasStorageCapacity } from "../lib/mail/message-cleanup";
 import { evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { createSubmissionServer } from "./submission";
 import { createImapServer } from "./imap";
+import { startOutboundQueueWorker } from "../lib/mail/outbound-queue";
 
 function extractAddresses(
   field: AddressObject | AddressObject[] | undefined
@@ -360,3 +361,6 @@ if (tls) {
     console.log(`[Zinq IMAPS] Implicit TLS IMAP listening on ${host}:${imapsPort}`);
   });
 }
+
+startOutboundQueueWorker(Number(process.env.ZINQ_QUEUE_INTERVAL_MS || 30_000));
+console.log("[Zinq Queue] Outbound retry queue worker started");

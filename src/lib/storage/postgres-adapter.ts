@@ -1,0 +1,327 @@
+import {
+  MessageChannel,
+  Worker,
+  receiveMessageOnPort,
+  type MessagePort,
+} from "node:worker_threads";
+import type { DatabaseSync } from "node:sqlite";
+import type { DbAdapter, RunResult } from "./db-adapter";
+
+/**
+ * Translates SQLite-flavored SQL used in Zinq Mail into PostgreSQL-compatible SQL.
+ * Handles ?, datetime('now'), datetime(col, '+N hours'), INSERT OR IGNORE,
+ * PRAGMA table_info, and BEGIN IMMEDIATE without touching string literals.
+ */
+export function translateSqlForPostgres(sql: string): string {
+  const trimmed = sql.trim();
+
+  // PRAGMA table_info(table) -> information_schema query
+  const pragmaTableMatch = trimmed.match(
+    /^PRAGMA\s+table_info\(\s*([a-zA-Z0-9_]+)\s*\)\s*;?$/i
+  );
+  if (pragmaTableMatch) {
+    const tableName = pragmaTableMatch[1].toLowerCase();
+    return `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '${tableName}'`;
+  }
+
+  // Other SQLite PRAGMAs (journal_mode, busy_timeout, foreign_keys) are no-ops in Postgres
+  if (/^PRAGMA\s+/i.test(trimmed)) {
+    return "SELECT 1";
+  }
+
+  if (/^BEGIN\s+IMMEDIATE\s*;?$/i.test(trimmed)) {
+    return "BEGIN";
+  }
+
+  // Transform SQL outside single-quoted string literals
+  let out = "";
+  let paramIndex = 0;
+  let i = 0;
+
+  while (i < sql.length) {
+    const ch = sql[i];
+
+    // Preserve single-quoted string literals verbatim
+    if (ch === "'") {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === "'" && sql[j + 1] === "'") {
+          j += 2;
+          continue;
+        }
+        if (sql[j] === "'") {
+          j++;
+          break;
+        }
+        j++;
+      }
+      out += sql.slice(i, j);
+      i = j;
+      continue;
+    }
+
+    // Replace ? placeholders with $1, $2, ...
+    if (ch === "?") {
+      paramIndex++;
+      out += `$${paramIndex}`;
+      i++;
+      continue;
+    }
+
+    out += ch;
+    i++;
+  }
+
+  // datetime('now') -> UTC timestamp string matching SQLite's YYYY-MM-DD HH:MM:SS
+  out = out.replace(
+    /datetime\(\s*'now'\s*\)/gi,
+    "to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')"
+  );
+
+  // datetime(col, '+24 hours') -> ((col)::timestamp + INTERVAL '24 hours')
+  out = out.replace(
+    /datetime\(\s*([a-zA-Z0-9_.]+)\s*,\s*'([+-]?\d+\s+(?:second|seconds|minute|minutes|hour|hours|day|days))'\s*\)/gi,
+    "to_char(($1::timestamp + INTERVAL '$2'), 'YYYY-MM-DD HH24:MI:SS')"
+  );
+
+  // INSERT OR IGNORE INTO ... -> INSERT INTO ... ON CONFLICT DO NOTHING
+  if (/INSERT\s+OR\s+IGNORE\s+INTO\s+/i.test(out)) {
+    out = out.replace(/INSERT\s+OR\s+IGNORE\s+INTO\s+/gi, "INSERT INTO ");
+    if (!/ON\s+CONFLICT/i.test(out)) {
+      out = out.replace(/;?\s*$/, " ON CONFLICT DO NOTHING");
+    }
+  }
+
+  return out;
+}
+
+const PG_WORKER_SCRIPT = `
+const { parentPort, workerData } = require("worker_threads");
+const { Pool } = require("pg");
+
+const pool = new Pool({
+  connectionString: workerData.connectionString,
+  max: Number(process.env.ZINQ_PG_POOL_MAX || 10),
+});
+
+const signal = new Int32Array(workerData.signalBuffer);
+const port = workerData.port;
+let txClient = null;
+
+function finish(payload) {
+  port.postMessage(payload);
+  Atomics.store(signal, 0, 1);
+  Atomics.notify(signal, 0, 1);
+}
+
+parentPort.on("message", async (msg) => {
+  try {
+    const { op, sql, params } = msg;
+    if (op === "close") {
+      if (txClient) {
+        try { txClient.release(); } catch {}
+        txClient = null;
+      }
+      await pool.end();
+      finish({ ok: true, data: null });
+      return;
+    }
+
+    const upper = sql.trim().toUpperCase();
+    if (upper === "BEGIN" || upper === "BEGIN TRANSACTION") {
+      if (!txClient) {
+        txClient = await pool.connect();
+      }
+      await txClient.query("BEGIN");
+      finish({ ok: true, data: { rows: [], rowCount: 0 } });
+      return;
+    }
+    if (upper === "COMMIT" || upper === "ROLLBACK") {
+      if (txClient) {
+        try {
+          await txClient.query(upper);
+        } finally {
+          txClient.release();
+          txClient = null;
+        }
+      }
+      finish({ ok: true, data: { rows: [], rowCount: 0 } });
+      return;
+    }
+
+    const runner = txClient || pool;
+    const res = await runner.query(sql, params || []);
+    finish({
+      ok: true,
+      data: {
+        rows: res.rows || [],
+        rowCount: typeof res.rowCount === "number" ? res.rowCount : 0,
+      },
+    });
+  } catch (err) {
+    finish({
+      ok: false,
+      error: err && err.message ? err.message : String(err),
+      code: err && err.code ? err.code : undefined,
+    });
+  }
+});
+`;
+
+interface WorkerResponse {
+  ok: boolean;
+  data?: {
+    rows: Record<string, unknown>[];
+    rowCount: number;
+  };
+  error?: string;
+  code?: string;
+}
+
+class PostgresStatement {
+  constructor(
+    private readonly db: PostgresSyncDb,
+    private readonly sql: string
+  ) {}
+
+  get(...params: unknown[]): Record<string, unknown> | undefined {
+    const res = this.db._query(this.sql, params);
+    return res.rows[0];
+  }
+
+  all(...params: unknown[]): Record<string, unknown>[] {
+    const res = this.db._query(this.sql, params);
+    return res.rows;
+  }
+
+  run(...params: unknown[]): RunResult {
+    const res = this.db._query(this.sql, params);
+    return {
+      changes: res.rowCount,
+      lastInsertRowid: 0,
+    };
+  }
+}
+
+export class PostgresSyncDb {
+  private readonly worker: Worker;
+  private readonly signalBuffer: SharedArrayBuffer;
+  private readonly signal: Int32Array;
+  private readonly port1: MessagePort;
+
+  constructor(connectionString: string) {
+    this.signalBuffer = new SharedArrayBuffer(4);
+    this.signal = new Int32Array(this.signalBuffer);
+    const { port1, port2 } = new MessageChannel();
+    this.port1 = port1;
+
+    this.worker = new Worker(PG_WORKER_SCRIPT, {
+      eval: true,
+      workerData: {
+        connectionString,
+        signalBuffer: this.signalBuffer,
+        port: port2,
+      },
+      transferList: [port2],
+    });
+    this.worker.unref();
+  }
+
+  _query(
+    sql: string,
+    params: unknown[] = []
+  ): { rows: Record<string, unknown>[]; rowCount: number } {
+    const translated = translateSqlForPostgres(sql);
+    Atomics.store(this.signal, 0, 0);
+    this.worker.postMessage({ op: "query", sql: translated, params });
+
+    while (Atomics.load(this.signal, 0) === 0) {
+      Atomics.wait(this.signal, 0, 0, 100);
+    }
+
+    const msg = receiveMessageOnPort(this.port1)?.message as
+      | WorkerResponse
+      | undefined;
+    if (!msg) {
+      throw new Error("PostgreSQL worker returned empty response");
+    }
+    if (!msg.ok) {
+      const err = new Error(msg.error || "PostgreSQL query failed") as Error & {
+        code?: string;
+      };
+      err.code = msg.code;
+      throw err;
+    }
+    return msg.data || { rows: [], rowCount: 0 };
+  }
+
+  prepare(sql: string): PostgresStatement {
+    return new PostgresStatement(this, sql);
+  }
+
+  exec(sql: string): void {
+    const translated = translateSqlForPostgres(sql);
+    Atomics.store(this.signal, 0, 0);
+    this.worker.postMessage({ op: "query", sql: translated, params: [] });
+
+    while (Atomics.load(this.signal, 0) === 0) {
+      Atomics.wait(this.signal, 0, 0, 100);
+    }
+
+    const msg = receiveMessageOnPort(this.port1)?.message as
+      | WorkerResponse
+      | undefined;
+    if (!msg?.ok) {
+      throw new Error(msg?.error || "PostgreSQL exec failed");
+    }
+  }
+
+  close(): void {
+    Atomics.store(this.signal, 0, 0);
+    this.worker.postMessage({ op: "close" });
+    Atomics.wait(this.signal, 0, 0, 2000);
+    this.port1.close();
+    void this.worker.terminate();
+  }
+}
+
+export class PostgresAdapter implements DbAdapter {
+  readonly driver = "postgres" as const;
+
+  constructor(private readonly db: PostgresSyncDb) {}
+
+  queryAll<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T[] {
+    return this.db.prepare(sql).all(...params) as T[];
+  }
+
+  queryOne<T = Record<string, unknown>>(
+    sql: string,
+    ...params: unknown[]
+  ): T | undefined {
+    return this.db.prepare(sql).get(...params) as T | undefined;
+  }
+
+  execute(sql: string, ...params: unknown[]): RunResult {
+    return this.db.prepare(sql).run(...params);
+  }
+
+  execRaw(sql: string): void {
+    this.db.exec(sql);
+  }
+
+  transaction<T>(fn: () => T): T {
+    this.db.exec("BEGIN");
+    try {
+      const result = fn();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+
+  asDatabaseSync(): DatabaseSync {
+    return this.db as unknown as DatabaseSync;
+  }
+}

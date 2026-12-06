@@ -1,6 +1,4 @@
 import crypto from "node:crypto";
-import dns from "node:dns/promises";
-import nodemailer from "nodemailer";
 import { getDb } from "../db";
 import { getBlobStorage } from "../storage/blob";
 import {
@@ -13,6 +11,12 @@ import { checkAndRecordOutboundSend } from "../cloud/plans";
 import { isCloudEdition, isFreeEdition } from "../edition";
 import { hasStorageCapacity } from "./message-cleanup";
 import { isEmailSuppressed } from "./suppression";
+import {
+  classifyDeliveryError,
+  deliverViaTransport,
+  enqueueOutboundRetry,
+  type QueuedAttachmentRef,
+} from "./outbound-queue";
 
 const OUTBOUND_DANGEROUS_EXT = new Set([
   ".exe", ".bat", ".cmd", ".scr", ".vbs", ".js", ".msi", ".ps1", ".hta", ".com",
@@ -44,7 +48,7 @@ export interface SendMailInput {
 
 export interface DeliveryOutcome {
   recipient: string;
-  status: "delivered_local" | "relayed" | "mx_sent" | "failed";
+  status: "delivered_local" | "relayed" | "mx_sent" | "queued" | "failed";
   detail?: string;
 }
 
@@ -141,6 +145,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
   );
   notifyMailboxChange(input.senderUserId, "sent");
 
+  const sentAttachmentRefs: QueuedAttachmentRef[] = [];
   if (input.attachments?.length) {
     const blob = getBlobStorage();
     const attStmt = db.prepare(
@@ -159,6 +164,12 @@ export async function sendEmail(input: SendMailInput): Promise<{
         att.size,
         key
       );
+      sentAttachmentRefs.push({
+        filename: att.filename,
+        contentType: att.contentType,
+        size: att.size,
+        storageKey: key,
+      });
     }
   }
 
@@ -376,159 +387,95 @@ export async function sendEmail(input: SendMailInput): Promise<{
       senderDomainName;
     const relayHost = process.env.SMTP_RELAY_HOST;
 
-    if (mailgunKey && mailgunDomain) {
-      try {
-        const apiBase = (
-          process.env.MAILGUN_API_BASE || "https://api.mailgun.net"
-        ).replace(/\/+$/, "");
-        const form = new FormData();
-        form.append(
-          "from",
-          input.fromName
-            ? `"${input.fromName}" <${input.fromEmail}>`
-            : input.fromEmail
-        );
-        const extTo = input.to.filter((r) =>
-          externalRecipients.includes(r.toLowerCase())
-        );
-        const extCc = cc.filter((r) =>
-          externalRecipients.includes(r.toLowerCase())
-        );
-        const extBcc = bcc.filter((r) =>
-          externalRecipients.includes(r.toLowerCase())
-        );
-        for (const r of extTo.length ? extTo : externalRecipients) {
-          form.append("to", r);
-        }
-        for (const r of extCc) form.append("cc", r);
-        for (const r of extBcc) form.append("bcc", r);
-        form.append("subject", input.subject || "(No subject)");
-        if (input.textBody) form.append("text", input.textBody);
-        if (input.htmlBody) form.append("html", input.htmlBody);
-        form.append("h:Message-Id", messageIdHeader);
-        if (input.inReplyTo) form.append("h:In-Reply-To", input.inReplyTo);
-
-        for (const att of input.attachments || []) {
-          const bytes = new Uint8Array(Buffer.from(att.contentBase64, "base64"));
-          form.append(
-            "attachment",
-            new Blob([bytes], { type: att.contentType || "application/octet-stream" }),
-            att.filename
-          );
-        }
-
-        const authHeader = Buffer.from(`api:${mailgunKey}`).toString("base64");
-        const mgRes = await fetch(
-          `${apiBase}/v3/${encodeURIComponent(mailgunDomain)}/messages`,
-          {
-            method: "POST",
-            headers: { Authorization: `Basic ${authHeader}` },
-            body: form,
-          }
-        );
-
-        if (!mgRes.ok) {
-          const errText = await mgRes.text().catch(() => "Mailgun error");
-          throw new Error(`Mailgun HTTP ${mgRes.status}: ${errText.slice(0, 160)}`);
-        }
-
-        for (const r of externalRecipients) {
-          outcomes.push({ recipient: r, status: "relayed", detail: "Mailgun" });
-        }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Mailgun delivery failed";
-        for (const r of externalRecipients) {
-          outcomes.push({ recipient: r, status: "failed", detail: msg });
+    const queueTransient = (recipientsToQueue: string[], err: unknown) => {
+      const classified = classifyDeliveryError(err);
+      for (const r of recipientsToQueue) {
+        if (classified.transient) {
+          enqueueOutboundRetry(db, {
+            sentMessageId: sentMsgId,
+            senderUserId: input.senderUserId,
+            fromEmail: input.fromEmail,
+            fromName: input.fromName,
+            recipient: r,
+            toEmails: input.to,
+            ccEmails: cc,
+            subject: input.subject || "(No subject)",
+            textBody: input.textBody,
+            htmlBody: input.htmlBody,
+            messageIdHeader,
+            inReplyTo: input.inReplyTo,
+            attachments: sentAttachmentRefs,
+            lastError: classified.message,
+            lastSmtpCode: classified.smtpCode,
+          });
+          outcomes.push({
+            recipient: r,
+            status: "queued",
+            detail: `Queued for retry: ${classified.message}`,
+          });
+        } else {
+          outcomes.push({
+            recipient: r,
+            status: "failed",
+            detail: classified.message,
+          });
         }
       }
-    } else if (relayHost) {
+    };
+
+    if ((mailgunKey && mailgunDomain) || relayHost) {
       try {
-        const transporter = nodemailer.createTransport({
-          host: relayHost,
-          port: Number(process.env.SMTP_RELAY_PORT || 587),
-          secure: process.env.SMTP_RELAY_SECURE === "true",
-          auth: process.env.SMTP_RELAY_USER
-            ? {
-                user: process.env.SMTP_RELAY_USER,
-                pass: process.env.SMTP_RELAY_PASS || "",
-              }
-            : undefined,
+        const res = await deliverViaTransport({
+          fromEmail: input.fromEmail,
+          fromName: input.fromName,
+          recipients: externalRecipients,
+          to: input.to,
+          cc,
+          bcc,
+          subject: input.subject || "(No subject)",
+          textBody: input.textBody,
+          htmlBody: input.htmlBody,
+          messageIdHeader,
+          inReplyTo: input.inReplyTo,
+          attachments: nodemailerAttachments,
           dkim: dkimConfig,
         });
-
-        await transporter.sendMail({
-          from: input.fromName
-            ? `"${input.fromName}" <${input.fromEmail}>`
-            : input.fromEmail,
-          to: input.to.filter((r) => externalRecipients.includes(r.toLowerCase())),
-          cc: cc.filter((r) => externalRecipients.includes(r.toLowerCase())),
-          bcc: bcc.filter((r) => externalRecipients.includes(r.toLowerCase())),
-          subject: input.subject,
-          text: input.textBody,
-          html: input.htmlBody,
-          messageId: messageIdHeader,
-          inReplyTo: input.inReplyTo || undefined,
-          attachments: nodemailerAttachments,
-        });
-
         for (const r of externalRecipients) {
-          outcomes.push({ recipient: r, status: "relayed" });
+          outcomes.push({
+            recipient: r,
+            status: res.method,
+            ...(res.detail ? { detail: res.detail } : {}),
+          });
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "SMTP relay failed";
-        for (const r of externalRecipients) {
-          outcomes.push({ recipient: r, status: "failed", detail: msg });
-        }
+        queueTransient(externalRecipients, err);
       }
     } else {
-      // Direct MX delivery per domain
+      // Direct MX delivery per recipient (with 4xx retry queueing)
       for (const recipient of externalRecipients) {
-        const domain = recipient.split("@")[1];
         try {
-          const mxRecords = await dns.resolveMx(domain);
-          mxRecords.sort((a, b) => a.priority - b.priority);
-          if (!mxRecords.length) {
-            outcomes.push({
-              recipient,
-              status: "failed",
-              detail: `No MX records found for ${domain}`,
-            });
-            continue;
-          }
-
-          const transporter = nodemailer.createTransport({
-            host: mxRecords[0].exchange,
-            port: 25,
-            secure: false,
-            tls: { rejectUnauthorized: false },
-            dkim: dkimConfig,
-            connectionTimeout: 10000,
-          });
-
-          await transporter.sendMail({
-            from: input.fromName
-              ? `"${input.fromName}" <${input.fromEmail}>`
-              : input.fromEmail,
-            to: recipient,
-            subject: input.subject,
-            text: input.textBody,
-            html: input.htmlBody,
-            messageId: messageIdHeader,
-            inReplyTo: input.inReplyTo || undefined,
+          const res = await deliverViaTransport({
+            fromEmail: input.fromEmail,
+            fromName: input.fromName,
+            recipients: [recipient],
+            to: [recipient],
+            cc: [],
+            bcc: [],
+            subject: input.subject || "(No subject)",
+            textBody: input.textBody,
+            htmlBody: input.htmlBody,
+            messageIdHeader,
+            inReplyTo: input.inReplyTo,
             attachments: nodemailerAttachments,
+            dkim: dkimConfig,
           });
-
           outcomes.push({
             recipient,
-            status: "mx_sent",
-            detail: `Sent via ${mxRecords[0].exchange}`,
+            status: res.method,
+            detail: res.detail,
           });
         } catch (err) {
-          const msg =
-            err instanceof Error
-              ? err.message
-              : "Direct MX delivery failed (port 25 may be blocked; configure SMTP_RELAY_HOST)";
-          outcomes.push({ recipient, status: "failed", detail: msg });
+          queueTransient([recipient], err);
         }
       }
     }
