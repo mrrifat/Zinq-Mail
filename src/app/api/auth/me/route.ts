@@ -16,7 +16,9 @@ export async function GET() {
 
   const user = await getSessionUser();
   if (!user) {
-    const publicDomains = isCloudEdition()
+    // Cloud hides the domain list from the public, except on first run so
+    // the platform owner can create the first (owner) mailbox.
+    const publicDomains = isCloudEdition() && userCount > 0
       ? []
       : (db
           .prepare("SELECT id, name, verified FROM domains ORDER BY created_at ASC")
