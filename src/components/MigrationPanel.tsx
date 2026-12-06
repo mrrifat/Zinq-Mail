@@ -122,15 +122,14 @@ export function MigrationPanel({
     }
   }, []);
 
-  useEffect(() => {
-    void loadJobs();
-  }, [loadJobs]);
+  const effectiveTargetUserId = targetUserId || users[0]?.id || "";
+  const effectiveUploadUserId = uploadUserId || users[0]?.id || "";
+  const effectiveCutoverDomainId = cutoverDomainId || domains[0]?.id || "";
 
   useEffect(() => {
-    if (!targetUserId && users[0]?.id) setTargetUserId(users[0].id);
-    if (!uploadUserId && users[0]?.id) setUploadUserId(users[0].id);
-    if (!cutoverDomainId && domains[0]?.id) setCutoverDomainId(domains[0].id);
-  }, [users, domains, targetUserId, uploadUserId, cutoverDomainId]);
+    const t = setTimeout(() => void loadJobs(), 0);
+    return () => clearTimeout(t);
+  }, [loadJobs]);
 
   useEffect(() => {
     const hasRunning = jobs.some((j) => j.status === "running" || j.status === "pending");
@@ -171,7 +170,7 @@ export function MigrationPanel({
                 password,
               }
             : {
-                userId: targetUserId,
+                userId: effectiveTargetUserId,
                 provider,
                 host,
                 port,
@@ -211,12 +210,12 @@ export function MigrationPanel({
 
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
-    if (!uploadFile || !uploadUserId) return;
+    if (!uploadFile || !effectiveUploadUserId) return;
     setUploading(true);
     try {
       const fd = new FormData();
       fd.append("file", uploadFile);
-      fd.append("userId", uploadUserId);
+      fd.append("userId", effectiveUploadUserId);
       fd.append("folder", uploadFolder);
       const res = await fetch("/api/admin/migrations/upload", {
         method: "POST",
@@ -238,10 +237,10 @@ export function MigrationPanel({
   }
 
   async function checkCutover() {
-    if (!cutoverDomainId) return;
+    if (!effectiveCutoverDomainId) return;
     setCheckingCutover(true);
     try {
-      const res = await fetch(`/api/domains/${cutoverDomainId}/cutover`);
+      const res = await fetch(`/api/domains/${effectiveCutoverDomainId}/cutover`);
       if (res.ok) {
         const data = await res.json();
         setCutoverData(data);
@@ -288,7 +287,7 @@ export function MigrationPanel({
 
         <div className="grid sm:grid-cols-3 gap-3">
           <select
-            value={targetUserId}
+            value={effectiveTargetUserId}
             onChange={(e) => setTargetUserId(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
           >
@@ -339,7 +338,7 @@ export function MigrationPanel({
           />
           <button
             type="submit"
-            disabled={starting || !targetUserId}
+            disabled={starting || !effectiveTargetUserId}
             className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             {starting ? "Starting..." : "Start IMAP Import"}
@@ -358,7 +357,7 @@ export function MigrationPanel({
         </div>
         <div className="grid sm:grid-cols-4 gap-3 items-center">
           <select
-            value={uploadUserId}
+            value={effectiveUploadUserId}
             onChange={(e) => setUploadUserId(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
           >
@@ -499,7 +498,7 @@ export function MigrationPanel({
           </div>
           <div className="flex items-center gap-2">
             <select
-              value={cutoverDomainId}
+              value={effectiveCutoverDomainId}
               onChange={(e) => setCutoverDomainId(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
             >
@@ -512,7 +511,7 @@ export function MigrationPanel({
             <button
               type="button"
               onClick={checkCutover}
-              disabled={checkingCutover || !cutoverDomainId}
+              disabled={checkingCutover || !effectiveCutoverDomainId}
               className="px-3.5 py-1.5 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {checkingCutover ? "Checking..." : "Check Readiness"}
