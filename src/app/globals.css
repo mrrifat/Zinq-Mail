@@ -229,3 +229,47 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.6);
 }
+
+/* ── Mail client surface tokens (corporate layout) ── */
+:root {
+  --env-muted: #5A6370;
+  --env-row-hover: rgba(17, 21, 27, 0.045);
+  --env-row-selected: var(--env-accent-soft);
+  --env-nav-active: var(--env-accent-soft);
+  --env-accent-ink: var(--env-accent);
+  --env-search-bg: rgba(255, 255, 255, 0.1);
+}
+
+.dark {
+  --env-muted: #9AA3AE;
+  --env-row-hover: rgba(255, 255, 255, 0.05);
+}
+
+/* Light-shell themes: lime is fill-only, so text/indicators use lime-ink */
+:root:not([data-theme]),
+:root[data-theme="zinq-light"],
+:root[data-theme="galvanized"],
+:root[data-theme="high-contrast"] {
+  --env-accent-ink: #3F6E0A;
+  --env-search-bg: #FFFFFF;
+  --env-nav-active: rgba(198, 242, 78, 0.38);
+  --env-row-selected: rgba(198, 242, 78, 0.22);
+}
+
+:root[data-theme="zinq-dark"],
+:root[data-theme="carbon"] {
+  --env-accent-ink: #C6F24E;
+  --env-search-bg: rgba(255, 255, 255, 0.07);
+  --env-nav-active: rgba(198, 242, 78, 0.14);
+  --env-row-selected: rgba(198, 242, 78, 0.1);
+}
+
+:root[data-theme="high-contrast"] {
+  --env-muted: #333333;
+  --env-row-hover: rgba(0, 0, 0, 0.07);
+}
+
+/* Galvanized search sits on a grey shell: give it a border feel */
+:root[data-theme="galvanized"] {
+  --env-search-bg: #FFFFFF;
+}
