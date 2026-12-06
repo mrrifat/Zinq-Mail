@@ -42,7 +42,11 @@ Tagline: **"Business email without the per-seat tax."**
 - [x] Super-Admin panel (`/superadmin`) for org plan, storage, and outbound volume oversight
 - [ ] Creem Merchant-of-Record checkout & webhooks (deferred)
 
+### Phase 5: Enterprise (`/ee`)
+- [x] Ed25519 offline license keys (`ZINQ1.<payload>.<sig>`, Pro \$490/yr, Enterprise \$2,500+/yr) in [license.ts](ee/src/license.ts)
+- [x] SAML 2.0 & OIDC Single Sign-On ([sso.ts](ee/src/sso.ts), `/api/ee/sso/login` & `/callback`)
+- [x] Tamper-evident Audit Logs ([audit.ts](ee/src/audit.ts)), Retention & Legal Hold eDiscovery export ([retention.ts](ee/src/retention.ts)), and Admin Security Reports ([reports.ts](ee/src/reports.ts))
+
 ## Up Next
 
-- **Phase 5 — Enterprise (`/ee`):** Ed25519 offline license keys (\$490/yr Pro, \$2,500+/yr Enterprise), SAML/OIDC SSO, audit logs, retention/legal hold, and admin reports.
 - **Phase 6 — Marketing Site & Docs (`zinqmail.com`):** Landing page, per-seat savings calculator, competitor comparisons, docs, changelog, and blog.

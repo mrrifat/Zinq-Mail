@@ -420,6 +420,50 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 7,
+    name: "007_enterprise_ee",
+    up(db) {
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS audit_logs (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL,
+          actor_id TEXT NOT NULL DEFAULT '',
+          actor_email TEXT NOT NULL DEFAULT '',
+          action TEXT NOT NULL,
+          target TEXT NOT NULL DEFAULT '',
+          metadata TEXT NOT NULL DEFAULT '{}',
+          ip TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_audit_logs_org ON audit_logs(org_id, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS sso_configs (
+          org_id TEXT PRIMARY KEY,
+          provider TEXT NOT NULL DEFAULT 'oidc',
+          issuer_url TEXT NOT NULL DEFAULT '',
+          client_id TEXT NOT NULL DEFAULT '',
+          client_secret TEXT NOT NULL DEFAULT '',
+          sso_login_url TEXT NOT NULL DEFAULT '',
+          certificate_pem TEXT NOT NULL DEFAULT '',
+          enforce_sso INTEGER NOT NULL DEFAULT 0,
+          enabled INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS retention_policies (
+          org_id TEXT PRIMARY KEY,
+          retain_days INTEGER NOT NULL DEFAULT 365,
+          legal_hold_enabled INTEGER NOT NULL DEFAULT 0,
+          legal_hold_emails TEXT NOT NULL DEFAULT '[]',
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (org_id) REFERENCES organisations(id) ON DELETE CASCADE
+        );
+      `);
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {
