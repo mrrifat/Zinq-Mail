@@ -1243,6 +1243,13 @@ export function WebmailApp({
                 <ShieldCheck className="h-4 w-4 shrink-0 opacity-75" />
                 <span className="flex-1 text-left truncate">DMARC &amp; IP Health</span>
               </Link>
+              <Link
+                href="/superadmin"
+                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
+              >
+                <Building2 className="h-4 w-4 shrink-0 opacity-75" />
+                <span className="flex-1 text-left truncate">Platform Ops</span>
+              </Link>
             </div>
 
             {/* Labels */}
