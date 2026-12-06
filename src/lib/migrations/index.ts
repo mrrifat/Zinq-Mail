@@ -821,6 +821,109 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 14,
+    name: "014_caldav_ai_pgp_i18n_api",
+    up(db) {
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS calendars (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          name TEXT NOT NULL DEFAULT 'Personal',
+          color TEXT NOT NULL DEFAULT '#4f46e5',
+          timezone TEXT NOT NULL DEFAULT 'UTC',
+          ctag TEXT NOT NULL DEFAULT '1',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_calendars_user ON calendars(user_id);
+
+        CREATE TABLE IF NOT EXISTS calendar_events (
+          id TEXT PRIMARY KEY,
+          calendar_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          uid TEXT NOT NULL,
+          summary TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          location TEXT NOT NULL DEFAULT '',
+          start_at TEXT NOT NULL,
+          end_at TEXT NOT NULL,
+          all_day INTEGER NOT NULL DEFAULT 0,
+          rrule TEXT NOT NULL DEFAULT '',
+          ics_raw TEXT NOT NULL DEFAULT '',
+          etag TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(calendar_id, uid),
+          FOREIGN KEY (calendar_id) REFERENCES calendars(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_cal_events_user ON calendar_events(user_id, start_at);
+
+        CREATE TABLE IF NOT EXISTS pgp_keys (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          email TEXT NOT NULL,
+          fingerprint TEXT NOT NULL,
+          public_key_armored TEXT NOT NULL,
+          private_key_encrypted TEXT NOT NULL DEFAULT '',
+          is_primary INTEGER NOT NULL DEFAULT 1,
+          wkd_published INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE(user_id, fingerprint),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_pgp_keys_email ON pgp_keys(email);
+
+        CREATE TABLE IF NOT EXISTS api_keys (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          org_id TEXT NOT NULL DEFAULT '',
+          name TEXT NOT NULL,
+          key_prefix TEXT NOT NULL,
+          key_hash TEXT NOT NULL UNIQUE,
+          scopes_json TEXT NOT NULL DEFAULT '["mail:read","mail:send","contacts:read","contacts:write","calendar:write"]',
+          last_used_at TEXT NOT NULL DEFAULT '',
+          revoked_at TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_api_keys_user ON api_keys(user_id);
+
+        CREATE TABLE IF NOT EXISTS webhook_endpoints (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          org_id TEXT NOT NULL DEFAULT '',
+          url TEXT NOT NULL,
+          secret TEXT NOT NULL,
+          events_json TEXT NOT NULL DEFAULT '["message.received","message.sent"]',
+          enabled INTEGER NOT NULL DEFAULT 1,
+          last_status INTEGER NOT NULL DEFAULT 0,
+          last_triggered_at TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_webhooks_user ON webhook_endpoints(user_id);
+
+        CREATE TABLE IF NOT EXISTS webhook_deliveries (
+          id TEXT PRIMARY KEY,
+          webhook_id TEXT NOT NULL,
+          event_type TEXT NOT NULL,
+          payload_json TEXT NOT NULL DEFAULT '{}',
+          status_code INTEGER NOT NULL DEFAULT 0,
+          response_body TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          FOREIGN KEY (webhook_id) REFERENCES webhook_endpoints(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_webhook_deliv_wh ON webhook_deliveries(webhook_id, created_at DESC);
+      `);
+
+      addColumnIfMissing(db, "messages", "priority_score", "REAL NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "messages", "is_newsletter", "INTEGER NOT NULL DEFAULT 0");
+      addColumnIfMissing(db, "messages", "unsubscribe_url", "TEXT NOT NULL DEFAULT ''");
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {
