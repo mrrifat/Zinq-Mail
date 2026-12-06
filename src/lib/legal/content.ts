@@ -24,7 +24,7 @@ const sendLimits = `Fair-use sending limits apply per mailbox per day (external 
 /* ------------------------------------------------------------------ */
 
 export const TERMS_INTRO: LegalBlock[] = [
-  `These Terms are an agreement between you and ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh, trading as Zinq Mail ("Zinq Mail", "we", "us"). They apply to zinqmail.com, mail.zinqmail.com, the @zinq.email and @zinq.im free addresses, and our IMAP/SMTP services (together, the "Service").`,
+  `These Terms are an agreement between you and ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh, trading as Zinq Mail ("Zinq Mail", "we", "us"). They apply to zinqmail.com, mail.zinqmail.com, the @zinqmail.app, @zinq.email and @zinq.im free addresses, and our IMAP/SMTP services (together, the "Service").`,
   "By creating an account or using the Service you agree to these Terms, our [Privacy Policy](/privacy) and our [Refund Policy](/refund). If you sign up on behalf of an organisation, you confirm you are authorised to accept these Terms for it, and \"you\" means that organisation.",
 ];
 
@@ -32,7 +32,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     heading: "The Service",
     blocks: [
-      "Zinq Mail is hosted email. Zinq Free gives one personal inbox with @zinq.email and @zinq.im addresses. Zinq Cloud plans (Solo, Team, Business, Scale, Enterprise) give mailboxes on domains you own. Mailbox, storage and domain limits and prices for each plan are listed on our [Pricing](/pricing) page.",
+      "Zinq Mail is hosted email. Zinq Free gives one personal inbox with @zinqmail.app, @zinq.email and @zinq.im addresses. Zinq Cloud plans (Solo, Team, Business, Scale, Enterprise) give mailboxes on domains you own. Mailbox, storage and domain limits and prices for each plan are listed on our [Pricing](/pricing) page.",
       "The open-source Zinq Mail software (AGPL-3.0) is separate. These Terms do not apply to copies you host yourself.",
     ],
   },
@@ -160,7 +160,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
 /* ------------------------------------------------------------------ */
 
 export const PRIVACY_INTRO: LegalBlock[] = [
-  `This policy explains what personal data Zinq Mail collects, why, who we share it with, and the choices you have. It covers zinqmail.com, mail.zinqmail.com, the @zinq.email and @zinq.im free addresses, and our IMAP/SMTP services (the "Service"). Zinq Mail is operated by ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh ("we", "us").`,
+  `This policy explains what personal data Zinq Mail collects, why, who we share it with, and the choices you have. It covers zinqmail.com, mail.zinqmail.com, the @zinqmail.app, @zinq.email and @zinq.im free addresses, and our IMAP/SMTP services (the "Service"). Zinq Mail is operated by ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh ("we", "us").`,
   "This policy does not cover self-hosted copies of the open-source Zinq Mail software. Whoever runs a self-hosted server is responsible for the data on it.",
 ];
 

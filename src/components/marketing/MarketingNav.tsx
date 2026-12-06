@@ -9,7 +9,7 @@ const NAV_LINKS = [
   { href: "/pricing", label: "Pricing" },
   { href: "/compare", label: "Compare" },
   { href: "/docs", label: "Docs" },
-  { href: "/free", label: "Free @zinq.email", highlight: true },
+  { href: "/free", label: "Free @zinqmail.app", highlight: true },
 ];
 
 export function MarketingNav() {
@@ -20,7 +20,7 @@ export function MarketingNav() {
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0D1014]/90 text-white backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
         <Link
-          href="/landing"
+          href="/"
           className="flex items-center gap-2.5 font-semibold text-white"
         >
           <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-7 w-auto" />
@@ -30,7 +30,7 @@ export function MarketingNav() {
           {NAV_LINKS.map((item) => {
             const active =
               pathname === item.href ||
-              (item.href !== "/landing" && pathname?.startsWith(item.href));
+              (item.href !== "/" && pathname?.startsWith(item.href));
             return (
               <Link
                 key={item.href}
@@ -51,7 +51,7 @@ export function MarketingNav() {
 
         <div className="hidden items-center gap-2.5 md:flex">
           <Link
-            href="/"
+            href="/login"
             className="rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
           >
             Sign in
@@ -79,7 +79,7 @@ export function MarketingNav() {
         <div className="border-t border-white/10 bg-[#0D1014] px-4 py-4 md:hidden">
           <nav className="flex flex-col space-y-1 text-sm font-medium">
             <Link
-              href="/landing"
+              href="/"
               onClick={() => setMobileOpen(false)}
               className="rounded-lg px-3 py-2 text-slate-200 hover:bg-white/5"
             >
@@ -100,7 +100,7 @@ export function MarketingNav() {
           </nav>
           <div className="mt-4 flex flex-col gap-2 border-t border-white/10 pt-4">
             <Link
-              href="/"
+              href="/login"
               onClick={() => setMobileOpen(false)}
               className="rounded-full border border-white/15 px-4 py-2 text-center text-sm font-medium text-white hover:bg-white/5"
             >
@@ -127,15 +127,14 @@ export function MarketingFooter() {
         <div className="grid gap-10 md:grid-cols-12">
           {/* Brand Column */}
           <div className="md:col-span-5">
-            <Link href="/landing" className="inline-block">
+            <Link href="/" className="inline-block">
               <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-7 w-auto" />
             </Link>
             <p className="mt-4 max-w-sm text-xs leading-relaxed text-slate-400">
               Business email hosting on{" "}
               <span className="font-medium text-slate-200">zinqmail.com</span>{" "}
-              with flat-band pricing, free personal inboxes on{" "}
-              <span className="font-medium text-slate-200">zinq.email</span>{" "}
-              &amp; <span className="font-medium text-slate-200">zinq.im</span>,
+              with flat-band pricing, free personal addresses on{" "}
+              <span className="font-medium text-slate-200">zinqmail.app</span>,
               and an open-source self-hosted edition.
             </p>
 
@@ -150,7 +149,7 @@ export function MarketingFooter() {
                 href="/free"
                 className="rounded-full border border-white/15 px-3.5 py-1.5 font-medium text-slate-200 hover:bg-white/5"
               >
-                Claim @zinq.email
+                Free @zinqmail.app
               </Link>
             </div>
           </div>
@@ -163,7 +162,7 @@ export function MarketingFooter() {
               </div>
               <ul className="mt-3.5 space-y-2.5 text-xs">
                 <li>
-                  <Link href="/landing" className="hover:text-white transition">
+                  <Link href="/" className="hover:text-white transition">
                     Overview
                   </Link>
                 </li>
@@ -174,7 +173,7 @@ export function MarketingFooter() {
                 </li>
                 <li>
                   <Link href="/free" className="hover:text-white transition">
-                    Zinq Free (@zinq.email)
+                    Zinq Free (@zinqmail.app)
                   </Link>
                 </li>
                 <li>
@@ -183,7 +182,7 @@ export function MarketingFooter() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/" className="hover:text-white transition">
+                  <Link href="/login" className="hover:text-white transition">
                     Webmail Sign In
                   </Link>
                 </li>
@@ -247,7 +246,7 @@ export function MarketingFooter() {
                 </li>
                 <li>
                   <Link
-                    href="/docs/self-hosting"
+                    href="/docs/quickstart"
                     className="hover:text-white transition"
                   >
                     Self-Hosting Guide
@@ -255,7 +254,7 @@ export function MarketingFooter() {
                 </li>
                 <li>
                   <Link
-                    href="/docs/dns-deliverability"
+                    href="/docs/domains-dns"
                     className="hover:text-white transition"
                   >
                     DNS Setup Guide
@@ -263,7 +262,7 @@ export function MarketingFooter() {
                 </li>
                 <li>
                   <Link
-                    href="/docs/imap-smtp"
+                    href="/docs/mail-clients"
                     className="hover:text-white transition"
                   >
                     Mail App Setup
@@ -287,8 +286,10 @@ export function MarketingFooter() {
         {/* Bottom Legal & Domain Strip */}
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-7 text-xs text-slate-500 sm:flex-row sm:items-center">
           <div>
-            © {new Date().getFullYear()} Zinq Mail · zinqmail.com · zinq.email ·
-            zinq.im
+            © {new Date().getFullYear()} Zinq Mail · zinqmail.com · zinqmail.app ·{" "}
+            <a href="mailto:support@zinqmail.com" className="hover:text-slate-300">
+              support@zinqmail.com
+            </a>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <Link href="/terms" className="hover:text-slate-300">
@@ -306,7 +307,7 @@ export function MarketingFooter() {
             <Link href="/sitemap.xml" className="hover:text-slate-300">
               Sitemap
             </Link>
-            <Link href="/api/health" className="inline-flex items-center gap-1.5 hover:text-slate-300">
+            <Link href="/status" className="inline-flex items-center gap-1.5 hover:text-slate-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               System Status
             </Link>

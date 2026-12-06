@@ -1,20 +1,36 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 
+const FREE_DOMAINS = ["zinqmail.app", "zinq.email", "zinq.im"] as const;
+type FreeDomain = (typeof FREE_DOMAINS)[number];
+
 export default function ZinqFreeSignupPage() {
+  return (
+    <React.Suspense fallback={null}>
+      <ZinqFreeSignupForm />
+    </React.Suspense>
+  );
+}
+
+function ZinqFreeSignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
-  const [primaryDomain, setPrimaryDomain] = useState<"zinq.email" | "zinq.im">("zinq.email");
+  const [username, setUsername] = useState(
+    () => (searchParams.get("u") || "").toLowerCase().replace(/[^a-z0-9._-]/g, "")
+  );
+  const [primaryDomain, setPrimaryDomain] = useState<FreeDomain>(() => {
+    const d = searchParams.get("d") as FreeDomain | null;
+    return d && FREE_DOMAINS.includes(d) ? d : "zinqmail.app";
+  });
   const [claimBoth, setClaimBoth] = useState(true);
   const [password, setPassword] = useState("");
   const [availability, setAvailability] = useState<{
-    zinqEmailAvailable?: boolean;
-    zinqImAvailable?: boolean;
+    available?: Partial<Record<FreeDomain, boolean>>;
   } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -60,10 +76,8 @@ export default function ZinqFreeSignupPage() {
     }
   }
 
-  const isAvailable =
-    primaryDomain === "zinq.email"
-      ? availability?.zinqEmailAvailable
-      : availability?.zinqImAvailable;
+  const isAvailable = availability?.available?.[primaryDomain];
+  const otherDomains = FREE_DOMAINS.filter((d) => d !== primaryDomain);
 
   return (
     <div className="min-h-screen bg-[#F7F8F4] text-[#11151B] py-10 px-4">
@@ -81,7 +95,7 @@ export default function ZinqFreeSignupPage() {
               A free, private address. No ads.
             </h1>
             <p className="text-sm text-[#5A6370] mt-1">
-              1 GB storage, IMAP/SMTP access, and both @zinq.email and @zinq.im.
+              1 GB storage, IMAP/SMTP access, and the same name on @zinqmail.app, @zinq.email and @zinq.im.
             </p>
           </div>
 
@@ -118,11 +132,14 @@ export default function ZinqFreeSignupPage() {
                 />
                 <select
                   value={primaryDomain}
-                  onChange={(e) => setPrimaryDomain(e.target.value as "zinq.email" | "zinq.im")}
+                  onChange={(e) => setPrimaryDomain(e.target.value as FreeDomain)}
                   className="px-3 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm font-mono"
                 >
-                  <option value="zinq.email">@zinq.email</option>
-                  <option value="zinq.im">@zinq.im</option>
+                  {FREE_DOMAINS.map((d) => (
+                    <option key={d} value={d}>
+                      @{d}
+                    </option>
+                  ))}
                 </select>
               </div>
               {availability && (
@@ -152,8 +169,9 @@ export default function ZinqFreeSignupPage() {
                 checked={claimBoth}
                 onChange={(e) => setClaimBoth(e.target.checked)}
               />
-              Also reserve {username || "name"}@
-              {primaryDomain === "zinq.email" ? "zinq.im" : "zinq.email"} as an alias
+              Also reserve{" "}
+              {otherDomains.map((d) => `${username || "name"}@${d}`).join(" and ")} as
+              aliases
             </label>
 
             <div>
