@@ -1,0 +1,406 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  ShieldCheck,
+  FileText,
+  Lock,
+  KeyRound,
+  Download,
+  BarChart3,
+} from "lucide-react";
+
+interface EeStatusPayload {
+  status: {
+    active: boolean;
+    plan: "community" | "pro" | "enterprise";
+    reason?: string;
+    license?: {
+      org: string;
+      tier: string;
+      maxSeats: number;
+      expiresAt: string;
+    };
+  };
+  report?: {
+    totalMailboxes: number;
+    activeMailboxes: number;
+    suspendedMailboxes: number;
+    totpAdoptedCount: number;
+    totpAdoptionPct: number;
+    totalStorageUsedBytes: number;
+    totalMessages: number;
+    outboundLast7Days: number;
+  };
+  auditLogs?: Array<{
+    id: string;
+    actor_email: string;
+    action: string;
+    target: string;
+    ip: string;
+    created_at: string;
+  }>;
+  retention?: {
+    retain_days: number;
+    legal_hold_enabled: boolean;
+    legal_hold_emails: string[];
+  };
+  sso?: {
+    provider: "oidc" | "saml";
+    issuer_url: string;
+    client_id: string;
+    client_secret: string;
+    sso_login_url: string;
+    enforce_sso: boolean;
+    enabled: boolean;
+  };
+}
+
+export function EnterprisePanel({
+  onNotify,
+}: {
+  onNotify: (msg: string) => void;
+}) {
+  const [data, setData] = useState<EeStatusPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [retainDays, setRetainDays] = useState(365);
+  const [legalHoldEnabled, setLegalHoldEnabled] = useState(false);
+  const [legalHoldEmails, setLegalHoldEmails] = useState("");
+
+  const [ssoProvider, setSsoProvider] = useState<"oidc" | "saml">("oidc");
+  const [issuerUrl, setIssuerUrl] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [ssoLoginUrl, setSsoLoginUrl] = useState("");
+  const [ssoEnabled, setSsoEnabled] = useState(false);
+  const [enforceSso, setEnforceSso] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/ee/status")
+      .then((r) => r.json())
+      .then((d: EeStatusPayload) => {
+        if (!active) return;
+        setData(d);
+        if (d.retention) {
+          setRetainDays(d.retention.retain_days);
+          setLegalHoldEnabled(d.retention.legal_hold_enabled);
+          setLegalHoldEmails((d.retention.legal_hold_emails || []).join(", "));
+        }
+        if (d.sso) {
+          setSsoProvider(d.sso.provider);
+          setIssuerUrl(d.sso.issuer_url);
+          setClientId(d.sso.client_id);
+          setClientSecret(d.sso.client_secret);
+          setSsoLoginUrl(d.sso.sso_login_url);
+          setSsoEnabled(d.sso.enabled);
+          setEnforceSso(d.sso.enforce_sso);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function saveRetention(e: React.FormEvent) {
+    e.preventDefault();
+    const emails = legalHoldEmails
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const res = await fetch("/api/ee/retention", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        retainDays,
+        legalHoldEnabled,
+        legalHoldEmails: emails,
+      }),
+    });
+    const out = await res.json();
+    if (!res.ok) {
+      onNotify(out.error || "Failed to save retention policy");
+      return;
+    }
+    onNotify("Retention & legal hold policy saved");
+  }
+
+  async function saveSso(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/ee/sso", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        provider: ssoProvider,
+        issuerUrl,
+        clientId,
+        clientSecret,
+        ssoLoginUrl,
+        enforceSso,
+        enabled: ssoEnabled,
+      }),
+    });
+    const out = await res.json();
+    if (!res.ok) {
+      onNotify(out.error || "Failed to save SSO config");
+      return;
+    }
+    onNotify("SSO configuration saved");
+  }
+
+  if (loading) {
+    return (
+      <div className="p-8 text-center text-xs text-slate-400">
+        Loading Enterprise status...
+      </div>
+    );
+  }
+
+  if (!data?.status.active) {
+    return (
+      <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <span className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-zinc-800 grid place-items-center">
+            <Lock className="h-5 w-5 text-slate-500" />
+          </span>
+          <div>
+            <h2 className="font-[family-name:var(--font-display)] text-base font-semibold">
+              Zinq Mail Enterprise Edition (/ee)
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              {data?.status.reason || "Community Edition active"}
+            </p>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+          Unlock SAML/OIDC SSO, audit logs, retention &amp; legal hold exports,
+          and admin security reports with an offline Ed25519 license key (Pro
+          \$490/yr or Enterprise \$2,500+/yr) via{" "}
+          <code className="font-mono">ZINQ_EE_LICENSE_KEY</code>.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* License Banner */}
+      <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="h-9 w-9 rounded-xl btn-zinq-primary grid place-items-center">
+            <ShieldCheck className="h-4 w-4" />
+          </span>
+          <div>
+            <div className="text-sm font-bold capitalize">
+              Zinq {data.status.plan} License Active
+            </div>
+            <div className="text-xs text-slate-500">
+              {data.status.license
+                ? `${data.status.license.org} · Expires ${data.status.license.expiresAt.slice(0, 10)}`
+                : "Included with Zinq Cloud plan"}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Admin Report */}
+      {data.report && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            ["Mailboxes", `${data.report.activeMailboxes} / ${data.report.totalMailboxes}`],
+            ["2FA Adoption", `${data.report.totpAdoptionPct}% (${data.report.totpAdoptedCount})`],
+            ["Total Messages", String(data.report.totalMessages)],
+            ["Outbound (7d)", String(data.report.outboundLast7Days)],
+          ].map(([label, val]) => (
+            <div
+              key={label}
+              className="rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4"
+            >
+              <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                <BarChart3 className="h-3 w-3" />
+                {label}
+              </div>
+              <div className="font-[family-name:var(--font-display)] text-lg font-semibold mt-1">
+                {val}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* SAML / OIDC SSO */}
+      <form
+        onSubmit={saveSso}
+        className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 space-y-3"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm font-bold">
+            <KeyRound className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+            Single Sign-On (OIDC / SAML)
+          </div>
+          <label className="flex items-center gap-1.5 text-xs">
+            <input
+              type="checkbox"
+              checked={ssoEnabled}
+              onChange={(e) => setSsoEnabled(e.target.checked)}
+            />
+            Enabled
+          </label>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3">
+          <select
+            value={ssoProvider}
+            onChange={(e) => setSsoProvider(e.target.value as "oidc" | "saml")}
+            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+          >
+            <option value="oidc">OpenID Connect (OIDC)</option>
+            <option value="saml">SAML 2.0</option>
+          </select>
+          <label className="flex items-center gap-2 text-xs px-3 py-2">
+            <input
+              type="checkbox"
+              checked={enforceSso}
+              onChange={(e) => setEnforceSso(e.target.checked)}
+            />
+            Enforce SSO for all members
+          </label>
+
+          {ssoProvider === "oidc" ? (
+            <>
+              <input
+                value={issuerUrl}
+                onChange={(e) => setIssuerUrl(e.target.value)}
+                placeholder="Issuer URL (e.g. https://accounts.google.com)"
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs font-mono"
+              />
+              <input
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+                placeholder="Client ID"
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs font-mono"
+              />
+              <input
+                type="password"
+                value={clientSecret}
+                onChange={(e) => setClientSecret(e.target.value)}
+                placeholder="Client Secret"
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs font-mono sm:col-span-2"
+              />
+            </>
+          ) : (
+            <input
+              value={ssoLoginUrl}
+              onChange={(e) => setSsoLoginUrl(e.target.value)}
+              placeholder="IdP SAML SSO Login URL"
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs font-mono sm:col-span-2"
+            />
+          )}
+        </div>
+
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
+        >
+          Save SSO Settings
+        </button>
+      </form>
+
+      {/* Retention & Legal Hold */}
+      <form
+        onSubmit={saveRetention}
+        className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold">
+            <FileText className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+            Retention &amp; Legal Hold
+          </div>
+          <a
+            href="/api/ee/retention"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-semibold"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export eDiscovery Archive
+          </a>
+        </div>
+
+        <div className="grid sm:grid-cols-3 gap-3 items-center">
+          <div>
+            <label className="block text-[11px] text-slate-500 mb-1">
+              Retention (days)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={36500}
+              value={retainDays}
+              onChange={(e) => setRetainDays(Number(e.target.value))}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] text-slate-500 mb-1">
+              Legal hold mailboxes (comma-separated)
+            </label>
+            <input
+              value={legalHoldEmails}
+              onChange={(e) => setLegalHoldEmails(e.target.value)}
+              placeholder="finance@company.com, ceo@company.com"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <label className="flex items-center gap-2 text-xs">
+            <input
+              type="checkbox"
+              checked={legalHoldEnabled}
+              onChange={(e) => setLegalHoldEnabled(e.target.checked)}
+            />
+            Enable Legal Hold (prevent permanent deletion)
+          </label>
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
+          >
+            Save Policy
+          </button>
+        </div>
+      </form>
+
+      {/* Audit Logs */}
+      <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 text-xs font-bold uppercase tracking-wider text-slate-500">
+          Audit Log ({data.auditLogs?.length || 0})
+        </div>
+        <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-72 overflow-y-auto text-xs">
+          {(data.auditLogs || []).map((log) => (
+            <div key={log.id} className="px-5 py-2.5 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <span className="font-mono font-semibold">{log.action}</span>
+                <span className="text-slate-500 ml-2">
+                  {log.actor_email || "system"} → {log.target || "-"}
+                </span>
+              </div>
+              <span className="font-mono text-[11px] text-slate-400 shrink-0">
+                {log.created_at}
+              </span>
+            </div>
+          ))}
+          {(!data.auditLogs || data.auditLogs.length === 0) && (
+            <div className="p-6 text-center text-slate-400">
+              No audit events recorded yet.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
