@@ -21,6 +21,7 @@ import {
 import type { DomainSummary } from "@/lib/types";
 import type { ThemeId } from "@/lib/themes";
 import { ThemePicker } from "./ThemePicker";
+import { PasskeySignInButton, TwoFactorSetupPanel } from "./LoginSecuritySteps";
 
 interface AuthViewProps {
   domains: DomainSummary[];
@@ -46,6 +47,7 @@ export function AuthView({
   const [password, setPassword] = useState("");
   const [requires2fa, setRequires2fa] = useState(false);
   const [totpCode, setTotpCode] = useState("");
+  const [setupToken, setSetupToken] = useState("");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [domainId, setDomainId] = useState(domains[0]?.id || "");
@@ -69,6 +71,10 @@ export function AuthView({
       const data = await res.json();
       if (!res.ok) {
         if (data.requires2fa) setRequires2fa(true);
+        if (data.requires2faSetup && data.setupToken) {
+          setSetupToken(data.setupToken);
+          return;
+        }
         setError(data.error || "Sign in failed");
         return;
       }
@@ -548,7 +554,13 @@ export function AuthView({
               </div>
             )}
 
-            {authModal === "login" ? (
+            {authModal === "login" && setupToken ? (
+              <TwoFactorSetupPanel
+                setupToken={setupToken}
+                onSuccess={onSuccess}
+                onCancel={() => setSetupToken("")}
+              />
+            ) : authModal === "login" ? (
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
@@ -601,6 +613,7 @@ export function AuthView({
                   {loading ? "Signing in..." : "Sign In"}
                   <ArrowRight className="h-4 w-4" />
                 </button>
+                <PasskeySignInButton onSuccess={onSuccess} onError={setError} />
               </form>
             ) : (
               <form onSubmit={handleRegister} className="space-y-4">

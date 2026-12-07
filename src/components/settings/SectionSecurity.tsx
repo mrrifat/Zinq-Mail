@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy, KeyRound, Laptop, Lock, Trash2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
+import { SecurityExtras } from "./SecurityExtras";
 
 interface SessionItem {
   id: string;
@@ -377,6 +378,8 @@ export function SectionSecurity({
           />
         </SettingRow>
       </SettingCard>
+
+      <SecurityExtras prefs={prefs} onPrefsChange={onPrefsChange} onMessage={setMsg} />
 
       <SettingCard
         title="App passwords"

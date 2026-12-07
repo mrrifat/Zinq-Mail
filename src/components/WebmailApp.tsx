@@ -69,6 +69,7 @@ import { getTranslations } from "@/lib/i18n/translations";
 import { DomainsModal } from "./DomainsModal";
 import { SettingsModal, type SettingsTab } from "./SettingsModal";
 import { EmailBody } from "./EmailBody";
+import { MessageSecurityNotice } from "./MessageSecurityNotice";
 
 interface WebmailAppProps {
   user: UserProfile;
@@ -2721,6 +2722,7 @@ export function WebmailApp({
                           </header>
 
                           <div className="sm:pl-[52px]">
+                            <MessageSecurityNotice msg={msg} />
                             <EmailBody
                               htmlBody={msg.html_body}
                               textBody={msg.text_body}
