@@ -67,8 +67,8 @@ export async function GET() {
 
   const orgStorage = db
     .prepare(
-      `SELECT COALESCE(SUM(storage_used_bytes), 0) as usedBytes,
-              COALESCE(SUM(storage_quota_bytes), 0) as quotaBytes
+      `SELECT COALESCE(SUM(storage_used_bytes), 0) as "usedBytes",
+              COALESCE(SUM(storage_quota_bytes), 0) as "quotaBytes"
        FROM users WHERE org_id = ?`
     )
     .get(user.org_id || "org-default") as {
