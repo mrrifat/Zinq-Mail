@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { recordAuditEvent } from "../../../ee/src/audit";
 import { ZINQ_PLANS, type PlanId } from "./plans";
+import { ensureBillingTables } from "./billing-access";
 
 export type BillingCycle = "yearly" | "monthly";
 
@@ -64,6 +65,7 @@ export async function createCreemCheckoutSession(input: {
     body: JSON.stringify({
       product_id: productId,
       success_url: input.successUrl,
+      request_id: `${input.orgId}:${input.planId}:${input.billing}:${Date.now()}`,
       customer: { email: input.customerEmail },
       metadata: {
         orgId: input.orgId,
@@ -110,46 +112,157 @@ export function verifyCreemWebhookSignature(
 }
 
 export interface CreemWebhookPayload {
+  id?: string;
   eventType?: string;
   type?: string;
-  object?: {
-    id?: string;
-    customer?: string | { id?: string; email?: string };
-    product?: string | { id?: string };
-    subscription?: string | { id?: string };
-    metadata?: { orgId?: string; planId?: string; billing?: string };
-  };
+  created_at?: number | string;
+  object?: CreemObject;
 }
 
+type Ref = string | { id?: string; email?: string; product?: string | { id?: string } } | null;
+
+interface CreemObject {
+  id?: string;
+  object?: string;
+  status?: string;
+  customer?: Ref;
+  product?: Ref;
+  subscription?: Ref & {
+    id?: string;
+    status?: string;
+    current_period_end_date?: string;
+    metadata?: Record<string, unknown>;
+  };
+  metadata?: { orgId?: string; planId?: string; billing?: string; [k: string]: unknown };
+  current_period_end_date?: string;
+  canceled_at?: string | null;
+}
+
+function refId(ref: Ref | undefined): string {
+  if (!ref) return "";
+  return typeof ref === "string" ? ref : ref.id || "";
+}
+
+function nowText(): string {
+  return new Date().toISOString().replace("T", " ").slice(0, 19);
+}
+
+/** Find the organisation an event belongs to: metadata first, then stored Creem ids. */
+function resolveOrgId(db: DatabaseSync, obj: CreemObject, subscriptionId: string, customerId: string): string | null {
+  const sub = typeof obj.subscription === "object" ? obj.subscription : null;
+  const metaOrg =
+    (obj.metadata?.orgId as string | undefined) ||
+    (sub?.metadata?.orgId as string | undefined);
+  if (metaOrg) return metaOrg;
+  if (subscriptionId) {
+    const row = db
+      .prepare("SELECT id FROM organisations WHERE creem_subscription_id = ?")
+      .get(subscriptionId) as { id: string } | undefined;
+    if (row) return row.id;
+  }
+  if (customerId) {
+    const row = db
+      .prepare("SELECT id FROM organisations WHERE creem_customer_id = ?")
+      .get(customerId) as { id: string } | undefined;
+    if (row) return row.id;
+  }
+  return null;
+}
+
+function saveOrgBilling(
+  db: DatabaseSync,
+  orgId: string,
+  fields: { billingCycle?: string | null; periodEnd?: string | null; cancelAtPeriodEnd?: boolean; eventType: string }
+) {
+  ensureBillingTables(db);
+  const existing = db.prepare("SELECT org_id FROM org_billing WHERE org_id = ?").get(orgId);
+  if (!existing) {
+    db.prepare(
+      "INSERT INTO org_billing (org_id, billing_cycle, current_period_end, cancel_at_period_end, last_event_type, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+    ).run(orgId, fields.billingCycle ?? null, fields.periodEnd ?? null, fields.cancelAtPeriodEnd ? 1 : 0, fields.eventType, nowText());
+    return;
+  }
+  db.prepare(
+    `UPDATE org_billing SET
+       billing_cycle = COALESCE(?, billing_cycle),
+       current_period_end = COALESCE(?, current_period_end),
+       cancel_at_period_end = ?,
+       last_event_type = ?,
+       updated_at = ?
+     WHERE org_id = ?`
+  ).run(
+    fields.billingCycle ?? null,
+    fields.periodEnd ?? null,
+    fields.cancelAtPeriodEnd ? 1 : 0,
+    fields.eventType,
+    nowText(),
+    orgId
+  );
+}
+
+function cycleForProduct(productId: string): BillingCycle | null {
+  const plans: PlanId[] = ["solo", "team", "business", "scale", "enterprise"];
+  for (const p of plans) {
+    if (getCreemProductId(p, "yearly") === productId) return "yearly";
+    if (getCreemProductId(p, "monthly") === productId) return "monthly";
+  }
+  return null;
+}
+
+/**
+ * Applies a Creem webhook event. Idempotent on the event id.
+ * Access: checkout.completed / subscription.active / .paid / .update grant the
+ * plan; .scheduled_cancel keeps access until period end; .canceled / .expired
+ * end it; .past_due / .unpaid flag payment trouble.
+ */
 export function handleCreemWebhookEvent(
   db: DatabaseSync,
   payload: CreemWebhookPayload
-): { handled: boolean; eventType: string; orgId?: string } {
+): { handled: boolean; eventType: string; orgId?: string; duplicate?: boolean } {
   const eventType = (payload.eventType || payload.type || "").toLowerCase();
-  const obj = payload.object || {};
-  const orgId = obj.metadata?.orgId;
+  const obj: CreemObject = payload.object || {};
+
+  ensureBillingTables(db);
+  if (payload.id) {
+    const seen = db.prepare("SELECT id FROM creem_events WHERE id = ?").get(payload.id);
+    if (seen) return { handled: true, eventType, duplicate: true };
+  }
+
+  const isSubscriptionObject = (obj.object || "").toLowerCase() === "subscription" || eventType.startsWith("subscription.");
+  const sub = typeof obj.subscription === "object" ? obj.subscription : null;
+  const subscriptionId = isSubscriptionObject ? obj.id || refId(obj.subscription) : refId(obj.subscription);
+  const customerId = refId(obj.customer);
+  const productId = refId(obj.product);
+  const periodEnd = (obj.current_period_end_date || sub?.current_period_end_date || "").slice(0, 19).replace("T", " ") || null;
+
+  const orgId = resolveOrgId(db, obj, subscriptionId, customerId);
   if (!orgId) {
     return { handled: false, eventType };
   }
 
-  const customerId =
-    typeof obj.customer === "string" ? obj.customer : obj.customer?.id || "";
-  const subscriptionId =
-    typeof obj.subscription === "string"
-      ? obj.subscription
-      : obj.subscription?.id || obj.id || "";
-  const productId =
-    typeof obj.product === "string" ? obj.product : obj.product?.id || "";
+  const markSeen = () => {
+    if (payload.id) {
+      db.prepare("INSERT INTO creem_events (id, event_type, received_at) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING").run(
+        payload.id,
+        eventType,
+        nowText()
+      );
+    }
+  };
 
-  if (
-    eventType === "checkout.completed" ||
-    eventType === "subscription.active" ||
-    eventType === "subscription.paid"
-  ) {
+  const grant = [
+    "checkout.completed",
+    "subscription.active",
+    "subscription.paid",
+    "subscription.update",
+    "subscription.trialing",
+  ];
+
+  if (grant.includes(eventType)) {
     const metaPlan = obj.metadata?.planId as PlanId | undefined;
     const resolvedPlan =
-      (metaPlan && ZINQ_PLANS[metaPlan] ? metaPlan : null) ||
       (productId ? resolvePlanFromCreemProduct(productId) : null) ||
+      (metaPlan && ZINQ_PLANS[metaPlan] ? metaPlan : null) ||
       "business";
     const planDef = ZINQ_PLANS[resolvedPlan];
 
@@ -171,44 +284,93 @@ export function handleCreemWebhookEvent(
       subscriptionId,
       orgId
     );
-
+    const stillCanceling = (obj.status || sub?.status || "").toLowerCase() === "scheduled_cancel";
+    saveOrgBilling(db, orgId, {
+      billingCycle: (productId && cycleForProduct(productId)) || (obj.metadata?.billing as string) || null,
+      periodEnd,
+      cancelAtPeriodEnd: stillCanceling,
+      eventType,
+    });
     recordAuditEvent(db, {
       orgId,
       action: "billing.creem.activated",
       target: planDef.id,
       metadata: { eventType, subscriptionId, customerId },
     });
+    markSeen();
     return { handled: true, eventType, orgId };
   }
 
-  if (
-    eventType === "subscription.canceled" ||
-    eventType === "subscription.expired"
-  ) {
-    db.prepare(
-      "UPDATE organisations SET billing_status = 'canceled' WHERE id = ?"
-    ).run(orgId);
-    recordAuditEvent(db, {
-      orgId,
-      action: "billing.creem.canceled",
-      target: orgId,
-      metadata: { eventType, subscriptionId },
-    });
+  if (eventType === "subscription.scheduled_cancel") {
+    saveOrgBilling(db, orgId, { periodEnd, cancelAtPeriodEnd: true, eventType });
+    recordAuditEvent(db, { orgId, action: "billing.creem.cancel_scheduled", target: orgId, metadata: { subscriptionId, periodEnd } });
+    markSeen();
     return { handled: true, eventType, orgId };
   }
 
-  if (eventType === "subscription.past_due") {
-    db.prepare(
-      "UPDATE organisations SET billing_status = 'past_due' WHERE id = ?"
-    ).run(orgId);
-    recordAuditEvent(db, {
-      orgId,
-      action: "billing.creem.past_due",
-      target: orgId,
-      metadata: { eventType, subscriptionId },
-    });
+  if (eventType === "subscription.canceled" || eventType === "subscription.expired") {
+    db.prepare("UPDATE organisations SET billing_status = 'canceled' WHERE id = ?").run(orgId);
+    saveOrgBilling(db, orgId, { periodEnd, cancelAtPeriodEnd: false, eventType });
+    recordAuditEvent(db, { orgId, action: "billing.creem.canceled", target: orgId, metadata: { eventType, subscriptionId } });
+    markSeen();
     return { handled: true, eventType, orgId };
   }
 
+  if (eventType === "subscription.past_due" || eventType === "subscription.unpaid") {
+    db.prepare("UPDATE organisations SET billing_status = ? WHERE id = ?").run(
+      eventType === "subscription.unpaid" ? "unpaid" : "past_due",
+      orgId
+    );
+    recordAuditEvent(db, { orgId, action: `billing.creem.${eventType.split(".")[1]}`, target: orgId, metadata: { subscriptionId } });
+    markSeen();
+    return { handled: true, eventType, orgId };
+  }
+
+  if (eventType === "subscription.paused") {
+    db.prepare("UPDATE organisations SET billing_status = 'paused' WHERE id = ?").run(orgId);
+    markSeen();
+    return { handled: true, eventType, orgId };
+  }
+
+  if (eventType === "refund.created" || eventType === "dispute.created") {
+    recordAuditEvent(db, { orgId, action: `billing.creem.${eventType.replace(".", "_")}`, target: orgId, metadata: { subscriptionId, customerId } });
+    markSeen();
+    return { handled: true, eventType, orgId };
+  }
+
+  markSeen();
   return { handled: false, eventType, orgId };
+}
+
+async function creemPost<T>(path: string, body: unknown): Promise<T> {
+  const apiKey = process.env.CREEM_API_KEY?.trim();
+  if (!apiKey) throw new Error("CREEM_API_KEY is not configured");
+  const res = await fetch(`${getCreemApiBase()}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": apiKey },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Creem ${path} failed (${res.status}): ${text.slice(0, 160)}`);
+  }
+  return (await res.json()) as T;
+}
+
+/** Link to Creem's customer portal: invoices, card, cancel. */
+export async function createCreemPortalLink(customerId: string): Promise<string> {
+  const data = await creemPost<{ customer_portal_link?: string }>("/v1/customers/billing", {
+    customer_id: customerId,
+  });
+  if (!data.customer_portal_link) throw new Error("Creem response missing customer_portal_link");
+  return data.customer_portal_link;
+}
+
+/** Move an existing subscription to another plan/cycle, charging the prorated difference now. */
+export async function upgradeCreemSubscription(subscriptionId: string, productId: string): Promise<void> {
+  await creemPost(`/v1/subscriptions/${encodeURIComponent(subscriptionId)}/upgrade`, {
+    product_id: productId,
+    update_behavior: "proration-charge-immediately",
+  });
 }

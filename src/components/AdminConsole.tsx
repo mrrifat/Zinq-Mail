@@ -17,11 +17,13 @@ import {
   ArrowUpRight,
   CloudDownload,
   ShieldCheck,
+  CreditCard,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { DnsSetupCard } from "./DnsSetupCard";
 import { MigrationPanel } from "./MigrationPanel";
 import { EnterprisePanel } from "./EnterprisePanel";
+import { BillingPanel } from "./BillingPanel";
 
 interface OrgInfo {
   id: string;
@@ -68,8 +70,12 @@ function formatBytes(bytes: number): string {
 
 export function AdminConsole() {
   const [tab, setTab] = useState<
-    "users" | "domains" | "aliases" | "import" | "enterprise" | "org"
-  >("users");
+    "users" | "domains" | "aliases" | "import" | "enterprise" | "org" | "billing"
+  >(() =>
+    typeof window !== "undefined" && window.location.search.includes("billing=")
+      ? "billing"
+      : "users"
+  );
   const [org, setOrg] = useState<OrgInfo | null>(null);
   const [stats, setStats] = useState<OrgStats | null>(null);
   const [edition, setEdition] = useState<string>("community");
@@ -380,14 +386,17 @@ export function AdminConsole() {
   }
 
   const primaryDomain = domains[0]?.name || "zinq.local";
-  const navItems = [
-    ["users", "Mailboxes", Users, String(stats?.userCount || 0)],
-    ["domains", "Domains & DNS", Globe, String(domains.length)],
-    ["aliases", "Aliases & Groups", GitBranch, String(aliases.length)],
-    ["import", "Import Mail", CloudDownload, ""],
-    ["enterprise", "Enterprise", ShieldCheck, ""],
-    ["org", "Organisation", Settings, ""],
-  ] as const;
+  const navItems = (
+    [
+      ["users", "Mailboxes", Users, String(stats?.userCount || 0)],
+      ["domains", "Domains & DNS", Globe, String(domains.length)],
+      ["aliases", "Aliases & Groups", GitBranch, String(aliases.length)],
+      ["import", "Import Mail", CloudDownload, ""],
+      ["billing", "Plan & Billing", CreditCard, ""],
+      ["enterprise", "Enterprise", ShieldCheck, ""],
+      ["org", "Organisation", Settings, ""],
+    ] as const
+  ).filter(([key]) => key !== "billing" || edition === "cloud");
 
   const activeLabel =
     navItems.find(([key]) => key === tab)?.[1] || "Mailboxes";
@@ -842,6 +851,7 @@ export function AdminConsole() {
         )}
 
         {tab === "enterprise" && <EnterprisePanel onNotify={notify} />}
+        {tab === "billing" && <BillingPanel onNotify={notify} />}
 
         {tab === "org" && (
           <form

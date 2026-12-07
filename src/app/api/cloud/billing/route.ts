@@ -1,0 +1,57 @@
+import { NextResponse } from "next/server";
+import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
+import { getCreemProductId } from "@/lib/cloud/creem";
+import { getOrgUsageSummary, ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
+
+const SELLABLE: PlanId[] = ["solo", "team", "business", "scale"];
+
+/** Billing overview for the admin console. */
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = user.org_id || "org-default";
+  const db = getDb();
+  const access = getOrgBillingAccess(db, orgId);
+  if (!isAdminRole(user.role)) {
+    // Members only need to know whether sending is blocked.
+    return NextResponse.json({ access: { state: access.state, canSend: access.canSend, message: access.message } });
+  }
+
+  const usage = getOrgUsageSummary(db, orgId);
+  const org = db
+    .prepare("SELECT creem_customer_id, creem_subscription_id FROM organisations WHERE id = ?")
+    .get(orgId) as { creem_customer_id: string | null; creem_subscription_id: string | null } | undefined;
+
+  return NextResponse.json({
+    access,
+    currentPlan: usage?.plan.id || null,
+    usage: usage
+      ? {
+          mailboxCount: usage.mailboxCount,
+          maxMailboxes: usage.maxMailboxes,
+          domainCount: usage.domainCount,
+          maxDomains: usage.maxDomains,
+          pooledUsedBytes: usage.pooledUsedBytes,
+          pooledQuotaBytes: usage.pooledQuotaBytes,
+        }
+      : null,
+    hasSubscription: Boolean(org?.creem_subscription_id),
+    canManageBilling: Boolean(org?.creem_customer_id && process.env.CREEM_API_KEY),
+    checkoutReady: Boolean(process.env.CREEM_API_KEY),
+    plans: SELLABLE.map((id) => ({
+      id,
+      name: ZINQ_PLANS[id].name,
+      maxMailboxes: ZINQ_PLANS[id].maxMailboxes,
+      maxDomains: ZINQ_PLANS[id].maxDomains,
+      pooledStorageBytes: ZINQ_PLANS[id].pooledStorageBytes,
+      yearlyPriceUsd: ZINQ_PLANS[id].yearlyPriceUsd,
+      monthlyPriceUsd: ZINQ_PLANS[id].monthlyPriceUsd,
+      available: {
+        yearly: Boolean(getCreemProductId(id, "yearly")),
+        monthly: Boolean(getCreemProductId(id, "monthly")),
+      },
+    })),
+  });
+}

@@ -4,7 +4,7 @@ import path from "node:path";
 import { SMTPServer } from "smtp-server";
 import { simpleParser, AddressObject } from "mailparser";
 import { getDb } from "../lib/db";
-import { getBlobStorage } from "../lib/storage/blob";
+import { getBlobStorage, normalizeDataRegion } from "../lib/storage/blob";
 import { verifyInboundAuth } from "../lib/mail/inbound-auth";
 import { evaluateSpam } from "../lib/mail/spam";
 import { scanAttachmentsWithClamAv } from "../lib/mail/clamav";
@@ -207,7 +207,16 @@ const server = new SMTPServer({
 
             const msgId = crypto.randomUUID();
             const rawKey = `raw/${msgId}.eml`;
-            await blob.put(rawKey, rawBuffer, "message/rfc822");
+            // Store in the recipient organisation's data region (US or EU).
+            const targetOrg = db
+              .prepare(
+                "SELECT o.data_region FROM users u LEFT JOIN organisations o ON o.id = u.org_id WHERE u.id = ?"
+              )
+              .get(targetUserId) as { data_region?: string | null } | undefined;
+            const targetBlob = targetOrg?.data_region
+              ? getBlobStorage(normalizeDataRegion(targetOrg.data_region))
+              : blob;
+            await targetBlob.put(rawKey, rawBuffer, "message/rfc822");
 
             const ruleOutcome = evaluateInboundRulesAndLists(db, targetUserId, {
               fromEmail,
@@ -276,7 +285,7 @@ const server = new SMTPServer({
               for (const att of parsed.attachments) {
                 const attId = crypto.randomUUID();
                 const attKey = `attachments/${msgId}/${attId}`;
-                await blob.put(
+                await targetBlob.put(
                   attKey,
                   att.content,
                   att.contentType || "application/octet-stream"

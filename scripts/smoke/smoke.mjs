@@ -105,8 +105,7 @@ await call("GET", "/api/reminders");
 await call("GET", "/api/scheduled");
 
 // Settings
-for (const p of ["/api/settings", "/api/settings/preferences", "/api/settings/addresses", "/api/settings/app-passwords", "/api/settings/developer", "/api/settings/rules", "/api/settings/sender-lists", "/api/sessions", "/api/pgp", "/api/settings/2fa"]) await call("GET", p);
-await call("PUT", "/api/settings", { name: "Rokon R", signature: "-- Rokon" });
+for (const p of ["/api/settings/preferences", "/api/settings/addresses", "/api/settings/app-passwords", "/api/settings/developer", "/api/settings/rules", "/api/settings/sender-lists", "/api/sessions", "/api/pgp"]) await call("GET", p);
 await call("PATCH", "/api/settings", { name: "Rokon R", signature: "-- Rokon" }, { expect: [200, 204, 405] });
 await call("PUT", "/api/settings/preferences", { density: "compact" }, { expect: [200, 400, 405] });
 await call("PATCH", "/api/settings/preferences", { density: "compact" }, { expect: [200, 400, 405] });

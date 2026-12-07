@@ -195,10 +195,52 @@ export function resolveS3RegionConfig(region: DataRegion) {
 const globalForBlob = globalThis as unknown as {
   __zinqBlob?: BlobStorage;
   __zinqBlobByRegion?: Partial<Record<DataRegion, BlobStorage>>;
+  __zinqBlobReader?: BlobStorage;
 };
+
+/**
+ * Files are written to the storage of the owning organisation's region, but
+ * many readers (downloads, IMAP, retries, deletes) only know the key. This
+ * wraps the default storage so reads fall back to the regional stores and
+ * deletes clear every copy. Writes still go to the default store.
+ */
+class FallbackBlobStorage implements BlobStorage {
+  constructor(private readonly primary: BlobStorage, private readonly others: () => BlobStorage[]) {}
+  get driver() {
+    return this.primary.driver;
+  }
+  put(key: string, data: Buffer, contentType?: string) {
+    return this.primary.put(key, data, contentType);
+  }
+  async get(key: string): Promise<Buffer | null> {
+    const first = await this.primary.get(key);
+    if (first) return first;
+    for (const store of this.others()) {
+      if (store === this.primary) continue;
+      const found = await store.get(key).catch(() => null);
+      if (found) return found;
+    }
+    return null;
+  }
+  async delete(key: string): Promise<void> {
+    const stores = [this.primary, ...this.others().filter((s) => s !== this.primary)];
+    await Promise.all(stores.map((s) => s.delete(key).catch(() => undefined)));
+  }
+}
 
 export function getBlobStorage(region?: DataRegion): BlobStorage {
   if (!region) {
+    globalForBlob.__zinqBlobReader ??= new FallbackBlobStorage(getDefaultBlobStorage(), () => [
+      getBlobStorage("us"),
+      getBlobStorage("eu"),
+    ]);
+    return globalForBlob.__zinqBlobReader;
+  }
+  return getRegionalBlobStorage(region);
+}
+
+function getDefaultBlobStorage(): BlobStorage {
+  {
     if (globalForBlob.__zinqBlob) {
       return globalForBlob.__zinqBlob;
     }
@@ -220,7 +262,9 @@ export function getBlobStorage(region?: DataRegion): BlobStorage {
     }
     return globalForBlob.__zinqBlob;
   }
+}
 
+function getRegionalBlobStorage(region: DataRegion): BlobStorage {
   const normalized = normalizeDataRegion(region);
   globalForBlob.__zinqBlobByRegion ??= {};
   const cached = globalForBlob.__zinqBlobByRegion[normalized];

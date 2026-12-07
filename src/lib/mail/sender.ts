@@ -13,6 +13,7 @@ import { sendWebPushToUser } from "../push";
 import { poolForPlan, selectSendingIpForPlan } from "./ip-pools";
 import { dispatchWebhookEvent } from "../api/webhooks";
 import { checkAndRecordOutboundSend } from "../cloud/plans";
+import { getOrgBillingAccess } from "../cloud/billing-access";
 import { isCloudEdition, isFreeEdition } from "../edition";
 import { hasStorageCapacity } from "./message-cleanup";
 import { isEmailSuppressed } from "./suppression";
@@ -413,6 +414,24 @@ export async function sendEmail(input: SendMailInput): Promise<{
     }
     externalRecipients.length = 0;
     externalRecipients.push(...activeExternal);
+
+    if (isCloudEdition()) {
+      // Covers mail apps (SMTP submission) as well as webmail.
+      const senderOrg = db
+        .prepare("SELECT org_id FROM users WHERE id = ?")
+        .get(input.senderUserId) as { org_id: string | null } | undefined;
+      const access = getOrgBillingAccess(db, senderOrg?.org_id || "org-default");
+      if (!access.canSend) {
+        for (const r of externalRecipients) {
+          outcomes.push({
+            recipient: r,
+            status: "failed",
+            detail: access.message || "Sending is paused for this account",
+          });
+        }
+        return { messageId: sentMsgId, threadId, outcomes };
+      }
+    }
 
     if (isCloudEdition() || isFreeEdition()) {
       const sendCheck = checkAndRecordOutboundSend(
