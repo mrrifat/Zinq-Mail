@@ -5,8 +5,8 @@ Tagline: **"Business email without the per-seat tax."**
 ## Product Options (3 Editions)
 
 1. **Open-Source Self-Hosted (GitHub, AGPL-3.0 — `ZINQ_EDITION=community`):** Free for anyone to self-host. Includes core webmail, single-org Admin Console, custom domain + DKIM/SPF/DMARC, SMTP/IMAP/Autoconfig, aliases, shared inboxes, and 2FA. Excludes commercial Cloud/Free/Enterprise (`/ee`) features.
-2. **Zinq Free (`zinq.email` / `zinq.im` — `ZINQ_EDITION=free`):** Free personal email for individuals (1 GB, 50 sends/day, `@zinq.email` + `@zinq.im` alias, lighter shell with no Admin Console, separate sending pool, upgrade funnel to Business).
-3. **Zinq Cloud (`zinqmail.com` — `ZINQ_EDITION=cloud`):** Hosted custom-domain email for organisations. Multi-tenant orgs, mailbox-band pricing (Solo \$4, Team \$19, Business \$49, Scale \$149, Enterprise \$499+ with pooled storage), Creem billing (3 regional tiers), Amazon SES pool, 30-min migration, and `/ee` commercial features.
+2. **Zinq Free (`zinq.email` / `zinq.im` — `ZINQ_EDITION=free`, switched off until the domains are bought: `FREE_MAIL_ENABLED` in `src/lib/marketing/flags.ts`):** Free personal email for individuals (1 GB, 50 sends/day, `@zinq.email` + `@zinq.im` alias, lighter shell with no Admin Console, separate sending pool, upgrade funnel to Business).
+3. **Zinq Cloud (`zinqmail.com` — `ZINQ_EDITION=cloud`):** Hosted custom-domain email for organisations. Multi-tenant orgs, mailbox-band pricing (Solo \$4, Team \$19, Business \$49, Scale \$149, Enterprise \$499+ with pooled storage), Creem billing (one global price list), Mailgun EU sending (own domain plus each customer domain added to Mailgun), 30-min migration, and `/ee` commercial features.
 
 ## Completed
 
@@ -59,7 +59,32 @@ Tagline: **"Business email without the per-seat tax."**
 - [x] Nightly Backblaze B2 & local `.tar.gz` backups with SHA-256 verification and restore CLI (`npm run backup`, `npm run restore`)
 
 ### Phase 8: Productivity, Ecosystem & Enterprise Compliance
-- [x] Contacts, scheduled send, undo send, reminders, email templates, FTS5 search, DMARC RUA analytics, and PWA push
+- [x] Contacts, scheduled send, undo send, reminders, email templates, search (FTS5 on SQLite; case-insensitive `LIKE` on Postgres), DMARC RUA analytics, and PWA push
 - [x] CalDAV/CardDAV, PGP/WKD, AI assistant/cleanup, multi-language UI, and email translation (Azure AI Translator / LibreTranslate)
 - [x] SCIM 2.0 directory provisioning (`/api/scim/v2/Users`, `/api/scim/v2/Groups`), DLP rules (`src/lib/compliance/dlp.ts`), and ClamAV attachment scanning (`src/lib/mail/clamav.ts`)
 - [x] Backblaze B2 US/EU data residency selection (`/signup` & `/api/ee/compliance`) + GDPR export/erasure & SOC 2 posture reporting (`src/lib/compliance/soc2-gdpr.ts`)
+
+### Phase 9: Security & Stability Hardening (December 2026)
+- [x] Demo login only in the community edition with `ZINQ_DEMO_MODE=true`, and it creates a plain member (never owner)
+- [x] Mail apps (IMAP, SMTP, CalDAV/CardDAV) need an App Password once 2FA or enforced SSO is on; wrong-password guessing is limited per account and per IP
+- [x] IMAP limits: line and literal size caps, 2-minute pre-login and 31-minute idle timeouts, 30 connections per IP
+- [x] Forwarding only starts after a code emailed to the new address is confirmed
+- [x] Mailgun webhooks must be signed (`MAILGUN_WEBHOOK_SIGNING_KEY`); public signup defaults to off
+- [x] Postgres queries time out (`ZINQ_PG_STATEMENT_TIMEOUT_MS`) instead of freezing the web and mail servers
+- [x] IMAP `IDLE` polls every 30s (was 2.5s) and is woken by changes from the webmail
+- [x] Housekeeping every 6 hours deletes expired rate limits, old sessions, logs and forwarding codes
+- [x] HSTS and a narrow Content-Security-Policy; `x-powered-by` removed; `/api/health` no longer shows raw errors
+
+### Phase 10: Inbox v2
+- [x] "Load older messages" paging (cursor-based, 100 at a time) instead of a hard 100-message cap
+- [x] Remote images, fonts and stylesheets in emails blocked until "Show images" is clicked
+- [x] Conversation view: one row per thread with a count (Quick settings → Group by conversation)
+- [ ] Proper full-text search on Postgres (`tsvector` index) instead of `LIKE`
+- [ ] "Always show images from this sender"
+- [ ] Inline `cid:` images from attachments
+
+## Next
+- [ ] Put the production `docker-compose` file (Caddy, rspamd, ClamAV, `ZINQ_EDITION`) in the repo so the server and the repo can't drift
+- [ ] Check that the background worker (`src/server/worker.ts`: abuse scans, alerts, uptime, IP warm-up, jobs) runs in production
+- [ ] Postgres smoke suites in CI so SQL that only works on SQLite can't ship
+- [ ] Buy `zinqmail.app`, `zinq.email`, `zinq.im` and switch on Zinq Free
