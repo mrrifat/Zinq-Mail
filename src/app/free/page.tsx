@@ -46,6 +46,16 @@ function ZinqFreeSignupForm() {
   const widgetRef = React.useRef<HTMLDivElement | null>(null);
   const widgetId = React.useRef<string | null>(null);
 
+  // Already signed in: send them to their inbox instead of a sign-up form.
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.user) router.replace("/");
+      })
+      .catch(() => {});
+  }, [router]);
+
   useEffect(() => {
     fetch("/api/free/signup")
       .then((r) => (r.ok ? r.json() : null))

@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   const db = getDb();
   const maxOrderRow = db
     .prepare(
-      "SELECT COALESCE(MAX(sort_order), -1) as maxOrder FROM mail_rules WHERE user_id = ?"
+      'SELECT COALESCE(MAX(sort_order), -1) as "maxOrder" FROM mail_rules WHERE user_id = ?'
     )
     .get(user.id) as { maxOrder: number };
 
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     user.id,
     parsed.data.name.trim(),
     parsed.data.enabled ? 1 : 0,
-    (maxOrderRow?.maxOrder ?? -1) + 1,
+    Number(maxOrderRow?.maxOrder ?? -1) + 1,
     parsed.data.matchMode,
     JSON.stringify(parsed.data.conditions),
     JSON.stringify(parsed.data.actions),
