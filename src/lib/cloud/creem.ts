@@ -44,6 +44,8 @@ export async function createCreemCheckoutSession(input: {
   billing: BillingCycle;
   customerEmail: string;
   successUrl: string;
+  /** Creem affiliate code to credit. A bad code is dropped, never blocks payment. */
+  affiliateCode?: string | null;
 }): Promise<{ checkoutUrl: string; checkoutId: string }> {
   const apiKey = process.env.CREEM_API_KEY?.trim();
   if (!apiKey) {
@@ -56,24 +58,36 @@ export async function createCreemCheckoutSession(input: {
     );
   }
 
-  const res = await fetch(`${getCreemApiBase()}/v1/checkouts`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-    },
-    body: JSON.stringify({
-      product_id: productId,
-      success_url: input.successUrl,
-      request_id: `${input.orgId}:${input.planId}:${input.billing}:${Date.now()}`,
-      customer: { email: input.customerEmail },
-      metadata: {
-        orgId: input.orgId,
-        planId: input.planId,
-        billing: input.billing,
+  const send = (affiliateCode: string | null) =>
+    fetch(`${getCreemApiBase()}/v1/checkouts`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
       },
-    }),
-  });
+      body: JSON.stringify({
+        product_id: productId,
+        success_url: input.successUrl,
+        request_id: `${input.orgId}:${input.planId}:${input.billing}:${Date.now()}`,
+        customer: { email: input.customerEmail },
+        ...(affiliateCode ? { affiliate_code: affiliateCode } : {}),
+        metadata: {
+          orgId: input.orgId,
+          planId: input.planId,
+          billing: input.billing,
+          ...(affiliateCode ? { affiliateCode } : {}),
+        },
+      }),
+    });
+
+  const affiliateCode = input.affiliateCode || null;
+  let res = await send(affiliateCode);
+  // Creem answers 400 for an unknown or inactive affiliate code. The customer
+  // should still be able to pay, so try once more without it.
+  if (res.status === 400 && affiliateCode) {
+    console.warn(`[Zinq Billing] Creem refused affiliate code ${affiliateCode}; checking out without it`);
+    res = await send(null);
+  }
 
   if (!res.ok) {
     const text = await res.text().catch(() => "Creem API error");
