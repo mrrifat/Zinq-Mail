@@ -5,12 +5,12 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Zinq Mail",
     short_name: "Zinq Mail",
     description:
-      "Self-hosted business email and webmail client with built-in SMTP, DKIM, and custom domains.",
+      "Business email on your own domain: webmail, calendar and contacts for the whole team at one flat price.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait-primary",
-    background_color: "#09090b",
-    theme_color: "#4f46e5",
+    background_color: "#F7F8F4",
+    theme_color: "#11151B",
     categories: ["productivity", "communication", "business"],
     icons: [
       {
