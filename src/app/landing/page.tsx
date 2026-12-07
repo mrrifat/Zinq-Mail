@@ -45,13 +45,13 @@ export const metadata: Metadata = {
     siteName: "Zinq Mail",
     title: "Add 50 people. Pay the same. | Zinq Mail",
     description: DESCRIPTION,
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Zinq Mail" }],
+    images: [{ url: "/og-image.png?v=2", width: 1200, height: 630, alt: "Zinq Mail" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Add 50 people. Pay the same. | Zinq Mail",
     description: DESCRIPTION,
-    images: ["/og-image.png"],
+    images: ["/og-image.png?v=2"],
   },
 };
 

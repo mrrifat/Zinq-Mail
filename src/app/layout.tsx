@@ -61,10 +61,10 @@ export const metadata: Metadata = {
   publisher: "Zinq Mail",
   icons: {
     icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon.svg?v=2", type: "image/svg+xml" },
+      { url: "/favicon-32.png?v=2", sizes: "32x32", type: "image/png" },
     ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+    apple: [{ url: "/apple-touch-icon.png?v=2", sizes: "180x180" }],
   },
   appleWebApp: {
     capable: true,
@@ -81,13 +81,13 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "Zinq Mail",
     locale: "en_US",
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Zinq Mail" }],
+    images: [{ url: "/og-image.png?v=2", width: 1200, height: 630, alt: "Zinq Mail" }],
   },
   twitter: {
     card: "summary_large_image",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
-    images: ["/og-image.png"],
+    images: ["/og-image.png?v=2"],
   },
 };
 
