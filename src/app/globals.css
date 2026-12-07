@@ -13,16 +13,17 @@
   --env-sidebar-fg: #EEF1EA;
   --env-sidebar-muted: #9AA3AE;
   --env-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --env-sidebar-accent: #E8693A;
 }
 
-/* Default: Zinq Light */
+/* Default: Zinq Light (dark ink chrome around light mail panels) */
 :root,
 :root[data-theme="zinq-light"] {
-  --env-sidebar-bg: #F7F8F4;
-  --env-sidebar-border: #E3E6DE;
-  --env-sidebar-fg: #11151B;
-  --env-sidebar-muted: #5A6370;
-  --env-sidebar-hover: #EEF1E8;
+  --env-sidebar-bg: #11151B;
+  --env-sidebar-border: #262E38;
+  --env-sidebar-fg: #EEF1EA;
+  --env-sidebar-muted: #9AA3AE;
+  --env-sidebar-hover: rgba(255, 255, 255, 0.07);
   --env-canvas-bg: #F7F8F4;
   --env-card-bg: #ffffff;
   --env-card-border: #E3E6DE;
@@ -245,15 +246,28 @@
   --env-row-hover: rgba(255, 255, 255, 0.05);
 }
 
-/* Light-shell themes: copper fills are too light for small text, so text/indicators use copper-ink */
+/* Light mail panels: copper fills are too light for small text, so text/indicators use copper-ink */
 :root:not([data-theme]),
 :root[data-theme="zinq-light"],
 :root[data-theme="galvanized"],
 :root[data-theme="high-contrast"] {
   --env-accent-ink: #B4481C;
+  --env-row-selected: rgba(232, 105, 58, 0.14);
+}
+
+/* Zinq Light: dark chrome, so the search box and active folder sit on ink */
+:root:not([data-theme]),
+:root[data-theme="zinq-light"] {
+  --env-search-bg: rgba(255, 255, 255, 0.07);
+  --env-nav-active: rgba(232, 105, 58, 0.16);
+}
+
+/* Light-chrome themes */
+:root[data-theme="galvanized"],
+:root[data-theme="high-contrast"] {
+  --env-sidebar-accent: #B4481C;
   --env-search-bg: #FFFFFF;
   --env-nav-active: rgba(232, 105, 58, 0.38);
-  --env-row-selected: rgba(232, 105, 58, 0.22);
 }
 
 :root[data-theme="zinq-dark"],
