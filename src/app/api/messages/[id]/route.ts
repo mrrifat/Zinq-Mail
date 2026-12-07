@@ -5,6 +5,8 @@ import { getSessionUser } from "@/lib/auth";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { permanentlyDeleteMessage } from "@/lib/mail/message-cleanup";
 import { notifyMailboxChange } from "@/lib/mail/imap-store";
+import { assessMessageRisk } from "@/lib/mail/phishing";
+import { getSmimeResults } from "@/lib/mail/smime";
 
 export async function GET(
   _req: NextRequest,
@@ -59,16 +61,37 @@ export async function GET(
 
   const threadMessages = db
     .prepare(
-      `SELECT id, from_email, from_name, to_emails, cc_emails, subject, text_body, html_body, created_at, message_id_header, auth_spf, auth_dkim, auth_dmarc, spam_score
+      `SELECT id, from_email, from_name, to_emails, cc_emails, subject, text_body, html_body, created_at, message_id_header, auth_spf, auth_dkim, auth_dmarc, spam_score, folder
        FROM messages
        WHERE thread_id = ? AND user_id = ? AND folder != 'trash'
        ORDER BY created_at ASC`
     )
     .all(msg.thread_id as string, user.id) as Array<Record<string, unknown>>;
 
+  // Phishing warning and S/MIME status for every message shown.
+  const ownDomains = new Set<string>([(user.email.split("@")[1] || "").toLowerCase()]);
+  for (const d of db
+    .prepare("SELECT name FROM domains WHERE org_id = ? AND org_id != ''")
+    .all(user.org_id || "") as Array<{ name: string }>) {
+    ownDomains.add(d.name.toLowerCase());
+  }
+  const riskOf = (m: Record<string, unknown>) =>
+    assessMessageRisk({
+      fromEmail: String(m.from_email || ""),
+      fromName: String(m.from_name || ""),
+      authSpf: m.auth_spf as string | null,
+      authDkim: m.auth_dkim as string | null,
+      authDmarc: m.auth_dmarc as string | null,
+      folder: String(m.folder || msg.folder || "inbox"),
+      ownDomains: Array.from(ownDomains),
+    });
+  const smime = getSmimeResults(db, Array.from(new Set([id, ...threadMessages.map((t) => String(t.id))])));
+
   return NextResponse.json({
     message: {
       ...msg,
+      risk: riskOf(msg),
+      smime: smime.get(id) || null,
       to_emails: JSON.parse((msg.to_emails as string) || "[]"),
       cc_emails: JSON.parse((msg.cc_emails as string) || "[]"),
       bcc_emails: JSON.parse((msg.bcc_emails as string) || "[]"),
@@ -77,6 +100,8 @@ export async function GET(
     },
     thread: threadMessages.map((t) => ({
       ...t,
+      risk: riskOf(t),
+      smime: smime.get(String(t.id)) || null,
       to_emails: JSON.parse((t.to_emails as string) || "[]"),
       cc_emails: JSON.parse((t.cc_emails as string) || "[]"),
     })),

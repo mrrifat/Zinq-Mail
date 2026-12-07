@@ -31,6 +31,10 @@ Claude and Antigravity both work on this repo. Read this before changing code. K
 - Zinq Personal ($2/month, Creem `CREEM_PRODUCT_PERSONAL_MONTHLY`) is per user, not per org: state in the `personal_plans` side table, rules and limits in `src/lib/free/personal.ts` (Free: 1 GB, 10 MB attachments, footer, webmail only; Personal: 10 GB, 25 MB, no footer, IMAP/SMTP, held name live, 5 aliases). Creem webhooks for it are handled before the org handler, so they can never touch the shared `org-zinq-free`.
 - Free email (zinqmail.app, zinq.email, zinq.im) is switched **off** until the domains are bought: `FREE_MAIL_ENABLED` in `src/lib/marketing/flags.ts`.
 
+## Security features
+
+Code in `src/lib/security/` (security log, org policy: require 2FA + IP allowlist, sign-in alerts, passkeys, multi-step login tokens) and `src/lib/mail/phishing.ts`, `src/lib/mail/smime.ts`. Every sign-in path goes through `completeLogin` in `login-flow.ts`. The public page `/security` must only list what is true; update it when these change.
+
 ## Roles
 
 Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `ROLES.md`; the rules live in `src/lib/roles.ts`. Use `canGrantRole` / `checkUserChange` / `canManageBilling` instead of raw `isAdminRole` when a change touches roles, owners or billing.
@@ -46,8 +50,8 @@ Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (65 tests).
-- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108, mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25.
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (76 tests).
+- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108, mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27.
 
 ## Git and deploy
 

@@ -7,11 +7,19 @@ import {
   generateTotpSecret,
   verifyTotpCode,
 } from "@/lib/totp";
+import { logUserEvent } from "@/lib/security/events";
+import { getOrgSecurityPolicy } from "@/lib/security/org-policy";
 
 export async function POST() {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (user.totp_enabled === 1 && getOrgSecurityPolicy(getDb(), user.org_id).require2fa) {
+    return NextResponse.json(
+      { error: "Two-factor authentication is already on. Your organisation requires it." },
+      { status: 409 }
+    );
   }
 
   const secret = generateTotpSecret();
@@ -65,6 +73,7 @@ export async function PUT(req: NextRequest) {
   }
 
   db.prepare("UPDATE users SET totp_enabled = 1 WHERE id = ?").run(user.id);
+  logUserEvent(db, user, "2fa.enabled", req.headers);
   return NextResponse.json({ ok: true, totpEnabled: true });
 }
 
@@ -96,9 +105,17 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
   }
 
+  if (getOrgSecurityPolicy(db, user.org_id).require2fa) {
+    return NextResponse.json(
+      { error: "Your organisation requires two-factor authentication, so it can't be turned off." },
+      { status: 403 }
+    );
+  }
+
   db.prepare(
     "UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?"
   ).run(user.id);
+  logUserEvent(db, user, "2fa.disabled", req.headers);
 
   return NextResponse.json({ ok: true, totpEnabled: false });
 }

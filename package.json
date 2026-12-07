@@ -18,11 +18,14 @@
     "backup": "tsx scripts/backup.ts backup",
     "restore": "tsx scripts/backup.ts restore",
     "check:mail": "tsx scripts/outside-checks.ts",
-    "test": "tsx --test --test-force-exit tests/core.test.ts tests/phase2.test.ts tests/phase3.test.ts tests/phase4.test.ts tests/phase5.test.ts tests/compliance.test.ts tests/settings.test.ts tests/isolation.test.ts tests/reliability.test.ts tests/productivity.test.ts tests/platform-ops.test.ts tests/ecosystem.test.ts tests/roles.test.ts tests/domain-connect.test.ts",
+    "test": "tsx --test --test-force-exit tests/core.test.ts tests/phase2.test.ts tests/phase3.test.ts tests/phase4.test.ts tests/phase5.test.ts tests/compliance.test.ts tests/settings.test.ts tests/isolation.test.ts tests/reliability.test.ts tests/productivity.test.ts tests/platform-ops.test.ts tests/ecosystem.test.ts tests/roles.test.ts tests/domain-connect.test.ts tests/security.test.ts",
     "lint": "eslint"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
+    "asn1js": "^4.1.0",
     "bcryptjs": "^3.0.3",
     "jose": "^6.3.0",
     "lucide-react": "^1.88.0",
@@ -31,6 +34,7 @@
     "next": "16.5.0",
     "nodemailer": "^10.6.3",
     "pg": "^8.23.1",
+    "pkijs": "^3.4.3",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
