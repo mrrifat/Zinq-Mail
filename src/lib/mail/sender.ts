@@ -1,4 +1,10 @@
 import crypto from "node:crypto";
+import {
+  FREE_FOOTER_HTML,
+  FREE_FOOTER_TEXT,
+  getIndividualTierById,
+  TIER_LIMITS,
+} from "../free/personal";
 import { getDb } from "../db";
 import { getBlobStorage, normalizeDataRegion } from "../storage/blob";
 import { scanAttachmentsWithClamAv } from "./clamav";
@@ -76,6 +82,25 @@ export async function sendEmail(input: SendMailInput): Promise<{
   outcomes: DeliveryOutcome[];
 }> {
   const db = getDb();
+  // Zinq Free / Personal: attachment size per tier, footer on Free (ROLES.md).
+  const individualTier = getIndividualTierById(db, input.senderUserId);
+  if (individualTier) {
+    const limit = TIER_LIMITS[individualTier].attachmentBytes;
+    for (const att of input.attachments || []) {
+      const bytes = Math.max(att.size || 0, Math.floor(((att.contentBase64 || "").length * 3) / 4));
+      if (bytes > limit) {
+        throw new Error(
+          individualTier === "free"
+            ? `"${att.filename}" is over 10 MB. Free accounts can attach up to 10 MB; Zinq Personal allows 25 MB.`
+            : `"${att.filename}" is over 25 MB, the attachment limit.`
+        );
+      }
+    }
+    if (TIER_LIMITS[individualTier].footer && !input.rawMessage) {
+      input.textBody = `${input.textBody || ""}\n\n--\n${FREE_FOOTER_TEXT}`;
+      if (input.htmlBody) input.htmlBody = `${input.htmlBody}${FREE_FOOTER_HTML}`;
+    }
+  }
   for (const att of input.attachments || []) {
     const lowerName = (att.filename || "").toLowerCase();
     for (const ext of OUTBOUND_DANGEROUS_EXT) {

@@ -7,6 +7,16 @@ import { Building2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
 
+interface PersonalInfo {
+  tier: "free" | "personal";
+  priceMonthlyUsd: number;
+  periodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  canManage: boolean;
+  aliases: string[];
+  checkoutReady: boolean;
+}
+
 interface AddressItem {
   id: string;
   address: string;
@@ -31,6 +41,53 @@ export function SectionAddresses({
   const [orgName, setOrgName] = useState("");
   const [orgBusy, setOrgBusy] = useState(false);
   const [orgError, setOrgError] = useState("");
+  const [personal, setPersonal] = useState<PersonalInfo | null>(null);
+  const [personalBusy, setPersonalBusy] = useState(false);
+  const [personalError, setPersonalError] = useState("");
+  const [aliasName, setAliasName] = useState("");
+  const [aliasDomain, setAliasDomain] = useState("zinqmail.app");
+
+  function loadPersonal() {
+    fetch("/api/free/personal")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setPersonal(d?.tier ? d : null));
+  }
+
+  async function personalAction(action: "checkout" | "portal") {
+    setPersonalBusy(true);
+    setPersonalError("");
+    const res = await fetch("/api/free/personal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setPersonalBusy(false);
+    if (res.ok && data?.url) {
+      window.open(data.url, "_self");
+      return;
+    }
+    setPersonalError(data?.error || "Something went wrong.");
+  }
+
+  async function addAlias(e: React.FormEvent) {
+    e.preventDefault();
+    setPersonalBusy(true);
+    setPersonalError("");
+    const res = await fetch("/api/free/personal/aliases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: aliasName, domain: aliasDomain }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setPersonalBusy(false);
+    if (res.ok) {
+      setAliasName("");
+      loadPersonal();
+      return;
+    }
+    setPersonalError(data?.error || "Could not add the alias.");
+  }
 
   async function createOrg(e: React.FormEvent) {
     e.preventDefault();
@@ -61,6 +118,7 @@ export function SectionAddresses({
         setAddresses(d?.addresses || []);
         setHeldAddresses(d?.heldAddresses || []);
         setCanCreateOrg(Boolean(d?.canCreateOrg));
+        if (d?.canCreateOrg) loadPersonal();
         setLoading(false);
       });
     return () => {
@@ -102,6 +160,86 @@ export function SectionAddresses({
         </div>
       )}
 
+      {personal?.tier === "free" && (
+        <SettingCard
+          title={`Zinq Personal, $${personal.priceMonthlyUsd}/month`}
+          description="Both addresses in one inbox, 10 GB storage, up to 5 extra aliases, no footer on your mail, mail apps (IMAP/SMTP), 25 MB attachments and priority support."
+        >
+          <div className="py-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={personalBusy || !personal.checkoutReady}
+              onClick={() => void personalAction("checkout")}
+              style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+            >
+              {personalBusy ? "Opening…" : personal.checkoutReady ? "Upgrade to Personal" : "Coming soon"}
+            </button>
+            {personalError && <div className="w-full text-xs text-red-600">{personalError}</div>}
+          </div>
+        </SettingCard>
+      )}
+
+      {personal?.tier === "personal" && (
+        <SettingCard
+          title="Zinq Personal"
+          description={
+            personal.periodEnd
+              ? `${personal.cancelAtPeriodEnd ? "Ends" : "Renews"} on ${personal.periodEnd.slice(0, 10)}. Extra aliases: ${personal.aliases.length} of 5.`
+              : `Extra aliases: ${personal.aliases.length} of 5.`
+          }
+        >
+          {personal.aliases.map((a) => (
+            <div key={a} className="py-2 text-xs font-mono font-semibold">
+              {a}
+            </div>
+          ))}
+          {personal.aliases.length < 5 && (
+            <form onSubmit={addAlias} className="py-3 flex flex-wrap items-center gap-2">
+              <input
+                value={aliasName}
+                onChange={(e) => setAliasName(e.target.value)}
+                placeholder="New alias name"
+                required
+                className="min-h-[36px] flex-1 min-w-[140px] rounded-lg border px-3 text-xs bg-transparent"
+                style={{ borderColor: "var(--env-card-border)" }}
+              />
+              <select
+                value={aliasDomain}
+                onChange={(e) => setAliasDomain(e.target.value)}
+                className="min-h-[36px] rounded-lg border px-2 text-xs bg-transparent"
+                style={{ borderColor: "var(--env-card-border)" }}
+              >
+                <option value="zinqmail.app">@zinqmail.app</option>
+                <option value="zinq.im">@zinq.im</option>
+              </select>
+              <button
+                type="submit"
+                disabled={personalBusy}
+                style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
+                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+              >
+                Add alias
+              </button>
+            </form>
+          )}
+          <div className="py-3 flex flex-wrap items-center gap-2">
+            {personal.canManage && (
+              <button
+                type="button"
+                onClick={() => void personalAction("portal")}
+                disabled={personalBusy}
+                className="min-h-[36px] rounded-lg border px-3 text-xs font-semibold"
+                style={{ borderColor: "var(--env-card-border)" }}
+              >
+                Invoices, card &amp; cancel
+              </button>
+            )}
+            {personalError && <div className="w-full text-xs text-red-600">{personalError}</div>}
+          </div>
+        </SettingCard>
+      )}
+
       {canCreateOrg && (
         <SettingCard
           title="Use your own domain"
@@ -135,7 +273,7 @@ export function SectionAddresses({
       {heldAddresses.length > 0 && (
         <SettingCard
           title="Held for you"
-          description="Nobody else can take these addresses. They don't receive mail on the free plan."
+          description="Nobody else can take these addresses. They don't receive mail on the free plan; Zinq Personal switches them on."
         >
           {heldAddresses.map((address) => (
             <div key={address} className="py-3 flex items-center justify-between gap-2">

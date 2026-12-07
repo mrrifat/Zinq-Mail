@@ -19,6 +19,7 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
    - `node scripts/smoke/onetime.mjs http://localhost:3005` (pay once for 1 year: one-time product, 365 days, adding a year, expiry blocks sending). Needs `CREEM_PRODUCT_<PLAN>_ONCE` ids (prod_team_o, ...).
    - `node scripts/smoke/eu.mjs` (EU data region: attachments and inbound mail stored and readable)
    - `node scripts/smoke/free.mjs http://localhost:3005` (Zinq Free: one name on both domains, held address, free users kept apart). Needs free signups open: set `FREE_MAIL_ENABLED = true` in `src/lib/marketing/flags.ts` locally, or run with `ZINQ_EDITION=free`.
+   - `node scripts/smoke/personal.mjs http://localhost:3005` (Free limits and the $2 Personal upgrade: footer, 10/25 MB, IMAP, held name, 5 aliases, Creem webhooks). Needs free signups open and `CREEM_PRODUCT_PERSONAL_MONTHLY=prod_personal_m`. Free sign-ups are limited per IP per day in the `rate_limits` table: on a reused test DB, clear `free-signup%` keys first.
    - `node scripts/smoke/roles.mjs http://localhost:3005` (ROLES.md: admins can't touch owners or billing, last owner kept, a free user starts an organization and adds a domain; the free part needs free signups open)
 
 Set `ZINQ_DEFAULT_DOMAIN=zinqmail.com` too, or smoke.mjs can't create its first mailbox.

@@ -12,7 +12,7 @@ Plain-language rules. The code that enforces them is `src/lib/roles.ts`; the tes
 | **Organization admin** | People the owner trusts to run the mailboxes | Made admin by an owner. |
 | **Organization member** | Everyone else in a business | Mailbox created by an owner or admin. |
 | **Free user** | One address on zinqmail.app or zinq.im | Free sign-up. Lives in the shared Zinq Free space, always as a plain member. |
-| **Personal user ($2/mo)** | A free user who upgraded | Same as free, plus more space, IMAP/SMTP, no footer. Still no admin powers. |
+| **Personal user ($2/mo)** | A free user who upgraded | Both free addresses in one inbox, 10 GB, 5 extra aliases, no footer, IMAP/SMTP, 25 MB attachments, priority support. Still no admin powers. |
 
 ## What each role can do
 
