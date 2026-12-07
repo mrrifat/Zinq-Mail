@@ -5,6 +5,7 @@ import { Check, Copy, KeyRound, Laptop, Lock, Trash2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
 import { SecurityExtras } from "./SecurityExtras";
+import { TotpQr } from "./TotpQr";
 
 interface SessionItem {
   id: string;
@@ -45,6 +46,7 @@ export function SectionSecurity({
   // 2FA
   const [totpEnabled, setTotpEnabled] = useState(initialTotpEnabled);
   const [totpSecret, setTotpSecret] = useState<string | null>(null);
+  const [totpUri, setTotpUri] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [disablePw, setDisablePw] = useState("");
 
@@ -103,6 +105,7 @@ export function SectionSecurity({
     if (res.ok) {
       const data = await res.json();
       setTotpSecret(data.secret);
+      setTotpUri(data.uri || "");
     }
   }
 
@@ -326,8 +329,10 @@ export function SectionSecurity({
         {totpSecret && (
           <form onSubmit={confirm2fa} className="pt-3 space-y-2.5">
             <div className="text-xs">
-              Add this secret key to your authenticator app:
+              Scan this QR code with your authenticator app (Google Authenticator, Microsoft Authenticator,
+              1Password...). Can&apos;t scan? Type in the key below instead.
             </div>
+            {totpUri && <TotpQr uri={totpUri} />}
             <code className="block rounded-lg bg-black/5 dark:bg-white/10 px-3 py-2 text-xs font-mono">
               {totpSecret}
             </code>

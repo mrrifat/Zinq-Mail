@@ -1,3 +1,4 @@
+import { hasPasskey } from "@/lib/security/passkeys";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -118,6 +119,15 @@ export async function POST(req: NextRequest) {
           { status: 401 }
         );
       }
+    } else if (getOrgSecurityPolicy(db, orgId).require2fa && hasPasskey(db, user.id)) {
+      // Their second factor is a passkey: a password alone isn't enough.
+      return NextResponse.json(
+        {
+          requiresPasskey: true,
+          error: "Your organisation requires two-factor sign-in. Use \"Sign in with a passkey\" instead.",
+        },
+        { status: 401 }
+      );
     } else if (getOrgSecurityPolicy(db, orgId).require2fa) {
       // The organisation requires 2FA and this user hasn't set it up yet:
       // no session until they do (finished at /api/auth/2fa-setup).

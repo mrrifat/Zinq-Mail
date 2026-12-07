@@ -9,30 +9,11 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  let ip = (searchParams.get("ip") || process.env.ZINQ_SENDING_IP || "").trim();
-
+  // Only check an IP the user typed or clicked in a report. We never look up
+  // and show this server's own address: outgoing mail leaves through Mailgun.
+  const ip = (searchParams.get("ip") || "").trim();
   if (!ip) {
-    try {
-      const res = await fetch("https://api.ipify.org?format=json", {
-        signal: AbortSignal.timeout(2500),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { ip?: string };
-        ip = data.ip || "";
-      }
-    } catch {
-      // Offline fallback
-    }
-  }
-
-  if (!ip) {
-    return NextResponse.json(
-      {
-        error:
-          "Could not auto-detect public sending IP. Enter an IPv4 address manually.",
-      },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "Enter an IP address to check." }, { status: 400 });
   }
 
   try {

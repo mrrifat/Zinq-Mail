@@ -1,3 +1,4 @@
+import { hasSecondFactor } from "@/lib/security/passkeys";
 import type { NextRequest } from "next/server";
 import { getSessionUser } from "./auth";
 import { getDb } from "./db";
@@ -105,8 +106,8 @@ export async function getPlatformActor(
     (process.env.NODE_ENV === "production" &&
       process.env.ZINQ_SUPERADMIN_REQUIRE_2FA !== "false");
 
-  if (require2fa && user.totp_enabled !== 1) {
-    return { error: "Platform access requires 2FA enabled", status: 403 };
+  if (require2fa && !hasSecondFactor(getDb(), user)) {
+    return { error: "Platform access requires 2FA or a passkey on your account", status: 403 };
   }
 
   const allowedIps = (process.env.ZINQ_SUPERADMIN_IPS || "")

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getClientIp } from "@/lib/rate-limit";
+import { ensurePasskeysTable, hasSecondFactor, NO_SECOND_FACTOR_SQL } from "@/lib/security/passkeys";
 import { listOrgSecurityEvents, logUserEvent } from "@/lib/security/events";
 import {
   getOrgSecurityPolicy,
@@ -28,11 +29,12 @@ export async function GET(req: NextRequest) {
   const { actor, error } = await adminOrError();
   if (error) return error;
   const db = getDb();
+  ensurePasskeysTable(db);
   const orgId = actor.org_id || "org-default";
   const policy = getOrgSecurityPolicy(db, orgId);
   const without2fa = db
     .prepare(
-      "SELECT email FROM users WHERE org_id = ? AND status = 'active' AND (totp_enabled IS NULL OR totp_enabled != 1) ORDER BY email"
+      `SELECT u.email FROM users u WHERE u.org_id = ? AND u.status = 'active' AND ${NO_SECOND_FACTOR_SQL} ORDER BY u.email`
     )
     .all(orgId) as Array<{ email: string }>;
   return NextResponse.json({
@@ -55,6 +57,7 @@ export async function PUT(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const db = getDb();
+  ensurePasskeysTable(db);
   const orgId = actor.org_id || "org-default";
   const current = getOrgSecurityPolicy(db, orgId);
   const next = { ...current };
@@ -76,9 +79,9 @@ export async function PUT(req: NextRequest) {
   }
 
   if (parsed.data.require2fa !== undefined) {
-    if (parsed.data.require2fa && actor.totp_enabled !== 1) {
+    if (parsed.data.require2fa && !hasSecondFactor(db, actor)) {
       return NextResponse.json(
-        { error: "Turn on two-factor authentication for your own account first (Settings → Security)." },
+        { error: "Turn on two-factor authentication or add a passkey for your own account first (Settings → Security)." },
         { status: 400 }
       );
     }
@@ -94,7 +97,7 @@ export async function PUT(req: NextRequest) {
       db.prepare(
         `UPDATE sessions SET revoked_at = datetime('now')
          WHERE revoked_at IS NULL AND user_id IN (
-           SELECT id FROM users WHERE org_id = ? AND (totp_enabled IS NULL OR totp_enabled != 1)
+           SELECT u.id FROM users u WHERE u.org_id = ? AND ${NO_SECOND_FACTOR_SQL}
          )`
       ).run(orgId);
     }

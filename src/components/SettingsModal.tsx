@@ -18,6 +18,7 @@ import {
   User,
 } from "lucide-react";
 import type { UserProfile } from "@/lib/types";
+import { TotpQr } from "@/components/settings/TotpQr";
 import { ZINQ_THEMES, type ThemeId } from "@/lib/themes";
 
 export type SettingsTab =
@@ -101,6 +102,7 @@ export function SettingsModal({
   // 2FA state
   const [totpEnabled, setTotpEnabled] = useState(Boolean(user.totp_enabled));
   const [pendingSecret, setPendingSecret] = useState("");
+  const [pendingUri, setPendingUri] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [disablePassword, setDisablePassword] = useState("");
   const [secMsg, setSecMsg] = useState("");
@@ -203,7 +205,10 @@ export function SettingsModal({
     setSecMsg("");
     const res = await fetch("/api/settings/2fa", { method: "POST" });
     const data = await res.json();
-    if (res.ok) setPendingSecret(data.secret);
+    if (res.ok) {
+      setPendingSecret(data.secret);
+      setPendingUri(data.uri || "");
+    }
   }
 
   async function confirm2fa(e: React.FormEvent) {
@@ -597,9 +602,9 @@ export function SettingsModal({
                     className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-2.5"
                   >
                     <p className="text-xs text-slate-600 dark:text-zinc-300">
-                      Add this Base32 secret to Google Authenticator, 1Password,
-                      or Authy:
+                      Scan this QR code with Google Authenticator, 1Password or Authy, or type in the key below:
                     </p>
+                    {pendingUri && <TotpQr uri={pendingUri} />}
                     <div className="font-mono text-xs p-2 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 select-all break-all">
                       {pendingSecret}
                     </div>
