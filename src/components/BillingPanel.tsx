@@ -183,6 +183,22 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
         </div>
       </div>
 
+      {access.state === "exempt" && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+          <p>
+            This is the platform account, so it never pays and has no plans to pick. Customers see
+            &quot;Choose a plan&quot; and &quot;Change plan&quot; here.
+          </p>
+          <a
+            href="/superadmin"
+            className="mt-3 inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          >
+            Manage every customer in Platform admin
+            <ExternalLink className="h-3.5 w-3.5 opacity-60" />
+          </a>
+        </div>
+      )}
+
       {access.state !== "exempt" && info.isOwner === false && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
           Only an organization owner can change the plan or payment details. Ask your owner if something needs to change.
