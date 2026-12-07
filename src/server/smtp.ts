@@ -8,6 +8,7 @@ import { getBlobStorage, normalizeDataRegion } from "../lib/storage/blob";
 import { verifyInboundAuth } from "../lib/mail/inbound-auth";
 import { evaluateSpam } from "../lib/mail/spam";
 import { scanAttachmentsWithClamAv } from "../lib/mail/clamav";
+import { checkSmime, saveSmimeResult } from "../lib/mail/smime";
 import {
   addStorageUsage,
   resolveLocalRecipient,
@@ -133,6 +134,7 @@ const server = new SMTPServer({
           helo: session.hostNameAppearsAs,
           sender: mailFromAddr || fromEmail,
         });
+        const smime = await checkSmime(rawBuffer);
 
         const toEmails = extractAddresses(parsed.to);
         const ccEmails = extractAddresses(parsed.cc);
@@ -280,6 +282,11 @@ const server = new SMTPServer({
               spam.score,
               JSON.stringify(spam.reasons)
             );
+            try {
+              saveSmimeResult(db, msgId, smime);
+            } catch (err) {
+              console.warn("[Zinq SMTP] could not save S/MIME result:", err);
+            }
             for (const labelId of ruleOutcome.labelIds) {
               db.prepare(
                 "INSERT OR IGNORE INTO message_labels (message_id, label_id) VALUES (?, ?)"

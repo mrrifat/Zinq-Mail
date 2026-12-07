@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getIndividualTier } from "../free/personal";
 import type { DatabaseSync } from "node:sqlite";
 import { hashPassword, verifyPassword } from "../auth";
+import { getOrgSecurityPolicy, isIpAllowed } from "../security/org-policy";
 import { checkRateLimit, isRateLimited } from "../rate-limit";
 
 export interface AuthenticatedMailUser {
@@ -106,8 +107,16 @@ export async function verifyMailCredentials(
     role: user.role,
   };
 
+  // Organisation policy: approved networks only, and 2FA-required orgs
+  // accept App Passwords only (the main password would skip the second factor).
+  const orgPolicy = getOrgSecurityPolicy(db, user.org_id);
+  if (options.ip && !isIpAllowed(options.ip, orgPolicy.ipAllowlist)) {
+    return fail();
+  }
+
   const appPasswordOnly =
     Number(user.totp_enabled) === 1 ||
+    orgPolicy.require2fa ||
     orgEnforcesSso(db, user.org_id || "org-default");
 
   if (!appPasswordOnly && (await verifyPassword(password, user.password_hash))) {
