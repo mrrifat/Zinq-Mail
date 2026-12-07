@@ -184,7 +184,14 @@ export function SettingsModal({
         }),
       });
       if (res.ok) {
-        setSavedNotice("Settings saved");
+        const data = (await res.json().catch(() => ({}))) as {
+          forwardPending?: boolean;
+        };
+        setSavedNotice(
+          data.forwardPending
+            ? "Saved. A new forwarding address must be verified first: open full Settings → Forwarding."
+            : "Settings saved"
+        );
         onSaved();
       }
     } finally {
@@ -372,6 +379,9 @@ export function SettingsModal({
                   placeholder="backup@gmail.com"
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white"
                 />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-500">
+                  Clear it to stop forwarding. A new address starts forwarding only after you confirm the code we email to it.
+                </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800 space-y-2.5">
