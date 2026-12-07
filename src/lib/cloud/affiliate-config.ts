@@ -2,6 +2,8 @@
 
 /** Commission shown on the public pages. Must match the rate set in Creem. */
 export const AFFILIATE_COMMISSION_PERCENT = 30;
+/** Commission is paid on a customer's payments for this many months. Match Creem's setting. */
+export const AFFILIATE_COMMISSION_MONTHS = 12;
 /** How long a referral counts after the click, in days. Match Creem's setting. */
 export const AFFILIATE_COOKIE_DAYS = 60;
 /** Creem pays affiliates out once their balance reaches this. */
