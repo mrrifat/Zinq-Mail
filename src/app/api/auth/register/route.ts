@@ -8,7 +8,7 @@ import {
   SESSION_COOKIE,
   signSessionToken,
 } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 
 const registerSchema = z.object({
@@ -33,7 +33,7 @@ const AVATAR_COLORS = [
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0] || "local";
+    const ip = getClientIp(req.headers);
     const rl = checkRateLimit(`register:${ip}`, 10, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(

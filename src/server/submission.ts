@@ -42,9 +42,11 @@ export function createSubmissionServer(
       : { disabledCommands: ["STARTTLS"] }),
     size: 25 * 1024 * 1024,
 
-    onAuth(auth, _session, callback) {
+    onAuth(auth, session, callback) {
       const db = getDb();
-      verifyMailCredentials(db, auth.username || "", auth.password || "")
+      verifyMailCredentials(db, auth.username || "", auth.password || "", {
+        ip: session.remoteAddress || undefined,
+      })
         .then((user) => {
           if (!user) {
             const err = new Error("Authentication failed") as Error & {

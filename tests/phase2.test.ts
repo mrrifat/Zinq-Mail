@@ -149,6 +149,35 @@ test("Phase 2: mail credentials, app passwords, and sender ownership", async () 
   assert.equal(canSendAs(db, "user-bob", "bob@example.com", "alice@example.com"), false);
 });
 
+test("Phase 2: mail apps need an App Password once 2FA is on, and guessing is blocked", async () => {
+  await seedTestUsers();
+  const db = getDb();
+
+  // 2FA on: main password no longer works for IMAP/SMTP/DAV, App Password does.
+  db.prepare("UPDATE users SET totp_enabled = 1 WHERE id = 'user-bob'").run();
+  try {
+    const viaMain = await verifyMailCredentials(db, "bob@example.com", "SecretPass123!");
+    assert.equal(viaMain, null);
+    const ap = await createAppPassword(db, "user-bob", "Thunderbird");
+    const viaAp = await verifyMailCredentials(db, "bob@example.com", ap.token);
+    assert.equal(viaAp?.id, "user-bob");
+    revokeAppPassword(db, "user-bob", ap.id);
+  } finally {
+    db.prepare("UPDATE users SET totp_enabled = 0 WHERE id = 'user-bob'").run();
+  }
+
+  // 10 wrong passwords in a row block the account for a while, even the right one.
+  const ip = "203.0.113.77";
+  for (let i = 0; i < 10; i++) {
+    assert.equal(await verifyMailCredentials(db, "bob@example.com", `nope-${i}`, { ip }), null);
+  }
+  const blocked = await verifyMailCredentials(db, "bob@example.com", "SecretPass123!", { ip });
+  assert.equal(blocked, null);
+  db.prepare("DELETE FROM rate_limits WHERE key LIKE 'mailauth:%'").run();
+  const unblocked = await verifyMailCredentials(db, "bob@example.com", "SecretPass123!", { ip });
+  assert.equal(unblocked?.id, "user-bob");
+});
+
 test("Phase 2: authenticated SMTP submission (587/465) delivers local mail & rejects spoofing", async () => {
   await seedTestUsers();
   const server = createSubmissionServer({ secure: false, tls: null });

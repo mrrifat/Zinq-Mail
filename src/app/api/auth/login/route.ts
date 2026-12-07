@@ -7,7 +7,7 @@ import {
   signSessionToken,
   verifyPassword,
 } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTotpCode } from "@/lib/totp";
 import { getOrgEnterpriseStatus, recordEeAuditIfActive } from "@/lib/ee-guard";
 import { getSsoConfig } from "@ee/sso";
@@ -20,7 +20,7 @@ const loginSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0] || "local";
+    const ip = getClientIp(req.headers);
     const rl = checkRateLimit(`login:${ip}`, 15, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(

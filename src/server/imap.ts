@@ -672,7 +672,9 @@ class ImapSession {
 
   private async doLogin(tag: string, username: string, password: string) {
     const db = getDb();
-    const user = await verifyMailCredentials(db, username, password);
+    const user = await verifyMailCredentials(db, username, password, {
+      ip: this.socket.remoteAddress || undefined,
+    });
     if (!user) {
       this.sendLine(`${tag} NO [AUTHENTICATIONFAILED] Invalid credentials`);
       return;

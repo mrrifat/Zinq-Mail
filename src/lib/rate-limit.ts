@@ -64,6 +64,25 @@ export function checkRateLimit(
 }
 
 /**
+ * Returns true when `key` has already used up its allowance in the current
+ * window. Unlike checkRateLimit it does not count this call, so it can guard
+ * "failed attempts only" limits: peek first, then call checkRateLimit after a
+ * failure.
+ */
+export function isRateLimited(key: string, maxRequests: number): boolean {
+  const now = Date.now();
+  try {
+    const row = getDb()
+      .prepare("SELECT count, reset_at FROM rate_limits WHERE key = ?")
+      .get(key) as { count: number; reset_at: number } | undefined;
+    return Boolean(row && now <= row.reset_at && row.count >= maxRequests);
+  } catch {
+    const entry = memoryAttempts.get(key);
+    return Boolean(entry && now <= entry.resetAt && entry.count >= maxRequests);
+  }
+}
+
+/**
  * Extracts client IP using TRUSTED_PROXY_COUNT (default 1) from the right side
  * of X-Forwarded-For so attackers cannot spoof the leftmost header value.
  */
