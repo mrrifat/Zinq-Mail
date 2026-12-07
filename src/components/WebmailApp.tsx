@@ -266,6 +266,27 @@ export function WebmailApp({
     return "comfortable";
   });
 
+  // Conversation view: one row per thread instead of one per message.
+  const [conversationView, setConversationView] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        return localStorage.getItem("zinq_conversations") !== "off";
+      } catch {
+        return true;
+      }
+    }
+    return true;
+  });
+
+  function updateConversationView(next: boolean) {
+    setConversationView(next);
+    try {
+      localStorage.setItem("zinq_conversations", next ? "on" : "off");
+    } catch {
+      // private mode: the choice just isn't remembered
+    }
+  }
+
   function updateDensity(next: "comfortable" | "compact") {
     setDensity(next);
     if (typeof window !== "undefined") {
@@ -593,8 +614,11 @@ export function WebmailApp({
   }, [accountMenuOpen, composeOpen, domainsOpen, settingsOpen, selectedId, detail]);
 
   function toggleChecked(id: string) {
+    const ids = rowIds(id);
     setCheckedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      prev.includes(id)
+        ? prev.filter((x) => !ids.includes(x))
+        : [...prev, ...ids.filter((x) => !prev.includes(x))]
     );
   }
 
@@ -649,8 +673,20 @@ export function WebmailApp({
       if (res.ok) {
         const data = await res.json();
         setDetail(data);
+        // Opening a conversation row reads the whole conversation.
+        const unreadOthers = (threadMembers.get(msg.id) ?? [])
+          .filter((m) => m.id !== msg.id && m.is_read === 0)
+          .map((m) => m.id);
+        for (const other of unreadOthers) {
+          void fetch(`/api/messages/${other}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ isRead: true }),
+          });
+        }
+        const readNow = new Set([msg.id, ...unreadOthers]);
         setMessages((prev) =>
-          prev.map((m) => (m.id === msg.id ? { ...m, is_read: 1 } : m))
+          prev.map((m) => (readNow.has(m.id) ? { ...m, is_read: 1 } : m))
         );
         void fetch("/api/ai/smart-reply", {
           method: "POST",
@@ -673,14 +709,24 @@ export function WebmailApp({
     payload: Record<string, unknown>,
     toastText?: string
   ) {
-    const res = await fetch(`/api/messages/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    // Moving or marking a conversation row applies to every message in it.
+    const ids =
+      payload.folder !== undefined || payload.isRead !== undefined
+        ? rowIds(id)
+        : [id];
+    const results = await Promise.all(
+      ids.map((one) =>
+        fetch(`/api/messages/${one}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+      )
+    );
+    const res = results[0];
     if (res.ok) {
       if (toastText) showToast(toastText);
-      if (payload.folder && selectedId === id) {
+      if (payload.folder && ids.includes(selectedId)) {
         setSelectedId("");
         setDetail(null);
       }
@@ -753,6 +799,53 @@ export function WebmailApp({
       return messages.filter((m) => m.attachment_count > 0);
     return messages;
   }, [messages, listFilter]);
+
+  // Rows shown in the list. With conversation view on, messages of the same
+  // thread collapse into one row (the newest one), which counts as unread or
+  // starred if any message in it is.
+  const groupingActive =
+    conversationView &&
+    listFilter !== "priority" &&
+    folder !== "drafts" &&
+    folder !== "scheduled";
+  const { listRows, threadMembers } = useMemo(() => {
+    const members = new Map<string, MessageSummary[]>();
+    if (!groupingActive) {
+      return {
+        listRows: filteredMessages.map((m) => ({ ...m, threadCount: 1 })),
+        threadMembers: members,
+      };
+    }
+    const order: string[] = [];
+    const byThread = new Map<string, MessageSummary[]>();
+    for (const m of filteredMessages) {
+      const key = m.thread_id || m.id;
+      const list = byThread.get(key);
+      if (list) list.push(m);
+      else {
+        byThread.set(key, [m]);
+        order.push(key);
+      }
+    }
+    const rows = order.map((key) => {
+      const group = byThread.get(key)!;
+      const newest = group[0];
+      members.set(newest.id, group);
+      return {
+        ...newest,
+        is_read: group.some((m) => m.is_read === 0) ? 0 : 1,
+        is_starred: group.some((m) => m.is_starred === 1) ? 1 : 0,
+        attachment_count: group.reduce((n, m) => n + m.attachment_count, 0),
+        threadCount: group.length,
+      };
+    });
+    return { listRows: rows, threadMembers: members };
+  }, [filteredMessages, groupingActive]);
+
+  // The message ids a list row stands for (all of its thread when grouped).
+  function rowIds(id: string): string[] {
+    return threadMembers.get(id)?.map((m) => m.id) ?? [id];
+  }
 
   async function handleQuickReplySubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -1058,6 +1151,28 @@ export function WebmailApp({
                           }`}
                         >
                           {d}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
+                      Group by conversation
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {([true, false] as const).map((on) => (
+                        <button
+                          key={String(on)}
+                          type="button"
+                          onClick={() => updateConversationView(on)}
+                          className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition ${
+                            conversationView === on
+                              ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
+                              : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                          }`}
+                        >
+                          {on ? "On" : "Off"}
                         </button>
                       ))}
                     </div>
@@ -1787,7 +1902,7 @@ export function WebmailApp({
                       </div>
                     ))}
                   </div>
-                ) : filteredMessages.length === 0 ? (
+                ) : listRows.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center p-8 text-center">
                     <Inbox className="h-10 w-10 text-[var(--env-muted)] opacity-50 mb-3" />
                     <p className="text-[14px] font-medium">
@@ -1802,7 +1917,7 @@ export function WebmailApp({
                     </p>
                   </div>
                 ) : (
-                  filteredMessages.map((msg) => {
+                  listRows.map((msg) => {
                     const isSelected = selectedId === msg.id;
                     const isChecked = checkedIds.includes(msg.id);
                     const unread = msg.is_read === 0;
@@ -1877,6 +1992,14 @@ export function WebmailApp({
                               {msg.folder === "sent"
                                 ? `To: ${msg.to_emails.join(", ")}`
                                 : msg.from_name || msg.from_email}
+                              {msg.threadCount > 1 && (
+                                <span
+                                  className="ml-1.5 text-[11.5px] font-normal text-[var(--env-muted)] tabular-nums"
+                                  title={`${msg.threadCount} messages in this conversation`}
+                                >
+                                  {msg.threadCount}
+                                </span>
+                              )}
                             </span>
                             <span
                               className={`text-[12px] tabular-nums shrink-0 group-hover:hidden ${
