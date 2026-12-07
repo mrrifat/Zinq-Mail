@@ -14,7 +14,7 @@ export const REF_QUERY_PARAMS = ["via", "ref"] as const;
  * Public sign-up link of the program in Creem's Affiliate Hub. Paste it here
  * once the program exists; until then the page offers an email instead.
  */
-export const AFFILIATE_JOIN_URL = "";
+export const AFFILIATE_JOIN_URL = "https://affiliates.creem.io/join/zinqmail";
 
 /** Affiliate codes are short ids like AFFXXXXXXXX. Reject anything else. */
 export function cleanAffiliateCode(raw: string | null | undefined): string | null {
