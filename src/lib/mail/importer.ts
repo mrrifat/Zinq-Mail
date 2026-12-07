@@ -4,6 +4,7 @@ import { simpleParser, type AddressObject } from "mailparser";
 import type { BlobStorage } from "../storage/blob";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { addStorageUsage } from "./routing";
+import { scanRawMessage } from "./clamav";
 
 function extractAddresses(
   field: AddressObject | AddressObject[] | undefined
@@ -106,6 +107,17 @@ export async function importRawEmlMessage(
     if (existing) {
       return "skipped";
     }
+  }
+
+  // Virus scan: infected mail is left out of the import; a scanner outage stops it (retry later).
+  const scan = await scanRawMessage(
+    opts.rawBuffer,
+    (parsed.attachments || []).map((att) => ({ filename: att.filename || "attachment", content: att.content }))
+  );
+  if (!scan.clean) {
+    if (scan.scannerError) throw new Error(scan.reason || "Virus scanner unavailable");
+    console.warn(`[Zinq Import] Skipped infected message for ${opts.userId}: ${scan.signature || scan.reason}`);
+    return "skipped";
   }
 
   const fromEntry = parsed.from?.value?.[0];

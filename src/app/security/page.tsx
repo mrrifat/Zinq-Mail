@@ -68,7 +68,8 @@ const SECTIONS: { id: string; heading: string; blocks: Block[] }[] = [
     id: "spam-malware",
     heading: "Spam, viruses and abuse",
     blocks: [
-      "Incoming mail is filtered for spam, and attachments are scanned for viruses before delivery. Messages carrying malware are rejected. You can keep your own block and safe-sender lists.",
+      "Incoming mail is filtered for spam. Every message and every attachment is scanned for viruses with ClamAV before it reaches your inbox, and so are attachments you send, mail you import and mail your mail apps upload. Messages carrying malware are rejected. Files are only scanned, never opened or run on our servers, and the scanner runs in its own isolated container.",
+      "If the scanner is ever unavailable, incoming mail waits and the sending server tries again later, so nothing gets in unscanned. You can keep your own block and safe-sender lists.",
       "We monitor outgoing mail for abuse, such as spam sent from a compromised account, so one bad sender can't hurt delivery for everyone else.",
     ],
   },

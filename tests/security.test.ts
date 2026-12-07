@@ -195,3 +195,89 @@ test("Security: S/MIME signatures are checked, tampering is caught", { skip: !ha
   saveSmimeResult(db, "msg-smime-1", ok);
   assert.equal(getSmimeResults(db, ["msg-smime-1"]).get("msg-smime-1")?.status, "signed_untrusted");
 });
+
+import net from "node:net";
+import { scanBufferViaClamd, scanRawMessage, pingClamd } from "../src/lib/mail/clamav";
+
+function fakeClamd(reply: (data: Buffer) => string): Promise<{ port: number; close: () => void; peak: () => number }> {
+  let active = 0;
+  let peak = 0;
+  const server = net.createServer((sock) => {
+    let buf = Buffer.alloc(0);
+    active++;
+    peak = Math.max(peak, active);
+    let replied = false;
+    const release = () => {
+      if (!replied) {
+        replied = true;
+        active--;
+      }
+    };
+    sock.on("close", release);
+    sock.on("data", (d) => {
+      buf = Buffer.concat([buf, d]);
+      if (buf.toString("latin1").startsWith("zPING")) {
+        release();
+        return sock.end("PONG\0");
+      }
+      if (buf.length >= 4 && buf.subarray(buf.length - 4).readUInt32BE(0) === 0) {
+        setTimeout(() => {
+          release();
+          sock.end(reply(buf));
+        }, 20);
+      }
+    });
+  });
+  return new Promise((resolve) =>
+    server.listen(0, "127.0.0.1", () =>
+      resolve({ port: (server.address() as net.AddressInfo).port, close: () => server.close(), peak: () => peak })
+    )
+  );
+}
+
+test("ClamAV: clean, infected, scanner down (fail closed by default), fail-open opt-out", async () => {
+  const clam = await fakeClamd((d) => (d.includes(Buffer.from("EICAR")) ? "stream: Eicar-Test-Signature FOUND\0" : "stream: OK\0"));
+  const opts = { host: "127.0.0.1", port: clam.port };
+  assert.equal((await scanBufferViaClamd(Buffer.from("hello"), opts)).status, "clean");
+  const bad = await scanBufferViaClamd(Buffer.from("xxEICARxx"), opts);
+  assert.equal(bad.status, "infected");
+  assert.equal(bad.clean, false);
+  assert.equal(await pingClamd(opts), "ok");
+  clam.close();
+
+  delete process.env.ZINQ_CLAMAV_FAIL_CLOSED;
+  const down = await scanBufferViaClamd(Buffer.from("hello"), { host: "127.0.0.1", port: 1 });
+  assert.equal(down.status, "error");
+  assert.equal(down.clean, false, "scanner down blocks mail by default");
+  process.env.ZINQ_CLAMAV_FAIL_CLOSED = "false";
+  assert.equal((await scanBufferViaClamd(Buffer.from("hello"), { host: "127.0.0.1", port: 1 })).clean, true);
+  delete process.env.ZINQ_CLAMAV_FAIL_CLOSED;
+
+  assert.equal((await scanBufferViaClamd(Buffer.from("x"), { host: "", port: 1 })).status, "skipped");
+});
+
+test("ClamAV: whole message scanned, falls back to attachments when too big, scanner errors flagged", async () => {
+  const clam = await fakeClamd((d) =>
+    d.length > 5000 ? "INSTREAM size limit exceeded. ERROR\0" : d.includes(Buffer.from("EICAR")) ? "stream: Eicar FOUND\0" : "stream: OK\0"
+  );
+  const scanner = (b: Buffer) => scanBufferViaClamd(b, { host: "127.0.0.1", port: clam.port });
+  const big = Buffer.alloc(8000, 65);
+  const fallbackClean = await scanRawMessage(big, [{ filename: "a.txt", content: Buffer.from("fine") }], scanner);
+  assert.equal(fallbackClean.clean, true);
+  const fallbackBad = await scanRawMessage(big, [{ filename: "a.exe", content: Buffer.from("EICAR") }], scanner);
+  assert.equal(fallbackBad.clean, false);
+  assert.ok(!fallbackBad.scannerError);
+  clam.close();
+  const down = await scanRawMessage(Buffer.from("x"), [], (b) => scanBufferViaClamd(b, { host: "127.0.0.1", port: 1 }));
+  assert.equal(down.clean, false);
+  assert.equal(down.scannerError, true);
+});
+
+test("ClamAV: only a few scans run at once", async () => {
+  const clam = await fakeClamd(() => "stream: OK\0");
+  process.env.ZINQ_CLAMAV_MAX_CONCURRENT = "2";
+  await Promise.all(Array.from({ length: 8 }, () => scanBufferViaClamd(Buffer.from("hi"), { host: "127.0.0.1", port: clam.port })));
+  assert.ok(clam.peak() <= 2, `peak ${clam.peak()}`);
+  delete process.env.ZINQ_CLAMAV_MAX_CONCURRENT;
+  clam.close();
+});
