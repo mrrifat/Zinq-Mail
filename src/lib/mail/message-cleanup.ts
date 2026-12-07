@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { FREE_ORG_ID } from "../free/constants";
 import type { BlobStorage } from "../storage/blob";
 import { getEnterpriseStatus } from "@ee/index";
 import { getRetentionPolicy } from "@ee/retention";
@@ -122,7 +123,9 @@ export function hasStorageCapacity(
       .get(user.org_id || "org-default") as
       | { pooled_quota_bytes: number }
       | undefined;
-    if (org && org.pooled_quota_bytes > 0) {
+    // The shared Zinq Free org has no pool: each free/personal user has
+    // their own quota (checked above), or every free user would share 1 GB.
+    if (org && org.pooled_quota_bytes > 0 && user.org_id !== FREE_ORG_ID) {
       const used = (
         db
           .prepare(
