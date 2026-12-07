@@ -72,7 +72,7 @@ export function AiCleanupModal({
       <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            <Sparkles className="w-5 h-5 text-copper-700 dark:text-copper-400" />
             <h2 className="text-sm sm:text-base font-semibold">
               AI Newsletter &amp; Bulk Cleanup
             </h2>

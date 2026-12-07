@@ -116,7 +116,7 @@ export default function PricingPage() {
                 key={plan.id}
                 className={`flex flex-col justify-between rounded-2xl border p-6 ${
                   highlighted
-                    ? "border-indigo-500 ring-1 ring-indigo-500/20"
+                    ? "border-copper-500 ring-1 ring-copper-500/20"
                     : "border-slate-200"
                 }`}
               >
@@ -126,7 +126,7 @@ export default function PricingPage() {
                       {plan.name}
                     </span>
                     {plan.id === "team" && (
-                      <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                      <span className="rounded-full bg-copper-50 px-2.5 py-0.5 text-[11px] font-medium text-copper-700">
                         Most Popular
                       </span>
                     )}
@@ -167,7 +167,7 @@ export default function PricingPage() {
                   href="/signup"
                   className={`mt-6 block rounded-lg px-4 py-2 text-center text-sm font-medium ${
                     highlighted
-                      ? "bg-indigo-600 text-white hover:bg-indigo-500"
+                      ? "bg-copper-500 text-[#11151B] hover:bg-copper-600"
                       : "bg-slate-900 text-white hover:bg-slate-800"
                   }`}
                 >
@@ -188,9 +188,9 @@ export default function PricingPage() {
             <li>Plans renew automatically. Cancel any time and keep access until the end of the period you paid for.</li>
             <li>
               14-day money-back guarantee on your first payment. See our{" "}
-              <Link href="/refund" className="text-indigo-600 underline">Refund Policy</Link>,{" "}
-              <Link href="/terms" className="text-indigo-600 underline">Terms</Link> and{" "}
-              <Link href="/privacy" className="text-indigo-600 underline">Privacy Policy</Link>.
+              <Link href="/refund" className="text-copper-700 underline">Refund Policy</Link>,{" "}
+              <Link href="/terms" className="text-copper-700 underline">Terms</Link> and{" "}
+              <Link href="/privacy" className="text-copper-700 underline">Privacy Policy</Link>.
             </li>
           </ul>
         </section>

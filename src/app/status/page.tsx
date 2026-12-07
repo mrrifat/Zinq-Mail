@@ -84,7 +84,7 @@ export default function StatusPage() {
             </Link>
             <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
             <div className="flex items-center gap-2">
-              <Activity className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+              <Activity className="w-5 h-5 text-copper-700 dark:text-copper-400" />
               <h1 className="text-sm sm:text-base font-semibold">
                 Zinq Mail System Status
               </h1>

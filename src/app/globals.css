@@ -6,6 +6,18 @@
   --font-sans: var(--font-inter), "Noto Sans", system-ui, -apple-system, sans-serif;
   --font-display: var(--font-space-grotesk), "Noto Sans", system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  /* Brand copper scale (BRAND-GUIDELINES.md section 5) */
+  --color-copper-50: #FDF1EB;
+  --color-copper-100: #FBE0D3;
+  --color-copper-200: #F6C2A8;
+  --color-copper-300: #F09F7A;
+  --color-copper-400: #EC8458;
+  --color-copper-500: #E8693A;
+  --color-copper-600: #D2582B;
+  --color-copper-700: #B4481C;
+  --color-copper-800: #8C3814;
+  --color-copper-900: #5E260E;
+  --color-copper-950: #3A1709;
 }
 
 /* Fallback sidebar text tokens for dark-sidebar themes */

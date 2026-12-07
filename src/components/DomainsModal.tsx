@@ -100,7 +100,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
       <div className="w-full max-w-3xl max-h-[88vh] bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+            <div className="p-2 rounded-xl bg-copper-50 dark:bg-copper-500/10 text-copper-700 dark:text-copper-400">
               <Globe className="h-5 w-5" />
             </div>
             <div>
@@ -127,7 +127,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
               value={newDomain}
               onChange={(e) => setNewDomain(e.target.value)}
               placeholder="yourdomain.com"
-              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-copper-500"
             />
             <button
               type="submit"
