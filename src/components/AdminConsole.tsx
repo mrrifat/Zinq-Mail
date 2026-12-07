@@ -36,6 +36,7 @@ import type { DomainSummary } from "@/lib/types";
 import { DnsSetupCard } from "./DnsSetupCard";
 import { MigrationPanel } from "./MigrationPanel";
 import { EnterprisePanel } from "./EnterprisePanel";
+import { OrgSecurityPanel } from "./OrgSecurityPanel";
 import { BillingPanel } from "./BillingPanel";
 
 interface OrgInfo {
@@ -1302,7 +1303,7 @@ export function AdminConsole() {
   const pageIntro: Partial<Record<Tab, { title: string; subtitle: string }>> = {
     import: { title: "Import mail", subtitle: "Copy existing email into Zinq from Gmail, Microsoft 365, Zoho or any IMAP server, or upload an .mbox file. Imports resume if they stop." },
     billing: { title: "Plan & billing", subtitle: "One flat price for the whole organisation, however many people you add." },
-    enterprise: { title: "Security & compliance", subtitle: "Single sign-on, audit log and retention for teams with stricter rules." },
+    enterprise: { title: "Security & compliance", subtitle: "Two-factor rules, allowed networks and the security log, plus single sign-on and retention for teams with stricter rules." },
   };
 
   /* ---------- shell ---------- */
@@ -1429,6 +1430,7 @@ export function AdminConsole() {
                 <PageHeader title={pageIntro[tab]!.title} subtitle={pageIntro[tab]!.subtitle} />
                 {tab === "import" && <MigrationPanel users={users} domains={domains} onNotify={notify} />}
                 {tab === "billing" && <BillingPanel onNotify={notify} />}
+                {tab === "enterprise" && <OrgSecurityPanel onNotify={notify} />}
                 {tab === "enterprise" && <EnterprisePanel onNotify={notify} edition={edition} onSeePlans={() => setTab("billing")} />}
               </div>
             )}

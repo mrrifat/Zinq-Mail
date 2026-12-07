@@ -16,9 +16,9 @@ export const metadata: Metadata = pageMetadata({
 const HIGHLIGHTS: { title: string; text: string }[] = [
   { title: "Encrypted in transit", text: "HTTPS with HSTS for the web app. TLS for IMAP, SMTP and calendar sync." },
   { title: "Encrypted at rest", text: "Stored mail, attachments and backups are encrypted with AES-256." },
-  { title: "Two-factor sign-in", text: "Authenticator-app codes, app passwords for mail apps, and sign-out of any device." },
+  { title: "Passkeys and 2FA", text: "Sign in with Face ID or Touch ID, or add authenticator-app codes. Alerts for every new device." },
   { title: "You pick the region", text: "Keep your stored mail in the US or the EU, chosen when you sign up." },
-  { title: "Built-in email authentication", text: "DKIM signing on every message, SPF, DKIM and DMARC checks on incoming mail." },
+  { title: "Phishing warnings", text: "Mail that fails SPF, DKIM or DMARC, or fakes your domain, gets a clear warning." },
   { title: "Nightly backups", text: "Encrypted, off-server database backups every night." },
 ];
 
@@ -41,7 +41,10 @@ const SECTIONS: { id: string; heading: string; blocks: Block[] }[] = [
     blocks: [
       {
         list: [
+          "Passkeys: sign in with Face ID, Touch ID, Windows Hello or a security key. Passkeys can't be phished or guessed.",
           "Two-factor authentication with any authenticator app (TOTP).",
+          "Sign-in alerts: when someone signs in from a new device or network, you get an alert in your inbox and at your recovery email.",
+          "Security log: see every sign-in, failed attempt and security change on your account.",
           "App passwords: mail apps like Outlook, Apple Mail or Thunderbird get their own password, which you can revoke on its own without changing your main password.",
           "Active sessions: see every signed-in device with its IP address and last activity, and sign out any of them, or all others, in one click.",
           "Recovery email for getting back into your account.",
@@ -56,7 +59,9 @@ const SECTIONS: { id: string; heading: string; blocks: Block[] }[] = [
     heading: "SPF, DKIM and DMARC",
     blocks: [
       "Outgoing mail is DKIM-signed, so receivers can check it really came from your domain and wasn't changed on the way. When you add a domain we show you the exact SPF, DKIM and DMARC records to add, check them for you, and can set them up in one click with supported DNS providers.",
-      "Incoming mail is checked against the sender's SPF, DKIM and DMARC records. Organisation admins can read DMARC aggregate reports in the console to see who is sending mail as their domain.",
+      "Incoming mail is checked against the sender's SPF, DKIM and DMARC records. When a message fails these checks, pretends to come from your own domain, uses a lookalike of your domain (like zinqmai1.com), or hides a different address in the sender's name, webmail shows a clear warning above it.",
+      "Organisation admins can read DMARC aggregate reports in the console to see who is sending mail as their domain.",
+      "S/MIME: signed messages show who signed them and whether the signature is valid and comes from a known certificate authority. Encrypted S/MIME mail stays encrypted for mail apps that hold your certificate.",
     ],
   },
   {
@@ -65,6 +70,20 @@ const SECTIONS: { id: string; heading: string; blocks: Block[] }[] = [
     blocks: [
       "Incoming mail is filtered for spam, and attachments are scanned for viruses before delivery. Messages carrying malware are rejected. You can keep your own block and safe-sender lists.",
       "We monitor outgoing mail for abuse, such as spam sent from a compromised account, so one bad sender can't hurt delivery for everyone else.",
+    ],
+  },
+  {
+    id: "admin",
+    heading: "Controls for your organisation",
+    blocks: [
+      {
+        list: [
+          "Require two-factor authentication for everyone. People without it set it up at their next sign-in, and mail apps must use App Passwords.",
+          "Allowed networks: limit sign-in to webmail, IMAP, SMTP and calendar sync to your office or VPN IP addresses.",
+          "An organisation-wide security log of sign-ins, failed attempts and policy changes.",
+          "Roles that decide who can manage users, domains and billing.",
+        ],
+      },
     ],
   },
   {
