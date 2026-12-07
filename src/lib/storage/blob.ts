@@ -58,9 +58,25 @@ export class LocalBlobStorage implements BlobStorage {
   }
 }
 
+/**
+ * Server-side encryption to request on uploads. Backblaze B2 supports SSE-B2
+ * (AES-256) through the S3 header, so we always ask for it there; other S3
+ * stores opt in with ZINQ_S3_SSE=AES256 (some, like MinIO without KMS, reject it).
+ * ZINQ_S3_SSE=off turns it off everywhere.
+ */
+export function s3EncryptionParams(endpoint?: string): { ServerSideEncryption?: "AES256" } {
+  const mode = (process.env.ZINQ_S3_SSE || "").trim().toLowerCase();
+  if (mode === "off") return {};
+  if (mode === "aes256" || /backblazeb2\.com/i.test(endpoint || "")) {
+    return { ServerSideEncryption: "AES256" };
+  }
+  return {};
+}
+
 export class S3BlobStorage implements BlobStorage {
   readonly driver = "s3" as const;
   private readonly client: S3Client;
+  private readonly sse: { ServerSideEncryption?: "AES256" };
 
   constructor(
     private readonly bucket: string,
@@ -71,6 +87,7 @@ export class S3BlobStorage implements BlobStorage {
       secretAccessKey?: string;
     }
   ) {
+    this.sse = s3EncryptionParams(options.endpoint);
     this.client = new S3Client({
       region: options.region || "auto",
       endpoint: options.endpoint || undefined,
@@ -92,6 +109,7 @@ export class S3BlobStorage implements BlobStorage {
         Key: key,
         Body: data,
         ContentType: contentType || "application/octet-stream",
+        ...this.sse,
       })
     );
   }
