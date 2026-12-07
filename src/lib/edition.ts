@@ -29,3 +29,16 @@ export function isCloudEdition(): boolean {
 export function hasEeLicenseConfigured(): boolean {
   return Boolean(process.env.ZINQ_EE_LICENSE_KEY?.trim());
 }
+
+/**
+ * Open self-registration on an existing domain (/api/auth/register) once the
+ * first owner exists. Only a self-hosted community install may opt in with
+ * ZINQ_ALLOW_SIGNUP=true; Cloud and Free have their own signup flows, and an
+ * open register endpoint there would let anyone add mailboxes to a
+ * customer's domain.
+ */
+export function isOpenSignupAllowed(): boolean {
+  return (
+    getZinqEdition() === "community" && process.env.ZINQ_ALLOW_SIGNUP === "true"
+  );
+}
