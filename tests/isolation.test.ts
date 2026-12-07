@@ -96,6 +96,17 @@ test("Multi-account end-to-end isolation, settings persistence, and IDOR checks"
      VALUES ('msg-b1', 'u-admin-b', 'th-b1', 'inbox', 'ceo@beta.test', 'CEO', '["adminb@beta.test"]', '[]', '[]', 'Beta Secret Plan', 'Top', 'Confidential Beta body', '')`
   ).run();
 
+  // 130 archived messages for a2 to check paging. Half share one timestamp so
+  // the id tie-breaker in the cursor is exercised too.
+  const insertArchived = db.prepare(
+    `INSERT INTO messages (id, user_id, thread_id, folder, from_email, from_name, to_emails, cc_emails, bcc_emails, subject, snippet, text_body, html_body, created_at)
+     VALUES (?, 'u-mem-a2', ?, 'archive', 'news@vendor.com', 'News', '["a2@alpha.test"]', '[]', '[]', ?, '', 'body', '', ?)`
+  );
+  for (let i = 0; i < 130; i++) {
+    const ts = i < 65 ? "2026-01-01 00:00:00" : `2026-02-01 00:${String(i - 65).padStart(2, "0")}:00`;
+    insertArchived.run(`msg-page-${String(i).padStart(3, "0")}`, `th-page-${i}`, `Paging ${i}`, ts);
+  }
+
   const server = spawn(
     path.join(process.cwd(), "node_modules/.bin/next"),
     ["dev", "-p", String(PORT), "-H", "127.0.0.1"],
@@ -231,6 +242,33 @@ test("Multi-account end-to-end isolation, settings persistence, and IDOR checks"
     assert.ok(!a2Mbox.includes("Secret A1 Invoice"));
     assert.ok(!bMbox.includes("Secret A1 Invoice"));
     assert.ok(bMbox.includes("Beta Secret Plan"));
+
+    // 7b. Paging: 130 messages come back as 100 + 30 with no gaps or repeats.
+    const page1 = await (
+      await fetch(`${BASE}/api/messages?folder=archive`, { headers: { Cookie: cookieA2 } })
+    ).json();
+    assert.equal(page1.messages.length, 100);
+    assert.ok(page1.nextCursor, "first page should return a cursor");
+    const page2 = await (
+      await fetch(
+        `${BASE}/api/messages?folder=archive&cursor=${encodeURIComponent(page1.nextCursor)}`,
+        { headers: { Cookie: cookieA2 } }
+      )
+    ).json();
+    assert.equal(page2.messages.length, 30);
+    assert.equal(page2.nextCursor, null);
+    const allIds = new Set(
+      [...page1.messages, ...page2.messages].map((m: { id: string }) => m.id)
+    );
+    assert.equal(allIds.size, 130);
+    // Another user's cursor must not reveal a2's mail.
+    const a1Archive = await (
+      await fetch(
+        `${BASE}/api/messages?folder=archive&cursor=${encodeURIComponent(page1.nextCursor)}`,
+        { headers: { Cookie: cookieA1 } }
+      )
+    ).json();
+    assert.equal(a1Archive.messages.length, 0);
 
     // 8. Role & cross-org admin isolation
     const memAdminRes = await fetch(`${BASE}/api/admin/users`, {
