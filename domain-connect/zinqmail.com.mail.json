@@ -39,7 +39,8 @@
       "host": "_dmarc",
       "data": "v=DMARC1; p=quarantine; rua=mailto:postmaster@%fqdn%",
       "ttl": 3600,
-      "txtConflictMatchingMode": "All"
+      "txtConflictMatchingMode": "All",
+      "essential": "OnApply"
     },
     {
       "groupId": "mgtxt",
