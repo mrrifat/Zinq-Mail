@@ -16,7 +16,7 @@ const AVATAR_COLORS = [
   "#DB2777",
   "#7C3AED",
   "#0284C7",
-  "#3F6E0A",
+  "#B4481C",
 ];
 
 const TIMEZONES = [

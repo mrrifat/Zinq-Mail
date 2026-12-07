@@ -26,12 +26,12 @@
   --env-canvas-bg: #F7F8F4;
   --env-card-bg: #ffffff;
   --env-card-border: #E3E6DE;
-  --env-accent: #C6F24E;
+  --env-accent: #E8693A;
   --env-on-accent: #11151B;
-  --env-accent-hover: #b6e33b;
-  --env-accent-soft: rgba(198, 242, 78, 0.25);
+  --env-accent-hover: #D2582B;
+  --env-accent-soft: rgba(232, 105, 58, 0.25);
   --env-hero-bg: #11151B;
-  --env-hero-glow: rgba(198, 242, 78, 0.14);
+  --env-hero-glow: rgba(232, 105, 58, 0.14);
 }
 
 :root[data-theme="zinq-dark"] {
@@ -44,12 +44,12 @@
   --env-canvas-bg: #0D1014;
   --env-card-bg: #161B21;
   --env-card-border: #262E38;
-  --env-accent: #C6F24E;
+  --env-accent: #E8693A;
   --env-on-accent: #11151B;
-  --env-accent-hover: #b6e33b;
-  --env-accent-soft: rgba(198, 242, 78, 0.16);
+  --env-accent-hover: #D2582B;
+  --env-accent-soft: rgba(232, 105, 58, 0.16);
   --env-hero-bg: #0D1014;
-  --env-hero-glow: rgba(198, 242, 78, 0.16);
+  --env-hero-glow: rgba(232, 105, 58, 0.16);
 }
 
 :root[data-theme="obsidian"] {
@@ -145,12 +145,12 @@
   --env-canvas-bg: #F2F4F7;
   --env-card-bg: #ffffff;
   --env-card-border: #D9DFE6;
-  --env-accent: #C6F24E;
+  --env-accent: #E8693A;
   --env-on-accent: #11151B;
-  --env-accent-hover: #b6e33b;
-  --env-accent-soft: rgba(198, 242, 78, 0.25);
+  --env-accent-hover: #D2582B;
+  --env-accent-soft: rgba(232, 105, 58, 0.25);
   --env-hero-bg: #1E242B;
-  --env-hero-glow: rgba(198, 242, 78, 0.14);
+  --env-hero-glow: rgba(232, 105, 58, 0.14);
 }
 
 :root[data-theme="carbon"] {
@@ -162,12 +162,12 @@
   --env-canvas-bg: #090A0C;
   --env-card-bg: #121417;
   --env-card-border: rgba(255, 255, 255, 0.1);
-  --env-accent: #C6F24E;
+  --env-accent: #E8693A;
   --env-on-accent: #11151B;
-  --env-accent-hover: #b6e33b;
-  --env-accent-soft: rgba(198, 242, 78, 0.16);
+  --env-accent-hover: #D2582B;
+  --env-accent-soft: rgba(232, 105, 58, 0.16);
   --env-hero-bg: #090A0C;
-  --env-hero-glow: rgba(198, 242, 78, 0.16);
+  --env-hero-glow: rgba(232, 105, 58, 0.16);
 }
 
 :root[data-theme="high-contrast"] {
@@ -179,12 +179,12 @@
   --env-canvas-bg: #ffffff;
   --env-card-bg: #ffffff;
   --env-card-border: #11151B;
-  --env-accent: #C6F24E;
+  --env-accent: #E8693A;
   --env-on-accent: #000000;
-  --env-accent-hover: #b6e33b;
-  --env-accent-soft: rgba(198, 242, 78, 0.35);
+  --env-accent-hover: #D2582B;
+  --env-accent-soft: rgba(232, 105, 58, 0.35);
   --env-hero-bg: #000000;
-  --env-hero-glow: rgba(198, 242, 78, 0.2);
+  --env-hero-glow: rgba(232, 105, 58, 0.2);
 }
 
 .btn-zinq-primary {
@@ -245,23 +245,23 @@
   --env-row-hover: rgba(255, 255, 255, 0.05);
 }
 
-/* Light-shell themes: lime is fill-only, so text/indicators use lime-ink */
+/* Light-shell themes: copper fills are too light for small text, so text/indicators use copper-ink */
 :root:not([data-theme]),
 :root[data-theme="zinq-light"],
 :root[data-theme="galvanized"],
 :root[data-theme="high-contrast"] {
-  --env-accent-ink: #3F6E0A;
+  --env-accent-ink: #B4481C;
   --env-search-bg: #FFFFFF;
-  --env-nav-active: rgba(198, 242, 78, 0.38);
-  --env-row-selected: rgba(198, 242, 78, 0.22);
+  --env-nav-active: rgba(232, 105, 58, 0.38);
+  --env-row-selected: rgba(232, 105, 58, 0.22);
 }
 
 :root[data-theme="zinq-dark"],
 :root[data-theme="carbon"] {
-  --env-accent-ink: #C6F24E;
+  --env-accent-ink: #E8693A;
   --env-search-bg: rgba(255, 255, 255, 0.07);
-  --env-nav-active: rgba(198, 242, 78, 0.14);
-  --env-row-selected: rgba(198, 242, 78, 0.1);
+  --env-nav-active: rgba(232, 105, 58, 0.14);
+  --env-row-selected: rgba(232, 105, 58, 0.1);
 }
 
 :root[data-theme="high-contrast"] {
@@ -289,7 +289,7 @@
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  background: #c6f24e;
+  background: #E8693A;
   border: 2px solid #11151b;
   cursor: grab;
 }
@@ -297,10 +297,10 @@
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  background: #c6f24e;
+  background: #E8693A;
   border: 2px solid #11151b;
   cursor: grab;
 }
 .zinq-range:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgba(198, 242, 78, 0.6);
+  box-shadow: 0 0 0 4px rgba(232, 105, 58, 0.6);
 }

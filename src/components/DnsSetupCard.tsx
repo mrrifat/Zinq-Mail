@@ -171,7 +171,7 @@ export function DnsSetupCard({
         >
           <div className="flex items-center justify-between gap-2 mb-1">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
-              <Zap className="h-3.5 w-3.5 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+              <Zap className="h-3.5 w-3.5 text-[#B4481C] dark:text-[var(--env-accent)]" />
               Set it up for me
             </span>
             <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold btn-zinq-primary">
@@ -311,7 +311,7 @@ export function DnsSetupCard({
               href={buildHelperUrl()}
               target="_blank"
               rel="noreferrer"
-              className="text-xs font-semibold text-[#3F6E0A] dark:text-[var(--env-accent)] hover:underline"
+              className="text-xs font-semibold text-[#B4481C] dark:text-[var(--env-accent)] hover:underline"
             >
               Preview helper page
             </a>

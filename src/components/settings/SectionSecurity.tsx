@@ -193,7 +193,7 @@ export function SectionSecurity({
           role="status"
           className={`rounded-lg px-4 py-2.5 text-xs font-medium border ${
             msg.type === "ok"
-              ? "bg-[#EFF8D8] border-[#C6F24E] text-[#1F3A03]"
+              ? "bg-[#EFF8D8] border-[#E8693A] text-[#1F3A03]"
               : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
           }`}
         >
@@ -384,7 +384,7 @@ export function SectionSecurity({
       >
         <div className="py-2 space-y-3">
           {createdSecret && (
-            <div className="rounded-lg border border-[#C6F24E] bg-[#EFF8D8] p-3 flex items-center justify-between gap-2 text-[#11151B]">
+            <div className="rounded-lg border border-[#E8693A] bg-[#EFF8D8] p-3 flex items-center justify-between gap-2 text-[#11151B]">
               <div>
                 <div className="text-xs font-semibold">
                   Copy this password now (shown once):

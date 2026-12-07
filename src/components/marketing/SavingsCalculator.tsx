@@ -82,7 +82,7 @@ export function SavingsCalculator() {
     <div className="rounded-3xl border border-[#E3E6DE] bg-white p-6 shadow-sm sm:p-10">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E3E6DE] pb-6">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#11151B] text-[#C6F24E]">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#11151B] text-[#E8693A]">
             <Calculator className="h-5 w-5" />
           </span>
           <div>
@@ -126,7 +126,7 @@ export function SavingsCalculator() {
           <div>
             <div className="flex items-center justify-between text-sm font-medium text-[#11151B]">
               <label htmlFor="seat-slider">Team size (mailboxes)</label>
-              <span className="rounded-full bg-[#11151B] px-3 py-1 font-mono text-xs font-semibold text-[#C6F24E]">
+              <span className="rounded-full bg-[#11151B] px-3 py-1 font-mono text-xs font-semibold text-[#E8693A]">
                 {seats} {seats === 1 ? "mailbox" : "mailboxes"}
               </span>
             </div>
@@ -180,7 +180,7 @@ export function SavingsCalculator() {
               </div>
             </div>
             <div>
-              <div className="text-xs text-[#C6F24E]">
+              <div className="text-xs text-[#E8693A]">
                 Zinq {result.band.name} ({result.band.storage})
               </div>
               <div className="mt-1 font-display text-2xl font-bold text-white">
@@ -194,12 +194,12 @@ export function SavingsCalculator() {
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#C6F24E]">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#E8693A]">
                 You save every year
               </div>
               <div className="mt-0.5 font-display text-3xl font-bold text-white">
                 ${result.annualSavings.toFixed(0)}/yr
-                <span className="ml-2 text-sm font-medium text-[#C6F24E]">
+                <span className="ml-2 text-sm font-medium text-[#E8693A]">
                   ({result.savingsPct}% less)
                 </span>
               </div>
@@ -207,7 +207,7 @@ export function SavingsCalculator() {
 
             <Link
               href="/signup"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#C6F24E] px-5 py-2.5 text-sm font-semibold text-[#11151B] hover:brightness-95 transition"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#E8693A] px-5 py-2.5 text-sm font-semibold text-[#11151B] hover:brightness-95 transition"
             >
               Switch &amp; Save <ArrowRight className="h-4 w-4" />
             </Link>

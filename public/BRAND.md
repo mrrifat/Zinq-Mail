@@ -29,7 +29,7 @@ Plain, confident and a little blunt about pricing. Talk to an office manager or 
 
 ## Logo
 
-The mark is a **Z drawn as a folded letter**: the top edge, the fold and the bottom edge of an envelope make the Z. It sits on a rounded **lime tile**.
+The mark is an **envelope q**: the lowercase q from "zinq", with an envelope flap folded inside its bowl. It sits on a rounded **copper tile** with ink lines. In the full logo the **q of the wordmark is copper** too, so the mark and the name match.
 
 - **Primary logo:** `assets/Logos/zinq-logo.svg`. Use it on light backgrounds (`surface`, white).
 - **On dark:** `assets/Logos/zinq-logo-dark.svg` (on `surface` dark, `surface-deep`).
@@ -38,26 +38,26 @@ The mark is a **Z drawn as a folded letter**: the top edge, the fold and the bot
 - **Wordmark only:** `zinq-wordmark.svg` (`currentColor`), when the mark already appears nearby.
 - **Clear space:** keep at least the tile's corner radius (about ¼ of the tile width) empty on every side.
 - **Minimum size:** the full logo is 96px wide on screen and 25mm in print. Below 24px, use the favicon.
-- **Don't:** recolour the tile, put the lime tile on a lime background, stretch it, add shadows or outlines, or set "zinq" in another font.
+- **Don't:** recolour the tile, put the copper tile on a copper background, stretch it, add shadows or outlines, or set "zinq" in another font.
 
 The wordmark is Space Grotesk Bold, converted to outlines, so the SVGs need no font.
 
 ## Colour
 
-Zinq is **ink and lime on warm zinc**. Lime is the one brand colour: use it boldly, but as **fills**, never as text on light backgrounds (1.2:1).
+Zinq is **ink and copper on warm zinc**. Copper is the one brand colour: use it boldly as **fills**. For brand-coloured text on light backgrounds use `copper-ink` (#B4481C); plain copper is too light for small text there (about 3:1).
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `lime` | #C6F24E | #C6F24E | Logo tile, primary button, highlights |
+| `copper` | #E8693A | #E8693A | Logo tile, primary button, highlights |
 | `ink` | #11151B | #EEF1EA | Text, wordmark |
 | `ink-muted` | #5A6370 | #9AA3AE | Secondary text, "mail" in the logo |
-| `lime-ink` | #3F6E0A | #C6F24E | Brand-coloured text and links |
+| `copper-ink` | #B4481C | #E8693A | Brand-coloured text and links |
 | `surface` | #F7F8F4 | #0D1014 | Page background |
 | `surface-deep` | #11151B | #1B222B | Dark panels, sidebar, hero blocks |
 
-- On a lime fill, text is always `on-lime` (#11151B, 14:1). Never white.
+- On a copper fill, text is always `on-copper` (#11151B, 5.8:1). Never white.
 - Status colours (`success`, `warning`, `danger`, `info`) are only for states such as delivery, DNS and spam. Don't use them for decoration.
-- The rough ratio on marketing pages is 70% surface, 20% ink and deep, 10% lime.
+- The rough ratio on marketing pages is 70% surface, 20% ink and deep, 10% copper.
 - Every text token passes 4.5:1 on its surface in both themes. The ratios are in each token's note.
 
 ## Type
@@ -72,7 +72,7 @@ Zinq is **ink and lime on warm zinc**. Lime is the one brand colour: use it bold
 
 - Radii: `radius-sm` 6, `radius-md` 10, `radius-lg` 16, `radius-xl` 28. The logo tile's corner is 22% of its width.
 - The style is flat. Separate things with `line` borders, not shadows. `shadow-pop` is only for menus and the compose window.
-- The marketing graphic language is **tall rounded slabs** (lime and deep ink) with a **dot grid** at an 8px multiple, as on the social image. Shapes only: no illustrations of people, envelopes or rockets.
+- The marketing graphic language is **tall rounded slabs** (copper and deep ink) with a **dot grid** at an 8px multiple, as on the social image. Shapes only: no illustrations of people, envelopes or rockets.
 - Spacing runs on a 4px grid: `space-1` to `space-12`.
 
 ## Icons and imagery
@@ -84,8 +84,8 @@ Zinq is **ink and lime on warm zinc**. Lime is the one brand colour: use it bold
 
 In `assets/App icons/`:
 
-- `favicon.svg` is a bold Z on the lime tile, without the envelope sides, so it stays sharp at 16px.
-- `favicon-32.png` and `apple-touch-icon.png` (180px), plus `icon-192.png` and `icon-512.png` for the web app manifest (lime tile on ink).
+- `favicon.svg` is a bolder envelope q on the copper tile, so it stays sharp at 16px.
+- `favicon-32.png` and `apple-touch-icon.png` (180px), plus `icon-192.png` and `icon-512.png` for the web app manifest (copper tile on ink).
 
 Add this to the Next.js `<head>` (or use `app/icon.svg` and `app/apple-icon.png`):
 

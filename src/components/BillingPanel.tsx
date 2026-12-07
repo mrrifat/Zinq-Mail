@@ -230,7 +230,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
                     type="button"
                     disabled={isCurrent || tooSmall || !available || Boolean(busy)}
                     onClick={() => void choose(p.id)}
-                    className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-[#C6F24E] px-3 py-2 text-sm font-semibold text-[#11151B] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-[#E8693A] px-3 py-2 text-sm font-semibold text-[#11151B] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {busy === p.id && <Loader2 className="h-4 w-4 animate-spin" />}
                     {isCurrent ? "Current plan" : tooSmall ? "Too small for your team" : info.hasSubscription && access.state === "active" ? "Switch" : "Choose"}

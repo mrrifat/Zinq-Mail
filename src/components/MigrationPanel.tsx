@@ -260,7 +260,7 @@ export function MigrationPanel({
         className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 space-y-4"
       >
         <div className="flex items-center gap-2">
-          <CloudDownload className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+          <CloudDownload className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
           <h2 className="text-sm font-bold">
             Resumable IMAP Migration (Google, Microsoft 365, Zoho, cPanel)
           </h2>
@@ -352,7 +352,7 @@ export function MigrationPanel({
         className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 space-y-3"
       >
         <div className="flex items-center gap-2">
-          <FileUp className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+          <FileUp className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
           <h2 className="text-sm font-bold">Import .mbox or .eml Archive</h2>
         </div>
         <div className="grid sm:grid-cols-4 gap-3 items-center">
@@ -473,7 +473,7 @@ export function MigrationPanel({
                   </div>
                   <div className="h-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
                     <div
-                      className="h-full bg-[#C6F24E] transition-all"
+                      className="h-full bg-[#E8693A] transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>

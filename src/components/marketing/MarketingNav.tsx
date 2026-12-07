@@ -40,7 +40,7 @@ export function MarketingNav() {
                 href={item.href}
                 className={`rounded-full px-3.5 py-1.5 transition ${
                   item.highlight
-                    ? "text-[#C6F24E] hover:bg-[#C6F24E]/10"
+                    ? "text-[#E8693A] hover:bg-[#E8693A]/10"
                     : active
                       ? "bg-white/10 text-white"
                       : "text-slate-300 hover:bg-white/5 hover:text-white"
@@ -61,7 +61,7 @@ export function MarketingNav() {
           </Link>
           <Link
             href="/signup"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#C6F24E] px-4 py-1.5 text-sm font-semibold text-[#11151B] shadow-sm transition hover:brightness-95"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#E8693A] px-4 py-1.5 text-sm font-semibold text-[#11151B] shadow-sm transition hover:brightness-95"
           >
             Get started
             <ArrowRight className="h-3.5 w-3.5" />
@@ -94,7 +94,7 @@ export function MarketingNav() {
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
                 className={`rounded-lg px-3 py-2 hover:bg-white/5 ${
-                  item.highlight ? "text-[#C6F24E]" : "text-slate-200"
+                  item.highlight ? "text-[#E8693A]" : "text-slate-200"
                 }`}
               >
                 {item.label}
@@ -112,7 +112,7 @@ export function MarketingNav() {
             <Link
               href="/signup"
               onClick={() => setMobileOpen(false)}
-              className="rounded-full bg-[#C6F24E] px-4 py-2 text-center text-sm font-semibold text-[#11151B]"
+              className="rounded-full bg-[#E8693A] px-4 py-2 text-center text-sm font-semibold text-[#11151B]"
             >
               Get started
             </Link>
@@ -149,7 +149,7 @@ export function MarketingFooter() {
             <div className="mt-5 flex flex-wrap gap-2.5 text-xs">
               <Link
                 href="/signup"
-                className="rounded-full bg-[#C6F24E] px-3.5 py-1.5 font-semibold text-[#11151B] hover:brightness-95"
+                className="rounded-full bg-[#E8693A] px-3.5 py-1.5 font-semibold text-[#11151B] hover:brightness-95"
               >
                 Start Cloud Trial
               </Link>

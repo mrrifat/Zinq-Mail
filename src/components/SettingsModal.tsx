@@ -264,7 +264,7 @@ export function SettingsModal({
       >
         <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <Settings className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+            <Settings className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
             <h2 className="font-[family-name:var(--font-display)] text-base font-semibold text-slate-900 dark:text-white">
               Settings
             </h2>

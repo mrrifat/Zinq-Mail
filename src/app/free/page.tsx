@@ -84,7 +84,7 @@ function ZinqFreeSignupForm() {
       <div className="max-w-lg mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <img src="/zinq-logo.svg" alt="zinq mail" className="h-7 w-auto" />
-          <Link href="/" className="text-xs font-semibold text-[#3F6E0A] hover:underline">
+          <Link href="/" className="text-xs font-semibold text-[#B4481C] hover:underline">
             Sign in
           </Link>
         </div>

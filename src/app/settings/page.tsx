@@ -483,7 +483,7 @@ function SettingsPageInner() {
               role="status"
               className={`mb-4 rounded-lg px-4 py-2.5 text-xs font-medium border ${
                 banner.type === "ok"
-                  ? "bg-[#EFF8D8] border-[#C6F24E] text-[#1F3A03]"
+                  ? "bg-[#EFF8D8] border-[#E8693A] text-[#1F3A03]"
                   : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
               }`}
             >
