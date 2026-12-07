@@ -15,3 +15,36 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+# Zinq Mail: shared rules for every coding agent
+
+Claude and Antigravity both work on this repo. Read this before changing code. Keep it current: if you learn something the next agent needs, add it here.
+
+## What runs where
+
+- Production: Webdock VPS `flexmcm` (mail.zinqmail.com), Docker Compose in `/opt/zinq/app`, **Postgres**, `ZINQ_EDITION=cloud`.
+- zinqmail.com = marketing homepage, mail.zinqmail.com = webmail sign-in and inbox. `src/proxy.ts` routes by host.
+- Containers: `zinq-web` (Next.js), `zinq-mail` (SMTP 25/587/465, IMAP 143/993, queue), `zinq-postgres`, `zinq-caddy`, `zinq-rspamd`, `zinq-clamav`, `zinq-backup`.
+- Outgoing mail: Mailgun EU. Own domain uses `MAILGUN_API_KEY` (sending key); customer domains are added to Mailgun with `MAILGUN_ACCOUNT_KEY` and send through it once active (`src/lib/mail/mailgun-domains.ts`).
+- Billing: Creem (live). Products and webhook already exist in the Creem store. Logic in `src/lib/cloud/creem.ts`, access rules in `src/lib/cloud/billing-access.ts`, UI in `src/components/BillingPanel.tsx`.
+- Free email (zinqmail.app, zinq.email, zinq.im) is switched **off** until the domains are bought: `FREE_MAIL_ENABLED` in `src/lib/marketing/flags.ts`.
+
+## Rules that have already caused outages
+
+1. **Production is Postgres, the unit tests are SQLite.** SQL that works in `npm test` can still crash in production. Avoid SQLite-only SQL: `datetime('now', ?)` with a parameter, `SELECT DISTINCT ... ORDER BY` a column not in the list, bare column names in `ON CONFLICT DO UPDATE SET x = x + ...` (write `table.x`), `INSERT OR REPLACE`, FTS5. `src/lib/storage/postgres-adapter.ts` translates only `?`, `datetime('now')`, `datetime(col,'+N unit')`, `INSERT OR IGNORE`, `PRAGMA table_info`.
+2. **Every new env var must be added to `x-zinq-env` in `docker-compose.yml`**, or it never reaches the containers even when it is in `.env`. (This silently broke Mailgun and Creem.)
+3. **Scope every query by the caller.** User data by `user_id`, admin data by `org_id`. Never return or change another organisation's rows. `scripts/smoke/leak.mjs` checks this.
+4. **Blob storage is per region.** Write with `getBlobStorage(region)`; read and delete with `getBlobStorage()` (it falls back across US/EU).
+5. **Don't edit `src/lib/migrations/index.ts` casually.** New side tables can be created lazily with `CREATE TABLE IF NOT EXISTS` (see `billing-access.ts`, `mailgun-domains.ts`).
+6. **Never commit secrets.** Keys live only in `/opt/zinq/app/.env` on the server.
+
+## Before you push
+
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (54 tests).
+- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108, mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, eu 3/3.
+
+## Git and deploy
+
+- Work on `main` only after pulling: `git pull --ff-only`. Commit small, with a clear message saying what broke and why.
+- Deploy: the Webdock script `zinq-deploy` (`/root/zinq-deploy.sh` on the server) pulls `main`, rebuilds and restarts; log in `/root/zinq-deploy.log`. It refuses to deploy if the server copy has diverged, and it has a lock so two deploys can't overlap.
+- Don't edit files directly on the server. Change the repo, push, deploy.
