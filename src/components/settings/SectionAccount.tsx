@@ -1,6 +1,7 @@
 "use client";
 
 import type { UserPreferences } from "@/lib/settings/preferences";
+import { ReferCard } from "@/components/ReferCard";
 import {
   SectionHeader,
   SegmentedControl,
@@ -247,6 +248,8 @@ export function SectionAccount({
           </div>
         </div>
       </SettingCard>
+
+      <ReferCard compact />
     </div>
   );
 }

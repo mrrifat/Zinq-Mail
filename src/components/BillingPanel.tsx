@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, CreditCard, ExternalLink, Loader2 } from "lucide-react";
+import { ReferCard } from "@/components/ReferCard";
 
 interface PlanOption {
   id: "solo" | "team" | "business" | "scale";
@@ -271,6 +272,8 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
           </p>
         </div>
       )}
+
+      <ReferCard />
     </div>
   );
 }
