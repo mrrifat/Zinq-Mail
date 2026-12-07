@@ -4,10 +4,15 @@ The unit tests run on in-memory SQLite, but production runs on Postgres.
 These scripts drive a real running instance over HTTP, SMTP and IMAP.
 
 1. Start Postgres and point `DATABASE_URL` at an empty database.
-2. `node scripts/smoke/fake-mailgun.mjs` (records sends to /tmp/mailgun.log)
+2. `node scripts/smoke/fake-services.mjs` (fake Mailgun + Creem on :9999, logs to /tmp/fake.log)
 3. Start the app and mail server with `ZINQ_EDITION=cloud`, `MAILGUN_API_BASE=http://127.0.0.1:9999`,
-   `MAILGUN_API_KEY`, `MAILGUN_ACCOUNT_KEY`, `MAILGUN_DOMAIN=zinqmail.com`, `SMTP_PORT=2525`.
+   `MAILGUN_API_KEY`, `MAILGUN_ACCOUNT_KEY`, `MAILGUN_DOMAIN=zinqmail.com`, `SMTP_PORT=2525`,
+   `CREEM_API_KEY`, `CREEM_API_BASE=http://127.0.0.1:9999`, `CREEM_WEBHOOK_SECRET=whsec_test` and the
+   `CREEM_PRODUCT_<PLAN>_<CYCLE>` ids used in billing.mjs (prod_team_m, prod_biz_y, ...).
 4. Run, in order, on a fresh database:
    - `node scripts/smoke/smoke.mjs http://localhost:3005` (signup, send, receive, admin, settings, pages)
    - `node scripts/smoke/mail-apps.mjs` (SMTP submission + IMAP)
    - `node scripts/smoke/leak.mjs http://localhost:3005` (one company can't see or change another's data)
+   - `node scripts/smoke/features.mjs http://localhost:3005` (2FA, CSV import, attachments, CalDAV/CardDAV, IMAP import, export)
+   - `node scripts/smoke/billing.mjs http://localhost:3005` (trial, Creem checkout, webhooks, plan change, cancel, blocking)
+   - `node scripts/smoke/eu.mjs` (EU data region: attachments and inbound mail stored and readable)
