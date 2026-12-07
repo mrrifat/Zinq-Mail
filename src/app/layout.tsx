@@ -25,27 +25,23 @@ const jetbrainsMono = JetBrains_Mono({
 
 const siteUrl = SITE_URL;
 
+const DEFAULT_TITLE = "Zinq Mail: Business Email Hosting With No Per-User Fees";
+const DEFAULT_DESCRIPTION =
+  "Business email on your own domain for the whole team at one flat price, not per user. Works with any mail app over IMAP and SMTP. Open source: self-host free under AGPL-3.0.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Zinq Mail — Business Email Without the Per-Seat Tax",
+    default: DEFAULT_TITLE,
     template: "%s | Zinq Mail",
   },
-  description:
-    "Business email on your own domain for one flat price per team, not per seat. Self-host free under AGPL-3.0 with built-in SMTP, DKIM signing, and DNS verification.",
-  keywords: [
-    "self-hosted email server",
-    "open source webmail",
-    "custom domain email hosting",
-    "docker smtp server",
-    "dkim spf dmarc webmail",
-    "zinq mail",
-    "zinq",
-  ],
+  description: DEFAULT_DESCRIPTION,
+  applicationName: "Zinq Mail",
   authors: [
     { name: "Md Rokonuzzaman Rifat", url: "https://github.com/mrrifat" },
   ],
   creator: "Md Rokonuzzaman Rifat",
+  publisher: "Zinq Mail",
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },
@@ -63,39 +59,23 @@ export const metadata: Metadata = {
     follow: true,
   },
   openGraph: {
-    title: "Zinq Mail — Business Email Without the Per-Seat Tax",
-    description:
-      "Flat-price business email on your own domain. Built-in SMTP, DKIM signing, live DNS checks, and SQLite storage.",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
     type: "website",
     siteName: "Zinq Mail",
-    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+    locale: "en_US",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Zinq Mail" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Zinq Mail — Business Email Without the Per-Seat Tax",
-    description:
-      "Flat-price business email on your own domain. Built-in SMTP, DKIM signing, live DNS checks, and SQLite storage.",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
     images: ["/og-image.png"],
   },
 };
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "Zinq Mail",
-  applicationCategory: "CommunicationApplication",
-  operatingSystem: "Linux, macOS, Docker",
-  description:
-    "Open-source self-hosted email hosting platform and webmail client with built-in SMTP, DKIM signing, and custom domain DNS verification.",
-  url: siteUrl,
-  codeRepository: "https://github.com/mrrifat/Zinq-Mail",
-  license: "https://www.gnu.org/licenses/agpl-3.0.html",
-  author: {
-    "@type": "Person",
-    name: "Md Rokonuzzaman Rifat",
-    url: "https://github.com/mrrifat",
-  },
-};
+// Structured data lives on the homepage (src/app/landing/page.tsx), which
+// carries the full Organization / WebSite / SoftwareApplication / FAQ graph.
 
 export const viewport: Viewport = {
   themeColor: "#11151B",
@@ -115,10 +95,6 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col font-sans bg-[#F7F8F4] text-[#11151B] dark:bg-[#0D1014] dark:text-[#EEF1EA]">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
         <PwaManager />
         {children}
       </body>

@@ -3,12 +3,14 @@ import Link from "next/link";
 import React from "react";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
 import { COMPARISONS } from "@/lib/marketing/comparisons";
+import { pageMetadata } from "@/lib/marketing/seo";
 
-export const metadata: Metadata = {
-  title: "Compare Zinq Mail — Alternatives to Google Workspace, M365, Proton & Fastmail",
+export const metadata: Metadata = pageMetadata({
+  title: "Google Workspace, Microsoft 365, Proton & Fastmail Alternatives",
   description:
-    "See how Zinq Mail's flat-band pricing and open-source self-hosting stack compare against per-seat email providers.",
-};
+    "Compare Zinq Mail's flat team pricing and open-source email hosting with per-user providers like Google Workspace, Microsoft 365, Proton Mail and Fastmail.",
+  path: "/compare",
+});
 
 export default function CompareIndexPage() {
   return (

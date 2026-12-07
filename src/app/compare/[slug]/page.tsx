@@ -6,6 +6,7 @@ import { CheckCircle2 } from "lucide-react";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
 import { SavingsCalculator } from "@/components/marketing/SavingsCalculator";
 import { COMPARISONS, getComparisonBySlug } from "@/lib/marketing/comparisons";
+import { pageMetadata } from "@/lib/marketing/seo";
 
 export function generateStaticParams() {
   return COMPARISONS.map((c) => ({ slug: c.slug }));
@@ -18,11 +19,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const data = getComparisonBySlug(slug);
-  if (!data) return { title: "Comparison — Zinq Mail" };
-  return {
-    title: `${data.headline} — Zinq Mail`,
+  if (!data) return { title: "Comparison" };
+  return pageMetadata({
+    title: data.headline,
     description: data.subheadline,
-  };
+    path: `/compare/${data.slug}`,
+  });
 }
 
 export default async function ComparisonDetailPage({
