@@ -171,11 +171,11 @@ export function SavingsCalculator() {
         <div className="flex flex-col justify-between rounded-2xl bg-[#0D1014] p-6 text-white sm:p-7">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="text-xs text-slate-400">{result.comp.label}</div>
-              <div className="mt-1 font-display text-2xl font-bold text-slate-400 line-through decoration-rose-400/80">
+              <div className="text-xs text-[#9AA3AE]">{result.comp.label}</div>
+              <div className="mt-1 font-display text-2xl font-bold text-[#9AA3AE] line-through decoration-rose-400/80">
                 ${result.compMonthly.toFixed(0)}/mo
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-[#5A6370]">
                 ${(result.compMonthly * 12).toFixed(0)}/year
               </div>
             </div>
@@ -186,7 +186,7 @@ export function SavingsCalculator() {
               <div className="mt-1 font-display text-2xl font-bold text-white">
                 ${result.zinqMonthly}/mo
               </div>
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-[#9AA3AE]">
                 ~${result.perSeatEffective.toFixed(2)}/mailbox effective
               </div>
             </div>
