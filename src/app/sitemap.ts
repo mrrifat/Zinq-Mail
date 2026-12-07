@@ -1,4 +1,6 @@
 import type { MetadataRoute } from "next";
+import { headers } from "next/headers";
+import { isFreeDomain } from "@/lib/free/constants";
 import { getPosts } from "@/lib/blog";
 import { DOC_PAGES } from "@/lib/docs/content";
 import { COMPARISONS } from "@/lib/marketing/comparisons";
@@ -8,7 +10,15 @@ import { SITE_URL } from "@/lib/marketing/site";
 // Blog posts dated in the future join the sitemap on their day.
 export const revalidate = 3600;
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // On zinqmail.app / zinq.im the sitemap lists only that domain's home page.
+  const host = ((await headers()).get("host") || "").split(":")[0].toLowerCase().replace(/^www\./, "");
+  if (isFreeDomain(host)) {
+    return FREE_MAIL_ENABLED
+      ? [{ url: `https://${host}/`, lastModified: new Date(), changeFrequency: "monthly", priority: 1 }]
+      : [];
+  }
+
   const baseUrl = SITE_URL;
 
   const docEntries: MetadataRoute.Sitemap = DOC_PAGES.map((p) => ({

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AFFILIATE_COOKIE_DAYS, cleanAffiliateCode, REF_COOKIE, REF_QUERY_PARAMS, refCookieDomain } from "@/lib/cloud/affiliate-config";
+import { isFreeDomain } from "@/lib/free/constants";
 import { GATE_COOKIE, isGateTokenValid, isNoIndex, isOpenPath, isSiteLocked } from "@/lib/site/gate";
 
 const DAV_CUSTOM_METHODS = new Set(["PROPFIND", "REPORT", "MKCOL"]);
@@ -13,6 +14,16 @@ function marketingHomeEnabled(): boolean {
   if (flag === "false") return false;
   const edition = (process.env.ZINQ_EDITION || "").trim().toLowerCase();
   return edition === "cloud" || edition === "free";
+}
+
+/** "zinqmail.app" for zinqmail.app or www.zinqmail.app; null for any other host. */
+function freeHost(host: string): string | null {
+  const bare = host.replace(/^www\./, "");
+  return isFreeDomain(bare) ? bare : null;
+}
+
+function mainSiteOrigin(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL || "https://zinqmail.com").replace(/\/+$/, "");
 }
 
 export async function proxy(req: NextRequest) {
@@ -59,6 +70,18 @@ async function route(req: NextRequest): Promise<NextResponse> {
 
   const host = (req.headers.get("host") || req.nextUrl.hostname).split(":")[0].toLowerCase();
   const isAppHost = /^(mail|app|webmail)\./.test(host);
+
+  // Free-address domains (zinqmail.app, zinq.im): "/" is that domain's own
+  // home page; everything else lives on the main site.
+  const free = freeHost(host);
+  if (free) {
+    if (host !== free) return NextResponse.redirect(`https://${free}${pathname}${req.nextUrl.search}`, 308);
+    if (pathname === "/") return NextResponse.rewrite(new URL(`/free-domain/${free}${req.nextUrl.search}`, req.url));
+    if (pathname === "/robots.txt" || pathname === "/sitemap.xml" || pathname.startsWith("/.well-known/")) {
+      return NextResponse.next();
+    }
+    return NextResponse.redirect(`${mainSiteOrigin()}${pathname}${req.nextUrl.search}`, 308);
+  }
 
   // zinqmail.com/login -> mail.zinqmail.com (webmail lives on the mail host).
   if (pathname === "/login") {
