@@ -186,6 +186,17 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
           );
         })}
 
+        {step.id === "dkim" && domain.sendingStatus === "active" && (
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+            Our sending service has confirmed these records. Mail you send is signed as @{domain.name}.
+          </p>
+        )}
+        {step.id === "dkim" && (domain.sendingStatus === "unverified" || domain.sendingStatus === "pending") && (
+          <p className="text-[11px] text-slate-600 dark:text-zinc-300">
+            Our sending service is waiting to see these records. Until then your mail is still sent, signed
+            with the Zinq key above.
+          </p>
+        )}
         {step.id === "dkim" && domain.sendingStatus === "error" && (
           <p className="text-[11px] text-amber-700 dark:text-amber-300">
             The signing key from our sending service isn&apos;t ready for this domain yet. Press
