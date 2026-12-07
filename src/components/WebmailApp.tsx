@@ -111,6 +111,22 @@ function avatarClassFor(str: string): string {
   return AVATAR_PALETTES[Math.abs(hash) % AVATAR_PALETTES.length];
 }
 
+const READING_FONTS = [
+  { id: "inter", label: "Inter", hint: "Default", stack: 'var(--font-inter), "Noto Sans", system-ui, sans-serif' },
+  { id: "system", label: "System", hint: "Your device's font", stack: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
+  { id: "serif", label: "Serif", hint: "Book-style", stack: 'var(--font-source-serif), Georgia, "Times New Roman", serif' },
+  { id: "readable", label: "Easy read", hint: "Atkinson Hyperlegible", stack: 'var(--font-atkinson), Verdana, sans-serif' },
+] as const;
+type ReadingFontId = (typeof READING_FONTS)[number]["id"];
+
+const TEXT_SIZES = [
+  { id: "small", label: "Small", zoom: 0.92 },
+  { id: "default", label: "Default", zoom: 1 },
+  { id: "large", label: "Large", zoom: 1.12 },
+  { id: "xlarge", label: "Larger", zoom: 1.25 },
+] as const;
+type TextSizeId = (typeof TEXT_SIZES)[number]["id"];
+
 function parseDate(iso: string): Date {
   return new Date(iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`);
 }
@@ -304,6 +320,32 @@ export function WebmailApp({
       // private mode: the choice just isn't remembered
     }
   }
+
+  // Reading font and text size, picked in quick settings and kept on this device.
+  const [readingFont, setReadingFont] = useState<ReadingFontId>(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("zinq_font");
+      if (READING_FONTS.some((f) => f.id === saved)) return saved as ReadingFontId;
+    }
+    return "inter";
+  });
+  const [textSize, setTextSize] = useState<TextSizeId>(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("zinq_text_size");
+      if (TEXT_SIZES.some((t) => t.id === saved)) return saved as TextSizeId;
+    }
+    return "default";
+  });
+  function updateReadingFont(next: ReadingFontId) {
+    setReadingFont(next);
+    localStorage.setItem("zinq_font", next);
+  }
+  function updateTextSize(next: TextSizeId) {
+    setTextSize(next);
+    localStorage.setItem("zinq_text_size", next);
+  }
+  const fontStack = READING_FONTS.find((f) => f.id === readingFont)!.stack;
+  const textZoom = TEXT_SIZES.find((t) => t.id === textSize)!.zoom;
 
   function updateDensity(next: "comfortable" | "compact") {
     setDensity(next);
@@ -952,11 +994,17 @@ export function WebmailApp({
   return (
     <div
       dir={t.dir}
-      style={{
-        backgroundColor: "var(--env-sidebar-bg)",
-        color: "var(--env-sidebar-fg)",
-      }}
-      className="h-screen flex flex-col overflow-hidden transition-colors duration-300"
+      style={
+        {
+          backgroundColor: "var(--env-sidebar-bg)",
+          color: "var(--env-sidebar-fg)",
+          fontFamily: fontStack,
+          "--font-sans": fontStack,
+          zoom: textZoom,
+          height: `calc(100dvh / ${textZoom})`,
+        } as React.CSSProperties
+      }
+      className="flex flex-col overflow-hidden transition-colors duration-300"
     >
       {/* ── App bar (full width, like Outlook / Gmail) ── */}
       <header className="h-14 shrink-0 flex items-center gap-2 pl-2 pr-3 lg:pl-0">
@@ -1098,7 +1146,7 @@ export function WebmailApp({
                 backgroundColor: "var(--env-card-bg)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="absolute left-0 right-0 top-full mt-2 rounded-2xl border shadow-2xl p-4 z-50 space-y-3"
+              className="absolute left-0 right-0 top-full mt-2 rounded-2xl border shadow-2xl p-4 z-50 space-y-3 text-[#11151B] dark:text-[#EEF1EA]"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
@@ -1191,12 +1239,12 @@ export function WebmailApp({
                     backgroundColor: "var(--env-card-bg)",
                     borderColor: "var(--env-card-border)",
                   }}
-                  className="absolute right-0 top-full mt-2 w-72 rounded-2xl border shadow-2xl p-3 z-50 space-y-3"
+                  className="absolute right-0 top-full mt-2 w-80 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-2xl border shadow-2xl p-3 z-50 space-y-3 text-[#11151B] dark:text-[#EEF1EA]"
                 >
                   <Link
                     href="/settings"
                     onClick={() => setQuickSettingsOpen(false)}
-                    className="w-full h-9 rounded-xl bg-[#E8693A] text-[#11151B] text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[#b8e63b] transition"
+                    className="w-full h-9 rounded-xl bg-[#E8693A] text-[#11151B] text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[#D2582B] transition"
                   >
                     <Settings className="h-3.5 w-3.5" />
                     All settings
@@ -1212,8 +1260,8 @@ export function WebmailApp({
                         onClick={() => updateLayout("column")}
                         className={`px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
                           layoutMode === "column"
-                            ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
-                            : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                            ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                            : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
                         <Columns2 className="h-3.5 w-3.5" />
@@ -1224,8 +1272,8 @@ export function WebmailApp({
                         onClick={() => updateLayout("row")}
                         className={`px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
                           layoutMode === "row"
-                            ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
-                            : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                            ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                            : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
                         <Rows3 className="h-3.5 w-3.5" />
@@ -1246,8 +1294,8 @@ export function WebmailApp({
                           onClick={() => updateDensity(d)}
                           className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium capitalize cursor-pointer transition ${
                             density === d
-                              ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
-                              : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                           }`}
                         >
                           {d}
@@ -1268,8 +1316,8 @@ export function WebmailApp({
                           onClick={() => updateConversationView(on)}
                           className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition ${
                             conversationView === on
-                              ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
-                              : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                           }`}
                         >
                           {on ? "On" : "Off"}
@@ -1282,23 +1330,74 @@ export function WebmailApp({
                     <div className="text-[11px] font-medium text-[var(--env-muted)]">
                       Theme
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-2 gap-1.5">
                       {ZINQ_THEMES.map((t) => (
                         <button
                           key={t.id}
                           type="button"
                           onClick={() => onSelectTheme(t.id)}
-                          className={`px-2 py-1.5 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition ${
+                          title={t.tagline}
+                          className={`px-2.5 py-2 rounded-xl border text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer transition ${
                             themeId === t.id
-                              ? "border-[var(--env-accent)] bg-[var(--env-row-hover)]"
+                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
+                          }`}
+                        >
+                          <span aria-hidden className="flex shrink-0 rounded-full overflow-hidden border border-black/15">
+                            <span className="h-3 w-1.5" style={{ backgroundColor: t.swatches[0] }} />
+                            <span className="h-3 w-1.5" style={{ backgroundColor: t.swatches[2] }} />
+                          </span>
+                          <span className="leading-tight">{t.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
+                      Font
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {READING_FONTS.map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => updateReadingFont(f.id)}
+                          aria-pressed={readingFont === f.id}
+                          style={{ fontFamily: f.stack }}
+                          className={`px-2.5 py-1.5 rounded-xl border text-left cursor-pointer transition ${
+                            readingFont === f.id
+                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
                               : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
                           }`}
                         >
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0 border border-black/15"
-                            style={{ backgroundColor: t.swatches[2] }}
-                          />
-                          <span className="truncate">{t.name}</span>
+                          <span className="block text-[13px] font-semibold leading-tight">{f.label}</span>
+                          <span className="block text-[10.5px] text-[var(--env-muted)] leading-tight mt-0.5">{f.hint}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
+                      Text size
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {TEXT_SIZES.map((sz, i) => (
+                        <button
+                          key={sz.id}
+                          type="button"
+                          onClick={() => updateTextSize(sz.id)}
+                          aria-pressed={textSize === sz.id}
+                          title={sz.label}
+                          className={`h-9 rounded-xl border font-semibold cursor-pointer transition ${
+                            textSize === sz.id
+                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
+                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
+                          }`}
+                        >
+                          <span style={{ fontSize: `${11 + i * 2}px` }}>Aa</span>
+                          <span className="sr-only">{sz.label}</span>
                         </button>
                       ))}
                     </div>
@@ -1351,7 +1450,7 @@ export function WebmailApp({
                     backgroundColor: "var(--env-card-bg)",
                     borderColor: "var(--env-card-border)",
                   }}
-                  className="absolute right-0 top-full mt-2 w-72 rounded-2xl border shadow-2xl p-2 z-50 space-y-1"
+                  className="absolute right-0 top-full mt-2 w-72 rounded-2xl border shadow-2xl p-2 z-50 space-y-1 text-[#11151B] dark:text-[#EEF1EA]"
                 >
                   <div className="px-3 py-2.5 border-b border-[var(--env-card-border)] flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -2830,7 +2929,7 @@ export function WebmailApp({
           <button
             type="button"
             onClick={() => void handleUndoSend()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8693A] text-[#11151B] font-semibold hover:bg-[#b8e63b]"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8693A] text-[#11151B] font-semibold hover:bg-[#D2582B]"
           >
             <Undo2 className="w-3.5 h-3.5" />
             Undo

@@ -330,3 +330,9 @@
 .zinq-range:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 4px rgba(232, 105, 58, 0.6);
 }
+
+/* Light-panel themes with bright accents: darker accent for small text so it stays readable */
+:root[data-theme="obsidian"] { --env-accent-ink: #1D4ED8; }
+:root[data-theme="forest"] { --env-accent-ink: #047857; }
+:root[data-theme="paper"] { --env-accent-ink: #B45309; }
+:root[data-theme="sunset"] { --env-accent-ink: #BE123C; }

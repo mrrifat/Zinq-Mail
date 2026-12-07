@@ -43,7 +43,7 @@ export const ZINQ_THEMES: ZinqTheme[] = [
     tagline: "Cool brushed zinc & slate",
     isDark: false,
     featured: true,
-    swatches: ["#1E242B", "#F2F4F7", "#E8693A"],
+    swatches: ["#F2F4F7", "#FFFFFF", "#E8693A"],
   },
   {
     id: "carbon",
@@ -59,7 +59,7 @@ export const ZINQ_THEMES: ZinqTheme[] = [
     tagline: "Maximum legibility (WCAG AAA)",
     isDark: false,
     featured: true,
-    swatches: ["#000000", "#FFFFFF", "#E8693A"],
+    swatches: ["#FFFFFF", "#000000", "#E8693A"],
   },
   {
     id: "nordic",
