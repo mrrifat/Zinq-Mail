@@ -19,6 +19,7 @@ import { isEmailSuppressed } from "./suppression";
 import {
   classifyDeliveryError,
   deliverViaTransport,
+  pickMailgunRoute,
   enqueueOutboundRetry,
   recordBounceDsn,
   type QueuedAttachmentRef,
@@ -445,11 +446,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
       contentType: a.contentType,
     }));
 
-    const mailgunKey = process.env.MAILGUN_API_KEY;
-    const mailgunDomain =
-      (isFreeEdition() && process.env.MAILGUN_FREE_DOMAIN) ||
-      process.env.MAILGUN_DOMAIN ||
-      senderDomainName;
+    const mailgunRoute = pickMailgunRoute(senderDomainName);
     const relayHost = process.env.SMTP_RELAY_HOST;
 
     const queueTransient = (recipientsToQueue: string[], err: unknown) => {
@@ -512,7 +509,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
     const senderPool = poolForPlan(senderOrgRow?.plan_id);
     const selectedIp = selectSendingIpForPlan(senderOrgRow?.plan_id);
 
-    if ((mailgunKey && mailgunDomain) || relayHost) {
+    if (mailgunRoute || relayHost) {
       try {
         const res = await deliverViaTransport({
           fromEmail: input.fromEmail,

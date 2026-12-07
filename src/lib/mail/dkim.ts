@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { mailgunDnsRecordsFor } from "./mailgun-domains";
 
 export interface DkimKeyPair {
   selector: string;
@@ -39,11 +40,17 @@ export function buildRecommendedDnsRecords(
   domain: string,
   selector: string,
   publicKeyPem: string,
-  mailHost = `mail.${domain}`
+  // Hosted: every customer domain points MX at the shared mail host
+  // (ZINQ_MAIL_HOST, e.g. mail.zinqmail.com). Self-hosted: mail.<domain>.
+  mailHost = process.env.ZINQ_MAIL_HOST?.trim() || `mail.${domain}`
 ) {
-  const spfIncludes = process.env.MAILGUN_API_KEY ? " include:mailgun.org" : "";
+  const usesMailgun = Boolean(
+    process.env.MAILGUN_API_KEY || process.env.MAILGUN_ACCOUNT_KEY
+  );
+  const spfIncludes = usesMailgun ? " include:mailgun.org" : "";
   const serverIp = process.env.ZINQ_SERVER_IP?.trim() || "YOUR_SERVER_IP";
-  return [
+  const mailHostIsOwn = mailHost.toLowerCase().endsWith(`.${domain.toLowerCase()}`);
+  const records = [
     {
       type: "MX",
       host: "@",
@@ -94,4 +101,7 @@ export function buildRecommendedDnsRecords(
       purpose: "Receives TLS delivery diagnostic reports (TLS-RPT)",
     },
   ];
+  // The A record is only needed when the mail host lives under this domain.
+  const base = mailHostIsOwn ? records : records.filter((r) => r.type !== "A");
+  return [...base, ...mailgunDnsRecordsFor(domain)];
 }
