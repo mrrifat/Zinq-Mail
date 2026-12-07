@@ -166,7 +166,7 @@ export default function LandingPage() {
           />
           <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:pb-24 lg:pt-20">
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#3F6E0A]">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#B4481C]">
                 Business email on your domain
               </p>
               <h1 className="mt-5 font-display text-[44px] font-bold leading-[1.02] tracking-[-0.035em] sm:text-[68px]">
@@ -175,7 +175,7 @@ export default function LandingPage() {
                 <span className="relative inline-block">
                   <span
                     aria-hidden
-                    className="absolute inset-x-[-6px] bottom-[6%] top-[52%] -z-0 rounded-md bg-[#C6F24E]"
+                    className="absolute inset-x-[-6px] bottom-[6%] top-[52%] -z-0 rounded-md bg-[#E8693A]"
                   />
                   <span className="relative">Pay the same.</span>
                 </span>
@@ -267,7 +267,7 @@ export default function LandingPage() {
               </div>
               <Link
                 href="/pricing"
-                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#3F6E0A] underline decoration-2 underline-offset-4"
+                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#B4481C] underline decoration-2 underline-offset-4"
               >
                 See every plan and limit
                 <ArrowUpRight className="h-4 w-4" />
@@ -370,7 +370,7 @@ export default function LandingPage() {
           <div aria-hidden className="pointer-events-none absolute inset-0" style={dotsLight} />
           <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_0.9fr_0.55fr] lg:items-center">
             <div>
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#C6F24E]">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#E8693A]">
                 Zinq Free
               </p>
               <h2
@@ -420,7 +420,7 @@ export default function LandingPage() {
               </div>
               <Link
                 href="/pricing"
-                className="text-sm font-semibold underline decoration-[#C6F24E] decoration-[3px] underline-offset-4"
+                className="text-sm font-semibold underline decoration-[#E8693A] decoration-[3px] underline-offset-4"
               >
                 Scale, Enterprise and self-hosting →
               </Link>
@@ -528,7 +528,7 @@ export default function LandingPage() {
                 ["Point your MX", "Flip one record when the import finishes. New mail arrives at Zinq, nothing bounces."],
               ].map(([t, d], i) => (
                 <li key={t} className="rounded-[20px] border border-[#E3E6DE] bg-white p-6">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#C6F24E] font-display text-sm font-bold">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E8693A] font-display text-sm font-bold">
                     {i + 1}
                   </span>
                   <h3 className="mt-5 font-display text-lg font-bold">{t}</h3>
@@ -553,7 +553,7 @@ export default function LandingPage() {
               </h2>
               <p className="mt-4 text-[#5A6370]">
                 Something else?{" "}
-                <a href="mailto:support@zinqmail.com" className="font-medium text-[#3F6E0A] underline underline-offset-4">
+                <a href="mailto:support@zinqmail.com" className="font-medium text-[#B4481C] underline underline-offset-4">
                   support@zinqmail.com
                 </a>
               </p>
@@ -565,7 +565,7 @@ export default function LandingPage() {
                     {f.q}
                     <span
                       aria-hidden
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#E3E6DE] text-base transition group-open:rotate-45 group-open:bg-[#C6F24E]"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#E3E6DE] text-base transition group-open:rotate-45 group-open:bg-[#E8693A]"
                     >
                       +
                     </span>
@@ -581,7 +581,7 @@ export default function LandingPage() {
         {/* Final CTA                                                  */}
         {/* ---------------------------------------------------------- */}
         <section className="px-4 pb-16 sm:px-6 sm:pb-24">
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[28px] bg-[#C6F24E] px-6 py-14 sm:px-14 sm:py-20">
+          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[28px] bg-[#E8693A] px-6 py-14 sm:px-14 sm:py-20">
             <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.12]" style={dots} />
             <div className="relative max-w-2xl">
               <h2 className="font-display text-4xl font-bold leading-[1.04] tracking-[-0.03em] sm:text-6xl">

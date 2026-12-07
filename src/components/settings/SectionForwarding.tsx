@@ -80,7 +80,7 @@ export function SectionForwarding({
           role="status"
           className={`rounded-lg px-4 py-2.5 text-xs font-medium border ${
             msg.type === "ok"
-              ? "bg-[#EFF8D8] border-[#C6F24E] text-[#1F3A03]"
+              ? "bg-[#EFF8D8] border-[#E8693A] text-[#1F3A03]"
               : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
           }`}
         >
@@ -122,7 +122,7 @@ export function SectionForwarding({
           </div>
 
           {prefs.forwardVerified && forwardTo && (
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3F6E0A] dark:text-[#C6F24E]">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B4481C] dark:text-[#E8693A]">
               <CheckCircle2 className="w-4 h-4" />
               Verified for {forwardTo}
             </div>

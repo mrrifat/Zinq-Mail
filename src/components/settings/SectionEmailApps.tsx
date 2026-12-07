@@ -71,7 +71,7 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
                   className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
                 >
                   {copied === item.key ? (
-                    <Check className="w-3.5 h-3.5 text-[#3F6E0A]" />
+                    <Check className="w-3.5 h-3.5 text-[#B4481C]" />
                   ) : (
                     <Copy className="w-3.5 h-3.5" />
                   )}

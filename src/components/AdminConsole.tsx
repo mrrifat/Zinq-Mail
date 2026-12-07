@@ -441,7 +441,7 @@ export function AdminConsole() {
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${active ? "text-[#C6F24E]" : ""}`}
+                  className={`h-4 w-4 ${active ? "text-[#E8693A]" : ""}`}
                 />
                 <span className="flex-1 text-left">{label}</span>
                 {badge && (

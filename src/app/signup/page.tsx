@@ -70,7 +70,7 @@ export default function CloudSignupPage() {
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <img src="/zinq-logo.svg" alt="zinq mail" className="h-7 w-auto" />
-          <Link href="/" className="text-xs font-semibold text-[#3F6E0A] hover:underline">
+          <Link href="/" className="text-xs font-semibold text-[#B4481C] hover:underline">
             Already have an account? Sign in
           </Link>
         </div>
@@ -163,7 +163,7 @@ export default function CloudSignupPage() {
                       </div>
                       <div className="text-xs text-[#5A6370] mt-1 flex items-center justify-between">
                         <span>{p.seats} · {p.storage}</span>
-                        {active && <Check className="h-3.5 w-3.5 text-[#3F6E0A]" />}
+                        {active && <Check className="h-3.5 w-3.5 text-[#B4481C]" />}
                       </div>
                     </button>
                   );
@@ -202,7 +202,7 @@ export default function CloudSignupPage() {
                     >
                       <div className="flex items-center justify-between text-xs font-semibold">
                         <span>{r.label}</span>
-                        {active && <Check className="h-3.5 w-3.5 text-[#3F6E0A]" />}
+                        {active && <Check className="h-3.5 w-3.5 text-[#B4481C]" />}
                       </div>
                       <div className="text-[11px] text-[#5A6370] mt-0.5">{r.sub}</div>
                     </button>

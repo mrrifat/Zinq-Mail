@@ -240,7 +240,7 @@ export function EnterprisePanel({
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-bold">
-            <KeyRound className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+            <KeyRound className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
             Single Sign-On (OIDC / SAML)
           </div>
           <label className="flex items-center gap-1.5 text-xs">
@@ -318,7 +318,7 @@ export function EnterprisePanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold">
-            <FileText className="h-4 w-4 text-[#3F6E0A] dark:text-[var(--env-accent)]" />
+            <FileText className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
             Retention &amp; Legal Hold
           </div>
           <a
