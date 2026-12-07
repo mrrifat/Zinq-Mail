@@ -743,7 +743,7 @@ class ImapSession {
 
   private async doLogin(tag: string, username: string, password: string) {
     const db = getDb();
-    const user = await verifyMailCredentials(db, username, password, {
+    const user = await verifyMailCredentials(db, username, password, { service: "imap",
       ip: this.socket.remoteAddress || undefined,
     });
     if (!user) {

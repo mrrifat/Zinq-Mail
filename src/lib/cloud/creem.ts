@@ -3,6 +3,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { recordAuditEvent } from "../../../ee/src/audit";
 import { ZINQ_PLANS, type PlanId } from "./plans";
 import { ensureBillingTables } from "./billing-access";
+import { FREE_ORG_ID } from "../free/constants";
+import { findPersonalUser, getPersonalPlan, savePersonalPlan } from "../free/personal";
 
 /**
  * yearly / monthly are Creem subscriptions. "once" is a one-time payment for
@@ -270,11 +272,6 @@ export function handleCreemWebhookEvent(
   const productId = refId(obj.product);
   const periodEnd = (obj.current_period_end_date || sub?.current_period_end_date || "").slice(0, 19).replace("T", " ") || null;
 
-  const orgId = resolveOrgId(db, obj, subscriptionId, customerId);
-  if (!orgId) {
-    return { handled: false, eventType };
-  }
-
   const markSeen = () => {
     if (payload.id) {
       db.prepare("INSERT INTO creem_events (id, event_type, received_at) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING").run(
@@ -284,6 +281,19 @@ export function handleCreemWebhookEvent(
       );
     }
   };
+
+  // Zinq Personal ($2/month) belongs to one person, not an organization.
+  // Checked first, so a Personal payment can never upgrade the shared Free org.
+  const personal = handlePersonalEvent(db, eventType, obj, { subscriptionId, customerId, productId, periodEnd });
+  if (personal) {
+    markSeen();
+    return { handled: personal.handled, eventType };
+  }
+
+  const orgId = resolveOrgId(db, obj, subscriptionId, customerId);
+  if (!orgId || orgId === FREE_ORG_ID) {
+    return { handled: false, eventType };
+  }
 
   const grant = [
     "checkout.completed",
@@ -378,6 +388,82 @@ export function handleCreemWebhookEvent(
 
   markSeen();
   return { handled: false, eventType, orgId };
+}
+
+export function getPersonalProductId(): string | null {
+  return process.env.CREEM_PRODUCT_PERSONAL_MONTHLY?.trim() || null;
+}
+
+/** Returns null when the event is not about Zinq Personal. */
+function handlePersonalEvent(
+  db: DatabaseSync,
+  eventType: string,
+  obj: CreemObject,
+  ids: { subscriptionId: string; customerId: string; productId: string; periodEnd: string | null }
+): { handled: boolean } | null {
+  const sub = typeof obj.subscription === "object" ? obj.subscription : null;
+  const meta = { ...(sub?.metadata || {}), ...(obj.metadata || {}) } as Record<string, unknown>;
+  const personalProduct = getPersonalProductId();
+  const isPersonal =
+    meta.kind === "personal" || Boolean(personalProduct && ids.productId === personalProduct);
+  const userId = findPersonalUser(db, {
+    metaUserId: isPersonal ? (meta.userId as string | undefined) : null,
+    subscriptionId: ids.subscriptionId,
+    customerId: isPersonal ? ids.customerId : undefined,
+  });
+  if (!isPersonal && !userId) return null;
+  if (!userId) return { handled: false };
+
+  const grant = ["checkout.completed", "subscription.active", "subscription.paid", "subscription.update", "subscription.trialing"];
+  if (grant.includes(eventType)) {
+    const scheduled = (obj.status || sub?.status || "").toLowerCase() === "scheduled_cancel";
+    savePersonalPlan(db, userId, {
+      status: "active",
+      customerId: ids.customerId || null,
+      subscriptionId: ids.subscriptionId || null,
+      periodEnd: ids.periodEnd,
+      cancelAtPeriodEnd: scheduled,
+    });
+    return { handled: true };
+  }
+  if (eventType === "subscription.scheduled_cancel") {
+    const row = getPersonalPlan(db, userId);
+    savePersonalPlan(db, userId, { status: row?.status === "active" ? "active" : "inactive", periodEnd: ids.periodEnd, cancelAtPeriodEnd: true });
+    return { handled: true };
+  }
+  if (["subscription.canceled", "subscription.expired", "subscription.unpaid", "subscription.paused"].includes(eventType)) {
+    savePersonalPlan(db, userId, { status: "canceled", periodEnd: ids.periodEnd });
+    return { handled: true };
+  }
+  return { handled: false };
+}
+
+/** Creem checkout for Zinq Personal, for one Free user. */
+export async function createPersonalCheckout(input: {
+  userId: string;
+  email: string;
+  successUrl: string;
+  affiliateCode?: string | null;
+}): Promise<string> {
+  const productId = getPersonalProductId();
+  if (!productId) throw new Error("CREEM_PRODUCT_PERSONAL_MONTHLY is not configured");
+  const body = (code: string | null) => ({
+    product_id: productId,
+    success_url: input.successUrl,
+    request_id: `personal:${input.userId}:${Date.now()}`,
+    customer: { email: input.email },
+    ...(code ? { affiliate_code: code } : {}),
+    metadata: { kind: "personal", userId: input.userId, ...(code ? { affiliateCode: code } : {}) },
+  });
+  let data: { checkout_url?: string };
+  try {
+    data = await creemPost<{ checkout_url?: string }>("/v1/checkouts", body(input.affiliateCode || null));
+  } catch (err) {
+    if (!input.affiliateCode) throw err;
+    data = await creemPost<{ checkout_url?: string }>("/v1/checkouts", body(null));
+  }
+  if (!data.checkout_url) throw new Error("Creem response missing checkout_url");
+  return data.checkout_url;
 }
 
 async function creemPost<T>(path: string, body: unknown): Promise<T> {

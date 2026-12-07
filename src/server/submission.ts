@@ -44,7 +44,7 @@ export function createSubmissionServer(
 
     onAuth(auth, session, callback) {
       const db = getDb();
-      verifyMailCredentials(db, auth.username || "", auth.password || "", {
+      verifyMailCredentials(db, auth.username || "", auth.password || "", { service: "smtp",
         ip: session.remoteAddress || undefined,
       })
         .then((user) => {
