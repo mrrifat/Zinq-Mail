@@ -14,11 +14,14 @@ export function pageMetadata({
   description,
   path,
   noIndex = false,
+  article,
 }: {
   title: string;
   description: string;
   path: string;
   noIndex?: boolean;
+  /** Blog posts: an "article" card. Its image comes from the route's opengraph-image file. */
+  article?: { publishedTime: string; modifiedTime?: string; authors: string[]; tags?: string[] };
 }): Metadata {
   // Titles that already name the brand ("Zinq Mail vs ...") skip the suffix.
   const named = title.includes("Zinq Mail");
@@ -27,19 +30,28 @@ export function pageMetadata({
     title: named ? { absolute: title } : title,
     description,
     alternates: { canonical: path },
-    openGraph: {
-      type: "website",
-      url: path,
-      siteName: "Zinq Mail",
-      title: socialTitle,
-      description,
-      images: [OG_IMAGE],
-    },
+    openGraph: article
+      ? {
+          type: "article",
+          url: path,
+          siteName: "Zinq Mail",
+          title: socialTitle,
+          description,
+          ...article,
+        }
+      : {
+          type: "website",
+          url: path,
+          siteName: "Zinq Mail",
+          title: socialTitle,
+          description,
+          images: [OG_IMAGE],
+        },
     twitter: {
       card: "summary_large_image",
       title: socialTitle,
       description,
-      images: [OG_IMAGE.url],
+      ...(article ? {} : { images: [OG_IMAGE.url] }),
     },
     ...(noIndex ? { robots: { index: false, follow: true } } : {}),
   };

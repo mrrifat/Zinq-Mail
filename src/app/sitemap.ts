@@ -1,8 +1,12 @@
 import type { MetadataRoute } from "next";
+import { getPosts } from "@/lib/blog";
 import { DOC_PAGES } from "@/lib/docs/content";
 import { COMPARISONS } from "@/lib/marketing/comparisons";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
 import { SITE_URL } from "@/lib/marketing/site";
+
+// Blog posts dated in the future join the sitemap on their day.
+export const revalidate = 3600;
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = SITE_URL;
@@ -19,6 +23,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     lastModified: new Date(),
     changeFrequency: "monthly",
     priority: 0.8,
+  }));
+
+  const blogEntries: MetadataRoute.Sitemap = getPosts().map((p) => ({
+    url: `${baseUrl}/blog/${p.slug}`,
+    lastModified: new Date(`${p.updated ?? p.date}T12:00:00Z`),
+    changeFrequency: "monthly",
+    priority: 0.7,
   }));
 
   return [
@@ -80,6 +91,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
           },
         ]
       : []),
+    {
+      url: `${baseUrl}/blog`,
+      lastModified: new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    },
+    ...blogEntries,
     ...compareEntries,
     ...docEntries,
   ];

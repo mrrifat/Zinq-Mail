@@ -10,6 +10,7 @@ const NAV_LINKS: { href: string; label: string; highlight?: boolean }[] = [
   { href: "/pricing", label: "Pricing" },
   { href: "/compare", label: "Compare" },
   { href: "/docs", label: "Docs" },
+  { href: "/blog", label: "Blog" },
   ...(FREE_MAIL_ENABLED
     ? [{ href: "/free", label: "Free @zinqmail.app", highlight: true }]
     : []),
@@ -254,6 +255,11 @@ export function MarketingFooter() {
                 <li>
                   <Link href="/docs" className="hover:text-white transition">
                     Documentation
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/blog" className="hover:text-white transition">
+                    Blog
                   </Link>
                 </li>
                 <li>
