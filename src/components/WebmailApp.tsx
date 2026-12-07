@@ -45,6 +45,7 @@ import {
   Calendar,
   Sparkles,
   MailX,
+  LayoutGrid,
 } from "lucide-react";
 import Link from "next/link";
 import type {
@@ -131,6 +132,17 @@ function formatListDate(iso: string): string {
   return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+/** Section heading for the message list: Today, Yesterday or Earlier. */
+function dateBucket(iso: string): string {
+  const date = parseDate(iso);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return "Today";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return "Earlier";
+}
+
 function formatFullDate(iso: string): string {
   return parseDate(iso).toLocaleString(undefined, {
     weekday: "short",
@@ -189,6 +201,11 @@ export function WebmailApp({
     message: MessageDetail;
     thread: MessageDetail[];
   } | null>(null);
+  // Older read messages in a conversation start collapsed; the person opens them one by one.
+  // Kept per open conversation, so switching emails starts collapsed again.
+  const [expandedThread, setExpandedThread] = useState<{ forId: string; ids: string[] }>({ forId: "", ids: [] });
+  const openDetailId = detail?.message.id || "";
+  const expandedThreadIds = expandedThread.forId === openDetailId ? expandedThread.ids : [];
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   const [composeOpen, setComposeOpen] = useState(false);
@@ -240,6 +257,7 @@ export function WebmailApp({
     undoSendSeconds: 5,
   });
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+  const [appsOpen, setAppsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -889,7 +907,6 @@ export function WebmailApp({
   const inboxUnread = counts.inbox?.unread || 0;
 
   const isLightSidebar =
-    themeId === "zinq-light" ||
     themeId === "galvanized" ||
     themeId === "high-contrast";
 
@@ -913,6 +930,21 @@ export function WebmailApp({
     setCheckedIds([]);
     setSidebarOpen(false);
   }
+
+  // Other Zinq apps and tools: the header app switcher and the right-hand rail list them.
+  const appTools: Array<{
+    key: string;
+    label: string;
+    Icon: typeof Inbox;
+    href?: string;
+    onClick?: () => void;
+  }> = [
+    { key: "calendar", label: t.calendar, Icon: Calendar, href: "/calendar" },
+    { key: "contacts", label: t.contacts, Icon: UserPlus, onClick: () => setContactsOpen(true) },
+    { key: "cleanup", label: t.aiCleanup, Icon: MailX, onClick: () => setAiCleanupOpen(true) },
+    { key: "dmarc", label: t.dmarcHealth, Icon: ShieldCheck, href: "/dmarc" },
+    { key: "platform", label: t.platformOps, Icon: Building2, href: "/superadmin" },
+  ];
 
   const navRowBase =
     "w-full h-8 pl-3 pr-2.5 rounded-md text-[13px] flex items-center gap-2.5 transition cursor-pointer";
@@ -940,8 +972,76 @@ export function WebmailApp({
           <img
             src={isLightSidebar ? "/zinq-logo.svg" : "/zinq-logo-dark.svg"}
             alt="Zinq Mail"
-            className="h-[24px] w-auto hidden sm:block"
+            className="h-[28px] w-auto hidden sm:block"
           />
+          <div className="relative hidden lg:block ml-auto mr-3">
+            <button
+              type="button"
+              onClick={() => setAppsOpen((v) => !v)}
+              className="h-9 w-9 flex items-center justify-center rounded-lg text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] cursor-pointer"
+              title="Zinq apps"
+              aria-label="Zinq apps"
+              aria-expanded={appsOpen}
+            >
+              <LayoutGrid className="h-[18px] w-[18px]" />
+            </button>
+            {appsOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setAppsOpen(false)} />
+                <div
+                  style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+                  className="absolute left-0 top-full mt-2 w-64 rounded-xl border shadow-2xl p-2 z-50 text-slate-900 dark:text-zinc-100"
+                  role="menu"
+                >
+                  <div className="px-2 pt-1 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--env-muted)]">
+                    Zinq Cloud suite
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAppsOpen(false);
+                        goToFolder("inbox");
+                      }}
+                      className="flex flex-col items-center gap-1.5 rounded-lg px-1 py-2.5 text-[11.5px] font-medium bg-[var(--env-row-selected)] cursor-pointer"
+                    >
+                      <Inbox className="h-5 w-5 text-[var(--env-accent-ink)]" />
+                      Mail
+                    </button>
+                    {appTools.map(({ key, label, Icon, href, onClick }) =>
+                      href ? (
+                        <Link
+                          key={key}
+                          href={href}
+                          role="menuitem"
+                          onClick={() => setAppsOpen(false)}
+                          className="flex flex-col items-center gap-1.5 rounded-lg px-1 py-2.5 text-[11.5px] font-medium text-center hover:bg-[var(--env-row-hover)]"
+                        >
+                          <Icon className="h-5 w-5 opacity-80" />
+                          <span className="leading-tight">{label}</span>
+                        </Link>
+                      ) : (
+                        <button
+                          key={key}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setAppsOpen(false);
+                            onClick?.();
+                          }}
+                          className="flex flex-col items-center gap-1.5 rounded-lg px-1 py-2.5 text-[11.5px] font-medium text-center hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        >
+                          <Icon className="h-5 w-5 opacity-80" />
+                          <span className="leading-tight">{label}</span>
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="relative flex-1 max-w-[720px]">
@@ -1225,13 +1325,16 @@ export function WebmailApp({
                 setQuickSettingsOpen(false);
                 setAccountMenuOpen((v) => !v);
               }}
-              className="ml-1 h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
+              className="ml-1 h-10 pl-1 lg:pl-3 pr-1 flex items-center gap-2.5 rounded-full lg:rounded-xl lg:border lg:border-[var(--env-sidebar-border)] hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer"
               title={`${user.name} · ${user.email}`}
               aria-expanded={accountMenuOpen}
             >
+              <span className="hidden lg:flex flex-col items-end leading-tight">
+                <span className="text-[12.5px] font-semibold">{user.name}</span>
+                <span className="text-[11px] text-[var(--env-sidebar-muted)] font-[family-name:var(--font-mono)]">{user.email}</span>
+              </span>
               <span
-                style={{ backgroundColor: user.avatar_color || "#2563eb" }}
-                className="h-8 w-8 rounded-full flex items-center justify-center text-white text-[12px] font-semibold"
+                className="h-8 w-8 rounded-full flex items-center justify-center bg-[var(--env-accent)] text-[var(--env-on-accent)] text-[12px] font-semibold"
               >
                 {getInitials(user.name, user.email)}
               </span>
@@ -1373,7 +1476,7 @@ export function WebmailApp({
                 setComposeOpen(true);
                 setSidebarOpen(false);
               }}
-              className="h-11 pl-4 pr-5 rounded-xl btn-zinq-primary font-semibold text-[14px] inline-flex items-center gap-2.5 shadow-sm transition cursor-pointer"
+              className="w-full h-11 px-4 rounded-xl btn-zinq-primary font-semibold text-[14px] inline-flex items-center justify-center gap-2.5 shadow-sm transition cursor-pointer"
               title="New message (C)"
             >
               <PenSquare className="h-[18px] w-[18px]" />
@@ -1417,14 +1520,14 @@ export function WebmailApp({
                     }`}
                   >
                     <Icon
-                      className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-accent-ink)]" : "opacity-75"}`}
+                      className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-sidebar-accent)]" : "opacity-75"}`}
                     />
                     <span className="flex-1 text-left truncate">{f.label}</span>
                     {badge > 0 && (
                       <span
                         className={`text-[12px] tabular-nums ${
                           f.key === "inbox"
-                            ? "font-semibold text-[var(--env-accent-ink)]"
+                            ? "min-w-[20px] h-5 px-1.5 rounded-full inline-flex items-center justify-center font-semibold bg-[var(--env-accent)] text-[var(--env-on-accent)]"
                             : "opacity-70"
                         }`}
                       >
@@ -1436,8 +1539,8 @@ export function WebmailApp({
               })}
             </div>
 
-            {/* Contacts & DMARC Tools */}
-            <div className="mt-4 pt-3 border-t border-[var(--env-sidebar-border)] space-y-px">
+            {/* Contacts & DMARC Tools (phones and tablets; on desktop they live in the app switcher and right rail) */}
+            <div className="lg:hidden mt-4 pt-3 border-t border-[var(--env-sidebar-border)] space-y-px">
               <button
                 type="button"
                 onClick={() => {
@@ -1585,7 +1688,7 @@ export function WebmailApp({
                         }`}
                       >
                         <Users
-                          className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-accent-ink)]" : "opacity-75"}`}
+                          className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-sidebar-accent)]" : "opacity-75"}`}
                         />
                         <span className="flex-1 text-left truncate">{si.address}</span>
                       </button>
@@ -1617,7 +1720,7 @@ export function WebmailApp({
                   </div>
                   <div className="h-1.5 rounded-full bg-[var(--env-sidebar-border)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[var(--env-accent-ink)]"
+                      className="h-full rounded-full bg-[var(--env-sidebar-accent)]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -1630,14 +1733,14 @@ export function WebmailApp({
                 href="/signup"
                 className="block p-2 rounded-lg border border-[var(--env-sidebar-border)] text-[11px] text-[var(--env-sidebar-muted)] hover:opacity-90"
               >
-                Use your own domain from <span className="font-semibold text-[var(--env-accent-ink)]">$4/mo</span>
+                Use your own domain from <span className="font-semibold text-[var(--env-sidebar-accent)]">$4/mo</span>
               </Link>
             )}
           </div>
         </aside>
 
         {/* ── Mail surface: message list + reading pane ── */}
-        <div className="flex-1 min-w-0 flex lg:pr-2 lg:pb-2">
+        <div className="flex-1 min-w-0 flex lg:pb-2">
           <div
             style={{
               backgroundColor: "var(--env-card-bg)",
@@ -1917,14 +2020,22 @@ export function WebmailApp({
                     </p>
                   </div>
                 ) : (
-                  listRows.map((msg) => {
+                  listRows.map((msg, rowIndex) => {
                     const isSelected = selectedId === msg.id;
                     const isChecked = checkedIds.includes(msg.id);
                     const unread = msg.is_read === 0;
                     const showCheckbox = isChecked || checkedIds.length > 0;
+                    const bucket = dateBucket(msg.created_at);
+                    const showBucket =
+                      rowIndex === 0 || dateBucket(listRows[rowIndex - 1].created_at) !== bucket;
                     return (
+                      <React.Fragment key={msg.id}>
+                      {showBucket && (
+                        <div className="sticky top-0 z-[1] px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--env-muted)] bg-[var(--env-card-bg)] border-b border-[var(--env-card-border)]">
+                          {bucket}
+                        </div>
+                      )}
                       <div
-                        key={msg.id}
                         role="button"
                         tabIndex={0}
                         onClick={() => openMessage(msg)}
@@ -2102,6 +2213,7 @@ export function WebmailApp({
                           </div>
                         </div>
                       </div>
+                      </React.Fragment>
                     );
                   })
                 )}
@@ -2423,14 +2535,39 @@ export function WebmailApp({
                           <span
                             key={l.id}
                             style={{ backgroundColor: `${l.color}1f`, color: l.color }}
-                            className="px-1.5 rounded text-[11px] font-semibold leading-5"
+                            className="px-1.5 rounded text-[11px] font-medium leading-5 font-[family-name:var(--font-mono)]"
                           >
                             {l.name}
                           </span>
                         ))}
                       </div>
 
-                      {detail.thread.map((msg, idx) => (
+                      {detail.thread.map((msg, idx) =>
+                        idx < detail.thread.length - 1 &&
+                        msg.is_read !== 0 &&
+                        !expandedThreadIds.includes(msg.id) ? (
+                          <button
+                            key={msg.id}
+                            type="button"
+                            onClick={() => setExpandedThread({ forId: openDetailId, ids: [...expandedThreadIds, msg.id] })}
+                            style={{ borderColor: "var(--env-card-border)" }}
+                            className="w-full mb-2 px-3 py-2.5 rounded-xl border flex items-center gap-3 text-left hover:bg-[var(--env-row-hover)] cursor-pointer"
+                            title="Show this message"
+                          >
+                            <div
+                              className={`h-8 w-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 ${avatarClassFor(msg.from_email)}`}
+                            >
+                              {getInitials(msg.from_name, msg.from_email)}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[13px] font-semibold truncate">{msg.from_name || msg.from_email}</div>
+                              <div className="text-[12px] text-[var(--env-muted)] truncate">{msg.snippet}</div>
+                            </div>
+                            <time className="text-[11.5px] text-[var(--env-muted)] shrink-0 tabular-nums font-[family-name:var(--font-mono)]">
+                              {formatListDate(msg.created_at)}
+                            </time>
+                          </button>
+                        ) : (
                         <article
                           key={msg.id}
                           style={{ borderColor: "var(--env-card-border)" }}
@@ -2456,7 +2593,9 @@ export function WebmailApp({
                                     className="inline-flex items-center gap-1 px-1.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold leading-5"
                                   >
                                     <ShieldCheck className="h-3 w-3" />
-                                    Verified
+                                    <span className="font-[family-name:var(--font-mono)] font-medium">
+                                      {[msg.auth_dkim === "pass" && "DKIM", msg.auth_dmarc === "pass" && "DMARC"].filter(Boolean).join(" · ")} pass
+                                    </span>
                                   </span>
                                 )}
                                 {(msg.auth_dmarc === "fail" || msg.auth_spf === "fail") && (
@@ -2490,7 +2629,8 @@ export function WebmailApp({
                             />
                           </div>
                         </article>
-                      ))}
+                      )
+                      )}
 
                       {detail.message.attachments.length > 0 && (
                         <div className="sm:pl-[52px] pb-2">
@@ -2590,6 +2730,33 @@ export function WebmailApp({
               )}
             </main>
           </div>
+          {/* Right shortcut rail (desktop) */}
+          <nav aria-label="Zinq apps" className="hidden lg:flex w-12 shrink-0 flex-col items-center gap-1 pt-1">
+            {appTools.map(({ key, label, Icon, href, onClick }) =>
+              href ? (
+                <Link
+                  key={key}
+                  href={href}
+                  title={label}
+                  aria-label={label}
+                  className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)]"
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                </Link>
+              ) : (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={onClick}
+                  title={label}
+                  aria-label={label}
+                  className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] cursor-pointer"
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                </button>
+              )
+            )}
+          </nav>
         </div>
       </div>
 
