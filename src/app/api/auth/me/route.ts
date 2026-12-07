@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getZinqEdition, isCloudEdition } from "@/lib/edition";
+import { isDemoModeEnabled } from "@/lib/demo";
 
 export async function GET() {
   const db = getDb();
@@ -30,6 +31,7 @@ export async function GET() {
       hasUsers: userCount > 0,
       domains: publicDomains,
       allowSignup,
+      demoEnabled: isDemoModeEnabled(),
     });
   }
 

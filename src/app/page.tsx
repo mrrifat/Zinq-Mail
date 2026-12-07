@@ -19,6 +19,7 @@ export default function HomePage() {
   const [sharedInboxes, setSharedInboxes] = useState<SharedInboxItem[]>([]);
   const [hasUsers, setHasUsers] = useState(true);
   const [allowSignup, setAllowSignup] = useState(true);
+  const [demoEnabled, setDemoEnabled] = useState(false);
   const [edition, setEdition] = useState<"community" | "free" | "cloud">("community");
   const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
 
@@ -46,6 +47,7 @@ export default function HomePage() {
         setSharedInboxes(data.sharedInboxes || []);
         setHasUsers(Boolean(data.hasUsers));
         setAllowSignup(data.allowSignup !== false);
+        setDemoEnabled(data.demoEnabled === true);
         if (data.edition) setEdition(data.edition);
       }
     } finally {
@@ -74,6 +76,7 @@ export default function HomePage() {
         domains={domains}
         hasUsers={hasUsers}
         allowSignup={allowSignup}
+        demoEnabled={demoEnabled}
         themeId={themeId}
         onSelectTheme={handleSelectTheme}
         onSuccess={loadSession}
