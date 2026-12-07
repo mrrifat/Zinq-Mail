@@ -14,52 +14,40 @@ export function seedWelcomeMessages(
 
   if (existing.count > 0) return;
 
+  const brand = `font-family:'Inter',system-ui,-apple-system,sans-serif;line-height:1.6;color:#11151B`;
   const samples = [
     {
-      fromEmail: `hello@${domainName}`,
-      fromName: "Zinq Mail Team",
-      subject: "Welcome to Zinq Mail — Your self-hosted email is live!",
-      textBody: `Hi ${userName},\n\nWelcome to Zinq Mail! Your mailbox (${userEmail}) is ready.\n\nHere is what you can do right now:\n- Compose and send emails with automatic DKIM signing\n- Add your own custom domains and verify MX, SPF, DKIM & DMARC records\n- Organize threads with labels, stars, search, and dark/light mode\n\nEnjoy sovereign, fast email hosting.\n\n— The Zinq Mail Team`,
-      htmlBody: `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6">
+      fromEmail: "hello@zinqmail.com",
+      fromName: "Zinq Mail",
+      subject: "Welcome to Zinq Mail: your mailbox is ready",
+      textBody: `Hi ${userName},\n\nWelcome to Zinq Mail. Your mailbox (${userEmail}) is ready.\n\nWhat you can do now:\n- Send and receive mail, signed so it lands in the inbox\n- Add your own domain: Domains & DNS walks you through it step by step\n- Use your mail on your phone or desktop app\n\nThe Zinq Mail team`,
+      htmlBody: `<div style="${brand}">
         <h2 style="margin:0 0 12px">Welcome to Zinq Mail</h2>
         <p>Hi <strong>${userName}</strong>,</p>
-        <p>Your self-hosted mailbox (<code>${userEmail}</code>) is live and ready.</p>
+        <p>Your mailbox (<code>${userEmail}</code>) is ready.</p>
         <ul>
-          <li><strong>Compose &amp; Send</strong> with automatic RSA-2048 DKIM signing</li>
-          <li><strong>Custom Domains</strong> with built-in MX, SPF, DKIM &amp; DMARC DNS setup</li>
-          <li><strong>Modern Webmail</strong> with threads, labels, attachments, and studio themes</li>
+          <li><strong>Send and receive</strong> mail, signed so it lands in the inbox</li>
+          <li><strong>Add your own domain</strong>: Domains &amp; DNS walks you through it step by step</li>
+          <li><strong>Use any device</strong>: webmail, phone and desktop apps</li>
         </ul>
-        <p style="margin-top:20px;opacity:0.75">— The Zinq Mail Team</p>
+        <p style="margin-top:20px;color:#5A6370">The Zinq Mail team</p>
       </div>`,
       isRead: 0,
       isStarred: 1,
       minutesAgo: 2,
     },
     {
-      fromEmail: `security@${domainName}`,
-      fromName: "Zinq Mail Security",
-      subject: "DKIM & DNS setup checklist for your domain",
-      textBody: `Your domain ${domainName} has an RSA-2048 DKIM keypair generated automatically.\n\nOpen Settings -> Domains in Zinq Mail to copy your MX, SPF, DKIM, and DMARC records and run a live DNS check.`,
-      htmlBody: `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6">
-        <p>Your domain <strong>${domainName}</strong> already has an <strong>RSA-2048 DKIM</strong> keypair generated.</p>
-        <p>Open <strong>Domains &amp; DNS</strong> in the sidebar to copy your MX, SPF, DKIM, and DMARC records and verify them live.</p>
+      fromEmail: "hello@zinqmail.com",
+      fromName: "Zinq Mail",
+      subject: `Finish setting up ${domainName}`,
+      textBody: `To receive and send mail as @${domainName}, add a few DNS records at the company that runs your domain.\n\nOpen Domains & DNS and press "Connect automatically", or follow the steps one by one: MX, SPF, DKIM and DMARC. Each step says what the record does and checks it for you.`,
+      htmlBody: `<div style="${brand}">
+        <p>To receive and send mail as <strong>@${domainName}</strong>, add a few DNS records at the company that runs your domain.</p>
+        <p>Open <strong>Domains &amp; DNS</strong> and press <strong>Connect automatically</strong>, or follow the steps one by one: MX, SPF, DKIM and DMARC. Each step says what the record does and checks it for you.</p>
       </div>`,
       isRead: 0,
       isStarred: 0,
-      minutesAgo: 35,
-    },
-    {
-      fromEmail: "notifications@github.com",
-      fromName: "GitHub",
-      subject: "[zinq/zinq] Starred your self-hosted email repository",
-      textBody: `Hey ${userName}, your open-source email hosting project Zinq Mail is ready to push to GitHub. Check out the README.md and docker-compose.yml for one-command deployment.`,
-      htmlBody: `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6">
-        <p>Hey <strong>${userName}</strong>,</p>
-        <p>Your open-source email hosting project <strong>Zinq Mail</strong> includes a production <code>Dockerfile</code>, <code>docker-compose.yml</code>, and built-in SMTP server.</p>
-      </div>`,
-      isRead: 1,
-      isStarred: 0,
-      minutesAgo: 180,
+      minutesAgo: 1,
     },
   ];
 

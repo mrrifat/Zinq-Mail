@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-const OG_IMAGE = { url: "/og-image.png", width: 1200, height: 630, alt: "Zinq Mail" };
+const OG_IMAGE = { url: "/og-image.png?v=2", width: 1200, height: 630, alt: "Zinq Mail" };
 
 /**
  * Metadata for a public page: title, description, canonical URL and matching

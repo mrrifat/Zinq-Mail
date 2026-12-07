@@ -1,4 +1,5 @@
-const CACHE_NAME = "zinq-mail-v1";
+// Bump the version whenever icons change: activate() deletes older caches.
+const CACHE_NAME = "zinq-mail-v2";
 const STATIC_ASSETS = [
   "/icon-192.png",
   "/icon-512.png",
@@ -34,10 +35,16 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
-  // Cache-first for static icons
+  // Network-first for icons, so a new logo shows at once; cache only offline.
   if (STATIC_ASSETS.includes(url.pathname)) {
     event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request))
+      fetch(request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          return res;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }
