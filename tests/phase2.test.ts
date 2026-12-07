@@ -328,3 +328,44 @@ test("Phase 2: Autoconfig, Autodiscover, and Apple .mobileconfig generation", ()
 test.after(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 });
+
+test("Phase 2: IMAP server limits memory, connections and idle time", async () => {
+  const imapServer = createImapServer({
+    secure: false,
+    tls: null,
+    preAuthTimeoutMs: 300,
+    maxConnectionsPerIp: 2,
+  });
+  await new Promise<void>((resolve) => imapServer.listen(0, "127.0.0.1", resolve));
+  const { port } = imapServer.address() as net.AddressInfo;
+  const clients: ImapTestClient[] = [];
+  try {
+    // Big literal before login is refused instead of buffered.
+    const a = new ImapTestClient(port);
+    clients.push(a);
+    await a.waitFor((b) => b.includes("OK [CAPABILITY"));
+    const big = await a.command("t1", "LOGIN {9000000}");
+    assert.match(big, /^t1 NO \[TOOBIG\]/m);
+
+    // An endless line with no newline gets the client disconnected.
+    a.sendRaw("x".repeat(70 * 1024));
+    await a.waitFor((b) => b.includes("BYE Command line too long"));
+    a.close();
+    await new Promise((r) => setTimeout(r, 150));
+
+    // Third simultaneous connection from the same IP is turned away.
+    const b1 = new ImapTestClient(port);
+    const b2 = new ImapTestClient(port);
+    const b3 = new ImapTestClient(port);
+    clients.push(b1, b2, b3);
+    await b1.waitFor((b) => b.includes("OK [CAPABILITY"));
+    await b2.waitFor((b) => b.includes("OK [CAPABILITY"));
+    await b3.waitFor((b) => b.includes("Too many connections"));
+
+    // Clients that never log in are dropped after the pre-login timeout.
+    await b1.waitFor((b) => b.includes("BYE Autologout"), 3000);
+  } finally {
+    clients.forEach((c) => c.close());
+    await new Promise<void>((resolve) => imapServer.close(() => resolve()));
+  }
+});
