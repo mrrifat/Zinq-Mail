@@ -8,6 +8,12 @@ function checkMemoryRateLimit(
   windowMs: number
 ): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
+  // Fallback store: drop expired entries so it can't grow without bound.
+  if (memoryAttempts.size > 5000) {
+    for (const [k, v] of memoryAttempts) {
+      if (now > v.resetAt) memoryAttempts.delete(k);
+    }
+  }
   const entry = memoryAttempts.get(key);
 
   if (!entry || now > entry.resetAt) {
