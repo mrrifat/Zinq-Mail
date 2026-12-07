@@ -21,8 +21,8 @@ const SITE = SITE_URL;
 
 const TITLE = "Zinq Mail: Business Email Hosting With No Per-User Fees";
 const DESCRIPTION = FREE_MAIL_ENABLED
-  ? "Custom-domain email for your whole team at one flat price. 15 mailboxes for $19/mo, 50 for $49/mo. Free personal email at zinqmail.app. Open source, no ads, works with any mail app."
-  : "Custom-domain email for your whole team at one flat price. 15 mailboxes for $19/mo, 50 for $49/mo. 14-day free trial, open source, no ads, works with any mail app.";
+  ? "Custom-domain email for your whole team at one flat price. 15 mailboxes for $19/mo, 50 for $49/mo, billed yearly. Free personal email at zinqmail.app. Open source, no ads, works with any mail app."
+  : "Custom-domain email for your whole team at one flat price. 15 mailboxes for $19/mo, 50 for $49/mo, billed yearly. 14-day free trial, open source, no ads, works with any mail app.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },

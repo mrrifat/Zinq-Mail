@@ -6,12 +6,14 @@ import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingN
 import { SavingsCalculator } from "@/components/marketing/SavingsCalculator";
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
+import { pageMetadata } from "@/lib/marketing/seo";
 
-export const metadata: Metadata = {
-  title: "Pricing — Zinq Mail",
+export const metadata: Metadata = pageMetadata({
+  title: "Pricing: Flat-Price Business Email for Teams",
   description:
-    "Flat-band email hosting pricing for teams, plus free AGPL-3.0 self-hosting.",
-};
+    "One flat price per team, not per user: 3 mailboxes from $4/mo, 15 for $19/mo, 50 for $49/mo (billed yearly). 14-day free trial. Self-hosting is free under AGPL-3.0.",
+  path: "/pricing",
+});
 
 function formatStorage(bytes: number): string {
   const tb = 1024 * 1024 * 1024 * 1024;
