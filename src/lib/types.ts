@@ -26,6 +26,8 @@ export interface DomainSummary {
   name: string;
   verified: boolean | number;
   dkim_selector?: string;
+  /** Mailgun signing state for this domain: null when not used, else unverified/active/error. */
+  sendingStatus?: string | null;
   dnsRecords?: Array<{
     type: string;
     host: string;
