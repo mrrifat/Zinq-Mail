@@ -94,7 +94,7 @@ export function SeatCounter() {
         </div>
         <div className="rounded-xl bg-[#11151B] p-4 text-white">
           <dt className="text-xs text-[#9AA3AE]">Zinq {band.name}</dt>
-          <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-[#C6F24E]">
+          <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-[#E8693A]">
             {usd(ours)}
             <span className="text-sm font-medium text-white/70">/mo</span>
           </dd>
@@ -175,7 +175,7 @@ export function ProductTour() {
             onClick={() => setActive(t.id)}
             className={`rounded-full px-4 py-2 text-sm font-medium transition ${
               t.id === active
-                ? "bg-[#C6F24E] text-[#11151B]"
+                ? "bg-[#E8693A] text-[#11151B]"
                 : "text-[#9AA3AE] hover:bg-white/[0.06] hover:text-white"
             }`}
           >
@@ -289,14 +289,14 @@ export function CostChart() {
         ))}
         <path
           d={`${seatPath} L${x(MAX)},${y(bandFor(MAX).yearly)} L${x(1)},${y(bandFor(1).yearly)} Z`}
-          fill="#C6F24E"
+          fill="#E8693A"
           opacity="0.18"
         />
         <path d={seatPath} stroke="#9AA3AE" strokeWidth="2" fill="none" />
         <path d={flatPath} stroke="#11151B" strokeWidth="3" fill="none" strokeLinejoin="round" />
         <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} stroke="#11151B" strokeDasharray="3 4" />
         <circle cx={x(hover)} cy={y(theirs)} r="5" fill="#fff" stroke="#9AA3AE" strokeWidth="2" />
-        <circle cx={x(hover)} cy={y(ours)} r="6" fill="#C6F24E" stroke="#11151B" strokeWidth="2" />
+        <circle cx={x(hover)} cy={y(ours)} r="6" fill="#E8693A" stroke="#11151B" strokeWidth="2" />
       </svg>
 
       <div className="mt-2 grid grid-cols-3 gap-3 border-t border-[#E3E6DE] pt-4 text-sm">
@@ -364,7 +364,7 @@ export function HandleClaim() {
       <label htmlFor="free-handle" className="text-sm font-medium">
         Pick your name
       </label>
-      <div className="mt-2 flex items-stretch overflow-hidden rounded-xl border border-[#11151B] focus-within:ring-4 focus-within:ring-[#C6F24E]/60">
+      <div className="mt-2 flex items-stretch overflow-hidden rounded-xl border border-[#11151B] focus-within:ring-4 focus-within:ring-[#E8693A]/60">
         <input
           id="free-handle"
           name="u"
@@ -408,7 +408,7 @@ export function HandleClaim() {
       <button
         type="submit"
         disabled={!primaryFree}
-        className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#C6F24E] text-sm font-semibold text-[#11151B] transition hover:brightness-95 disabled:opacity-50"
+        className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#E8693A] text-sm font-semibold text-[#11151B] transition hover:brightness-95 disabled:opacity-50"
       >
         Claim it free
         <ArrowRight className="h-4 w-4" />
@@ -462,7 +462,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
           <ul className="mt-5 flex-1 space-y-2 text-sm">
             {["you@zinqmail.app", "1 GB storage", "Same name on zinq.email and zinq.im"].map((f) => (
               <li key={f} className="flex gap-2">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#3F6E0A]" />
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#B4481C]" />
                 {f}
               </li>
             ))}
@@ -489,7 +489,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold">{p.name}</span>
                 {featured && (
-                  <span className="rounded-full bg-[#C6F24E] px-2.5 py-0.5 text-[11px] font-semibold text-[#11151B]">
+                  <span className="rounded-full bg-[#E8693A] px-2.5 py-0.5 text-[11px] font-semibold text-[#11151B]">
                     Most teams
                   </span>
                 )}
@@ -509,7 +509,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
               <ul className="mt-5 flex-1 space-y-2 text-sm">
                 {PLAN_NOTES[p.id].map((f) => (
                   <li key={f} className="flex gap-2">
-                    <Check className={`mt-0.5 h-4 w-4 shrink-0 ${featured ? "text-[#C6F24E]" : "text-[#3F6E0A]"}`} />
+                    <Check className={`mt-0.5 h-4 w-4 shrink-0 ${featured ? "text-[#E8693A]" : "text-[#B4481C]"}`} />
                     {f}
                   </li>
                 ))}
@@ -518,7 +518,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
                 href={`/signup?plan=${p.id}`}
                 className={`mt-6 rounded-full px-4 py-2.5 text-center text-sm font-semibold transition ${
                   featured
-                    ? "bg-[#C6F24E] text-[#11151B] hover:brightness-95"
+                    ? "bg-[#E8693A] text-[#11151B] hover:brightness-95"
                     : "border border-[#11151B] hover:bg-[#11151B] hover:text-white"
                 }`}
               >
@@ -537,7 +537,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
 /* ------------------------------------------------------------------ */
 
 export function Yes({ dark = false }: { dark?: boolean }) {
-  return <Check aria-label="Yes" className={`h-4 w-4 ${dark ? "text-[#C6F24E]" : "text-[#3F6E0A]"}`} />;
+  return <Check aria-label="Yes" className={`h-4 w-4 ${dark ? "text-[#E8693A]" : "text-[#B4481C]"}`} />;
 }
 
 export function No() {

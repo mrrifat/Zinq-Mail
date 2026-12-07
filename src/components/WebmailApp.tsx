@@ -953,7 +953,7 @@ export function WebmailApp({
                   <Link
                     href="/settings"
                     onClick={() => setQuickSettingsOpen(false)}
-                    className="w-full h-9 rounded-xl bg-[#C6F24E] text-[#11151B] text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[#b8e63b] transition"
+                    className="w-full h-9 rounded-xl bg-[#E8693A] text-[#11151B] text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[#b8e63b] transition"
                   >
                     <Settings className="h-3.5 w-3.5" />
                     All settings
@@ -1108,7 +1108,7 @@ export function WebmailApp({
                       title="Copy email address"
                     >
                       {copiedEmail ? (
-                        <Check className="h-3.5 w-3.5 text-[#3F6E0A]" />
+                        <Check className="h-3.5 w-3.5 text-[#B4481C]" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
@@ -2478,7 +2478,7 @@ export function WebmailApp({
           <button
             type="button"
             onClick={() => void handleUndoSend()}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C6F24E] text-[#11151B] font-semibold hover:bg-[#b8e63b]"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8693A] text-[#11151B] font-semibold hover:bg-[#b8e63b]"
           >
             <Undo2 className="w-3.5 h-3.5" />
             Undo

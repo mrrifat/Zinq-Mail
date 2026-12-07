@@ -54,7 +54,7 @@ export default function PricingPage() {
                 <span className="text-sm font-semibold text-white">
                   Zinq Free
                 </span>
-                <span className="rounded-full bg-[#C6F24E]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#C6F24E]">
+                <span className="rounded-full bg-[#E8693A]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#E8693A]">
                   zinq.email &amp; zinq.im
                 </span>
               </div>
@@ -66,14 +66,14 @@ export default function PricingPage() {
                 Free personal inbox with both @zinq.email and @zinq.im addresses.
               </p>
               <ul className="mt-5 space-y-2 text-xs text-slate-300">
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#C6F24E]" /> 1 GB personal storage</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#C6F24E]" /> Dual @zinq.email + @zinq.im</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#C6F24E]" /> Native IMAP &amp; SMTP access</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> 1 GB personal storage</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> Dual @zinq.email + @zinq.im</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> Native IMAP &amp; SMTP access</li>
               </ul>
             </div>
             <Link
               href="/free"
-              className="mt-6 block rounded-lg bg-[#C6F24E] px-4 py-2 text-center text-sm font-semibold text-[#11151B] hover:brightness-95"
+              className="mt-6 block rounded-lg bg-[#E8693A] px-4 py-2 text-center text-sm font-semibold text-[#11151B] hover:brightness-95"
             >
               Claim @zinq.email
             </Link>

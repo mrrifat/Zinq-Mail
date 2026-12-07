@@ -162,7 +162,7 @@ export function AuthView({
           <Link href="/docs" className="hover:text-white transition">
             Docs
           </Link>
-          <Link href="/free" className="text-[#C6F24E] hover:brightness-110 transition">
+          <Link href="/free" className="text-[#E8693A] hover:brightness-110 transition">
             Free @zinqmail.app
           </Link>
           {demoEnabled && (
@@ -207,7 +207,7 @@ export function AuthView({
             className="pl-4 pr-1.5 py-1.5 rounded-full hover:brightness-95 text-sm font-semibold flex items-center gap-2.5 shadow-lg transition cursor-pointer"
           >
             <span>{hasUsers ? "Get Started" : "Create Admin"}</span>
-            <span className="h-7 w-7 rounded-full bg-[#11151B] text-[#C6F24E] flex items-center justify-center">
+            <span className="h-7 w-7 rounded-full bg-[#11151B] text-[#E8693A] flex items-center justify-center">
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
           </button>
@@ -244,7 +244,7 @@ export function AuthView({
               className="pl-5 pr-2 py-2 rounded-full hover:brightness-95 disabled:opacity-60 text-sm font-semibold flex items-center gap-3 shadow-xl transition cursor-pointer"
             >
               <span>{loading ? "Launching..." : "Launch 1-Click Demo Inbox"}</span>
-              <span className="h-7 w-7 rounded-full bg-[#11151B] text-[#C6F24E] flex items-center justify-center">
+              <span className="h-7 w-7 rounded-full bg-[#11151B] text-[#E8693A] flex items-center justify-center">
                 <ArrowRight className="h-3.5 w-3.5" />
               </span>
             </button>
