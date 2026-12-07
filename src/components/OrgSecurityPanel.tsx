@@ -77,7 +77,17 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
   return (
     <div className="space-y-5">
       {error && (
-        <div className="rounded-[10px] bg-red-50 dark:bg-red-500/10 px-3 py-2 text-[13px] text-red-700 dark:text-red-300">{error}</div>
+        <div className="rounded-[10px] bg-red-50 dark:bg-red-500/10 px-3 py-2 text-[13px] text-red-700 dark:text-red-300">
+          {error}
+          {/two-factor/i.test(error) && (
+            <>
+              {" "}
+              <a href="/settings?tab=security" className="font-semibold underline underline-offset-2">
+                Set up 2FA and passkeys now
+              </a>
+            </>
+          )}
+        </div>
       )}
 
       <div className={`${card} p-5`}>

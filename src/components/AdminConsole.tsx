@@ -1410,6 +1410,13 @@ export function AdminConsole() {
               <div className="h-full rounded-full bg-[#E8693A]" style={{ width: `${Math.max(storagePct, storageUsed > 0 ? 2 : 0)}%` }} />
             </div>
           </div>
+          {billingState === "exempt" && (
+            <Link href="/superadmin" className="h-10 px-3 rounded-[10px] flex items-center gap-2.5 text-[13px] text-[#EEF1EA] hover:bg-white/[0.04] transition">
+              <ShieldCheck className="h-4 w-4 text-[#E8693A]" strokeWidth={1.75} />
+              <span className="flex-1">Platform admin</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-[#5A6370]" />
+            </Link>
+          )}
           <Link href="/" className="h-10 px-3 rounded-[10px] flex items-center gap-2.5 text-[13px] text-[#EEF1EA] hover:bg-white/[0.04] transition">
             <Mail className="h-4 w-4 text-[#9AA3AE]" strokeWidth={1.75} />
             <span className="flex-1">Open webmail</span>
