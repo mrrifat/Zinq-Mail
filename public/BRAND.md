@@ -1,9 +1,9 @@
 # Zinq Mail — brand system
 
-**Zinq Mail** is open-source business email with a flat price. Companies get unlimited mailboxes on their own domain without paying per seat. The code is free to self-host (AGPL-3.0). Zinq Cloud at zinqmail.com is the paid, hosted version.
+**Zinq Mail** is open-source business email with a flat price. Companies pay one flat price for their team size, not per seat, for email on their own domain. The code is free to self-host (AGPL-3.0). Zinq Cloud at zinqmail.com is the paid, hosted version.
 
 **Tagline:** Business email without the per-seat tax.
-**One-liner:** Unlimited mailboxes. One flat price. Your domain.
+**One-liner:** Your whole team. One flat price. Your domain.
 
 ## Name
 
@@ -31,8 +31,8 @@ Plain, confident and a little blunt about pricing. Talk to an office manager or 
 
 The mark is an **envelope q**: the lowercase q from "zinq", with an envelope flap folded inside its bowl. It sits on a rounded **copper tile** with ink lines. In the full logo the **q of the wordmark is copper** too, so the mark and the name match.
 
-- **Primary logo:** `assets/Logos/zinq-logo.svg`. Use it on light backgrounds (`surface`, white).
-- **On dark:** `assets/Logos/zinq-logo-dark.svg` (on `surface` dark, `surface-deep`).
+- **Primary logo:** `public/zinq-logo.svg`. Use it on light backgrounds (`surface`, white).
+- **On dark:** `public/zinq-logo-dark.svg` (on `surface` dark, `surface-deep`).
 - **One colour:** `zinq-logo-mono.svg` (set CSS `color`), for print, stamps and invoices.
 - **Mark only:** `zinq-mark.svg` (tile) for avatars and social profiles. Use `zinq-glyph.svg` (lines only, `currentColor`) inside UI where the tile would be too loud.
 - **Wordmark only:** `zinq-wordmark.svg` (`currentColor`), when the mark already appears nearby.

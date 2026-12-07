@@ -4,7 +4,7 @@ Thanks for your interest in contributing to Zinq Mail.
 
 ## Local Setup
 
-Requires **Node.js 22.5+** (for built-in `node:sqlite`).
+Requires **Node.js 22.5+** (for built-in `node:sqlite`, used when `DATABASE_URL` is not set). Read [AGENTS.md](./AGENTS.md) first: it lists the rules that have already caused production outages.
 
 ```bash
 git clone https://github.com/mrrifat/Zinq-Mail.git
@@ -29,6 +29,8 @@ npx tsc --noEmit
 npm run lint
 npm run build
 ```
+
+Production runs on PostgreSQL but the unit tests use SQLite. If you change SQL, sending, billing, auth or storage, also run the Postgres smoke suites described in [scripts/smoke/README.md](./scripts/smoke/README.md).
 
 ## Guidelines
 
