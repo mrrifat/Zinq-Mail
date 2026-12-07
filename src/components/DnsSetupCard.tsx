@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Zap,
   Send,
@@ -11,6 +11,7 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertCircle,
+  ExternalLink,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 
@@ -30,6 +31,11 @@ interface DnsSetupCardProps {
 
 type SetupPath = "auto" | "webmaster" | "manual";
 
+type ConnectPlan =
+  | { mode: "domain-connect"; provider: string; applyUrl: string }
+  | { mode: "cloudflare-token"; provider: string; dnsUrl: string | null }
+  | { mode: "manual"; provider: string | null; dnsUrl: string | null; reason: string };
+
 export function DnsSetupCard({
   domain,
   verifyResult,
@@ -48,7 +54,56 @@ export function DnsSetupCard({
   const [webNote, setWebNote] = useState("");
   const [helperCopied, setHelperCopied] = useState(false);
 
+  const [plan, setPlan] = useState<ConnectPlan | null>(null);
+  const [planLoading, setPlanLoading] = useState(false);
+  const [planError, setPlanError] = useState("");
+  const [showCfForm, setShowCfForm] = useState(false);
+  const [waitingForProvider, setWaitingForProvider] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const records = domain.dnsRecords || [];
+
+  // After the provider's window opens, re-check DNS when the customer comes
+  // back to this tab and every 20 seconds for 3 minutes.
+  useEffect(() => {
+    if (!waitingForProvider || domain.verified) return;
+    const onFocus = () => onVerify?.();
+    window.addEventListener("focus", onFocus);
+    let ticks = 0;
+    pollRef.current = setInterval(() => {
+      ticks += 1;
+      onVerify?.();
+      if (ticks >= 9) setWaitingForProvider(false);
+    }, 20_000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, [waitingForProvider, domain.verified, onVerify]);
+
+  async function connectAutomatically() {
+    setPlanLoading(true);
+    setPlanError("");
+    try {
+      const res = await fetch(`/api/domains/${domain.id}/domain-connect`);
+      const data = await res.json();
+      if (!res.ok) {
+        setPlanError(data.error || "Could not check your DNS provider.");
+        return;
+      }
+      setPlan(data as ConnectPlan);
+      if (data.mode === "domain-connect") {
+        window.open(data.applyUrl, "_blank", "noopener");
+        setWaitingForProvider(true);
+      } else if (data.mode === "cloudflare-token") {
+        setShowCfForm(true);
+      }
+    } catch {
+      setPlanError("Could not check your DNS provider. Please try again.");
+    } finally {
+      setPlanLoading(false);
+    }
+  }
 
   function copyValue(key: string, val: string) {
     navigator.clipboard.writeText(val);
@@ -179,7 +234,7 @@ export function DnsSetupCard({
             </span>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-            Push records automatically via Cloudflare API token.
+            One click: we find your DNS provider and add the records for you.
           </p>
         </button>
 
@@ -220,8 +275,93 @@ export function DnsSetupCard({
         </button>
       </div>
 
-      {/* Path 1: Automatic Cloudflare */}
+      {/* Path 1: Connect automatically */}
       {path === "auto" && (
+        <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-600 dark:text-zinc-300 max-w-md">
+              We look up where {domain.name}&apos;s DNS is managed. If your provider supports
+              one-click setup, it asks you to approve and adds every record itself.
+            </p>
+            <button
+              type="button"
+              onClick={connectAutomatically}
+              disabled={planLoading}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              {planLoading ? "Checking your provider..." : "Connect automatically"}
+            </button>
+          </div>
+
+          {planError && (
+            <div className="text-xs font-medium text-red-600 dark:text-red-400">{planError}</div>
+          )}
+
+          {plan?.mode === "domain-connect" && (
+            <div className="text-xs text-slate-700 dark:text-zinc-300 space-y-1">
+              <div>
+                A {plan.provider} window has opened. Sign in there and approve &quot;Zinq Mail&quot;.
+                {waitingForProvider ? " We are checking your DNS and will mark the domain verified as soon as the records show up." : ""}
+              </div>
+              <a
+                href={plan.applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold underline"
+              >
+                Window didn&apos;t open? Open {plan.provider} <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          )}
+
+          {plan?.mode === "manual" && (
+            <div className="text-xs text-slate-700 dark:text-zinc-300 space-y-2">
+              <div>
+                {plan.provider ? `Your DNS is managed at ${plan.provider}. ` : ""}
+                {plan.reason} Add the records yourself in a few minutes:
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {plan.dnsUrl && (
+                  <a
+                    href={plan.dnsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 font-semibold hover:bg-white dark:hover:bg-zinc-800"
+                  >
+                    Open {plan.provider} DNS settings <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPath("manual")}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 font-semibold hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  Show the records to copy
+                </button>
+              </div>
+            </div>
+          )}
+
+          {plan?.mode === "cloudflare-token" && (
+            <div className="text-xs text-slate-700 dark:text-zinc-300">
+              Your DNS is at Cloudflare. Paste a Cloudflare API token below and we add the records for you.
+            </div>
+          )}
+
+          {!showCfForm && plan?.mode !== "cloudflare-token" && (
+            <button
+              type="button"
+              onClick={() => setShowCfForm(true)}
+              className="text-[11px] text-slate-500 underline cursor-pointer"
+            >
+              Use a Cloudflare API token instead
+            </button>
+          )}
+        </div>
+      )}
+
+      {path === "auto" && showCfForm && (
         <form
           onSubmit={pushToCloudflare}
           className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-3"
