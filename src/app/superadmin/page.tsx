@@ -131,7 +131,7 @@ export default function SuperAdminPage() {
     if (!staffRes.ok) {
       const data = await staffRes.json().catch(() => ({}));
       if (staffRes.status === 401) {
-        setError("You are not signed in. Please sign in as the owner (alex@zinq.local) or a staff member first.");
+        setError("You are not signed in. Please sign in as the platform owner or a staff member first.");
       } else {
         setError(data.error || "Platform owner or staff access required.");
       }
@@ -351,7 +351,7 @@ export default function SuperAdminPage() {
           <div className="p-6 rounded-2xl bg-white border border-[#E3E6DE] text-sm text-red-600 space-y-3">
             <div className="font-semibold">{error}</div>
             <p className="text-xs text-[#5A6370]">
-              Sign in as the primary organisation owner (<code>alex@zinq.local</code>), or ask the owner to add your email under{" "}
+              Sign in as the platform owner, or ask the owner to add your email under{" "}
               <strong>Platform Operations → Staff</strong>.
             </p>
             <Link

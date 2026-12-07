@@ -51,6 +51,8 @@ export async function GET() {
 const patchOrgSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   defaultQuotaMb: z.number().min(50).max(1_000_000).optional(),
+  /** Also set every existing mailbox in this organisation to the new size. */
+  applyToExisting: z.boolean().optional(),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -81,6 +83,12 @@ export async function PATCH(req: NextRequest) {
     db.prepare(
       "UPDATE organisations SET default_quota_bytes = ? WHERE id = ?"
     ).run(Math.round(parsed.data.defaultQuotaMb * 1024 * 1024), orgId);
+    if (parsed.data.applyToExisting) {
+      db.prepare("UPDATE users SET storage_quota_bytes = ? WHERE org_id = ?").run(
+        Math.round(parsed.data.defaultQuotaMb * 1024 * 1024),
+        orgId
+      );
+    }
   }
 
   const org = db

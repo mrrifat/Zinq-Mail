@@ -187,7 +187,7 @@ export async function sendWebPushToUser(
 
   if (subs.length === 0) return { sent: 0, failed: 0 };
 
-  const subject = process.env.ZINQ_VAPID_SUBJECT || "mailto:postmaster@zinq.local";
+  const subject = process.env.ZINQ_VAPID_SUBJECT || `mailto:postmaster@${process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local"}`;
   const bodyJson = JSON.stringify(payload);
   let sent = 0;
   let failed = 0;
