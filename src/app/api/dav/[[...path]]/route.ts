@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
+import { getClientIp } from "@/lib/rate-limit";
 import {
   authenticateDavBasicAuth,
   ensureDefaultCalendar,
@@ -51,7 +52,10 @@ async function handleDav(
   req: NextRequest,
   context: { params: Promise<{ path?: string[] }> }
 ) {
-  const user = await authenticateDavBasicAuth(req.headers.get("authorization"));
+  const user = await authenticateDavBasicAuth(
+    req.headers.get("authorization"),
+    getClientIp(req.headers)
+  );
   if (!user) return davUnauthorized();
 
   const { path = [] } = await context.params;

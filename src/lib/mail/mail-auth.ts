@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { hashPassword, verifyPassword } from "../auth";
+import { checkRateLimit, isRateLimited } from "../rate-limit";
 
 export interface AuthenticatedMailUser {
   id: string;
@@ -19,40 +20,89 @@ export interface AppPasswordRecord {
   created_at: string;
 }
 
+// Failed mail-app logins allowed before a temporary block (per account / per IP).
+const MAIL_AUTH_WINDOW_MS = 15 * 60 * 1000;
+const MAIL_AUTH_MAX_FAILS_PER_ACCOUNT = 10;
+const MAIL_AUTH_MAX_FAILS_PER_IP = 30;
+
+function orgEnforcesSso(db: DatabaseSync, orgId: string): boolean {
+  try {
+    const row = db
+      .prepare("SELECT enabled, enforce_sso FROM sso_configs WHERE org_id = ?")
+      .get(orgId) as { enabled: number; enforce_sso: number } | undefined;
+    return Boolean(row && Number(row.enabled) === 1 && Number(row.enforce_sso) === 1);
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Verifies SMTP/IMAP credentials against the user's account password or any
- * active App Password belonging to that user. Rejects suspended/disabled users.
+ * Verifies SMTP/IMAP/DAV credentials against the user's account password or
+ * any App Password belonging to that user. Rejects suspended/disabled users.
+ *
+ * - Accounts with 2FA on, or in an organisation that enforces SSO, must use an
+ *   App Password: the main password alone would skip the second factor.
+ * - Repeated failures are blocked per account and per client IP so passwords
+ *   can't be guessed through the mail ports.
  */
 export async function verifyMailCredentials(
   db: DatabaseSync,
   username: string,
-  password: string
+  password: string,
+  options: { ip?: string } = {}
 ): Promise<AuthenticatedMailUser | null> {
   const email = username.trim().toLowerCase();
   if (!email || !password) return null;
 
-  const user = db
-    .prepare(
-      `SELECT id, email, name, org_id, domain_id, role, status, password_hash
-       FROM users WHERE email = ?`
-    )
-    .get(email) as
-    | (AuthenticatedMailUser & { status: string; password_hash: string })
-    | undefined;
-
-  if (!user || user.status !== "active") {
+  const accountKey = `mailauth:acct:${email}`;
+  const ipKey = options.ip ? `mailauth:ip:${options.ip}` : "";
+  if (
+    isRateLimited(accountKey, MAIL_AUTH_MAX_FAILS_PER_ACCOUNT) ||
+    (ipKey && isRateLimited(ipKey, MAIL_AUTH_MAX_FAILS_PER_IP))
+  ) {
     return null;
   }
 
-  if (await verifyPassword(password, user.password_hash)) {
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      org_id: user.org_id,
-      domain_id: user.domain_id,
-      role: user.role,
-    };
+  const fail = (): null => {
+    checkRateLimit(accountKey, MAIL_AUTH_MAX_FAILS_PER_ACCOUNT, MAIL_AUTH_WINDOW_MS);
+    if (ipKey) {
+      checkRateLimit(ipKey, MAIL_AUTH_MAX_FAILS_PER_IP, MAIL_AUTH_WINDOW_MS);
+    }
+    return null;
+  };
+
+  const user = db
+    .prepare(
+      `SELECT id, email, name, org_id, domain_id, role, status, password_hash, totp_enabled
+       FROM users WHERE email = ?`
+    )
+    .get(email) as
+    | (AuthenticatedMailUser & {
+        status: string;
+        password_hash: string;
+        totp_enabled: number | null;
+      })
+    | undefined;
+
+  if (!user || user.status !== "active") {
+    return fail();
+  }
+
+  const authed: AuthenticatedMailUser = {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    org_id: user.org_id,
+    domain_id: user.domain_id,
+    role: user.role,
+  };
+
+  const appPasswordOnly =
+    Number(user.totp_enabled) === 1 ||
+    orgEnforcesSso(db, user.org_id || "org-default");
+
+  if (!appPasswordOnly && (await verifyPassword(password, user.password_hash))) {
+    return authed;
   }
 
   const appPasswords = db
@@ -66,18 +116,11 @@ export async function verifyMailCredentials(
       db.prepare(
         "UPDATE app_passwords SET last_used_at = datetime('now') WHERE id = ?"
       ).run(ap.id);
-      return {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        org_id: user.org_id,
-        domain_id: user.domain_id,
-        role: user.role,
-      };
+      return authed;
     }
   }
 
-  return null;
+  return fail();
 }
 
 /**
