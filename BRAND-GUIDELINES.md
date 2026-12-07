@@ -165,6 +165,19 @@ All three fonts are free Google Fonts. Load them with `display=swap`.
 - No ALL CAPS, except tiny labels.
 - Highlight one key phrase in a headline with copper (on dark) or copper-ink (on light), as in the share image.
 
+### Reading fonts in webmail
+
+People can change the reading font and text size in webmail (quick settings). Headlines stay in Space Grotesk; the choice changes the UI and email text only.
+
+| Choice | Font | Why |
+| --- | --- | --- |
+| Inter (default) | Inter | The brand text font |
+| System | The device's own font | Feels native on Mac, Windows, phones |
+| Serif | Source Serif 4 | Book-style, for long reading |
+| Easy read | Atkinson Hyperlegible | Designed for low vision; letters are hard to confuse |
+
+Text size: Small (92%), Default, Large (112%), Larger (125%).
+
 ## 7. Shape, spacing and layout
 
 - **Radii:** `radius-sm` 6 px (inputs, tags), `radius-md` 10 px (buttons, cards), `radius-lg` 16 px (panels), `radius-xl` 28 px (marketing slabs).
