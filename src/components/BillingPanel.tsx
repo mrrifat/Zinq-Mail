@@ -11,7 +11,8 @@ interface PlanOption {
   pooledStorageBytes: number;
   yearlyPriceUsd: number;
   monthlyPriceUsd: number;
-  available: { yearly: boolean; monthly: boolean };
+  oneTimeYearPriceUsd?: number;
+  available: { yearly: boolean; monthly: boolean; once?: boolean };
 }
 
 interface BillingInfo {
@@ -48,7 +49,7 @@ const STATE_LABEL: Record<BillingInfo["access"]["state"], string> = {
 
 export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) {
   const [info, setInfo] = useState<BillingInfo | null>(null);
-  const [cycle, setCycle] = useState<"yearly" | "monthly">("yearly");
+  const [cycle, setCycle] = useState<"yearly" | "monthly" | "once">("yearly");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
@@ -60,7 +61,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
       return;
     }
     setInfo(data);
-    if (data.access?.billingCycle === "monthly") setCycle("monthly");
+    if (data.access?.billingCycle === "monthly" || data.access?.billingCycle === "once") setCycle(data.access.billingCycle);
   }, []);
 
   useEffect(() => {
@@ -184,14 +185,16 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold">{info.hasSubscription && access.state === "active" ? "Change plan" : "Choose a plan"}</h2>
             <div className="inline-flex rounded-full border border-slate-200 p-1 text-xs dark:border-zinc-700">
-              {(["yearly", "monthly"] as const).map((c) => (
+              {(["yearly", "monthly", "once"] as const)
+                .filter((c) => c !== "once" || info.plans.some((p) => p.available.once))
+                .map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setCycle(c)}
                   className={`rounded-full px-3 py-1 font-semibold ${cycle === c ? "bg-[#11151B] text-white dark:bg-white dark:text-[#11151B]" : "text-slate-500"}`}
                 >
-                  {c === "yearly" ? "Yearly (save up to 20%)" : "Monthly"}
+                  {c === "yearly" ? "Yearly (save up to 20%)" : c === "monthly" ? "Monthly" : "Pay once for 1 year · Alipay"}
                 </button>
               ))}
             </div>
@@ -206,8 +209,9 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
             {info.plans.map((p) => {
               const isCurrent = info.currentPlan === p.id && access.state === "active" && (access.billingCycle || cycle) === cycle;
               const tooSmall = info.usage ? p.maxMailboxes > 0 && info.usage.mailboxCount > p.maxMailboxes : false;
-              const price = cycle === "yearly" ? p.yearlyPriceUsd : p.monthlyPriceUsd;
-              const available = p.available[cycle] && info.checkoutReady;
+              const price = cycle === "monthly" ? p.monthlyPriceUsd : p.yearlyPriceUsd;
+              const available = Boolean(p.available[cycle]) && info.checkoutReady;
+              const subscribed = info.hasSubscription && access.state === "active" && access.billingCycle !== "once";
               return (
                 <div
                   key={p.id}
@@ -215,11 +219,25 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
                 >
                   <div className="text-sm font-bold">{p.name}</div>
                   <div className="mt-1 text-2xl font-bold">
-                    ${price}
-                    <span className="text-xs font-medium text-slate-500">/mo</span>
+                    {cycle === "once" ? (
+                      <>
+                        ${p.oneTimeYearPriceUsd ?? price * 12}
+                        <span className="text-xs font-medium text-slate-500"> /year</span>
+                      </>
+                    ) : (
+                      <>
+                        ${price}
+                        <span className="text-xs font-medium text-slate-500">/mo</span>
+                      </>
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    {cycle === "yearly" ? `$${price * 12} billed yearly` : "billed monthly"} · whole team
+                    {cycle === "yearly"
+                      ? `$${price * 12} billed yearly`
+                      : cycle === "once"
+                        ? "paid once for 12 months, no auto-renewal"
+                        : "billed monthly"}{" "}
+                    · whole team
                   </div>
                   <ul className="mt-3 flex-1 space-y-1 text-xs text-slate-600 dark:text-zinc-400">
                     <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />Up to {p.maxMailboxes} mailboxes</li>
@@ -228,19 +246,28 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
                   </ul>
                   <button
                     type="button"
-                    disabled={isCurrent || tooSmall || !available || Boolean(busy)}
+                    disabled={(isCurrent && cycle !== "once") || tooSmall || !available || Boolean(busy)}
                     onClick={() => void choose(p.id)}
                     className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-[#E8693A] px-3 py-2 text-sm font-semibold text-[#11151B] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {busy === p.id && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {isCurrent ? "Current plan" : tooSmall ? "Too small for your team" : info.hasSubscription && access.state === "active" ? "Switch" : "Choose"}
+                    {isCurrent && cycle !== "once"
+                      ? "Current plan"
+                      : tooSmall
+                        ? "Too small for your team"
+                        : cycle === "once"
+                          ? isCurrent ? "Add another year" : "Pay for 1 year"
+                          : subscribed ? "Switch" : "Choose"}
                   </button>
                 </div>
               );
             })}
           </div>
           <p className="mt-4 text-xs text-slate-500">
-            Payments are handled by Creem, who also charge any sales tax or VAT. Switching plans charges or credits the difference right away.
+            Payments are handled by Creem, who also charge any sales tax or VAT.{" "}
+            {cycle === "once"
+              ? "Pay once by card or Alipay (where available) for 12 months. It doesn't renew, so pay again before it ends."
+              : "Switching plans charges or credits the difference right away."}
           </p>
         </div>
       )}

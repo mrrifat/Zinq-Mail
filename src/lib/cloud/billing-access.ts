@@ -96,7 +96,30 @@ export function getOrgBillingAccess(db: DatabaseSync, orgId: string): OrgBilling
   };
   const status = (org.billing_status || "trialing").toLowerCase();
 
+  // A one-time year has no renewal: once it runs out, the plan has ended.
+  const oneTimeEnd = base.billingCycle === "once" ? parseTime(base.currentPeriodEnd) : null;
+  if (status === "active" && oneTimeEnd !== null && oneTimeEnd < Date.now()) {
+    return {
+      ...base,
+      state: "canceled",
+      canSend: false,
+      canGrow: false,
+      trialDaysLeft: null,
+      message: "Your prepaid year has ended. Pay for another year or choose a plan to send mail again. Incoming mail is still delivered.",
+    };
+  }
+
   if (status === "active") {
+    if (base.billingCycle === "once" && base.currentPeriodEnd) {
+      return {
+        ...base,
+        state: "active",
+        canSend: true,
+        canGrow: true,
+        trialDaysLeft: null,
+        message: `Paid until ${base.currentPeriodEnd.slice(0, 10)}. It won't renew on its own.`,
+      };
+    }
     return {
       ...base,
       state: "active",

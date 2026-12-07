@@ -107,6 +107,15 @@ export interface OrgUsageSummary {
   trialEndsAt: string;
 }
 
+/**
+ * Price of one 12-month one-time payment ("pay once", the only way Creem
+ * takes Alipay): the yearly price plus 10%, since it doesn't renew.
+ * Must match the CREEM_PRODUCT_<PLAN>_ONCE products in Creem.
+ */
+export function oneTimeYearPriceUsd(planId: PlanId): number {
+  return Math.round(ZINQ_PLANS[planId].yearlyPriceUsd * 12 * 1.1);
+}
+
 export function getOrgUsageSummary(
   db: DatabaseSync,
   orgId: string

@@ -8,11 +8,12 @@ import {
   upgradeCreemSubscription,
 } from "@/lib/cloud/creem";
 import { getOrgUsageSummary, ZINQ_PLANS } from "@/lib/cloud/plans";
+import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 import { cleanAffiliateCode, getOrgReferral, REF_COOKIE } from "@/lib/cloud/affiliate";
 
 const checkoutSchema = z.object({
   planId: z.enum(["solo", "team", "business", "scale"]),
-  billing: z.enum(["yearly", "monthly"]).default("yearly"),
+  billing: z.enum(["yearly", "monthly", "once"]).default("yearly"),
 });
 
 export async function POST(req: NextRequest) {
@@ -46,8 +47,21 @@ export async function POST(req: NextRequest) {
     .get(orgId) as { billing_status: string | null; creem_subscription_id: string | null } | undefined;
 
   try {
+    // A prepaid year ("once") leaves no live subscription behind, even if an
+    // old canceled one is still on record.
+    const prepaid = getOrgBillingAccess(db, orgId).billingCycle === "once";
+    const subscribed =
+      !prepaid &&
+      Boolean(org?.creem_subscription_id) &&
+      ["active", "past_due"].includes((org?.billing_status || "").toLowerCase());
+    if (billing === "once" && subscribed) {
+      return NextResponse.json(
+        { error: "You have a subscription that renews on its own. Cancel it in Manage billing before paying once for a year." },
+        { status: 400 }
+      );
+    }
     // Already subscribed: change the plan on the same subscription instead of starting a second one.
-    if (org?.creem_subscription_id && ["active", "past_due"].includes((org.billing_status || "").toLowerCase())) {
+    if (subscribed && org?.creem_subscription_id) {
       const productId = getCreemProductId(planId, billing);
       if (!productId) throw new Error(`Plan ${planId} (${billing}) is not available yet`);
       await upgradeCreemSubscription(org.creem_subscription_id, productId);

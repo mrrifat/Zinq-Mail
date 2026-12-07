@@ -3,7 +3,7 @@ import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 import { getCreemProductId } from "@/lib/cloud/creem";
-import { getOrgUsageSummary, ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
+import { getOrgUsageSummary, oneTimeYearPriceUsd, ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 
 const SELLABLE: PlanId[] = ["solo", "team", "business", "scale"];
 
@@ -48,9 +48,11 @@ export async function GET() {
       pooledStorageBytes: ZINQ_PLANS[id].pooledStorageBytes,
       yearlyPriceUsd: ZINQ_PLANS[id].yearlyPriceUsd,
       monthlyPriceUsd: ZINQ_PLANS[id].monthlyPriceUsd,
+      oneTimeYearPriceUsd: oneTimeYearPriceUsd(id),
       available: {
         yearly: Boolean(getCreemProductId(id, "yearly")),
         monthly: Boolean(getCreemProductId(id, "monthly")),
+        once: Boolean(getCreemProductId(id, "once")),
       },
     })),
   });
