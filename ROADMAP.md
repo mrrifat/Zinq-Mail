@@ -85,6 +85,6 @@ Tagline: **"Business email without the per-seat tax."**
 
 ## Next
 - [ ] Put the production `docker-compose` file (Caddy, rspamd, ClamAV, `ZINQ_EDITION`) in the repo so the server and the repo can't drift
-- [ ] Check that the background worker (`src/server/worker.ts`: abuse scans, alerts, uptime, IP warm-up, jobs) runs in production
+- [x] Background worker (`src/server/worker.ts`) runs in production as `zinq-worker`, maintenance only (abuse scans, usage alerts, uptime, IP warm-up, admin jobs)
 - [ ] Postgres smoke suites in CI so SQL that only works on SQLite can't ship
 - [ ] Buy `zinqmail.app`, `zinq.email`, `zinq.im` and switch on Zinq Free

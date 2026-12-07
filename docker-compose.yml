@@ -92,6 +92,21 @@ services:
       start_period: 10s
       retries: 3
 
+  # Background jobs nobody else runs: abuse scans, usage alerts, uptime
+  # checks, IP warm-up and jobs queued from the admin console. The web and mail
+  # containers already handle sending, so this one is maintenance only.
+  worker:
+    build: .
+    container_name: zinq-worker
+    command: ["./node_modules/.bin/tsx", "src/server/worker.ts"]
+    restart: unless-stopped
+    environment:
+      <<: *zinq-env
+      ZINQ_SERVICE: worker
+      ZINQ_WORKER_MAINTENANCE_ONLY: "true"
+    volumes:
+      - ./data:/app/data
+
   postgres:
     image: postgres:16-alpine
     container_name: zinq-postgres

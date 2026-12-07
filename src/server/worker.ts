@@ -42,33 +42,58 @@ function registerBuiltinHandlers() {
   });
 }
 
+// In Docker the web and mail containers already run the outbound queue,
+// scheduled sends and housekeeping. A worker next to them sets
+// ZINQ_WORKER_MAINTENANCE_ONLY=true so it only does the jobs nobody else
+// does, instead of racing them for the same mail.
+const MAINTENANCE_ONLY = process.env.ZINQ_WORKER_MAINTENANCE_ONLY === "true";
+
+async function runStep(name: string, fn: () => unknown): Promise<void> {
+  try {
+    await fn();
+  } catch (err) {
+    console.error(`[Zinq Worker] ${name} failed:`, err);
+    await captureException(err, { source: "worker", context: { step: name } });
+  }
+}
+
 async function main() {
   getDb();
   registerBuiltinHandlers();
 
   const workerId = `zinq-worker-${process.pid}`;
-  console.log(`[Zinq Worker] Started (${workerId})`);
+  console.log(
+    `[Zinq Worker] Started (${workerId})${MAINTENANCE_ONLY ? " in maintenance-only mode" : ""}`
+  );
 
   let tickCount = 0;
+  let running = false;
 
   const tick = async () => {
+    // A slow tick (big abuse scan, slow database) must not overlap the next.
+    if (running) return;
+    running = true;
     tickCount++;
     try {
-      await processNextJobs(20, workerId);
-      unsnoozeDueMessages();
-      await processDueScheduledMessages(20);
-      await processOutboundQueue({ db: getDb(), limit: 10 });
-
-      // Every ~60s (12 * 5s) run maintenance checks
-      if (tickCount % 12 === 0) {
-        advanceAllIpWarmups();
-        evaluateOrgUsageAlerts();
-        scanForAbuseSignals();
-        runUptimeChecks();
+      await runStep("jobs", () => processNextJobs(20, workerId));
+      if (!MAINTENANCE_ONLY) {
+        await runStep("unsnooze", () => unsnoozeDueMessages());
+        await runStep("scheduled sends", () => processDueScheduledMessages(20));
+        await runStep("outbound queue", () =>
+          processOutboundQueue({ db: getDb(), limit: 10 })
+        );
       }
-    } catch (err) {
-      console.error("[Zinq Worker] Tick error:", err);
-      await captureException(err, { source: "worker" });
+
+      // Every ~60s (12 * 5s) run maintenance checks. Each one runs on its own
+      // so a failure in one doesn't skip the others.
+      if (tickCount % 12 === 1) {
+        await runStep("ip warm-up", () => advanceAllIpWarmups());
+        await runStep("usage alerts", () => evaluateOrgUsageAlerts());
+        await runStep("abuse scan", () => scanForAbuseSignals());
+        await runStep("uptime", () => runUptimeChecks());
+      }
+    } finally {
+      running = false;
     }
   };
 
