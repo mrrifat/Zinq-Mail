@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
+import { canManageBilling } from "@/lib/roles";
 import { getDb } from "@/lib/db";
 import {
   createCreemCheckoutSession,
@@ -18,8 +19,8 @@ const checkoutSchema = z.object({
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
-  if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Only admins can change the plan" }, { status: 403 });
+  if (!user || !canManageBilling(user.role)) {
+    return NextResponse.json({ error: "Only an owner can change the plan" }, { status: 403 });
   }
 
   const parsed = checkoutSchema.safeParse(await req.json().catch(() => ({})));

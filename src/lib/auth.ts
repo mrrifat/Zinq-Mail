@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { getDb, getDbPath } from "./db";
+import { effectiveRole } from "./roles";
 
 export const SESSION_COOKIE = "zinq_session";
 
@@ -160,7 +161,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       .get(userId) as Omit<SessionUser, "sessionId"> | undefined;
 
     if (!user || user.status === "suspended") return null;
-    return { ...user, sessionId };
+    // Zinq Free users are always plain members (ROLES.md).
+    return { ...user, role: effectiveRole(user.org_id, user.role), sessionId };
   } catch {
     return null;
   }

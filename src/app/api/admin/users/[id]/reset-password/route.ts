@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
+import { canManageUser } from "@/lib/roles";
 
 const resetSchema = z.object({
   newPassword: z.string().min(8).max(128),
@@ -39,9 +40,9 @@ export async function POST(
   if (!target) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
-  if (target.role === "owner" && actor.role !== "owner") {
+  if (target.id !== actor.id && !canManageUser(actor.role, target.role)) {
     return NextResponse.json(
-      { error: "Only the owner can reset the owner's password" },
+      { error: "Only an owner can reset an owner's or admin's password" },
       { status: 403 }
     );
   }

@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
+import { canManageBilling } from "@/lib/roles";
 import { getDb } from "@/lib/db";
 import { createCreemPortalLink } from "@/lib/cloud/creem";
 
 /** Creem customer portal: invoices, payment method, cancel. */
 export async function POST() {
   const user = await getSessionUser();
-  if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user || !canManageBilling(user.role)) {
+    return NextResponse.json({ error: "Only an owner can manage billing" }, { status: 403 });
   }
   const org = getDb()
     .prepare("SELECT creem_customer_id FROM organisations WHERE id = ?")

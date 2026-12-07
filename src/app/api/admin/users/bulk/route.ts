@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
+import { canGrantRole } from "@/lib/roles";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition } from "@/lib/edition";
 
@@ -88,6 +89,10 @@ export async function POST(req: NextRequest) {
 
     const role =
       rawRole === "admin" || rawRole === "owner" ? rawRole : "member";
+    if (!canGrantRole(actor.role, role)) {
+      skipped.push({ line, reason: "Only an owner can create owners and admins" });
+      continue;
+    }
     const userId = crypto.randomUUID();
     const passwordHash = await hashPassword(rawPass);
 

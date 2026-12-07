@@ -30,6 +30,8 @@ interface BillingInfo {
   usage: { mailboxCount: number; maxMailboxes: number; domainCount: number; maxDomains: number } | null;
   hasSubscription: boolean;
   canManageBilling: boolean;
+  /** Only owners may buy, change or cancel; admins see this page read-only. */
+  isOwner?: boolean;
   checkoutReady: boolean;
   plans: PlanOption[];
 }
@@ -181,7 +183,13 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
         </div>
       </div>
 
-      {access.state !== "exempt" && (
+      {access.state !== "exempt" && info.isOwner === false && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+          Only an organization owner can change the plan or payment details. Ask your owner if something needs to change.
+        </div>
+      )}
+
+      {access.state !== "exempt" && info.isOwner !== false && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold">{info.hasSubscription && access.state === "active" ? "Change plan" : "Choose a plan"}</h2>

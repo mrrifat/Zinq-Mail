@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
+import { canGrantRole } from "@/lib/roles";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition } from "@/lib/edition";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
@@ -61,6 +62,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Invalid input" },
       { status: 400 }
+    );
+  }
+
+  if (!canGrantRole(actor.role, parsed.data.role)) {
+    return NextResponse.json(
+      { error: "Only an owner can create owners and admins" },
+      { status: 403 }
     );
   }
 

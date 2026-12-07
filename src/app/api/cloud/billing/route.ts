@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { canManageBilling } from "@/lib/roles";
 import { getDb } from "@/lib/db";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 import { getCreemProductId } from "@/lib/cloud/creem";
@@ -38,7 +39,8 @@ export async function GET() {
         }
       : null,
     hasSubscription: Boolean(org?.creem_subscription_id),
-    canManageBilling: Boolean(org?.creem_customer_id && process.env.CREEM_API_KEY),
+    canManageBilling: Boolean(org?.creem_customer_id && process.env.CREEM_API_KEY) && canManageBilling(user.role),
+    isOwner: canManageBilling(user.role),
     checkoutReady: Boolean(process.env.CREEM_API_KEY),
     plans: SELLABLE.map((id) => ({
       id,
