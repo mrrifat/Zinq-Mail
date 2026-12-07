@@ -4,6 +4,7 @@ import nodemailer from "nodemailer";
 import type { DatabaseSync } from "node:sqlite";
 import { getDb } from "../db";
 import { isFreeEdition } from "../edition";
+import { resolveMailgunRoute, type MailgunRoute } from "./mailgun-domains";
 import { getBlobStorage } from "../storage/blob";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 
@@ -147,18 +148,31 @@ export function classifyDeliveryError(err: unknown): {
   return { transient: true, smtpCode: 0, message };
 }
 
+/**
+ * Which Mailgun domain and key to send through for a sender domain, or null
+ * to use the SMTP relay / direct MX path. Free edition uses one shared
+ * Mailgun domain; otherwise each customer domain sends through its own
+ * Mailgun domain once Mailgun has verified it.
+ */
+export function pickMailgunRoute(senderDomain: string): MailgunRoute | null {
+  const freeDomain = process.env.MAILGUN_FREE_DOMAIN?.trim();
+  const sendingKey = process.env.MAILGUN_API_KEY?.trim();
+  if (isFreeEdition() && freeDomain && sendingKey) {
+    return { key: sendingKey, domain: freeDomain };
+  }
+  return resolveMailgunRoute(senderDomain);
+}
+
 export async function deliverViaTransport(
   payload: DeliveryPayload
 ): Promise<{ method: "relayed" | "mx_sent"; detail?: string }> {
-  const mailgunKey = process.env.MAILGUN_API_KEY;
   const senderDomainName = payload.fromEmail.split("@")[1]?.toLowerCase() || "";
-  const mailgunDomain =
-    (isFreeEdition() && process.env.MAILGUN_FREE_DOMAIN) ||
-    process.env.MAILGUN_DOMAIN ||
-    senderDomainName;
+  const route = pickMailgunRoute(senderDomainName);
   const relayHost = process.env.SMTP_RELAY_HOST;
 
-  if (mailgunKey && mailgunDomain) {
+  if (route) {
+    const mailgunKey = route.key;
+    const mailgunDomain = route.domain;
     const apiBase = (
       process.env.MAILGUN_API_BASE || "https://api.mailgun.net"
     ).replace(/\/+$/, "");

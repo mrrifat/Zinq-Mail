@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { verifyDomainDns } from "@/lib/mail/dns-check";
+import { verifyMailgunDomain } from "@/lib/mail/mailgun-domains";
 
 export async function POST(
   _req: NextRequest,
@@ -31,8 +32,13 @@ export async function POST(
     db.prepare("UPDATE domains SET verified = 1 WHERE id = ?").run(domain.id);
   }
 
+  // Mailgun signing is optional: until it is active, mail is sent directly
+  // from our server with Zinq's own DKIM key.
+  const sendingStatus = await verifyMailgunDomain(domain.name);
+
   return NextResponse.json({
     verified: allCriticalOk,
     checks,
+    sendingStatus,
   });
 }

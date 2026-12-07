@@ -7,6 +7,7 @@ import {
   buildRecommendedDnsRecords,
   generateDkimKeyPair,
 } from "@/lib/mail/dkim";
+import { mailgunStateFor, provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { canAddDomainInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition, isFreeEdition } from "@/lib/edition";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
@@ -39,6 +40,7 @@ export async function GET() {
       name: d.name,
       dkim_selector: d.dkim_selector,
       verified: Boolean(d.verified),
+      sendingStatus: mailgunStateFor(d.name),
       catch_all_user_id: d.catch_all_user_id,
       created_at: d.created_at,
       dnsRecords: buildRecommendedDnsRecords(
@@ -112,6 +114,9 @@ export async function POST(req: NextRequest) {
     `INSERT INTO domains (id, org_id, name, dkim_selector, dkim_public_key, dkim_private_key, verified)
      VALUES (?, ?, ?, ?, ?, ?, 0)`
   ).run(id, user.org_id || "org-default", name, dkim.selector, dkim.publicKey, dkim.privateKey);
+
+  // Add the domain to Mailgun so it can send as itself once DNS is in.
+  await provisionMailgunDomain(name);
 
   recordEeAuditIfActive(user.org_id || "org-default", {
     actorId: user.id,
