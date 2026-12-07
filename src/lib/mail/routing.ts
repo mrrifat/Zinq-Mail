@@ -14,6 +14,8 @@ export interface ResolvedDeliveryPlan {
   }>;
   externalForwards: string[];
   rejectedReason?: string;
+  /** Set when postmaster@ had no mailbox and fell back to the organization's owner. */
+  postmasterOrgId?: string;
 }
 
 export function resolveLocalRecipient(
@@ -24,9 +26,9 @@ export function resolveLocalRecipient(
   const domainName = clean.split("@")[1] || "";
 
   const domain = db
-    .prepare("SELECT id, catch_all_user_id FROM domains WHERE name = ?")
+    .prepare("SELECT id, org_id, catch_all_user_id FROM domains WHERE name = ?")
     .get(domainName) as
-    | { id: string; catch_all_user_id: string | null }
+    | { id: string; org_id: string; catch_all_user_id: string | null }
     | undefined;
 
   if (!domain) {
@@ -201,6 +203,27 @@ export function resolveLocalRecipient(
     ) {
       localTargets.push({ userId: catchUser.id });
       return { localTargets, externalForwards };
+    }
+  }
+
+  // 4. postmaster@ must always reach a person (RFC 5321), and our DMARC
+  // record sends reports there. Without its own mailbox it goes to the
+  // organization's owner.
+  if (clean.split("@")[0] === "postmaster" && domain.org_id) {
+    const owner = db
+      .prepare(
+        `SELECT id FROM users
+         WHERE org_id = ? AND role = 'owner' AND status = 'active'
+           AND storage_used_bytes < storage_quota_bytes
+         ORDER BY created_at ASC LIMIT 1`
+      )
+      .get(domain.org_id) as { id: string } | undefined;
+    if (owner) {
+      return {
+        localTargets: [{ userId: owner.id }],
+        externalForwards,
+        postmasterOrgId: domain.org_id,
+      };
     }
   }
 

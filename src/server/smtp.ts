@@ -18,6 +18,7 @@ import {
   startMailboxEventListener,
 } from "../lib/mail/imap-store";
 import { hasStorageCapacity } from "../lib/mail/message-cleanup";
+import { ingestDmarcFromMail } from "../lib/mail/dmarc-reports";
 import { evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { createSubmissionServer } from "./submission";
 import { createImapServer } from "./imap";
@@ -183,6 +184,16 @@ const server = new SMTPServer({
         for (const recipient of recipients) {
           const plan = resolveLocalRecipient(db, recipient);
           if (!plan) continue;
+
+          // A DMARC aggregate report to postmaster@ goes to the DMARC page,
+          // not into the owner's inbox.
+          if (plan.postmasterOrgId) {
+            try {
+              if (ingestDmarcFromMail(plan.postmasterOrgId, parsed.attachments || [])) continue;
+            } catch (err) {
+              console.warn(`[Zinq SMTP] DMARC report for ${recipient} not readable, delivering as mail:`, err);
+            }
+          }
 
           for (const target of plan.localTargets) {
             const targetUserId = target.userId;

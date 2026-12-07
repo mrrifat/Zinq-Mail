@@ -332,3 +332,31 @@ export async function checkIpReputation(
     checkedAt,
   };
 }
+
+/**
+ * Store a DMARC aggregate report that arrived by mail (to postmaster@).
+ * Returns false when the mail holds no report, or the report is for a domain
+ * that this organization does not own, so the caller delivers it as mail.
+ */
+export function ingestDmarcFromMail(
+  orgId: string,
+  attachments: Array<{ filename?: string; content: Buffer }>
+): boolean {
+  for (const a of attachments) {
+    let xml: string;
+    try {
+      xml = extractDmarcXmlFromBuffer(a.content, a.filename || "");
+    } catch {
+      continue;
+    }
+    if (!xml.includes("<feedback")) continue;
+    const domain = parseDmarcRuaXml(xml).domain.toLowerCase();
+    const owned = getDb()
+      .prepare("SELECT id FROM domains WHERE lower(name) = ? AND org_id = ?")
+      .get(domain, orgId);
+    if (!owned) return false;
+    ingestDmarcReport(orgId, xml);
+    return true;
+  }
+  return false;
+}

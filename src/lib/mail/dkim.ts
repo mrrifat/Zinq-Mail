@@ -86,20 +86,6 @@ export function buildRecommendedDnsRecords(
       priority: null,
       purpose: "Protects your domain from spoofing (DMARC)",
     },
-    {
-      type: "TXT",
-      host: "_mta-sts",
-      value: "v=STSv1; id=2026120601",
-      priority: null,
-      purpose: "Enforces TLS encryption for incoming mail (MTA-STS)",
-    },
-    {
-      type: "TXT",
-      host: "_smtp._tls",
-      value: `v=TLSRPTv1; rua=mailto:postmaster@${domain}`,
-      priority: null,
-      purpose: "Receives TLS delivery diagnostic reports (TLS-RPT)",
-    },
   ];
   // The A record is only needed when the mail host lives under this domain.
   const base = mailHostIsOwn ? records : records.filter((r) => r.type !== "A");
