@@ -1,4 +1,9 @@
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
+import {
+  AFFILIATE_COMMISSION_PERCENT,
+  AFFILIATE_COOKIE_DAYS,
+  AFFILIATE_MIN_PAYOUT,
+} from "@/lib/cloud/affiliate-config";
 
 export const LEGAL_EFFECTIVE_DATE = "7 December 2026";
 export const LEGAL_OPERATOR = "Md Rokonuzzaman Rifat";
@@ -347,4 +352,78 @@ export const REFUND_SECTIONS: LegalSection[] = [
     ],
   },
   { heading: "Contact", blocks: [CONTACT_LINE] },
+];
+
+/* ------------------------------------------------------------------ */
+/* Affiliate Program Terms                                             */
+/* ------------------------------------------------------------------ */
+
+export const AFFILIATE_TERMS_INTRO: LegalBlock[] = [
+  `These terms apply to the Zinq Mail Affiliate Program, run by ${LEGAL_OPERATOR}, trading as Zinq Mail ("we", "us"). The program is hosted on Creem's Affiliate Hub: Creem tracks referrals, keeps your balance and pays you out. By joining you agree to these terms and to Creem's affiliate terms.`,
+];
+
+export const AFFILIATE_TERMS_SECTIONS: LegalSection[] = [
+  {
+    heading: "Joining",
+    blocks: [
+      "Anyone 18 or older can apply. We review each application and may decline or remove an affiliate at any time, for example for breaking these terms.",
+      "You need a Creem account to receive payouts. Creem will ask you to verify your identity before your first payout.",
+    ],
+  },
+  {
+    heading: "Commission",
+    blocks: [
+      {
+        list: [
+          `You earn ${AFFILIATE_COMMISSION_PERCENT}% of each payment made by a customer you refer to a paid Zinq Cloud plan, including renewals, while that customer keeps paying.`,
+          `A customer counts as yours if they buy within ${AFFILIATE_COOKIE_DAYS} days of clicking your link, or if they sign up within that time and pay later. If they clicked several affiliate links, the last one counts.`,
+          "Commission is on the amount actually paid, excluding taxes. Free plans and trials earn nothing until the customer pays.",
+          "If a payment is refunded or charged back, the commission on it is cancelled or taken back.",
+          "You can't earn commission on your own account, or on accounts of your own business.",
+        ],
+      },
+    ],
+  },
+  {
+    heading: "Payouts",
+    blocks: [
+      `Creem holds new commissions for a short period (currently 7 to 12 days) and then adds them to your balance. You can withdraw once your balance reaches ${AFFILIATE_MIN_PAYOUT} (or 50 EUR). Creem pays out on its payout dates by bank transfer or USDC, and its own fees apply.`,
+    ],
+  },
+  {
+    heading: "How you may promote Zinq Mail",
+    blocks: [
+      {
+        list: [
+          "Be honest. Don't make claims about Zinq Mail that aren't on our website.",
+          "Say clearly that you earn a commission, as the law in your country requires (for example the FTC rules in the US).",
+          "No spam: no unsolicited email, messages or comments.",
+          "Don't bid on search ads for \"Zinq Mail\", \"Zinq\" or misspellings of them, and don't use our name in a domain name or social account.",
+          "Don't offer cashback, coupons we didn't give you, or rewards for signing up.",
+          "Don't pretend to be Zinq Mail or say you speak for us.",
+        ],
+      },
+      "Commission earned by breaking these rules is not paid.",
+    ],
+  },
+  {
+    heading: "Brand",
+    blocks: [
+      "You may use the Zinq Mail name and logo only to promote Zinq Mail under these terms, and you must stop when you leave the program.",
+    ],
+  },
+  {
+    heading: "Changes and ending",
+    blocks: [
+      "We may change the commission rate or these terms with 30 days' notice by email. Commission already earned is paid at the old rate.",
+      "You can leave at any time. If we close the program or remove you for a reason other than breaking these terms, we pay commission already earned.",
+    ],
+  },
+  {
+    heading: "Liability and contact",
+    blocks: [
+      "You're an independent partner, not our employee or agent. You're responsible for your own taxes. To the extent the law allows, our liability to you under the program is limited to commission owed.",
+      CONTACT_LINE,
+    ],
+  },
 ];

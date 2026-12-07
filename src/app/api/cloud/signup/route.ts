@@ -10,6 +10,7 @@ import {
 import { getDb } from "@/lib/db";
 import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
+import { REF_COOKIE, saveOrgReferral } from "@/lib/cloud/affiliate";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
 import { provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -135,6 +136,9 @@ export async function POST(req: NextRequest) {
     orgId,
     plan.pooledStorageBytes
   );
+
+  // Credit the affiliate whose link brought this visitor, if any.
+  saveOrgReferral(orgId, req.cookies.get(REF_COOKIE)?.value);
 
   const sessionId = createUserSession(userId, {
     userAgent: req.headers.get("user-agent") || "",
