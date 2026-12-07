@@ -358,10 +358,13 @@ export function ComposeModal({
       {/* Header */}
       <div
         onClick={() => minimized && setMinimized(false)}
-        className="px-4 py-3 bg-slate-900 dark:bg-zinc-950 text-white flex items-center justify-between cursor-pointer select-none"
+        className="px-4 py-3 bg-[#11151B] text-[#EEF1EA] flex items-center justify-between cursor-pointer select-none"
       >
-        <span className="text-sm font-semibold truncate">
-          {subject.trim() || "New Message"}
+        <span className="flex items-center gap-2 min-w-0">
+          <img src="/zinq-mark.svg" alt="" className="h-5 w-5 shrink-0" />
+          <span className="text-sm font-semibold truncate">
+            {subject.trim() || "New message"}
+          </span>
         </span>
         <div className="flex items-center gap-1">
           <button
@@ -446,7 +449,7 @@ export function ComposeModal({
               <button
                 type="button"
                 onClick={() => setShowCcBcc(!showCcBcc)}
-                className="text-xs text-slate-500 hover:text-indigo-600 dark:text-zinc-400 shrink-0"
+                className="text-xs text-slate-500 hover:text-[var(--env-accent-ink)] dark:text-zinc-400 shrink-0"
               >
                 Cc/Bcc
               </button>
@@ -541,12 +544,12 @@ export function ComposeModal({
           <div className="relative px-4 py-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-zinc-950/60">
             <div className="flex items-center gap-1.5 flex-wrap">
               {/* Split Send + Schedule Send button */}
-              <div className="relative inline-flex rounded-full shadow-sm shadow-indigo-500/20">
+              <div className="relative inline-flex rounded-full shadow-sm">
                 <button
                   type="button"
                   disabled={sending}
                   onClick={() => handleSubmit(false)}
-                  className="px-3.5 py-2 rounded-l-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-l-full btn-zinq-primary disabled:opacity-50 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5" />
                   {sending ? "Sending..." : "Send"}
@@ -559,7 +562,7 @@ export function ComposeModal({
                     setShowTemplatesMenu(false);
                   }}
                   title="Schedule send"
-                  className="px-2 py-2 rounded-r-full bg-indigo-700 hover:bg-indigo-800 disabled:opacity-50 text-white border-l border-indigo-500/40 transition cursor-pointer"
+                  className="px-2 py-2 rounded-r-full btn-zinq-primary disabled:opacity-50 border-l border-black/15 transition cursor-pointer"
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
@@ -575,7 +578,7 @@ export function ComposeModal({
                         key={preset.label}
                         type="button"
                         onClick={() => void handleSubmit(false, preset.iso)}
-                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-zinc-800 dark:text-zinc-200"
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--env-row-hover)] text-zinc-800 dark:text-zinc-200"
                       >
                         {preset.label}
                       </button>
@@ -596,7 +599,7 @@ export function ComposeModal({
                             void handleSubmit(false, dt.toISOString());
                           }
                         }}
-                        className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-medium"
+                        className="w-full py-1.5 rounded-lg btn-zinq-primary disabled:opacity-40 text-xs font-medium"
                       >
                         Schedule custom time
                       </button>
@@ -644,7 +647,7 @@ export function ComposeModal({
                             key={tpl.id}
                             type="button"
                             onClick={() => applyTemplate(tpl)}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-zinc-800 dark:text-zinc-200 truncate"
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--env-row-hover)] text-zinc-800 dark:text-zinc-200 truncate"
                           >
                             {tpl.name}
                           </button>
@@ -663,7 +666,7 @@ export function ComposeModal({
                         type="button"
                         disabled={savingTemplate || !newTemplateName.trim()}
                         onClick={() => void handleSaveAsTemplate()}
-                        className="p-1.5 rounded-lg bg-indigo-600 text-white disabled:opacity-40"
+                        className="p-1.5 rounded-lg btn-zinq-primary disabled:opacity-40"
                         title="Save template"
                       >
                         <Plus className="w-3.5 h-3.5" />
