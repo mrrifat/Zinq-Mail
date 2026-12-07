@@ -544,3 +544,24 @@ test("i18n: translateEmailContent supports Azure Translator and LibreTranslate",
     else process.env.LIBRETRANSLATE_URL = prevLibre;
   }
 });
+
+test("Reliability: housekeeping removes only old rows from ever-growing tables", async () => {
+  const { runHousekeeping } = await import("../src/lib/maintenance/cleanup");
+  const db = getDb();
+  const now = Date.now();
+  const ts = (msAgo: number) => new Date(now - msAgo).toISOString().replace("T", " ").slice(0, 19);
+  const day = 24 * 60 * 60 * 1000;
+
+  db.prepare("INSERT INTO rate_limits (key, count, reset_at) VALUES ('hk-old', 1, ?)").run(now - 1000);
+  db.prepare("INSERT INTO rate_limits (key, count, reset_at) VALUES ('hk-new', 1, ?)").run(now + 60000);
+  db.prepare("INSERT INTO error_events (id, source, message, created_at) VALUES ('hk-e1', 'test', 'old', ?)").run(ts(40 * day));
+  db.prepare("INSERT INTO error_events (id, source, message, created_at) VALUES ('hk-e2', 'test', 'new', ?)").run(ts(day));
+
+  const removed = runHousekeeping(db, now);
+  assert.ok((removed.rate_limits ?? 0) >= 1);
+  assert.ok((removed.error_events ?? 0) >= 1);
+  const keys = (db.prepare("SELECT key FROM rate_limits WHERE key LIKE 'hk-%'").all() as Array<{ key: string }>).map((r) => r.key);
+  assert.deepEqual(keys, ["hk-new"]);
+  const errs = (db.prepare("SELECT id FROM error_events WHERE id LIKE 'hk-%'").all() as Array<{ id: string }>).map((r) => r.id);
+  assert.deepEqual(errs, ["hk-e2"]);
+});

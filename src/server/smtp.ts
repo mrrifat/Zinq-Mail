@@ -21,6 +21,7 @@ import { hasStorageCapacity } from "../lib/mail/message-cleanup";
 import { evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { createSubmissionServer } from "./submission";
 import { createImapServer } from "./imap";
+import { startHousekeeping } from "../lib/maintenance/cleanup";
 import { startOutboundQueueWorker } from "../lib/mail/outbound-queue";
 
 function extractAddresses(
@@ -393,3 +394,5 @@ if (tls) {
 startOutboundQueueWorker(Number(process.env.ZINQ_QUEUE_INTERVAL_MS || 30_000));
 console.log("[Zinq Queue] Outbound retry queue worker started");
 startMailboxEventListener();
+startHousekeeping();
+console.log("[Zinq Housekeeping] Old-row clean-up scheduled every 6 hours");
