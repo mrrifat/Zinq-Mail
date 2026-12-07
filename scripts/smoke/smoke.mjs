@@ -116,7 +116,7 @@ await call("POST", "/api/settings/app-passwords", { name: "Phone" });
 await call("GET", "/api/settings/export", undefined, { expect: [200] });
 
 // Admin
-for (const p of ["/api/admin/users", "/api/admin/aliases", "/api/admin/org", "/api/admin/jobs", "/api/admin/migrations", "/api/domains", "/api/dmarc/reports", "/api/dmarc/reputation", "/api/billing/alerts", "/api/monitoring/errors", "/api/status", "/api/ee/status"]) await call("GET", p);
+for (const p of ["/api/admin/users", "/api/admin/aliases", "/api/admin/org", "/api/admin/jobs", "/api/admin/migrations", "/api/domains", "/api/dmarc/reports", "/api/dmarc/reputation?ip=127.0.0.2", "/api/billing/alerts", "/api/monitoring/errors", "/api/status", "/api/ee/status"]) await call("GET", p);
 const u = await call("POST", "/api/admin/users", { name: "Support Person", username: "agent", domainId, password: "Agent-pass-123" });
 const al = await call("POST", "/api/admin/aliases", { localPart: "support", domainId, type: "alias", targets: ["rokon@zinqmail.com"] });
 const sh = await call("POST", "/api/admin/aliases", { localPart: "hello", domainId, type: "shared", targets: ["rokon@zinqmail.com", "agent@zinqmail.com"] });
