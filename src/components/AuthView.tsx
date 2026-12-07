@@ -375,20 +375,20 @@ export function AuthView({
                     {
                       init: "E",
                       color: "bg-emerald-100 text-emerald-700",
-                      from: "hello@zinq.local",
-                      sub: "Welcome to Zinq Mail — Your self-hosted email is live!",
+                      from: "hello@zinqmail.com",
+                      sub: "Welcome to Zinq Mail: your mailbox is ready",
                     },
                     {
                       init: "S",
                       color: "bg-copper-100 text-copper-700",
-                      from: "security@zinq.local",
-                      sub: "DKIM & DNS setup checklist for your domain",
+                      from: "team@yourcompany.com",
+                      sub: "Q3 plan: notes from today's meeting",
                     },
                     {
                       init: "G",
                       color: "bg-amber-100 text-amber-700",
-                      from: "notifications@github.com",
-                      sub: "[mrrifat/Zinq-Mail] Starred your repository",
+                      from: "billing@zinqmail.com",
+                      sub: "Your receipt for Zinq Mail Team",
                     },
                   ].map((item) => (
                     <div
