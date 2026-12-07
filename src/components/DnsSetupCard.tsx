@@ -396,7 +396,7 @@ export function DnsSetupCard({
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-slate-500">
-              Adds {records.length} records (MX, SPF, DKIM, DMARC) with 300s TTL.
+              Adds {records.length} records (MX, SPF, DKIM, DMARC and mail app setup) with 300s TTL.
             </span>
             <button
               type="submit"
