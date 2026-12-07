@@ -51,7 +51,7 @@ test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS recor
     keys.selector,
     keys.publicKey
   );
-  assert.equal(records.length, 7);
+  assert.equal(records.length, 5);
   assert.ok(
     records.some((r) => r.type === "MX" && r.value === "mail.example.com")
   );
@@ -59,8 +59,8 @@ test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS recor
     records.some((r) => r.type === "TXT" && r.host === "zinq._domainkey")
   );
   assert.ok(records.some((r) => r.type === "TXT" && r.host === "_dmarc"));
-  assert.ok(records.some((r) => r.type === "TXT" && r.host === "_mta-sts"));
-  assert.ok(records.some((r) => r.type === "TXT" && r.host === "_smtp._tls"));
+  assert.ok(!records.some((r) => r.host === "_mta-sts"), "no MTA-STS TXT without a served policy");
+  assert.ok(!records.some((r) => r.host === "_smtp._tls"));
   assert.ok(
     records.some((r) => r.type === "TXT" && r.host === "@" && r.value.endsWith("-all"))
   );
@@ -185,6 +185,13 @@ test("resolveLocalRecipient handles distribution groups, shared inboxes, and sus
   const suspendedPlan = resolveLocalRecipient(db, "b@acme.test");
   assert.equal(suspendedPlan?.localTargets.length, 0);
   assert.match(suspendedPlan?.rejectedReason || "", /suspended/i);
+
+  // postmaster@ without a mailbox reaches the owner and is marked for DMARC reports.
+  const pm = resolveLocalRecipient(db, "postmaster@acme.test");
+  assert.equal(pm?.localTargets[0]?.userId, "u1");
+  assert.equal(pm?.postmasterOrgId, "o1");
+  const nobody = resolveLocalRecipient(db, "nobody@acme.test");
+  assert.equal(nobody?.localTargets.length, 0);
 });
 
 test("canSendAutoReply enforces 24-hour cooldown and skips noreply", () => {
