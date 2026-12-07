@@ -69,14 +69,26 @@ export async function POST(
             Authorization: `Bearer ${parsed.data.apiToken}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            type: rec.type,
-            name: fqdn,
-            content: rec.value,
-            ttl: 300,
-            ...(rec.type === "MX" ? { priority: rec.priority ?? 10 } : {}),
-            proxied: false,
-          }),
+          body: JSON.stringify(
+            rec.type === "SRV"
+              ? (() => {
+                  const [priority, weight, port, target] = rec.value.split(/\s+/);
+                  return {
+                    type: "SRV",
+                    name: fqdn,
+                    ttl: 300,
+                    data: { priority: Number(priority), weight: Number(weight), port: Number(port), target },
+                  };
+                })()
+              : {
+                  type: rec.type,
+                  name: fqdn,
+                  content: rec.value,
+                  ttl: 300,
+                  ...(rec.type === "MX" ? { priority: rec.priority ?? 10 } : {}),
+                  proxied: false,
+                }
+          ),
         }
       );
 

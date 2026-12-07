@@ -48,7 +48,16 @@ function DnsHelperInner() {
       "",
       ...payload.records.map((r) => {
         const prio = r.type === "MX" && r.priority != null ? `${r.priority} ` : "";
-        const val = r.type === "TXT" ? `"${r.value}"` : r.value;
+        // Host names in a zone file must end with "." or they get $ORIGIN appended.
+        const fq = (v: string) => (v.endsWith(".") ? v : `${v}.`);
+        const val =
+          r.type === "TXT"
+            ? `"${r.value}"`
+            : r.type === "MX" || r.type === "CNAME"
+              ? fq(r.value)
+              : r.type === "SRV"
+                ? r.value.replace(/(\S+)$/, (t) => fq(t))
+                : r.value;
         return `${r.host}\t300\tIN\t${r.type}\t${prio}${val}`;
       }),
     ];

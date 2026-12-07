@@ -48,7 +48,7 @@ export function buildRecommendedDnsRecords(
     process.env.MAILGUN_API_KEY || process.env.MAILGUN_ACCOUNT_KEY
   );
   const spfIncludes = usesMailgun ? " include:mailgun.org" : "";
-  const serverIp = process.env.ZINQ_SERVER_IP?.trim() || "YOUR_SERVER_IP";
+  const serverIp = process.env.ZINQ_SERVER_IP?.trim() || "";
   const mailHostIsOwn = mailHost.toLowerCase().endsWith(`.${domain.toLowerCase()}`);
   const records = [
     {
@@ -87,7 +87,15 @@ export function buildRecommendedDnsRecords(
       purpose: "Protects your domain from spoofing (DMARC)",
     },
   ];
-  // The A record is only needed when the mail host lives under this domain.
-  const base = mailHostIsOwn ? records : records.filter((r) => r.type !== "A");
-  return [...base, ...mailgunDnsRecordsFor(domain)];
+  // The A record is only needed when the mail host lives under this domain,
+  // and only when we know the server's address (never show a placeholder).
+  const base = mailHostIsOwn && serverIp ? records : records.filter((r) => r.type !== "A");
+  // Optional SRV records (RFC 6186 + Outlook): mail apps find the server from
+  // just the address and password. Value is "priority weight port target".
+  const apps = [
+    { host: "_autodiscover._tcp", port: 443, purpose: "Lets Outlook set itself up (optional)" },
+    { host: "_imaps._tcp", port: 993, purpose: "Tells mail apps where to read mail (optional)" },
+    { host: "_submission._tcp", port: 587, purpose: "Tells mail apps where to send mail (optional)" },
+  ].map((r) => ({ type: "SRV", host: r.host, value: `0 1 ${r.port} ${mailHost}`, priority: null, purpose: r.purpose }));
+  return [...base, ...mailgunDnsRecordsFor(domain), ...apps];
 }

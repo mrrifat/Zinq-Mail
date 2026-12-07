@@ -5,6 +5,8 @@ export interface DnsCheckResult {
   spf: { ok: boolean; records: string[]; error?: string };
   dkim: { ok: boolean; records: string[]; error?: string };
   dmarc: { ok: boolean; records: string[]; error?: string };
+  /** Optional: SRV records that let mail apps set themselves up. Never blocks verification. */
+  apps?: { ok: boolean; records: string[]; error?: string };
 }
 
 export async function verifyDomainDns(
@@ -16,6 +18,7 @@ export async function verifyDomainDns(
     spf: { ok: false, records: [] },
     dkim: { ok: false, records: [] },
     dmarc: { ok: false, records: [] },
+    apps: { ok: false, records: [] },
   };
 
   try {
@@ -59,6 +62,18 @@ export async function verifyDomainDns(
   } catch (err) {
     result.dmarc.error =
       err instanceof Error ? err.message : "DMARC lookup failed";
+  }
+
+  try {
+    const found: string[] = [];
+    for (const name of ["_autodiscover._tcp", "_imaps._tcp", "_submission._tcp"]) {
+      const srv = await dns.resolveSrv(`${name}.${domain}`).catch(() => []);
+      for (const r of srv) found.push(`${name} ${r.priority} ${r.weight} ${r.port} ${r.name}`);
+    }
+    result.apps!.records = found;
+    result.apps!.ok = found.length > 0;
+  } catch (err) {
+    result.apps!.error = err instanceof Error ? err.message : "SRV lookup failed";
   }
 
   return result;

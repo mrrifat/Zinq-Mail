@@ -5,7 +5,7 @@ import { Check, Copy, CheckCircle2, Circle, AlertCircle, RefreshCw } from "lucid
 import type { DomainSummary } from "@/lib/types";
 
 type DnsRecord = NonNullable<DomainSummary["dnsRecords"]>[number];
-type CheckKey = "mx" | "spf" | "dkim" | "dmarc";
+type CheckKey = "mx" | "spf" | "dkim" | "dmarc" | "apps";
 type Checks = Partial<Record<CheckKey, { ok: boolean; records: string[]; error?: string }>>;
 
 interface Step {
@@ -19,8 +19,9 @@ interface Step {
 
 function buildSteps(domainName: string, records: DnsRecord[]): Step[] {
   const isSpf = (r: DnsRecord) => r.type === "TXT" && r.value.startsWith("v=spf1");
-  const isDkim = (r: DnsRecord) => /_domainkey$/i.test(r.host);
+  const isDkim = (r: DnsRecord) => /_domainkey(\.|$)/i.test(r.host);
   const isDmarc = (r: DnsRecord) => r.host === "_dmarc";
+  const isApps = (r: DnsRecord) => r.type === "SRV";
   const steps: Step[] = [
     {
       id: "mx",
@@ -55,7 +56,15 @@ function buildSteps(domainName: string, records: DnsRecord[]): Step[] {
       records: records.filter(isDmarc),
     },
   ];
-  const other = records.filter((r) => r.type !== "MX" && !isSpf(r) && !isDkim(r) && !isDmarc(r));
+  steps.push({
+    id: "apps",
+    label: "Mail apps",
+    title: "Let mail apps set themselves up (optional)",
+    why: "With these, Outlook, Thunderbird and other mail apps find the right server from just the email address and password. Mail works without them, but people would have to type the server settings by hand.",
+    tip: "Some providers ask for service and protocol separately: for _imaps._tcp the service is _imaps and the protocol is _tcp (TCP).",
+    records: records.filter(isApps),
+  });
+  const other = records.filter((r) => r.type !== "MX" && !isSpf(r) && !isDkim(r) && !isDmarc(r) && !isApps(r));
   if (other.length) {
     steps.push({
       id: "other",
@@ -84,6 +93,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
 
   const statusOf = (id: Step["id"]): "ok" | "missing" | "unknown" => {
     if (id === "other" || !checks?.[id]) return "unknown";
+    if (id === "apps") return checks[id]!.ok ? "ok" : "unknown";
     return checks[id]!.ok ? "ok" : "missing";
   };
 
@@ -177,7 +187,15 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
               <CopyField k={`${k}-type`} label="Type" value={r.type} />
               <CopyField k={`${k}-host`} label="Name / Host" value={r.host} />
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <CopyField k={`${k}-value`} label={r.type === "CNAME" ? "Points to" : "Value"} value={r.value} />
+                {r.type === "SRV" ? (
+                  <div className="grid grid-cols-[repeat(3,minmax(0,64px))_minmax(0,1fr)] gap-2">
+                    {(["Priority", "Weight", "Port", "Target"] as const).map((lbl, j) => (
+                      <CopyField key={lbl} k={`${k}-srv${j}`} label={lbl} value={r.value.split(/\s+/)[j] || ""} />
+                    ))}
+                  </div>
+                ) : (
+                  <CopyField k={`${k}-value`} label={r.type === "CNAME" ? "Points to" : "Value"} value={r.value} />
+                )}
                 {r.type === "MX" && r.priority != null && (
                   <CopyField k={`${k}-prio`} label="Priority" value={String(r.priority)} />
                 )}
