@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { verifyDomainDns } from "@/lib/mail/dns-check";
 import { verifyMailgunDomain } from "@/lib/mail/mailgun-domains";
 
@@ -12,12 +12,15 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (!isAdminRole(user.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const { id } = await context.params;
   const db = getDb();
   const domain = db
-    .prepare("SELECT id, name, dkim_selector FROM domains WHERE id = ?")
-    .get(id) as
+    .prepare("SELECT id, name, dkim_selector FROM domains WHERE id = ? AND org_id = ?")
+    .get(id, user.org_id || "org-default") as
     | { id: string; name: string; dkim_selector: string }
     | undefined;
 
