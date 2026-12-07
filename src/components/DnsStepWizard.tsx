@@ -101,7 +101,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
           type="button"
           onClick={() => copy(k, value)}
           title="Copy"
-          className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-left hover:border-slate-300 dark:hover:border-zinc-600 cursor-pointer"
+          className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-zinc-900 text-left hover:border-slate-300 dark:hover:border-zinc-600 cursor-pointer"
         >
           <span className={`${mono ? "font-mono" : ""} text-[11px] text-slate-800 dark:text-zinc-200 break-all`}>{value}</span>
           {copied === k ? (
@@ -118,9 +118,9 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
   const isLast = active >= steps.length - 1;
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-zinc-800 overflow-hidden">
+    <div className="rounded-xl border border-[#E3E6DE] dark:border-[#262E38] overflow-hidden">
       {/* Step tabs */}
-      <div className="flex overflow-x-auto border-b border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60">
+      <div className="flex overflow-x-auto border-b border-[#E3E6DE] dark:border-[#262E38] bg-slate-50/70 dark:bg-zinc-950/60">
         {steps.map((s, i) => {
           const st = statusOf(s.id);
           return (
@@ -172,7 +172,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
           return (
             <div
               key={k}
-              className="grid gap-2 sm:grid-cols-[70px_minmax(0,1fr)_minmax(0,2fr)] p-3 rounded-lg bg-slate-50 dark:bg-zinc-950/60 border border-slate-100 dark:border-zinc-800"
+              className="grid gap-2 sm:grid-cols-[70px_minmax(0,1fr)_minmax(0,2fr)] p-3 rounded-lg bg-white dark:bg-[#0D1014]/60 border border-slate-100 dark:border-zinc-800"
             >
               <CopyField k={`${k}-type`} label="Type" value={r.type} />
               <CopyField k={`${k}-host`} label="Name / Host" value={r.host} />
@@ -218,7 +218,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
             type="button"
             onClick={() => setActive((a) => Math.max(0, a - 1))}
             disabled={active === 0}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-semibold disabled:opacity-40 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] text-xs font-semibold disabled:opacity-40 cursor-pointer"
           >
             Back
           </button>
@@ -228,7 +228,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
                 type="button"
                 onClick={onVerify}
                 disabled={verifying}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${verifying ? "animate-spin" : ""}`} />
                 {verifying ? "Checking..." : "Check this step"}

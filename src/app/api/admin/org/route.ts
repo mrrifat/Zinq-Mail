@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getOrgUsageSummary } from "@/lib/cloud/plans";
 import { getZinqEdition } from "@/lib/edition";
+import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 
 export async function GET() {
   const actor = await getSessionUser();
@@ -24,9 +25,9 @@ export async function GET() {
 
   const stats = db
     .prepare(
-      `SELECT COUNT(*) as userCount,
-              SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as activeCount,
-              SUM(storage_used_bytes) as totalStorageBytes
+      `SELECT COUNT(*) as "userCount",
+              SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as "activeCount",
+              SUM(storage_used_bytes) as "totalStorageBytes"
        FROM users WHERE org_id = ?`
     )
     .get(orgId) as {
@@ -40,6 +41,10 @@ export async function GET() {
     org,
     stats,
     usage: getOrgUsageSummary(db, orgId),
+    billing:
+      getZinqEdition() === "cloud"
+        ? (({ state, trialDaysLeft, message }) => ({ state, trialDaysLeft, message }))(getOrgBillingAccess(db, orgId))
+        : null,
   });
 }
 

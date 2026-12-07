@@ -122,7 +122,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
 
   if (!info) {
     return (
-      <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 text-sm text-slate-500">
+      <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-6 text-sm text-slate-500">
         {error || "Loading billing…"}
       </div>
     );
@@ -224,7 +224,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
               return (
                 <div
                   key={p.id}
-                  className={`flex flex-col rounded-xl border p-4 ${isCurrent ? "border-[#11151B] dark:border-white" : "border-slate-200 dark:border-zinc-800"}`}
+                  className={`flex flex-col rounded-xl border p-4 ${isCurrent ? "border-[#11151B] dark:border-white" : "border-[#E3E6DE] dark:border-[#262E38]"}`}
                 >
                   <div className="text-sm font-bold">{p.name}</div>
                   <div className="mt-1 text-2xl font-bold">
