@@ -22,6 +22,7 @@ import {
 } from "../lib/mail/imap-store";
 import { addStorageUsage } from "../lib/mail/routing";
 import { permanentlyDeleteMessage } from "../lib/mail/message-cleanup";
+import { scanRawMessage } from "../lib/mail/clamav";
 
 export interface ImapServerOptions {
   tls?: { key: Buffer; cert: Buffer } | null;
@@ -894,6 +895,18 @@ class ImapSession {
     const isAnswered = flagsUpper.includes("\\ANSWERED") ? 1 : 0;
 
     const parsed = await simpleParser(rawBuffer);
+    const scan = await scanRawMessage(
+      rawBuffer,
+      (parsed.attachments || []).map((att) => ({ filename: att.filename || "attachment", content: att.content }))
+    );
+    if (!scan.clean) {
+      this.sendLine(
+        scan.scannerError
+          ? `${tag} NO [UNAVAILABLE] Virus scanner unavailable, try again later`
+          : `${tag} NO [ALERT] Message refused: ${scan.signature || "malware found"}`
+      );
+      return;
+    }
     const db = getDb();
     const blob = getBlobStorage();
 

@@ -35,6 +35,8 @@ Claude and Antigravity both work on this repo. Read this before changing code. K
 
 Code in `src/lib/security/` (security log, org policy: require 2FA + IP allowlist, sign-in alerts, passkeys, multi-step login tokens) and `src/lib/mail/phishing.ts`, `src/lib/mail/smime.ts`. Every sign-in path goes through `completeLogin` in `login-flow.ts`. The public page `/security` must only list what is true; update it when these change.
 
+Virus scanning (`src/lib/mail/clamav.ts`) is required when `ZINQ_CLAMAV_HOST` is set: inbound SMTP, sending, IMAP APPEND and imports all scan, and a clamd outage defers inbound mail with 451 instead of letting it in unscanned (`ZINQ_CLAMAV_FAIL_CLOSED=false` turns that off). The mail container logs `[ClamAV] ...` at start-up saying whether scanning works.
+
 ## Roles
 
 Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `ROLES.md`; the rules live in `src/lib/roles.ts`. Use `canGrantRole` / `checkUserChange` / `canManageBilling` instead of raw `isAdminRole` when a change touches roles, owners or billing.
@@ -50,7 +52,7 @@ Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (76 tests).
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (79 tests).
 - If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108, mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27.
 
 ## Git and deploy

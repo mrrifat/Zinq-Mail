@@ -7,7 +7,7 @@ import { getDb } from "../lib/db";
 import { getBlobStorage, normalizeDataRegion } from "../lib/storage/blob";
 import { verifyInboundAuth } from "../lib/mail/inbound-auth";
 import { evaluateSpam } from "../lib/mail/spam";
-import { scanAttachmentsWithClamAv } from "../lib/mail/clamav";
+import { pingClamd, scanRawMessage } from "../lib/mail/clamav";
 import { checkSmime, saveSmimeResult } from "../lib/mail/smime";
 import {
   addStorageUsage,
@@ -149,7 +149,9 @@ const server = new SMTPServer({
             .trim()
         ).slice(0, 140);
 
-        const clamRes = await scanAttachmentsWithClamAv(
+        // Virus scan of the whole message (body, attachments, nested mail).
+        const clamRes = await scanRawMessage(
+          rawBuffer,
           (parsed.attachments || []).map((a) => ({
             filename: a.filename || "attachment",
             content: a.content,
@@ -157,9 +159,14 @@ const server = new SMTPServer({
         );
         if (!clamRes.clean) {
           const err = new Error(
-            `554 5.7.1 ${clamRes.reason || "Malware detected in attachment"}`
+            clamRes.scannerError
+              ? "4.7.1 Virus scanner temporarily unavailable, please retry later"
+              : `5.7.1 ${clamRes.reason || "Malware detected in message"}`
           ) as Error & { responseCode?: number };
-          err.responseCode = 554;
+          err.responseCode = clamRes.scannerError ? 451 : 554;
+          if (!clamRes.scannerError) {
+            console.warn(`[Zinq SMTP] Rejected infected message from ${mailFromAddr || fromEmail}: ${clamRes.signature || clamRes.reason}`);
+          }
           return callback(err);
         }
 
@@ -337,6 +344,13 @@ const server = new SMTPServer({
       }
     });
   },
+});
+
+// Say plainly at start-up whether virus scanning works.
+void pingClamd().then((state) => {
+  if (state === "ok") console.log("[ClamAV] Virus scanner connected: every message and attachment is scanned.");
+  else if (state === "off") console.warn("[ClamAV] ZINQ_CLAMAV_HOST is not set: mail is NOT being virus-scanned.");
+  else console.error(`[ClamAV] Virus scanner unreachable (${state}). Incoming mail will be deferred with 451 until it is back.`);
 });
 
 server.on("error", (err) => {
