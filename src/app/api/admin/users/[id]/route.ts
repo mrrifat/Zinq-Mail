@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { checkUserChange } from "@/lib/roles";
 
 const patchUserSchema = z.object({
   role: z.enum(["owner", "admin", "member"]).optional(),
@@ -31,11 +32,26 @@ export async function PATCH(
 
   const db = getDb();
   const target = db
-    .prepare("SELECT id, org_id FROM users WHERE id = ?")
-    .get(id) as { id: string; org_id: string } | undefined;
+    .prepare("SELECT id, org_id, role, status FROM users WHERE id = ?")
+    .get(id) as
+    | { id: string; org_id: string; role: string; status: string }
+    | undefined;
 
   if (!target || target.org_id !== (actor.org_id || "org-default")) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+
+  const denied = checkUserChange(
+    db,
+    { ...actor, org_id: actor.org_id || "org-default" },
+    target,
+    {
+      role: parsed.data.role,
+      suspend: parsed.data.status === "suspended",
+    }
+  );
+  if (denied) {
+    return NextResponse.json({ error: denied }, { status: 403 });
   }
 
   if (parsed.data.role) {
@@ -98,9 +114,19 @@ export async function DELETE(
   }
 
   const db = getDb();
-  db.prepare("DELETE FROM users WHERE id = ? AND org_id = ?").run(
-    id,
-    actor.org_id || "org-default"
-  );
+  const orgId = actor.org_id || "org-default";
+  const target = db
+    .prepare("SELECT id, org_id, role FROM users WHERE id = ? AND org_id = ?")
+    .get(id, orgId) as { id: string; org_id: string; role: string } | undefined;
+  if (!target) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+  const denied = checkUserChange(db, { ...actor, org_id: orgId }, target, {
+    remove: true,
+  });
+  if (denied) {
+    return NextResponse.json({ error: denied }, { status: 403 });
+  }
+  db.prepare("DELETE FROM users WHERE id = ? AND org_id = ?").run(id, orgId);
   return NextResponse.json({ ok: true });
 }
