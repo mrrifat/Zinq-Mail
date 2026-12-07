@@ -51,7 +51,19 @@ test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS recor
     keys.selector,
     keys.publicKey
   );
-  assert.equal(records.length, 5);
+  // MX, SPF, DKIM, DMARC + 3 optional SRV; no A record without ZINQ_SERVER_IP (no placeholders)
+  assert.equal(records.length, 7);
+  assert.ok(!records.some((r) => /YOUR_|placeholder/i.test(r.value)), "no placeholder values");
+  assert.ok(records.some((r) => r.type === "SRV" && r.host === "_imaps._tcp" && r.value === "0 1 993 mail.example.com"));
+  const withIp = (() => {
+    process.env.ZINQ_SERVER_IP = "203.0.113.5";
+    try {
+      return buildRecommendedDnsRecords("example.com", keys.selector, keys.publicKey);
+    } finally {
+      delete process.env.ZINQ_SERVER_IP;
+    }
+  })();
+  assert.ok(withIp.some((r) => r.type === "A" && r.host === "mail" && r.value === "203.0.113.5"));
   assert.ok(
     records.some((r) => r.type === "MX" && r.value === "mail.example.com")
   );
