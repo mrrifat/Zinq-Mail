@@ -77,7 +77,14 @@ async function route(req: NextRequest): Promise<NextResponse> {
   if (free) {
     if (host !== free) return NextResponse.redirect(`https://${free}${pathname}${req.nextUrl.search}`, 308);
     if (pathname === "/") return NextResponse.rewrite(new URL(`/free-domain/${free}${req.nextUrl.search}`, req.url));
-    if (pathname === "/robots.txt" || pathname === "/sitemap.xml" || pathname.startsWith("/.well-known/")) {
+    if (
+      pathname === "/robots.txt" ||
+      pathname === "/sitemap.xml" ||
+      pathname.startsWith("/.well-known/") ||
+      // The maintenance gate must work on this host, or its cookie lands on zinqmail.com.
+      pathname === "/gate" ||
+      pathname.startsWith("/api/gate")
+    ) {
       return NextResponse.next();
     }
     return NextResponse.redirect(`${mainSiteOrigin()}${pathname}${req.nextUrl.search}`, 308);
