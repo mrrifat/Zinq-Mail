@@ -11,6 +11,7 @@ import { getDb } from "@/lib/db";
 import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
+import { provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
@@ -118,6 +119,9 @@ export async function POST(req: NextRequest) {
     `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified, org_id)
      VALUES (?, ?, 'zinq', ?, ?, 0, ?)`
   ).run(domainId, parsed.data.domainName, dkim.publicKey, dkim.privateKey, orgId);
+
+  // Add the domain to Mailgun so it can send as itself once DNS is in.
+  await provisionMailgunDomain(parsed.data.domainName);
 
   db.prepare(
     `INSERT INTO users (id, email, name, password_hash, domain_id, org_id, role, status, storage_quota_bytes)
