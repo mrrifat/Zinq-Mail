@@ -14,6 +14,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
+import { DnsStepWizard } from "./DnsStepWizard";
 
 interface DnsSetupCardProps {
   domain: DomainSummary;
@@ -270,7 +271,7 @@ export function DnsSetupCard({
             I&apos;ll do it myself
           </div>
           <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-            Copy MX, SPF, DKIM, and DMARC values or export a zone file.
+            Step by step: each record, what it does, and a check.
           </p>
         </button>
       </div>
@@ -485,72 +486,15 @@ export function DnsSetupCard({
             </button>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-zinc-800 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-slate-500">
-                <tr>
-                  <th className="px-3 py-2">Type</th>
-                  <th className="px-3 py-2">Host</th>
-                  <th className="px-3 py-2">Value</th>
-                  <th className="px-3 py-2 text-right">Copy</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                {records.map((rec, i) => {
-                  const key = `${domain.id}-${i}`;
-                  return (
-                    <tr key={key}>
-                      <td className="px-3 py-2 font-mono font-semibold">{rec.type}</td>
-                      <td className="px-3 py-2 font-mono text-slate-600 dark:text-zinc-300">
-                        {rec.host}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-slate-700 dark:text-zinc-300 max-w-xs truncate">
-                        {rec.priority != null ? `${rec.priority} ` : ""}
-                        {rec.value}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => copyValue(key, rec.value)}
-                          className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
-                          title="Copy value"
-                        >
-                          {copiedKey === key ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-500" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5 text-slate-400" />
-                          )}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <DnsStepWizard
+            domain={domain}
+            checks={verifyResult?.checks}
+            verifying={verifying}
+            onVerify={onVerify}
+          />
         </div>
       )}
 
-      {/* Live DNS check pills */}
-      {verifyResult?.checks && (
-        <div className="flex flex-wrap gap-2">
-          {(["mx", "spf", "dkim", "dmarc"] as const).map((k) => {
-            const c = verifyResult.checks![k];
-            return (
-              <span
-                key={k}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold ${
-                  c.ok
-                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-                    : "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300"
-                }`}
-              >
-                {k.toUpperCase()}: {c.ok ? "OK" : "MISSING"}
-              </span>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }
