@@ -8,6 +8,7 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
+import { logUserEvent } from "@/lib/security/events";
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
@@ -71,5 +72,6 @@ export async function POST(req: NextRequest) {
     metadata: { revokeOthers: Boolean(parsed.data.revokeOthers) },
   });
 
+  logUserEvent(db, user, "password.changed", req.headers);
   return NextResponse.json({ ok: true });
 }

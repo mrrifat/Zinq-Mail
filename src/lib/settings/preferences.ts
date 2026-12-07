@@ -79,6 +79,7 @@ export const userPreferencesSchema = z.object({
 
   // 11. Security
   recoveryEmail: z.string().max(254).default(""),
+  loginAlerts: z.boolean().default(true),
 
   // 14. Appearance
   themeId: z.string().max(40).default("zinq-light"),

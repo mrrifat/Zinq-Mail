@@ -7,6 +7,7 @@ import {
   listAppPasswords,
   revokeAppPassword,
 } from "@/lib/mail/mail-auth";
+import { logUserEvent } from "@/lib/security/events";
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(60),
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
     }
     const db = getDb();
     const created = await createAppPassword(db, user.id, parsed.data.name);
+    logUserEvent(db, user, "app_password.created", req.headers, parsed.data.name);
     return NextResponse.json({ appPassword: created }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
@@ -54,5 +56,6 @@ export async function DELETE(req: NextRequest) {
   }
   const db = getDb();
   revokeAppPassword(db, user.id, id);
+  logUserEvent(db, user, "app_password.revoked", req.headers);
   return NextResponse.json({ ok: true });
 }

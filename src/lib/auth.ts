@@ -3,9 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getDb, getDbPath } from "./db";
 import { effectiveRole } from "./roles";
+import { getClientIp } from "./rate-limit";
+import { getOrgSecurityPolicy, isIpAllowed } from "./security/org-policy";
 
 export const SESSION_COOKIE = "zinq_session";
 
@@ -13,7 +15,7 @@ const globalForSecret = globalThis as unknown as {
   __zinqJwtSecret?: Uint8Array;
 };
 
-function getJwtSecret(): Uint8Array {
+export function getJwtSecret(): Uint8Array {
   if (globalForSecret.__zinqJwtSecret) {
     return globalForSecret.__zinqJwtSecret;
   }
@@ -161,6 +163,12 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       .get(userId) as Omit<SessionUser, "sessionId"> | undefined;
 
     if (!user || user.status === "suspended") return null;
+    // Organisation IP allowlist applies to every request, not just sign-in.
+    const policy = getOrgSecurityPolicy(db, user.org_id);
+    if (policy.ipAllowlist.length > 0) {
+      const ip = getClientIp(await headers());
+      if (!isIpAllowed(ip, policy.ipAllowlist)) return null;
+    }
     // Zinq Free users are always plain members (ROLES.md).
     return { ...user, role: effectiveRole(user.org_id, user.role), sessionId };
   } catch {

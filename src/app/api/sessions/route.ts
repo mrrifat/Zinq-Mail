@@ -5,6 +5,7 @@ import {
   revokeOtherSessions,
   revokeSession,
 } from "@/lib/auth";
+import { logUserEvent } from "@/lib/security/events";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -48,11 +49,13 @@ export async function DELETE(req: NextRequest) {
 
   if (others && user.sessionId) {
     revokeOtherSessions(user.sessionId, user.id);
+    logUserEvent(getDb(), user, "session.revoked", req.headers, "all other devices");
     return NextResponse.json({ ok: true });
   }
 
   if (id) {
     revokeSession(id, user.id);
+    logUserEvent(getDb(), user, "session.revoked", req.headers);
     return NextResponse.json({ ok: true });
   }
 

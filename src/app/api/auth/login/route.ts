@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import {
-  createUserSession,
-  SESSION_COOKIE,
-  signSessionToken,
-  verifyPassword,
-} from "@/lib/auth";
+import { verifyPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTotpCode } from "@/lib/totp";
-import { getOrgEnterpriseStatus, recordEeAuditIfActive } from "@/lib/ee-guard";
+import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
+import { logSecurityEvent } from "@/lib/security/events";
+import { completeLogin, requestMeta, signFlowToken } from "@/lib/security/login-flow";
+import { checkOrgIpPolicy, getOrgSecurityPolicy } from "@/lib/security/org-policy";
 import { getSsoConfig } from "@ee/sso";
 
 const loginSchema = z.object({
@@ -87,8 +85,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const meta = requestMeta(req);
+    const ipBlocked = checkOrgIpPolicy(db, orgId, ip);
+    if (ipBlocked) {
+      logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.blocked_ip", ...meta });
+      return NextResponse.json({ error: ipBlocked }, { status: 403 });
+    }
+
     const valid = await verifyPassword(parsed.data.password, user.password_hash);
     if (!valid) {
+      logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.failed", ...meta, detail: "wrong password" });
       return NextResponse.json(
         { error: "Invalid email or password" },
         { status: 401 }
@@ -106,51 +112,27 @@ export async function POST(req: NextRequest) {
         );
       }
       if (!verifyTotpCode(user.totp_secret, parsed.data.totpCode)) {
+        logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.failed", ...meta, detail: "wrong 2FA code" });
         return NextResponse.json(
           { requires2fa: true, error: "Invalid 2FA code" },
           { status: 401 }
         );
       }
+    } else if (getOrgSecurityPolicy(db, orgId).require2fa) {
+      // The organisation requires 2FA and this user hasn't set it up yet:
+      // no session until they do (finished at /api/auth/2fa-setup).
+      const setupToken = await signFlowToken("2fa-setup", { userId: user.id });
+      return NextResponse.json(
+        {
+          requires2faSetup: true,
+          setupToken,
+          error: "Your organisation requires two-factor authentication. Set it up to continue.",
+        },
+        { status: 401 }
+      );
     }
 
-    const sessionId = createUserSession(user.id, {
-      userAgent: req.headers.get("user-agent") || "",
-      ip,
-    });
-
-    const token = await signSessionToken({
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-      sessionId,
-    });
-
-    recordEeAuditIfActive(orgId, {
-      actorId: user.id,
-      actorEmail: user.email,
-      action: "auth.login",
-      target: user.email,
-      ip,
-    });
-
-    const res = NextResponse.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-        avatar_color: user.avatar_color,
-      },
-    });
-
-    res.cookies.set(SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 14,
-    });
-
-    return res;
+    return completeLogin(db, req, { ...user, org_id: orgId });
   } catch (err) {
     console.error("[Login Error]", err);
     return NextResponse.json({ error: "Login failed" }, { status: 500 });
