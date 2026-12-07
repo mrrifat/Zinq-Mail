@@ -5,7 +5,7 @@ import { workspaceCostPost } from "./posts/google-workspace-cost";
 import { spfDkimDmarcPost } from "./posts/spf-dkim-dmarc";
 import { freeAddressesPost } from "./posts/free-addresses";
 
-export type { BlogPost, BlogTag, BlogBlock } from "./types";
+export type { BlogPost, BlogTag, BlogBlock, BlogFaq } from "./types";
 
 export const BLOG_TAGS: { id: BlogTag; label: string; description: string }[] = [
   { id: "news", label: "News", description: "Launches and announcements from Zinq Mail." },
@@ -59,4 +59,22 @@ export function formatPostDate(iso: string): string {
 /** Strip the inline link/bold markup for plain-text uses (RSS, meta). */
 export function plainText(text: string): string {
   return text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1");
+}
+
+/** Plain text of a post (for word count). */
+export function postText(p: BlogPost): string {
+  const parts: string[] = [p.title];
+  for (const b of p.body) {
+    if (b.type === "ul" || b.type === "ol") parts.push(...b.items);
+    else if (b.type === "table") parts.push(...b.headers, ...b.rows.flat());
+    else parts.push(b.text);
+  }
+  for (const f of p.faq ?? []) parts.push(f.q, f.a);
+  return plainText(parts.join(" "));
+}
+
+/** Other live posts, same topic first. */
+export function relatedPosts(p: BlogPost, n = 2): BlogPost[] {
+  const others = getPosts().filter((o) => o.slug !== p.slug);
+  return [...others.filter((o) => o.tag === p.tag), ...others.filter((o) => o.tag !== p.tag)].slice(0, n);
 }

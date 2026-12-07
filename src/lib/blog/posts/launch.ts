@@ -5,12 +5,20 @@ import type { BlogPost } from "../types";
 export const launchPost: BlogPost = {
   slug: "zinq-mail-launch",
   title: "Zinq Mail is live: business email without the per-seat tax",
+  seoTitle: "Zinq Mail Launches: Open-Source Business Email, Flat Price",
+  keywords: ["business email", "open source email hosting", "flat price email hosting", "custom domain email", "Zinq Mail"],
   description:
-    "Zinq Mail is open for business. Email on your own domain for the whole team at one flat price, plus the story of why we built it.",
+    "Zinq Mail is now open: open-source business email on your own domain at one flat price, not per user. Here is why we built it and what you get.",
   tag: "news",
   date: "2026-12-12",
   author: "The Zinq Mail Team",
   readMinutes: 5,
+  faq: [
+    { q: "What is Zinq Mail?", a: "Zinq Mail is business email on your own domain, with one flat price for a band of mailboxes instead of a fee per person. It's open source (AGPL-3.0), so you can use our hosted Zinq Cloud or run it on your own server." },
+    { q: "Is Zinq Mail free?", a: "The software is free to self-host. Zinq Cloud, where we run everything for you, is paid. See [pricing](/pricing) for the current plans." },
+    { q: "Can I use Zinq Mail with Outlook, Apple Mail or my phone?", a: "Yes. Zinq Mail supports standard IMAP and SMTP, so any mail app works. The [mail apps guide](/docs/mail-clients) has the settings." },
+    { q: "Can I pay without a subscription?", a: "Yes. You can pay once for a full year by card, or by Alipay where it's available. It doesn't renew on its own." },
+  ],
   body: [
     {
       type: "p",
@@ -37,6 +45,7 @@ export const launchPost: BlogPost = {
         "**Your own domain.** Add a domain and Zinq gives you every DNS record you need, with a checker that tells you exactly what's missing. Our [DNS helper](/dns-helper) works even before you sign up.",
         "**Works with any mail app.** Use the webmail, or connect Apple Mail, Outlook, Thunderbird or your phone over standard IMAP and SMTP.",
         "**Bring your old mail.** The built-in importer copies mail from your current provider over IMAP and picks up where it left off if the connection drops.",
+        "**Pay how you like.** Monthly, yearly, or pay once for a full year by card or Alipay, with no auto-renewal.",
         "**Open source.** The whole stack is AGPL-3.0. Run it on your own server for free, or let us run it for you on Zinq Cloud.",
       ],
     },
@@ -58,7 +67,6 @@ export const launchPost: BlogPost = {
     {
       type: "ul",
       items: [
-        "One-time yearly payments, including Alipay, for people who can't use a card subscription.",
         "More guides on this blog, from moving off Google Workspace to getting every email into the inbox.",
       ],
     },
