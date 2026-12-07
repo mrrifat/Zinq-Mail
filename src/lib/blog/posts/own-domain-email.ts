@@ -3,12 +3,20 @@ import type { BlogPost } from "../types";
 export const ownDomainEmailPost: BlogPost = {
   slug: "how-to-set-up-email-on-your-own-domain",
   title: "How to set up email on your own domain (step by step)",
+  seoTitle: "How to Set Up Email on Your Own Domain (2026 Guide)",
+  keywords: ["set up email on your own domain", "custom domain email", "professional email address", "MX record setup", "business email setup"],
   description:
-    "Get an address like you@yourcompany.com in under an hour: pick a host, add five DNS records, test delivery and move your old mail.",
+    "Set up email on your own domain in under an hour: choose a host, add the MX, SPF, DKIM and DMARC records, test delivery and move your old mail.",
   tag: "guides",
   date: "2026-12-12",
   author: "Zinq Mail team",
   readMinutes: 7,
+  faq: [
+    { q: "Can I use my own domain for email without a website?", a: "Yes. Email and websites are separate. You only need the domain and an email host; the MX record points mail to your host whether or not a website exists." },
+    { q: "How long does it take for DNS changes to work?", a: "Usually a few minutes. Some registrars take up to a few hours, and in rare cases up to 48 hours. Zinq keeps checking and tells you when each record passes." },
+    { q: "Will I lose email while I switch providers?", a: "Not if you import your old mail first and switch the MX record last. During the switch, mail may arrive at either provider for a short time, so keep the old account open for a few days." },
+    { q: "Do I need a separate mailbox for support@ or info@?", a: "No. Use an alias or a shared inbox. On Zinq Mail these are included and don't count as extra paid seats." },
+  ],
   body: [
     {
       type: "p",

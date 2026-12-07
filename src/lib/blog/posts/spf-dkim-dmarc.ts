@@ -3,12 +3,20 @@ import type { BlogPost } from "../types";
 export const spfDkimDmarcPost: BlogPost = {
   slug: "spf-dkim-dmarc-explained",
   title: "SPF, DKIM and DMARC explained in plain English",
+  seoTitle: "SPF, DKIM and DMARC Explained: Stop Emails Going to Spam",
+  keywords: ["SPF DKIM DMARC", "what is DMARC", "SPF record example", "DKIM record", "emails going to spam"],
   description:
-    "Why your emails land in spam, and the three DNS records that fix it. What SPF, DKIM and DMARC do, with examples you can copy.",
+    "Why business emails land in spam, and the three DNS records that fix it. SPF, DKIM and DMARC explained in plain English, with examples to copy.",
   tag: "guides",
   date: "2026-12-12",
   author: "Zinq Mail team",
   readMinutes: 6,
+  faq: [
+    { q: "Do I need all three: SPF, DKIM and DMARC?", a: "Yes. Gmail and Yahoo expect bulk senders to have all three, and every provider trusts mail that passes them more. Even a small business benefits, because it stops others from sending as your domain." },
+    { q: "Can I have two SPF records?", a: "No. A domain must have exactly one SPF record. Two records make SPF fail. Merge every service into one line with several include: parts." },
+    { q: "What DMARC policy should I start with?", a: "Start with p=none to collect reports without affecting delivery. Move to p=quarantine once all your real mail passes, then p=reject." },
+    { q: "How do I check if my SPF, DKIM and DMARC are working?", a: "Open a message you sent in Gmail and choose Show original, or paste your domain into the free [DNS helper](/dns-helper)." },
+  ],
   body: [
     {
       type: "p",

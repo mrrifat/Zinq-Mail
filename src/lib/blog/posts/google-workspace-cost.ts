@@ -17,11 +17,19 @@ const gb = (bytes: number) => Math.round(bytes / 1024 ** 3);
 export const workspaceCostPost: BlogPost = {
   slug: "zinq-mail-vs-google-workspace-cost",
   title: "Zinq Mail vs Google Workspace: what a team really pays for email",
+  seoTitle: "Zinq Mail vs Google Workspace Pricing: Real Team Costs",
+  keywords: ["Google Workspace alternative", "Google Workspace pricing", "cheaper business email", "business email cost per user", "Zinq Mail vs Google Workspace"],
   description: `Google Workspace costs ${usd(GW_STARTER)} to ${usd(GW_STANDARD)} per person per month. Here's what 15 and 50 people pay on each, and when Google is still the better choice.`,
   tag: "guides",
   date: "2026-12-12",
   author: "Zinq Mail team",
   readMinutes: 5,
+  faq: [
+    { q: "How much does Google Workspace cost per user?", a: `At list price in the US, Business Starter is ${usd(GW_STARTER)} per user per month on an annual plan (${usd(GW_STARTER_FLEX)} paid monthly), and Business Standard is ${usd(GW_STANDARD)} per user per month on an annual plan.` },
+    { q: "What is the cheapest alternative to Google Workspace for business email?", a: `If you only need email, calendar and contacts on your own domain, a flat-priced host like Zinq Mail costs much less for teams. ${team.name} covers up to ${team.maxMailboxes} mailboxes for ${usd(team.yearlyPriceUsd)} a month, billed yearly.` },
+    { q: "Can I move my email from Google Workspace to Zinq Mail?", a: "Yes. Zinq's importer copies your mail over IMAP and resumes if it's interrupted. Then you change your MX record to point to Zinq." },
+    { q: "Does Zinq Mail include Docs, Drive or video calls?", a: "No. Zinq Mail is email, calendar and contacts. If your team depends on Google Docs, Drive and Meet, Workspace may still be the better choice." },
+  ],
   body: [
     {
       type: "p",
