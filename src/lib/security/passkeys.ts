@@ -38,6 +38,20 @@ export function ensurePasskeysTable(db: DatabaseSync) {
   readyDbs.add(db);
 }
 
+export function hasPasskey(db: DatabaseSync, userId: string): boolean {
+  ensurePasskeysTable(db);
+  return Boolean(db.prepare("SELECT 1 AS x FROM passkeys WHERE user_id = ? LIMIT 1").get(userId));
+}
+
+/** A passkey is a second factor on its own (device + biometric or PIN), so it counts as 2FA. */
+export function hasSecondFactor(db: DatabaseSync, user: { id: string; totp_enabled?: number | null }): boolean {
+  return Number(user.totp_enabled) === 1 || hasPasskey(db, user.id);
+}
+
+/** SQL condition: the users row aliased "u" has neither an authenticator app nor a passkey. */
+export const NO_SECOND_FACTOR_SQL =
+  "(u.totp_enabled IS NULL OR u.totp_enabled != 1) AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.user_id = u.id)";
+
 export function listPasskeys(db: DatabaseSync, userId: string): PasskeyRow[] {
   ensurePasskeysTable(db);
   return db

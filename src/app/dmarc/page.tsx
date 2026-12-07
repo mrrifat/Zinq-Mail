@@ -102,7 +102,7 @@ export default function DmarcPage() {
         return;
       }
       setIpRep(data);
-      if (!ipInput && data.ip) setIpInput(data.ip);
+      if (data.ip) setIpInput(data.ip);
     } catch {
       setIpError("Network error checking IP reputation");
     } finally {
@@ -113,7 +113,6 @@ export default function DmarcPage() {
   useEffect(() => {
     const t = setTimeout(() => {
       void loadReports("");
-      void checkIp("");
     }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,10 +258,11 @@ export default function DmarcPage() {
             <div>
               <h2 className="text-sm font-semibold flex items-center gap-2">
                 <Server className="w-4 h-4 text-copper-700 dark:text-copper-400" />
-                Sending IP Reputation & DNSBL Monitor
+                IP blocklist check
               </h2>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Check reverse DNS (PTR) and real-time blocklist status across Spamhaus, SpamCop, Barracuda, and SORBS.
+                Your mail is sent through Mailgun, which looks after its own sending addresses. Use this to check
+                any IP from your DMARC reports (click one below) against Spamhaus, SpamCop, Barracuda and SORBS.
               </p>
             </div>
             <form
