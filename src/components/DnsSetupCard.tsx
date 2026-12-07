@@ -28,6 +28,8 @@ interface DnsSetupCardProps {
   };
   verifying?: boolean;
   onVerify?: () => void;
+  /** The console already shows the domain name and status above the card. */
+  hideTitle?: boolean;
 }
 
 type SetupPath = "auto" | "webmaster" | "manual";
@@ -43,6 +45,7 @@ export function DnsSetupCard({
   verifying,
   onVerify,
   onVerified,
+  hideTitle,
 }: DnsSetupCardProps) {
   const [path, setPath] = useState<SetupPath>("auto");
   const [copiedKey, setCopiedKey] = useState("");
@@ -182,6 +185,9 @@ export function DnsSetupCard({
     <div className="space-y-4">
       {/* Header + Verify button */}
       <div className="flex flex-wrap items-center justify-between gap-3">
+        {hideTitle ? (
+          <p className="text-[13px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">How do you want to add the records?</p>
+        ) : (
         <div>
           <div className="flex items-center gap-2">
             <h3 className="font-[family-name:var(--font-display)] text-base font-semibold text-slate-900 dark:text-white">
@@ -200,16 +206,17 @@ export function DnsSetupCard({
             )}
           </div>
         </div>
+        )}
 
         {onVerify && (
           <button
             type="button"
             onClick={onVerify}
             disabled={verifying}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 transition cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${verifying ? "animate-spin" : ""}`} />
-            {verifying ? "Checking DNS..." : "Verify DNS"}
+            {verifying ? "Checking DNS..." : "Check DNS now"}
           </button>
         )}
       </div>
@@ -219,10 +226,10 @@ export function DnsSetupCard({
         <button
           type="button"
           onClick={() => setPath("auto")}
-          className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+          className={`p-3.5 rounded-[12px] border text-left transition cursor-pointer ${
             path === "auto"
-              ? "border-[#11151B] dark:border-[var(--env-accent)] bg-[#F7F8F4] dark:bg-zinc-800/70"
-              : "border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800/40"
+              ? "border-[#E8693A] bg-[#FDF1EB] dark:bg-[#E8693A]/10"
+              : "border-[#E3E6DE] dark:border-[#262E38] hover:border-[#C9CDC2] dark:hover:border-[#3A434F]"
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-1">
@@ -242,10 +249,10 @@ export function DnsSetupCard({
         <button
           type="button"
           onClick={() => setPath("webmaster")}
-          className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+          className={`p-3.5 rounded-[12px] border text-left transition cursor-pointer ${
             path === "webmaster"
-              ? "border-[#11151B] dark:border-[var(--env-accent)] bg-[#F7F8F4] dark:bg-zinc-800/70"
-              : "border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800/40"
+              ? "border-[#E8693A] bg-[#FDF1EB] dark:bg-[#E8693A]/10"
+              : "border-[#E3E6DE] dark:border-[#262E38] hover:border-[#C9CDC2] dark:hover:border-[#3A434F]"
           }`}
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white mb-1">
@@ -253,17 +260,17 @@ export function DnsSetupCard({
             Send to my web person
           </div>
           <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-            Generate a scoped DNS helper link with no console login needed.
+            Get a link with the records and steps to send them. No login needed.
           </p>
         </button>
 
         <button
           type="button"
           onClick={() => setPath("manual")}
-          className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+          className={`p-3.5 rounded-[12px] border text-left transition cursor-pointer ${
             path === "manual"
-              ? "border-[#11151B] dark:border-[var(--env-accent)] bg-[#F7F8F4] dark:bg-zinc-800/70"
-              : "border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800/40"
+              ? "border-[#E8693A] bg-[#FDF1EB] dark:bg-[#E8693A]/10"
+              : "border-[#E3E6DE] dark:border-[#262E38] hover:border-[#C9CDC2] dark:hover:border-[#3A434F]"
           }`}
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white mb-1">
@@ -278,7 +285,7 @@ export function DnsSetupCard({
 
       {/* Path 1: Connect automatically */}
       {path === "auto" && (
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-3">
+        <div className="p-4 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-slate-50/70 dark:bg-zinc-950/60 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-slate-600 dark:text-zinc-300 max-w-md">
               We look up where {domain.name}&apos;s DNS is managed. If your provider supports
@@ -328,7 +335,7 @@ export function DnsSetupCard({
                     href={plan.dnsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 font-semibold hover:bg-white dark:hover:bg-zinc-800"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] font-semibold hover:bg-white dark:hover:bg-zinc-800"
                   >
                     Open {plan.provider} DNS settings <ExternalLink className="h-3 w-3" />
                   </a>
@@ -336,7 +343,7 @@ export function DnsSetupCard({
                 <button
                   type="button"
                   onClick={() => setPath("manual")}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 font-semibold hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] font-semibold hover:bg-white dark:hover:bg-zinc-800 cursor-pointer"
                 >
                   Show the records to copy
                 </button>
@@ -365,7 +372,7 @@ export function DnsSetupCard({
       {path === "auto" && showCfForm && (
         <form
           onSubmit={pushToCloudflare}
-          className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-3"
+          className="p-4 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-slate-50/70 dark:bg-zinc-950/60 space-y-3"
         >
           <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
             Connect with Cloudflare API Token (Zone:DNS:Edit)
@@ -376,7 +383,7 @@ export function DnsSetupCard({
               value={cfZoneId}
               onChange={(e) => setCfZoneId(e.target.value)}
               placeholder="Cloudflare Zone ID"
-              className="px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
+              className="px-3 py-2 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-zinc-900 text-xs font-mono"
             />
             <input
               required
@@ -384,7 +391,7 @@ export function DnsSetupCard({
               value={cfToken}
               onChange={(e) => setCfToken(e.target.value)}
               placeholder="Scoped Cloudflare API Token"
-              className="px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-mono"
+              className="px-3 py-2 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-zinc-900 text-xs font-mono"
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -409,21 +416,21 @@ export function DnsSetupCard({
 
       {/* Path 2: Send to web person */}
       {path === "webmaster" && (
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 space-y-3">
+        <div className="p-4 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-slate-50/70 dark:bg-zinc-950/60 space-y-3">
           <div className="grid sm:grid-cols-2 gap-2.5">
             <input
               type="email"
               value={webEmail}
               onChange={(e) => setWebEmail(e.target.value)}
               placeholder="webmaster@agency.com (optional)"
-              className="px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+              className="px-3 py-2 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-zinc-900 text-xs"
             />
             <input
               type="text"
               value={webNote}
               onChange={(e) => setWebNote(e.target.value)}
               placeholder="Short note (e.g. Switching email to Zinq)"
-              className="px-3 py-2 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+              className="px-3 py-2 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-zinc-900 text-xs"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -467,7 +474,7 @@ export function DnsSetupCard({
             <button
               type="button"
               onClick={() => copyValue("all-zone", buildZoneFile())}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-[11px] font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] text-[11px] font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer"
             >
               {copiedKey === "all-zone" ? (
                 <Check className="h-3 w-3 text-emerald-500" />
@@ -479,7 +486,7 @@ export function DnsSetupCard({
             <button
               type="button"
               onClick={downloadZoneFile}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-[11px] font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] text-[11px] font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800 cursor-pointer"
             >
               <Download className="h-3 w-3" />
               Download .zone

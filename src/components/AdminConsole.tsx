@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Users,
   Globe,
   GitBranch,
   Settings,
-  ArrowLeft,
   Plus,
   Trash2,
   KeyRound,
@@ -18,6 +17,20 @@ import {
   CloudDownload,
   ShieldCheck,
   CreditCard,
+  LayoutDashboard,
+  Search,
+  X,
+  CheckCircle2,
+  Circle,
+  AlertTriangle,
+  HardDrive,
+  Inbox,
+  Mail,
+  ChevronRight,
+  Clock,
+  Send,
+  Forward,
+  UsersRound,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { DnsSetupCard } from "./DnsSetupCard";
@@ -30,12 +43,7 @@ interface OrgInfo {
   name: string;
   slug: string;
   default_quota_bytes: number;
-}
-
-interface OrgStats {
-  userCount: number;
-  activeCount: number;
-  totalStorageBytes: number;
+  created_at?: string;
 }
 
 interface MemberRow {
@@ -46,6 +54,7 @@ interface MemberRow {
   status: string;
   storage_quota_bytes: number;
   storage_used_bytes: number;
+  created_at?: string;
 }
 
 interface DomainRow extends DomainSummary {
@@ -61,83 +70,245 @@ interface AliasRow {
   targets: string[];
 }
 
-function formatBytes(bytes: number): string {
-  if (!bytes) return "0 MB";
-  const mb = bytes / (1024 * 1024);
-  if (mb < 1024) return `${mb.toFixed(1)} MB`;
-  return `${(mb / 1024).toFixed(2)} GB`;
+interface Usage {
+  plan: { name: string; yearlyPriceUsd: number };
+  mailboxCount: number;
+  maxMailboxes: number;
+  mailboxUsagePct: number;
+  nearBandLimit: boolean;
+  pooledUsedBytes: number;
+  pooledQuotaBytes: number;
+  domainCount?: number;
+  maxDomains?: number;
+  billingStatus: string;
+  trialEndsAt?: string | null;
 }
 
+type Tab = "overview" | "users" | "domains" | "aliases" | "import" | "billing" | "enterprise" | "org";
+
+const DEFAULT_ORG_NAME = "Primary Organisation";
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes < 0) return "0 MB";
+  const mb = bytes / (1024 * 1024);
+  if (mb < 1) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  if (mb < 1024) return `${mb.toFixed(mb < 10 ? 1 : 0)} MB`;
+  const gb = mb / 1024;
+  return `${gb.toFixed(gb < 10 ? 1 : 0)} GB`;
+}
+
+function pct(used: number, total: number): number {
+  if (!total || total <= 0) return 0;
+  return Math.min(100, Math.round((used / total) * 100));
+}
+
+function initials(name: string, email: string): string {
+  const src = (name || email.split("@")[0] || "?").trim();
+  const parts = src.split(/\s+/).filter(Boolean);
+  const two = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : src.slice(0, 2);
+  return two.toUpperCase();
+}
+
+function daysUntil(dateText?: string | null): number | null {
+  if (!dateText) return null;
+  const t = new Date(dateText.includes("T") ? dateText : dateText.replace(" ", "T") + "Z").getTime();
+  if (Number.isNaN(t)) return null;
+  return Math.ceil((t - Date.now()) / 86_400_000);
+}
+
+/* ---------- small building blocks ---------- */
+
+const card = "rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38]";
+const inputCls =
+  "w-full h-10 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[#9AA3AE] focus:outline-none focus:ring-2 focus:ring-[#E8693A]/60 focus:border-transparent transition";
+const labelCls = "block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE] mb-1.5";
+const btnPrimary =
+  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#E8693A] hover:bg-[#D2582B] text-[#11151B] text-[13px] font-semibold transition cursor-pointer disabled:opacity-50";
+const btnSecondary =
+  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] hover:bg-[#F7F8F4] dark:hover:bg-[#1B222B] text-[13px] font-semibold transition cursor-pointer";
+const iconBtn =
+  "h-8 w-8 inline-grid place-items-center rounded-lg text-[#5A6370] dark:text-[#9AA3AE] hover:bg-[#F1F2EC] dark:hover:bg-[#1B222B] hover:text-[#11151B] dark:hover:text-[#EEF1EA] transition cursor-pointer";
+
+function Meter({ value, tone = "copper" }: { value: number; tone?: "copper" | "warning" | "danger" }) {
+  const color = tone === "danger" ? "bg-[#C0262D]" : tone === "warning" ? "bg-[#A15C07]" : "bg-[#E8693A]";
+  return (
+    <div className="h-1.5 w-full rounded-full bg-[#EEF0E9] dark:bg-[#262E38] overflow-hidden">
+      <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${Math.max(value, value > 0 ? 2 : 0)}%` }} />
+    </div>
+  );
+}
+
+function StatusPill({ tone, children }: { tone: "success" | "warning" | "danger" | "neutral" | "info"; children: React.ReactNode }) {
+  const map = {
+    success: "bg-[#1E7F4A]/10 text-[#1E7F4A] dark:text-[#4ACB86]",
+    warning: "bg-[#A15C07]/10 text-[#A15C07] dark:text-[#E9A23B]",
+    danger: "bg-[#C0262D]/10 text-[#C0262D] dark:text-[#F0676D]",
+    info: "bg-[#2563C9]/10 text-[#2563C9] dark:text-[#7AA7F0]",
+    neutral: "bg-[#EEF0E9] dark:bg-[#1B222B] text-[#5A6370] dark:text-[#9AA3AE]",
+  } as const;
+  const dot = {
+    success: "bg-[#1E7F4A] dark:bg-[#4ACB86]",
+    warning: "bg-[#A15C07] dark:bg-[#E9A23B]",
+    danger: "bg-[#C0262D] dark:bg-[#F0676D]",
+    info: "bg-[#2563C9] dark:bg-[#7AA7F0]",
+    neutral: "bg-[#9AA3AE]",
+  } as const;
+  return (
+    <span className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-md text-[11.5px] font-medium whitespace-nowrap ${map[tone]}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dot[tone]}`} />
+      {children}
+    </span>
+  );
+}
+
+function Avatar({ name, email, size = 32 }: { name: string; email: string; size?: number }) {
+  // Stable warm tint per person, from the brand's copper/zinc family.
+  const tints = ["#FBE0D3", "#E6E9E1", "#F6C2A8", "#DCE3EA", "#EDE3D6"];
+  let h = 0;
+  for (const c of email) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return (
+    <span
+      className="shrink-0 inline-grid place-items-center rounded-full text-[#11151B] font-semibold"
+      style={{ width: size, height: size, background: tints[h % tints.length], fontSize: size * 0.36 }}
+    >
+      {initials(name, email)}
+    </span>
+  );
+}
+
+function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="font-[family-name:var(--font-display)] text-[26px] leading-[32px] font-semibold tracking-[-0.02em]">
+          {title}
+        </h1>
+        {subtitle && <p className="mt-1 text-[13.5px] text-[#5A6370] dark:text-[#9AA3AE] max-w-2xl">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function EmptyState({ icon: Icon, title, text, action }: { icon: React.ElementType; title: string; text: string; action?: React.ReactNode }) {
+  return (
+    <div className="px-6 py-12 flex flex-col items-center text-center">
+      <span className="h-11 w-11 rounded-xl bg-[#FDF1EB] dark:bg-[#E8693A]/10 grid place-items-center mb-3">
+        <Icon className="h-5 w-5 text-[#B4481C] dark:text-[#E8693A]" strokeWidth={1.75} />
+      </span>
+      <div className="text-[14px] font-semibold">{title}</div>
+      <p className="mt-1 text-[13px] text-[#5A6370] dark:text-[#9AA3AE] max-w-sm">{text}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+/* ---------- console ---------- */
+
 export function AdminConsole() {
-  const [tab, setTab] = useState<
-    "users" | "domains" | "aliases" | "import" | "enterprise" | "org" | "billing"
-  >(() =>
-    typeof window !== "undefined" && window.location.search.includes("billing=")
-      ? "billing"
-      : "users"
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof window !== "undefined" && window.location.search.includes("billing=") ? "billing" : "overview"
   );
   const [org, setOrg] = useState<OrgInfo | null>(null);
-  const [stats, setStats] = useState<OrgStats | null>(null);
   const [edition, setEdition] = useState<string>("community");
-  const [usage, setUsage] = useState<{
-    plan: { name: string; yearlyPriceUsd: number };
-    mailboxCount: number;
-    maxMailboxes: number;
-    mailboxUsagePct: number;
-    nearBandLimit: boolean;
-    pooledUsedBytes: number;
-    pooledQuotaBytes: number;
-    billingStatus: string;
-  } | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const [billing, setBilling] = useState<{ state: string; trialDaysLeft: number | null; message: string | null } | null>(null);
+  const [totalStorage, setTotalStorage] = useState(0);
   const [users, setUsers] = useState<MemberRow[]>([]);
   const [domains, setDomains] = useState<DomainRow[]>([]);
   const [aliases, setAliases] = useState<AliasRow[]>([]);
+  const [importJobs, setImportJobs] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
 
-  // Create user form
+  // Mailboxes
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "suspended">("all");
+  const [panel, setPanel] = useState<"" | "new" | "csv">("");
   const [newName, setNewName] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [newDomainId, setNewDomainId] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [newRole, setNewRole] = useState<"member" | "admin" | "owner">(
-    "member"
-  );
+  const [newRole, setNewRole] = useState<"member" | "admin" | "owner">("member");
+  const [csvText, setCsvText] = useState("name,username,password,role\n");
 
-  // CSV bulk import
-  const [showBulk, setShowBulk] = useState(false);
-  const [csvText, setCsvText] = useState(
-    "name,username,password,role\nSarah Khan,sarah,changeme123,member"
-  );
-
-  // Create alias form
+  // Aliases
+  const [showAliasForm, setShowAliasForm] = useState(false);
   const [aliasLocal, setAliasLocal] = useState("");
   const [aliasDomainId, setAliasDomainId] = useState("");
-  const [aliasType, setAliasType] = useState<"alias" | "group" | "shared">(
-    "shared"
-  );
+  const [aliasType, setAliasType] = useState<"alias" | "group" | "shared">("shared");
   const [aliasTargets, setAliasTargets] = useState("");
 
-  // Org settings form
+  // Settings
   const [orgName, setOrgName] = useState("");
   const [defaultQuotaMb, setDefaultQuotaMb] = useState(5120);
 
-  // Add domain & verify
+  // Domains
   const [newDomainName, setNewDomainName] = useState("");
+  const [openDomainId, setOpenDomainId] = useState("");
   const [verifyingId, setVerifyingId] = useState("");
   const [verifyResults, setVerifyResults] = useState<
-    Record<
-      string,
-      {
-        verified: boolean;
-        checks?: Record<
-          "mx" | "spf" | "dkim" | "dmarc",
-          { ok: boolean; records: string[]; error?: string }
-        >;
-      }
-    >
+    Record<string, { verified: boolean; checks?: Record<"mx" | "spf" | "dkim" | "dmarc", { ok: boolean; records: string[]; error?: string }> }>
   >({});
+
+  function notify(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3500);
+  }
+
+  async function loadAll() {
+    setError("");
+    try {
+      const [orgRes, usersRes, domRes, aliasRes, jobsRes] = await Promise.all([
+        fetch("/api/admin/org"),
+        fetch("/api/admin/users"),
+        fetch("/api/domains"),
+        fetch("/api/admin/aliases"),
+        fetch("/api/admin/migrations").catch(() => null),
+      ]);
+      if (orgRes.status === 401 || orgRes.status === 403) {
+        setError("Only owners and admins can open the console.");
+        return;
+      }
+      const [orgData, usersData, domData, aliasData] = await Promise.all([
+        orgRes.json(),
+        usersRes.json(),
+        domRes.json(),
+        aliasRes.json(),
+      ]);
+      const jobsData = jobsRes && jobsRes.ok ? await jobsRes.json().catch(() => ({})) : {};
+
+      setOrg(orgData.org || null);
+      setTotalStorage(Number(orgData.stats?.totalStorageBytes) || 0);
+      if (orgData.edition) setEdition(orgData.edition);
+      setUsage(orgData.usage || null);
+      setBilling(orgData.billing || null);
+      if (orgData.org) {
+        setOrgName(orgData.org.name);
+        setDefaultQuotaMb(Math.round((orgData.org.default_quota_bytes || 5368709120) / (1024 * 1024)));
+      }
+      setUsers(usersData.users || []);
+      const doms: DomainRow[] = domData.domains || [];
+      setDomains(doms);
+      if (doms[0]) {
+        setNewDomainId((p) => p || doms[0].id);
+        setAliasDomainId((p) => p || doms[0].id);
+        setOpenDomainId((p) => p || (doms.find((d) => !d.verified) || doms[0]).id);
+      }
+      setAliases(aliasData.aliases || []);
+      setImportJobs(Array.isArray(jobsData.jobs) ? jobsData.jobs.length : 0);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const t = setTimeout(() => void loadAll(), 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  /* ---------- actions ---------- */
 
   async function handleVerifyDomain(id: string) {
     setVerifyingId(id);
@@ -151,80 +322,19 @@ export function AdminConsole() {
     }
   }
 
-  function notify(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3500);
-  }
-
-  async function loadAll() {
-    setError("");
-    try {
-      const [orgRes, usersRes, domRes, aliasRes] = await Promise.all([
-        fetch("/api/admin/org"),
-        fetch("/api/admin/users"),
-        fetch("/api/domains"),
-        fetch("/api/admin/aliases"),
-      ]);
-
-      if (orgRes.status === 401 || orgRes.status === 403) {
-        setError("Administrator access required.");
-        setLoading(false);
-        return;
-      }
-
-      const [orgData, usersData, domData, aliasData] = await Promise.all([
-        orgRes.json(),
-        usersRes.json(),
-        domRes.json(),
-        aliasRes.json(),
-      ]);
-
-      setOrg(orgData.org || null);
-      setStats(orgData.stats || null);
-      if (orgData.edition) setEdition(orgData.edition);
-      if (orgData.usage) setUsage(orgData.usage);
-      if (orgData.org) {
-        setOrgName(orgData.org.name);
-        setDefaultQuotaMb(
-          Math.round((orgData.org.default_quota_bytes || 5368709120) / (1024 * 1024))
-        );
-      }
-      setUsers(usersData.users || []);
-      const doms = domData.domains || [];
-      setDomains(doms);
-      if (doms[0]) {
-        setNewDomainId((prev) => prev || doms[0].id);
-        setAliasDomainId((prev) => prev || doms[0].id);
-      }
-      setAliases(aliasData.aliases || []);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    const t = setTimeout(() => void loadAll(), 0);
-    return () => clearTimeout(t);
-  }, []);
-
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch("/api/admin/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newName,
-        username: newUsername,
-        domainId: newDomainId || domains[0]?.id,
-        password: newPassword,
-        role: newRole,
-      }),
+      body: JSON.stringify({ name: newName, username: newUsername, domainId: newDomainId || domains[0]?.id, password: newPassword, role: newRole }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Failed to create mailbox");
+    if (!res.ok) return notify(data.error || "Could not create the mailbox");
     setNewName("");
     setNewUsername("");
     setNewPassword("");
+    setPanel("");
     notify(`Created ${data.user.email}`);
     void loadAll();
   }
@@ -234,17 +344,12 @@ export function AdminConsole() {
     const res = await fetch("/api/admin/users/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        domainId: newDomainId || domains[0]?.id,
-        csv: csvText,
-      }),
+      body: JSON.stringify({ domainId: newDomainId || domains[0]?.id, csv: csvText }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Bulk import failed");
-    notify(
-      `Imported ${data.created?.length || 0} mailboxes (${data.skipped?.length || 0} skipped)`
-    );
-    setShowBulk(false);
+    if (!res.ok) return notify(data.error || "Import failed");
+    notify(`Created ${data.created?.length || 0} mailboxes, skipped ${data.skipped?.length || 0}`);
+    setPanel("");
     void loadAll();
   }
 
@@ -256,13 +361,13 @@ export function AdminConsole() {
       body: JSON.stringify({ status: next }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Failed to update status");
-    notify(`${u.email} is now ${next}`);
+    if (!res.ok) return notify(data.error || "Could not change the status");
+    notify(next === "suspended" ? `${u.email} is suspended` : `${u.email} is active again`);
     void loadAll();
   }
 
   async function handleResetPassword(u: MemberRow) {
-    const pwd = window.prompt(`Enter new password (min 8 chars) for ${u.email}:`);
+    const pwd = window.prompt(`New password for ${u.email} (at least 8 characters):`);
     if (!pwd) return;
     const res = await fetch(`/api/admin/users/${u.id}/reset-password`, {
       method: "POST",
@@ -270,47 +375,41 @@ export function AdminConsole() {
       body: JSON.stringify({ newPassword: pwd }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Reset failed");
-    notify(`Password reset for ${u.email}`);
+    if (!res.ok) return notify(data.error || "Could not reset the password");
+    notify(`Password changed for ${u.email}`);
   }
 
   async function handleDeleteUser(u: MemberRow) {
-    if (!window.confirm(`Delete mailbox ${u.email} and all its emails?`)) return;
+    if (!window.confirm(`Delete ${u.email} and all of its email? This can't be undone.`)) return;
     const res = await fetch(`/api/admin/users/${u.id}`, { method: "DELETE" });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Delete failed");
+    if (!res.ok) return notify(data.error || "Could not delete the mailbox");
     notify(`Deleted ${u.email}`);
     void loadAll();
   }
 
   async function handleCreateAlias(e: React.FormEvent) {
     e.preventDefault();
-    const targets = aliasTargets
-      .split(/[,;\s]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const targets = aliasTargets.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
     const res = await fetch("/api/admin/aliases", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        localPart: aliasLocal,
-        domainId: aliasDomainId || domains[0]?.id,
-        type: aliasType,
-        targets,
-      }),
+      body: JSON.stringify({ localPart: aliasLocal, domainId: aliasDomainId || domains[0]?.id, type: aliasType, targets }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Failed to create routing");
+    if (!res.ok) return notify(data.error || "Could not create the address");
     setAliasLocal("");
     setAliasTargets("");
+    setShowAliasForm(false);
     notify(`Created ${data.alias.address}`);
     void loadAll();
   }
 
-  async function handleDeleteAlias(id: string) {
-    const res = await fetch(`/api/admin/aliases/${id}`, { method: "DELETE" });
+  async function handleDeleteAlias(a: AliasRow) {
+    if (!window.confirm(`Remove ${a.address}? Mail sent to it will bounce.`)) return;
+    const res = await fetch(`/api/admin/aliases/${a.id}`, { method: "DELETE" });
     if (res.ok) {
-      notify("Routing rule removed");
+      notify(`Removed ${a.address}`);
       void loadAll();
     }
   }
@@ -319,7 +418,7 @@ export function AdminConsole() {
     if (!window.confirm(`Remove ${name}? Mail to this domain will stop being accepted.`)) return;
     const res = await fetch(`/api/domains/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not remove domain");
+    if (!res.ok) return notify(data.error || "Could not remove the domain");
     notify(`Removed ${name}`);
     void loadAll();
   }
@@ -332,9 +431,10 @@ export function AdminConsole() {
       body: JSON.stringify({ name: newDomainName }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Failed to add domain");
+    if (!res.ok) return notify(data.error || "Could not add the domain");
     setNewDomainName("");
-    notify(`Added domain ${data.domain.name}`);
+    setOpenDomainId(data.domain.id);
+    notify(`Added ${data.domain.name}. Next: add its DNS records.`);
     void loadAll();
   }
 
@@ -345,7 +445,7 @@ export function AdminConsole() {
       body: JSON.stringify({ catchAllUserId: userId || null }),
     });
     if (res.ok) {
-      notify("Catch-all updated");
+      notify(userId ? "Catch-all turned on" : "Catch-all turned off");
       void loadAll();
     }
   }
@@ -358,544 +458,987 @@ export function AdminConsole() {
       body: JSON.stringify({ name: orgName, defaultQuotaMb }),
     });
     if (res.ok) {
-      notify("Organisation settings saved");
+      notify("Settings saved");
       void loadAll();
+    } else {
+      notify("Could not save the settings");
     }
   }
 
+  /* ---------- derived data ---------- */
+
+  const filteredUsers = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return users.filter(
+      (u) =>
+        (statusFilter === "all" || u.status === statusFilter) &&
+        (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+    );
+  }, [users, query, statusFilter]);
+
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-zinc-950 text-slate-400 text-sm">
-        Loading Admin Console...
+      <div className="min-h-screen flex bg-[#F7F8F4] dark:bg-[#0D1014]">
+        <aside className="hidden lg:block w-[260px] bg-[#11151B]" />
+        <div className="flex-1 p-8 space-y-4 max-w-6xl">
+          <div className="h-8 w-48 rounded-lg bg-[#E3E6DE] dark:bg-[#1B222B] animate-pulse" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-28 rounded-[14px] bg-[#EEF0E9] dark:bg-[#161B21] animate-pulse" />
+            ))}
+          </div>
+          <div className="h-64 rounded-[14px] bg-[#EEF0E9] dark:bg-[#161B21] animate-pulse" />
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-zinc-950 p-6 text-center space-y-4">
-        <p className="text-sm font-semibold text-red-500">{error}</p>
-        <Link
-          href="/"
-          className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold"
-        >
-          Back to Webmail
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F8F4] dark:bg-[#0D1014] p-6 text-center gap-4">
+        <ShieldCheck className="h-8 w-8 text-[#5A6370]" strokeWidth={1.75} />
+        <p className="text-[14px] font-semibold">{error}</p>
+        <Link href="/" className={btnPrimary}>
+          Back to mail
         </Link>
       </div>
     );
   }
 
-  const primaryDomain = domains[0]?.name || "zinq.local";
-  const navItems = (
-    [
-      ["users", "Mailboxes", Users, String(stats?.userCount || 0)],
-      ["domains", "Domains & DNS", Globe, String(domains.length)],
-      ["aliases", "Aliases & Groups", GitBranch, String(aliases.length)],
-      ["import", "Import Mail", CloudDownload, ""],
-      ["billing", "Plan & Billing", CreditCard, ""],
-      ["enterprise", "Enterprise", ShieldCheck, ""],
-      ["org", "Organisation", Settings, ""],
-    ] as const
-  ).filter(([key]) => key !== "billing" || edition === "cloud");
+  const isCloud = edition === "cloud";
+  const primaryDomain = domains[0]?.name || "";
+  const mailboxCount = usage?.mailboxCount ?? users.length;
+  const maxMailboxes = usage?.maxMailboxes ?? 0;
+  const pooledQuota = usage?.pooledQuotaBytes || users.reduce((s, u) => s + (Number(u.storage_quota_bytes) || 0), 0);
+  const storageUsed = usage?.pooledUsedBytes ?? totalStorage;
+  const storagePct = pct(storageUsed, pooledQuota);
+  const verifiedDomains = domains.filter((d) => d.verified).length;
+  const billingState = billing?.state || usage?.billingStatus || "";
+  const trialDays =
+    billingState === "trialing" ? billing?.trialDaysLeft ?? daysUntil(usage?.trialEndsAt) : billingState === "trial_expired" ? 0 : null;
+  const billingLabel: Record<string, string> = {
+    exempt: "Platform account",
+    trialing: "Free trial",
+    trial_expired: "Trial ended",
+    active: "Active",
+    past_due: "Payment failed",
+    canceled: "Canceled",
+  };
+  const billingTone: "success" | "info" | "warning" | "danger" | "neutral" =
+    billingState === "active" ? "success" : billingState === "trialing" ? "info" : billingState === "exempt" ? "neutral" : billingState === "past_due" || billingState === "canceled" || billingState === "trial_expired" ? "danger" : "warning";
+  const orgDisplayName = org?.name && org.name !== DEFAULT_ORG_NAME ? org.name : primaryDomain || "Your organisation";
 
-  const activeLabel =
-    navItems.find(([key]) => key === tab)?.[1] || "Mailboxes";
+  const navGroups: Array<{ label?: string; items: Array<[Tab, string, React.ElementType, string?]> }> = [
+    { items: [["overview", "Overview", LayoutDashboard]] },
+    {
+      label: "People",
+      items: [
+        ["users", "Mailboxes", Users, String(users.length)],
+        ["aliases", "Shared addresses", GitBranch, aliases.length ? String(aliases.length) : undefined],
+      ],
+    },
+    {
+      label: "Mail",
+      items: [
+        ["domains", "Domains", Globe, domains.length - verifiedDomains > 0 ? "!" : String(domains.length)],
+        ["import", "Import mail", CloudDownload],
+      ],
+    },
+    {
+      label: "Organisation",
+      items: [
+        ...(isCloud ? ([["billing", "Plan & billing", CreditCard]] as Array<[Tab, string, React.ElementType]>) : []),
+        ["enterprise", "Security & compliance", ShieldCheck],
+        ["org", "Settings", Settings],
+      ],
+    },
+  ];
+  const allItems = navGroups.flatMap((g) => g.items);
+  const activeLabel = allItems.find(([k]) => k === tab)?.[1] || "Overview";
 
-  return (
-    <div className="min-h-screen flex bg-[#F7F8F4] dark:bg-[#0D1014] text-[#11151B] dark:text-[#EEF1EA]">
-      {/* Dark #11151B Console Sidebar (matches Zinq Console.dc.html) */}
-      <aside className="hidden lg:flex w-[248px] shrink-0 flex-col gap-4 px-3.5 py-5 bg-[#11151B] text-[#EEF1EA]">
-        <div className="flex items-center gap-2.5 px-1.5">
-          <img src="/zinq-logo-dark.svg" alt="zinq mail" className="h-[26px] w-auto" />
-          <span className="font-mono text-[10.5px] px-1.5 py-0.5 rounded border border-[#3A434F] text-[#9AA3AE]">
-            console
-          </span>
+  const setupSteps = [
+    {
+      done: org?.name !== DEFAULT_ORG_NAME,
+      title: "Name your organisation",
+      text: "Shown to your team and on invoices.",
+      go: () => setTab("org"),
+    },
+    {
+      done: domains.length > 0 && verifiedDomains === domains.length,
+      title: domains.length ? "Finish DNS for your domains" : "Add your domain",
+      text: domains.length
+        ? `${verifiedDomains} of ${domains.length} domains are receiving mail.`
+        : "Use your own address, like you@yourcompany.com.",
+      go: () => setTab("domains"),
+    },
+    {
+      done: users.length > 1,
+      title: "Add your team",
+      text: "Create a mailbox for each person. No per-seat price.",
+      go: () => {
+        setTab("users");
+        setPanel("new");
+      },
+    },
+    {
+      done: aliases.length > 0,
+      title: "Create a shared address",
+      text: "Like hello@ or support@, delivered to several people.",
+      go: () => {
+        setTab("aliases");
+        setShowAliasForm(true);
+      },
+    },
+    {
+      done: importJobs > 0,
+      title: "Bring your old email",
+      text: "Copy mail from Gmail, Microsoft 365 or any IMAP server.",
+      go: () => setTab("import"),
+    },
+  ];
+  const setupDone = setupSteps.filter((s) => s.done).length;
+
+  function sendingPill(d: DomainRow) {
+    if (!isCloud) return null;
+    const s = d.sendingStatus;
+    if (s === "active") return <StatusPill tone="success">Sending ready</StatusPill>;
+    if (s === "unverified" || s === "pending") return <StatusPill tone="warning">Sending: waiting for DNS</StatusPill>;
+    if (s === "error") return <StatusPill tone="danger">Sending setup failed</StatusPill>;
+    return <StatusPill tone="neutral">Sending: setting up</StatusPill>;
+  }
+
+  /* ---------- pages ---------- */
+
+  const overview = (
+    <div className="space-y-6">
+      <PageHeader
+        title="Overview"
+        subtitle={`Everything about ${orgDisplayName}'s email in one place.`}
+        action={
+          <button type="button" className={btnPrimary} onClick={() => { setTab("users"); setPanel("new"); }}>
+            <Plus className="h-4 w-4" /> New mailbox
+          </button>
+        }
+      />
+
+      {(billingState === "past_due" || billingState === "canceled") && billing?.message && (
+        <div className={`${card} p-4 flex flex-wrap items-center gap-3 justify-between border-[#C0262D]/30`}>
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="h-5 w-5 text-[#C0262D]" strokeWidth={1.75} />
+            <div className="text-[13.5px]">{billing.message}</div>
+          </div>
+          <button type="button" className={btnPrimary} onClick={() => setTab("billing")}>
+            Open billing
+          </button>
         </div>
+      )}
 
-        <div className="flex items-center gap-2.5 p-2.5 rounded-[10px] border border-[#262E38] bg-[#1B222B]">
-          <span className="w-8 h-8 shrink-0 rounded-md bg-[#EEF1EA] text-[#11151B] grid place-items-center font-[family-name:var(--font-display)] font-bold text-sm">
-            {(org?.name || "Z").slice(0, 1).toUpperCase()}
-          </span>
-          <div className="min-w-0 flex-1 leading-tight">
-            <div className="text-[13px] font-semibold truncate">
-              {org?.name || "Organisation"}
-            </div>
-            <div className="font-mono text-[11px] text-[#9AA3AE] truncate">
-              console.{primaryDomain}
+      {trialDays !== null && (
+        <div className={`${card} p-4 flex flex-wrap items-center gap-3 justify-between border-[#F6C2A8] dark:border-[#8C3814] bg-[#FDF1EB] dark:bg-[#E8693A]/10`}>
+          <div className="flex items-center gap-3">
+            <Clock className="h-5 w-5 text-[#B4481C] dark:text-[#E8693A]" strokeWidth={1.75} />
+            <div>
+              <div className="text-[14px] font-semibold">
+                {trialDays > 0 ? `Your free trial ends in ${trialDays} day${trialDays === 1 ? "" : "s"}` : "Your free trial has ended"}
+              </div>
+              <div className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+                Choose a plan to keep sending and receiving. The price stays the same however many people you add.
+              </div>
             </div>
           </div>
+          <button type="button" className={btnPrimary} onClick={() => setTab("billing")}>
+            Choose a plan
+          </button>
         </div>
+      )}
 
-        <nav className="flex-1 flex flex-col gap-0.5">
-          {navItems.map(([key, label, Icon, badge]) => {
-            const active = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`h-9 px-2.5 rounded-md flex items-center gap-2.5 text-[13.5px] transition cursor-pointer ${
-                  active
-                    ? "bg-[#1B222B] text-[#EEF1EA] font-semibold"
-                    : "text-[#9AA3AE] hover:bg-white/5 hover:text-[#EEF1EA]"
-                }`}
-              >
-                <Icon
-                  className={`h-4 w-4 ${active ? "text-[#E8693A]" : ""}`}
-                />
-                <span className="flex-1 text-left">{label}</span>
-                {badge && (
-                  <span className="font-mono text-[11px] text-[#9AA3AE]">
-                    {badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="p-3 rounded-[10px] border border-[#262E38] bg-[#1B222B] space-y-1">
-          <div className="text-[11px] text-[#9AA3AE]">Pooled storage used</div>
-          <div className="font-mono text-xs font-semibold text-[#EEF1EA]">
-            {formatBytes(stats?.totalStorageBytes || 0)}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <button type="button" onClick={() => setTab("users")} className={`${card} p-5 text-left flex flex-col hover:border-[#C9CDC2] dark:hover:border-[#3A434F] transition cursor-pointer`}>
+          <div className="flex items-center justify-between text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            Mailboxes <Users className="h-4 w-4" strokeWidth={1.75} />
           </div>
-        </div>
-
-        <Link
-          href="/"
-          className="h-9 px-3 rounded-[10px] border border-[#262E38] flex items-center gap-2.5 text-[13px] text-[#EEF1EA] hover:bg-white/5 transition"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span className="flex-1">Open Mail</span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-[#9AA3AE]" />
-        </Link>
-      </aside>
-
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-[60px] shrink-0 border-b border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5 text-[13.5px] min-w-0">
-            <span className="font-mono text-xs text-[#5A6370] dark:text-[#9AA3AE] truncate">
-              console.{primaryDomain} /
-            </span>
-            <span className="font-semibold truncate">{activeLabel}</span>
+          <div className="mt-2 font-[family-name:var(--font-display)] text-[30px] leading-none font-semibold tracking-[-0.02em]">
+            {mailboxCount}
+            {maxMailboxes > 0 && <span className="text-[15px] text-[#9AA3AE] font-medium"> / {maxMailboxes}</span>}
           </div>
-
-          <Link
-            href="/"
-            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] text-xs font-semibold"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Mail
-          </Link>
-        </header>
-
-        <div className="flex-1 overflow-y-auto p-6">
-          <div className="max-w-5xl mx-auto space-y-6">
-            {/* Mobile Tabs */}
-            <div className="flex lg:hidden flex-wrap gap-2">
-              {navItems.map(([key, label, Icon]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTab(key)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
-                    tab === key
-                      ? "btn-zinq-primary"
-                      : "bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </button>
-              ))}
-            </div>
-
-        {tab === "users" && (
-          <div className="space-y-5">
-            {edition === "cloud" && usage && (
-              <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
-                <div>
-                  <div className="font-bold text-slate-900 dark:text-white">
-                    {usage.plan.name} Plan ({usage.billingStatus})
-                  </div>
-                  <div className="text-slate-500 mt-0.5">
-                    {usage.mailboxCount} of{" "}
-                    {usage.maxMailboxes > 0 ? usage.maxMailboxes : "unlimited"}{" "}
-                    mailboxes · {formatBytes(usage.pooledUsedBytes)} /{" "}
-                    {formatBytes(usage.pooledQuotaBytes)} pooled storage
-                  </div>
-                </div>
-                {usage.nearBandLimit && (
-                  <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 font-semibold">
-                    {usage.mailboxUsagePct}% of band used — price locks until{" "}
-                    {usage.maxMailboxes}
-                  </span>
-                )}
+          <div className="mt-3">
+            {maxMailboxes > 0 ? (
+              <Meter value={pct(mailboxCount, maxMailboxes)} tone={usage?.nearBandLimit ? "warning" : "copper"} />
+            ) : (
+              <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                {users.filter((u) => u.status === "active").length} active
               </div>
             )}
-            <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold">
-                  Create Mailbox (Unlimited Seats)
-                </h2>
+          </div>
+        </button>
+
+        <div className={`${card} p-5 flex flex-col`}>
+          <div className="flex items-center justify-between text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            Storage <HardDrive className="h-4 w-4" strokeWidth={1.75} />
+          </div>
+          <div className="mt-2 font-[family-name:var(--font-display)] text-[30px] leading-none font-semibold tracking-[-0.02em]">
+            {formatBytes(storageUsed)}
+            {pooledQuota > 0 && <span className="text-[15px] text-[#9AA3AE] font-medium"> / {formatBytes(pooledQuota)}</span>}
+          </div>
+          <div className="mt-3">
+            <Meter value={storagePct} tone={storagePct >= 95 ? "danger" : storagePct >= 85 ? "warning" : "copper"} />
+          </div>
+        </div>
+
+        <button type="button" onClick={() => setTab("domains")} className={`${card} p-5 text-left flex flex-col hover:border-[#C9CDC2] dark:hover:border-[#3A434F] transition cursor-pointer`}>
+          <div className="flex items-center justify-between text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            Domains <Globe className="h-4 w-4" strokeWidth={1.75} />
+          </div>
+          <div className="mt-2 font-[family-name:var(--font-display)] text-[30px] leading-none font-semibold tracking-[-0.02em]">
+            {verifiedDomains}
+            <span className="text-[15px] text-[#9AA3AE] font-medium"> / {domains.length} ready</span>
+          </div>
+          <div className="mt-3 text-[12px]">
+            {domains.length === 0 ? (
+              <span className="text-[#5A6370] dark:text-[#9AA3AE]">No domain yet</span>
+            ) : verifiedDomains === domains.length ? (
+              <StatusPill tone="success">All receiving mail</StatusPill>
+            ) : (
+              <StatusPill tone="warning">{domains.length - verifiedDomains} need DNS</StatusPill>
+            )}
+          </div>
+        </button>
+
+        <button type="button" onClick={() => setTab(isCloud ? "billing" : "org")} className={`${card} p-5 text-left flex flex-col hover:border-[#C9CDC2] dark:hover:border-[#3A434F] transition cursor-pointer`}>
+          <div className="flex items-center justify-between text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            Plan <CreditCard className="h-4 w-4" strokeWidth={1.75} />
+          </div>
+          <div className="mt-2 font-[family-name:var(--font-display)] text-[30px] leading-none font-semibold tracking-[-0.02em]">
+            {usage?.plan.name || (isCloud ? "None" : "Self-hosted")}
+          </div>
+          <div className="mt-3 text-[12px]">
+            {usage ? (
+              <StatusPill tone={billingTone}>
+                {billingState === "trialing" && trialDays !== null
+                  ? `Free trial, ${trialDays} day${trialDays === 1 ? "" : "s"} left`
+                  : billingLabel[billingState] || billingState.replace(/_/g, " ")}
+              </StatusPill>
+            ) : (
+              <span className="text-[#5A6370] dark:text-[#9AA3AE]">Free, you run it</span>
+            )}
+          </div>
+        </button>
+      </div>
+
+      <div className="grid lg:grid-cols-5 gap-4">
+        <div className={`${card} lg:col-span-3`}>
+          <div className="px-5 pt-5 pb-3 flex items-center justify-between">
+            <div>
+              <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Domain health</h2>
+              <p className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">Live from the last DNS check.</p>
+            </div>
+            <button type="button" className={btnSecondary} onClick={() => setTab("domains")}>
+              Manage
+            </button>
+          </div>
+          {domains.length === 0 ? (
+            <EmptyState
+              icon={Globe}
+              title="No domain yet"
+              text="Add the domain you want your email on, then we walk you through the DNS records."
+              action={<button type="button" className={btnPrimary} onClick={() => setTab("domains")}><Plus className="h-4 w-4" />Add domain</button>}
+            />
+          ) : (
+            <ul className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+              {domains.map((d) => (
+                <li key={d.id}>
+                  <button
+                    type="button"
+                    onClick={() => { setOpenDomainId(d.id); setTab("domains"); }}
+                    className="w-full px-5 py-3.5 flex flex-wrap items-center gap-3 text-left hover:bg-[#F7F8F4] dark:hover:bg-[#1B222B] transition cursor-pointer"
+                  >
+                    <Globe className="h-4 w-4 text-[#9AA3AE]" strokeWidth={1.75} />
+                    <span className="font-mono text-[13px] flex-1 min-w-[120px] truncate">{d.name}</span>
+                    {d.verified ? <StatusPill tone="success">Receiving</StatusPill> : <StatusPill tone="warning">DNS needed</StatusPill>}
+                    {sendingPill(d)}
+                    <ChevronRight className="h-4 w-4 text-[#9AA3AE]" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className={`${card} lg:col-span-2 p-5`}>
+          <div className="flex items-center justify-between">
+            <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Setup</h2>
+            <span className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">
+              {setupDone} of {setupSteps.length} done
+            </span>
+          </div>
+          <div className="mt-3">
+            <Meter value={pct(setupDone, setupSteps.length)} />
+          </div>
+          <ul className="mt-4 space-y-1">
+            {setupSteps.map((s) => (
+              <li key={s.title}>
                 <button
                   type="button"
-                  onClick={() => setShowBulk(!showBulk)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-copper-700 dark:text-copper-400 cursor-pointer"
+                  onClick={s.go}
+                  className="w-full flex items-start gap-3 p-2 -mx-2 rounded-lg text-left hover:bg-[#F7F8F4] dark:hover:bg-[#1B222B] transition cursor-pointer"
                 >
-                  <Upload className="h-3.5 w-3.5" />
-                  {showBulk ? "Single Form" : "Bulk Import CSV"}
+                  {s.done ? (
+                    <CheckCircle2 className="h-[18px] w-[18px] mt-0.5 shrink-0 text-[#1E7F4A] dark:text-[#4ACB86]" strokeWidth={1.75} />
+                  ) : (
+                    <Circle className="h-[18px] w-[18px] mt-0.5 shrink-0 text-[#C9CDC2] dark:text-[#3A434F]" strokeWidth={1.75} />
+                  )}
+                  <span className="min-w-0">
+                    <span className={`block text-[13.5px] font-medium ${s.done ? "text-[#5A6370] dark:text-[#9AA3AE] line-through decoration-[#C9CDC2]" : ""}`}>
+                      {s.title}
+                    </span>
+                    {!s.done && <span className="block text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">{s.text}</span>}
+                  </span>
                 </button>
-              </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
 
-              {showBulk ? (
-                <form onSubmit={handleBulkImport} className="space-y-3">
-                  <textarea
-                    rows={4}
-                    value={csvText}
-                    onChange={(e) => setCsvText(e.target.value)}
-                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 font-mono text-xs"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
-                  >
-                    Import CSV Mailboxes
-                  </button>
-                </form>
-              ) : (
-                <form
-                  onSubmit={handleCreateUser}
-                  className="grid sm:grid-cols-6 gap-2.5"
-                >
-                  <input
-                    required
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Full name"
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-                  />
-                  <input
-                    required
-                    value={newUsername}
-                    onChange={(e) => setNewUsername(e.target.value)}
-                    placeholder="username"
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-                  />
-                  <select
-                    value={newDomainId}
-                    onChange={(e) => setNewDomainId(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-                  >
-                    {domains.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        @{d.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Password (min 6)"
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-                  />
-                  <select
-                    value={newRole}
-                    onChange={(e) =>
-                      setNewRole(e.target.value as "member" | "admin" | "owner")
-                    }
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-                  >
-                    <option value="member">Member</option>
-                    <option value="admin">Admin</option>
-                    <option value="owner">Owner</option>
-                  </select>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add
-                  </button>
-                </form>
-              )}
+      <div className={card}>
+        <div className="px-5 pt-5 pb-3 flex items-center justify-between">
+          <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Largest mailboxes</h2>
+          <button type="button" className="text-[13px] font-semibold text-[#B4481C] dark:text-[#E8693A] hover:underline cursor-pointer" onClick={() => setTab("users")}>
+            All {users.length} mailboxes
+          </button>
+        </div>
+        <ul className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+          {[...users]
+            .sort((a, b) => (Number(b.storage_used_bytes) || 0) - (Number(a.storage_used_bytes) || 0))
+            .slice(0, 5)
+            .map((u) => (
+              <li key={u.id} className="px-5 py-3 flex items-center gap-3">
+                <Avatar name={u.name} email={u.email} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13.5px] font-medium truncate">{u.name}</div>
+                  <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">{u.email}</div>
+                </div>
+                <div className="w-40 hidden sm:block">
+                  <div className="flex justify-between text-[11.5px] text-[#5A6370] dark:text-[#9AA3AE] mb-1">
+                    <span>{formatBytes(u.storage_used_bytes)}</span>
+                    <span>{formatBytes(u.storage_quota_bytes)}</span>
+                  </div>
+                  <Meter value={pct(u.storage_used_bytes, u.storage_quota_bytes)} />
+                </div>
+              </li>
+            ))}
+        </ul>
+      </div>
+    </div>
+  );
+
+  const mailboxes = (
+    <div className="space-y-5">
+      <PageHeader
+        title="Mailboxes"
+        subtitle={
+          maxMailboxes > 0
+            ? `${mailboxCount} of ${maxMailboxes} mailboxes on your ${usage?.plan.name} plan. Same price for every one of them.`
+            : `${users.length} mailboxes. Add as many as you need.`
+        }
+        action={
+          <div className="flex gap-2">
+            <button type="button" className={btnSecondary} onClick={() => setPanel(panel === "csv" ? "" : "csv")}>
+              <Upload className="h-4 w-4" /> Import CSV
+            </button>
+            <button type="button" className={btnPrimary} onClick={() => setPanel(panel === "new" ? "" : "new")}>
+              <Plus className="h-4 w-4" /> New mailbox
+            </button>
+          </div>
+        }
+      />
+
+      {usage?.nearBandLimit && (
+        <div className={`${card} p-4 flex items-center gap-3 text-[13px]`}>
+          <AlertTriangle className="h-4 w-4 text-[#A15C07]" />
+          You have used {usage.mailboxUsagePct}% of the mailboxes on your plan.
+          <button type="button" className="ml-auto font-semibold text-[#B4481C] dark:text-[#E8693A] hover:underline cursor-pointer" onClick={() => setTab("billing")}>
+            See bigger plans
+          </button>
+        </div>
+      )}
+
+      {panel === "new" && (
+        <form onSubmit={handleCreateUser} className={`${card} p-5`}>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">New mailbox</h2>
+            <button type="button" className={iconBtn} onClick={() => setPanel("")} aria-label="Close">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className={labelCls}>Full name</label>
+              <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Sarah Khan" className={inputCls} />
             </div>
-
-            <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 text-slate-500">
-                    <tr>
-                      <th className="px-4 py-3">Mailbox</th>
-                      <th className="px-4 py-3">Role</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Storage</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                    {users.map((u) => (
-                      <tr key={u.id}>
-                        <td className="px-4 py-3">
-                          <div className="font-semibold text-slate-900 dark:text-white">
-                            {u.name}
-                          </div>
-                          <div className="text-slate-400">{u.email}</div>
-                        </td>
-                        <td className="px-4 py-3 capitalize">{u.role}</td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              u.status === "suspended"
-                                ? "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400"
-                                : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
-                            }`}
-                          >
-                            {u.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          {formatBytes(u.storage_used_bytes)} /{" "}
-                          {formatBytes(u.storage_quota_bytes)}
-                        </td>
-                        <td className="px-4 py-3 text-right space-x-1">
-                          <button
-                            type="button"
-                            onClick={() => handleResetPassword(u)}
-                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500"
-                            title="Reset password"
-                          >
-                            <KeyRound className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleSuspend(u)}
-                            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-500"
-                            title={
-                              u.status === "suspended" ? "Activate" : "Suspend"
-                            }
-                          >
-                            {u.status === "suspended" ? (
-                              <PlayCircle className="h-3.5 w-3.5 text-emerald-500" />
-                            ) : (
-                              <PauseCircle className="h-3.5 w-3.5 text-amber-500" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteUser(u)}
-                            className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 text-red-500"
-                            title="Delete mailbox"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <div className="lg:col-span-2">
+              <label className={labelCls}>Email address</label>
+              <div className="flex">
+                <input
+                  required
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value.toLowerCase())}
+                  placeholder="sarah"
+                  className={`${inputCls} rounded-r-none`}
+                />
+                <select
+                  value={newDomainId}
+                  onChange={(e) => setNewDomainId(e.target.value)}
+                  className={`${inputCls} rounded-l-none border-l-0 w-auto max-w-[55%] bg-[#F7F8F4] dark:bg-[#1B222B]`}
+                >
+                  {domains.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      @{d.name}
+                    </option>
+                  ))}
+                </select>
               </div>
+            </div>
+            <div>
+              <label className={labelCls}>Role</label>
+              <select value={newRole} onChange={(e) => setNewRole(e.target.value as "member" | "admin" | "owner")} className={inputCls}>
+                <option value="member">Member: uses email</option>
+                <option value="admin">Admin: manages people</option>
+                <option value="owner">Owner: full control</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className={labelCls}>First password</label>
+              <input type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 8 characters" className={inputCls} />
+            </div>
+            <div className="sm:col-span-2 flex items-end justify-end gap-2">
+              <button type="button" className={btnSecondary} onClick={() => setPanel("")}>
+                Cancel
+              </button>
+              <button type="submit" className={btnPrimary}>
+                Create mailbox
+              </button>
             </div>
           </div>
-        )}
+        </form>
+      )}
 
-        {tab === "domains" && (
-          <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 space-y-4">
-            <form onSubmit={handleAddDomain} className="flex gap-2">
-              <input
-                required
-                value={newDomainName}
-                onChange={(e) => setNewDomainName(e.target.value)}
-                placeholder="company.com"
-                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-              />
+      {panel === "csv" && (
+        <form onSubmit={handleBulkImport} className={`${card} p-5 space-y-3`}>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Create many mailboxes at once</h2>
+              <p className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+                One person per line: name, username, password, role. They go on the domain you pick.
+              </p>
+            </div>
+            <button type="button" className={iconBtn} onClick={() => setPanel("")} aria-label="Close">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <select value={newDomainId} onChange={(e) => setNewDomainId(e.target.value)} className={`${inputCls} max-w-xs`}>
+            {domains.map((d) => (
+              <option key={d.id} value={d.id}>
+                @{d.name}
+              </option>
+            ))}
+          </select>
+          <textarea
+            rows={6}
+            value={csvText}
+            onChange={(e) => setCsvText(e.target.value)}
+            placeholder={"name,username,password,role\nSarah Khan,sarah,a-long-password,member"}
+            className={`${inputCls} h-auto py-2.5 font-mono text-[12.5px]`}
+          />
+          <div className="flex justify-end">
+            <button type="submit" className={btnPrimary}>
+              Create mailboxes
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className={card}>
+        <div className="p-3 flex flex-wrap items-center gap-2 border-b border-[#EEF0E9] dark:border-[#262E38]">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AA3AE]" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or address" className={`${inputCls} pl-9 h-9`} />
+          </div>
+          <div className="inline-flex p-0.5 rounded-[10px] bg-[#F1F2EC] dark:bg-[#0D1014] text-[12.5px]">
+            {(["all", "active", "suspended"] as const).map((f) => (
               <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-copper-500 text-[#11151B] text-xs font-semibold cursor-pointer"
+                key={f}
+                type="button"
+                onClick={() => setStatusFilter(f)}
+                className={`h-8 px-3 rounded-lg capitalize font-medium transition cursor-pointer ${
+                  statusFilter === f ? "bg-white dark:bg-[#1B222B] shadow-sm" : "text-[#5A6370] dark:text-[#9AA3AE]"
+                }`}
               >
-                Add Domain
+                {f}
               </button>
-            </form>
+            ))}
+          </div>
+        </div>
+        {filteredUsers.length === 0 ? (
+          <EmptyState icon={Inbox} title="No mailboxes match" text="Try another name, or clear the filter." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead className="text-[11px] uppercase tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">Person</th>
+                  <th className="px-3 py-3 font-semibold">Role</th>
+                  <th className="px-3 py-3 font-semibold">Status</th>
+                  <th className="px-3 py-3 font-semibold w-48">Storage</th>
+                  <th className="px-5 py-3" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+                {filteredUsers.map((u) => (
+                  <tr key={u.id} className="group hover:bg-[#FAFAF7] dark:hover:bg-[#1B222B]/60">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={u.name} email={u.email} />
+                        <div className="min-w-0">
+                          <div className="font-medium truncate">{u.name}</div>
+                          <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">{u.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="capitalize text-[#5A6370] dark:text-[#9AA3AE]">{u.role}</span>
+                    </td>
+                    <td className="px-3 py-3">
+                      {u.status === "suspended" ? <StatusPill tone="danger">Suspended</StatusPill> : <StatusPill tone="success">Active</StatusPill>}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE] mb-1">
+                        {formatBytes(u.storage_used_bytes)} of {formatBytes(u.storage_quota_bytes)}
+                      </div>
+                      <Meter value={pct(u.storage_used_bytes, u.storage_quota_bytes)} />
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end gap-0.5 opacity-70 group-hover:opacity-100 transition">
+                        <button type="button" onClick={() => handleResetPassword(u)} className={iconBtn} title="Change password">
+                          <KeyRound className="h-4 w-4" strokeWidth={1.75} />
+                        </button>
+                        <button type="button" onClick={() => toggleSuspend(u)} className={iconBtn} title={u.status === "suspended" ? "Turn back on" : "Suspend"}>
+                          {u.status === "suspended" ? <PlayCircle className="h-4 w-4" strokeWidth={1.75} /> : <PauseCircle className="h-4 w-4" strokeWidth={1.75} />}
+                        </button>
+                        <button type="button" onClick={() => handleDeleteUser(u)} className={`${iconBtn} hover:!text-[#C0262D] hover:!bg-[#C0262D]/10`} title="Delete mailbox">
+                          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 
-            <div className="space-y-6 pt-2">
-              {domains.map((d) => (
-                <div
-                  key={d.id}
-                  className="pt-5 border-t border-slate-100 dark:border-zinc-800 space-y-4"
-                >
+  const domainsPage = (
+    <div className="space-y-5">
+      <PageHeader
+        title="Domains"
+        subtitle="Each domain needs a few DNS records before mail arrives. We check them for you and can add them automatically at most DNS providers."
+      />
+
+      <form onSubmit={handleAddDomain} className={`${card} p-4 flex flex-wrap gap-2`}>
+        <div className="relative flex-1 min-w-[220px]">
+          <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AA3AE]" />
+          <input
+            required
+            value={newDomainName}
+            onChange={(e) => setNewDomainName(e.target.value.trim().toLowerCase())}
+            placeholder="yourcompany.com"
+            className={`${inputCls} pl-9`}
+          />
+        </div>
+        <button type="submit" className={btnPrimary}>
+          <Plus className="h-4 w-4" /> Add domain
+        </button>
+      </form>
+
+      {domains.length === 0 ? (
+        <div className={card}>
+          <EmptyState icon={Globe} title="No domains yet" text="Type the domain you own above. We will show the records to add, or add them for you." />
+        </div>
+      ) : (
+        domains.map((d) => {
+          const open = openDomainId === d.id;
+          return (
+            <div key={d.id} className={card}>
+              <button
+                type="button"
+                onClick={() => setOpenDomainId(open ? "" : d.id)}
+                className="w-full px-5 py-4 flex flex-wrap items-center gap-3 text-left cursor-pointer"
+              >
+                <span className="h-9 w-9 rounded-[10px] bg-[#F1F2EC] dark:bg-[#1B222B] grid place-items-center">
+                  <Globe className="h-4 w-4 text-[#5A6370] dark:text-[#9AA3AE]" strokeWidth={1.75} />
+                </span>
+                <span className="font-mono text-[14px] font-medium flex-1 min-w-[140px]">{d.name}</span>
+                {d.verified ? <StatusPill tone="success">Receiving mail</StatusPill> : <StatusPill tone="warning">DNS records needed</StatusPill>}
+                {sendingPill(d)}
+                <ChevronRight className={`h-4 w-4 text-[#9AA3AE] transition ${open ? "rotate-90" : ""}`} />
+              </button>
+              {open && (
+                <div className="px-5 pb-5 space-y-5 border-t border-[#EEF0E9] dark:border-[#262E38] pt-5">
                   <DnsSetupCard
                     domain={d}
                     verifyResult={verifyResults[d.id]}
                     verifying={verifyingId === d.id}
                     onVerify={() => handleVerifyDomain(d.id)}
                     onVerified={loadAll}
+                    hideTitle
                   />
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
-                    <span className="text-slate-500">Catch-all mailbox:</span>
-                    <select
-                      value={d.catch_all_user_id || ""}
-                      onChange={(e) => handleSetCatchAll(d.id, e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-                    >
-                      <option value="">Disabled (reject unknown)</option>
-                      {users.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.email}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteDomain(d.id, d.name)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Remove domain
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {tab === "aliases" && (
-          <div className="space-y-5">
-            <form
-              onSubmit={handleCreateAlias}
-              className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 grid sm:grid-cols-5 gap-2.5"
-            >
-              <input
-                required
-                value={aliasLocal}
-                onChange={(e) => setAliasLocal(e.target.value)}
-                placeholder="sales or support"
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-              />
-              <select
-                value={aliasDomainId}
-                onChange={(e) => setAliasDomainId(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-              >
-                {domains.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    @{d.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={aliasType}
-                onChange={(e) =>
-                  setAliasType(e.target.value as "alias" | "group" | "shared")
-                }
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-              >
-                <option value="shared">Shared Inbox</option>
-                <option value="group">Distribution Group</option>
-                <option value="alias">Alias</option>
-              </select>
-              <input
-                required
-                value={aliasTargets}
-                onChange={(e) => setAliasTargets(e.target.value)}
-                placeholder="a@domain.com, b@domain.com"
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-copper-500 text-[#11151B] text-xs font-semibold cursor-pointer"
-              >
-                Create Rule
-              </button>
-            </form>
-
-            <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 divide-y divide-slate-100 dark:divide-zinc-800">
-              {aliases.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-400">
-                  No aliases, groups, or shared inboxes yet.
-                </div>
-              ) : (
-                aliases.map((a) => (
-                  <div
-                    key={a.id}
-                    className="px-5 py-3 flex items-center justify-between gap-3 text-xs"
-                  >
+                  <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-[#EEF0E9] dark:border-[#262E38]">
                     <div>
-                      <span className="font-bold">{a.address}</span>
-                      <span className="ml-2 px-2 py-0.5 rounded-full bg-copper-100 dark:bg-copper-500/15 text-copper-700 dark:text-copper-300 text-[10px] font-semibold uppercase">
-                        {a.type}
-                      </span>
-                      <div className="text-slate-400 mt-0.5">
-                        → {a.targets.join(", ")}
-                      </div>
+                      <label className={labelCls}>Catch-all</label>
+                      <select value={d.catch_all_user_id || ""} onChange={(e) => handleSetCatchAll(d.id, e.target.value)} className={inputCls}>
+                        <option value="">Off: unknown addresses bounce</option>
+                        {users.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            Deliver unknown addresses to {u.email}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteAlias(a.id)}
-                      className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-end justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDomain(d.id, d.name)}
+                        className="inline-flex items-center gap-1.5 h-10 px-3 rounded-[10px] text-[13px] font-semibold text-[#C0262D] hover:bg-[#C0262D]/10 transition cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" /> Remove domain
+                      </button>
+                    </div>
                   </div>
-                ))
+                </div>
               )}
             </div>
+          );
+        })
+      )}
+    </div>
+  );
+
+  const aliasTypes = [
+    { id: "shared" as const, icon: Inbox, title: "Shared inbox", text: "One inbox the whole team reads, like support@." },
+    { id: "group" as const, icon: UsersRound, title: "Group", text: "Each person gets their own copy, like team@." },
+    { id: "alias" as const, icon: Forward, title: "Alias", text: "A second address for one person, like sales@ to Sarah." },
+  ];
+
+  const aliasesPage = (
+    <div className="space-y-5">
+      <PageHeader
+        title="Shared addresses"
+        subtitle="Addresses like hello@ or support@ that deliver to the people you choose. They are free and don't count as mailboxes."
+        action={
+          <button type="button" className={btnPrimary} onClick={() => setShowAliasForm(!showAliasForm)}>
+            <Plus className="h-4 w-4" /> New address
+          </button>
+        }
+      />
+
+      {showAliasForm && (
+        <form onSubmit={handleCreateAlias} className={`${card} p-5 space-y-4`}>
+          <div className="flex items-center justify-between">
+            <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">New shared address</h2>
+            <button type="button" className={iconBtn} onClick={() => setShowAliasForm(false)} aria-label="Close">
+              <X className="h-4 w-4" />
+            </button>
           </div>
-        )}
-
-        {tab === "import" && (
-          <MigrationPanel users={users} domains={domains} onNotify={notify} />
-        )}
-
-        {tab === "enterprise" && <EnterprisePanel onNotify={notify} />}
-        {tab === "billing" && <BillingPanel onNotify={notify} />}
-
-        {tab === "org" && (
-          <form
-            onSubmit={handleSaveOrg}
-            className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 max-w-md space-y-4"
-          >
+          <div className="grid sm:grid-cols-3 gap-3">
+            {aliasTypes.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setAliasType(t.id)}
+                className={`p-3.5 rounded-[12px] border text-left transition cursor-pointer ${
+                  aliasType === t.id
+                    ? "border-[#E8693A] bg-[#FDF1EB] dark:bg-[#E8693A]/10"
+                    : "border-[#E3E6DE] dark:border-[#262E38] hover:border-[#C9CDC2]"
+                }`}
+              >
+                <t.icon className={`h-4 w-4 ${aliasType === t.id ? "text-[#B4481C] dark:text-[#E8693A]" : "text-[#5A6370]"}`} strokeWidth={1.75} />
+                <div className="mt-2 text-[13.5px] font-semibold">{t.title}</div>
+                <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">{t.text}</div>
+              </button>
+            ))}
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
-                Organisation Name
-              </label>
+              <label className={labelCls}>Address</label>
+              <div className="flex">
+                <input required value={aliasLocal} onChange={(e) => setAliasLocal(e.target.value.toLowerCase())} placeholder="support" className={`${inputCls} rounded-r-none`} />
+                <select value={aliasDomainId} onChange={(e) => setAliasDomainId(e.target.value)} className={`${inputCls} rounded-l-none border-l-0 w-auto max-w-[60%] bg-[#F7F8F4] dark:bg-[#1B222B]`}>
+                  {domains.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      @{d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>Deliver to</label>
               <input
                 required
-                value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm"
+                list="console-mailboxes"
+                value={aliasTargets}
+                onChange={(e) => setAliasTargets(e.target.value)}
+                placeholder={users.slice(0, 2).map((u) => u.email).join(", ") || "name@yourcompany.com"}
+                className={inputCls}
               />
+              <datalist id="console-mailboxes">
+                {users.map((u) => (
+                  <option key={u.id} value={u.email} />
+                ))}
+              </datalist>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
-                Default Mailbox Storage Quota (MB)
-              </label>
-              <input
-                type="number"
-                min={50}
-                max={1000000}
-                value={defaultQuotaMb}
-                onChange={(e) => setDefaultQuotaMb(Number(e.target.value))}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
-            >
-              Save Organisation
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" className={btnSecondary} onClick={() => setShowAliasForm(false)}>
+              Cancel
             </button>
-          </form>
+            <button type="submit" className={btnPrimary}>
+              Create address
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className={card}>
+        {aliases.length === 0 ? (
+          <EmptyState
+            icon={GitBranch}
+            title="No shared addresses yet"
+            text="Most teams start with hello@ and support@."
+            action={!showAliasForm && <button type="button" className={btnPrimary} onClick={() => setShowAliasForm(true)}><Plus className="h-4 w-4" />New address</button>}
+          />
+        ) : (
+          <ul className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+            {aliases.map((a) => {
+              const t = aliasTypes.find((x) => x.id === a.type) || aliasTypes[2];
+              return (
+                <li key={a.id} className="group px-5 py-3.5 flex items-center gap-3">
+                  <span className="h-9 w-9 rounded-[10px] bg-[#F1F2EC] dark:bg-[#1B222B] grid place-items-center shrink-0">
+                    <t.icon className="h-4 w-4 text-[#5A6370] dark:text-[#9AA3AE]" strokeWidth={1.75} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[13.5px] font-medium">{a.address}</span>
+                      <StatusPill tone="neutral">{t.title}</StatusPill>
+                    </div>
+                    <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">
+                      Delivers to {a.targets.join(", ")}
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => handleDeleteAlias(a)} className={`${iconBtn} hover:!text-[#C0262D] hover:!bg-[#C0262D]/10`} title="Remove">
+                    <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
+      </div>
+    </div>
+  );
+
+  const settingsPage = (
+    <div className="space-y-5">
+      <PageHeader title="Settings" subtitle="Your organisation's name and the defaults for new mailboxes." />
+      <form onSubmit={handleSaveOrg} className={`${card} divide-y divide-[#EEF0E9] dark:divide-[#262E38]`}>
+        <div className="p-5 grid md:grid-cols-3 gap-4">
+          <div>
+            <div className="text-[14px] font-semibold">Organisation name</div>
+            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">Shown to your team and on invoices.</div>
+          </div>
+          <div className="md:col-span-2">
+            <input required value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder="Your company" className={`${inputCls} max-w-md`} />
           </div>
         </div>
+        <div className="p-5 grid md:grid-cols-3 gap-4">
+          <div>
+            <div className="text-[14px] font-semibold">Storage for new mailboxes</div>
+            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+              Existing mailboxes keep what they have.{pooledQuota > 0 ? ` Your plan has ${formatBytes(pooledQuota)} to share.` : ""}
+            </div>
+          </div>
+          <div className="md:col-span-2 flex items-center gap-2 max-w-md">
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              step={1}
+              value={Math.max(1, Math.round(defaultQuotaMb / 1024))}
+              onChange={(e) => setDefaultQuotaMb(Math.max(1, Number(e.target.value)) * 1024)}
+              className={`${inputCls} w-28`}
+            />
+            <span className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">GB per mailbox</span>
+          </div>
+        </div>
+        <div className="p-5 grid md:grid-cols-3 gap-4">
+          <div>
+            <div className="text-[14px] font-semibold">Webmail address</div>
+            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">Where your team signs in.</div>
+          </div>
+          <div className="md:col-span-2 font-mono text-[13px] flex items-center">{typeof window !== "undefined" ? window.location.host : ""}</div>
+        </div>
+        <div className="p-4 flex justify-end bg-[#FAFAF7] dark:bg-[#11151B] rounded-b-[14px]">
+          <button type="submit" className={btnPrimary}>
+            Save changes
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+
+  const pageIntro: Partial<Record<Tab, { title: string; subtitle: string }>> = {
+    import: { title: "Import mail", subtitle: "Copy existing email into Zinq from Gmail, Microsoft 365, Zoho or any IMAP server, or upload an .mbox file. Imports resume if they stop." },
+    billing: { title: "Plan & billing", subtitle: "One flat price for the whole organisation, however many people you add." },
+    enterprise: { title: "Security & compliance", subtitle: "Single sign-on, audit log and retention for teams with stricter rules." },
+  };
+
+  /* ---------- shell ---------- */
+
+  return (
+    <div className="min-h-screen flex bg-[#F7F8F4] dark:bg-[#0D1014] text-[#11151B] dark:text-[#EEF1EA]">
+      <aside className="hidden lg:flex w-[260px] shrink-0 flex-col bg-[#11151B] text-[#EEF1EA] sticky top-0 h-screen">
+        <div className="px-5 pt-5 pb-4 flex items-center gap-2.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-[24px] w-auto" />
+          <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-white/5 text-[#9AA3AE]">Admin</span>
+        </div>
+
+        <div className="mx-3 mb-3 flex items-center gap-2.5 p-2.5 rounded-[12px] bg-[#1B222B]">
+          <span className="w-9 h-9 shrink-0 rounded-[9px] bg-[#E8693A] text-[#11151B] grid place-items-center font-[family-name:var(--font-display)] font-bold text-[15px]">
+            {orgDisplayName.slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="text-[13.5px] font-semibold truncate">{orgDisplayName}</div>
+            <div className="text-[11.5px] text-[#9AA3AE] truncate">
+              {usage ? `${usage.plan.name} · ${billingLabel[billingState] || billingState}` : primaryDomain}
+            </div>
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 space-y-4">
+          {navGroups.map((g, i) => (
+            <div key={i}>
+              {g.label && <div className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#5A6370]">{g.label}</div>}
+              <div className="space-y-0.5">
+                {g.items.map(([key, label, Icon, badge]) => {
+                  const active = tab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setTab(key)}
+                      className={`relative w-full h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-[13.5px] transition cursor-pointer ${
+                        active ? "bg-[#1B222B] text-[#EEF1EA] font-medium" : "text-[#9AA3AE] hover:bg-white/[0.04] hover:text-[#EEF1EA]"
+                      }`}
+                    >
+                      {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-[#E8693A]" />}
+                      <Icon className={`h-4 w-4 ${active ? "text-[#E8693A]" : ""}`} strokeWidth={1.75} />
+                      <span className="flex-1 text-left">{label}</span>
+                      {badge === "!" ? (
+                        <span className="h-2 w-2 rounded-full bg-[#E9A23B]" title="Needs attention" />
+                      ) : (
+                        badge && <span className="text-[11.5px] tabular-nums text-[#5A6370]">{badge}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="p-3 space-y-2">
+          <div className="p-3 rounded-[12px] bg-[#1B222B] space-y-2">
+            <div className="flex justify-between text-[11.5px]">
+              <span className="text-[#9AA3AE]">Storage</span>
+              <span className="tabular-nums">
+                {formatBytes(storageUsed)}
+                {pooledQuota > 0 && <span className="text-[#5A6370]"> / {formatBytes(pooledQuota)}</span>}
+              </span>
+            </div>
+            <div className="h-1.5 rounded-full bg-[#262E38] overflow-hidden">
+              <div className="h-full rounded-full bg-[#E8693A]" style={{ width: `${Math.max(storagePct, storageUsed > 0 ? 2 : 0)}%` }} />
+            </div>
+          </div>
+          <Link href="/" className="h-10 px-3 rounded-[10px] flex items-center gap-2.5 text-[13px] text-[#EEF1EA] hover:bg-white/[0.04] transition">
+            <Mail className="h-4 w-4 text-[#9AA3AE]" strokeWidth={1.75} />
+            <span className="flex-1">Open webmail</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-[#5A6370]" />
+          </Link>
+        </div>
+      </aside>
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="h-14 shrink-0 border-b border-[#E3E6DE] dark:border-[#262E38] bg-[#F7F8F4]/85 dark:bg-[#0D1014]/85 backdrop-blur sticky top-0 z-20 px-5 lg:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-[13px] min-w-0">
+            <span className="text-[#5A6370] dark:text-[#9AA3AE] truncate">{orgDisplayName}</span>
+            <ChevronRight className="h-3.5 w-3.5 text-[#9AA3AE]" />
+            <span className="font-medium truncate">{activeLabel}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {domains.some((d) => !d.verified) && tab !== "domains" && (
+              <button type="button" onClick={() => setTab("domains")} className="hidden sm:inline-flex cursor-pointer">
+                <StatusPill tone="warning">A domain needs DNS</StatusPill>
+              </button>
+            )}
+            <Link href="/" className="lg:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] text-[13px] font-medium">
+              <Send className="h-3.5 w-3.5" /> Mail
+            </Link>
+          </div>
+        </header>
+
+        <div className="lg:hidden border-b border-[#E3E6DE] dark:border-[#262E38] overflow-x-auto">
+          <div className="flex gap-1 px-4 py-2 w-max">
+            {allItems.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`h-8 px-3 rounded-lg text-[13px] font-medium whitespace-nowrap cursor-pointer ${
+                  tab === key ? "bg-[#11151B] text-[#EEF1EA] dark:bg-[#EEF1EA] dark:text-[#11151B]" : "text-[#5A6370] dark:text-[#9AA3AE]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <main className="flex-1 px-5 lg:px-8 py-7">
+          <div className="max-w-6xl mx-auto">
+            {tab === "overview" && overview}
+            {tab === "users" && mailboxes}
+            {tab === "domains" && domainsPage}
+            {tab === "aliases" && aliasesPage}
+            {tab === "org" && settingsPage}
+            {(tab === "import" || tab === "billing" || tab === "enterprise") && (
+              <div className="space-y-5">
+                <PageHeader title={pageIntro[tab]!.title} subtitle={pageIntro[tab]!.subtitle} />
+                {tab === "import" && <MigrationPanel users={users} domains={domains} onNotify={notify} />}
+                {tab === "billing" && <BillingPanel onNotify={notify} />}
+                {tab === "enterprise" && <EnterprisePanel onNotify={notify} edition={edition} onSeePlans={() => setTab("billing")} />}
+              </div>
+            )}
+          </div>
+        </main>
       </div>
 
       {toast && (
-        <div className="fixed bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg">
+        <div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 h-11 rounded-[12px] bg-[#11151B] text-[#EEF1EA] text-[13px] font-medium shadow-lg">
+          <CheckCircle2 className="h-4 w-4 text-[#E8693A]" />
           {toast}
         </div>
       )}
