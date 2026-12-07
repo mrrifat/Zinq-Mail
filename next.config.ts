@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Don't advertise the framework in every response.
+  poweredByHeader: false,
   serverExternalPackages: [
     "smtp-server",
     "mailparser",
@@ -23,6 +25,14 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
+          // Browsers only honour this over HTTPS; it stops downgrade attacks.
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          // A narrow policy that can't break the app's own scripts: no
+          // embedding by other sites, no <base> hijack, no plugins.
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+          },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
