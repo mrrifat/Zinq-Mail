@@ -24,6 +24,20 @@ export default function CloudSignupPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
+  // Already signed in: this is a sign-up form, so send them to their inbox.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.user) router.replace("/");
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
+
   // Preselect the plan chosen on the homepage (/signup?plan=team).
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("plan");
@@ -220,7 +234,7 @@ export default function CloudSignupPage() {
                   required
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
-                  placeholder="Rokon Rifat"
+                  placeholder="Alex Morgan"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm"
                 />
               </div>
@@ -232,7 +246,7 @@ export default function CloudSignupPage() {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="rokon"
+                  placeholder="alex"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm font-mono"
                 />
               </div>
