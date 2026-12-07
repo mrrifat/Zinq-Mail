@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { getDatabaseDriver, getDatabaseUrl, getDbPath } from "./db";
+import { s3EncryptionParams } from "./storage/blob";
 
 export interface BackupManifest {
   version: 1;
@@ -368,6 +369,7 @@ export async function uploadBackupToS3(
       Key: key,
       Body: body,
       ContentType: "application/gzip",
+      ...s3EncryptionParams(cfg.endpoint),
     })
   );
   return { bucket: cfg.bucket, key, uri: `s3://${cfg.bucket}/${key}` };
