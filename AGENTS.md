@@ -28,6 +28,7 @@ Claude and Antigravity both work on this repo. Read this before changing code. K
 - Outgoing mail: Mailgun EU. Own domain uses `MAILGUN_API_KEY` (sending key); customer domains are added to Mailgun with `MAILGUN_ACCOUNT_KEY` and send through it once active (`src/lib/mail/mailgun-domains.ts`).
 - Affiliates: Creem Affiliate Hub. Our own `?via=CODE` links set the `zinq_ref` cookie (`src/proxy.ts`), sign-up saves it (`org_referrals`), checkout sends it as `affiliate_code` (`src/lib/cloud/affiliate.ts`). Commission/join link shown on /affiliates live in `src/lib/cloud/affiliate-config.ts` and must match Creem.
 - Billing: Creem (live). Products and webhook already exist in the Creem store. Logic in `src/lib/cloud/creem.ts`, access rules in `src/lib/cloud/billing-access.ts`, UI in `src/components/BillingPanel.tsx`. Besides monthly/yearly subscriptions there is a one-time "pay once for 1 year" option (`billing: "once"`, `CREEM_PRODUCT_<PLAN>_ONCE`, price `oneTimeYearPriceUsd` = yearly +10%) because Creem takes Alipay only on one-time products; access ends at `org_billing.current_period_end`.
+- Zinq Personal ($2/month, Creem `CREEM_PRODUCT_PERSONAL_MONTHLY`) is per user, not per org: state in the `personal_plans` side table, rules and limits in `src/lib/free/personal.ts` (Free: 1 GB, 10 MB attachments, footer, webmail only; Personal: 10 GB, 25 MB, no footer, IMAP/SMTP, held name live, 5 aliases). Creem webhooks for it are handled before the org handler, so they can never touch the shared `org-zinq-free`.
 - Free email (zinqmail.app, zinq.email, zinq.im) is switched **off** until the domains are bought: `FREE_MAIL_ENABLED` in `src/lib/marketing/flags.ts`.
 
 ## Roles
@@ -46,7 +47,7 @@ Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `
 ## Before you push
 
 - `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (65 tests).
-- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108, mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25.
+- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108, mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25.
 
 ## Git and deploy
 

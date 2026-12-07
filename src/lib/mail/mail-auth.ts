@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { getIndividualTier } from "../free/personal";
 import type { DatabaseSync } from "node:sqlite";
 import { hashPassword, verifyPassword } from "../auth";
 import { checkRateLimit, isRateLimited } from "../rate-limit";
@@ -49,7 +50,7 @@ export async function verifyMailCredentials(
   db: DatabaseSync,
   username: string,
   password: string,
-  options: { ip?: string } = {}
+  options: { ip?: string; service?: "imap" | "smtp" | "dav" } = {}
 ): Promise<AuthenticatedMailUser | null> {
   const email = username.trim().toLowerCase();
   if (!email || !password) return null;
@@ -86,6 +87,14 @@ export async function verifyMailCredentials(
 
   if (!user || user.status !== "active") {
     return fail();
+  }
+
+  // Zinq Free is webmail only; mail apps (IMAP/SMTP) come with Zinq Personal.
+  if (
+    (options.service === "imap" || options.service === "smtp") &&
+    getIndividualTier(db, user) === "free"
+  ) {
+    return null;
   }
 
   const authed: AuthenticatedMailUser = {
