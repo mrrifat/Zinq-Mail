@@ -57,7 +57,9 @@ await call("POST", "/api/auth/login", { email: "rokon@zinqmail.com", password: "
 await call("GET", "/api/auth/me");
 
 // Inbound over SMTP
-const smtpLog = await smtpSend("friend@example.org", "rokon@zinqmail.com", "Inbound smoke", "hello from outside");
+// example.org publishes "v=spf1 -all" and DMARC p=reject, so with working DNS
+// the spam filter rightly files its mail as spam. .test has no DNS records.
+const smtpLog = await smtpSend("friend@example.org.test", "rokon@zinqmail.com", "Inbound smoke", "hello from outside");
 results.push({ ok: /250 /.test(smtpLog) && !/^5\d\d/m.test(smtpLog), status: "smtp", method: "SMTP", path: "inbound -> rokon@", err: smtpLog.split("\r\n").filter(l => /^[45]\d\d/.test(l)).join(" | ").slice(0, 220) });
 await new Promise((r) => setTimeout(r, 1500));
 
@@ -118,11 +120,11 @@ for (const p of ["/api/admin/users", "/api/admin/aliases", "/api/admin/org", "/a
 const u = await call("POST", "/api/admin/users", { name: "Support Person", username: "agent", domainId, password: "Agent-pass-123" });
 const al = await call("POST", "/api/admin/aliases", { localPart: "support", domainId, type: "alias", targets: ["rokon@zinqmail.com"] });
 const sh = await call("POST", "/api/admin/aliases", { localPart: "hello", domainId, type: "shared", targets: ["rokon@zinqmail.com", "agent@zinqmail.com"] });
-const supportMail = await smtpSend("customer@example.org", "support@zinqmail.com", "Alias smoke", "to support alias");
+const supportMail = await smtpSend("customer@example.org.test", "support@zinqmail.com", "Alias smoke", "to support alias");
 results.push({ ok: /250 /.test(supportMail) && !/^5\d\d/m.test(supportMail), status: "smtp", method: "SMTP", path: "inbound -> support@ alias", err: supportMail.split("\r\n").filter(l => /^[45]\d\d/.test(l)).join(" | ").slice(0, 220) });
-const helloMail = await smtpSend("customer@example.org", "hello@zinqmail.com", "Shared smoke", "to shared inbox");
+const helloMail = await smtpSend("customer@example.org.test", "hello@zinqmail.com", "Shared smoke", "to shared inbox");
 results.push({ ok: /250 /.test(helloMail) && !/^5\d\d/m.test(helloMail), status: "smtp", method: "SMTP", path: "inbound -> hello@ shared inbox", err: helloMail.split("\r\n").filter(l => /^[45]\d\d/.test(l)).join(" | ").slice(0, 220) });
-const nobody = await smtpSend("customer@example.org", "nobody@zinqmail.com", "Unknown", "x");
+const nobody = await smtpSend("customer@example.org.test", "nobody@zinqmail.com", "Unknown", "x");
 results.push({ ok: /^550/m.test(nobody) || /^5\d\d/m.test(nobody), status: "smtp", method: "SMTP", path: "unknown recipient rejected", err: nobody.slice(-200) });
 await new Promise((r) => setTimeout(r, 1500));
 const inbox2 = await call("GET", "/api/messages?folder=inbox");
