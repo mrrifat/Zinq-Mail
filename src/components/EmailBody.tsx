@@ -9,9 +9,27 @@ interface EmailBodyProps {
   isDark: boolean;
 }
 
+// Remote images, stylesheets and fonts let a sender see when and where an
+// email was opened (tracking pixels). They stay blocked until the reader asks.
+const REMOTE_CONTENT_RE =
+  /(?:\bsrc\s*=\s*["']?\s*(?:https?:)?\/\/)|(?:url\(\s*["']?\s*(?:https?:)?\/\/)|(?:<link\b[^>]*\bhref\s*=)|(?:\bbackground\s*=\s*["']?\s*(?:https?:)?\/\/)|(?:\bsrcset\s*=)/i;
+
+export function hasRemoteContent(html: string): boolean {
+  return REMOTE_CONTENT_RE.test(html);
+}
+
+function contentPolicy(allowRemote: boolean): string {
+  return allowRemote
+    ? "default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *; font-src * data:; media-src *"
+    : "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
+}
+
 export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(120);
+  // Remember which email the reader allowed, so a different email starts blocked.
+  const [remoteAllowedFor, setRemoteAllowedFor] = useState<string | null>(null);
+  const showRemote = remoteAllowedFor === htmlBody;
 
   // Size the frame to its content so short emails don't leave a gap.
   // The frame is same-origin (so we can measure it) but scripts stay disabled.
@@ -33,16 +51,16 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
         observer = new ResizeObserver(measure);
         observer.observe(doc.body);
       }
-      doc?.querySelectorAll("img").forEach((img) =>
-        img.addEventListener("load", measure)
-      );
+      doc
+        ?.querySelectorAll("img")
+        .forEach((img) => img.addEventListener("load", measure));
     };
     frame.addEventListener("load", onLoad);
     return () => {
       frame.removeEventListener("load", onLoad);
       observer?.disconnect();
     };
-  }, [measure, htmlBody, isDark]);
+  }, [measure, htmlBody, isDark, showRemote]);
 
   if (!htmlBody) {
     return (
@@ -53,6 +71,7 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
   }
 
   const sanitized = sanitizeEmailHtml(htmlBody);
+  const remote = hasRemoteContent(sanitized);
   const textColor = isDark ? "#e2e8f0" : "#1e293b";
   const mutedColor = isDark ? "#94a3b8" : "#64748b";
   const linkColor = isDark ? "#60a5fa" : "#2563eb";
@@ -62,6 +81,7 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
 <html>
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="${contentPolicy(showRemote)}" />
 <base target="_blank" />
 <style>
   html, body {
@@ -105,13 +125,30 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
 </html>`;
 
   return (
-    <iframe
-      ref={frameRef}
-      title="Email content"
-      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      srcDoc={srcDoc}
-      style={{ height }}
-      className="w-full border-0 bg-transparent block"
-    />
+    <>
+      {remote && !showRemote && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-black/10 dark:border-white/15 px-3 py-2 text-[12.5px] text-[var(--env-muted)]">
+          <span>
+            Images from the internet are hidden to protect your privacy.
+          </span>
+          <button
+            type="button"
+            onClick={() => setRemoteAllowedFor(htmlBody)}
+            className="font-medium text-[var(--env-text,inherit)] underline"
+          >
+            Show images
+          </button>
+        </div>
+      )}
+      <iframe
+        key={showRemote ? "remote" : "blocked"}
+        ref={frameRef}
+        title="Email content"
+        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        srcDoc={srcDoc}
+        style={{ height }}
+        className="w-full border-0 bg-transparent block"
+      />
+    </>
   );
 }
