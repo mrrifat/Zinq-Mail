@@ -12,11 +12,10 @@ export async function GET() {
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
+    // The real error goes to the server log only; this endpoint is public.
+    console.error("[health] database check failed:", err);
     return NextResponse.json(
-      {
-        status: "error",
-        detail: err instanceof Error ? err.message : "Database unavailable",
-      },
+      { status: "error", detail: "Database unavailable" },
       { status: 500 }
     );
   }
