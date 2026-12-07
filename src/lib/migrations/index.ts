@@ -671,7 +671,8 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "messages", "reminder_note", "TEXT NOT NULL DEFAULT ''");
       addColumnIfMissing(db, "messages", "reminder_triggered", "INTEGER NOT NULL DEFAULT 0");
 
-      try {
+      // FTS5 is SQLite-only; on Postgres a failed statement would abort the migration transaction.
+      if (db.driver !== "postgres") try {
         db.execRaw(`
           CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
             message_id UNINDEXED,

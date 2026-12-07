@@ -84,6 +84,12 @@ export function translateSqlForPostgres(sql: string): string {
     "to_char(($1::timestamp + INTERVAL '$2'), 'YYYY-MM-DD HH24:MI:SS')"
   );
 
+  // DDL: SQLite INTEGER is 64-bit; Postgres INTEGER is 32-bit. Use BIGINT/BIGSERIAL.
+  if (/^\s*(CREATE\s+TABLE|ALTER\s+TABLE)/i.test(out) || /CREATE\s+TABLE/i.test(out)) {
+    out = out.replace(/\bINTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT\b/gi, "BIGSERIAL PRIMARY KEY");
+    out = out.replace(/\bINTEGER\b/g, "BIGINT");
+  }
+
   // INSERT OR IGNORE INTO ... -> INSERT INTO ... ON CONFLICT DO NOTHING
   if (/INSERT\s+OR\s+IGNORE\s+INTO\s+/i.test(out)) {
     out = out.replace(/INSERT\s+OR\s+IGNORE\s+INTO\s+/gi, "INSERT INTO ");
@@ -97,7 +103,9 @@ export function translateSqlForPostgres(sql: string): string {
 
 const PG_WORKER_SCRIPT = `
 const { parentPort, workerData } = require("worker_threads");
-const { Pool } = require("pg");
+const { Pool, types } = require("pg");
+// Return BIGINT/COUNT(*) as JS numbers (matches SQLite behaviour; values stay below 2^53).
+types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
 
 const pool = new Pool({
   connectionString: workerData.connectionString,
