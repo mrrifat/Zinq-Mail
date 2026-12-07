@@ -119,7 +119,7 @@ export default function CalendarPage() {
             </Link>
             <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
             <div className="flex items-center gap-2">
-              <CalendarIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+              <CalendarIcon className="w-5 h-5 text-copper-700 dark:text-copper-400" />
               <h1 className="text-sm sm:text-base font-semibold">
                 Calendar &amp; CalDAV / CardDAV Sync
               </h1>
@@ -179,7 +179,7 @@ export default function CalendarPage() {
             />
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-copper-500 hover:bg-copper-600 text-[#11151B] text-xs font-semibold"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Event
@@ -188,7 +188,7 @@ export default function CalendarPage() {
 
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3 text-xs">
             <div className="flex items-center gap-2 font-semibold">
-              <Smartphone className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <Smartphone className="w-4 h-4 text-copper-700 dark:text-copper-400" />
               Phone &amp; Desktop Sync (CalDAV / CardDAV)
             </div>
             <p className="text-zinc-500 leading-relaxed">

@@ -191,7 +191,7 @@ export default function DmarcPage() {
             </Link>
             <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+              <ShieldCheck className="w-5 h-5 text-copper-700 dark:text-copper-400" />
               <h1 className="text-sm sm:text-base font-semibold">
                 DMARC Reports (rua) & Sending IP Reputation
               </h1>
@@ -208,7 +208,7 @@ export default function DmarcPage() {
               <Inbox className="w-3.5 h-3.5" />
               Scan Inbox
             </button>
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-copper-500 hover:bg-copper-600 text-[#11151B] text-xs font-semibold cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
               Upload RUA (.xml / .gz / .zip)
               <input
@@ -224,7 +224,7 @@ export default function DmarcPage() {
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {uploadMsg && (
-          <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/30 px-4 py-2.5 text-xs text-indigo-800 dark:text-indigo-200">
+          <div className="rounded-xl border border-copper-200 dark:border-copper-800 bg-copper-50/70 dark:bg-copper-950/30 px-4 py-2.5 text-xs text-copper-800 dark:text-copper-200">
             {uploadMsg}
           </div>
         )}
@@ -258,7 +258,7 @@ export default function DmarcPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold flex items-center gap-2">
-                <Server className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <Server className="w-4 h-4 text-copper-700 dark:text-copper-400" />
                 Sending IP Reputation & DNSBL Monitor
               </h2>
               <p className="text-xs text-zinc-500 mt-0.5">
@@ -376,7 +376,7 @@ export default function DmarcPage() {
                       setIpInput(item.source_ip);
                       void checkIp(item.source_ip);
                     }}
-                    className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-mono hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+                    className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-mono hover:bg-copper-50 dark:hover:bg-copper-950/40"
                   >
                     {item.source_ip}{" "}
                     <span className="text-zinc-400">
@@ -411,7 +411,7 @@ export default function DmarcPage() {
                     }}
                     className={`w-full text-left px-4 py-3 transition ${
                       selectedReportId === r.id
-                        ? "bg-indigo-50/70 dark:bg-indigo-950/40"
+                        ? "bg-copper-50/70 dark:bg-copper-950/40"
                         : "hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
                     }`}
                   >
@@ -477,7 +477,7 @@ export default function DmarcPage() {
                               setIpInput(rec.source_ip);
                               void checkIp(rec.source_ip);
                             }}
-                            className="text-indigo-600 dark:text-indigo-400 hover:underline"
+                            className="text-copper-700 dark:text-copper-400 hover:underline"
                           >
                             {rec.source_ip}
                           </button>

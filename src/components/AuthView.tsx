@@ -1,5 +1,6 @@
 "use client";
 
+import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
 import Link from "next/link";
 import React, { useState } from "react";
 import {
@@ -149,7 +150,7 @@ export function AuthView({
           />
         </div>
 
-        <nav className="hidden md:flex items-center gap-7 text-sm text-blue-100/80 font-medium">
+        <nav className="hidden md:flex items-center gap-7 text-sm text-white/75 font-medium">
           <a href="#preview" className="hover:text-white transition">
             Workspace
           </a>
@@ -162,9 +163,11 @@ export function AuthView({
           <Link href="/docs" className="hover:text-white transition">
             Docs
           </Link>
-          <Link href="/free" className="text-[#E8693A] hover:brightness-110 transition">
-            Free @zinqmail.app
-          </Link>
+          {FREE_MAIL_ENABLED && (
+            <Link href="/free" className="text-[#E8693A] hover:brightness-110 transition">
+              Free @zinqmail.app
+            </Link>
+          )}
           {demoEnabled && (
             <button
               type="button"
@@ -189,7 +192,7 @@ export function AuthView({
               setError("");
               setAuthModal("login");
             }}
-            className="text-sm font-medium text-blue-100 hover:text-white px-3 py-1.5 transition cursor-pointer"
+            className="text-sm font-medium text-white/85 hover:text-white px-3 py-1.5 transition cursor-pointer"
           >
             Sign In
           </button>
@@ -216,8 +219,8 @@ export function AuthView({
 
       {/* Centered Hero */}
       <section className="relative z-10 w-full max-w-4xl mx-auto px-6 pt-10 pb-10 text-center space-y-5">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-blue-200 backdrop-blur-xs">
-          <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-white/80 backdrop-blur-xs">
+          <Sparkles className="h-3.5 w-3.5 text-copper-400" />
           Open Source · AGPL-3.0
         </div>
 
@@ -225,10 +228,10 @@ export function AuthView({
           Email hosting on your own domain.
         </h1>
 
-        <p className="text-base sm:text-lg text-blue-100/75 max-w-2xl mx-auto leading-relaxed">
-          A self-hosted SMTP server and webmail client built with Next.js and
-          SQLite. Generate DKIM keys, verify DNS records, and manage mailboxes
-          from one Docker container.
+        <p className="text-base sm:text-lg text-white/70 max-w-2xl mx-auto leading-relaxed">
+          Your own mail server and webmail in one Docker setup, on SQLite or
+          PostgreSQL. Generate DKIM keys, check your DNS records and manage
+          every mailbox from one place.
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -287,7 +290,7 @@ export function AuthView({
 
               <div className="space-y-1 text-xs">
                 <div className="px-3 py-2 rounded-xl bg-white/10 text-white font-medium flex items-center gap-2.5">
-                  <Inbox className="h-3.5 w-3.5 text-blue-400" />
+                  <Inbox className="h-3.5 w-3.5 text-copper-400" />
                   Overview
                 </div>
                 <div className="px-3 py-2 rounded-xl flex items-center justify-between hover:bg-white/5">
@@ -295,7 +298,7 @@ export function AuthView({
                     <Mail className="h-3.5 w-3.5" />
                     Inbox
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-full bg-copper-500 text-[#11151B] text-[10px] font-bold">
                     3
                   </span>
                 </div>
@@ -343,7 +346,7 @@ export function AuthView({
               </div>
               <div className="flex items-center gap-2">
                 <div className="px-3 py-1.5 rounded-xl bg-white border border-slate-200/80 text-xs font-semibold text-slate-700 flex items-center gap-2">
-                  <span className="h-5 w-5 rounded-md bg-blue-600 text-white flex items-center justify-center text-[10px]">
+                  <span className="h-5 w-5 rounded-md bg-copper-500 text-[#11151B] flex items-center justify-center text-[10px]">
                     A
                   </span>
                   Alex Rivera
@@ -363,7 +366,7 @@ export function AuthView({
                   <span className="text-xs font-bold text-slate-800">
                     Priority Inbox
                   </span>
-                  <span className="text-[11px] text-blue-600 font-medium">
+                  <span className="text-[11px] text-copper-700 font-medium">
                     All Inbox
                   </span>
                 </div>
@@ -377,7 +380,7 @@ export function AuthView({
                     },
                     {
                       init: "S",
-                      color: "bg-indigo-100 text-indigo-700",
+                      color: "bg-copper-100 text-copper-700",
                       from: "security@zinq.local",
                       sub: "DKIM & DNS setup checklist for your domain",
                     },
@@ -433,7 +436,7 @@ export function AuthView({
                     </div>
                   </div>
                   <div className="flex items-center gap-3 p-2 rounded-xl bg-slate-50">
-                    <div className="h-8 w-8 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
+                    <div className="h-8 w-8 rounded-lg bg-copper-100 text-copper-700 flex items-center justify-center">
                       <Globe className="h-4 w-4" />
                     </div>
                     <div>
@@ -466,13 +469,13 @@ export function AuthView({
       </section>
 
       {/* Footer Attribution */}
-      <footer className="relative z-10 w-full max-w-5xl mx-auto px-6 pb-8 text-center text-xs text-blue-200/60">
+      <footer className="relative z-10 w-full max-w-5xl mx-auto px-6 pb-8 text-center text-xs text-white/50">
         Built by{" "}
         <a
           href="https://github.com/mrrifat"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-blue-200 hover:text-white underline underline-offset-2"
+          className="text-white/80 hover:text-white underline underline-offset-2"
         >
           Md Rokonuzzaman Rifat
         </a>{" "}
@@ -481,7 +484,7 @@ export function AuthView({
           href="https://github.com/mrrifat/Zinq-Mail"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-blue-200 hover:text-white underline underline-offset-2"
+          className="text-white/80 hover:text-white underline underline-offset-2"
         >
           GitHub
         </a>
@@ -500,7 +503,7 @@ export function AuthView({
             </button>
 
             <div className="flex items-center gap-2 mb-5">
-              <div className="h-8 w-8 rounded-xl bg-blue-600 flex items-center justify-center text-white">
+              <div className="h-8 w-8 rounded-xl bg-copper-500 flex items-center justify-center text-[#11151B]">
                 <Mail className="h-4 w-4" />
               </div>
               <span className="font-bold text-lg">Zinq Mail</span>
@@ -557,7 +560,7 @@ export function AuthView({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={`alex@${domains[0]?.name || "zinq.local"}`}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-copper-500"
                   />
                 </div>
                 <div>
@@ -570,7 +573,7 @@ export function AuthView({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-copper-500"
                   />
                 </div>
                 {requires2fa && (
@@ -586,7 +589,7 @@ export function AuthView({
                       value={totpCode}
                       onChange={(e) => setTotpCode(e.target.value)}
                       placeholder="123456"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-copper-500"
                     />
                   </div>
                 )}
@@ -611,14 +614,14 @@ export function AuthView({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Alex Rivera"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-copper-500"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
                     Mailbox address
                   </label>
-                  <div className="flex rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
+                  <div className="flex rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 overflow-hidden focus-within:ring-2 focus-within:ring-copper-500">
                     <input
                       type="text"
                       required
@@ -654,7 +657,7 @@ export function AuthView({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="At least 6 characters"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm focus:outline-none focus:ring-2 focus:ring-copper-500"
                   />
                 </div>
                 <button

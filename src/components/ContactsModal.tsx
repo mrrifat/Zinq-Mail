@@ -143,7 +143,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-2.5">
-            <UserPlus className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            <UserPlus className="w-5 h-5 text-copper-700 dark:text-copper-400" />
             <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
               Contacts & Address Book
             </h2>
@@ -172,7 +172,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                   is_favorite: 0,
                 })
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-copper-500 hover:bg-copper-600 text-[#11151B]"
             >
               <Plus className="w-3.5 h-3.5" />
               New contact
@@ -225,10 +225,10 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
         {editing && (
           <form
             onSubmit={handleSave}
-            className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-3"
+            className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-copper-50/40 dark:bg-copper-950/20 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-copper-700 dark:text-copper-300">
                 {editing.id ? "Edit contact" : "Add new contact"}
               </h3>
               <button
@@ -307,7 +307,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg bg-copper-500 hover:bg-copper-600 text-[#11151B] text-xs font-semibold disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save contact"}
               </button>
@@ -332,7 +332,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                 className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-200 flex items-center justify-center font-semibold text-sm shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-copper-100 dark:bg-copper-900/50 text-copper-700 dark:text-copper-200 flex items-center justify-center font-semibold text-sm shrink-0">
                     {(c.name || c.email)[0]?.toUpperCase() || "?"}
                   </div>
                   <div className="min-w-0">
@@ -380,7 +380,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                       onClose();
                     }}
                     title="Compose email"
-                    className="p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400"
+                    className="p-1.5 rounded-lg hover:bg-copper-50 dark:hover:bg-copper-950/50 text-copper-700 dark:text-copper-400"
                   >
                     <Mail className="w-4 h-4" />
                   </button>
