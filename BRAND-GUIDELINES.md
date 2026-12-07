@@ -186,7 +186,6 @@ All three fonts are free Google Fonts. Load them with `display=swap`.
 
 - UI icons: **Lucide**, 1.75 stroke, `currentColor`, 16 or 20 px.
 - Use real product screenshots, framed on `surface-deep`. No stock photos.
-- Product screenshots in `public/screens/` still show the old lime UI and should be retaken after the colour change goes live.
 
 ## 10. App icons, favicon and social image
 
