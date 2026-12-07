@@ -258,7 +258,7 @@ export function checkAndRecordOutboundSend(
   db.prepare(
     `INSERT INTO outbound_send_log (user_id, sent_date, count)
      VALUES (?, ?, ?)
-     ON CONFLICT(user_id, sent_date) DO UPDATE SET count = count + excluded.count`
+     ON CONFLICT(user_id, sent_date) DO UPDATE SET count = outbound_send_log.count + excluded.count`
   ).run(userId, today, recipientCount);
 
   return { allowed: true, limit, used: used + recipientCount };
