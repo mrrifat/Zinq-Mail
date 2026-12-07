@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { GATE_COOKIE, isGateTokenValid, isNoIndex, isOpenPath, isSiteLocked } from "@/lib/site/gate";
 
 const DAV_CUSTOM_METHODS = new Set(["PROPFIND", "REPORT", "MKCOL"]);
 
@@ -14,7 +15,25 @@ function marketingHomeEnabled(): boolean {
 }
 
 export async function proxy(req: NextRequest) {
+  const res = await route(req);
+  // During maintenance tell search engines and AI crawlers to stay away.
+  if (isNoIndex()) res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+  return res;
+}
+
+async function route(req: NextRequest): Promise<NextResponse> {
   const { pathname } = req.nextUrl;
+
+  // Maintenance lock: everything needs the site password first, except the
+  // things mail apps, payment and bounce webhooks rely on.
+  if (isSiteLocked() && !isOpenPath(pathname) && !isGateTokenValid(req.cookies.get(GATE_COOKIE)?.value)) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Zinq Mail is closed for maintenance." }, { status: 401 });
+    }
+    const gate = new URL("/gate", req.url);
+    gate.searchParams.set("next", pathname + req.nextUrl.search);
+    return NextResponse.redirect(gate, 307);
+  }
 
   const host = (req.headers.get("host") || req.nextUrl.hostname).split(":")[0].toLowerCase();
   const isAppHost = /^(mail|app|webmail)\./.test(host);
@@ -71,5 +90,9 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/login", "/api/dav/:path*", "/.well-known/caldav", "/.well-known/carddav"],
+  // Every route except build assets and static files, so the maintenance
+  // lock covers the whole site.
+  matcher: [
+    "/((?!_next/static|_next/image|.*\\.(?:png|jpe?g|gif|webp|svg|ico|css|js|map|woff2?)$).*)",
+  ],
 };
