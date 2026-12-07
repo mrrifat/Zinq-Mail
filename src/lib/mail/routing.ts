@@ -44,6 +44,16 @@ export function resolveLocalRecipient(
     .get(clean) as { id: string; type: string; targets: string } | undefined;
 
   if (alias) {
+    // A name held for a free user on the other free domain receives nothing
+    // until a paid upgrade switches it on.
+    if (alias.type === "reserved") {
+      return {
+        localTargets: [],
+        externalForwards: [],
+        rejectedReason: "Mailbox does not exist on local domain",
+      };
+    }
+
     if (alias.type === "shared") {
       const firstMember = db
         .prepare(

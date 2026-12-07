@@ -3,10 +3,18 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Script from "next/script";
 import { ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
+import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
 
-const FREE_DOMAINS = ["zinqmail.app", "zinq.email", "zinq.im"] as const;
-type FreeDomain = (typeof FREE_DOMAINS)[number];
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+      reset: (id?: string) => void;
+    };
+  }
+}
 
 export default function ZinqFreeSignupPage() {
   return (
@@ -27,11 +35,37 @@ function ZinqFreeSignupForm() {
     const d = searchParams.get("d") as FreeDomain | null;
     return d && FREE_DOMAINS.includes(d) ? d : "zinqmail.app";
   });
-  const [claimBoth, setClaimBoth] = useState(true);
   const [password, setPassword] = useState("");
   const [availability, setAvailability] = useState<{
-    available?: Partial<Record<FreeDomain, boolean>>;
+    available?: boolean;
   } | null>(null);
+  const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [signupOpen, setSignupOpen] = useState(true);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [scriptReady, setScriptReady] = useState(false);
+  const widgetRef = React.useRef<HTMLDivElement | null>(null);
+  const widgetId = React.useRef<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/free/signup")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        setSiteKey(d.siteKey || null);
+        setSignupOpen(d.open !== false);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!siteKey || !scriptReady || !widgetRef.current || widgetId.current) return;
+    widgetId.current =
+      window.turnstile?.render(widgetRef.current, {
+        sitekey: siteKey,
+        callback: (token: string) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+      }) || null;
+  }, [siteKey, scriptReady]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -61,13 +95,15 @@ function ZinqFreeSignupForm() {
           name,
           username,
           primaryDomain,
-          claimBoth,
           password,
+          turnstileToken: turnstileToken || undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Could not create account");
+        if (widgetId.current) window.turnstile?.reset(widgetId.current);
+        setTurnstileToken("");
         return;
       }
       router.push("/");
@@ -76,7 +112,7 @@ function ZinqFreeSignupForm() {
     }
   }
 
-  const isAvailable = availability?.available?.[primaryDomain];
+  const isAvailable = availability?.available;
   const otherDomains = FREE_DOMAINS.filter((d) => d !== primaryDomain);
 
   return (
@@ -95,7 +131,7 @@ function ZinqFreeSignupForm() {
               A free, private address. No ads.
             </h1>
             <p className="text-sm text-[#5A6370] mt-1">
-              1 GB storage, IMAP/SMTP access, and the same name on @zinqmail.app, @zinq.email and @zinq.im.
+              1 GB storage and access from any mail app. Pick @zinqmail.app or @zinq.im; the same name on the other one is held for you so nobody else can take it.
             </p>
           </div>
 
@@ -163,16 +199,10 @@ function ZinqFreeSignupForm() {
               )}
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-[#5A6370]">
-              <input
-                type="checkbox"
-                checked={claimBoth}
-                onChange={(e) => setClaimBoth(e.target.checked)}
-              />
-              Also reserve{" "}
-              {otherDomains.map((d) => `${username || "name"}@${d}`).join(" and ")} as
-              aliases
-            </label>
+            <p className="text-xs text-[#5A6370]">
+              {(username || "name") + "@" + otherDomains[0]} will be held for you. It
+              doesn&apos;t receive mail on the free plan.
+            </p>
 
             <div>
               <label className="block text-xs font-medium text-[#5A6370] mb-1">
@@ -193,6 +223,22 @@ function ZinqFreeSignupForm() {
               Limits: 1 GB storage, 50 external emails/day (10/day during your first 7 days).
             </div>
 
+            {siteKey && (
+              <>
+                <Script
+                  src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+                  onReady={() => setScriptReady(true)}
+                />
+                <div ref={widgetRef} />
+              </>
+            )}
+
+            {!signupOpen && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                Free addresses aren&apos;t open yet. Check back soon.
+              </div>
+            )}
+
             {error && (
               <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
                 {error}
@@ -201,7 +247,12 @@ function ZinqFreeSignupForm() {
 
             <button
               type="submit"
-              disabled={loading || isAvailable === false}
+              disabled={
+                loading ||
+                !signupOpen ||
+                isAvailable === false ||
+                (Boolean(siteKey) && !turnstileToken)
+              }
               className="w-full h-11 rounded-xl btn-zinq-primary font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {loading ? "Creating inbox..." : "Create Free Inbox"}

@@ -13,10 +13,12 @@ export async function GET() {
     .prepare(
       `SELECT id, address, type, targets
        FROM aliases
-       WHERE org_id = ?
+       WHERE org_id = ? AND lower(targets) LIKE ?
        ORDER BY address ASC`
     )
-    .all(user.org_id || "org-default") as Array<{
+    // Narrow with LIKE first (the Zinq Free org holds every free user's
+    // aliases), then check the JSON list exactly below.
+    .all(user.org_id || "org-default", `%${user.email.toLowerCase()}%`) as Array<{
     id: string;
     address: string;
     type: string;
@@ -24,7 +26,21 @@ export async function GET() {
   }>;
 
   const userEmailLower = user.email.toLowerCase();
+  // Names held for a free user can't be sent from; list them apart.
+  const heldAddresses = orgAliases
+    .filter((row) => row.type === "reserved")
+    .filter((row) => {
+      try {
+        const list = JSON.parse(row.targets || "[]") as string[];
+        return list.some((t) => t.toLowerCase() === user.email.toLowerCase());
+      } catch {
+        return false;
+      }
+    })
+    .map((row) => row.address);
+
   const personalAliases = orgAliases.filter((row) => {
+    if (row.type === "reserved") return false;
     try {
       const list = JSON.parse(row.targets || "[]") as string[];
       return list.some((t) => t.toLowerCase() === userEmailLower);
@@ -75,5 +91,5 @@ export async function GET() {
     });
   }
 
-  return NextResponse.json({ addresses });
+  return NextResponse.json({ addresses, heldAddresses });
 }

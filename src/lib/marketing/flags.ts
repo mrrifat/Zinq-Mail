@@ -1,5 +1,5 @@
 /**
- * Zinq Free (personal addresses on zinqmail.app, zinq.email, zinq.im).
+ * Zinq Free (personal addresses on zinqmail.app and zinq.im).
  * Off until the free domains are bought and their MX/DKIM are set up.
  * Flip to true to show every free-email offer on the marketing site again.
  */

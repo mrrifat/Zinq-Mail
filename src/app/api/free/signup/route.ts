@@ -8,21 +8,29 @@ import {
   signSessionToken,
 } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { isFreeEdition } from "@/lib/edition";
+import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
+import { mailgunStateFor, provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import {
+  FREE_DOMAINS,
+  FREE_ORG_ID,
+  RESERVED_ALIAS_TYPE,
+  isFreeSignupOpen,
+  type FreeDomain,
+} from "@/lib/free/domains";
 
 const RESERVED_FREE_USERNAMES = new Set([
   "admin", "administrator", "postmaster", "abuse", "support", "security",
   "noreply", "no-reply", "hostmaster", "webmaster", "billing", "help",
   "root", "paypal", "google", "apple", "microsoft", "amazon", "bank",
-  "zinq", "zinqmail",
+  "zinq", "zinqmail", "mailer-daemon", "info", "sales", "contact", "team",
 ]);
 
-const FREE_DOMAINS = ["zinqmail.app", "zinq.email", "zinq.im"] as const;
-type FreeDomain = (typeof FREE_DOMAINS)[number];
+// New accounts allowed from one IP address per day.
+const SIGNUPS_PER_IP_PER_DAY = 3;
 
 const freeSignupSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -32,16 +40,17 @@ const freeSignupSchema = z.object({
     .toLowerCase()
     .min(3)
     .max(32)
-    .regex(/^[a-z0-9._-]+$/, "Only letters, numbers, dots, hyphens, underscores"),
+    .regex(/^[a-z0-9._-]+$/, "Only letters, numbers, dots, hyphens, underscores")
+    .refine((u) => /^[a-z0-9]/.test(u) && /[a-z0-9]$/.test(u), "Must start and end with a letter or number"),
   primaryDomain: z.enum(FREE_DOMAINS).default("zinqmail.app"),
-  claimBoth: z.boolean().default(true),
   password: z.string().min(8).max(128),
   turnstileToken: z.string().optional(),
 });
 
+let mailgunChecked = false;
+
 function ensureFreeOrgAndDomains() {
   const db = getDb();
-  const orgId = "org-zinq-free";
   const freePlan = ZINQ_PLANS.free;
 
   db.prepare(
@@ -49,7 +58,7 @@ function ensureFreeOrgAndDomains() {
       id, name, slug, default_quota_bytes, plan_id, billing_status,
       pooled_quota_bytes, max_mailboxes, max_domains
     ) VALUES (?, 'Zinq Free', 'zinq-free', ?, 'free', 'active', ?, -1, 0)`
-  ).run(orgId, freePlan.pooledStorageBytes, freePlan.pooledStorageBytes);
+  ).run(FREE_ORG_ID, freePlan.pooledStorageBytes, freePlan.pooledStorageBytes);
 
   const ids = {} as Record<FreeDomain, string>;
 
@@ -63,60 +72,78 @@ function ensureFreeOrgAndDomains() {
       db.prepare(
         `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified, org_id)
          VALUES (?, ?, 'zinq', ?, ?, 1, ?)`
-      ).run(domId, domName, dkim.publicKey, dkim.privateKey, orgId);
+      ).run(domId, domName, dkim.publicKey, dkim.privateKey, FREE_ORG_ID);
       row = { id: domId };
     }
     ids[domName] = row.id;
   }
 
-  return { orgId, domainIds: ids };
+  // On Zinq Cloud, free domains send through Mailgun like customer domains.
+  // Register them once per process if Mailgun doesn't know them yet (never
+  // throws; the state and DNS records are kept in domain_mailgun).
+  if (isCloudEdition() && !mailgunChecked) {
+    mailgunChecked = true;
+    for (const domName of FREE_DOMAINS) {
+      const state = mailgunStateFor(domName);
+      if (state === null || state === "error") void provisionMailgunDomain(domName);
+    }
+  }
+
+  return { orgId: FREE_ORG_ID, domainIds: ids };
+}
+
+/** A name is taken if it exists on any free domain, as a mailbox or alias. */
+function isNameTaken(username: string): boolean {
+  const db = getDb();
+  return FREE_DOMAINS.some((dom) => {
+    const address = `${username}@${dom}`;
+    return Boolean(
+      db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(address) ||
+        db.prepare("SELECT 1 FROM aliases WHERE lower(address) = ?").get(address)
+    );
+  });
 }
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
+  const siteKey = process.env.TURNSTILE_SITE_KEY?.trim() || null;
+  const open = isFreeSignupOpen();
+  // Sets up the Zinq Free org and its two domains (and registers them with
+  // Mailgun on Cloud) before signups open, so DNS can be prepared first.
+  if (isCloudEdition() || open) ensureFreeOrgAndDomains();
   const username = (searchParams.get("username") || "").trim().toLowerCase();
-  if (!username || !/^[a-z0-9._-]{3,32}$/.test(username)) {
-    return NextResponse.json({ available: false, reason: "Invalid username" });
+  if (!username) {
+    return NextResponse.json({ open, siteKey, domains: FREE_DOMAINS });
   }
-  if (RESERVED_FREE_USERNAMES.has(username)) {
-    return NextResponse.json({
-      username,
-      zinqEmailAvailable: false,
-      zinqImAvailable: false,
-      reason: "Reserved username",
-    });
+  if (!/^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/.test(username)) {
+    return NextResponse.json({ open, siteKey, username, available: false, reason: "Invalid username" });
   }
-
-  const db = getDb();
-  const available = {} as Record<FreeDomain, boolean>;
-  for (const dom of FREE_DOMAINS) {
-    const address = `${username}@${dom}`;
-    const taken =
-      db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(address) ||
-      db.prepare("SELECT 1 FROM aliases WHERE lower(address) = ?").get(address);
-    available[dom] = !taken;
+  // Light limit so the check can't be used to list every account.
+  const rl = checkRateLimit(`free-check:${getClientIp(req.headers)}`, 60, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many checks. Please wait a minute." }, { status: 429 });
   }
-
+  const available =
+    !RESERVED_FREE_USERNAMES.has(username) && !isNameTaken(username);
   return NextResponse.json({
+    open,
+    siteKey,
     username,
+    // One name covers both domains, so it is free on both or on neither.
     available,
-    zinqmailAppAvailable: available["zinqmail.app"],
-    zinqEmailAvailable: available["zinq.email"],
-    zinqImAvailable: available["zinq.im"],
+    reason: available
+      ? null
+      : RESERVED_FREE_USERNAMES.has(username)
+        ? "Reserved username"
+        : "Taken",
   });
 }
 
 export async function POST(req: NextRequest) {
-  if (!isFreeEdition()) {
+  if (!isFreeSignupOpen()) {
     return NextResponse.json(
-      { error: "Zinq Free signup is only enabled in Zinq Free mode" },
+      { error: "Free addresses are not open for signup right now." },
       { status: 403 }
-    );
-  }
-  if (process.env.ZINQ_FREE_SIGNUPS_ENABLED === "false") {
-    return NextResponse.json(
-      { error: "Free signups are temporarily paused. Please try again later." },
-      { status: 503 }
     );
   }
 
@@ -137,7 +164,8 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  if (RESERVED_FREE_USERNAMES.has(parsed.data.username)) {
+  const { username, primaryDomain } = parsed.data;
+  if (RESERVED_FREE_USERNAMES.has(username)) {
     return NextResponse.json(
       { error: "That username is reserved." },
       { status: 400 }
@@ -145,30 +173,29 @@ export async function POST(req: NextRequest) {
   }
   if (!(await verifyTurnstileToken(parsed.data.turnstileToken, ip))) {
     return NextResponse.json(
-      { error: "CAPTCHA verification failed" },
+      { error: "Please complete the check that you're not a robot." },
       { status: 400 }
     );
   }
 
   const db = getDb();
   const { orgId, domainIds } = ensureFreeOrgAndDomains();
-  const primaryEmail = `${parsed.data.username}@${parsed.data.primaryDomain}`;
-  const secondaryDomains = FREE_DOMAINS.filter(
-    (d) => d !== parsed.data.primaryDomain
-  );
-  const secondaryEmails = secondaryDomains.map(
-    (d) => `${parsed.data.username}@${d}`
-  );
+  const primaryEmail = `${username}@${primaryDomain}`;
+  const heldDomains = FREE_DOMAINS.filter((d) => d !== primaryDomain);
+  const heldEmails = heldDomains.map((d) => `${username}@${d}`);
 
-  const taken = [primaryEmail, ...secondaryEmails].some(
-    (address) =>
-      db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(address) ||
-      db.prepare("SELECT 1 FROM aliases WHERE lower(address) = ?").get(address)
-  );
-  if (taken) {
+  if (isNameTaken(username)) {
     return NextResponse.json(
       { error: "That username is already taken." },
       { status: 409 }
+    );
+  }
+
+  const daily = checkRateLimit(`free-signup-day:${ip}`, SIGNUPS_PER_IP_PER_DAY, 24 * 60 * 60 * 1000);
+  if (!daily.allowed) {
+    return NextResponse.json(
+      { error: "Too many new accounts from this network today. Please try again tomorrow." },
+      { status: 429 }
     );
   }
 
@@ -184,28 +211,27 @@ export async function POST(req: NextRequest) {
     primaryEmail,
     parsed.data.name,
     passwordHash,
-    domainIds[parsed.data.primaryDomain],
+    domainIds[primaryDomain],
     orgId,
     freeQuota
   );
 
-  // claimBoth (kept for API compatibility) reserves the username on every
-  // other free domain as an alias that delivers to the primary inbox.
-  if (parsed.data.claimBoth) {
-    const insertAlias = db.prepare(
-      `INSERT OR IGNORE INTO aliases (id, org_id, domain_id, address, type, targets)
-       VALUES (?, ?, ?, ?, 'alias', ?)`
+  // Hold the same name on the other free domain for this user. It receives
+  // nothing and can't be sent from until a paid upgrade switches it on.
+  const insertHold = db.prepare(
+    `INSERT OR IGNORE INTO aliases (id, org_id, domain_id, address, type, targets)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  );
+  heldDomains.forEach((dom, i) => {
+    insertHold.run(
+      crypto.randomUUID(),
+      orgId,
+      domainIds[dom],
+      heldEmails[i],
+      RESERVED_ALIAS_TYPE,
+      JSON.stringify([primaryEmail])
     );
-    secondaryDomains.forEach((dom, i) => {
-      insertAlias.run(
-        crypto.randomUUID(),
-        orgId,
-        domainIds[dom],
-        secondaryEmails[i],
-        JSON.stringify([primaryEmail])
-      );
-    });
-  }
+  });
 
   const sessionId = createUserSession(userId, {
     userAgent: req.headers.get("user-agent") || "",
@@ -224,8 +250,7 @@ export async function POST(req: NextRequest) {
       user: {
         id: userId,
         email: primaryEmail,
-        aliasEmail: parsed.data.claimBoth ? secondaryEmails[0] : null,
-        aliasEmails: parsed.data.claimBoth ? secondaryEmails : [],
+        heldEmails,
         name: parsed.data.name,
       },
     },

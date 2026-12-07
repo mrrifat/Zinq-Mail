@@ -105,10 +105,10 @@ export const DOC_PAGES: DocPage[] = [
         paragraphs: [
           ...(FREE_MAIL_ENABLED
             ? [
-                "Individuals who want a free personal address (@zinqmail.app, @zinq.email or @zinq.im) can register at zinqmail.com/free. New free accounts can send 10 messages a day in their first week to prevent abuse.",
+                "Individuals who want a free personal address can register at zinqmail.com/free and pick @zinqmail.app or @zinq.im. The same name on the other domain is held for them so nobody else can take it. New free accounts can send 10 messages a day in their first week to prevent abuse.",
               ]
             : [
-                "Free personal addresses (@zinqmail.app, @zinq.email and @zinq.im) are not open yet. Every hosted organisation starts with a 14-day free trial instead.",
+                "Free personal addresses (@zinqmail.app and @zinq.im) are not open yet. Every hosted organisation starts with a 14-day free trial instead.",
               ]),
           "Platform operators manage hosted organizations, quotas, and plans from /superadmin.",
         ],
@@ -195,7 +195,7 @@ export const DOC_PAGES: DocPage[] = [
           headers: ["Feature", "Community (Self-Hosted)", "Zinq Free", "Zinq Cloud"],
           rows: [
             ["ZINQ_EDITION", "community", "free", "cloud"],
-            ["Mailboxes", "Unlimited", "1 mailbox (@zinqmail.app, @zinq.email, @zinq.im; not open yet)", "Plan bands: Solo 3, Team 15, Business 50, Scale 200, Enterprise unlimited"],
+            ["Mailboxes", "Unlimited", FREE_MAIL_ENABLED ? "1 mailbox (@zinqmail.app or @zinq.im)" : "1 mailbox (@zinqmail.app or @zinq.im; not open yet)", "Plan bands: Solo 3, Team 15, Business 50, Scale 200, Enterprise unlimited"],
             ["Price", "Free (AGPL-3.0)", "Free", "From $4/mo billed yearly, 14-day free trial"],
             ["Database", "SQLite or PostgreSQL", "PostgreSQL", "PostgreSQL"],
             ["Custom domains", "Unlimited", "Not included", "Included per band"],

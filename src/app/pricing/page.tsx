@@ -48,7 +48,7 @@ export default function PricingPage() {
 
         {/* Cloud Plan Cards */}
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {/* Zinq Free (zinq.email / zinq.im) */}
+          {/* Zinq Free (zinqmail.app / zinq.im) */}
           {FREE_MAIL_ENABLED && (
           <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#11151B] p-6 text-white">
             <div>
@@ -57,7 +57,7 @@ export default function PricingPage() {
                   Zinq Free
                 </span>
                 <span className="rounded-full bg-[#E8693A]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#E8693A]">
-                  zinq.email &amp; zinq.im
+                  zinqmail.app or zinq.im
                 </span>
               </div>
               <div className="mt-3 flex items-baseline gap-1">
@@ -65,11 +65,11 @@ export default function PricingPage() {
                 <span className="text-xs text-slate-400">personal forever</span>
               </div>
               <p className="mt-2 text-xs text-slate-300">
-                Free personal inbox with both @zinq.email and @zinq.im addresses.
+                A free personal inbox on @zinqmail.app or @zinq.im. The same name on the other domain is held for you.
               </p>
               <ul className="mt-5 space-y-2 text-xs text-slate-300">
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> 1 GB personal storage</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> Dual @zinq.email + @zinq.im</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> Your name held on both domains</li>
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> Native IMAP &amp; SMTP access</li>
               </ul>
             </div>
@@ -77,7 +77,7 @@ export default function PricingPage() {
               href="/free"
               className="mt-6 block rounded-lg bg-[#E8693A] px-4 py-2 text-center text-sm font-semibold text-[#11151B] hover:brightness-95"
             >
-              Claim @zinq.email
+              Claim your free address
             </Link>
           </div>
           )}
