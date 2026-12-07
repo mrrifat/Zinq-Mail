@@ -322,7 +322,7 @@ export function MarketingFooter() {
             <Link href="/affiliates" className="hover:text-slate-300">
               Affiliates
             </Link>
-            <Link href="/.well-known/security.txt" className="hover:text-slate-300">
+            <Link href="/security" className="hover:text-slate-300">
               Security
             </Link>
             <Link href="/sitemap.xml" className="hover:text-slate-300">

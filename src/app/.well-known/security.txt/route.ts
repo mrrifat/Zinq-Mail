@@ -5,6 +5,7 @@ export async function GET() {
   const body = [
     "Contact: mailto:security@zinqmail.com",
     `Canonical: ${appUrl.replace(/\/+$/, "")}/.well-known/security.txt`,
+    `Policy: ${appUrl.replace(/\/+$/, "")}/security#report`,
     "Preferred-Languages: en",
     "Expires: 2027-12-31T23:59:59.000Z",
     "",
