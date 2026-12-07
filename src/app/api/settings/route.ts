@@ -47,11 +47,17 @@ export async function PATCH(req: NextRequest) {
       user.id
     );
   }
+  // Forwarding can be switched off here, but a new address only takes effect
+  // after its verification code is confirmed (/api/settings/forwarding/verify).
+  let forwardPending = false;
   if (parsed.data.forwardTo !== undefined) {
-    db.prepare("UPDATE users SET forward_to = ? WHERE id = ?").run(
-      parsed.data.forwardTo.trim(),
-      user.id
-    );
+    const next = parsed.data.forwardTo.trim();
+    const current = (user.forward_to || "").trim();
+    if (!next) {
+      db.prepare("UPDATE users SET forward_to = '' WHERE id = ?").run(user.id);
+    } else if (next.toLowerCase() !== current.toLowerCase()) {
+      forwardPending = true;
+    }
   }
   if (parsed.data.autoReplyEnabled !== undefined) {
     db.prepare("UPDATE users SET auto_reply_enabled = ? WHERE id = ?").run(
@@ -81,5 +87,5 @@ export async function PATCH(req: NextRequest) {
     )
     .get(user.id);
 
-  return NextResponse.json({ user: updated });
+  return NextResponse.json({ user: updated, forwardPending });
 }
