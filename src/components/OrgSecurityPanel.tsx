@@ -1,0 +1,203 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { eventLabel, formatEventTime, isWarningEvent } from "./settings/SecurityExtras";
+
+interface OrgSecurityData {
+  policy: { require2fa: boolean; ipAllowlist: string[] };
+  yourIp: string;
+  usersWithout2fa: string[];
+  events: Array<{
+    id: string;
+    type: string;
+    actor_email: string;
+    ip: string;
+    detail: string;
+    created_at: string;
+  }>;
+}
+
+const card = "rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38]";
+const btnPrimary =
+  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#E8693A] hover:bg-[#D2582B] text-[#11151B] text-[13px] font-semibold transition cursor-pointer disabled:opacity-50";
+
+/** Owner/admin controls: require 2FA, IP allowlist, and the organisation's security log. */
+export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void }) {
+  const [data, setData] = useState<OrgSecurityData | null>(null);
+  const [unavailable, setUnavailable] = useState("");
+  const [allowText, setAllowText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("");
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/admin/security");
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setUnavailable(json.error || "Not available");
+      return;
+    }
+    setData(json);
+    setAllowText((json.policy?.ipAllowlist || []).join("\n"));
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  async function save(patch: { require2fa?: boolean; ipAllowlist?: string }) {
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/security", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error || "Could not save");
+        return;
+      }
+      onNotify("Security settings saved");
+      await load();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (unavailable) return null;
+  if (!data) return <div className={`${card} p-5 text-[13px] text-[#5A6370]`}>Loading security settings...</div>;
+
+  const events = data.events.filter(
+    (e) => !filter || `${e.actor_email} ${e.ip} ${eventLabel(e.type)} ${e.detail}`.toLowerCase().includes(filter.toLowerCase())
+  );
+
+  return (
+    <div className="space-y-5">
+      {error && (
+        <div className="rounded-[10px] bg-red-50 dark:bg-red-500/10 px-3 py-2 text-[13px] text-red-700 dark:text-red-300">{error}</div>
+      )}
+
+      <div className={`${card} p-5`}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-xl">
+            <h3 className="text-[15px] font-semibold">Require two-factor authentication</h3>
+            <p className="mt-1 text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+              Everyone must use an authenticator app to sign in. People without 2FA are signed out and set it up at
+              their next sign-in. Mail apps must use App Passwords.
+            </p>
+            {data.policy.require2fa ? null : data.usersWithout2fa.length > 0 ? (
+              <p className="mt-2 text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+                {data.usersWithout2fa.length} {data.usersWithout2fa.length === 1 ? "person hasn't" : "people haven't"} set
+                up 2FA yet: {data.usersWithout2fa.slice(0, 5).join(", ")}
+                {data.usersWithout2fa.length > 5 ? "..." : ""}
+              </p>
+            ) : (
+              <p className="mt-2 text-[12.5px] text-emerald-700 dark:text-emerald-400">Everyone already uses 2FA.</p>
+            )}
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={data.policy.require2fa}
+            aria-label="Require two-factor authentication"
+            disabled={saving}
+            onClick={() => save({ require2fa: !data.policy.require2fa })}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition cursor-pointer disabled:opacity-50 ${
+              data.policy.require2fa ? "bg-[#E8693A]" : "bg-[#C9CDC2] dark:bg-[#3A434F]"
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
+                data.policy.require2fa ? "left-[22px]" : "left-0.5"
+              }`}
+            />
+          </button>
+        </div>
+      </div>
+
+      <div className={`${card} p-5`}>
+        <h3 className="text-[15px] font-semibold">Allowed networks (IP allowlist)</h3>
+        <p className="mt-1 max-w-2xl text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+          Only allow sign-in to webmail, IMAP, SMTP and calendar sync from these IP addresses or ranges, one per line
+          (like 203.0.113.7 or 203.0.113.0/24). Leave empty to allow any network. Your current IP is{" "}
+          <code className="font-mono">{data.yourIp || "unknown"}</code>.
+        </p>
+        <textarea
+          value={allowText}
+          onChange={(e) => setAllowText(e.target.value)}
+          rows={4}
+          placeholder={data.yourIp || "203.0.113.0/24"}
+          aria-label="Allowed IP addresses"
+          className="mt-3 w-full max-w-md rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] p-3 font-mono text-[13px] focus:outline-none focus:ring-2 focus:ring-[#E8693A]/60"
+        />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={btnPrimary} disabled={saving} onClick={() => save({ ipAllowlist: allowText })}>
+            Save allowlist
+          </button>
+          {data.yourIp && !allowText.includes(data.yourIp) && (
+            <button
+              type="button"
+              className="h-10 px-3 text-[13px] font-semibold text-[#B4481C] dark:text-[#E8693A] hover:underline cursor-pointer"
+              onClick={() => setAllowText((t) => (t.trim() ? `${t.trim()}\n${data.yourIp}` : data.yourIp))}
+            >
+              Add my current IP
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className={`${card} p-5`}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="text-[15px] font-semibold">Security log</h3>
+            <p className="mt-1 text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+              Sign-ins, failed attempts and security changes across your organisation.
+            </p>
+          </div>
+          <input
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Filter by person, IP or event"
+            aria-label="Filter security log"
+            className="h-9 w-64 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] px-3 text-[13px]"
+          />
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead>
+              <tr className="text-[11px] uppercase tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
+                <th className="py-2 pr-4 font-semibold">When</th>
+                <th className="py-2 pr-4 font-semibold">Person</th>
+                <th className="py-2 pr-4 font-semibold">Event</th>
+                <th className="py-2 pr-4 font-semibold">IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {events.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="py-4 text-[#5A6370]">
+                    Nothing recorded yet.
+                  </td>
+                </tr>
+              )}
+              {events.slice(0, 200).map((e) => (
+                <tr key={e.id} className="border-t border-[#E3E6DE] dark:border-[#262E38] align-top">
+                  <td className="py-2 pr-4 whitespace-nowrap text-[#5A6370] dark:text-[#9AA3AE]">{formatEventTime(e.created_at)}</td>
+                  <td className="py-2 pr-4">{e.actor_email}</td>
+                  <td className={`py-2 pr-4 ${isWarningEvent(e.type) ? "text-amber-700 dark:text-amber-400" : ""}`}>
+                    {eventLabel(e.type)}
+                    {e.detail ? <span className="text-[#5A6370] dark:text-[#9AA3AE]"> · {e.detail}</span> : null}
+                  </td>
+                  <td className="py-2 pr-4 font-mono text-[12px]">{e.ip}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
