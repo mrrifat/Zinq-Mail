@@ -548,6 +548,16 @@ export function SettingsModal({
 
           {tab === "security" && (
             <div className="space-y-6">
+              <a
+                href="/settings?tab=security"
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-zinc-700 px-4 py-3 text-sm hover:bg-slate-50 dark:hover:bg-zinc-800"
+              >
+                <span>
+                  <span className="block font-bold text-slate-900 dark:text-white">Passkeys, sign-in alerts and security log</span>
+                  <span className="block text-xs text-slate-500">Open the full security settings</span>
+                </span>
+                <span aria-hidden="true" className="text-slate-400">→</span>
+              </a>
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
