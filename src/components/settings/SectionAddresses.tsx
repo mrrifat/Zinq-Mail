@@ -23,6 +23,7 @@ export function SectionAddresses({
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
+  const [heldAddresses, setHeldAddresses] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const isAdmin = userRole === "owner" || userRole === "admin";
 
@@ -33,6 +34,7 @@ export function SectionAddresses({
       .then((d) => {
         if (!active) return;
         setAddresses(d?.addresses || []);
+        setHeldAddresses(d?.heldAddresses || []);
         setLoading(false);
       });
     return () => {
@@ -72,6 +74,22 @@ export function SectionAddresses({
             Admin Console
           </Link>
         </div>
+      )}
+
+      {heldAddresses.length > 0 && (
+        <SettingCard
+          title="Held for you"
+          description="Nobody else can take these addresses. They don't receive mail on the free plan."
+        >
+          {heldAddresses.map((address) => (
+            <div key={address} className="py-3 flex items-center justify-between gap-2">
+              <span className="text-xs font-mono font-semibold">{address}</span>
+              <span className="rounded-full bg-black/5 dark:bg-white/10 px-2 py-0.5 text-[10px] font-medium">
+                Held
+              </span>
+            </div>
+          ))}
+        </SettingCard>
       )}
 
       <SettingCard

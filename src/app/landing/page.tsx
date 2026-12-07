@@ -66,7 +66,7 @@ const ALL_FAQS = [
   },
   {
     q: "Is the free @zinqmail.app address really free?",
-    a: "Yes. One person gets you@zinqmail.app with 1 GB of storage, plus the same name on zinq.email and zinq.im as aliases. There are no ads and we never read your mail to target anything. Sending is capped at 50 external emails a day to keep spammers out.",
+    a: "Yes. One person gets you@zinqmail.app or you@zinq.im with 1 GB of storage, and the same name on the other domain is held for you so nobody else can take it. There are no ads and we never read your mail to target anything. Sending is capped at 50 external emails a day to keep spammers out.",
   },
   {
     q: "Can I move my old email from Gmail or Outlook?",
@@ -380,9 +380,9 @@ export default function LandingPage() {
                 Just need one address? Have one on us.
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-[#9AA3AE]">
-                Get a short, clean you@zinqmail.app for free. The same name on
-                zinq.email and zinq.im comes with it, so nobody else can take
-                it.
+                Get a short, clean you@zinqmail.app or you@zinq.im for free.
+                The same name on the other domain is held for you, so nobody
+                else can take it.
               </p>
             </div>
             <HandleClaim />

@@ -102,7 +102,7 @@ export const COMPARISONS: ComparisonPageData[] = [
       { feature: "Open-source & self-hostable", zinq: "Yes (AGPL-3.0)", competitor: "No (hosted only)" },
       { feature: "Backblaze B2 blob storage", zinq: "Built-in (US & EU regions)", competitor: "N/A" },
       { feature: "IMAP/SMTP & Autoconfig", zinq: "Included", competitor: "Included" },
-      { feature: "Free @zinq.email tier", zinq: "Yes (1 GB free)", competitor: "30-day trial only" },
+      { feature: "Free @zinqmail.app tier", zinq: "Yes (1 GB free)", competitor: "30-day trial only" },
     ],
     bestForZinq: [
       "Families, agencies, and teams with many low-volume mailboxes",

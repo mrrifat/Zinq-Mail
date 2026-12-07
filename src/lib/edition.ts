@@ -4,7 +4,7 @@ export type ZinqEdition = "community" | "free" | "cloud";
  * Resolves which of the 3 Zinq Mail product options is running:
  * - "community": Open-source GitHub self-hosted (AGPL-3.0). Single-org custom domain,
  *                excludes Zinq Free, Cloud multi-tenant billing, and /ee commercial features.
- * - "free":      Zinq Free (zinq.email / zinq.im) for individuals (1 GB, no admin console).
+ * - "free":      Zinq Free (zinqmail.app / zinq.im) for individuals (1 GB, no admin console).
  * - "cloud":     Zinq Cloud (zinqmail.com) multi-tenant custom-domain platform for organisations.
  */
 export function getZinqEdition(): ZinqEdition {

@@ -145,6 +145,8 @@ export function canSendAs(
     | undefined;
 
   if (!alias) return false;
+  // Held names (free plan) can't be sent from.
+  if (alias.type === "reserved") return false;
 
   if (alias.type === "shared" || alias.type === "shared_inbox") {
     const member = db
