@@ -9,6 +9,7 @@ import {
   signSessionToken,
 } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { isOpenSignupAllowed } from "@/lib/edition";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 
 const registerSchema = z.object({
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
     ).count;
 
     // Lock public signup once an admin exists unless explicitly enabled
-    if (userCount > 0 && process.env.ZINQ_ALLOW_SIGNUP !== "true") {
+    if (userCount > 0 && !isOpenSignupAllowed()) {
       return NextResponse.json(
         {
           error:
