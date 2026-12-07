@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { FREE_ORG_ID } from "@/lib/free/constants";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -13,12 +14,14 @@ export async function GET() {
     .prepare(
       `SELECT id, address, type, targets
        FROM aliases
-       WHERE org_id = ? AND lower(targets) LIKE ?
+       WHERE org_id IN (?, ?) AND lower(targets) LIKE ?
        ORDER BY address ASC`
     )
     // Narrow with LIKE first (the Zinq Free org holds every free user's
-    // aliases), then check the JSON list exactly below.
-    .all(user.org_id || "org-default", `%${user.email.toLowerCase()}%`) as Array<{
+    // aliases), then check the JSON list exactly below. The Free org is
+    // always included: a free user who started their own organization keeps
+    // the names they hold there.
+    .all(user.org_id || "org-default", FREE_ORG_ID, `%${user.email.toLowerCase()}%`) as Array<{
     id: string;
     address: string;
     type: string;
