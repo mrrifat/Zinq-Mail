@@ -32,15 +32,15 @@ export default function PricingPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-[#F7F8F4] text-[#11151B]">
       <MarketingNav />
 
       <main className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+          <h1 className="text-3xl font-bold tracking-tight text-[#11151B] sm:text-5xl">
             Simple flat-band pricing
           </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600">
+          <p className="mx-auto mt-4 max-w-2xl text-base text-[#5A6370]">
             One predictable price for your whole team band. No per-seat surprises
             when you add aliases, shared inboxes, or new hires.
           </p>
@@ -50,7 +50,7 @@ export default function PricingPage() {
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {/* Zinq Free (zinqmail.app / zinq.im) */}
           {FREE_MAIL_ENABLED && (
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#11151B] p-6 text-white">
+          <div className="flex flex-col justify-between rounded-2xl border border-[#262E38] bg-[#11151B] p-6 text-white">
             <div>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-white">
@@ -62,12 +62,12 @@ export default function PricingPage() {
               </div>
               <div className="mt-3 flex items-baseline gap-1">
                 <span className="text-3xl font-bold text-white">$0</span>
-                <span className="text-xs text-slate-400">personal forever</span>
+                <span className="text-xs text-[#9AA3AE]">personal forever</span>
               </div>
-              <p className="mt-2 text-xs text-slate-300">
+              <p className="mt-2 text-xs text-[#9AA3AE]">
                 A free personal inbox on @zinqmail.app or @zinq.im. The same name on the other domain is held for you.
               </p>
-              <ul className="mt-5 space-y-2 text-xs text-slate-300">
+              <ul className="mt-5 space-y-2 text-xs text-[#9AA3AE]">
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> 1 GB personal storage</li>
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> Your name held on both domains</li>
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#E8693A]" /> Native IMAP &amp; SMTP access</li>
@@ -83,27 +83,27 @@ export default function PricingPage() {
           )}
 
           {/* Self-Hosted */}
-          <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-6">
+          <div className="flex flex-col justify-between rounded-2xl border border-[#E3E6DE] bg-white p-6">
             <div>
-              <div className="text-sm font-semibold text-slate-900">
+              <div className="text-sm font-semibold text-[#11151B]">
                 Community (Self-Hosted)
               </div>
               <div className="mt-3 flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-slate-900">$0</span>
-                <span className="text-xs text-slate-500">AGPL-3.0 forever</span>
+                <span className="text-3xl font-bold text-[#11151B]">$0</span>
+                <span className="text-xs text-[#5A6370]">AGPL-3.0 forever</span>
               </div>
-              <p className="mt-2 text-xs text-slate-600">
+              <p className="mt-2 text-xs text-[#5A6370]">
                 Run the full Zinq Mail stack on your own VPS with Docker.
               </p>
-              <ul className="mt-5 space-y-2 text-xs text-slate-700">
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-600" /> Unlimited mailboxes (hardware-bound)</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-600" /> SQLite or PostgreSQL + Backblaze B2</li>
-                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-600" /> Full SMTP, Submission &amp; IMAP</li>
+              <ul className="mt-5 space-y-2 text-xs text-[#5A6370]">
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B4481C]" /> Unlimited mailboxes (hardware-bound)</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B4481C]" /> SQLite or PostgreSQL + Backblaze B2</li>
+                <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#B4481C]" /> Full SMTP, Submission &amp; IMAP</li>
               </ul>
             </div>
             <Link
               href="/docs/self-hosting"
-              className="mt-6 block rounded-lg border border-slate-300 bg-white px-4 py-2 text-center text-sm font-medium text-slate-800 hover:bg-slate-100"
+              className="mt-6 block rounded-lg border border-[#E3E6DE] bg-white px-4 py-2 text-center text-sm font-medium text-[#11151B] hover:bg-[#F7F8F4]"
             >
               Read self-hosting docs
             </Link>
@@ -114,15 +114,15 @@ export default function PricingPage() {
             return (
               <div
                 key={plan.id}
-                className={`flex flex-col justify-between rounded-2xl border p-6 ${
+                className={`flex flex-col justify-between rounded-2xl border bg-white p-6 ${
                   highlighted
                     ? "border-copper-500 ring-1 ring-copper-500/20"
-                    : "border-slate-200"
+                    : "border-[#E3E6DE]"
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-slate-900">
+                    <span className="text-sm font-semibold text-[#11151B]">
                       {plan.name}
                     </span>
                     {plan.id === "team" && (
@@ -132,32 +132,32 @@ export default function PricingPage() {
                     )}
                   </div>
                   <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-3xl font-bold text-slate-900">
+                    <span className="text-3xl font-bold text-[#11151B]">
                       ${plan.yearlyPriceUsd}
                     </span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-[#5A6370]">
                       /mo billed yearly (${plan.monthlyPriceUsd}/mo monthly)
                     </span>
                   </div>
-                  <ul className="mt-5 space-y-2 text-xs text-slate-700">
+                  <ul className="mt-5 space-y-2 text-xs text-[#5A6370]">
                     <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-[#B4481C]" />
                       {plan.maxMailboxes === -1
                         ? "Custom / unlimited mailboxes"
                         : `Up to ${plan.maxMailboxes} mailboxes`}
                     </li>
                     <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-[#B4481C]" />
                       {formatStorage(plan.pooledStorageBytes)}
                     </li>
                     <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-[#B4481C]" />
                       {plan.maxDomains === -1
                         ? "Unlimited custom domains"
                         : `${plan.maxDomains} custom ${plan.maxDomains === 1 ? "domain" : "domains"}`}
                     </li>
                     <li className="flex items-center gap-2">
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-[#B4481C]" />
                       {plan.dailySendLimitPerMailbox} outbound sends/mailbox/day
                     </li>
                   </ul>
@@ -168,7 +168,7 @@ export default function PricingPage() {
                   className={`mt-6 block rounded-lg px-4 py-2 text-center text-sm font-medium ${
                     highlighted
                       ? "bg-copper-500 text-[#11151B] hover:bg-copper-600"
-                      : "bg-slate-900 text-white hover:bg-slate-800"
+                      : "bg-[#11151B] text-white hover:bg-[#1B222B]"
                   }`}
                 >
                   Choose {plan.name}
@@ -179,8 +179,8 @@ export default function PricingPage() {
         </div>
 
         {/* Billing notes */}
-        <section className="mx-auto mt-12 max-w-3xl rounded-2xl border border-slate-200 bg-slate-50/70 p-6 text-sm text-slate-700">
-          <h2 className="text-base font-semibold text-slate-900">Billing, plainly</h2>
+        <section className="mx-auto mt-12 max-w-3xl rounded-2xl border border-[#E3E6DE] bg-white p-6 text-sm text-[#5A6370]">
+          <h2 className="text-base font-semibold text-[#11151B]">Billing, plainly</h2>
           <ul className="mt-3 list-disc space-y-1.5 pl-5">
             <li>Every new Zinq Cloud organisation gets a 14-day free trial. No card required.</li>
             <li>Prices are in US dollars. Taxes may be added at checkout depending on where you live.</li>

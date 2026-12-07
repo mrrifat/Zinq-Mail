@@ -305,12 +305,8 @@ export function DocsShell({
               )}
             </button>
             <Link href="/docs" className="flex items-center gap-2.5">
-              <span className="h-8 w-8 rounded-[8px] bg-[#E8693A] text-[#11151B] font-[family-name:var(--font-display)] font-bold text-base flex items-center justify-center">
-                Z
-              </span>
-              <span className="font-[family-name:var(--font-display)] font-bold text-base tracking-[-0.02em]">
-                zinq mail
-              </span>
+              <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-7 w-auto dark:hidden" />
+              <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="hidden h-7 w-auto dark:block" />
             </Link>
             <span className="rounded-md border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] px-2 py-0.5 text-[11px] font-medium text-[#B4481C] dark:text-[#E8693A]">
               Docs

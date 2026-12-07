@@ -37,7 +37,7 @@ export default async function ComparisonDetailPage({
   if (!data) notFound();
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-[#F7F8F4] text-[#11151B]">
       <MarketingNav />
 
       <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
@@ -48,17 +48,17 @@ export default async function ComparisonDetailPage({
           ← All comparisons
         </Link>
 
-        <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+        <h1 className="mt-4 text-3xl font-bold tracking-tight text-[#11151B] sm:text-4xl">
           {data.headline}
         </h1>
-        <p className="mt-3 text-base text-slate-600">{data.subheadline}</p>
-        <p className="mt-4 text-sm leading-relaxed text-slate-700">
+        <p className="mt-3 text-base text-[#5A6370]">{data.subheadline}</p>
+        <p className="mt-4 text-sm leading-relaxed text-[#5A6370]">
           {data.summary}
         </p>
 
-        <div className="mt-10 overflow-hidden rounded-2xl border border-slate-200">
+        <div className="mt-10 overflow-hidden rounded-2xl border border-[#E3E6DE] bg-white">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <thead className="bg-[#F7F8F4] text-xs uppercase text-[#5A6370]">
               <tr>
                 <th className="px-5 py-3.5 font-semibold">Feature</th>
                 <th className="px-5 py-3.5 font-semibold text-copper-700">
@@ -69,14 +69,14 @@ export default async function ComparisonDetailPage({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E3E6DE]">
               {data.rows.map((r) => (
                 <tr key={r.feature}>
-                  <td className="px-5 py-3.5 font-medium text-slate-900">
+                  <td className="px-5 py-3.5 font-medium text-[#11151B]">
                     {r.feature}
                   </td>
-                  <td className="px-5 py-3.5 text-emerald-700">{r.zinq}</td>
-                  <td className="px-5 py-3.5 text-slate-600">{r.competitor}</td>
+                  <td className="px-5 py-3.5 text-[#B4481C]">{r.zinq}</td>
+                  <td className="px-5 py-3.5 text-[#5A6370]">{r.competitor}</td>
                 </tr>
               ))}
             </tbody>
@@ -84,10 +84,10 @@ export default async function ComparisonDetailPage({
         </div>
 
         <div className="mt-10 rounded-2xl border border-copper-100 bg-copper-50/50 p-6">
-          <h2 className="text-base font-semibold text-slate-900">
+          <h2 className="text-base font-semibold text-[#11151B]">
             When Zinq Mail is the better fit
           </h2>
-          <ul className="mt-4 space-y-2.5 text-sm text-slate-700">
+          <ul className="mt-4 space-y-2.5 text-sm text-[#5A6370]">
             {data.bestForZinq.map((item) => (
               <li key={item} className="flex items-start gap-2.5">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-copper-700" />

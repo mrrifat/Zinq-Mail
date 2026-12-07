@@ -32,11 +32,11 @@ function renderInline(text: string): React.ReactNode[] {
 
 function Block({ block }: { block: LegalBlock }) {
   if (typeof block === "string") {
-    return <p className="mt-3 text-sm leading-relaxed text-slate-700">{renderInline(block)}</p>;
+    return <p className="mt-3 text-sm leading-relaxed text-[#5A6370]">{renderInline(block)}</p>;
   }
   if ("list" in block) {
     return (
-      <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700">
+      <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#5A6370]">
         {block.list.map((item, i) => (
           <li key={i}>{renderInline(item)}</li>
         ))}
@@ -49,7 +49,7 @@ function Block({ block }: { block: LegalBlock }) {
         <thead>
           <tr>
             {block.table.headers.map((h) => (
-              <th key={h} className="border-b border-slate-300 py-2 pr-4 font-semibold text-slate-900">
+              <th key={h} className="border-b border-[#E3E6DE] py-2 pr-4 font-semibold text-[#11151B]">
                 {h}
               </th>
             ))}
@@ -59,7 +59,7 @@ function Block({ block }: { block: LegalBlock }) {
           {block.table.rows.map((row, i) => (
             <tr key={i}>
               {row.map((cell, j) => (
-                <td key={j} className="border-b border-slate-200 py-2 pr-4 align-top text-slate-700">
+                <td key={j} className="border-b border-[#E3E6DE] py-2 pr-4 align-top text-[#5A6370]">
                   {renderInline(cell)}
                 </td>
               ))}
@@ -81,17 +81,17 @@ export function LegalPage({
   sections: LegalSection[];
 }) {
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen bg-[#F7F8F4] text-[#11151B]">
       <MarketingNav />
       <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{title}</h1>
-        <p className="mt-2 text-xs text-slate-500">Effective date: {LEGAL_EFFECTIVE_DATE}</p>
+        <h1 className="text-3xl font-bold tracking-tight text-[#11151B] sm:text-4xl">{title}</h1>
+        <p className="mt-2 text-xs text-[#5A6370]">Effective date: {LEGAL_EFFECTIVE_DATE}</p>
         {intro.map((b, i) => (
           <Block key={i} block={b} />
         ))}
         {sections.map((s, i) => (
           <section key={s.heading} className="mt-10">
-            <h2 className="text-lg font-semibold text-slate-900">
+            <h2 className="text-lg font-semibold text-[#11151B]">
               {i + 1}. {s.heading}
             </h2>
             {s.blocks.map((b, j) => (
@@ -99,7 +99,7 @@ export function LegalPage({
             ))}
           </section>
         ))}
-        <p className="mt-12 border-t border-slate-200 pt-6 text-xs text-slate-500">
+        <p className="mt-12 border-t border-[#E3E6DE] pt-6 text-xs text-[#5A6370]">
           See also: <Link href="/terms" className="underline">Terms of Service</Link> ·{" "}
           <Link href="/privacy" className="underline">Privacy Policy</Link> ·{" "}
           <Link href="/refund" className="underline">Refund Policy</Link> ·{" "}
