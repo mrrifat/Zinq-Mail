@@ -58,8 +58,12 @@ interface EeStatusPayload {
 
 export function EnterprisePanel({
   onNotify,
+  edition,
+  onSeePlans,
 }: {
   onNotify: (msg: string) => void;
+  edition?: string;
+  onSeePlans?: () => void;
 }) {
   const [data, setData] = useState<EeStatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -161,28 +165,46 @@ export function EnterprisePanel({
   }
 
   if (!data?.status.active) {
+    const features = [
+      ["Single sign-on", "People sign in with your company login, for example Okta or Microsoft Entra (SAML or OIDC)."],
+      ["Audit log", "Every admin change: who did what, and when."],
+      ["Retention and legal hold", "Keep mail for a set time, and stop it from being deleted during a dispute."],
+      ["Security reports", "2FA coverage, risky sign-ins and storage per team."],
+    ];
     return (
-      <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 space-y-4">
-        <div className="flex items-center gap-3">
-          <span className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-zinc-800 grid place-items-center">
-            <Lock className="h-5 w-5 text-slate-500" />
-          </span>
-          <div>
-            <h2 className="font-[family-name:var(--font-display)] text-base font-semibold">
-              Zinq Mail Enterprise Edition (/ee)
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
-              {data?.status.reason || "Community Edition active"}
-            </p>
+      <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38]">
+        <div className="p-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0E9] dark:border-[#262E38]">
+          <div className="flex items-center gap-3">
+            <span className="h-10 w-10 rounded-[10px] bg-[#F1F2EC] dark:bg-[#1B222B] grid place-items-center">
+              <Lock className="h-5 w-5 text-[#5A6370]" strokeWidth={1.75} />
+            </span>
+            <div>
+              <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Not included in your plan</h2>
+              <p className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+                {edition === "cloud"
+                  ? "These come with the Scale and Enterprise plans."
+                  : "Self-hosted servers turn these on with a Zinq Enterprise license key (ZINQ_EE_LICENSE_KEY)."}
+              </p>
+            </div>
           </div>
+          {edition === "cloud" && onSeePlans && (
+            <button
+              type="button"
+              onClick={onSeePlans}
+              className="inline-flex items-center h-10 px-4 rounded-[10px] bg-[#E8693A] hover:bg-[#D2582B] text-[#11151B] text-[13px] font-semibold cursor-pointer"
+            >
+              See plans
+            </button>
+          )}
         </div>
-
-        <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
-          Unlock SAML/OIDC SSO, audit logs, retention &amp; legal hold exports,
-          and admin security reports with an offline Ed25519 license key (Pro
-          \$490/yr or Enterprise \$2,500+/yr) via{" "}
-          <code className="font-mono">ZINQ_EE_LICENSE_KEY</code>.
-        </p>
+        <ul className="grid sm:grid-cols-2">
+          {features.map(([title, text]) => (
+            <li key={title} className="p-5 border-b sm:odd:border-r border-[#EEF0E9] dark:border-[#262E38]">
+              <div className="text-[14px] font-semibold">{title}</div>
+              <p className="mt-1 text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">{text}</p>
+            </li>
+          ))}
+        </ul>
       </div>
     );
   }
@@ -190,7 +212,7 @@ export function EnterprisePanel({
   return (
     <div className="space-y-6">
       {/* License Banner */}
-      <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="h-9 w-9 rounded-xl btn-zinq-primary grid place-items-center">
             <ShieldCheck className="h-4 w-4" />
@@ -219,7 +241,7 @@ export function EnterprisePanel({
           ].map(([label, val]) => (
             <div
               key={label}
-              className="rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-4"
+              className="rounded-xl bg-white dark:bg-zinc-900 border border-[#E3E6DE] dark:border-[#262E38] p-4"
             >
               <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                 <BarChart3 className="h-3 w-3" />
@@ -236,7 +258,7 @@ export function EnterprisePanel({
       {/* SAML / OIDC SSO */}
       <form
         onSubmit={saveSso}
-        className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 space-y-3"
+        className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-5 space-y-3"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-bold">
@@ -257,7 +279,7 @@ export function EnterprisePanel({
           <select
             value={ssoProvider}
             onChange={(e) => setSsoProvider(e.target.value as "oidc" | "saml")}
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+            className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
           >
             <option value="oidc">OpenID Connect (OIDC)</option>
             <option value="saml">SAML 2.0</option>
@@ -277,20 +299,20 @@ export function EnterprisePanel({
                 value={issuerUrl}
                 onChange={(e) => setIssuerUrl(e.target.value)}
                 placeholder="Issuer URL (e.g. https://accounts.google.com)"
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs font-mono"
+                className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono"
               />
               <input
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
                 placeholder="Client ID"
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs font-mono"
+                className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono"
               />
               <input
                 type="password"
                 value={clientSecret}
                 onChange={(e) => setClientSecret(e.target.value)}
                 placeholder="Client Secret"
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs font-mono sm:col-span-2"
+                className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono sm:col-span-2"
               />
             </>
           ) : (
@@ -298,7 +320,7 @@ export function EnterprisePanel({
               value={ssoLoginUrl}
               onChange={(e) => setSsoLoginUrl(e.target.value)}
               placeholder="IdP SAML SSO Login URL"
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs font-mono sm:col-span-2"
+              className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono sm:col-span-2"
             />
           )}
         </div>
@@ -314,7 +336,7 @@ export function EnterprisePanel({
       {/* Retention & Legal Hold */}
       <form
         onSubmit={saveRetention}
-        className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-5 space-y-3"
+        className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-5 space-y-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold">
@@ -323,7 +345,7 @@ export function EnterprisePanel({
           </div>
           <a
             href="/api/ee/retention"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] text-xs font-semibold"
           >
             <Download className="h-3.5 w-3.5" />
             Export eDiscovery Archive
@@ -341,7 +363,7 @@ export function EnterprisePanel({
               max={36500}
               value={retainDays}
               onChange={(e) => setRetainDays(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+              className="w-full px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
             />
           </div>
           <div className="sm:col-span-2">
@@ -352,7 +374,7 @@ export function EnterprisePanel({
               value={legalHoldEmails}
               onChange={(e) => setLegalHoldEmails(e.target.value)}
               placeholder="finance@company.com, ceo@company.com"
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+              className="w-full px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
             />
           </div>
         </div>
@@ -376,7 +398,7 @@ export function EnterprisePanel({
       </form>
 
       {/* Audit Logs */}
-      <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 overflow-hidden">
+      <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 text-xs font-bold uppercase tracking-wider text-slate-500">
           Audit Log ({data.auditLogs?.length || 0})
         </div>
