@@ -1,0 +1,371 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import { ArrowRight, Check, Minus } from "lucide-react";
+import { MarketingFooter } from "@/components/marketing/MarketingNav";
+import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
+import { PERSONAL_PRICE_MONTHLY_USD, TIER_LIMITS } from "@/lib/free/personal";
+import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
+import { SITE_URL } from "@/lib/marketing/site";
+
+// The home page of each free-address domain (zinqmail.app, zinq.im).
+// src/proxy.ts serves it at "/" on those hosts; every other path there
+// redirects to zinqmail.com so search engines see one copy of each page.
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return FREE_DOMAINS.map((domain) => ({ domain }));
+}
+
+const GB = 1024 * 1024 * 1024;
+const MB = 1024 * 1024;
+const FREE = TIER_LIMITS.free;
+const PERSONAL = TIER_LIMITS.personal;
+
+type Copy = {
+  title: string;
+  description: string;
+  eyebrow: string;
+  headline: string;
+  sub: string;
+  why: { h: string; p: string }[];
+};
+
+const COPY: Record<FreeDomain, Copy> = {
+  "zinqmail.app": {
+    title: "Free Email Address @zinqmail.app | Zinq Mail",
+    description:
+      "Get a free personal email address like you@zinqmail.app: 1 GB storage, no ads, no tracking, webmail on any device. Your name is also held on zinq.im.",
+    eyebrow: "Free personal email",
+    headline: "A free email address that says what it is.",
+    sub: "you@zinqmail.app is short, easy to spell out loud and clearly an email address. Free for one person, with no ads and nobody reading your mail.",
+    why: [
+      { h: "Easy to say", p: "zinqmail.app reads exactly as it sounds, so people type it right the first time." },
+      { h: "Modern domain", p: "The .app domain is HTTPS-only by design, run by Google Registry." },
+      { h: "Your name on two domains", p: "Claim a name and the same name on zinq.im is held for you, so nobody can copy it." },
+    ],
+  },
+  "zinq.im": {
+    title: "Free Short Email Address @zinq.im | Zinq Mail",
+    description:
+      "Claim a free short email address like you@zinq.im: one of the shortest addresses you can get. 1 GB storage, no ads, no tracking, and your name held on zinqmail.app too.",
+    eyebrow: "Free short email",
+    headline: "One of the shortest email addresses you can get.",
+    sub: "you@zinq.im fits on a business card, a profile and a form field. Free for one person, with no ads and nobody reading your mail.",
+    why: [
+      { h: "Seven characters", p: "zinq.im is shorter than gmail.com, so your whole address stays short too." },
+      { h: "Fewer typos", p: "A short domain is quicker to type on a phone and harder to get wrong." },
+      { h: "Your name on two domains", p: "Claim a name and the same name on zinqmail.app is held for you, so nobody can copy it." },
+    ],
+  },
+};
+
+function otherDomain(d: FreeDomain): FreeDomain {
+  return d === "zinqmail.app" ? "zinq.im" : "zinqmail.app";
+}
+
+function faqs(domain: FreeDomain) {
+  const other = otherDomain(domain);
+  return [
+    {
+      q: `Is a @${domain} address really free?`,
+      a: `Yes. One person gets one free address on ${domain} or ${other} with ${FREE.storageBytes / GB} GB of storage. There are no ads, and we never read your mail to target anything.`,
+    },
+    {
+      q: "Why is the same name held on the other domain?",
+      a: `So nobody can register you@${other} and pretend to be you. The name is reserved for you. On the $${PERSONAL_PRICE_MONTHLY_USD} Personal plan it works as a second address that delivers to the same inbox.`,
+    },
+    {
+      q: "Can I use Apple Mail, Outlook or my phone's mail app?",
+      a: `The free plan works in our webmail in any browser and on phones. Personal ($${PERSONAL_PRICE_MONTHLY_USD}/month) adds IMAP and SMTP, so you can use Apple Mail, Outlook, Thunderbird or any mail app.`,
+    },
+    {
+      q: "Are there any limits on the free plan?",
+      a: `Attachments up to ${FREE.attachmentBytes / MB} MB, ${FREE.storageBytes / GB} GB of storage, and a short "Sent with Zinq Mail" line under the emails you send. Sending to outside addresses is capped each day to keep spammers out.`,
+    },
+    {
+      q: "Can I use my own domain instead?",
+      a: "Yes. Zinq Mail's business plans put email on your own domain for your whole team at one flat price, starting at $4 a month for up to 3 mailboxes.",
+    },
+  ];
+}
+
+function isDomain(d: string): d is FreeDomain {
+  return (FREE_DOMAINS as readonly string[]).includes(d);
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ domain: string }> }): Promise<Metadata> {
+  const { domain } = await params;
+  if (!isDomain(domain)) return {};
+  const c = COPY[domain];
+  const url = `https://${domain}/`;
+  return {
+    metadataBase: new URL(url),
+    title: { absolute: c.title },
+    description: c.description,
+    keywords: [
+      "free email address",
+      "free email account",
+      `${domain} email`,
+      `@${domain}`,
+      domain === "zinq.im" ? "short email address" : "free personal email",
+      "email without ads",
+      "private email",
+    ],
+    alternates: { canonical: url },
+    // Until the free domains are open, keep this page out of search results.
+    robots: FREE_MAIL_ENABLED ? { index: true, follow: true } : { index: false, follow: true },
+    openGraph: {
+      type: "website",
+      url,
+      siteName: "Zinq Mail",
+      title: c.title,
+      description: c.description,
+      images: [{ url: `${SITE_URL}/og-image.png?v=2`, width: 1200, height: 630, alt: `Free email @${domain}` }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: c.title,
+      description: c.description,
+      images: [`${SITE_URL}/og-image.png?v=2`],
+    },
+  };
+}
+
+export default async function FreeDomainHome({ params }: { params: Promise<{ domain: string }> }) {
+  const { domain } = await params;
+  if (!isDomain(domain)) notFound();
+  const c = COPY[domain];
+  const other = otherDomain(domain);
+  const url = `https://${domain}/`;
+  const claim = `${SITE_URL}/free?d=${domain}`;
+  const list = faqs(domain);
+
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: `Zinq Mail (${domain})`,
+      url,
+      publisher: { "@type": "Organization", name: "Zinq Mail", url: SITE_URL, logo: `${SITE_URL}/icon-512.png` },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: `Free email address @${domain}`,
+      serviceType: "Email service",
+      provider: { "@type": "Organization", name: "Zinq Mail", url: SITE_URL },
+      url,
+      description: c.description,
+      offers: [
+        { "@type": "Offer", name: "Zinq Free", price: "0", priceCurrency: "USD" },
+        {
+          "@type": "Offer",
+          name: "Zinq Personal",
+          price: String(PERSONAL_PRICE_MONTHLY_USD),
+          priceCurrency: "USD",
+          priceSpecification: {
+            "@type": "UnitPriceSpecification",
+            price: String(PERSONAL_PRICE_MONTHLY_USD),
+            priceCurrency: "USD",
+            billingDuration: "P1M",
+          },
+        },
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: list.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
+    },
+  ];
+
+  const rows: [string, React.ReactNode, React.ReactNode][] = [
+    ["Price", "Free", `$${PERSONAL_PRICE_MONTHLY_USD} / month`],
+    ["Storage", `${FREE.storageBytes / GB} GB`, `${PERSONAL.storageBytes / GB} GB`],
+    ["Attachments", `${FREE.attachmentBytes / MB} MB`, `${PERSONAL.attachmentBytes / MB} MB`],
+    [`Your name on ${other}`, "Held for you", "Works as a second address"],
+    ["Extra addresses", <Minus key="a" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, `${PERSONAL.extraAliases}`],
+    ["Apple Mail, Outlook, phone apps (IMAP/SMTP)", <Minus key="b" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, <Check key="c" className="mx-auto h-4 w-4 text-[#B4481C]" />],
+    ['"Sent with Zinq Mail" line', "Yes", "No"],
+    ["Ads", "Never", "Never"],
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F7F5F0] text-[#11151B]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
+        <a href={SITE_URL} className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
+          <Image src="/icon-192.png" alt="" width={28} height={28} className="rounded-md" />
+          <span>
+            zin<span className="text-[#E8693A]">q</span>mail
+          </span>
+        </a>
+        <nav aria-label="Main" className="flex items-center gap-5 text-sm">
+          <a href={`${SITE_URL}/pricing`} className="hidden text-[#5A6370] hover:text-[#11151B] sm:inline">
+            Pricing
+          </a>
+          <a href={`https://mail.${new URL(SITE_URL).hostname}/`} className="text-[#5A6370] hover:text-[#11151B]">
+            Sign in
+          </a>
+        </nav>
+      </header>
+
+      <main>
+        <section className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 lg:pb-24 lg:pt-16">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#B4481C]">{c.eyebrow}</p>
+          <h1 className="mt-5 max-w-3xl font-display text-[40px] font-bold leading-[1.04] tracking-[-0.035em] sm:text-[64px]">
+            {c.headline}
+          </h1>
+          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[#5A6370]">{c.sub}</p>
+
+          <div className="mt-8 inline-flex items-center rounded-2xl border border-[#11151B]/10 bg-white px-5 py-4 font-mono text-xl sm:text-2xl">
+            <span className="text-[#9AA3AE]">yourname</span>
+            <span className="font-semibold">@{domain}</span>
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            {FREE_MAIL_ENABLED ? (
+              <a
+                href={claim}
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#E8693A] px-6 text-sm font-semibold text-[#11151B] transition hover:bg-[#D2582B]"
+              >
+                Claim your free address
+                <ArrowRight className="h-4 w-4" />
+              </a>
+            ) : (
+              <span className="inline-flex h-12 items-center rounded-full bg-[#11151B]/5 px-6 text-sm font-semibold">
+                Opening soon
+              </span>
+            )}
+            <a
+              href={SITE_URL}
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-[#11151B]/20 px-6 text-sm font-semibold transition hover:border-[#11151B]"
+            >
+              Email for your team&apos;s own domain
+            </a>
+          </div>
+          {!FREE_MAIL_ENABLED && (
+            <p className="mt-4 text-sm text-[#5A6370]">
+              Free addresses on {domain} and {other} aren&apos;t open yet. Business email on your own domain is
+              available now.
+            </p>
+          )}
+        </section>
+
+        <section aria-labelledby="why-heading" className="border-y border-[#11151B]/10 bg-white py-16 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <h2 id="why-heading" className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[40px]">
+              Why @{domain}
+            </h2>
+            <div className="mt-10 grid gap-6 sm:grid-cols-3">
+              {c.why.map((w) => (
+                <div key={w.h} className="rounded-2xl border border-[#11151B]/10 p-6">
+                  <h3 className="font-display text-lg font-semibold">{w.h}</h3>
+                  <p className="mt-2 text-[#5A6370]">{w.p}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="plans-heading" className="py-16 sm:py-20">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6">
+            <h2 id="plans-heading" className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[40px]">
+              Free, or ${PERSONAL_PRICE_MONTHLY_USD} a month for more
+            </h2>
+            <p className="mt-4 text-lg text-[#5A6370]">
+              Start free. Upgrade to Personal any time for more space and your favourite mail app.
+            </p>
+            <div className="mt-8 overflow-x-auto rounded-2xl border border-[#11151B]/10 bg-white">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#11151B]/10">
+                    <th scope="col" className="p-4 font-medium text-[#5A6370]">
+                      <span className="sr-only">Feature</span>
+                    </th>
+                    <th scope="col" className="p-4 text-center font-display text-base">Free</th>
+                    <th scope="col" className="p-4 text-center font-display text-base">Personal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(([label, free, personal]) => (
+                    <tr key={label} className="border-b border-[#11151B]/5 last:border-0">
+                      <th scope="row" className="p-4 font-normal text-[#5A6370]">{label}</th>
+                      <td className="p-4 text-center">{free}</td>
+                      <td className="p-4 text-center">{personal}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="privacy-heading" className="bg-[#11151B] py-16 text-white sm:py-20">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
+            <div>
+              <h2 id="privacy-heading" className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[40px]">
+                Free doesn&apos;t mean you&apos;re the product.
+              </h2>
+              <p className="mt-4 text-lg leading-relaxed text-[#9AA3AE]">
+                No ads in your inbox and no scanning your mail to sell anything. Zinq Mail is paid for by
+                businesses that use it on their own domains, and the code is open source, so anyone can check
+                what it does.
+              </p>
+              <ul className="mt-6 space-y-2 text-[#D5DAE0]">
+                {["Spam and virus filtering on every message", "Two-factor sign-in and passkeys", "Webmail that works on any phone or computer"].map((t) => (
+                  <li key={t} className="flex items-center gap-2">
+                    <Check className="h-4 w-4 text-[#E8693A]" />
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="mx-auto w-full max-w-[240px] overflow-hidden rounded-[28px] border-4 border-[#1B222B]">
+              <Image
+                src="/screens/webmail-mobile.webp"
+                alt={`Zinq Mail inbox on a phone for a @${domain} address`}
+                width={780}
+                height={1688}
+                sizes="240px"
+                className="h-auto w-full"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="faq-heading" className="py-16 sm:py-20">
+          <div className="mx-auto max-w-3xl px-4 sm:px-6">
+            <h2 id="faq-heading" className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[40px]">
+              Questions
+            </h2>
+            <div className="mt-8 divide-y divide-[#11151B]/10 rounded-2xl border border-[#11151B]/10 bg-white">
+              {list.map((f) => (
+                <details key={f.q} className="group p-5">
+                  <summary className="cursor-pointer list-none font-medium">{f.q}</summary>
+                  <p className="mt-3 text-[#5A6370]">{f.a}</p>
+                </details>
+              ))}
+            </div>
+            <p className="mt-8 text-sm text-[#5A6370]">
+              Prefer a shorter or longer name? See{" "}
+              <a href={`https://${other}/`} className="underline underline-offset-2">
+                free email @{other}
+              </a>
+              .
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <MarketingFooter />
+    </div>
+  );
+}
