@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
+
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
@@ -312,6 +314,16 @@ export async function POST(req: NextRequest) {
         { error: `You are not authorized to send as ${effectiveFrom}` },
         { status: 403 }
       );
+    }
+
+    if (!data.isDraft) {
+      const access = getOrgBillingAccess(db, user.org_id || "org-default");
+      if (!access.canSend) {
+        return NextResponse.json(
+          { error: access.message || "Sending is paused for this account.", billing: access.state },
+          { status: 402 }
+        );
+      }
     }
 
     if (data.isDraft) {

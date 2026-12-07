@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { getOrgBillingAccess } from "./billing-access";
 
 export type PlanId =
   | "free"
@@ -171,6 +172,10 @@ export function canCreateMailboxInOrg(
 ): { allowed: boolean; reason?: string } {
   const summary = getOrgUsageSummary(db, orgId);
   if (!summary) return { allowed: false, reason: "Organisation not found" };
+  const access = getOrgBillingAccess(db, orgId);
+  if (!access.canGrow) {
+    return { allowed: false, reason: access.message || "Choose a plan to add mailboxes." };
+  }
   if (summary.maxMailboxes <= 0) return { allowed: true };
 
   if (summary.mailboxCount + additionalCount > summary.maxMailboxes) {
@@ -188,6 +193,10 @@ export function canAddDomainInOrg(
 ): { allowed: boolean; reason?: string } {
   const summary = getOrgUsageSummary(db, orgId);
   if (!summary) return { allowed: false, reason: "Organisation not found" };
+  const access = getOrgBillingAccess(db, orgId);
+  if (!access.canGrow) {
+    return { allowed: false, reason: access.message || "Choose a plan to add domains." };
+  }
   if (summary.maxDomains < 0) return { allowed: true };
   if (summary.maxDomains === 0) {
     return {

@@ -1,0 +1,12 @@
+import http from "node:http"; import fs from "node:fs";
+const log = (l) => fs.appendFileSync("/tmp/fake.log", l + "\n");
+http.createServer((req,res)=>{ let b=[]; req.on("data",c=>b.push(c)); req.on("end",()=>{
+  const body=Buffer.concat(b).toString("latin1"); const u=req.url;
+  res.writeHead(200,{"content-type":"application/json"});
+  if (u.startsWith("/v1/checkouts")) { log(`CREEM checkout ${body}`); return res.end(JSON.stringify({id:"ch_1",checkout_url:"https://creem.test/checkout/ch_1"})); }
+  if (u.startsWith("/v1/customers/billing")) { log(`CREEM portal ${body}`); return res.end(JSON.stringify({customer_portal_link:"https://creem.test/portal"})); }
+  if (u.includes("/upgrade")) { log(`CREEM upgrade ${u} ${body}`); return res.end(JSON.stringify({id:"sub_1"})); }
+  log(`MAILGUN ${req.method} ${u} to=${(body.match(/name="to"\r\n\r\n([^\r]+)/)||[])[1]||""}`);
+  if (u.startsWith("/v4/domains")) return res.end(JSON.stringify({domain:{state:req.method==="PUT"?"active":"unverified"},sending_dns_records:[{record_type:"CNAME",name:"pdk1._domainkey.acme-test.com",value:"pdk1.x.mgsend.org"}]}));
+  res.end(JSON.stringify({id:"<fake@mg>",message:"Queued."}));
+});}).listen(9999,()=>console.log("fake services 9999"));
