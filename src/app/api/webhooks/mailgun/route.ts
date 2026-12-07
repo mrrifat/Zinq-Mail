@@ -38,18 +38,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  // Unsigned events are never trusted: they can put any address on the
+  // do-not-send list. Without a signing key configured we refuse them all.
   const signingKey = process.env.MAILGUN_WEBHOOK_SIGNING_KEY;
-  if (signingKey) {
-    const sig = body.signature;
-    const valid = verifyMailgunSignature(
-      signingKey,
-      sig?.timestamp || "",
-      sig?.token || "",
-      sig?.signature || ""
+  if (!signingKey) {
+    console.error("[Mailgun webhook] MAILGUN_WEBHOOK_SIGNING_KEY is not set; event rejected");
+    return NextResponse.json(
+      { error: "Webhook signing key not configured" },
+      { status: 503 }
     );
-    if (!valid) {
-      return NextResponse.json({ error: "Invalid webhook signature" }, { status: 403 });
-    }
+  }
+  const sig = body.signature;
+  const valid = verifyMailgunSignature(
+    signingKey,
+    sig?.timestamp || "",
+    sig?.token || "",
+    sig?.signature || ""
+  );
+  // Reject replays of old signed events (Mailgun signs with the send time).
+  const ageSec = Math.abs(Date.now() / 1000 - Number(sig?.timestamp || 0));
+  if (!valid || !Number.isFinite(ageSec) || ageSec > 15 * 60) {
+    return NextResponse.json({ error: "Invalid webhook signature" }, { status: 403 });
   }
 
   const evt = body["event-data"];
