@@ -7,7 +7,20 @@ import {
   buildRecommendedDnsRecords,
   generateDkimKeyPair,
 } from "@/lib/mail/dkim";
-import { mailgunStateFor, provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
+import {
+  mailgunDomainsEnabled,
+  mailgunStateFor,
+  provisionMailgunDomain,
+} from "@/lib/mail/mailgun-domains";
+
+// One background retry per domain every 10 minutes at most.
+const lastRetry = new Map<string, number>();
+async function retryProvision(name: string) {
+  const now = Date.now();
+  if ((lastRetry.get(name) ?? 0) > now - 10 * 60_000) return;
+  lastRetry.set(name, now);
+  await provisionMailgunDomain(name);
+}
 import { canAddDomainInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition, isFreeEdition } from "@/lib/edition";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
@@ -33,6 +46,16 @@ export async function GET() {
     catch_all_user_id: string | null;
     created_at: string;
   }>;
+
+  // Domains added before the Mailgun account key was set (or whose first
+  // attempt failed) are retried in the background, so their sending DKIM
+  // records appear without the customer having to do anything.
+  if (mailgunDomainsEnabled()) {
+    for (const d of domains) {
+      const state = mailgunStateFor(d.name);
+      if (state === null || state === "error") void retryProvision(d.name);
+    }
+  }
 
   return NextResponse.json({
     domains: domains.map((d) => ({
