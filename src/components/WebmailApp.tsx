@@ -175,6 +175,14 @@ export function WebmailApp({
   >({});
   const [labels, setLabels] = useState<LabelItem[]>(initialLabels);
   const [loadingList, setLoadingList] = useState(true);
+  // Paging: the API returns 100 messages at a time plus a cursor for the next page.
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const listKeyRef = React.useRef("");
+  const messagesLengthRef = React.useRef(0);
+  useEffect(() => {
+    messagesLengthRef.current = messages.length;
+  }, [messages]);
 
   const [selectedId, setSelectedId] = useState<string>("");
   const [detail, setDetail] = useState<{
@@ -402,6 +410,8 @@ export function WebmailApp({
           const pData = await pRes.json();
           setMessages(pData.messages || []);
         }
+        setNextCursor(null);
+        listKeyRef.current = "";
         return;
       }
       if (activeSharedId) {
@@ -419,10 +429,29 @@ export function WebmailApp({
       if (filterAfter) params.set("after", filterAfter);
       if (filterBefore) params.set("before", filterBefore);
 
-      const res = await fetch(`/api/messages?${params.toString()}`);
+      const listKey = params.toString();
+      const sameList = listKeyRef.current === listKey;
+      listKeyRef.current = listKey;
+      const res = await fetch(`/api/messages?${listKey}`);
       if (res.ok) {
         const data = await res.json();
-        setMessages(data.messages || []);
+        const firstPage: MessageSummary[] = data.messages || [];
+        // A background refresh of the same list keeps any older pages the
+        // user already loaded with "Load more" instead of dropping them.
+        setMessages((prev) => {
+          if (!sameList || prev.length <= firstPage.length) return firstPage;
+          const ids = new Set(firstPage.map((m) => m.id));
+          const oldest = firstPage[firstPage.length - 1]?.created_at;
+          const older = prev.filter(
+            (m) => !ids.has(m.id) && (!oldest || m.created_at < oldest)
+          );
+          return [...firstPage, ...older];
+        });
+        setNextCursor((prevCursor) =>
+          sameList && prevCursor && messagesLengthRef.current > firstPage.length
+            ? prevCursor
+            : data.nextCursor || null
+        );
         setCounts(data.counts || {});
       }
 
@@ -450,6 +479,27 @@ export function WebmailApp({
     filterBefore,
     listFilter,
   ]);
+
+  const loadMoreMessages = useCallback(async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams(listKeyRef.current);
+      params.set("cursor", nextCursor);
+      const res = await fetch(`/api/messages?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        const page: MessageSummary[] = data.messages || [];
+        setMessages((prev) => {
+          const ids = new Set(prev.map((m) => m.id));
+          return [...prev, ...page.filter((m) => !ids.has(m.id))];
+        });
+        setNextCursor(data.nextCursor || null);
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [nextCursor, loadingMore]);
 
   useEffect(() => {
     fetch("/api/settings/preferences")
@@ -1931,6 +1981,18 @@ export function WebmailApp({
                       </div>
                     );
                   })
+                )}
+                {nextCursor && listFilter !== "priority" && messages.length > 0 && (
+                  <div className="p-3 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => void loadMoreMessages()}
+                      disabled={loadingMore}
+                      className="px-3 py-1.5 rounded-lg border border-black/10 dark:border-white/15 text-[12.5px] disabled:opacity-50"
+                    >
+                      {loadingMore ? "Loading…" : "Load older messages"}
+                    </button>
+                  </div>
                 )}
               </div>
             </section>
