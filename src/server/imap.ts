@@ -27,7 +27,19 @@ export interface ImapServerOptions {
   tls?: { key: Buffer; cert: Buffer } | null;
   secure?: boolean;
   idlePollMs?: number;
+  /** Disconnect clients that haven't logged in after this long (default 2 min). */
+  preAuthTimeoutMs?: number;
+  /** Disconnect logged-in clients silent for this long (default 31 min, RFC 9051 minimum is 30). */
+  authTimeoutMs?: number;
+  /** Simultaneous connections allowed from one IP address (default 30). */
+  maxConnectionsPerIp?: number;
 }
+
+// Memory guards: a client must not be able to make the server buffer
+// unbounded data, especially before it has logged in.
+const MAX_LINE_BYTES = 64 * 1024;
+const MAX_LITERAL_BYTES_PRE_AUTH = 8 * 1024;
+const MAX_LITERAL_BYTES = 25 * 1024 * 1024;
 
 type ImapState = "NOT_AUTHENTICATED" | "AUTHENTICATED" | "SELECTED" | "LOGOUT";
 
@@ -253,6 +265,7 @@ class ImapSession {
     bytesNeeded: number;
     literals: Buffer[];
   } | null = null;
+  private processing = false;
   private awaitingAuthPlain = false;
   private authPlainTag = "";
   private authLoginStep: { tag: string; step: "user" | "pass"; user?: string } | null = null;
@@ -271,6 +284,7 @@ class ImapSession {
   ) {
     this.isTls = isTls;
     this.attachSocketListeners(socket);
+    this.armTimeout();
     this.sendLine(`* OK [CAPABILITY ${this.capabilities()}] Zinq Mail IMAP4rev1/2 ready`);
   }
 
@@ -299,8 +313,29 @@ class ImapSession {
       this.rxBuffer = Buffer.concat([this.rxBuffer, chunk]);
       void this.processBuffer();
     });
+    sock.on("timeout", () => {
+      this.sendLine("* BYE Autologout; idle for too long");
+      this.disconnect();
+    });
     sock.on("error", () => this.cleanup());
     sock.on("close", () => this.cleanup());
+  }
+
+  /** Idle timeout: short before login, ~30 minutes after (IDLE clients re-issue every 29). */
+  private armTimeout() {
+    const ms = this.user
+      ? this.options.authTimeoutMs ?? 31 * 60 * 1000
+      : this.options.preAuthTimeoutMs ?? 2 * 60 * 1000;
+    this.socket.setTimeout(ms);
+  }
+
+  private disconnect() {
+    this.cleanup();
+    this.rxBuffer = Buffer.alloc(0);
+    this.pendingLiteral = null;
+    this.socket.end();
+    this.socket.destroySoon?.();
+    setTimeout(() => this.socket.destroy(), 1000).unref();
   }
 
   private cleanup() {
@@ -319,6 +354,18 @@ class ImapSession {
   }
 
   private async processBuffer() {
+    // One reader at a time: a second "data" event while a command is still
+    // running must not start a parallel loop over the same buffer.
+    if (this.processing) return;
+    this.processing = true;
+    try {
+      await this.processBufferLoop();
+    } finally {
+      this.processing = false;
+    }
+  }
+
+  private async processBufferLoop() {
     while (this.state !== "LOGOUT") {
       if (this.pendingLiteral) {
         if (this.rxBuffer.length < this.pendingLiteral.bytesNeeded) {
@@ -331,6 +378,10 @@ class ImapSession {
         const lineIdx = this.rxBuffer.indexOf("\n");
         if (lineIdx === -1) {
           // Wait for trailing CRLF after literal
+          if (this.rxBuffer.length > MAX_LINE_BYTES) {
+            this.sendLine("* BYE Command line too long");
+            this.disconnect();
+          }
           return;
         }
         const restLine = this.rxBuffer.subarray(0, lineIdx + 1).toString("utf8").replace(/\r?\n$/, "");
@@ -345,7 +396,18 @@ class ImapSession {
       }
 
       const nlIdx = this.rxBuffer.indexOf("\n");
-      if (nlIdx === -1) return;
+      if (nlIdx === -1) {
+        if (this.rxBuffer.length > MAX_LINE_BYTES) {
+          this.sendLine("* BYE Command line too long");
+          this.disconnect();
+        }
+        return;
+      }
+      if (nlIdx > MAX_LINE_BYTES) {
+        this.sendLine("* BYE Command line too long");
+        this.disconnect();
+        return;
+      }
 
       const rawLine = this.rxBuffer.subarray(0, nlIdx + 1).toString("utf8").replace(/\r?\n$/, "");
       this.rxBuffer = this.rxBuffer.subarray(nlIdx + 1);
@@ -355,8 +417,16 @@ class ImapSession {
       if (litMatch) {
         const size = Number(litMatch[1]);
         const nonSync = Boolean(litMatch[2]);
-        if (size > 25 * 1024 * 1024) {
-          this.sendLine("* BAD Literal too large");
+        const maxLiteral = this.user ? MAX_LITERAL_BYTES : MAX_LITERAL_BYTES_PRE_AUTH;
+        if (size > maxLiteral) {
+          if (nonSync) {
+            // The client is already sending the bytes; we can't skip them safely.
+            this.sendLine("* BYE Literal too large");
+            this.disconnect();
+            return;
+          }
+          const tag = rawLine.split(" ", 1)[0] || "*";
+          this.sendLine(`${tag} NO [TOOBIG] Literal too large`);
           continue;
         }
         if (!nonSync) {
@@ -629,6 +699,7 @@ class ImapSession {
     this.socket = tlsSock;
     this.isTls = true;
     this.attachSocketListeners(tlsSock);
+    this.armTimeout();
   }
 
   private async handleLogin(tag: string, argStr: string) {
@@ -681,6 +752,7 @@ class ImapSession {
     }
     this.user = user;
     this.state = "AUTHENTICATED";
+    this.armTimeout();
     this.sendLine(`${tag} OK [CAPABILITY ${this.capabilities()}] Logged in`);
   }
 
@@ -1484,15 +1556,33 @@ class ImapSession {
 }
 
 export function createImapServer(options: ImapServerOptions = {}): net.Server {
+  const maxPerIp = options.maxConnectionsPerIp ?? 30;
+  const openPerIp = new Map<string, number>();
+
+  // Caps simultaneous connections per client IP so one host can't exhaust
+  // memory/file handles. Entries are removed when they reach zero.
+  const accept = (socket: net.Socket, isTls: boolean) => {
+    const ip = socket.remoteAddress || "unknown";
+    const open = openPerIp.get(ip) ?? 0;
+    if (open >= maxPerIp) {
+      socket.end("* BYE Too many connections from your address\r\n");
+      socket.destroySoon?.();
+      return;
+    }
+    openPerIp.set(ip, open + 1);
+    socket.once("close", () => {
+      const n = (openPerIp.get(ip) ?? 1) - 1;
+      if (n <= 0) openPerIp.delete(ip);
+      else openPerIp.set(ip, n);
+    });
+    new ImapSession(socket, options, isTls);
+  };
+
   if (options.secure && options.tls) {
     return tls.createServer(
       { key: options.tls.key, cert: options.tls.cert },
-      (socket) => {
-        new ImapSession(socket, options, true);
-      }
+      (socket) => accept(socket, true)
     );
   }
-  return net.createServer((socket) => {
-    new ImapSession(socket, options, false);
-  });
+  return net.createServer((socket) => accept(socket, false));
 }
