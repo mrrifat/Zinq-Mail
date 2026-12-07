@@ -58,7 +58,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "daily",
       priority: 0.4,
     },
-    ...["terms", "privacy", "refund"].map((slug) => ({
+    {
+      url: `${baseUrl}/affiliates`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.5,
+    },
+    ...["terms", "privacy", "refund", "affiliate-terms"].map((slug) => ({
       url: `${baseUrl}/${slug}`,
       lastModified: new Date(),
       changeFrequency: "yearly" as const,

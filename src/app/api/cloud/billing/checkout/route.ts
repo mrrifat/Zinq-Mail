@@ -8,6 +8,7 @@ import {
   upgradeCreemSubscription,
 } from "@/lib/cloud/creem";
 import { getOrgUsageSummary, ZINQ_PLANS } from "@/lib/cloud/plans";
+import { cleanAffiliateCode, getOrgReferral, REF_COOKIE } from "@/lib/cloud/affiliate";
 
 const checkoutSchema = z.object({
   planId: z.enum(["solo", "team", "business", "scale"]),
@@ -60,6 +61,8 @@ export async function POST(req: NextRequest) {
       billing,
       customerEmail: user.email,
       successUrl: `${baseUrl}/admin?billing=success`,
+      // The affiliate saved at sign-up wins; otherwise a link clicked since.
+      affiliateCode: getOrgReferral(orgId) || cleanAffiliateCode(req.cookies.get(REF_COOKIE)?.value),
     });
     return NextResponse.json(session);
   } catch (err) {

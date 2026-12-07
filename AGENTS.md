@@ -26,6 +26,7 @@ Claude and Antigravity both work on this repo. Read this before changing code. K
 - zinqmail.com = marketing homepage, mail.zinqmail.com = webmail sign-in and inbox. `src/proxy.ts` routes by host.
 - Containers: `zinq-web` (Next.js), `zinq-mail` (SMTP 25/587/465, IMAP 143/993, queue), `zinq-postgres`, `zinq-caddy`, `zinq-rspamd`, `zinq-clamav`, `zinq-backup`.
 - Outgoing mail: Mailgun EU. Own domain uses `MAILGUN_API_KEY` (sending key); customer domains are added to Mailgun with `MAILGUN_ACCOUNT_KEY` and send through it once active (`src/lib/mail/mailgun-domains.ts`).
+- Affiliates: Creem Affiliate Hub. Our own `?via=CODE` links set the `zinq_ref` cookie (`src/proxy.ts`), sign-up saves it (`org_referrals`), checkout sends it as `affiliate_code` (`src/lib/cloud/affiliate.ts`). Commission/join link shown on /affiliates live in `src/lib/cloud/affiliate-config.ts` and must match Creem.
 - Billing: Creem (live). Products and webhook already exist in the Creem store. Logic in `src/lib/cloud/creem.ts`, access rules in `src/lib/cloud/billing-access.ts`, UI in `src/components/BillingPanel.tsx`.
 - Free email (zinqmail.app, zinq.email, zinq.im) is switched **off** until the domains are bought: `FREE_MAIL_ENABLED` in `src/lib/marketing/flags.ts`.
 
@@ -41,7 +42,7 @@ Claude and Antigravity both work on this repo. Read this before changing code. K
 ## Before you push
 
 - `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (54 tests).
-- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108, mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, eu 3/3.
+- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108, mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, eu 3/3.
 
 ## Git and deploy
 

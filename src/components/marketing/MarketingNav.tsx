@@ -313,6 +313,9 @@ export function MarketingFooter() {
             <Link href="/refund" className="hover:text-slate-300">
               Refunds
             </Link>
+            <Link href="/affiliates" className="hover:text-slate-300">
+              Affiliates
+            </Link>
             <Link href="/.well-known/security.txt" className="hover:text-slate-300">
               Security
             </Link>

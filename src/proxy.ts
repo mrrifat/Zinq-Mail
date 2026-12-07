@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AFFILIATE_COOKIE_DAYS, cleanAffiliateCode, REF_COOKIE, REF_QUERY_PARAMS, refCookieDomain } from "@/lib/cloud/affiliate-config";
 import { GATE_COOKIE, isGateTokenValid, isNoIndex, isOpenPath, isSiteLocked } from "@/lib/site/gate";
 
 const DAV_CUSTOM_METHODS = new Set(["PROPFIND", "REPORT", "MKCOL"]);
@@ -18,7 +19,28 @@ export async function proxy(req: NextRequest) {
   const res = await route(req);
   // During maintenance tell search engines and AI crawlers to stay away.
   if (isNoIndex()) res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+  rememberAffiliate(req, res);
   return res;
+}
+
+// An affiliate link to our own site (?via=CODE or ?ref=CODE) is remembered in
+// a cookie shared by zinqmail.com and mail.zinqmail.com, so sign-up and
+// checkout can credit the affiliate later. The latest click wins.
+function rememberAffiliate(req: NextRequest, res: NextResponse) {
+  let code: string | null = null;
+  for (const p of REF_QUERY_PARAMS) {
+    code = cleanAffiliateCode(req.nextUrl.searchParams.get(p));
+    if (code) break;
+  }
+  if (!code) return;
+  const host = req.headers.get("host") || req.nextUrl.hostname;
+  res.cookies.set(REF_COOKIE, code, {
+    path: "/",
+    sameSite: "lax",
+    secure: req.nextUrl.protocol === "https:",
+    maxAge: 60 * 60 * 24 * AFFILIATE_COOKIE_DAYS,
+    domain: refCookieDomain(host),
+  });
 }
 
 async function route(req: NextRequest): Promise<NextResponse> {
