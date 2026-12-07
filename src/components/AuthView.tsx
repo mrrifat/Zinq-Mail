@@ -25,6 +25,7 @@ interface AuthViewProps {
   domains: DomainSummary[];
   hasUsers: boolean;
   allowSignup: boolean;
+  demoEnabled?: boolean;
   themeId: ThemeId;
   onSelectTheme: (id: ThemeId) => void;
   onSuccess: () => void;
@@ -34,6 +35,7 @@ export function AuthView({
   domains,
   hasUsers,
   allowSignup,
+  demoEnabled = false,
   themeId,
   onSelectTheme,
   onSuccess,
@@ -163,13 +165,15 @@ export function AuthView({
           <Link href="/free" className="text-[#C6F24E] hover:brightness-110 transition">
             Free @zinqmail.app
           </Link>
-          <button
-            type="button"
-            onClick={handleDemo}
-            className="hover:text-white transition cursor-pointer"
-          >
-            Live Demo
-          </button>
+          {demoEnabled && (
+            <button
+              type="button"
+              onClick={handleDemo}
+              className="hover:text-white transition cursor-pointer"
+            >
+              Live Demo
+            </button>
+          )}
         </nav>
 
         <div className="flex items-center gap-3">
@@ -228,21 +232,23 @@ export function AuthView({
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={handleDemo}
-            disabled={loading}
-            style={{
-              backgroundColor: "var(--env-accent)",
-              color: "var(--env-on-accent)",
-            }}
-            className="pl-5 pr-2 py-2 rounded-full hover:brightness-95 disabled:opacity-60 text-sm font-semibold flex items-center gap-3 shadow-xl transition cursor-pointer"
-          >
-            <span>{loading ? "Launching..." : "Launch 1-Click Demo Inbox"}</span>
-            <span className="h-7 w-7 rounded-full bg-[#11151B] text-[#C6F24E] flex items-center justify-center">
-              <ArrowRight className="h-3.5 w-3.5" />
-            </span>
-          </button>
+          {demoEnabled && (
+            <button
+              type="button"
+              onClick={handleDemo}
+              disabled={loading}
+              style={{
+                backgroundColor: "var(--env-accent)",
+                color: "var(--env-on-accent)",
+              }}
+              className="pl-5 pr-2 py-2 rounded-full hover:brightness-95 disabled:opacity-60 text-sm font-semibold flex items-center gap-3 shadow-xl transition cursor-pointer"
+            >
+              <span>{loading ? "Launching..." : "Launch 1-Click Demo Inbox"}</span>
+              <span className="h-7 w-7 rounded-full bg-[#11151B] text-[#C6F24E] flex items-center justify-center">
+                <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          )}
 
           {allowSignup && (
             <button
