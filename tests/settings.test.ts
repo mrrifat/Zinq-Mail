@@ -14,6 +14,10 @@ import {
   saveUserPreferences,
 } from "../src/lib/settings/preferences";
 import {
+  confirmForwardingCode,
+  createForwardingCode,
+} from "../src/lib/settings/forwarding";
+import {
   applyRulesToExistingMessages,
   evaluateInboundRulesAndLists,
 } from "../src/lib/mail/rules-engine";
@@ -168,4 +172,30 @@ test("Settings: mail rules evaluate conditions and apply to existing messages", 
     )
     .get(msgId, labelId) as { ok: number } | undefined;
   assert.equal(labelLink?.ok, 1);
+});
+
+test("Settings: forwarding only starts after the emailed code is confirmed", () => {
+  const { db, userId } = seedTestUser();
+  const fwd = () =>
+    (db.prepare("SELECT forward_to FROM users WHERE id = ?").get(userId) as { forward_to: string }).forward_to;
+
+  const code = createForwardingCode(userId, "Backup@Example.org");
+  assert.equal(fwd(), "", "requesting a code must not switch forwarding on");
+
+  const wrong = code === "123456" ? "654321" : "123456";
+  assert.equal(confirmForwardingCode(userId, "backup@example.org", wrong), false);
+  assert.equal(confirmForwardingCode(userId, "other@example.org", code), false);
+  assert.equal(fwd(), "");
+
+  assert.equal(confirmForwardingCode(userId, "backup@example.org", code), true);
+  assert.equal(fwd(), "backup@example.org");
+  assert.equal(confirmForwardingCode(userId, "backup@example.org", code), false, "codes are single-use");
+
+  // Five wrong guesses burn the code, even the right one fails afterwards.
+  const code2 = createForwardingCode(userId, "x@example.org");
+  for (let i = 0; i < 5; i++) {
+    confirmForwardingCode(userId, "x@example.org", code2 === "000000" ? "111111" : "000000");
+  }
+  assert.equal(confirmForwardingCode(userId, "x@example.org", code2), false);
+  assert.equal(fwd(), "backup@example.org");
 });
