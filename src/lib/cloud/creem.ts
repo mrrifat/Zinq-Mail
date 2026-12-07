@@ -4,7 +4,14 @@ import { recordAuditEvent } from "../../../ee/src/audit";
 import { ZINQ_PLANS, type PlanId } from "./plans";
 import { ensureBillingTables } from "./billing-access";
 
-export type BillingCycle = "yearly" | "monthly";
+/**
+ * yearly / monthly are Creem subscriptions. "once" is a one-time payment for
+ * 12 months with no renewal: Creem offers Alipay only on one-time products.
+ */
+export type BillingCycle = "yearly" | "monthly" | "once";
+
+/** How long one "once" payment lasts. */
+export const ONE_TIME_TERM_DAYS = 365;
 
 export function getCreemApiBase(): string {
   const key = process.env.CREEM_API_KEY || "";
@@ -30,7 +37,8 @@ export function resolvePlanFromCreemProduct(productId: string): PlanId | null {
   for (const planId of plans) {
     if (
       getCreemProductId(planId, "yearly") === productId ||
-      getCreemProductId(planId, "monthly") === productId
+      getCreemProductId(planId, "monthly") === productId ||
+      getCreemProductId(planId, "once") === productId
     ) {
       return planId;
     }
@@ -214,11 +222,24 @@ function saveOrgBilling(
   );
 }
 
+function oneTimePeriodEnd(db: DatabaseSync, orgId: string): string {
+  const row = db
+    .prepare("SELECT billing_cycle, current_period_end FROM org_billing WHERE org_id = ?")
+    .get(orgId) as { billing_cycle: string | null; current_period_end: string | null } | undefined;
+  let start = Date.now();
+  if (row?.billing_cycle === "once" && row.current_period_end) {
+    const end = new Date(row.current_period_end.replace(" ", "T") + "Z").getTime();
+    if (Number.isFinite(end) && end > start) start = end;
+  }
+  return new Date(start + ONE_TIME_TERM_DAYS * 86400000).toISOString().slice(0, 19).replace("T", " ");
+}
+
 function cycleForProduct(productId: string): BillingCycle | null {
   const plans: PlanId[] = ["solo", "team", "business", "scale", "enterprise"];
   for (const p of plans) {
     if (getCreemProductId(p, "yearly") === productId) return "yearly";
     if (getCreemProductId(p, "monthly") === productId) return "monthly";
+    if (getCreemProductId(p, "once") === productId) return "once";
   }
   return null;
 }
@@ -299,10 +320,13 @@ export function handleCreemWebhookEvent(
       orgId
     );
     const stillCanceling = (obj.status || sub?.status || "").toLowerCase() === "scheduled_cancel";
+    const cycle = (productId && cycleForProduct(productId)) || (obj.metadata?.billing as string) || null;
     saveOrgBilling(db, orgId, {
-      billingCycle: (productId && cycleForProduct(productId)) || (obj.metadata?.billing as string) || null,
-      periodEnd,
-      cancelAtPeriodEnd: stillCanceling,
+      billingCycle: cycle,
+      // A one-time payment has no Creem period: it buys 12 months from today,
+      // or from the end of a one-time year that is still running.
+      periodEnd: cycle === "once" && !subscriptionId ? oneTimePeriodEnd(db, orgId) : periodEnd,
+      cancelAtPeriodEnd: cycle === "once" && !subscriptionId ? true : stillCanceling,
       eventType,
     });
     recordAuditEvent(db, {
