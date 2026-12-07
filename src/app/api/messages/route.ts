@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 
 import { z } from "zod";
-import { getDb } from "@/lib/db";
+import { getDatabaseDriver, getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail/sender";
 import { canSendAs } from "@/lib/mail/mail-auth";
@@ -39,6 +39,15 @@ export async function GET(req: NextRequest) {
   const explicitHasAttachment = searchParams.get("hasAttachment") === "1";
   const explicitAfter = searchParams.get("after") || "";
   const explicitBefore = searchParams.get("before") || "";
+  // Paging: newest first, PAGE_SIZE at a time; `cursor` is the last row of
+  // the previous page ("<created_at>|<id>").
+  const PAGE_SIZE = 100;
+  const cursorRaw = searchParams.get("cursor") || "";
+  const cursorSep = cursorRaw.lastIndexOf("|");
+  const cursor =
+    cursorSep > 0
+      ? { createdAt: cursorRaw.slice(0, cursorSep), id: cursorRaw.slice(cursorSep + 1) }
+      : null;
 
   const parsedSearch = parseSearchFilters(rawQ, {
     from: explicitFrom,
@@ -125,7 +134,9 @@ export async function GET(req: NextRequest) {
   const ftsQuery = buildFtsMatchQuery(parsedSearch.text);
   let useFts = false;
 
-  if (ftsQuery) {
+  // FTS5 exists only on SQLite; on Postgres the probe would fail on every
+  // request, so skip straight to the portable search.
+  if (ftsQuery && getDatabaseDriver() !== "postgres") {
     try {
       // Probe if messages_fts exists and accepts MATCH
       db.prepare(
@@ -138,11 +149,17 @@ export async function GET(req: NextRequest) {
   }
 
   if (parsedSearch.text && !useFts) {
+    // LOWER() on both sides: Postgres LIKE is case-sensitive, SQLite's isn't.
     conditions.push(
-      "(m.subject LIKE ? OR m.from_email LIKE ? OR m.from_name LIKE ? OR m.to_emails LIKE ? OR m.text_body LIKE ?)"
+      "(LOWER(m.subject) LIKE ? OR LOWER(m.from_email) LIKE ? OR LOWER(m.from_name) LIKE ? OR LOWER(m.to_emails) LIKE ? OR LOWER(m.text_body) LIKE ?)"
     );
-    const like = `%${parsedSearch.text}%`;
+    const like = `%${parsedSearch.text.toLowerCase()}%`;
     params.push(like, like, like, like, like);
+  }
+
+  if (cursor) {
+    conditions.push("(m.created_at < ? OR (m.created_at = ? AND m.id < ?))");
+    params.push(cursor.createdAt, cursor.createdAt, cursor.id);
   }
 
   let ftsJoin = "";
@@ -166,8 +183,8 @@ export async function GET(req: NextRequest) {
        FROM messages m
        ${ftsJoin}
        WHERE ${whereClause}
-       ORDER BY m.created_at DESC
-       LIMIT 100`
+       ORDER BY m.created_at DESC, m.id DESC
+       LIMIT ${PAGE_SIZE + 1}`
     )
     .all(...finalParams) as Array<{
     id: string;
@@ -188,6 +205,11 @@ export async function GET(req: NextRequest) {
     reminder_triggered: number;
     attachment_count: number;
   }>;
+
+  const hasMore = messages.length > PAGE_SIZE;
+  if (hasMore) messages.length = PAGE_SIZE;
+  const last = messages[messages.length - 1];
+  const nextCursor = hasMore && last ? `${last.created_at}|${last.id}` : null;
 
   // Fetch labels for these messages
   const msgIds = messages.map((m) => m.id);
@@ -259,6 +281,7 @@ export async function GET(req: NextRequest) {
       labels: labelsByMsg[m.id] || [],
     })),
     counts,
+    nextCursor,
     searchEngine: useFts ? "fts5" : "like",
   });
 }
