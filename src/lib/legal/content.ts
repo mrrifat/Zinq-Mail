@@ -1,5 +1,6 @@
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
 import {
+  AFFILIATE_COMMISSION_MONTHS,
   AFFILIATE_COMMISSION_PERCENT,
   AFFILIATE_COOKIE_DAYS,
   AFFILIATE_MIN_PAYOUT,
@@ -375,7 +376,7 @@ export const AFFILIATE_TERMS_SECTIONS: LegalSection[] = [
     blocks: [
       {
         list: [
-          `You earn ${AFFILIATE_COMMISSION_PERCENT}% of each payment made by a customer you refer to a paid Zinq Cloud plan, including renewals, while that customer keeps paying.`,
+          `You earn ${AFFILIATE_COMMISSION_PERCENT}% of each payment made by a customer you refer to a paid Zinq Cloud plan during the first ${AFFILIATE_COMMISSION_MONTHS} months after their first payment, monthly payments and renewals included.`,
           `A customer counts as yours if they buy within ${AFFILIATE_COOKIE_DAYS} days of clicking your link, or if they sign up within that time and pay later. If they clicked several affiliate links, the last one counts.`,
           "Commission is on the amount actually paid, excluding taxes. Free plans and trials earn nothing until the customer pays.",
           "If a payment is refunded or charged back, the commission on it is cancelled or taken back.",

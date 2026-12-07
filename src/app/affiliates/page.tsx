@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BadgePercent, Link2, Repeat, Wallet } from "lucide-react";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
 import {
+  AFFILIATE_COMMISSION_MONTHS,
   AFFILIATE_COMMISSION_PERCENT,
   AFFILIATE_COOKIE_DAYS,
   AFFILIATE_JOIN_URL,
@@ -12,7 +13,7 @@ import { pageMetadata } from "@/lib/marketing/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Affiliate Program: Earn by Recommending Zinq Mail",
-  description: `Earn ${AFFILIATE_COMMISSION_PERCENT}% recurring commission on every customer you refer to Zinq Mail. Free to join, tracked and paid out by Creem.`,
+  description: `Earn ${AFFILIATE_COMMISSION_PERCENT}% of every payment for ${AFFILIATE_COMMISSION_MONTHS} months on each customer you refer to Zinq Mail. Free to join, tracked and paid out by Creem.`,
   path: "/affiliates",
 });
 
@@ -34,7 +35,7 @@ const STEPS = [
   {
     icon: Repeat,
     title: "Earn on every payment",
-    body: `${AFFILIATE_COMMISSION_PERCENT}% of what your customers pay, renewals included, for as long as they stay.`,
+    body: `${AFFILIATE_COMMISSION_PERCENT}% of everything your customers pay in their first ${AFFILIATE_COMMISSION_MONTHS} months.`,
   },
   {
     icon: Wallet,
@@ -76,8 +77,8 @@ export default function AffiliatesPage() {
             Earn {AFFILIATE_COMMISSION_PERCENT}% for every customer you send us
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-[#5A6370]">
-            Recommend private, flat-price business email and earn recurring commission on every
-            payment your referrals make. Free to join.
+            Recommend private, flat-price business email and earn {AFFILIATE_COMMISSION_PERCENT}% of every payment
+            your referrals make in their first {AFFILIATE_COMMISSION_MONTHS} months. Free to join.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a
@@ -112,7 +113,8 @@ export default function AffiliatesPage() {
           <h2 className="text-xl font-bold text-[#11151B]">What a referral is worth</h2>
           <p className="mt-2 text-sm text-[#5A6370]">
             A team on the $19/month plan, billed yearly, pays $228 a year. You earn $
-            {Math.round((228 * AFFILIATE_COMMISSION_PERCENT) / 100)} every year they renew.
+            {Math.round((228 * AFFILIATE_COMMISSION_PERCENT) / 100)} from that one referral. Send ten teams and that&apos;s $
+            {Math.round((2280 * AFFILIATE_COMMISSION_PERCENT) / 100)}.
           </p>
         </div>
 
