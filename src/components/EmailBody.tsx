@@ -119,6 +119,11 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
     color: ${mutedColor} !important;
   }
   img { max-width: 100%; height: auto; border-radius: 8px; }
+  ${
+    showRemote
+      ? ""
+      : `img[src^="http:" i], img[src^="https:" i], img[src^="//"] { display: none !important; }`
+  }
 </style>
 </head>
 <body>${sanitized}</body>
