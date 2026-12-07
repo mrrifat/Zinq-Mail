@@ -130,7 +130,7 @@ const TOUR = [
     id: "inbox",
     label: "Inbox",
     src: "/screens/webmail-inbox.webp",
-    alt: "Zinq Mail webmail inbox with an open message, verified sender badge and smart replies",
+    alt: "Zinq Mail webmail inbox with an open message and smart replies",
     note: "Fast webmail with verified-sender badges, smart replies, snooze and labels.",
   },
   {
