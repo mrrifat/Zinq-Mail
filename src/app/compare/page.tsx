@@ -30,7 +30,7 @@ export default function CompareIndexPage() {
             <Link
               key={c.slug}
               href={`/compare/${c.slug}`}
-              className="rounded-2xl border border-slate-200 p-6 transition hover:border-indigo-300 hover:shadow-sm"
+              className="rounded-2xl border border-slate-200 p-6 transition hover:border-copper-300 hover:shadow-sm"
             >
               <h2 className="text-lg font-semibold text-slate-900">
                 {c.headline}

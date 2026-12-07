@@ -43,7 +43,7 @@ export default async function ComparisonDetailPage({
       <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
         <Link
           href="/compare"
-          className="text-xs font-medium text-indigo-600 hover:text-indigo-500"
+          className="text-xs font-medium text-copper-700 hover:text-copper-700"
         >
           ← All comparisons
         </Link>
@@ -61,7 +61,7 @@ export default async function ComparisonDetailPage({
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-5 py-3.5 font-semibold">Feature</th>
-                <th className="px-5 py-3.5 font-semibold text-indigo-700">
+                <th className="px-5 py-3.5 font-semibold text-copper-700">
                   Zinq Mail
                 </th>
                 <th className="px-5 py-3.5 font-semibold">
@@ -83,14 +83,14 @@ export default async function ComparisonDetailPage({
           </table>
         </div>
 
-        <div className="mt-10 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-6">
+        <div className="mt-10 rounded-2xl border border-copper-100 bg-copper-50/50 p-6">
           <h2 className="text-base font-semibold text-slate-900">
             When Zinq Mail is the better fit
           </h2>
           <ul className="mt-4 space-y-2.5 text-sm text-slate-700">
             {data.bestForZinq.map((item) => (
               <li key={item} className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-copper-700" />
                 <span>{item}</span>
               </li>
             ))}

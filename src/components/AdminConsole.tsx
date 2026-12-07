@@ -541,7 +541,7 @@ export function AdminConsole() {
                 <button
                   type="button"
                   onClick={() => setShowBulk(!showBulk)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-copper-700 dark:text-copper-400 cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   {showBulk ? "Single Form" : "Bulk Import CSV"}
@@ -714,7 +714,7 @@ export function AdminConsole() {
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-copper-500 text-[#11151B] text-xs font-semibold cursor-pointer"
               >
                 Add Domain
               </button>
@@ -806,7 +806,7 @@ export function AdminConsole() {
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-copper-500 text-[#11151B] text-xs font-semibold cursor-pointer"
               >
                 Create Rule
               </button>
@@ -825,7 +825,7 @@ export function AdminConsole() {
                   >
                     <div>
                       <span className="font-bold">{a.address}</span>
-                      <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[10px] font-semibold uppercase">
+                      <span className="ml-2 px-2 py-0.5 rounded-full bg-copper-100 dark:bg-copper-500/15 text-copper-700 dark:text-copper-300 text-[10px] font-semibold uppercase">
                         {a.type}
                       </span>
                       <div className="text-slate-400 mt-0.5">

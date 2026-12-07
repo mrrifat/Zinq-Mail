@@ -99,7 +99,7 @@ const FOLDERS: Array<{
 
 const AVATAR_PALETTES = [
   "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
-  "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300",
+  "bg-copper-100 text-copper-700 dark:bg-copper-500/20 dark:text-copper-300",
   "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
   "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300",
   "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300",
@@ -1082,7 +1082,7 @@ export function WebmailApp({
               onClick={() => setSearchFiltersOpen((v) => !v)}
               className={`p-1.5 rounded-full transition ${
                 filterFrom || filterHasAttachment || filterAfter || filterBefore
-                  ? "text-indigo-500 bg-indigo-500/10"
+                  ? "text-copper-700 bg-copper-500/10"
                   : "opacity-60 hover:opacity-100"
               }`}
               title="Search filters"
@@ -1848,7 +1848,7 @@ export function WebmailApp({
                     <button
                       type="button"
                       onClick={() => void handleSummarizeInbox()}
-                      className="h-8 px-2 rounded-md text-[12px] font-medium flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
+                      className="h-8 px-2 rounded-md text-[12px] font-medium flex items-center gap-1 text-copper-700 dark:text-copper-400 hover:bg-copper-50 dark:hover:bg-copper-950/40 cursor-pointer"
                       title={t.aiSummary}
                     >
                       <Sparkles className={`h-3.5 w-3.5 ${loadingSummary ? "animate-pulse" : ""}`} />
@@ -1889,9 +1889,9 @@ export function WebmailApp({
 
               {/* AI Inbox Summary Banner */}
               {aiSummary && (
-                <div className="px-3.5 py-2.5 bg-indigo-50/80 dark:bg-indigo-950/30 border-b border-indigo-200 dark:border-indigo-800/60 flex items-start justify-between gap-2 text-xs text-indigo-950 dark:text-indigo-100">
+                <div className="px-3.5 py-2.5 bg-copper-50/80 dark:bg-copper-950/30 border-b border-copper-200 dark:border-copper-800/60 flex items-start justify-between gap-2 text-xs text-copper-950 dark:text-copper-100">
                   <div className="flex items-start gap-2">
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                    <Sparkles className="w-3.5 h-3.5 text-copper-700 dark:text-copper-400 shrink-0 mt-0.5" />
                     <p className="leading-relaxed">{aiSummary}</p>
                   </div>
                   <button
@@ -1968,7 +1968,7 @@ export function WebmailApp({
                               To: {item.to_emails.join(", ")}
                             </div>
                             <div className="text-xs truncate mt-0.5">{item.subject}</div>
-                            <div className="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5">
+                            <div className="text-[11px] text-copper-700 dark:text-copper-400 mt-0.5">
                               Scheduled: {new Date(item.send_at).toLocaleString()}
                             </div>
                           </div>
@@ -1976,7 +1976,7 @@ export function WebmailApp({
                             <button
                               type="button"
                               onClick={() => void handleSendScheduledNow(item.id)}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-semibold"
+                              className="px-2.5 py-1 rounded-lg bg-copper-500 text-[#11151B] text-[11px] font-semibold"
                             >
                               Send now
                             </button>
@@ -2668,7 +2668,7 @@ export function WebmailApp({
                       {smartReplies.length > 0 && (
                         <div className="mt-4 sm:ml-[52px] flex flex-wrap items-center gap-1.5">
                           <span className="text-[11px] font-medium text-[var(--env-muted)] flex items-center gap-1 mr-1">
-                            <Sparkles className="w-3 h-3 text-indigo-500" />
+                            <Sparkles className="w-3 h-3 text-copper-700" />
                             {t.smartReplies}:
                           </span>
                           {smartReplies.map((sr, idx) => (

@@ -267,7 +267,7 @@ export function SectionDevelopers() {
         </form>
 
         {newSecret && (
-          <div className="mb-2 text-xs font-mono text-indigo-600 dark:text-indigo-400 break-all">
+          <div className="mb-2 text-xs font-mono text-copper-700 dark:text-copper-400 break-all">
             Signing secret: {newSecret}
           </div>
         )}

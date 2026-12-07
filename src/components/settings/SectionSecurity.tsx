@@ -600,7 +600,7 @@ function PgpWkdCard() {
               Save PGP key
             </button>
           </div>
-          {msg && <p className="text-xs text-indigo-600 dark:text-indigo-400">{msg}</p>}
+          {msg && <p className="text-xs text-copper-700 dark:text-copper-400">{msg}</p>}
         </form>
 
         {keys.length > 0 && (

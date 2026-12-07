@@ -192,7 +192,7 @@ export function SectionNotifications({
         </SettingRow>
 
         {pushStatus && (
-          <p className="py-1.5 text-xs text-indigo-600 dark:text-indigo-400">
+          <p className="py-1.5 text-xs text-copper-700 dark:text-copper-400">
             {pushStatus}
           </p>
         )}

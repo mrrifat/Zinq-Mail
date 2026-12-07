@@ -15,11 +15,11 @@ function renderInline(text: string): React.ReactNode[] {
     const [, label, href] = m;
     out.push(
       href.startsWith("/") ? (
-        <Link key={m.index} href={href} className="text-indigo-600 underline hover:text-indigo-500">
+        <Link key={m.index} href={href} className="text-copper-700 underline hover:text-copper-700">
           {label}
         </Link>
       ) : (
-        <a key={m.index} href={href} className="text-indigo-600 underline hover:text-indigo-500">
+        <a key={m.index} href={href} className="text-copper-700 underline hover:text-copper-700">
           {label}
         </a>
       )

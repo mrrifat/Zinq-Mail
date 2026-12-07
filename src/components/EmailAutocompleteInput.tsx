@@ -136,11 +136,11 @@ export function EmailAutocompleteInput({
               }}
               className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs transition ${
                 idx === activeIndex
-                  ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-100"
+                  ? "bg-copper-50 dark:bg-copper-950/60 text-copper-900 dark:text-copper-100"
                   : "hover:bg-zinc-50 dark:hover:bg-zinc-800/70 text-zinc-800 dark:text-zinc-200"
               }`}
             >
-              <div className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200 flex items-center justify-center font-semibold text-[11px] shrink-0">
+              <div className="w-7 h-7 rounded-full bg-copper-100 dark:bg-copper-900/60 text-copper-700 dark:text-copper-200 flex items-center justify-center font-semibold text-[11px] shrink-0">
                 {(s.name || s.email)[0]?.toUpperCase() || "?"}
               </div>
               <div className="min-w-0 flex-1">

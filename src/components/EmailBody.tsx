@@ -74,7 +74,7 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
   const remote = hasRemoteContent(sanitized);
   const textColor = isDark ? "#e2e8f0" : "#1e293b";
   const mutedColor = isDark ? "#94a3b8" : "#64748b";
-  const linkColor = isDark ? "#60a5fa" : "#2563eb";
+  const linkColor = isDark ? "#E8693A" : "#B4481C";
   const codeBg = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.06)";
 
   const srcDoc = `<!doctype html>
