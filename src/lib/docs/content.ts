@@ -1,3 +1,5 @@
+import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
+
 export interface DocCodeTab {
   label: string;
   language: string;
@@ -89,7 +91,7 @@ export const DOC_PAGES: DocPage[] = [
           },
           {
             title: "Verify DNS records",
-            body: "Point your MX record to mail.zinqmail.com (priority 10), add SPF, DKIM, DMARC, MTA-STS, and TLS-RPT, or sync automatically via Cloudflare.",
+            body: "Point your MX record to mail.zinqmail.com (priority 10) and add the SPF, DKIM, DMARC, MTA-STS and TLS-RPT records shown, or sync them automatically via Cloudflare. Zinq Cloud sends through Mailgun EU, so your SPF record includes mailgun.org and you get one extra Mailgun DKIM record. Sending from your domain starts once Mailgun marks it active.",
           },
           {
             title: "Migrate mail & invite your team",
@@ -101,7 +103,13 @@ export const DOC_PAGES: DocPage[] = [
         id: "free-and-superadmin",
         title: "Personal accounts & platform operations",
         paragraphs: [
-          "Individuals who want a free @zinqmail.com mailbox can register at zinqmail.com/free (10/day first-week outbound guard applies to prevent abuse).",
+          ...(FREE_MAIL_ENABLED
+            ? [
+                "Individuals who want a free personal address (@zinqmail.app, @zinq.email or @zinq.im) can register at zinqmail.com/free. New free accounts can send 10 messages a day in their first week to prevent abuse.",
+              ]
+            : [
+                "Free personal addresses (@zinqmail.app, @zinq.email and @zinq.im) are not open yet. Every hosted organisation starts with a 14-day free trial instead.",
+              ]),
           "Platform operators manage hosted organizations, quotas, and plans from /superadmin.",
         ],
       },
@@ -119,7 +127,7 @@ export const DOC_PAGES: DocPage[] = [
         id: "overview",
         title: "Architecture at a glance",
         paragraphs: [
-          "Zinq Mail combines a Next.js webmail & admin application with a built-in Node.js mail daemon handling inbound SMTP, authenticated SMTP submission, and IMAP4rev1/2 with IDLE push.",
+          "Zinq Mail combines a Next.js webmail & admin application (mail, calendar and contacts) with a built-in Node.js mail daemon handling inbound SMTP, authenticated SMTP submission, IMAP4rev1/2 with IDLE push, and CalDAV/CardDAV sync.",
           "Self-hosting is free under AGPL-3.0, and you run the server. Zinq Cloud at zinqmail.com is the hosted version, and we run it.",
         ],
         table: {
@@ -138,7 +146,7 @@ export const DOC_PAGES: DocPage[] = [
         steps: [
           {
             title: "Clone and install dependencies",
-            body: "Requires Node.js 22+ (uses built-in node:sqlite).",
+            body: "Requires Node.js 22.5+ (uses built-in node:sqlite when no PostgreSQL URL is set).",
             code: "git clone https://github.com/mrrifat/Zinq-Mail.git && cd Zinq-Mail && npm install",
           },
           {
@@ -158,12 +166,13 @@ export const DOC_PAGES: DocPage[] = [
         bullets: [
           "Verify your domain's MX, A, strict SPF (-all), DKIM, DMARC, MTA-STS, and TLS-RPT records.",
           "Configure MAILGUN_API_KEY or SMTP_RELAY_HOST if your host blocks outbound port 25.",
+          "Use PostgreSQL (DATABASE_URL) for anything beyond a single small server. The Cloud edition refuses to start on SQLite.",
           "Enable TOTP 2FA under Settings -> Security for all owner and admin accounts.",
         ],
         callout: {
           variant: "tip",
-          title: "No external database required",
-          body: "Zinq Mail stores metadata in SQLite with WAL mode enabled and raw RFC 5322 messages in local blob storage or S3-compatible object storage.",
+          title: "SQLite to start, PostgreSQL for production",
+          body: "Without DATABASE_URL, Zinq Mail stores metadata in SQLite (WAL mode), so a test install needs no external database. Set DATABASE_URL=postgresql://... to use PostgreSQL, which zinqmail.com runs on. Raw RFC 5322 messages and attachments go to local disk or S3-compatible object storage (Backblaze B2).",
         },
       },
     ],
@@ -186,7 +195,9 @@ export const DOC_PAGES: DocPage[] = [
           headers: ["Feature", "Community (Self-Hosted)", "Zinq Free", "Zinq Cloud"],
           rows: [
             ["ZINQ_EDITION", "community", "free", "cloud"],
-            ["Mailboxes", "Unlimited", "1 mailbox (@zinq.email + @zinq.im)", "Plan bands (3 / 15 / 50 / 200 / custom)"],
+            ["Mailboxes", "Unlimited", "1 mailbox (@zinqmail.app, @zinq.email, @zinq.im; not open yet)", "Plan bands: Solo 3, Team 15, Business 50, Scale 200, Enterprise unlimited"],
+            ["Price", "Free (AGPL-3.0)", "Free", "From $4/mo billed yearly, 14-day free trial"],
+            ["Database", "SQLite or PostgreSQL", "PostgreSQL", "PostgreSQL"],
             ["Custom domains", "Unlimited", "Not included", "Included per band"],
             ["Outbound guard", "200/hr rate limit", "10/day first week", "Plan-tier limits"],
             ["Enterprise (/ee)", "Offline Ed25519 license", "Not included", "Included on Business+"],
@@ -214,7 +225,8 @@ export const DOC_PAGES: DocPage[] = [
         id: "docker-compose",
         title: "Docker Compose deployment",
         paragraphs: [
-          "Mount /app/data to a persistent host volume so your SQLite database, JWT secret, DKIM keys, and raw .eml blobs survive container upgrades.",
+          "The repository's docker-compose.yml is the reference setup: a web container, a mail container (SMTP, submission, IMAP), PostgreSQL 16 and a nightly backup job. The trimmed example below shows the essentials.",
+          "Mount /app/data to a persistent host volume so your JWT secret, DKIM keys, local .eml blobs (and SQLite database, if you don't use PostgreSQL) survive container upgrades.",
         ],
         code: {
           filename: "docker-compose.yml",
@@ -260,7 +272,7 @@ export const DOC_PAGES: DocPage[] = [
         id: "reverse-proxy-headers",
         title: "Reverse proxy & IP rate limiting",
         paragraphs: [
-          "When running behind Caddy, Nginx, or Cloudflare, set TRUSTED_PROXY_COUNT to the exact number of hops in front of Next.js. Zinq reads the rightmost trusted X-Forwarded-For entry so clients cannot spoof rate-limit keys.",
+          "When running behind Caddy, Nginx, or Cloudflare, set TRUSTED_PROXY_COUNT (default 1) to the exact number of proxy hops in front of Next.js. Zinq reads the rightmost trusted X-Forwarded-For entry so clients cannot spoof rate-limit keys.",
         ],
         callout: {
           variant: "warning",
@@ -285,12 +297,16 @@ export const DOC_PAGES: DocPage[] = [
           headers: ["Variable", "Default", "Description"],
           rows: [
             ["ZINQ_EDITION", "community", "community, free, or cloud"],
-            ["ZINQ_DB_PATH", "./data/zinq.db", "Path to SQLite database file"],
-            ["ZINQ_BLOB_DIR", "./data/blobs", "Local directory for .eml and attachments"],
+            ["DATABASE_URL", "(unset)", "postgresql://... connection string. When set, PostgreSQL is used instead of SQLite (required for cloud)"],
+            ["ZINQ_DB_PATH", "./data/zinq.db", "Path to the SQLite database file (only without DATABASE_URL)"],
+            ["ZINQ_STORAGE_DIR", "./data/storage", "Local directory for .eml files and attachments"],
             ["ZINQ_JWT_SECRET", "auto-generated", "HS256 secret for webmail sessions"],
-            ["ZINQ_MAIL_HOSTNAME", "mail.<domain>", "EHLO/banner hostname for SMTP and IMAP"],
+            ["ZINQ_DEFAULT_DOMAIN", "zinq.local", "Primary domain seeded on first boot"],
+            ["ZINQ_MAIL_HOST", "mail.<domain>", "Mail server hostname shown in DNS records and mail-app setup"],
+            ["ZINQ_MAIL_HOSTNAME", "(unset)", "MX host published in the MTA-STS policy"],
             ["ZINQ_SERVER_IP", "YOUR_SERVER_IP", "Public IPv4 shown in DNS setup helper"],
-            ["TRUSTED_PROXY_COUNT", "0", "Trusted reverse proxy hops for client IP extraction"],
+            ["TRUSTED_PROXY_COUNT", "1", "Trusted reverse proxy hops for client IP extraction"],
+            ["NEXT_PUBLIC_APP_URL", "http://localhost:3000", "Public webmail URL; the marketing site URL is derived from it"],
             ["ZINQ_ALLOW_SIGNUP", "false", "Allow open registration after first owner exists"],
           ],
         },
@@ -309,7 +325,10 @@ export const DOC_PAGES: DocPage[] = [
               language: "env",
               code: `MAILGUN_API_KEY=key-xxxxxxxxxxxxxxxxxxxx
 MAILGUN_DOMAIN=mg.yourdomain.com
-MAILGUN_WEBHOOK_SIGNING_KEY=whsec_xxxxxxxxxxxx`,
+MAILGUN_API_BASE=https://api.eu.mailgun.net   # EU region; omit for US
+MAILGUN_WEBHOOK_SIGNING_KEY=whsec_xxxxxxxxxxxx
+# Optional: add each customer domain to Mailgun so it sends as itself
+MAILGUN_ACCOUNT_KEY=xxxxxxxxxxxxxxxxxxxx`,
             },
             {
               label: "SMTP Relay",
@@ -346,6 +365,7 @@ ZINQ_S3_SECRET_ACCESS_KEY=xxxxxxxx`,
         title: "The 7 required DNS records",
         paragraphs: [
           "Adding a domain generates an RSA-2048 DKIM keypair and seven DNS records. If you connect a Cloudflare API token, Zinq syncs all records automatically.",
+          "When outgoing mail goes through Mailgun (as on zinqmail.com), the SPF record also includes include:mailgun.org and you get one extra Mailgun DKIM record. Keep a single SPF record; two would break SPF.",
         ],
         table: {
           headers: ["Type", "Host", "Value", "Purpose"],
@@ -568,7 +588,7 @@ max_age: 86400`,
             method: "GET",
             path: "/api/health",
             auth: "Public",
-            summary: "Verifies SQLite connectivity and returns server health status.",
+            summary: "Checks database connectivity and returns server health status.",
             responseExample: `{ "status": "ok", "db": "connected" }`,
           },
         ],
@@ -610,7 +630,7 @@ max_age: 86400`,
             method: "PUT",
             path: "/api/settings/preferences",
             auth: "Session",
-            summary: "Partially updates and persists preferences in SQLite.",
+            summary: "Partially updates and saves the user's preferences.",
             params: [
               { name: "readingPane", type: "\"right\" | \"bottom\" | \"off\"", desc: "Reading pane layout" },
               { name: "density", type: "\"comfortable\" | \"compact\"", desc: "Message list density" },
