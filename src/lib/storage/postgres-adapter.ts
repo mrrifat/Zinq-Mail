@@ -101,6 +101,11 @@ export function translateSqlForPostgres(sql: string): string {
   return out;
 }
 
+// Postgres cancels a statement after this long; the caller gives up a little
+// later in case the connection itself is stuck.
+const STATEMENT_TIMEOUT_MS = Number(process.env.ZINQ_PG_STATEMENT_TIMEOUT_MS || 30000);
+const WAIT_TIMEOUT_MS = STATEMENT_TIMEOUT_MS + 15000;
+
 const PG_WORKER_SCRIPT = `
 const { parentPort, workerData } = require("worker_threads");
 const { Pool, types } = require("pg");
@@ -110,19 +115,26 @@ types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
 const pool = new Pool({
   connectionString: workerData.connectionString,
   max: Number(process.env.ZINQ_PG_POOL_MAX || 10),
+  // A stuck query must fail, not freeze the whole process (callers block on it).
+  statement_timeout: workerData.statementTimeoutMs,
+  connectionTimeoutMillis: 10000,
 });
+// An idle client losing its connection must not crash the worker.
+pool.on("error", (err) => console.error("[Zinq PG] idle client error:", err && err.message));
 
 const signal = new Int32Array(workerData.signalBuffer);
 const port = workerData.port;
 let txClient = null;
 
-function finish(payload) {
+function finish(id, payload) {
+  payload.id = id;
   port.postMessage(payload);
   Atomics.store(signal, 0, 1);
   Atomics.notify(signal, 0, 1);
 }
 
 parentPort.on("message", async (msg) => {
+  const id = msg && msg.id;
   try {
     const { op, sql, params } = msg;
     if (op === "close") {
@@ -131,7 +143,7 @@ parentPort.on("message", async (msg) => {
         txClient = null;
       }
       await pool.end();
-      finish({ ok: true, data: null });
+      finish(id, { ok: true, data: null });
       return;
     }
 
@@ -141,7 +153,7 @@ parentPort.on("message", async (msg) => {
         txClient = await pool.connect();
       }
       await txClient.query("BEGIN");
-      finish({ ok: true, data: { rows: [], rowCount: 0 } });
+      finish(id, { ok: true, data: { rows: [], rowCount: 0 } });
       return;
     }
     if (upper === "COMMIT" || upper === "ROLLBACK") {
@@ -153,13 +165,13 @@ parentPort.on("message", async (msg) => {
           txClient = null;
         }
       }
-      finish({ ok: true, data: { rows: [], rowCount: 0 } });
+      finish(id, { ok: true, data: { rows: [], rowCount: 0 } });
       return;
     }
 
     const runner = txClient || pool;
     const res = await runner.query(sql, params || []);
-    finish({
+    finish(id, {
       ok: true,
       data: {
         rows: res.rows || [],
@@ -167,7 +179,7 @@ parentPort.on("message", async (msg) => {
       },
     });
   } catch (err) {
-    finish({
+    finish(id, {
       ok: false,
       error: err && err.message ? err.message : String(err),
       code: err && err.code ? err.code : undefined,
@@ -177,6 +189,7 @@ parentPort.on("message", async (msg) => {
 `;
 
 interface WorkerResponse {
+  id?: number;
   ok: boolean;
   data?: {
     rows: Record<string, unknown>[];
@@ -216,6 +229,8 @@ export class PostgresSyncDb {
   private readonly signalBuffer: SharedArrayBuffer;
   private readonly signal: Int32Array;
   private readonly port1: MessagePort;
+  private nextId = 1;
+  private workerDead = false;
 
   constructor(connectionString: string) {
     this.signalBuffer = new SharedArrayBuffer(4);
@@ -229,10 +244,55 @@ export class PostgresSyncDb {
         connectionString,
         signalBuffer: this.signalBuffer,
         port: port2,
+        statementTimeoutMs: STATEMENT_TIMEOUT_MS,
       },
       transferList: [port2],
     });
     this.worker.unref();
+    // Without the worker every query would wait forever. Exit so Docker's
+    // restart policy brings the process back instead of leaving it hung.
+    this.worker.on("error", (err) => {
+      console.error("[Zinq PG] worker crashed:", err);
+    });
+    this.worker.on("exit", (code) => {
+      if (this.workerDead) return;
+      this.workerDead = true;
+      console.error(`[Zinq PG] worker exited (code ${code}); restarting process`);
+      process.exit(1);
+    });
+  }
+
+  /**
+   * Sends one request to the worker and blocks until its reply (matched by
+   * id, so a late reply to a timed-out request can't be mistaken for this
+   * one) or until the deadline passes.
+   */
+  private request(op: "query", sql: string, params: unknown[]): WorkerResponse {
+    if (this.workerDead) {
+      throw new Error("PostgreSQL worker is not running");
+    }
+    const id = this.nextId++;
+    const deadline = Date.now() + WAIT_TIMEOUT_MS;
+    Atomics.store(this.signal, 0, 0);
+    this.worker.postMessage({ op, sql, params, id });
+
+    for (;;) {
+      Atomics.wait(this.signal, 0, 0, 50);
+      Atomics.store(this.signal, 0, 0);
+      let received = receiveMessageOnPort(this.port1);
+      while (received) {
+        const msg = received.message as WorkerResponse;
+        if (msg.id === id) return msg;
+        received = receiveMessageOnPort(this.port1); // stale reply; drop it
+      }
+      if (Date.now() > deadline) {
+        const err = new Error(
+          `PostgreSQL query timed out after ${WAIT_TIMEOUT_MS / 1000}s`
+        ) as Error & { code?: string };
+        err.code = "ZINQ_PG_TIMEOUT";
+        throw err;
+      }
+    }
   }
 
   _query(
@@ -240,19 +300,7 @@ export class PostgresSyncDb {
     params: unknown[] = []
   ): { rows: Record<string, unknown>[]; rowCount: number } {
     const translated = translateSqlForPostgres(sql);
-    Atomics.store(this.signal, 0, 0);
-    this.worker.postMessage({ op: "query", sql: translated, params });
-
-    while (Atomics.load(this.signal, 0) === 0) {
-      Atomics.wait(this.signal, 0, 0, 100);
-    }
-
-    const msg = receiveMessageOnPort(this.port1)?.message as
-      | WorkerResponse
-      | undefined;
-    if (!msg) {
-      throw new Error("PostgreSQL worker returned empty response");
-    }
+    const msg = this.request("query", translated, params);
     if (!msg.ok) {
       const err = new Error(msg.error || "PostgreSQL query failed") as Error & {
         code?: string;
@@ -269,24 +317,16 @@ export class PostgresSyncDb {
 
   exec(sql: string): void {
     const translated = translateSqlForPostgres(sql);
-    Atomics.store(this.signal, 0, 0);
-    this.worker.postMessage({ op: "query", sql: translated, params: [] });
-
-    while (Atomics.load(this.signal, 0) === 0) {
-      Atomics.wait(this.signal, 0, 0, 100);
-    }
-
-    const msg = receiveMessageOnPort(this.port1)?.message as
-      | WorkerResponse
-      | undefined;
-    if (!msg?.ok) {
-      throw new Error(msg?.error || "PostgreSQL exec failed");
+    const msg = this.request("query", translated, []);
+    if (!msg.ok) {
+      throw new Error(msg.error || "PostgreSQL exec failed");
     }
   }
 
   close(): void {
+    this.workerDead = true; // closing on purpose: don't treat exit as a crash
     Atomics.store(this.signal, 0, 0);
-    this.worker.postMessage({ op: "close" });
+    this.worker.postMessage({ op: "close", id: 0 });
     Atomics.wait(this.signal, 0, 0, 2000);
     this.port1.close();
     void this.worker.terminate();
