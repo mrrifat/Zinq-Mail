@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
-import { getZinqEdition, isCloudEdition } from "@/lib/edition";
+import {
+  getZinqEdition,
+  isCloudEdition,
+  isOpenSignupAllowed,
+} from "@/lib/edition";
 import { isDemoModeEnabled } from "@/lib/demo";
 
 export async function GET() {
@@ -13,7 +17,7 @@ export async function GET() {
   ).count;
 
   const allowSignup =
-    userCount === 0 || process.env.ZINQ_ALLOW_SIGNUP === "true";
+    userCount === 0 || isOpenSignupAllowed();
 
   const user = await getSessionUser();
   if (!user) {
