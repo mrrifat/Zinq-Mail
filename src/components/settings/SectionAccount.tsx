@@ -123,24 +123,7 @@ export function SectionAccount({
           </div>
         </SettingRow>
 
-        <SettingRow
-          label="Profile photo"
-          description="Custom avatar image upload."
-        >
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled
-              style={{ borderColor: "var(--env-card-border)" }}
-              className="min-h-[34px] px-3 py-1.5 rounded-lg border text-xs font-medium opacity-50 cursor-not-allowed"
-            >
-              Upload photo
-            </button>
-            <span className="rounded-full bg-black/5 dark:bg-white/10 px-2 py-0.5 text-[10px] font-semibold">
-              Coming soon
-            </span>
-          </div>
-        </SettingRow>
+
       </SettingCard>
 
       <SettingCard

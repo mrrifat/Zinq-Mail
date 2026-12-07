@@ -244,6 +244,7 @@ export function AdminConsole() {
   // Settings
   const [orgName, setOrgName] = useState("");
   const [defaultQuotaMb, setDefaultQuotaMb] = useState(5120);
+  const [applyQuotaToAll, setApplyQuotaToAll] = useState(true);
 
   // Domains
   const [newDomainName, setNewDomainName] = useState("");
@@ -380,6 +381,23 @@ export function AdminConsole() {
     notify(`Password changed for ${u.email}`);
   }
 
+  async function handleChangeQuota(u: MemberRow) {
+    const current = Math.round(Number(u.storage_quota_bytes) / 1024 ** 3);
+    const input = window.prompt(`Storage for ${u.email}, in GB:`, String(current || 1));
+    if (!input) return;
+    const gb = Number(input);
+    if (!Number.isFinite(gb) || gb <= 0) return notify("Enter a number of GB, like 20");
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quotaMb: Math.round(gb * 1024) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not change the storage");
+    notify(`${u.email} now has ${gb} GB`);
+    void loadAll();
+  }
+
   async function handleDeleteUser(u: MemberRow) {
     if (!window.confirm(`Delete ${u.email} and all of its email? This can't be undone.`)) return;
     const res = await fetch(`/api/admin/users/${u.id}`, { method: "DELETE" });
@@ -456,10 +474,10 @@ export function AdminConsole() {
     const res = await fetch("/api/admin/org", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: orgName, defaultQuotaMb }),
+      body: JSON.stringify({ name: orgName, defaultQuotaMb, applyToExisting: applyQuotaToAll }),
     });
     if (res.ok) {
-      notify("Settings saved");
+      notify(applyQuotaToAll ? "Saved. Every mailbox now has the new storage size." : "Settings saved");
       void loadAll();
     } else {
       notify("Could not save the settings");
@@ -1013,13 +1031,21 @@ export function AdminConsole() {
                       {u.status === "suspended" ? <StatusPill tone="danger">Suspended</StatusPill> : <StatusPill tone="success">Active</StatusPill>}
                     </td>
                     <td className="px-3 py-3">
-                      <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE] mb-1">
+                      <button
+                        type="button"
+                        onClick={() => handleChangeQuota(u)}
+                        title="Change storage"
+                        className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE] mb-1 hover:text-[#B4481C] dark:hover:text-[#E8693A] hover:underline cursor-pointer"
+                      >
                         {formatBytes(u.storage_used_bytes)} of {formatBytes(u.storage_quota_bytes)}
-                      </div>
+                      </button>
                       <Meter value={pct(u.storage_used_bytes, u.storage_quota_bytes)} />
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-0.5 opacity-70 group-hover:opacity-100 transition">
+                        <button type="button" onClick={() => handleChangeQuota(u)} className={iconBtn} title="Change storage">
+                          <HardDrive className="h-4 w-4" strokeWidth={1.75} />
+                        </button>
                         <button type="button" onClick={() => handleResetPassword(u)} className={iconBtn} title="Change password">
                           <KeyRound className="h-4 w-4" strokeWidth={1.75} />
                         </button>
@@ -1266,9 +1292,10 @@ export function AdminConsole() {
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">Storage for new mailboxes</div>
+            <div className="text-[14px] font-semibold">Storage per mailbox</div>
             <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
-              Existing mailboxes keep what they have.{pooledQuota > 0 ? ` Your plan has ${formatBytes(pooledQuota)} to share.` : ""}
+              New mailboxes get this size. You can change one mailbox on the Mailboxes page.
+              {pooledQuota > 0 ? ` Your plan has ${formatBytes(pooledQuota)} to share.` : ""}
             </div>
           </div>
           <div className="md:col-span-2 flex items-center gap-2 max-w-md">
@@ -1281,8 +1308,17 @@ export function AdminConsole() {
               onChange={(e) => setDefaultQuotaMb(Math.max(1, Number(e.target.value)) * 1024)}
               className={`${inputCls} w-28`}
             />
-            <span className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">GB per mailbox</span>
+            <span className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE] whitespace-nowrap">GB per mailbox</span>
           </div>
+          <label className="md:col-start-2 md:col-span-2 flex items-center gap-2 text-[13px] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={applyQuotaToAll}
+              onChange={(e) => setApplyQuotaToAll(e.target.checked)}
+              className="h-4 w-4 accent-[#E8693A]"
+            />
+            Also apply to the {users.length} existing mailbox{users.length === 1 ? "" : "es"}
+          </label>
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
