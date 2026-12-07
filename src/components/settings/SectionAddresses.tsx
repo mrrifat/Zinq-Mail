@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Building2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
@@ -25,6 +26,30 @@ export function SectionAddresses({
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [heldAddresses, setHeldAddresses] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const [canCreateOrg, setCanCreateOrg] = useState(false);
+  const [orgName, setOrgName] = useState("");
+  const [orgBusy, setOrgBusy] = useState(false);
+  const [orgError, setOrgError] = useState("");
+
+  async function createOrg(e: React.FormEvent) {
+    e.preventDefault();
+    setOrgBusy(true);
+    setOrgError("");
+    const res = await fetch("/api/cloud/create-org", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgName, planId: "solo" }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      router.push("/admin");
+      router.refresh();
+      return;
+    }
+    setOrgBusy(false);
+    setOrgError(data?.error || "Could not create the organization.");
+  }
   const isAdmin = userRole === "owner" || userRole === "admin";
 
   useEffect(() => {
@@ -35,6 +60,7 @@ export function SectionAddresses({
         if (!active) return;
         setAddresses(d?.addresses || []);
         setHeldAddresses(d?.heldAddresses || []);
+        setCanCreateOrg(Boolean(d?.canCreateOrg));
         setLoading(false);
       });
     return () => {
@@ -74,6 +100,36 @@ export function SectionAddresses({
             Admin Console
           </Link>
         </div>
+      )}
+
+      {canCreateOrg && (
+        <SettingCard
+          title="Use your own domain"
+          description="Start an organization to add your own domain and mailboxes for your team. You keep this mailbox, its mail and your password. 14-day free trial."
+        >
+          <form onSubmit={createOrg} className="py-3 flex flex-wrap items-center gap-2">
+            <input
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              placeholder="Organization name"
+              minLength={2}
+              maxLength={80}
+              required
+              className="min-h-[36px] flex-1 min-w-[180px] rounded-lg border px-3 text-xs bg-transparent"
+              style={{ borderColor: "var(--env-card-border)" }}
+            />
+            <button
+              type="submit"
+              disabled={orgBusy}
+              style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              {orgBusy ? "Creating…" : "Create organization"}
+            </button>
+            {orgError && <div className="w-full text-xs text-red-600">{orgError}</div>}
+          </form>
+        </SettingCard>
       )}
 
       {heldAddresses.length > 0 && (

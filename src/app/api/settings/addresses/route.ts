@@ -94,5 +94,7 @@ export async function GET() {
     });
   }
 
-  return NextResponse.json({ addresses, heldAddresses });
+  // Free and personal users may start their own organization (ROLES.md).
+  const canCreateOrg = user.org_id === FREE_ORG_ID;
+  return NextResponse.json({ addresses, heldAddresses, canCreateOrg });
 }
