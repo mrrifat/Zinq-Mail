@@ -6,11 +6,13 @@ import {
   hashPassword,
   SESSION_COOKIE,
   signSessionToken,
+  verifyPassword,
 } from "@/lib/auth";
+import { DEMO_PASSWORD, isDemoModeEnabled } from "@/lib/demo";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 
 export async function POST() {
-  if (process.env.ZINQ_DEMO_MODE === "false") {
+  if (!isDemoModeEnabled()) {
     return NextResponse.json(
       { error: "Demo mode is disabled" },
       { status: 403 }
@@ -29,7 +31,7 @@ export async function POST() {
   const demoEmail = `alex@${domain.name}`;
   let user = db
     .prepare(
-      "SELECT id, email, name, role, avatar_color FROM users WHERE lower(email) = ?"
+      "SELECT id, email, name, role, avatar_color, password_hash FROM users WHERE lower(email) = ?"
     )
     .get(demoEmail) as
     | {
@@ -38,15 +40,34 @@ export async function POST() {
         name: string;
         role: string;
         avatar_color: string;
+        password_hash?: string;
       }
     | undefined;
 
-  if (!user) {
+  if (user) {
+    // Only ever reuse the public demo account. A real mailbox that happens to
+    // be called alex@ must not be handed to anonymous visitors.
+    const isDemoAccount = await verifyPassword(
+      DEMO_PASSWORD,
+      user.password_hash || ""
+    );
+    if (!isDemoAccount) {
+      return NextResponse.json(
+        { error: "Demo is unavailable on this server" },
+        { status: 409 }
+      );
+    }
+    if (user.role !== "member") {
+      db.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(user.id);
+      user.role = "member";
+    }
+    delete user.password_hash;
+  } else {
     const userId = crypto.randomUUID();
-    const passwordHash = await hashPassword("zinq-demo");
+    const passwordHash = await hashPassword(DEMO_PASSWORD);
     db.prepare(
       `INSERT INTO users (id, email, name, password_hash, org_id, domain_id, role, avatar_color)
-       VALUES (?, ?, 'Alex Rivera', ?, ?, ?, 'owner', '#4f46e5')`
+       VALUES (?, ?, 'Alex Rivera', ?, ?, ?, 'member', '#4f46e5')`
     ).run(userId, demoEmail, passwordHash, domain.org_id || "org-default", domain.id);
 
     createDefaultLabelsForUser(db, userId);
@@ -56,7 +77,7 @@ export async function POST() {
       id: userId,
       email: demoEmail,
       name: "Alex Rivera",
-      role: "owner",
+      role: "member",
       avatar_color: "#4f46e5",
     };
   }
