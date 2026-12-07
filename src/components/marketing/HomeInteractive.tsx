@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Minus, Plus, X } from "lucide-react";
+import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
 
 /* ------------------------------------------------------------------ */
 /* Pricing data (mirrors src/lib/cloud/plans.ts)                       */
@@ -321,14 +322,12 @@ export function CostChart() {
 /* Free address claim                                                  */
 /* ------------------------------------------------------------------ */
 
-const FREE_DOMAINS = ["zinqmail.app", "zinq.email", "zinq.im"] as const;
-type Availability = Partial<Record<(typeof FREE_DOMAINS)[number], boolean>>;
-
 export function HandleClaim() {
   const [name, setName] = useState("");
-  const [avail, setAvail] = useState<Availability | null>(null);
+  const [domain, setDomain] = useState<FreeDomain>("zinqmail.app");
+  const [avail, setAvail] = useState<boolean | null>(null);
   const clean = name.trim().toLowerCase();
-  const valid = /^[a-z0-9._-]{3,32}$/.test(clean);
+  const valid = /^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/.test(clean);
 
   useEffect(() => {
     if (!valid) return;
@@ -340,7 +339,7 @@ export function HandleClaim() {
         });
         if (res.ok) {
           const data = await res.json();
-          setAvail(data.available ?? null);
+          setAvail(typeof data.available === "boolean" ? data.available : null);
         }
       } catch {
         /* offline or aborted: just show the preview */
@@ -353,7 +352,6 @@ export function HandleClaim() {
   }, [clean, valid]);
 
   const shown = valid ? avail : null;
-  const primaryFree = shown ? shown["zinqmail.app"] !== false : true;
 
   return (
     <form
@@ -361,6 +359,7 @@ export function HandleClaim() {
       method="get"
       className="min-w-0 rounded-[20px] bg-white p-5 text-[#11151B] sm:p-6"
     >
+      <input type="hidden" name="d" value={domain} />
       <label htmlFor="free-handle" className="text-sm font-medium">
         Pick your name
       </label>
@@ -380,41 +379,50 @@ export function HandleClaim() {
           className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono text-base outline-none"
         />
         <span className="flex shrink-0 items-center bg-[#F7F8F4] px-3 font-mono text-sm text-[#5A6370] sm:px-4">
-          @zinqmail.app
+          @{domain}
         </span>
       </div>
 
       <ul className="mt-4 space-y-2 font-mono text-sm">
-        {FREE_DOMAINS.map((d) => {
-          const state = shown?.[d];
-          return (
-            <li key={d} className="flex items-center justify-between gap-3">
+        {FREE_DOMAINS.map((d) => (
+          <li key={d}>
+            <button
+              type="button"
+              onClick={() => setDomain(d)}
+              aria-pressed={domain === d}
+              className="flex w-full items-center justify-between gap-3 text-left"
+            >
               <span className="truncate">
+                <span
+                  className={`mr-2 inline-block h-2.5 w-2.5 rounded-full border border-[#11151B] ${
+                    domain === d ? "bg-[#E8693A]" : "bg-transparent"
+                  }`}
+                />
                 {clean || "yourname"}
                 <span className="text-[#5A6370]">@{d}</span>
               </span>
               <span
                 className={`shrink-0 text-xs font-sans ${
-                  state === false ? "text-[#B42318]" : state ? "text-[#1E7A3C]" : "text-[#5A6370]"
+                  shown === false ? "text-[#B42318]" : "text-[#5A6370]"
                 }`}
               >
-                {state === false ? "taken" : state ? "available" : d === "zinqmail.app" ? "main address" : "alias, included"}
+                {shown === false ? "taken" : domain === d ? "your address" : "held for you"}
               </span>
-            </li>
-          );
-        })}
+            </button>
+          </li>
+        ))}
       </ul>
 
       <button
         type="submit"
-        disabled={!primaryFree}
+        disabled={shown === false}
         className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#E8693A] text-sm font-semibold text-[#11151B] transition hover:brightness-95 disabled:opacity-50"
       >
         Claim it free
         <ArrowRight className="h-4 w-4" />
       </button>
       <p className="mt-3 text-center text-xs text-[#5A6370]">
-        No card. No ads. 1 GB. Works in Apple Mail, Outlook and Gmail apps.
+        No card. No ads. 1 GB. The same name on the other domain is held so nobody else can take it.
       </p>
     </form>
   );
@@ -460,7 +468,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
           <div className="mt-5 font-display text-4xl font-bold">$0</div>
           <div className="text-xs text-[#5A6370]">forever</div>
           <ul className="mt-5 flex-1 space-y-2 text-sm">
-            {["you@zinqmail.app", "1 GB storage", "Same name on zinq.email and zinq.im"].map((f) => (
+            {["you@zinqmail.app or you@zinq.im", "1 GB storage", "The same name held on the other domain"].map((f) => (
               <li key={f} className="flex gap-2">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#B4481C]" />
                 {f}
