@@ -33,9 +33,17 @@ export async function POST(
   }
 
   const db = getDb();
-  const target = db.prepare("SELECT id FROM users WHERE id = ?").get(id);
+  const target = db
+    .prepare("SELECT id, role FROM users WHERE id = ? AND org_id = ?")
+    .get(id, actor.org_id || "org-default") as { id: string; role: string } | undefined;
   if (!target) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+  if (target.role === "owner" && actor.role !== "owner") {
+    return NextResponse.json(
+      { error: "Only the owner can reset the owner's password" },
+      { status: 403 }
+    );
   }
 
   const hash = await hashPassword(parsed.data.newPassword);

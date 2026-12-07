@@ -309,6 +309,15 @@ export function AdminConsole() {
     }
   }
 
+  async function handleDeleteDomain(id: string, name: string) {
+    if (!window.confirm(`Remove ${name}? Mail to this domain will stop being accepted.`)) return;
+    const res = await fetch(`/api/domains/${id}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not remove domain");
+    notify(`Removed ${name}`);
+    void loadAll();
+  }
+
   async function handleAddDomain(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch("/api/domains", {
@@ -729,6 +738,14 @@ export function AdminConsole() {
                         </option>
                       ))}
                     </select>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDomain(d.id, d.name)}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Remove domain
+                    </button>
                   </div>
                 </div>
               ))}

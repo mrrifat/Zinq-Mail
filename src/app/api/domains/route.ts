@@ -22,9 +22,9 @@ export async function GET() {
   const db = getDb();
   const domains = db
     .prepare(
-      "SELECT id, name, dkim_selector, dkim_public_key, verified, catch_all_user_id, created_at FROM domains ORDER BY created_at ASC"
+      "SELECT id, name, dkim_selector, dkim_public_key, verified, catch_all_user_id, created_at FROM domains WHERE org_id = ? ORDER BY created_at ASC"
     )
-    .all() as Array<{
+    .all(user.org_id || "org-default") as Array<{
     id: string;
     name: string;
     dkim_selector: string;

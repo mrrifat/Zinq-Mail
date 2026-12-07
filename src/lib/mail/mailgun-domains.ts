@@ -195,6 +195,23 @@ export async function verifyMailgunDomain(domain: string): Promise<string | null
   }
 }
 
+/** Remove a customer domain from Mailgun and our records. Never throws. */
+export async function removeMailgunDomain(domain: string): Promise<void> {
+  domain = domain.toLowerCase();
+  try {
+    ensureTable();
+    getDb().prepare("DELETE FROM domain_mailgun WHERE domain_name = ?").run(domain);
+  } catch {
+    /* table may not exist yet */
+  }
+  if (!mailgunDomainsEnabled() || isOwnMailgunDomain(domain)) return;
+  try {
+    await mailgunFetch(`/v3/domains/${encodeURIComponent(domain)}`, { method: "DELETE" });
+  } catch (err) {
+    console.error(`[Zinq Mailgun] Could not remove ${domain}:`, err);
+  }
+}
+
 /** Extra DNS records the customer must add for Mailgun signing. */
 export function mailgunDnsRecordsFor(domain: string): DnsRecordSuggestion[] {
   if (!mailgunDomainsEnabled() || isOwnMailgunDomain(domain)) return [];
