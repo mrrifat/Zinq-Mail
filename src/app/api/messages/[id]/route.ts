@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { permanentlyDeleteMessage } from "@/lib/mail/message-cleanup";
+import { notifyMailboxChange } from "@/lib/mail/imap-store";
 
 export async function GET(
   _req: NextRequest,
@@ -114,8 +115,8 @@ export async function PATCH(
 
   const db = getDb();
   const existing = db
-    .prepare("SELECT id FROM messages WHERE id = ? AND user_id = ?")
-    .get(id, user.id);
+    .prepare("SELECT id, folder FROM messages WHERE id = ? AND user_id = ?")
+    .get(id, user.id) as { id: string; folder: string } | undefined;
 
   if (!existing) {
     return NextResponse.json({ error: "Message not found" }, { status: 404 });
@@ -195,6 +196,15 @@ export async function PATCH(
     db.prepare(
       "DELETE FROM message_labels WHERE message_id = ? AND label_id = ?"
     ).run(id, removeLabelId);
+  }
+
+  // Tell connected mail apps (IMAP IDLE) right away instead of on their next poll.
+  const after = db
+    .prepare("SELECT folder FROM messages WHERE id = ?")
+    .get(id) as { folder: string } | undefined;
+  notifyMailboxChange(user.id, existing.folder);
+  if (after && after.folder !== existing.folder) {
+    notifyMailboxChange(user.id, after.folder);
   }
 
   return NextResponse.json({ ok: true });
