@@ -1535,7 +1535,10 @@ class ImapSession {
     mailEvents.on(eventKey, checkUpdates);
     this.idleTimer = setInterval(
       checkUpdates,
-      this.options.idlePollMs ?? 2500
+      // Fallback only: new mail wakes IDLE immediately via mailEvents
+      // (and Postgres LISTEN/NOTIFY across processes). Polling every 2.5s
+      // reloaded the whole folder from the database for every connected app.
+      this.options.idlePollMs ?? 30000
     );
   }
 
