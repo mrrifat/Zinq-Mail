@@ -3093,6 +3093,7 @@ export function WebmailApp({
                               htmlBody={msg.html_body}
                               textBody={msg.text_body}
                               isDark={isDarkTheme}
+                              themeId={themeId}
                               preferredLang={language}
                               detect={idx === detail.thread.length - 1}
                             />
