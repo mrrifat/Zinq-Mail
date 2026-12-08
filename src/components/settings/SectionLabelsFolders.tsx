@@ -4,11 +4,6 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
-  getDefaultLabelsForAccountType,
-  getLabelAccountTypeForOrg,
-  type LabelAccountType,
-} from "@/lib/labels/defaults";
-import {
   SectionHeader,
   SettingCard,
   ToggleSwitch,
@@ -48,8 +43,6 @@ export function SectionLabelsFolders({
   onPrefsChange: (patch: Partial<UserPreferences>) => void;
 }) {
   const [labels, setLabels] = useState<LabelItem[]>([]);
-  const [accountType, setAccountType] =
-    useState<LabelAccountType>("organization");
   const [newName, setNewName] = useState("");
   const [newColor, setNewColor] = useState("#2563EB");
 
@@ -58,9 +51,7 @@ export function SectionLabelsFolders({
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!active || !d) return;
-        if (d.labels) setLabels(d.labels);
-        setAccountType(getLabelAccountTypeForOrg(d.user?.org_id));
+        if (active && d?.labels) setLabels(d.labels);
       });
     return () => {
       active = false;
@@ -94,23 +85,6 @@ export function SectionLabelsFolders({
       setNewName("");
     }
   }
-
-  async function addPresetLabel(name: string, color: string) {
-    const res = await fetch("/api/labels", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, color }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.label) setLabels((prev) => [...prev, data.label]);
-    }
-  }
-
-  const existingNames = new Set(labels.map((l) => l.name.trim().toLowerCase()));
-  const missingPresets = getDefaultLabelsForAccountType(accountType).filter(
-    (p) => !existingNames.has(p.name.toLowerCase())
-  );
 
   async function renameLabel(id: string, name: string) {
     setLabels((prev) => prev.map((l) => (l.id === id ? { ...l, name } : l)));
@@ -267,34 +241,6 @@ export function SectionLabelsFolders({
               Add label
             </button>
           </form>
-
-          {missingPresets.length > 0 && (
-            <div className="pt-1 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-medium text-[var(--env-muted)] mr-1">
-                {accountType === "personal"
-                  ? "Suggested for Personal:"
-                  : "Suggested for Organization:"}
-              </span>
-              {missingPresets.map((preset) => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  onClick={() => addPresetLabel(preset.name, preset.color)}
-                  style={{
-                    borderColor: "var(--env-card-border)",
-                    backgroundColor: "var(--env-canvas-bg)",
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium hover:opacity-80 cursor-pointer"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full shrink-0"
-                    style={{ backgroundColor: preset.color }}
-                  />
-                  <span>+ {preset.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
 
           {labels.map((lbl, idx) => (
             <div
