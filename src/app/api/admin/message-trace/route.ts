@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 
+export const TRACE_RETENTION_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function sqlCutoff(daysAgo: number): string {
+  return new Date(Date.now() - daysAgo * DAY_MS).toISOString().replace("T", " ").slice(0, 19);
+}
+
 export interface MessageTraceEntry {
   id: string;
   direction: "outbound" | "inbound";
@@ -28,13 +35,14 @@ export async function GET(req: NextRequest) {
   const orgId = actor.org_id || "org-default";
   const q = (req.nextUrl.searchParams.get("q") || "").trim().toLowerCase();
   const statusFilter = (req.nextUrl.searchParams.get("status") || "all").toLowerCase();
+  const cutoff = sqlCutoff(TRACE_RETENTION_DAYS);
   const db = getDb();
 
   const traces: MessageTraceEntry[] = [];
 
   if (statusFilter !== "received") {
-    const outConditions = ["u.org_id = ?"];
-    const outParams: (string | number)[] = [orgId];
+    const outConditions = ["u.org_id = ?", "q.created_at >= ?"];
+    const outParams: (string | number)[] = [orgId, cutoff];
 
     if (statusFilter === "sent" || statusFilter === "pending" || statusFilter === "failed") {
       outConditions.push("q.status = ?");
@@ -92,8 +100,9 @@ export async function GET(req: NextRequest) {
     const inConditions = [
       "u.org_id = ?",
       "m.folder IN ('inbox', 'spam', 'trash')",
+      "m.created_at >= ?",
     ];
-    const inParams: (string | number)[] = [orgId];
+    const inParams: (string | number)[] = [orgId, cutoff];
 
     if (q) {
       inConditions.push(
@@ -145,5 +154,5 @@ export async function GET(req: NextRequest) {
   traces.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   if (traces.length > 100) traces.length = 100;
 
-  return NextResponse.json({ traces });
+  return NextResponse.json({ traces, retentionDays: TRACE_RETENTION_DAYS });
 }
