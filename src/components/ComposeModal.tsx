@@ -146,6 +146,8 @@ export function ComposeModal({
   // Schedule menu
   const [showScheduleMenu, setShowScheduleMenu] = useState(false);
   const [customSendAt, setCustomSendAt] = useState("");
+  const [followUpDays, setFollowUpDays] = useState<number>(0);
+  const [followUpAllowed, setFollowUpAllowed] = useState(false);
 
   // Templates menu
   const [showTemplatesMenu, setShowTemplatesMenu] = useState(false);
@@ -159,6 +161,15 @@ export function ComposeModal({
       .then((d) => {
         if (d?.addresses?.length) {
           setAddresses(d.addresses);
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/reminders")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (typeof d?.followUpAllowed === "boolean") {
+          setFollowUpAllowed(d.followUpAllowed);
         }
       })
       .catch(() => {});
@@ -303,6 +314,7 @@ export function ComposeModal({
           isDraft,
           sendAt,
           undoSeconds: useUndo ? undoSendSeconds : 0,
+          ...(followUpDays > 0 && !isDraft ? { followUpDays } : {}),
           attachments,
         }),
       });
@@ -607,6 +619,22 @@ export function ComposeModal({
                   </div>
                 )}
               </div>
+
+              {followUpAllowed && (
+                <select
+                  aria-label="Remind if no reply"
+                  title="Remind me if nobody replies"
+                  value={followUpDays}
+                  onChange={(e) => setFollowUpDays(Number(e.target.value))}
+                  className="h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-700 dark:text-zinc-200"
+                >
+                  <option value={0}>No follow-up</option>
+                  <option value={2}>Nudge in 2d</option>
+                  <option value={3}>Nudge in 3d</option>
+                  <option value={5}>Nudge in 5d</option>
+                  <option value={7}>Nudge in 7d</option>
+                </select>
+              )}
 
               <button
                 type="button"

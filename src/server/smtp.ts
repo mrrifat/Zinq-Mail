@@ -20,6 +20,7 @@ import {
 } from "../lib/mail/imap-store";
 import { hasStorageCapacity } from "../lib/mail/message-cleanup";
 import { ingestDmarcFromMail } from "../lib/mail/dmarc-reports";
+import { clearFollowUpOnReply } from "../lib/mail/followups";
 import { checkSenderListStatus, evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { createSubmissionServer } from "./submission";
 import { createImapServer } from "./imap";
@@ -362,6 +363,7 @@ return new SMTPServer({
             }
 
             addStorageUsage(db, targetUserId, rawBuffer.length);
+            clearFollowUpOnReply(db, targetUserId, threadId);
           }
 
           console.log(

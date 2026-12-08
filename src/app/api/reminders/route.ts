@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { canUseCloudFeature } from "@/lib/cloud/feature-gate";
+import {
+  listUserFollowUpNudges,
+  processDueFollowUpNudges,
+} from "@/lib/mail/followups";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -10,6 +15,10 @@ export async function GET() {
   }
 
   const db = getDb();
+  const followUpGate = canUseCloudFeature(db, user, "follow_up_nudges");
+  if (followUpGate.allowed) {
+    processDueFollowUpNudges(db);
+  }
   const nowIso = new Date().toISOString();
 
   const reminders = db
@@ -26,6 +35,8 @@ export async function GET() {
   return NextResponse.json({
     reminders,
     dueCount: due.length,
+    followUps: followUpGate.allowed ? listUserFollowUpNudges(db, user.id) : [],
+    followUpAllowed: followUpGate.allowed,
   });
 }
 
@@ -51,6 +62,9 @@ export async function POST(req: NextRequest) {
   if (parsed.data.action === "dismiss") {
     db.prepare(
       "UPDATE messages SET reminder_triggered = 1, remind_at = '', reminder_note = '' WHERE id = ? AND user_id = ?"
+    ).run(parsed.data.messageId, user.id);
+    db.prepare(
+      "UPDATE follow_up_nudges SET status = 'dismissed' WHERE message_id = ? AND user_id = ? AND status IN ('pending', 'due')"
     ).run(parsed.data.messageId, user.id);
     return NextResponse.json({ ok: true });
   }

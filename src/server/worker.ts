@@ -1,4 +1,5 @@
 import { getDb } from "../lib/db";
+import { processDueFollowUpNudges } from "../lib/mail/followups";
 import {
   processNextJobs,
   registerJobHandler,
@@ -78,6 +79,7 @@ async function main() {
       await runStep("jobs", () => processNextJobs(20, workerId));
       if (!MAINTENANCE_ONLY) {
         await runStep("unsnooze", () => unsnoozeDueMessages());
+        await runStep("follow-up nudges", () => processDueFollowUpNudges(getDb()));
         await runStep("scheduled sends", () => processDueScheduledMessages(20));
         await runStep("outbound queue", () =>
           processOutboundQueue({ db: getDb(), limit: 10 })

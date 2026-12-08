@@ -49,6 +49,10 @@ export function SectionSecurity({
   const [totpUri, setTotpUri] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [disablePw, setDisablePw] = useState("");
+  const [recoveryRemaining, setRecoveryRemaining] = useState<number | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [regenPw, setRegenPw] = useState("");
+  const [regenOpen, setRegenOpen] = useState(false);
 
   // Sessions & App passwords
   const [sessions, setSessions] = useState<SessionItem[]>([]);
@@ -62,10 +66,12 @@ export function SectionSecurity({
     Promise.all([
       fetch("/api/sessions").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/settings/app-passwords").then((r) => (r.ok ? r.json() : null)),
-    ]).then(([s, a]) => {
+      fetch("/api/settings/2fa/recovery").then((r) => (r.ok ? r.json() : null)),
+    ]).then(([s, a, rec]) => {
       if (!active) return;
       if (s?.sessions) setSessions(s.sessions);
       if (a?.appPasswords) setAppPasswords(a.appPasswords);
+      if (typeof rec?.remaining === "number") setRecoveryRemaining(rec.remaining);
     });
     return () => {
       active = false;
@@ -124,7 +130,48 @@ export function SectionSecurity({
     setTotpEnabled(true);
     setTotpSecret(null);
     setTotpCode("");
-    setMsg({ type: "ok", text: "Two-factor authentication enabled." });
+    if (Array.isArray(data.recoveryCodes)) {
+      setRecoveryCodes(data.recoveryCodes);
+      setRecoveryRemaining(data.recoveryCodes.length);
+    }
+    setMsg({ type: "ok", text: "Two-factor authentication enabled. Save your backup recovery codes below." });
+  }
+
+  async function regenerateRecoveryCodes(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/settings/2fa/recovery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: regenPw }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg({ type: "err", text: data.error || "Could not regenerate backup codes" });
+      return;
+    }
+    setRegenPw("");
+    setRegenOpen(false);
+    setRecoveryCodes(data.codes || []);
+    setRecoveryRemaining(data.remaining ?? 0);
+    setMsg({ type: "ok", text: "New backup recovery codes generated. Previous codes are invalidated." });
+  }
+
+  function downloadRecoveryCodes(codes: string[]) {
+    const blob = new Blob(
+      [
+        "Zinq Mail 2FA Backup Recovery Codes\n" +
+          "Keep these in a safe place. Each code can be used once.\n\n" +
+          codes.join("\n") +
+          "\n",
+      ],
+      { type: "text/plain;charset=utf-8" }
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "zinq-mail-recovery-codes.txt";
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   async function disable2fa(e: React.FormEvent) {
@@ -141,6 +188,8 @@ export function SectionSecurity({
     }
     setTotpEnabled(false);
     setDisablePw("");
+    setRecoveryCodes(null);
+    setRecoveryRemaining(0);
     setMsg({ type: "ok", text: "Two-factor authentication disabled." });
   }
 
@@ -361,6 +410,92 @@ export function SectionSecurity({
               </button>
             </div>
           </form>
+        )}
+
+        {totpEnabled && (
+          <div className="pt-3 border-t space-y-2.5" style={{ borderColor: "var(--env-card-border)" }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs">
+                <span className="font-medium">Backup recovery codes:</span>{" "}
+                <span className="opacity-80">
+                  {recoveryRemaining === null
+                    ? "Loading..."
+                    : `${recoveryRemaining} unused code${recoveryRemaining === 1 ? "" : "s"} remaining`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRegenOpen((v) => !v)}
+                style={{ borderColor: "var(--env-card-border)" }}
+                className="min-h-[32px] rounded-lg border px-3 text-xs font-medium cursor-pointer"
+              >
+                {regenOpen ? "Cancel" : "Regenerate codes"}
+              </button>
+            </div>
+
+            {regenOpen && (
+              <form onSubmit={regenerateRecoveryCodes} className="flex flex-wrap items-center gap-2">
+                <input
+                  type="password"
+                  required
+                  value={regenPw}
+                  onChange={(e) => setRegenPw(e.target.value)}
+                  placeholder="Confirm password"
+                  style={{
+                    backgroundColor: "var(--env-canvas-bg)",
+                    borderColor: "var(--env-card-border)",
+                  }}
+                  className="min-h-[34px] rounded-lg border px-2.5 text-xs w-44"
+                />
+                <button
+                  type="submit"
+                  style={{
+                    backgroundColor: "var(--env-accent)",
+                    color: "var(--env-on-accent)",
+                  }}
+                  className="min-h-[34px] rounded-lg px-3 text-xs font-semibold cursor-pointer"
+                >
+                  Generate 10 new codes
+                </button>
+              </form>
+            )}
+
+            {recoveryCodes && recoveryCodes.length > 0 && (
+              <div className="rounded-lg border border-[#E8693A] bg-[#EFF8D8] p-3 space-y-2 text-[#11151B]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold">
+                    Save these single-use backup codes (shown once):
+                  </span>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(recoveryCodes.join("\n"));
+                        setMsg({ type: "ok", text: "Backup codes copied to clipboard." });
+                      }}
+                      className="rounded border border-[#11151B]/25 bg-white px-2.5 py-1 text-xs font-medium cursor-pointer"
+                    >
+                      Copy all
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadRecoveryCodes(recoveryCodes)}
+                      className="rounded border border-[#11151B]/25 bg-white px-2.5 py-1 text-xs font-medium cursor-pointer"
+                    >
+                      Download .txt
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 font-mono text-xs">
+                  {recoveryCodes.map((c) => (
+                    <code key={c} className="rounded bg-white/80 px-2 py-1 text-center">
+                      {c}
+                    </code>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
       </SettingCard>
 

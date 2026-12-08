@@ -31,6 +31,7 @@ import {
   Send,
   Forward,
   UsersRound,
+  Activity,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { DnsSetupCard } from "./DnsSetupCard";
@@ -38,6 +39,7 @@ import { MigrationPanel } from "./MigrationPanel";
 import { EnterprisePanel } from "./EnterprisePanel";
 import { OrgSecurityPanel } from "./OrgSecurityPanel";
 import { BillingPanel } from "./BillingPanel";
+import { DeliverabilityPanel } from "./DeliverabilityPanel";
 
 interface OrgInfo {
   id: string;
@@ -85,7 +87,7 @@ interface Usage {
   trialEndsAt?: string | null;
 }
 
-type Tab = "overview" | "users" | "domains" | "aliases" | "import" | "billing" | "enterprise" | "org";
+type Tab = "overview" | "users" | "domains" | "aliases" | "import" | "deliverability" | "billing" | "enterprise" | "org";
 
 const DEFAULT_ORG_NAME = "Primary Organisation";
 
@@ -561,6 +563,7 @@ export function AdminConsole() {
       items: [
         ["domains", "Domains", Globe, domains.length - verifiedDomains > 0 ? "!" : String(domains.length)],
         ["import", "Import mail", CloudDownload],
+        ...(isCloud ? ([["deliverability", "Deliverability", Activity]] as Array<[Tab, string, React.ElementType]>) : []),
       ],
     },
     {
@@ -1338,6 +1341,7 @@ export function AdminConsole() {
 
   const pageIntro: Partial<Record<Tab, { title: string; subtitle: string }>> = {
     import: { title: "Import mail", subtitle: "Copy existing email into Zinq from Gmail, Microsoft 365, Zoho or any IMAP server, or upload an .mbox file. Imports resume if they stop." },
+    deliverability: { title: "Deliverability & Queue", subtitle: "Outbound delivery health, DNS authentication status, and retry queue for your organisation." },
     billing: { title: "Plan & billing", subtitle: "One flat price for the whole organisation, however many people you add." },
     enterprise: { title: "Security & compliance", subtitle: "Two-factor rules, allowed networks and the security log, plus single sign-on and retention for teams with stricter rules." },
   };
@@ -1468,10 +1472,11 @@ export function AdminConsole() {
             {tab === "domains" && domainsPage}
             {tab === "aliases" && aliasesPage}
             {tab === "org" && settingsPage}
-            {(tab === "import" || tab === "billing" || tab === "enterprise") && (
+            {(tab === "import" || tab === "deliverability" || tab === "billing" || tab === "enterprise") && (
               <div className="space-y-5">
                 <PageHeader title={pageIntro[tab]!.title} subtitle={pageIntro[tab]!.subtitle} />
                 {tab === "import" && <MigrationPanel users={users} domains={domains} onNotify={notify} />}
+                {tab === "deliverability" && <DeliverabilityPanel />}
                 {tab === "billing" && <BillingPanel onNotify={notify} />}
                 {tab === "enterprise" && <OrgSecurityPanel onNotify={notify} />}
                 {tab === "enterprise" && <EnterprisePanel onNotify={notify} edition={edition} onSeePlans={() => setTab("billing")} />}

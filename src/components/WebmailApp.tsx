@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { CalendarInviteCard } from "./CalendarInviteCard";
 import {
   Inbox,
   Star,
@@ -2734,6 +2735,16 @@ export function WebmailApp({
                         </article>
                       )
                       )}
+
+                      {detail.message.attachments
+                        .filter(
+                          (att) =>
+                            att.filename.toLowerCase().endsWith(".ics") ||
+                            att.content_type.toLowerCase().includes("text/calendar")
+                        )
+                        .map((att) => (
+                          <CalendarInviteCard key={`ics-${att.id}`} attachmentId={att.id} />
+                        ))}
 
                       {detail.message.attachments.length > 0 && (
                         <div className="sm:pl-[52px] pb-2">

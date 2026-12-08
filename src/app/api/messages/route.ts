@@ -7,6 +7,8 @@ import { getDatabaseDriver, getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail/sender";
 import { canSendAs } from "@/lib/mail/mail-auth";
+import { canUseCloudFeature } from "@/lib/cloud/feature-gate";
+import { scheduleFollowUpNudge } from "@/lib/mail/followups";
 import { recordContactInteraction } from "@/lib/contacts";
 import { buildFtsMatchQuery, parseSearchFilters } from "@/lib/mail/search";
 import {
@@ -300,6 +302,7 @@ const sendSchema = z.object({
   draftId: z.string().optional(),
   sendAt: z.string().optional(),
   undoSeconds: z.number().int().min(0).max(30).optional(),
+  followUpDays: z.number().int().min(1).max(30).optional(),
   attachments: z
     .array(
       z.object({
@@ -331,6 +334,16 @@ export async function POST(req: NextRequest) {
     const db = getDb();
     const data = parsed.data;
     const effectiveFrom = (data.fromEmail || user.email).trim().toLowerCase();
+
+    if (data.followUpDays) {
+      const gate = canUseCloudFeature(db, user, "follow_up_nudges");
+      if (!gate.allowed) {
+        return NextResponse.json(
+          { error: gate.reason, upgradeRequired: true },
+          { status: 403 }
+        );
+      }
+    }
 
     if (!canSendAs(db, user.id, user.email, effectiveFrom)) {
       return NextResponse.json(
@@ -496,6 +509,17 @@ export async function POST(req: NextRequest) {
 
     for (const addr of [...data.to, ...data.cc, ...data.bcc]) {
       recordContactInteraction(user.id, addr);
+    }
+
+    if (data.followUpDays && result.messageId) {
+      scheduleFollowUpNudge(db, {
+        userId: user.id,
+        messageId: result.messageId,
+        threadId: result.threadId,
+        subject: data.subject || "(No subject)",
+        recipients: [...data.to, ...data.cc],
+        days: data.followUpDays,
+      });
     }
 
     return NextResponse.json(result);
