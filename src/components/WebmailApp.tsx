@@ -21,6 +21,7 @@ import {
   Paperclip,
   Reply,
   Forward,
+  Languages,
   MailOpen,
   ArrowLeft,
   Menu,
@@ -69,9 +70,8 @@ import { AiCleanupModal } from "./AiCleanupModal";
 import { getTranslations } from "@/lib/i18n/translations";
 import { DomainsModal } from "./DomainsModal";
 import { SettingsModal, type SettingsTab } from "./SettingsModal";
-import { EmailBody } from "./EmailBody";
 import { MessageSecurityNotice } from "./MessageSecurityNotice";
-import { EmailTranslate } from "./EmailTranslate";
+import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
 
 interface WebmailAppProps {
   user: UserProfile;
@@ -2408,6 +2408,16 @@ export function WebmailApp({
                       <Forward className="h-4 w-4" />
                       <span className="hidden sm:inline">Forward</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.dispatchEvent(new CustomEvent(TRANSLATE_EVENT, { detail: detail.message.id }))
+                      }
+                      className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title="Translate"
+                    >
+                      <Languages className="h-4 w-4" />
+                    </button>
                     <span className="mx-1.5 h-5 w-px bg-[var(--env-card-border)]" />
                     <button
                       type="button"
@@ -2631,7 +2641,10 @@ export function WebmailApp({
                     <div className="max-w-[920px] px-5 sm:px-8 pt-5 pb-24 md:pb-6">
                       <div className="flex flex-wrap items-center gap-2 mb-4">
                         <h2 className="font-[family-name:var(--font-display)] text-[21px] leading-tight font-semibold tracking-[-0.01em] mr-1">
-                          {detail.message.subject || "(No subject)"}
+                          <TranslatedSubject
+                            messageId={detail.message.id}
+                            subject={detail.message.subject || "(No subject)"}
+                          />
                         </h2>
                         {detail.message.labels.map((l) => (
                           <span
@@ -2725,11 +2738,13 @@ export function WebmailApp({
 
                           <div className="sm:pl-[52px]">
                             <MessageSecurityNotice msg={msg} />
-                            <EmailTranslate messageId={msg.id} preferredLang={language} />
-                            <EmailBody
+                            <TranslatableEmailBody
+                              messageId={msg.id}
                               htmlBody={msg.html_body}
                               textBody={msg.text_body}
                               isDark={isDarkTheme}
+                              preferredLang={language}
+                              detect={idx === detail.thread.length - 1}
                             />
                           </div>
                         </article>
