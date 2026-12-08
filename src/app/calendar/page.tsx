@@ -12,10 +12,12 @@ import {
   Smartphone,
   Copy,
   Check,
+  Users,
 } from "lucide-react";
 
 interface CalendarEventItem {
   id: string;
+  calendar_id?: string;
   uid: string;
   summary: string;
   description: string;
@@ -23,6 +25,16 @@ interface CalendarEventItem {
   start_at: string;
   end_at: string;
   all_day: number;
+  owner_email?: string;
+  owner_name?: string;
+  permission?: "read" | "write";
+}
+
+interface CalendarShareItem {
+  id: string;
+  target_email: string;
+  target_name: string;
+  permission: "read" | "write";
 }
 
 export default function CalendarPage() {
@@ -34,14 +46,29 @@ export default function CalendarPage() {
   const [endAt, setEndAt] = useState("");
   const [description, setDescription] = useState("");
   const [copiedUrl, setCopiedUrl] = useState<string>("");
+  const [sharedAllowed, setSharedAllowed] = useState(false);
+  const [sharedEvents, setSharedEvents] = useState<CalendarEventItem[]>([]);
+  const [myShares, setMyShares] = useState<CalendarShareItem[]>([]);
+  const [shareEmail, setShareEmail] = useState("");
+  const [sharePerm, setSharePerm] = useState<"read" | "write">("read");
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
 
   const loadEvents = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/calendar");
+      const [res, sharesRes] = await Promise.all([
+        fetch("/api/calendar"),
+        fetch("/api/calendar/shares"),
+      ]);
       if (res.ok) {
         const data = await res.json();
         setEvents(data.events || []);
+        setSharedEvents(data.sharedEvents || []);
+        setSharedAllowed(Boolean(data.sharedAllowed));
+      }
+      if (sharesRes.ok) {
+        const sData = await sharesRes.json();
+        setMyShares(sData.myShares || []);
       }
     } finally {
       setLoading(false);
@@ -50,10 +77,18 @@ export default function CalendarPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/calendar")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data) setEvents(data.events || []);
+    Promise.all([
+      fetch("/api/calendar").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/calendar/shares").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([data, sData]) => {
+        if (!active) return;
+        if (data) {
+          setEvents(data.events || []);
+          setSharedEvents(data.sharedEvents || []);
+          setSharedAllowed(Boolean(data.sharedAllowed));
+        }
+        if (sData) setMyShares(sData.myShares || []);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -125,6 +160,85 @@ export default function CalendarPage() {
               </h1>
             </div>
           </div>
+
+          {sharedAllowed && (
+            <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Users className="w-4 h-4 text-[#E8693A]" />
+                Share with Teammates
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setShareMsg(null);
+                  const res = await fetch("/api/calendar/shares", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email: shareEmail, permission: sharePerm }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setShareMsg(data.error || "Could not share calendar");
+                    return;
+                  }
+                  setShareEmail("");
+                  setMyShares(data.myShares || []);
+                  setShareMsg("Calendar shared.");
+                }}
+                className="space-y-2"
+              >
+                <input
+                  type="email"
+                  required
+                  placeholder="teammate@company.com"
+                  value={shareEmail}
+                  onChange={(e) => setShareEmail(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs"
+                />
+                <div className="flex gap-2">
+                  <select
+                    value={sharePerm}
+                    onChange={(e) => setSharePerm(e.target.value as "read" | "write")}
+                    className="flex-1 px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                  >
+                    <option value="read">View only</option>
+                    <option value="write">Can edit</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="px-3 py-2 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer"
+                  >
+                    Share
+                  </button>
+                </div>
+                {shareMsg && <p className="text-[11px] text-zinc-500">{shareMsg}</p>}
+              </form>
+              {myShares.length > 0 && (
+                <ul className="space-y-1.5 pt-1 border-t border-zinc-100 dark:border-zinc-800">
+                  {myShares.map((s) => (
+                    <li key={s.id} className="flex items-center justify-between text-xs">
+                      <span className="truncate">
+                        {s.target_email}{" "}
+                        <span className="text-zinc-400">({s.permission})</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`/api/calendar/shares?id=${encodeURIComponent(s.id)}`, {
+                            method: "DELETE",
+                          });
+                          setMyShares((prev) => prev.filter((x) => x.id !== s.id));
+                        }}
+                        className="text-zinc-400 hover:text-red-500 ml-2 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       </header>
 
@@ -227,27 +341,113 @@ export default function CalendarPage() {
               </div>
             </div>
           </div>
+
+          {sharedAllowed && (
+            <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Users className="w-4 h-4 text-[#E8693A]" />
+                Share with Teammates
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setShareMsg(null);
+                  const res = await fetch("/api/calendar/shares", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email: shareEmail, permission: sharePerm }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setShareMsg(data.error || "Could not share calendar");
+                    return;
+                  }
+                  setShareEmail("");
+                  setMyShares(data.myShares || []);
+                  setShareMsg("Calendar shared.");
+                }}
+                className="space-y-2"
+              >
+                <input
+                  type="email"
+                  required
+                  placeholder="teammate@company.com"
+                  value={shareEmail}
+                  onChange={(e) => setShareEmail(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs"
+                />
+                <div className="flex gap-2">
+                  <select
+                    value={sharePerm}
+                    onChange={(e) => setSharePerm(e.target.value as "read" | "write")}
+                    className="flex-1 px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs"
+                  >
+                    <option value="read">View only</option>
+                    <option value="write">Can edit</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="px-3 py-2 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer"
+                  >
+                    Share
+                  </button>
+                </div>
+                {shareMsg && <p className="text-[11px] text-zinc-500">{shareMsg}</p>}
+              </form>
+              {myShares.length > 0 && (
+                <ul className="space-y-1.5 pt-1 border-t border-zinc-100 dark:border-zinc-800">
+                  {myShares.map((s) => (
+                    <li key={s.id} className="flex items-center justify-between text-xs">
+                      <span className="truncate">
+                        {s.target_email}{" "}
+                        <span className="text-zinc-400">({s.permission})</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`/api/calendar/shares?id=${encodeURIComponent(s.id)}`, {
+                            method: "DELETE",
+                          });
+                          setMyShares((prev) => prev.filter((x) => x.id !== s.id));
+                        }}
+                        className="text-zinc-400 hover:text-red-500 ml-2 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
 
         <section className="lg:col-span-2 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
           <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            Upcoming Events ({events.length})
+            Upcoming Events ({events.length + sharedEvents.length})
           </div>
           <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {loading ? (
               <div className="p-8 text-center text-xs text-zinc-500">Loading calendar...</div>
-            ) : events.length === 0 ? (
+            ) : events.length === 0 && sharedEvents.length === 0 ? (
               <div className="p-10 text-center text-xs text-zinc-500">
                 No events scheduled yet. Create an event on the left or sync via CalDAV.
               </div>
             ) : (
-              events.map((ev) => (
+              [...events, ...sharedEvents].map((ev) => (
                 <div
-                  key={ev.id}
+                  key={`${ev.owner_email ? "shared-" : ""}${ev.id}`}
                   className="px-5 py-4 flex items-start justify-between gap-4 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30"
                 >
                   <div className="space-y-1">
-                    <div className="text-sm font-semibold">{ev.summary}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold">{ev.summary}</span>
+                      {ev.owner_email && (
+                        <span className="rounded-full bg-[#E8693A]/15 text-[#E8693A] px-2 py-0.5 text-[10px] font-medium">
+                          {ev.owner_name || ev.owner_email} ({ev.permission})
+                        </span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
                       <span className="inline-flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" />

@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTotpCode } from "@/lib/totp";
+import { verifyAndConsumeRecoveryCode } from "@/lib/security/recovery-codes";
 import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
 import { logSecurityEvent } from "@/lib/security/events";
 import { completeLogin, requestMeta, signFlowToken } from "@/lib/security/login-flow";
@@ -107,17 +108,23 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             requires2fa: true,
-            error: "Enter your 6-digit authenticator code",
+            error: "Enter your 6-digit authenticator code or a backup recovery code",
           },
           { status: 401 }
         );
       }
-      if (!verifyTotpCode(user.totp_secret, parsed.data.totpCode)) {
+      const codeInput = parsed.data.totpCode.trim();
+      const isTotp = /^\d{6}$/.test(codeInput) && verifyTotpCode(user.totp_secret, codeInput);
+      const isRecovery = !isTotp && verifyAndConsumeRecoveryCode(db, user.id, codeInput);
+      if (!isTotp && !isRecovery) {
         logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.failed", ...meta, detail: "wrong 2FA code" });
         return NextResponse.json(
-          { requires2fa: true, error: "Invalid 2FA code" },
+          { requires2fa: true, error: "Invalid 2FA or recovery code" },
           { status: 401 }
         );
+      }
+      if (isRecovery) {
+        logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.recovery_code_used", ...meta });
       }
     } else if (getOrgSecurityPolicy(db, orgId).require2fa && hasPasskey(db, user.id)) {
       // Their second factor is a passkey: a password alone isn't enough.

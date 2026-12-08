@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { buildTotpUri, generateTotpSecret, verifyTotpCode } from "@/lib/totp";
 import { logSecurityEvent } from "@/lib/security/events";
+import { generateRecoveryCodes } from "@/lib/security/recovery-codes";
 import { completeLogin, signFlowToken, verifyFlowToken } from "@/lib/security/login-flow";
 import { checkOrgIpPolicy } from "@/lib/security/org-policy";
 
@@ -78,6 +79,7 @@ export async function PUT(req: NextRequest) {
   }
 
   db.prepare("UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?").run(flow.secret, user.id);
+  generateRecoveryCodes(db, user.id);
   logSecurityEvent(db, {
     orgId,
     userId: user.id,
