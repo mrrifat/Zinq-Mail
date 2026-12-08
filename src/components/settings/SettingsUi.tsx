@@ -10,14 +10,49 @@ export function SectionHeader({
   description: string;
 }) {
   return (
-    <div className="mb-5">
+    <div className="mb-6">
       <h1 className="font-[family-name:var(--font-display)] text-[22px] font-semibold tracking-[-0.02em] text-[#11151B] dark:text-[#EEF1EA]">
         {title}
       </h1>
-      <p className="mt-1 text-[13.5px] text-[var(--env-muted)]">
+      <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--env-muted)]">
         {description}
       </p>
     </div>
+  );
+}
+
+export function ActionButton({
+  variant = "secondary",
+  size = "md",
+  className = "",
+  children,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "ghost" | "danger";
+  size?: "sm" | "md";
+}) {
+  const sizeCls =
+    size === "sm"
+      ? "min-h-[36px] sm:min-h-0 h-8 px-2.5 text-xs rounded-lg gap-1.5"
+      : "min-h-[42px] sm:min-h-0 h-9 px-3.5 text-[13px] rounded-lg gap-1.5";
+
+  const variantCls =
+    variant === "primary"
+      ? "btn-zinq-primary font-semibold shadow-2xs shadow-black/10 [box-shadow:inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(0,0,0,0.06)]"
+      : variant === "secondary"
+      ? "border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[#11151B] dark:text-[#EEF1EA] font-medium shadow-2xs hover:bg-[var(--env-row-hover)] zinq-press"
+      : variant === "danger"
+      ? "border border-transparent text-red-600 dark:text-red-400 font-medium hover:bg-red-500/10 hover:border-red-500/20 zinq-press"
+      : "text-[var(--env-muted)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] hover:bg-[var(--env-row-hover)] font-medium zinq-press";
+
+  return (
+    <button
+      type={props.type ?? "button"}
+      className={`inline-flex items-center justify-center whitespace-nowrap transition-all cursor-pointer disabled:opacity-45 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${sizeCls} ${variantCls} ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
   );
 }
 
