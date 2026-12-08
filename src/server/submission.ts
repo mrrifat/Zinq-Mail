@@ -23,6 +23,8 @@ export interface SubmissionServerOptions {
   name?: string;
   secure?: boolean;
   tls?: { key: Buffer; cert: Buffer } | null;
+  /** PROXY protocol from the mail edge relay: true, or the peers allowed to send it. */
+  useProxy?: boolean | string[];
 }
 
 export function createSubmissionServer(
@@ -34,6 +36,7 @@ export function createSubmissionServer(
   return new SMTPServer({
     name: options.name || process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local",
     secure,
+    useProxy: options.useProxy || false,
     authOptional: false,
     authMethods: ["PLAIN", "LOGIN"],
     allowInsecureAuth: !tls,
