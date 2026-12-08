@@ -21,6 +21,8 @@ x-zinq-env: &zinq-env
   ZINQ_MAIL_PROXY_PORTS: ${ZINQ_MAIL_PROXY_PORTS:-}
   ZINQ_MAIL_PROXY_TRUSTED: ${ZINQ_MAIL_PROXY_TRUSTED:-}
   TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-}
+  # Browser webmail address when it differs from mail.<domain> (app.zinqmail.com).
+  ZINQ_WEBMAIL_URL: ${ZINQ_WEBMAIL_URL:-}
   SMTP_RELAY_HOST: ${SMTP_RELAY_HOST:-}
   SMTP_RELAY_PORT: ${SMTP_RELAY_PORT:-587}
   SMTP_RELAY_SECURE: ${SMTP_RELAY_SECURE:-false}

@@ -124,7 +124,7 @@ test("implicit-TLS IMAP and SMTPS work through the relay", async () => {
 });
 
 test("webmail moves from mail.<domain> to the app host, mail-app paths stay", async () => {
-  process.env.NEXT_PUBLIC_APP_URL = "https://app.zinqmail.com";
+  process.env.ZINQ_WEBMAIL_URL = "https://app.zinqmail.com";
   process.env.ZINQ_EDITION = "cloud";
   const { NextRequest } = await import("next/server");
   const { proxy } = await import("../src/proxy");
@@ -137,5 +137,5 @@ test("webmail moves from mail.<domain> to the app host, mail-app paths stay", as
   assert.equal((await go("https://mail.zinqmail.com/api/dav/calendars/")).location, null);
   assert.equal((await go("https://mail.zinqmail.com/mail/config-v1.1.xml")).location, null);
   assert.equal((await go("https://app.zinqmail.com/inbox")).location, null);
-  delete process.env.NEXT_PUBLIC_APP_URL;
+  delete process.env.ZINQ_WEBMAIL_URL;
 });
