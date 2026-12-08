@@ -8,10 +8,10 @@ Business email on your own domain, for the whole team at one flat price instead 
 
 ## Features
 
-- **Webmail** - conversation view, cursor-based paging, search, labels, stars, drafts, scheduled send, undo send, reminders, templates, attachments, filters and rules, safe/blocked senders, Gmail-style email translation (via self-hosted LibreTranslate), AI assistant, and remote images/styles blocked until you allow them.
+- **Webmail** - conversation view, cursor-based paging, search, labels, stars, drafts, scheduled send, undo send, reminders, templates, attachments, filters and rules, safe/blocked senders, built-in email translation (via self-hosted LibreTranslate), AI assistant, and remote images/styles blocked until you allow them.
 - **Calendar and contacts** - in the web app with one-click iTIP/iMIP calendar invite RSVPs (`Accept` / `Maybe` / `Decline`), and synced to phones and desktop apps over CalDAV and CardDAV.
 - **Works with any mail app** - IMAP4rev1/2 (`993`/`143`) with `IDLE` push, SMTP submission (`465`/`587`), app passwords (required when 2FA or SSO is enabled), and automatic setup for Apple Mail (`.mobileconfig`), Outlook and Thunderbird.
-- **Organisations, Roles & Admin Console (`/admin`)** - `owner`, `admin` and `member` roles (see [ROLES.md](./ROLES.md)), mailboxes, pooled storage, CSV import, aliases, distribution groups, shared inboxes, confirmed forwarding, catch-alls, out-of-office, and resumable migration from Gmail, Microsoft 365, Zoho, or any IMAP server (`.mbox`/`.eml` import included).
+- **Organisations, Roles & Admin Console (`/admin`)** - `owner`, `admin` and `member` roles (see [ROLES.md](./ROLES.md)), mailboxes, pooled storage, CSV import, aliases, distribution groups, shared inboxes, confirmed forwarding, catch-alls, out-of-office, and resumable migration from Google Workspace, Microsoft 365, Zoho, or any IMAP server (`.mbox`/`.eml` import included).
 - **Domains and DNS** - step-by-step DNS setup (MX, SPF, DKIM, DMARC) with live checks, one-click DNS setup via Domain Connect or Cloudflare, and automatic Mailgun domain provisioning in Cloud mode.
 - **Inbound mail** - SPF/DKIM/DMARC verification, spam scoring (built-in, plus optional `rspamd`), phishing checks and warning banners, S/MIME signature verification, and fail-closed ClamAV virus scanning across inbound SMTP, sending, IMAP `APPEND` and imports.
 - **Outbound mail** - DKIM signing, local delivery between hosted domains, retry queue with exponential backoff and bounce NDRs, direct MX delivery, an SMTP relay, or the Mailgun HTTP API.
@@ -92,7 +92,7 @@ Production runs on PostgreSQL, so changes to SQL, sending, billing, auth or stor
 
 ## Outbound Port 25
 
-Many cloud providers block outbound port 25 by default. Mail between domains hosted on the same Zinq Mail instance delivers locally without port 25. For external delivery (Gmail, Outlook, etc.), either request port 25 unblocking from your host or configure an upstream SMTP relay (`SMTP_RELAY_HOST`) such as Mailgun, Postmark, Resend or Amazon SES, or set `MAILGUN_API_KEY` to send over Mailgun's HTTP API (no port 25 needed).
+Many cloud providers block outbound port 25 by default. Mail between domains hosted on the same Zinq Mail instance delivers locally without port 25. For external delivery, either request port 25 unblocking from your host or configure an upstream SMTP relay (`SMTP_RELAY_HOST`) such as Mailgun, Postmark, Resend or Amazon SES, or set `MAILGUN_API_KEY` to send over Mailgun's HTTP API (no port 25 needed).
 
 ## Docs, Roles & Roadmap
 

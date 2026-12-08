@@ -1009,7 +1009,7 @@ export function WebmailApp({
       }
       className="flex flex-col overflow-hidden transition-colors duration-300"
     >
-      {/* ── App bar (full width, like Outlook / Gmail) ── */}
+      {/* ── App bar (full width) ── */}
       <header className="h-14 shrink-0 flex items-center gap-2 pl-2 pr-3 lg:pl-0">
         <div className="flex items-center gap-1 lg:w-[240px] lg:pl-5 shrink-0">
           <button
