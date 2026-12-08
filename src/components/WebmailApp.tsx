@@ -80,6 +80,8 @@ interface WebmailAppProps {
   user: UserProfile;
   edition?: "community" | "free" | "cloud";
   isPlatformAdmin?: boolean;
+  orgLogoUrl?: string;
+  userAvatarUrl?: string;
   initialLabels: LabelItem[];
   sharedInboxes: SharedInboxItem[];
   themeId: ThemeId;
@@ -194,6 +196,8 @@ export function WebmailApp({
   user,
   edition = "community",
   isPlatformAdmin = false,
+  orgLogoUrl: _orgLogoUrl = "",
+  userAvatarUrl: _userAvatarUrl = "",
   initialLabels,
   sharedInboxes,
   themeId,
@@ -231,6 +235,7 @@ export function WebmailApp({
     message: MessageDetail;
     thread: MessageDetail[];
     sharedCollab?: SharedThreadCollab | null;
+    senderBrandLogo?: string;
   } | null>(null);
   const [unsubscribing, setUnsubscribing] = useState(false);
   // Older read messages in a conversation start collapsed; the person opens them one by one.
@@ -3025,11 +3030,20 @@ export function WebmailApp({
                           className={`py-5 ${idx < detail.thread.length - 1 ? "border-b" : ""}`}
                         >
                           <header className="flex items-start gap-3 mb-4">
-                            <div
-                              className={`h-10 w-10 rounded-full ring-1 ring-black/5 dark:ring-white/10 flex items-center justify-center text-[13px] font-semibold shrink-0 select-none ${avatarClassFor(msg.from_email)}`}
-                            >
-                              {getInitials(msg.from_name, msg.from_email)}
-                            </div>
+                            {idx === detail.thread.length - 1 && detail.senderBrandLogo ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={detail.senderBrandLogo}
+                                alt={msg.from_name || msg.from_email}
+                                className="h-10 w-10 rounded-full object-cover ring-1 ring-black/5 dark:ring-white/10 shrink-0 bg-white"
+                              />
+                            ) : (
+                              <div
+                                className={`h-10 w-10 rounded-full ring-1 ring-black/5 dark:ring-white/10 flex items-center justify-center text-[13px] font-semibold shrink-0 select-none ${avatarClassFor(msg.from_email)}`}
+                              >
+                                {getInitials(msg.from_name, msg.from_email)}
+                              </div>
+                            )}
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-baseline gap-x-2">
                                 <span className="text-[14px] font-semibold">

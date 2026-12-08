@@ -326,6 +326,9 @@ export function AdminConsole() {
   const [policyAutoBcc, setPolicyAutoBcc] = useState("");
   const [policyMaxAttMb, setPolicyMaxAttMb] = useState(0);
   const [savingPolicy, setSavingPolicy] = useState(false);
+  const [orgLogoUrl, setOrgLogoUrl] = useState("");
+  const [bimiSvg, setBimiSvg] = useState("");
+  const [savingBranding, setSavingBranding] = useState(false);
 
   // Domains
   const [newDomainName, setNewDomainName] = useState("");
@@ -343,7 +346,7 @@ export function AdminConsole() {
   async function loadAll() {
     setError("");
     try {
-      const [orgRes, usersRes, domRes, aliasRes, jobsRes, meRes, policyRes] = await Promise.all([
+      const [orgRes, usersRes, domRes, aliasRes, jobsRes, meRes, policyRes, brandRes] = await Promise.all([
         fetch("/api/admin/org"),
         fetch("/api/admin/users"),
         fetch("/api/domains"),
@@ -351,6 +354,7 @@ export function AdminConsole() {
         fetch("/api/admin/migrations").catch(() => null),
         fetch("/api/auth/me").catch(() => null),
         fetch("/api/admin/org-mail-policy").catch(() => null),
+        fetch("/api/admin/branding").catch(() => null),
       ]);
       if (orgRes.status === 401) {
         setError("Please sign in to open the Admin Console.");
@@ -369,6 +373,11 @@ export function AdminConsole() {
       const jobsData = jobsRes && jobsRes.ok ? await jobsRes.json().catch(() => ({})) : {};
       const meData = meRes && meRes.ok ? await meRes.json().catch(() => null) : null;
       const policyData = policyRes && policyRes.ok ? await policyRes.json().catch(() => null) : null;
+      const brandData = brandRes && brandRes.ok ? await brandRes.json().catch(() => null) : null;
+      if (brandData) {
+        setOrgLogoUrl(brandData.logoDataUrl || "");
+        setBimiSvg(brandData.bimiSvg || "");
+      }
       if (policyData?.policy) {
         setPolicyDisclaimer(policyData.policy.outboundDisclaimer || "");
         setPolicyBlockedExts((policyData.policy.blockedExtensions || []).join(", "));
@@ -843,6 +852,54 @@ export function AdminConsole() {
     } finally {
       setSavingPolicy(false);
     }
+  }
+
+  async function saveBranding(patch: { logoDataUrl?: string; bimiSvg?: string }) {
+    setSavingBranding(true);
+    try {
+      const res = await fetch("/api/admin/branding", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return notify(data.error || "Could not update branding");
+      setOrgLogoUrl(data.logoDataUrl || "");
+      setBimiSvg(data.bimiSvg || "");
+      notify("Workspace branding updated");
+    } finally {
+      setSavingBranding(false);
+    }
+  }
+
+  function onLogoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 300 * 1024) {
+      return notify("Logo must be under 300 KB");
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        void saveBranding({ logoDataUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function onBimiFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 64 * 1024) {
+      return notify("BIMI SVG must be under 64 KB");
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        void saveBranding({ bimiSvg: reader.result });
+      }
+    };
+    reader.readAsText(file);
   }
 
   /* ---------- derived data ---------- */
@@ -2355,6 +2412,101 @@ export function AdminConsole() {
           </button>
         </div>
       </form>
+
+      <div className={`${card} divide-y divide-[#EEF0E9] dark:divide-[#262E38]`}>
+        <div className="p-5">
+          <div className="text-[15px] font-semibold">Workspace logo &amp; BIMI</div>
+          <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            Show your company logo in Zinq Mail and publish a BIMI record so supported email clients display your brand next to your emails.
+          </div>
+        </div>
+        <div className="p-5 grid md:grid-cols-3 gap-4 items-center">
+          <div>
+            <div className="text-[14px] font-semibold">Organisation logo</div>
+            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+              PNG, JPEG, WebP, or SVG (max 300 KB).
+            </div>
+          </div>
+          <div className="md:col-span-2 flex flex-wrap items-center gap-3">
+            {orgLogoUrl ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={orgLogoUrl} alt={orgDisplayName} className="h-11 w-11 rounded-[10px] object-contain border border-[#E3E6DE] dark:border-[#262E38] bg-white p-1" />
+              </>
+            ) : (
+              <span className="h-11 w-11 rounded-[10px] bg-[#E8693A] text-[#11151B] grid place-items-center font-bold">
+                {orgDisplayName.slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <label className={`${btnSecondary} cursor-pointer`}>
+              {savingBranding ? "Uploading..." : "Upload logo"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                onChange={onLogoFileChange}
+                className="hidden"
+              />
+            </label>
+            {orgLogoUrl && (
+              <button
+                type="button"
+                disabled={savingBranding}
+                onClick={() => void saveBranding({ logoDataUrl: "" })}
+                className={btnSecondary}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="p-5 grid md:grid-cols-3 gap-4">
+          <div>
+            <div className="text-[14px] font-semibold">BIMI SVG logo</div>
+            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+              Gmail and Apple Mail require the strict <strong className="font-semibold">SVG Tiny PS</strong> format (a normal SVG export will often be ignored). Requires DMARC set to <code className="font-mono">p=quarantine</code> or <code className="font-mono">p=reject</code>.
+            </div>
+          </div>
+          <div className="md:col-span-2 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className={`${btnSecondary} cursor-pointer`}>
+                Upload BIMI SVG
+                <input
+                  type="file"
+                  accept=".svg,image/svg+xml"
+                  onChange={onBimiFileChange}
+                  className="hidden"
+                />
+              </label>
+              {bimiSvg && (
+                <>
+                  <StatusPill tone="success">BIMI SVG hosted</StatusPill>
+                  <button
+                    type="button"
+                    disabled={savingBranding}
+                    onClick={() => void saveBranding({ bimiSvg: "" })}
+                    className={btnSecondary}
+                  >
+                    Remove SVG
+                  </button>
+                </>
+              )}
+            </div>
+            {bimiSvg && primaryDomain && (
+              <div className="rounded-[10px] bg-[#F7F7F4] dark:bg-[#0D1014] border border-[#E3E6DE] dark:border-[#262E38] p-3 text-[12px] space-y-1">
+                <div className="font-semibold text-[#5A6370] dark:text-[#9AA3AE]">
+                  Add this TXT record to your DNS for {primaryDomain}:
+                </div>
+                <div className="font-mono break-all">
+                  <span className="text-[#B4481C] dark:text-[#E8693A]">default._bimi.{primaryDomain}</span>
+                  {" → "}
+                  {`v=BIMI1; l=${typeof window !== "undefined" ? window.location.origin : "https://app.zinqmail.com"}/api/bimi/logo.svg?domain=${primaryDomain};`}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 
@@ -2381,9 +2533,16 @@ export function AdminConsole() {
         </div>
 
         <div className="mx-3 mb-3 flex items-center gap-2.5 p-2.5 rounded-[12px] bg-[#1B222B]">
-          <span className="w-9 h-9 shrink-0 rounded-[9px] bg-[#E8693A] text-[#11151B] grid place-items-center font-[family-name:var(--font-display)] font-bold text-[15px]">
-            {orgDisplayName.slice(0, 1).toUpperCase()}
-          </span>
+          {orgLogoUrl ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={orgLogoUrl} alt={orgDisplayName} className="w-9 h-9 shrink-0 rounded-[9px] object-contain bg-white p-0.5" />
+            </>
+          ) : (
+            <span className="w-9 h-9 shrink-0 rounded-[9px] bg-[#E8693A] text-[#11151B] grid place-items-center font-[family-name:var(--font-display)] font-bold text-[15px]">
+              {orgDisplayName.slice(0, 1).toUpperCase()}
+            </span>
+          )}
           <div className="min-w-0 flex-1 leading-tight">
             <div className="text-[13.5px] font-semibold truncate">{orgDisplayName}</div>
             <div className="text-[11.5px] text-[#9AA3AE] truncate">
