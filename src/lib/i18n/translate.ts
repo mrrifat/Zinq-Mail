@@ -1,6 +1,8 @@
 export interface TranslateEmailInput {
   subject: string;
   textBody: string;
+  /** When set (LibreTranslate only), the HTML is translated with its formatting kept. */
+  htmlBody?: string;
   targetLang: string;
   sourceLang?: string;
 }
@@ -8,6 +10,7 @@ export interface TranslateEmailInput {
 export interface TranslateEmailResult {
   subject: string;
   textBody: string;
+  htmlBody?: string;
   detectedLanguage?: string;
   provider: "azure" | "libretranslate";
   targetLang: string;
@@ -85,7 +88,7 @@ export async function translateEmailContent(
   if (libreUrl) {
     const base = libreUrl.replace(/\/+$/, "");
     const apiKey = process.env.LIBRETRANSLATE_API_KEY?.trim();
-    const translateOne = async (text: string) => {
+    const translateOne = async (text: string, format: "text" | "html" = "text") => {
       if (!text.trim()) return { translatedText: text, detectedLanguage: undefined };
       const res = await fetchImpl(`${base}/translate`, {
         method: "POST",
@@ -94,7 +97,7 @@ export async function translateEmailContent(
           q: text,
           source: input.sourceLang || "auto",
           target: targetLang,
-          format: "text",
+          format,
           ...(apiKey ? { api_key: apiKey } : {}),
         }),
       });
@@ -110,14 +113,16 @@ export async function translateEmailContent(
       };
     };
 
+    const html = input.htmlBody?.trim() ? input.htmlBody : "";
     const [subjRes, bodyRes] = await Promise.all([
       translateOne(input.subject || ""),
-      translateOne(input.textBody || ""),
+      html ? translateOne(html, "html") : translateOne(input.textBody || ""),
     ]);
 
     return {
       subject: subjRes.translatedText ?? input.subject,
-      textBody: bodyRes.translatedText ?? input.textBody,
+      textBody: html ? input.textBody : bodyRes.translatedText ?? input.textBody,
+      ...(html ? { htmlBody: bodyRes.translatedText ?? html } : {}),
       detectedLanguage: bodyRes.detectedLanguage?.language,
       provider: "libretranslate",
       targetLang,
@@ -185,3 +190,31 @@ export function emailTextForTranslation(textBody: string, htmlBody: string): str
   }
   return text.length > MAX_TRANSLATE_CHARS ? text.slice(0, MAX_TRANSLATE_CHARS) : text;
 }
+
+/** Guess an email's language (LibreTranslate only). Null when unknown. */
+export async function detectLanguage(
+  text: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ language: string; confidence: number } | null> {
+  const libreUrl = process.env.LIBRETRANSLATE_URL?.trim();
+  const sample = text.replace(/\s+/g, " ").trim().slice(0, 800);
+  if (!libreUrl || sample.length < 12) return null;
+  try {
+    const apiKey = process.env.LIBRETRANSLATE_API_KEY?.trim();
+    const res = await fetchImpl(`${libreUrl.replace(/\/+$/, "")}/detect`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ q: sample, ...(apiKey ? { api_key: apiKey } : {}) }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Array<{ language?: string; confidence?: number }>;
+    const top = data[0];
+    return top?.language ? { language: top.language, confidence: Number(top.confidence) || 0 } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Largest HTML body we translate with formatting; bigger mails fall back to text. */
+export const MAX_TRANSLATE_HTML_CHARS = 80000;
