@@ -71,6 +71,7 @@ x-zinq-env: &zinq-env
   ZINQ_CLAMAV_FAIL_CLOSED: ${ZINQ_CLAMAV_FAIL_CLOSED:-}
   ZINQ_CLAMAV_MAX_CONCURRENT: ${ZINQ_CLAMAV_MAX_CONCURRENT:-}
   ZINQ_RSPAMD_URL: ${ZINQ_RSPAMD_URL:-}
+  ZINQ_RSPAMD_CONTROLLER_URL: ${ZINQ_RSPAMD_CONTROLLER_URL:-}
   ZINQ_BACKUP_S3_BUCKET: ${ZINQ_BACKUP_S3_BUCKET:-}
   ZINQ_BACKUP_S3_PREFIX: ${ZINQ_BACKUP_S3_PREFIX:-backups/}
   ZINQ_BACKUP_RETENTION_DAYS: ${ZINQ_BACKUP_RETENTION_DAYS:-7}
@@ -167,5 +168,78 @@ services:
     volumes:
       - ./data:/app/data
 
+  # --- Virus and spam filtering (settings in deploy/mail-filter/) -------------
+  # The app uses these when ZINQ_CLAMAV_HOST=clamav and
+  # ZINQ_RSPAMD_URL=http://rspamd:11333 are set in .env. ClamAV needs ~2 GB RAM.
+
+  clamav:
+    image: clamav/clamav:stable
+    container_name: zinq-clamav
+    restart: unless-stopped
+    environment:
+      FRESHCLAM_CHECKS: "24" # official signatures: check every hour
+    volumes:
+      - clamav_db:/var/lib/clamav
+      - ./deploy/mail-filter/clamd.conf:/etc/clamav/clamd.conf:ro
+      - ./deploy/mail-filter/freshclam.conf:/etc/clamav/freshclam.conf:ro
+
+  # Extra email-focused signatures (Sanesecurity, Foxhole, Winnow...), low
+  # false-positive sets only. clamd picks up changed files within 10 minutes.
+  clamav-sigs:
+    build:
+      context: ./deploy/mail-filter
+      dockerfile_inline: |
+        FROM python:3.12-alpine
+        RUN pip install --no-cache-dir fangfrisch==1.9.3
+    container_name: zinq-clamav-sigs
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - |
+        [ -f /var/lib/fangfrisch/db.sqlite ] || fangfrisch --conf /etc/fangfrisch.conf initdb
+        while true; do fangfrisch --conf /etc/fangfrisch.conf refresh; sleep 900; done
+    volumes:
+      - clamav_db:/var/lib/clamav
+      - fangfrisch_db:/var/lib/fangfrisch
+      - ./deploy/mail-filter/fangfrisch.conf:/etc/fangfrisch.conf:ro
+
+  rspamd:
+    image: rspamd/rspamd:latest
+    container_name: zinq-rspamd
+    restart: unless-stopped
+    depends_on:
+      - redis
+    volumes:
+      - rspamd_data:/var/lib/rspamd
+      - ./deploy/mail-filter/rspamd:/etc/rspamd/local.d:ro
+
+  # Private DNS resolver living in rspamd's network (127.0.0.1:5353), so
+  # spam blocklists such as Spamhaus answer rspamd's lookups.
+  dns:
+    build:
+      context: ./deploy/mail-filter
+      dockerfile_inline: |
+        FROM alpine:3.20
+        RUN apk add --no-cache unbound
+    container_name: zinq-dns
+    restart: unless-stopped
+    network_mode: "service:rspamd"
+    command: ["unbound", "-d", "-c", "/etc/unbound/zinq.conf"]
+    volumes:
+      - ./deploy/mail-filter/unbound.conf:/etc/unbound/zinq.conf:ro
+
+  redis:
+    image: redis:7-alpine
+    container_name: zinq-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "300", "10", "--maxmemory", "512mb", "--maxmemory-policy", "volatile-lru"]
+    volumes:
+      - zinq_redis:/data
+
 volumes:
   zinq_pgdata:
+  clamav_db:
+  fangfrisch_db:
+  rspamd_data:
+  zinq_redis:
