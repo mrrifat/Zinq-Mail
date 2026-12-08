@@ -72,7 +72,7 @@ export function SectionAppearance({
                     />
                   </div>
                   <div className="text-xs font-semibold">{t.name}</div>
-                  <div className="text-[11px] text-[#4B5563] dark:text-[#B4BDC8]">
+                  <div className="text-[11px] text-[var(--env-muted)]">
                     {t.tagline}
                   </div>
                 </button>
@@ -95,7 +95,7 @@ export function SectionAppearance({
 
         <SettingRow
           label="Follow system dark mode"
-          description="Automatically switch between Zinq Light and Zinq Dark based on OS preference."
+          description="Automatically switch between Studio Copper and Midnight Forge based on OS preference."
           htmlFor="toggle-system-dark"
         >
           <ToggleSwitch

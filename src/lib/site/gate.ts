@@ -66,3 +66,15 @@ export function safeNext(next: string | null | undefined): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
   return next;
 }
+
+/** Public origin of the incoming request, honoring reverse-proxy headers. */
+export function publicOrigin(req: { headers: Headers; nextUrl: { host: string; protocol: string } }): string {
+  const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host)
+    .split(",")[0]
+    .trim();
+  const proto =
+    req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+    req.nextUrl.protocol.replace(":", "") ||
+    "https";
+  return `${proto}://${host}`;
+}

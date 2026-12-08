@@ -7,7 +7,7 @@ import type {
   SharedInboxItem,
   UserProfile,
 } from "@/lib/types";
-import { applyZinqTheme, type ThemeId } from "@/lib/themes";
+import { applyZinqTheme, resolveActiveTheme, type ThemeId } from "@/lib/themes";
 import { AuthView } from "@/components/AuthView";
 import { WebmailApp } from "@/components/WebmailApp";
 
@@ -24,11 +24,23 @@ export default function HomePage() {
   const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
 
   useEffect(() => {
-    const saved =
-      (localStorage.getItem("zinq_theme_id") as ThemeId) || "zinq-light";
+    const saved = resolveActiveTheme();
     applyZinqTheme(saved);
     const id = requestAnimationFrame(() => setThemeId(saved));
-    return () => cancelAnimationFrame(id);
+
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const onSystemChange = () => {
+      if (localStorage.getItem("zinq_follow_system_dark") === "true") {
+        const next = resolveActiveTheme();
+        applyZinqTheme(next);
+        setThemeId(next);
+      }
+    };
+    mq?.addEventListener?.("change", onSystemChange);
+    return () => {
+      cancelAnimationFrame(id);
+      mq?.removeEventListener?.("change", onSystemChange);
+    };
   }, []);
 
   function handleSelectTheme(id: ThemeId) {
@@ -63,9 +75,16 @@ export default function HomePage() {
     return (
       <div
         style={{ backgroundColor: "var(--env-canvas-bg)" }}
-        className="min-h-screen flex items-center justify-center text-slate-400 text-sm"
+        className="min-h-screen flex flex-col items-center justify-center gap-3 text-sm text-[var(--env-muted)]"
       >
-        Loading Zinq Mail...
+        <img
+          src="/zinq-mark.svg"
+          alt="Zinq Mail"
+          className="h-9 w-9 animate-pulse"
+        />
+        <span className="text-[13px] font-medium tracking-tight">
+          Loading Zinq Mail
+        </span>
       </div>
     );
   }

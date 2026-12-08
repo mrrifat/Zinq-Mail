@@ -80,17 +80,18 @@
 }
 
 :root[data-theme="nebula"] {
-  --env-sidebar-bg: #070b18;
-  --env-sidebar-border: #141c38;
-  --env-canvas-bg: #0d1326;
-  --env-card-bg: #131b35;
-  --env-card-border: rgba(99, 102, 241, 0.2);
+  --env-sidebar-bg: #080c18;
+  --env-sidebar-border: rgba(255, 255, 255, 0.08);
+  --env-canvas-bg: #0c1224;
+  --env-card-bg: #111830;
+  --env-card-border: rgba(255, 255, 255, 0.09);
   --env-accent: #6366f1;
   --env-on-accent: #ffffff;
   --env-accent-hover: #4f46e5;
-  --env-accent-soft: rgba(99, 102, 241, 0.18);
+  --env-accent-soft: rgba(99, 102, 241, 0.14);
+  --env-row-selected: rgba(99, 102, 241, 0.13);
   --env-hero-bg: #070b18;
-  --env-hero-glow: rgba(129, 140, 248, 0.28);
+  --env-hero-glow: rgba(129, 140, 248, 0.24);
 }
 
 :root[data-theme="forest"] {
@@ -136,17 +137,36 @@
 }
 
 :root[data-theme="nordic"] {
-  --env-sidebar-bg: #10161d;
-  --env-sidebar-border: #1d2733;
-  --env-canvas-bg: #161f28;
-  --env-card-bg: #1d2834;
-  --env-card-border: rgba(56, 189, 248, 0.18);
+  --env-sidebar-bg: #0f151c;
+  --env-sidebar-border: rgba(255, 255, 255, 0.08);
+  --env-canvas-bg: #141c24;
+  --env-card-bg: #19232d;
+  --env-card-border: rgba(255, 255, 255, 0.09);
   --env-accent: #0ea5e9;
   --env-on-accent: #ffffff;
   --env-accent-hover: #0284c7;
-  --env-accent-soft: rgba(14, 165, 233, 0.18);
+  --env-accent-soft: rgba(14, 165, 233, 0.14);
+  --env-row-selected: rgba(14, 165, 233, 0.12);
   --env-hero-bg: #0c141d;
-  --env-hero-glow: rgba(14, 165, 233, 0.26);
+  --env-hero-glow: rgba(14, 165, 233, 0.22);
+}
+
+:root[data-theme="cream"] {
+  --env-sidebar-bg: #F3EDE2;
+  --env-sidebar-border: #E4DCCE;
+  --env-sidebar-fg: #1F1B16;
+  --env-sidebar-muted: #6E6559;
+  --env-sidebar-hover: rgba(31, 27, 22, 0.055);
+  --env-sidebar-accent: #B4481C;
+  --env-canvas-bg: #F3EDE2;
+  --env-card-bg: #FCF9F3;
+  --env-card-border: #E5DDD0;
+  --env-accent: #E8693A;
+  --env-on-accent: #11151B;
+  --env-accent-hover: #D2582B;
+  --env-accent-soft: rgba(232, 105, 58, 0.15);
+  --env-hero-bg: #1F1B16;
+  --env-hero-glow: rgba(232, 105, 58, 0.14);
 }
 
 :root[data-theme="galvanized"] {
@@ -203,9 +223,45 @@
 .btn-zinq-primary {
   background-color: var(--env-accent);
   color: var(--env-on-accent);
+  transition: background-color 140ms ease, transform 100ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 140ms ease;
 }
 .btn-zinq-primary:hover:not(:disabled) {
   background-color: var(--env-accent-hover);
+}
+.btn-zinq-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.zinq-press {
+  transition: transform 100ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease, color 140ms ease;
+}
+.zinq-press:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+@keyframes zinqPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.zinq-popover {
+  animation: zinqPopoverIn 150ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zinq-popover {
+    animation: none;
+  }
+  .btn-zinq-primary:active:not(:disabled),
+  .zinq-press:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 :focus-visible {
@@ -261,10 +317,11 @@
 /* Light mail panels: copper fills are too light for small text, so text/indicators use copper-ink */
 :root:not([data-theme]),
 :root[data-theme="zinq-light"],
+:root[data-theme="cream"],
 :root[data-theme="galvanized"],
 :root[data-theme="high-contrast"] {
   --env-accent-ink: #B4481C;
-  --env-row-selected: rgba(232, 105, 58, 0.14);
+  --env-row-selected: rgba(232, 105, 58, 0.12);
 }
 
 /* Zinq Light: dark chrome, so the search box and active folder sit on ink */
@@ -274,12 +331,25 @@
   --env-nav-active: rgba(232, 105, 58, 0.16);
 }
 
+/* Cream: warm oat chrome & ivory card */
+:root[data-theme="cream"] {
+  --env-muted: #6E6559;
+  --env-row-hover: rgba(31, 27, 22, 0.04);
+  --env-search-bg: #FCF9F3;
+  --env-nav-active: rgba(232, 105, 58, 0.14);
+}
+
 /* Light-chrome themes */
-:root[data-theme="galvanized"],
+:root[data-theme="galvanized"] {
+  --env-sidebar-accent: #B4481C;
+  --env-search-bg: #FFFFFF;
+  --env-nav-active: rgba(232, 105, 58, 0.14);
+}
+
 :root[data-theme="high-contrast"] {
   --env-sidebar-accent: #B4481C;
   --env-search-bg: #FFFFFF;
-  --env-nav-active: rgba(232, 105, 58, 0.38);
+  --env-nav-active: rgba(232, 105, 58, 0.24);
 }
 
 :root[data-theme="zinq-dark"],

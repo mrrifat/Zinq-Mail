@@ -93,13 +93,17 @@ export function ThemePicker({
             onClick={() => setOpen(false)}
           />
           <div
-            className={`absolute z-50 w-72 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-3 space-y-1.5 max-h-[80vh] overflow-y-auto ${
+            style={{
+              backgroundColor: "var(--env-card-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className={`zinq-popover absolute z-50 w-72 rounded-2xl border shadow-xl p-3 space-y-1.5 max-h-[80vh] overflow-y-auto text-[#11151B] dark:text-[#EEF1EA] ${
               placement === "bottom-left"
-                ? "bottom-full left-0 mb-2"
-                : "top-full right-0 mt-2"
+                ? "bottom-full left-0 mb-2 origin-bottom-left"
+                : "top-full right-0 mt-2 origin-top-right"
             }`}
           >
-            <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+            <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--env-muted)]">
               Zinq Mail Themes
             </div>
 
