@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, verifyPassword } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 import {
   buildTotpUri,
   generateTotpSecret,
@@ -90,6 +91,14 @@ export async function DELETE(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`settings-2fa-del:${user.id}`, 10, 15 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please try again later." },
+      { status: 429 }
+    );
   }
 
   const body = await req.json();

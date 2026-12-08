@@ -7,12 +7,27 @@ import { getClientIp } from "@/lib/rate-limit";
 import { recordAuditEvent } from "@ee/audit";
 import { getSsoConfig, saveSsoConfig } from "@ee/sso";
 
+const httpUrlOrEmpty = z
+  .string()
+  .max(500)
+  .default("")
+  .refine((val) => {
+    const trimmed = val.trim();
+    if (!trimmed) return true;
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "Must be an http(s) URL");
+
 const ssoSchema = z.object({
   provider: z.enum(["oidc", "saml"]),
-  issuerUrl: z.string().max(500).default(""),
+  issuerUrl: httpUrlOrEmpty,
   clientId: z.string().max(255).default(""),
   clientSecret: z.string().max(500).default(""),
-  ssoLoginUrl: z.string().max(500).default(""),
+  ssoLoginUrl: httpUrlOrEmpty,
   certificatePem: z.string().max(8000).default(""),
   enforceSso: z.boolean().default(false),
   enabled: z.boolean().default(false),

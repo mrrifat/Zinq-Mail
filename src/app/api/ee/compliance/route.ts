@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
+import { checkUserChange } from "@/lib/roles";
 import { createDlpRule, listDlpRules } from "@/lib/compliance/dlp";
 import { createScimToken } from "@/lib/compliance/scim";
 import {
@@ -58,6 +60,10 @@ export async function GET() {
   }
 
   const orgId = user.org_id || "org-default";
+  const entStatus = getOrgEnterpriseStatus(orgId);
+  if (!entStatus.active) {
+    return NextResponse.json({ error: "Enterprise license required" }, { status: 403 });
+  }
   const db = getDb();
   const report = getSoc2ComplianceReport(db, orgId);
   const dlpRules = listDlpRules(db, orgId);
@@ -88,6 +94,10 @@ export async function POST(req: NextRequest) {
   }
 
   const orgId = user.org_id || "org-default";
+  const entStatus = getOrgEnterpriseStatus(orgId);
+  if (!entStatus.active) {
+    return NextResponse.json({ error: "Enterprise license required" }, { status: 403 });
+  }
   const db = getDb();
 
   try {
@@ -149,6 +159,23 @@ export async function POST(req: NextRequest) {
     }
 
     if (parsed.action === "gdpr_erasure") {
+      const target = db
+        .prepare("SELECT id, org_id, role, status FROM users WHERE id = ? AND org_id = ?")
+        .get(parsed.userId, orgId) as
+        | { id: string; org_id: string; role: string; status: string }
+        | undefined;
+      if (!target) {
+        return NextResponse.json({ error: "User not found" }, { status: 404 });
+      }
+      const roleErr = checkUserChange(
+        db,
+        { id: user.id, role: user.role, org_id: orgId },
+        target,
+        { remove: true }
+      );
+      if (roleErr) {
+        return NextResponse.json({ error: roleErr }, { status: 403 });
+      }
       const res = await eraseGdprUserData(db, orgId, parsed.userId, {
         id: user.id,
         email: user.email,
@@ -158,8 +185,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
   } catch (err) {
+    if (err instanceof z.ZodError) {
+      return NextResponse.json({ error: "Invalid compliance payload" }, { status: 400 });
+    }
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Compliance action failed" },
+      { error: "Compliance action failed" },
       { status: 400 }
     );
   }

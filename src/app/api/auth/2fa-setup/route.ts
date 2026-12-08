@@ -32,6 +32,11 @@ function loadUser(userId: string): Row | undefined {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req.headers);
+  const rl = checkRateLimit(`2fa-setup:${ip}`, 15, 15 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Too many attempts" }, { status: 429 });
+  }
   const body = await req.json().catch(() => ({}));
   const flow = await verifyFlowToken(String(body?.setupToken || ""), "2fa-setup");
   if (!flow?.userId) {

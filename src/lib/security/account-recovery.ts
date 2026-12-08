@@ -17,7 +17,7 @@ const WORDS = [
   "otter", "palm", "pebble", "pelican", "pepper", "petal", "phoenix", "pine",
   "plume", "polar", "pond", "poplar", "prism", "quartz", "rain", "raven",
   "reed", "ridge", "ripple", "river", "robin", "rose", "ruby", "sage",
-  "sand", "sapphire", "scarlet", "cedar", "shell", "sierra", "silver", "slate",
+  "sand", "sapphire", "scarlet", "sequoia", "shell", "sierra", "silver", "slate",
 ];
 
 let ensured = false;
@@ -49,6 +49,27 @@ function sha256Hex(val: string): string {
   return crypto.createHash("sha256").update(val).digest("hex");
 }
 
+function hashPhrase(phrase: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(normalizePhrase(phrase), salt, 64).toString("hex");
+  return `scrypt:${salt}:${derived}`;
+}
+
+function verifyPhraseHash(phrase: string, stored: string): boolean {
+  const normalized = normalizePhrase(phrase);
+  if (stored.startsWith("scrypt:")) {
+    const parts = stored.split(":");
+    if (parts.length !== 3) return false;
+    const [, salt, expectedHex] = parts;
+    const derived = crypto.scryptSync(normalized, salt, 64);
+    const expected = Buffer.from(expectedHex, "hex");
+    return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+  }
+  const given = Buffer.from(sha256Hex(normalized));
+  const expected = Buffer.from(stored);
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+}
+
 export function generateRecoveryPhrase(): string {
   const bytes = crypto.randomBytes(12);
   const picked: string[] = [];
@@ -61,7 +82,7 @@ export function generateRecoveryPhrase(): string {
 export function setUserRecoveryPhrase(userId: string, phrase: string): void {
   ensureRecoveryTables();
   const db = getDb();
-  const hash = sha256Hex(normalizePhrase(phrase));
+  const hash = hashPhrase(phrase);
   const now = new Date().toISOString();
   db.prepare(
     `INSERT INTO user_recovery_phrases (user_id, phrase_hash, created_at)
@@ -88,9 +109,7 @@ export function verifyUserRecoveryPhrase(userId: string, phrase: string): boolea
     .prepare("SELECT phrase_hash FROM user_recovery_phrases WHERE user_id = ?")
     .get(userId) as { phrase_hash: string } | undefined;
   if (!row) return false;
-  const given = Buffer.from(sha256Hex(normalizePhrase(phrase)));
-  const expected = Buffer.from(row.phrase_hash);
-  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+  return verifyPhraseHash(phrase, row.phrase_hash);
 }
 
 export function createPasswordResetToken(userId: string): string {
@@ -123,9 +142,9 @@ export function consumePasswordResetToken(token: string): string | null {
   if (!row || row.used_at) return null;
   if (new Date(row.expires_at).getTime() < Date.now()) return null;
 
-  db.prepare("UPDATE password_reset_tokens SET used_at = ? WHERE id = ?").run(
-    new Date().toISOString(),
-    row.id
-  );
+  const updated = db
+    .prepare("UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL")
+    .run(new Date().toISOString(), row.id);
+  if (!updated.changes) return null;
   return row.user_id;
 }

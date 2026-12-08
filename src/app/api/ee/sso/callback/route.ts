@@ -1,3 +1,5 @@
+import { isHttps } from "@/lib/security/login-flow";
+import { logSecurityEvent } from "@/lib/security/events";
 import { NextRequest, NextResponse } from "next/server";
 import {
   createUserSession,
@@ -103,19 +105,29 @@ export async function GET(req: NextRequest) {
       target: "oidc",
       ip,
     });
+    logSecurityEvent(db, {
+      orgId,
+      userId: user.id,
+      actorEmail: user.email,
+      type: "login.success",
+      ip,
+      userAgent: req.headers.get("user-agent") || "",
+      detail: "OIDC SSO sign-in",
+    });
 
     const res = NextResponse.redirect(new URL("/", req.url));
     res.cookies.delete("zinq_sso_state");
     res.cookies.set(SESSION_COOKIE, jwt, {
       httpOnly: true,
+      secure: isHttps(req),
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 14,
     });
     return res;
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "SSO callback failed" },
+      { error: "SSO callback failed" },
       { status: 500 }
     );
   }

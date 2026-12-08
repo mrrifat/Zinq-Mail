@@ -7,6 +7,7 @@ import {
   IMAP_PROVIDER_PRESETS,
   runImapMigration,
 } from "@/lib/mail/imap-migrator";
+import { assertPublicHostAsync } from "@/lib/ssrf";
 
 const startSchema = z.object({
   userId: z.string().min(1),
@@ -51,6 +52,15 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Missing required IMAP migration fields" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await assertPublicHostAsync(parsed.data.host);
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid or private IMAP host" },
       { status: 400 }
     );
   }

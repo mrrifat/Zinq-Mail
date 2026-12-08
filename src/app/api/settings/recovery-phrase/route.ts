@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, verifyPassword } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { logSecurityEvent } from "@/lib/security/events";
 import {
   generateRecoveryPhrase,
   hasUserRecoveryPhrase,
@@ -12,6 +14,14 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`recovery-phrase:${user.id}`, 5, 15 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please try again later." },
+      { status: 429 }
+    );
   }
   return NextResponse.json({ configured: hasUserRecoveryPhrase(user.id) });
 }
@@ -24,6 +34,14 @@ export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`recovery-phrase:${user.id}`, 5, 15 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please try again later." },
+      { status: 429 }
+    );
   }
 
   const body = await req.json().catch(() => null);
@@ -43,5 +61,14 @@ export async function POST(req: NextRequest) {
 
   const phrase = generateRecoveryPhrase();
   setUserRecoveryPhrase(user.id, phrase);
+  logSecurityEvent(db, {
+    orgId: user.org_id || "org-default",
+    userId: user.id,
+    actorEmail: user.email,
+    type: "2fa.recovery_regenerated",
+    ip: getClientIp(req.headers),
+    userAgent: req.headers.get("user-agent") || "",
+    detail: "Generated 12-word account recovery phrase",
+  });
   return NextResponse.json({ phrase });
 }
