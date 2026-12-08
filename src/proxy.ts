@@ -23,13 +23,13 @@ function freeHost(host: string): string | null {
 }
 
 /**
- * Host that serves browser webmail, from NEXT_PUBLIC_APP_URL when it names an
- * app host (e.g. https://app.zinqmail.com). Null means "mail.<site host>" as
+ * Host that serves browser webmail, from ZINQ_WEBMAIL_URL (or
+ * NEXT_PUBLIC_APP_URL) when it names an app host (e.g. https://app.zinqmail.com). Null means "mail.<site host>" as
  * before. Since the mail edge relay, mail.zinqmail.com is for mail apps only.
  */
 function webmailHost(): string | null {
   try {
-    const h = new URL(process.env.NEXT_PUBLIC_APP_URL || "").hostname.toLowerCase();
+    const h = new URL(process.env.ZINQ_WEBMAIL_URL || process.env.NEXT_PUBLIC_APP_URL || "").hostname.toLowerCase();
     return /^(mail|app|webmail)\./.test(h) ? h : null;
   } catch {
     return null;
