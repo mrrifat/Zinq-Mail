@@ -101,3 +101,115 @@ export function parseIcsEvent(ics: string): {
 
   return { uid, summary, description, location, start_at, end_at };
 }
+
+export type RsvpPartstat = "ACCEPTED" | "TENTATIVE" | "DECLINED";
+
+export interface ParsedIcsInvite {
+  uid: string;
+  method: string;
+  summary: string;
+  description: string;
+  location: string;
+  start_at: string;
+  end_at: string;
+  all_day: boolean;
+  organizerEmail: string;
+  organizerName: string;
+  attendees: Array<{ email: string; name: string; partstat: string }>;
+}
+
+function extractParam(header: string, paramName: string): string {
+  const parts = header.split(";").slice(1);
+  const prefix = `${paramName.toUpperCase()}=`;
+  for (const p of parts) {
+    if (p.toUpperCase().startsWith(prefix)) {
+      return p.slice(prefix.length).replace(/^"|"$/g, "").trim();
+    }
+  }
+  return "";
+}
+
+function stripMailto(val: string): string {
+  return val.replace(/^mailto:/i, "").trim().toLowerCase();
+}
+
+export function parseIcsInvite(ics: string): ParsedIcsInvite {
+  const base = parseIcsEvent(ics);
+  const unfolded = ics.replace(/\r?\n[ \t]/g, "");
+  const lines = unfolded.split(/\r?\n/);
+
+  let method = "PUBLISH";
+  let organizerEmail = "";
+  let organizerName = "";
+  let all_day = false;
+  const attendees: Array<{ email: string; name: string; partstat: string }> = [];
+
+  for (const line of lines) {
+    const idx = line.indexOf(":");
+    if (idx <= 0) continue;
+    const header = line.slice(0, idx);
+    const key = header.split(";")[0].toUpperCase();
+    const rawVal = line.slice(idx + 1).trim();
+
+    if (key === "METHOD") {
+      method = rawVal.toUpperCase();
+    } else if (key === "DTSTART") {
+      if (/^\d{8}$/.test(rawVal) || extractParam(header, "VALUE").toUpperCase() === "DATE") {
+        all_day = true;
+      }
+    } else if (key === "ORGANIZER") {
+      organizerEmail = stripMailto(rawVal);
+      organizerName = extractParam(header, "CN");
+    } else if (key === "ATTENDEE") {
+      const email = stripMailto(rawVal);
+      if (email) {
+        attendees.push({
+          email,
+          name: extractParam(header, "CN"),
+          partstat: extractParam(header, "PARTSTAT").toUpperCase() || "NEEDS-ACTION",
+        });
+      }
+    }
+  }
+
+  return {
+    ...base,
+    method,
+    all_day,
+    organizerEmail,
+    organizerName,
+    attendees,
+  };
+}
+
+export function buildIcsReply(input: {
+  uid: string;
+  summary: string;
+  start_at: string;
+  end_at: string;
+  organizerEmail: string;
+  attendeeEmail: string;
+  attendeeName?: string;
+  partstat: RsvpPartstat;
+}): string {
+  const cn = input.attendeeName
+    ? `;CN=${input.attendeeName.replace(/[";:\r\n]/g, "")}`
+    : "";
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Zinq Mail//iMIP//EN",
+    "METHOD:REPLY",
+    "BEGIN:VEVENT",
+    `UID:${input.uid}`,
+    `DTSTAMP:${toIcsUtc(new Date().toISOString())}`,
+    `DTSTART:${toIcsUtc(input.start_at)}`,
+    `DTEND:${toIcsUtc(input.end_at)}`,
+    `SUMMARY:${escapeIcs(input.summary)}`,
+    `ORGANIZER:mailto:${input.organizerEmail}`,
+    `ATTENDEE;PARTSTAT=${input.partstat}${cn}:mailto:${input.attendeeEmail}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  return lines.join("\r\n");
+}

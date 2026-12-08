@@ -9,6 +9,10 @@ import {
 } from "@/lib/totp";
 import { logUserEvent } from "@/lib/security/events";
 import { getOrgSecurityPolicy } from "@/lib/security/org-policy";
+import {
+  deleteRecoveryCodes,
+  generateRecoveryCodes,
+} from "@/lib/security/recovery-codes";
 
 export async function POST() {
   const user = await getSessionUser();
@@ -73,8 +77,9 @@ export async function PUT(req: NextRequest) {
   }
 
   db.prepare("UPDATE users SET totp_enabled = 1 WHERE id = ?").run(user.id);
+  const recoveryCodes = generateRecoveryCodes(db, user.id);
   logUserEvent(db, user, "2fa.enabled", req.headers);
-  return NextResponse.json({ ok: true, totpEnabled: true });
+  return NextResponse.json({ ok: true, totpEnabled: true, recoveryCodes });
 }
 
 const disableSchema = z.object({
@@ -115,6 +120,7 @@ export async function DELETE(req: NextRequest) {
   db.prepare(
     "UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?"
   ).run(user.id);
+  deleteRecoveryCodes(db, user.id);
   logUserEvent(db, user, "2fa.disabled", req.headers);
 
   return NextResponse.json({ ok: true, totpEnabled: false });

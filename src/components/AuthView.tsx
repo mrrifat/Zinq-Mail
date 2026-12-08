@@ -591,16 +591,15 @@ export function AuthView({
                 {requires2fa && (
                   <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-zinc-300 mb-1">
-                      Authenticator 2FA Code
+                      Authenticator or Backup Recovery Code
                     </label>
                     <input
                       type="text"
-                      inputMode="numeric"
                       required
-                      maxLength={6}
+                      maxLength={16}
                       value={totpCode}
                       onChange={(e) => setTotpCode(e.target.value)}
-                      placeholder="123456"
+                      placeholder="123456 or ABCD-EFGH"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-copper-500"
                     />
                   </div>
