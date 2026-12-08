@@ -96,6 +96,41 @@ function seedInitialData(adapter: DbAdapter) {
       dkim.privateKey
     );
   }
+
+  backfillDefaultLabelsV2(adapter);
+}
+
+function backfillDefaultLabelsV2(adapter: DbAdapter) {
+  adapter.execute(`
+    CREATE TABLE IF NOT EXISTS zinq_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )
+  `);
+  const done = adapter.queryOne<{ value: string }>(
+    "SELECT value FROM zinq_meta WHERE key = 'labels_v2_backfilled'"
+  );
+  if (done) return;
+
+  const users = adapter.queryAll<{ id: string; org_id: string | null }>(
+    "SELECT id, org_id FROM users"
+  );
+  for (const u of users) {
+    const accountType = getLabelAccountTypeForOrg(u.org_id);
+    const defaults = getDefaultLabelsForAccountType(accountType);
+    for (const label of defaults) {
+      adapter.execute(
+        "INSERT OR IGNORE INTO labels (id, user_id, name, color) VALUES (?, ?, ?, ?)",
+        crypto.randomUUID(),
+        u.id,
+        label.name,
+        label.color
+      );
+    }
+  }
+  adapter.execute(
+    "INSERT OR IGNORE INTO zinq_meta (key, value) VALUES ('labels_v2_backfilled', '1')"
+  );
 }
 
 function initDatabase(db: DatabaseSync): DbAdapter {
