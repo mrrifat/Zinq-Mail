@@ -9,7 +9,7 @@ export interface ParsedSearchQuery {
 }
 
 /**
- * Parses Gmail-style search operators (from:, has:attachment, after:, before:, is:unread, is:starred)
+ * Parses structured search operators (from:, has:attachment, after:, before:, is:unread, is:starred)
  * combined with explicit filter parameters.
  */
 export function parseSearchFilters(

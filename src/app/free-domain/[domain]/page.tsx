@@ -54,7 +54,7 @@ const COPY: Record<FreeDomain, Copy> = {
     headline: "One of the shortest email addresses you can get.",
     sub: "you@zinq.im fits on a business card, a profile and a form field. Free for one person, with no ads and nobody reading your mail.",
     why: [
-      { h: "Seven characters", p: "zinq.im is shorter than gmail.com, so your whole address stays short too." },
+      { h: "Seven characters", p: "zinq.im is just seven characters, so your whole email address stays short and memorable." },
       { h: "Fewer typos", p: "A short domain is quicker to type on a phone and harder to get wrong." },
       { h: "Your name on two domains", p: "Claim a name and the same name on zinqmail.app is held for you, so nobody can copy it." },
     ],

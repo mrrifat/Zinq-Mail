@@ -86,7 +86,7 @@ Tagline: **"Business email without the per-seat tax."**
 ### Phase 11: Productivity, Security & Cloud Differentiation (December 2026)
 - [x] 2FA single-use backup recovery codes (`totp_recovery_codes`, generate/download/regenerate/consume at login)
 - [x] Webmail Calendar Invites (iTIP / iMIP): parse `.ics` attachments, Accept / Maybe / Decline, update calendar & send RSVP reply
-- [x] Gmail-style email translation via self-hosted LibreTranslate (`zinq-libretranslate`)
+- [x] Built-in email translation via self-hosted LibreTranslate (`zinq-libretranslate`)
 - [x] Stronger ClamAV & Rspamd filtering (`deploy/mail-filter/` with `unbound`, `fangfrisch`, and Redis Bayes learning on Spam/Ham moves)
 - [x] Mail edge relay (`deploy/mail-edge/` with PROXY protocol) and `app.<domain>` webmail host split
 - [x] Cloud/Paid-gated features (`src/lib/cloud/feature-gate.ts`): auto follow-up nudges, shared team calendars, `/admin` deliverability & queue dashboard, and JMAP core sync (`/.well-known/jmap`)
