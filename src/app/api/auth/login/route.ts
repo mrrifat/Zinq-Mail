@@ -1,7 +1,7 @@
 import { hasPasskey } from "@/lib/security/passkeys";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/lib/db";
+import { getDb, getDbAdapter } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTotpCode } from "@/lib/totp";
@@ -39,24 +39,22 @@ export async function POST(req: NextRequest) {
     }
 
     const db = getDb();
-    const user = db
-      .prepare(
-        "SELECT id, email, name, org_id, password_hash, role, status, avatar_color, totp_enabled, totp_secret FROM users WHERE lower(email) = ?"
-      )
-      .get(parsed.data.email.toLowerCase()) as
-      | {
-          id: string;
-          email: string;
-          name: string;
-          org_id: string;
-          password_hash: string;
-          role: string;
-          status: string;
-          avatar_color: string;
-          totp_enabled: number;
-          totp_secret: string;
-        }
-      | undefined;
+    const adapter = getDbAdapter();
+    const user = await adapter.queryOneAsync<{
+      id: string;
+      email: string;
+      name: string;
+      org_id: string;
+      password_hash: string;
+      role: string;
+      status: string;
+      avatar_color: string;
+      totp_enabled: number;
+      totp_secret: string;
+    }>(
+      "SELECT id, email, name, org_id, password_hash, role, status, avatar_color, totp_enabled, totp_secret FROM users WHERE lower(email) = ?",
+      parsed.data.email.toLowerCase()
+    );
 
     if (!user) {
       return NextResponse.json(

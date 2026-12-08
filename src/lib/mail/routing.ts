@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { getGroupPostPermission } from "./org-mail-policy";
 
 export interface ResolvedDeliveryPlan {
   localTargets: Array<{
@@ -20,7 +21,8 @@ export interface ResolvedDeliveryPlan {
 
 export function resolveLocalRecipient(
   db: DatabaseSync,
-  recipientEmail: string
+  recipientEmail: string,
+  senderEmail?: string
 ): ResolvedDeliveryPlan | null {
   const clean = recipientEmail.trim().toLowerCase();
   const domainName = clean.split("@")[1] || "";
@@ -41,9 +43,11 @@ export function resolveLocalRecipient(
   // 1. Check aliases / distribution groups / shared inboxes
   const alias = db
     .prepare(
-      "SELECT id, type, targets FROM aliases WHERE lower(address) = ?"
+      "SELECT id, org_id, type, targets FROM aliases WHERE lower(address) = ?"
     )
-    .get(clean) as { id: string; type: string; targets: string } | undefined;
+    .get(clean) as
+    | { id: string; org_id: string; type: string; targets: string }
+    | undefined;
 
   if (alias) {
     // A name held for a free user on the other free domain receives nothing
@@ -80,6 +84,20 @@ export function resolveLocalRecipient(
         sharedAliasId: alias.id,
       });
       return { localTargets, externalForwards };
+    }
+
+    if (alias.type === "group" && senderEmail && getGroupPostPermission(db, alias.id) === "org_only") {
+      const cleanSender = senderEmail.trim().toLowerCase();
+      const orgSender = db
+        .prepare("SELECT 1 FROM users WHERE lower(email) = ? AND org_id = ? AND status = 'active'")
+        .get(cleanSender, alias.org_id);
+      if (!orgSender) {
+        return {
+          localTargets: [],
+          externalForwards: [],
+          rejectedReason: "Only organisation members may post to this group",
+        };
+      }
     }
 
     // Alias or distribution group -> fan out to targets

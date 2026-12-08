@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { FREE_ORG_ID } from "@/lib/free/constants";
+import {
+  getSharedInboxMemberRole,
+  getSharedInboxSettings,
+} from "@/lib/mail/shared-inbox-settings";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -62,12 +66,17 @@ export async function GET() {
     )
     .all(user.id) as Array<{ id: string; address: string; type: string }>;
 
+  const sendableShared = sharedAliases.filter(
+    (row) => getSharedInboxMemberRole(db, row.id, user.id) !== "readonly"
+  );
+
   const seen = new Set<string>([user.email.toLowerCase()]);
   const addresses: Array<{
     id: string;
     address: string;
     kind: "primary" | "alias" | "shared";
     label: string;
+    signature?: string;
   }> = [
     {
       id: "primary",
@@ -77,20 +86,18 @@ export async function GET() {
     },
   ];
 
-  for (const row of [...personalAliases, ...sharedAliases]) {
+  for (const row of [...personalAliases, ...sendableShared]) {
     const lower = row.address.toLowerCase();
     if (seen.has(lower)) continue;
     seen.add(lower);
+    const isShared = row.type === "shared" || row.type === "shared_inbox";
+    const sig = isShared ? getSharedInboxSettings(db, row.id).signature : "";
     addresses.push({
       id: row.id,
       address: row.address,
-      kind: (row.type === "shared" || row.type === "shared_inbox"
-        ? "shared"
-        : "alias") as "alias" | "shared",
-      label:
-        row.type === "shared" || row.type === "shared_inbox"
-          ? "Shared inbox"
-          : "Alias",
+      kind: (isShared ? "shared" : "alias") as "alias" | "shared",
+      label: isShared ? "Shared inbox" : "Alias",
+      ...(sig ? { signature: sig } : {}),
     });
   }
 

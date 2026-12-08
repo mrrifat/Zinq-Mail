@@ -174,6 +174,7 @@ export function TranslatableEmailBody({
   const [languages, setLanguages] = useState<TranslateLanguage[]>([]);
   const [target, setTarget] = useState("");
   const [source, setSource] = useState("");
+  const sourceRef = useRef("");
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<Translation | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
@@ -185,22 +186,29 @@ export function TranslatableEmailBody({
   );
 
   const translate = useCallback(
-    async (lang: string) => {
+    async (lang: string, sourceOverride?: string) => {
       setTarget(lang);
       window.localStorage.setItem(TARGET_KEY, lang);
       setPhase("loading");
       setShowOriginal(false);
+      const src = sourceOverride || sourceRef.current;
       try {
         const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ targetLang: lang }),
+          body: JSON.stringify({
+            targetLang: lang,
+            ...(src && src !== "auto" ? { sourceLang: src } : {}),
+          }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Translation failed");
         const t = data as Translation;
         setResult(t);
-        if (t.detectedLanguage && t.detectedLanguage !== "auto") setSource(t.detectedLanguage);
+        if (t.detectedLanguage && t.detectedLanguage !== "auto") {
+          sourceRef.current = t.detectedLanguage;
+          setSource(t.detectedLanguage);
+        }
         setPhase("done");
       } catch {
         setPhase("error");
@@ -212,6 +220,7 @@ export function TranslatableEmailBody({
   // Load languages, then ask the server which language this email is in.
   useEffect(() => {
     let alive = true;
+    sourceRef.current = "";
     loadLanguages().then(async (list) => {
       if (!alive || !list.length) return;
       setLanguages(list);
@@ -226,8 +235,9 @@ export function TranslatableEmailBody({
         const d = data.detected;
         if (!alive || !d || d.confidence < 50 || d.language === tgt) return;
         if (!list.some((l) => l.code === d.language)) return;
+        sourceRef.current = d.language;
         setSource(d.language);
-        if (alwaysList.includes(d.language)) void translate(tgt);
+        if (alwaysList.includes(d.language)) void translate(tgt, d.language);
         else setPhase("offer");
       } catch {
         /* no banner */

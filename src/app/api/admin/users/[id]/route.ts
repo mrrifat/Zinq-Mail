@@ -3,13 +3,124 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { checkUserChange } from "@/lib/roles";
+import { recordAdminAudit } from "@/lib/admin-audit";
+import { getClientIp } from "@/lib/rate-limit";
 
 const patchUserSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
   role: z.enum(["owner", "admin", "member"]).optional(),
   status: z.enum(["active", "suspended"]).optional(),
   quotaMb: z.number().min(50).max(1_000_000).optional(),
   forwardTo: z.string().max(254).optional(),
+  resetTotp: z.boolean().optional(),
+  revokeSessions: z.boolean().optional(),
 });
+
+export async function GET(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const actor = await getSessionUser();
+  if (!actor) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isAdminRole(actor.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  const orgId = actor.org_id || "org-default";
+  const db = getDb();
+
+  const user = db
+    .prepare(
+      `SELECT id, email, name, role, status, domain_id,
+              storage_quota_bytes, storage_used_bytes, forward_to,
+              totp_enabled, created_at
+       FROM users
+       WHERE id = ? AND org_id = ?`
+    )
+    .get(id, orgId) as
+    | {
+        id: string;
+        email: string;
+        name: string;
+        role: string;
+        status: string;
+        domain_id: string;
+        storage_quota_bytes: number;
+        storage_used_bytes: number;
+        forward_to: string;
+        totp_enabled: number;
+        created_at: string;
+      }
+    | undefined;
+
+  if (!user) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+
+  const sessions = db
+    .prepare(
+      `SELECT id, user_agent, ip, created_at, last_seen_at
+       FROM sessions
+       WHERE user_id = ? AND revoked_at IS NULL
+       ORDER BY last_seen_at DESC
+       LIMIT 20`
+    )
+    .all(id) as Array<{
+    id: string;
+    user_agent: string;
+    ip: string;
+    created_at: string;
+    last_seen_at: string;
+  }>;
+
+  const orgAliases = db
+    .prepare(
+      `SELECT id, address, type, targets
+       FROM aliases
+       WHERE org_id = ? AND type != 'reserved'
+       ORDER BY address ASC`
+    )
+    .all(orgId) as Array<{
+    id: string;
+    address: string;
+    type: string;
+    targets: string;
+  }>;
+
+  const sharedRows = db
+    .prepare(
+      `SELECT a.id, a.address, a.type
+       FROM shared_inbox_members sim
+       JOIN aliases a ON a.id = sim.alias_id
+       WHERE sim.user_id = ? AND a.org_id = ?`
+    )
+    .all(id, orgId) as Array<{ id: string; address: string; type: string }>;
+
+  const userEmailLower = user.email.toLowerCase();
+  const seenAliasIds = new Set<string>();
+  const aliases: Array<{ id: string; address: string; type: string }> = [];
+
+  for (const s of sharedRows) {
+    seenAliasIds.add(s.id);
+    aliases.push(s);
+  }
+  for (const a of orgAliases) {
+    if (seenAliasIds.has(a.id)) continue;
+    try {
+      const targets = JSON.parse(a.targets || "[]") as string[];
+      if (targets.some((t) => t.toLowerCase() === userEmailLower)) {
+        aliases.push({ id: a.id, address: a.address, type: a.type });
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+
+  return NextResponse.json({ user, sessions, aliases });
+}
 
 export async function PATCH(
   req: NextRequest,
@@ -32,9 +143,9 @@ export async function PATCH(
 
   const db = getDb();
   const target = db
-    .prepare("SELECT id, org_id, role, status FROM users WHERE id = ?")
+    .prepare("SELECT id, email, org_id, role, status FROM users WHERE id = ?")
     .get(id) as
-    | { id: string; org_id: string; role: string; status: string }
+    | { id: string; email: string; org_id: string; role: string; status: string }
     | undefined;
 
   if (!target || target.org_id !== (actor.org_id || "org-default")) {
@@ -54,6 +165,12 @@ export async function PATCH(
     return NextResponse.json({ error: denied }, { status: 403 });
   }
 
+  if (parsed.data.name) {
+    db.prepare("UPDATE users SET name = ? WHERE id = ?").run(
+      parsed.data.name,
+      id
+    );
+  }
   if (parsed.data.role) {
     db.prepare("UPDATE users SET role = ? WHERE id = ?").run(
       parsed.data.role,
@@ -84,11 +201,38 @@ export async function PATCH(
     );
   }
   if (parsed.data.forwardTo !== undefined) {
+    const cleanForward = parsed.data.forwardTo.trim();
+    if (cleanForward && !z.string().email().safeParse(cleanForward).success) {
+      return NextResponse.json(
+        { error: "Invalid forwarding email address" },
+        { status: 400 }
+      );
+    }
     db.prepare("UPDATE users SET forward_to = ? WHERE id = ?").run(
-      parsed.data.forwardTo.trim(),
+      cleanForward,
       id
     );
   }
+  if (parsed.data.resetTotp) {
+    db.prepare(
+      "UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?"
+    ).run(id);
+  }
+  if (parsed.data.revokeSessions) {
+    db.prepare(
+      "UPDATE sessions SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL"
+    ).run(id);
+  }
+
+  recordAdminAudit(db, {
+    orgId: target.org_id,
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: parsed.data.status === "suspended" ? "user.suspended" : "user.updated",
+    target: target.email,
+    metadata: parsed.data,
+    ip: getClientIp(req.headers),
+  });
 
   return NextResponse.json({ ok: true });
 }

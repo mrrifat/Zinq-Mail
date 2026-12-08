@@ -3,6 +3,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { recordAdminAudit } from "@/lib/admin-audit";
+import { getClientIp } from "@/lib/rate-limit";
+import {
+  getSharedInboxMemberRoles,
+  getSharedInboxSettings,
+  getSharedInboxStatsByOrg,
+} from "@/lib/mail/shared-inbox-settings";
+import { getGroupPostPermission } from "@/lib/mail/org-mail-policy";
 
 export async function GET() {
   const actor = await getSessionUser();
@@ -13,12 +21,13 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const orgId = actor.org_id || "org-default";
   const db = getDb();
   const rows = db
     .prepare(
       "SELECT id, domain_id, address, type, targets, created_at FROM aliases WHERE org_id = ? ORDER BY created_at DESC"
     )
-    .all(actor.org_id || "org-default") as Array<{
+    .all(orgId) as Array<{
     id: string;
     domain_id: string;
     address: string;
@@ -27,10 +36,30 @@ export async function GET() {
     created_at: string;
   }>;
 
+  const statsByAlias = getSharedInboxStatsByOrg(db, orgId);
+
   return NextResponse.json({
     aliases: rows.map((r) => ({
       ...r,
       targets: JSON.parse(r.targets || "[]"),
+      ...(r.type === "shared"
+        ? {
+            settings: getSharedInboxSettings(db, r.id),
+            memberRoles: getSharedInboxMemberRoles(db, r.id),
+            stats: statsByAlias[r.id] || {
+              memberCount: 0,
+              openCount: 0,
+              unassignedCount: 0,
+            },
+          }
+        : {}),
+      ...(r.type === "group"
+        ? {
+            groupSettings: {
+              postPermission: getGroupPostPermission(db, r.id),
+            },
+          }
+        : {}),
     })),
   });
 }
@@ -114,6 +143,16 @@ export async function POST(req: NextRequest) {
       }
     }
   }
+
+  recordAdminAudit(db, {
+    orgId,
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "address.created",
+    target: address,
+    metadata: { type: parsed.data.type, targets },
+    ip: getClientIp(req.headers),
+  });
 
   return NextResponse.json({
     alias: { id, address, type: parsed.data.type, targets },

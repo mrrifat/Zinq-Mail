@@ -9,6 +9,7 @@ import {
   isSharedInboxMember,
   updateSharedThreadState,
 } from "@/lib/mail/shared-collab";
+import { touchSharedThreadPresence } from "@/lib/mail/shared-presence";
 
 function loadAuthorizedMessage(messageId: string, userId: string) {
   const db = getDb();
@@ -43,12 +44,21 @@ export async function GET(
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
+  const viewers = touchSharedThreadPresence(auth.db, {
+    aliasId: auth.msg.shared_alias_id,
+    threadId: auth.msg.thread_id,
+    userId: user.id,
+    userName: user.name || user.email,
+    activity: "viewing",
+  });
+
   return NextResponse.json({
     collab: getSharedThreadCollab(
       auth.db,
       auth.msg.shared_alias_id,
       auth.msg.thread_id
     ),
+    viewers,
   });
 }
 
@@ -154,4 +164,35 @@ export async function DELETE(
     return NextResponse.json({ error: "Note not found" }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
+}
+
+const presenceSchema = z.object({
+  activity: z.enum(["viewing", "replying"]).default("viewing"),
+});
+
+export async function PUT(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { id } = await context.params;
+  const auth = loadAuthorizedMessage(id, user.id);
+  if (!auth.msg) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const body = await req.json().catch(() => ({}));
+  const parsed = presenceSchema.safeParse(body);
+  const viewers = touchSharedThreadPresence(auth.db, {
+    aliasId: auth.msg.shared_alias_id,
+    threadId: auth.msg.thread_id,
+    userId: user.id,
+    userName: user.name || user.email,
+    activity: parsed.success ? parsed.data.activity : "viewing",
+  });
+
+  return NextResponse.json({ viewers });
 }
