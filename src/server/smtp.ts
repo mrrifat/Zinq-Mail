@@ -20,7 +20,7 @@ import {
 } from "../lib/mail/imap-store";
 import { hasStorageCapacity } from "../lib/mail/message-cleanup";
 import { ingestDmarcFromMail } from "../lib/mail/dmarc-reports";
-import { evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
+import { checkSenderListStatus, evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { createSubmissionServer } from "./submission";
 import { createImapServer } from "./imap";
 import { mailProxyPortsEnabled, proxyPortFor, smtpUseProxyOption } from "../lib/mail/proxy-protocol";
@@ -182,7 +182,38 @@ return new SMTPServer({
             (a) => a.filename || ""
           ),
           auth,
+          envelope: {
+            ip: session.remoteAddress,
+            helo: session.hostNameAppearsAs,
+            mailFrom: mailFromAddr,
+            rcptTo: session.envelope.rcptTo.map((r) => r.address),
+            hostname:
+              session.clientHostname && !session.clientHostname.startsWith("[")
+                ? session.clientHostname
+                : undefined,
+          },
+          clamSpamSignatures: (clamRes.flags || [])
+            .filter((f) => f.category === "spam")
+            .map((f) => f.signature),
+          encryptedAttachments: (clamRes.flags || [])
+            .filter((f) => f.category === "encrypted")
+            .map((f) => f.filename || "attachment"),
         });
+
+        // Blatant spam (rspamd "reject", score 15+ by default) is refused, so it
+        // never takes up space and the sender learns it was not delivered.
+        const safeListed = () =>
+          session.envelope.rcptTo.some((r) =>
+            (resolveLocalRecipient(getDb(), r.address.toLowerCase())?.localTargets || []).some(
+              (t) => checkSenderListStatus(getDb(), t.userId, fromEmail) === "safe"
+            )
+          );
+        if (spam.reject && !safeListed()) {
+          console.warn(`[Zinq SMTP] Rejected spam from ${mailFromAddr || fromEmail} (score ${spam.score})`);
+          const err = new Error("5.7.1 Message rejected as spam") as Error & { responseCode?: number };
+          err.responseCode = 550;
+          return callback(err);
+        }
 
         const folder = spam.isSpam ? "spam" : "inbox";
         const messageIdHeader =

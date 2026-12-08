@@ -42,6 +42,35 @@ export function parseClamAvResponse(raw: string): ClamAvScanResult {
   };
 }
 
+/**
+ * What a detection means for delivery:
+ * - "malware": refuse the message (official ClamAV signatures and the
+ *   malware/attachment sets of the third-party lists).
+ * - "spam": a third-party spam/scam/phishing pattern or ClamAV's phishing
+ *   heuristic. Deliver to Spam instead of bouncing, so a false match never
+ *   loses a real customer email.
+ * - "encrypted": a password-protected archive (AlertEncryptedArchive). It
+ *   can't be looked inside, so it is delivered with a warning.
+ */
+export type ClamAvCategory = "malware" | "spam" | "encrypted";
+
+export interface ClamAvFlag {
+  category: Exclude<ClamAvCategory, "malware">;
+  signature: string;
+  filename?: string;
+}
+
+const MALWARE_WORDS = /malware|foxhole|trojan|exploit|macro|attach|ransom|backdoor|hackingteam|mwfile|virus|worm|dropper|downloader/i;
+
+export function classifySignature(signature: string): ClamAvCategory {
+  const sig = signature.trim();
+  if (/^Heuristics\.Encrypted\./i.test(sig)) return "encrypted";
+  if (/^Heuristics\.Phishing\./i.test(sig)) return "spam";
+  // clamd adds ".UNOFFICIAL" to every signature that isn't from ClamAV itself.
+  if (/\.UNOFFICIAL$/i.test(sig) && !MALWARE_WORDS.test(sig.replace(/\.UNOFFICIAL$/i, ""))) return "spam";
+  return "malware";
+}
+
 export function clamAvHost(): string {
   return (process.env.ZINQ_CLAMAV_HOST || "").trim();
 }
@@ -185,11 +214,10 @@ export async function scanAttachmentsWithClamAv(
   reason?: string;
   /** True when the block is because the scanner failed, not because a virus was found. */
   scannerError?: boolean;
+  /** Spam patterns and password-protected archives: delivered, but marked. */
+  flags?: ClamAvFlag[];
 }> {
-  if (attachments.length === 0) {
-    return { clean: true };
-  }
-
+  const flags: ClamAvFlag[] = [];
   for (const att of attachments) {
     const res = await scanner(att.content);
     if (!res.clean) {
@@ -200,37 +228,51 @@ export async function scanAttachmentsWithClamAv(
           reason: "The virus scanner is unavailable right now. Please try again in a few minutes.",
         };
       }
+      const category = classifySignature(res.signature || "");
+      if (category !== "malware") {
+        flags.push({ category, signature: res.signature || "", filename: att.filename });
+        continue;
+      }
       return {
         clean: false,
         infectedFilename: att.filename,
         signature: res.signature,
         reason: res.reason || `Blocked infected attachment "${att.filename}"`,
+        flags,
       };
     }
   }
 
-  return { clean: true };
+  return flags.length ? { clean: true, flags } : { clean: true };
 }
 
 /**
  * Scans a whole raw message (body, every attachment and nested message; clamd
  * reads MIME itself), then each decoded attachment on its own. When clamd
  * refuses the full message as too large, the attachments are still scanned.
+ * Only malware makes the result unclean; spam patterns and encrypted
+ * archives come back as flags on a clean result.
  */
 export async function scanRawMessage(
   raw: Buffer,
   attachments: Array<{ filename: string; content: Buffer }>,
   scanner: (buf: Buffer) => Promise<ClamAvScanResult> = scanBufferViaClamd
-): Promise<{ clean: boolean; signature?: string; reason?: string; scannerError?: boolean; skipped?: boolean }> {
+): Promise<{ clean: boolean; signature?: string; reason?: string; scannerError?: boolean; skipped?: boolean; flags?: ClamAvFlag[] }> {
   const whole = await scanner(raw);
   if (whole.status === "skipped") return { clean: true, skipped: true };
-  if (whole.status === "clean") {
-    // Also scan each decoded attachment, so detection never depends on clamd's own MIME decoding.
-    return attachments.length ? scanAttachmentsWithClamAv(attachments, scanner) : { clean: true };
+  const wholeFlags: ClamAvFlag[] = [];
+  if (whole.status === "infected") {
+    const category = classifySignature(whole.signature || "");
+    if (category === "malware") return { clean: false, signature: whole.signature, reason: whole.reason };
+    wholeFlags.push({ category, signature: whole.signature || "" });
   }
-  if (whole.status === "infected") return { clean: false, signature: whole.signature, reason: whole.reason };
-  if (/size limit/i.test(whole.reason || "") && attachments.length > 0) {
-    return scanAttachmentsWithClamAv(attachments, scanner);
+  if (whole.status === "clean" || whole.status === "infected" || (/size limit/i.test(whole.reason || "") && attachments.length > 0)) {
+    // Also scan each decoded attachment, so detection never depends on clamd's own MIME decoding.
+    const res = attachments.length ? await scanAttachmentsWithClamAv(attachments, scanner) : { clean: true as const };
+    const flags = [...wholeFlags, ...(("flags" in res && res.flags) || [])];
+    // The same pattern is often found in the whole message and the attachment: keep one.
+    const unique = flags.filter((f, i) => flags.findIndex((g) => g.signature === f.signature) === i);
+    return unique.length ? { ...res, flags: unique } : res;
   }
   return whole.clean
     ? { clean: true }
