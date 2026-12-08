@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, Minus } from "lucide-react";
+import { FreeDomainClaimInput } from "@/components/marketing/FreeDomainClaimInput";
 import { MarketingFooter } from "@/components/marketing/MarketingNav";
 import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
 import { PERSONAL_PRICE_MONTHLY_USD, TIER_LIMITS } from "@/lib/free/personal";
@@ -140,6 +141,9 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
   const other = otherDomain(domain);
   const url = `https://${domain}/`;
   const claim = `${SITE_URL}/free?d=${domain}`;
+  const webmailOrigin =
+    process.env.ZINQ_WEBMAIL_URL?.trim().replace(/\/+$/, "") ||
+    `https://app.${new URL(SITE_URL).hostname}`;
   const list = faqs(domain);
 
   const jsonLd = [
@@ -211,7 +215,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
           <a href={`${SITE_URL}/pricing`} className="hidden text-[#5A6370] hover:text-[#11151B] sm:inline">
             Pricing
           </a>
-          <a href={`https://mail.${new URL(SITE_URL).hostname}/`} className="text-[#5A6370] hover:text-[#11151B]">
+          <a href={`${webmailOrigin}/`} className="font-medium text-[#11151B] hover:text-[#B4481C]">
             Sign in
           </a>
         </nav>
@@ -225,28 +229,24 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[#5A6370]">{c.sub}</p>
 
-          <div className="mt-8 inline-flex items-center rounded-2xl border border-[#11151B]/10 bg-white px-5 py-4 font-mono text-xl sm:text-2xl">
-            <span className="text-[#9AA3AE]">yourname</span>
-            <span className="font-semibold">@{domain}</span>
-          </div>
+          {FREE_MAIL_ENABLED ? (
+            <FreeDomainClaimInput domain={domain} signupOrigin={SITE_URL} />
+          ) : (
+            <div className="mt-8 inline-flex items-center rounded-2xl border border-[#11151B]/10 bg-white px-5 py-4 font-mono text-xl sm:text-2xl">
+              <span className="text-[#9AA3AE]">yourname</span>
+              <span className="font-semibold">@{domain}</span>
+            </div>
+          )}
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            {FREE_MAIL_ENABLED ? (
-              <a
-                href={claim}
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#E8693A] px-6 text-sm font-semibold text-[#11151B] transition hover:bg-[#D2582B]"
-              >
-                Claim your free address
-                <ArrowRight className="h-4 w-4" />
-              </a>
-            ) : (
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            {!FREE_MAIL_ENABLED && (
               <span className="inline-flex h-12 items-center rounded-full bg-[#11151B]/5 px-6 text-sm font-semibold">
                 Opening soon
               </span>
             )}
             <a
               href={SITE_URL}
-              className="inline-flex h-12 items-center gap-2 rounded-full border border-[#11151B]/20 px-6 text-sm font-semibold transition hover:border-[#11151B]"
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-[#11151B]/20 px-5 text-sm font-semibold transition hover:border-[#11151B]"
             >
               Email for your team&apos;s own domain
             </a>
@@ -361,6 +361,25 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
               </a>
               .
             </p>
+            {FREE_MAIL_ENABLED && (
+              <div className="mt-10 rounded-2xl border border-[#11151B]/10 bg-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                  <h3 className="font-display text-xl font-bold tracking-tight">
+                    Claim your @{domain} address
+                  </h3>
+                  <p className="mt-1 text-sm text-[#5A6370]">
+                    Your matching name on @{other} is reserved automatically.
+                  </p>
+                </div>
+                <a
+                  href={claim}
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#E8693A] px-6 text-sm font-semibold text-[#11151B] transition hover:bg-[#D2582B]"
+                >
+                  Get started free
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+              </div>
+            )}
           </div>
         </section>
       </main>

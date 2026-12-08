@@ -1,6 +1,5 @@
 /**
  * Zinq Free (personal addresses on zinqmail.app and zinq.im).
- * Off until the free domains are bought and their MX/DKIM are set up.
- * Flip to true to show every free-email offer on the marketing site again.
+ * Flip to false to pause free-email offers on the marketing site.
  */
-export const FREE_MAIL_ENABLED = false;
+export const FREE_MAIL_ENABLED = true;
