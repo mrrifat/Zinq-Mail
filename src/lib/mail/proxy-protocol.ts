@@ -34,7 +34,8 @@ export function parseProxyV1(line: string): ProxyHeader | null {
   if (!v || net.isIP(src) !== v || net.isIP(dst) !== v) return null;
   const okPort = (p: string) => /^\d{1,5}$/.test(p) && Number(p) <= 65535;
   if (!okPort(sport) || !okPort(dport)) return null;
-  return { clientIp: src };
+  // An IPv4 client on a dual-stack relay arrives as "::ffff:1.2.3.4".
+  return { clientIp: normalize(src) };
 }
 
 /** Removes the IPv4-mapped prefix so "::ffff:1.2.3.4" matches "1.2.3.4". */

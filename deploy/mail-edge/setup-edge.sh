@@ -5,6 +5,8 @@
 set -euo pipefail
 apt-get update -qq
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wireguard haproxy nftables >/dev/null
+# Debian images ship exim4 on localhost:25, which blocks HAProxy from binding.
+systemctl disable --now exim4 2>/dev/null || true
 
 umask 077
 mkdir -p /etc/wireguard
