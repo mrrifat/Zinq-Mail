@@ -7,6 +7,7 @@ import { permanentlyDeleteMessage } from "@/lib/mail/message-cleanup";
 import { notifyMailboxChange } from "@/lib/mail/imap-store";
 import { assessMessageRisk } from "@/lib/mail/phishing";
 import { getSmimeResults } from "@/lib/mail/smime";
+import { learnFromMove } from "@/lib/mail/spam-learn";
 
 export async function GET(
   _req: NextRequest,
@@ -61,7 +62,7 @@ export async function GET(
 
   const threadMessages = db
     .prepare(
-      `SELECT id, from_email, from_name, to_emails, cc_emails, subject, text_body, html_body, created_at, message_id_header, auth_spf, auth_dkim, auth_dmarc, spam_score, folder
+      `SELECT id, from_email, from_name, to_emails, cc_emails, subject, text_body, html_body, created_at, message_id_header, auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons, folder
        FROM messages
        WHERE thread_id = ? AND user_id = ? AND folder != 'trash'
        ORDER BY created_at ASC`
@@ -75,6 +76,14 @@ export async function GET(
     .all(user.org_id || "") as Array<{ name: string }>) {
     ownDomains.add(d.name.toLowerCase());
   }
+  const parseReasons = (v: unknown): string[] => {
+    try {
+      const r = JSON.parse(String(v || "[]"));
+      return Array.isArray(r) ? r.map(String) : [];
+    } catch {
+      return [];
+    }
+  };
   const riskOf = (m: Record<string, unknown>) =>
     assessMessageRisk({
       fromEmail: String(m.from_email || ""),
@@ -84,6 +93,7 @@ export async function GET(
       authDmarc: m.auth_dmarc as string | null,
       folder: String(m.folder || msg.folder || "inbox"),
       ownDomains: Array.from(ownDomains),
+      spamReasons: parseReasons(m.spam_reasons),
     });
   const smime = getSmimeResults(db, Array.from(new Set([id, ...threadMessages.map((t) => String(t.id))])));
 
@@ -140,8 +150,8 @@ export async function PATCH(
 
   const db = getDb();
   const existing = db
-    .prepare("SELECT id, folder FROM messages WHERE id = ? AND user_id = ?")
-    .get(id, user.id) as { id: string; folder: string } | undefined;
+    .prepare("SELECT id, folder, raw_storage_key FROM messages WHERE id = ? AND user_id = ?")
+    .get(id, user.id) as { id: string; folder: string; raw_storage_key: string | null } | undefined;
 
   if (!existing) {
     return NextResponse.json({ error: "Message not found" }, { status: 404 });
@@ -173,6 +183,8 @@ export async function PATCH(
   }
   if (folder) {
     db.prepare("UPDATE messages SET folder = ? WHERE id = ?").run(folder, id);
+    // "Mark as spam" / "Not spam" teaches the spam filter.
+    learnFromMove(existing.raw_storage_key, existing.folder, folder);
     if (folder !== "snoozed") {
       db.prepare("UPDATE messages SET snoozed_until = '' WHERE id = ?").run(id);
     }

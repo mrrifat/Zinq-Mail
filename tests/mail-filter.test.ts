@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { classifySignature, scanRawMessage, type ClamAvScanResult } from "../src/lib/mail/clamav";
+import { decideFromRspamd, rspamdHeaders } from "../src/lib/mail/spam";
+import { learnKindForMove, rspamdControllerUrl } from "../src/lib/mail/spam-learn";
+import { assessMessageRisk } from "../src/lib/mail/phishing";
+
+test("ClamAV signatures: malware is refused, spam lists and locked archives are not", () => {
+  assert.equal(classifySignature("Win.Test.EICAR_HDB-1"), "malware");
+  assert.equal(classifySignature("Sanesecurity.Foxhole.Zip_fs123.UNOFFICIAL"), "malware");
+  assert.equal(classifySignature("Sanesecurity.Malware.12345.Zip.UNOFFICIAL"), "malware");
+  assert.equal(classifySignature("winnow.malware.dll.123.UNOFFICIAL"), "malware");
+  assert.equal(classifySignature("Sanesecurity.Junk.54321.UNOFFICIAL"), "spam");
+  assert.equal(classifySignature("Sanesecurity.Scam.4.UNOFFICIAL"), "spam");
+  assert.equal(classifySignature("Heuristics.Phishing.Email.SpoofedDomain"), "spam");
+  assert.equal(classifySignature("Heuristics.Encrypted.Zip"), "encrypted");
+});
+
+test("scanRawMessage delivers spam-pattern and encrypted hits as flags, blocks malware", async () => {
+  const scanner = async (b: Buffer): Promise<ClamAvScanResult> => {
+    const s = b.toString();
+    if (s.includes("JUNK")) return { clean: false, status: "infected", signature: "Sanesecurity.Junk.1.UNOFFICIAL" };
+    if (s.includes("LOCKED")) return { clean: false, status: "infected", signature: "Heuristics.Encrypted.Zip" };
+    if (s.includes("EICAR")) return { clean: false, status: "infected", signature: "Win.Test.EICAR_HDB-1" };
+    return { clean: true, status: "clean" };
+  };
+  const spam = await scanRawMessage(Buffer.from("JUNK body"), [], scanner);
+  assert.equal(spam.clean, true);
+  assert.deepEqual(spam.flags?.map((f) => f.category), ["spam"]);
+
+  const locked = await scanRawMessage(Buffer.from("LOCKED"), [{ filename: "invoice.zip", content: Buffer.from("LOCKED") }], scanner);
+  assert.equal(locked.clean, true);
+  assert.equal(locked.flags?.length, 1, "same signature in message and attachment counted once");
+  assert.equal(locked.flags?.[0].category, "encrypted");
+
+  // Spam pattern in the body must not hide real malware in an attachment.
+  const mixed = await scanRawMessage(Buffer.from("JUNK"), [{ filename: "a.exe", content: Buffer.from("EICAR") }], scanner);
+  assert.equal(mixed.clean, false);
+});
+
+test("rspamd: envelope headers and actions", () => {
+  assert.deepEqual(rspamdHeaders({ ip: "::ffff:1.2.3.4", helo: "mx.example", mailFrom: "a@example.com", rcptTo: ["b@zinq.test"] }), {
+    IP: "1.2.3.4",
+    Helo: "mx.example",
+    From: "a@example.com",
+    Rcpt: "b@zinq.test",
+  });
+  assert.equal(decideFromRspamd({ score: 2, action: "no action" })?.isSpam, false);
+  assert.equal(decideFromRspamd({ score: 7, action: "add header" })?.isSpam, true);
+  const rej = decideFromRspamd({ score: 18, action: "reject" });
+  assert.equal(rej?.reject, true);
+  assert.equal(decideFromRspamd({ action: "no action" }), null);
+});
+
+test("learning: which folder moves teach the filter", () => {
+  assert.equal(learnKindForMove("inbox", "spam"), "spam");
+  assert.equal(learnKindForMove("archive", "spam"), "spam");
+  assert.equal(learnKindForMove("spam", "inbox"), "ham");
+  assert.equal(learnKindForMove("spam", "trash"), null);
+  assert.equal(learnKindForMove("inbox", "archive"), null);
+  process.env.ZINQ_RSPAMD_URL = "http://rspamd:11333";
+  assert.equal(rspamdControllerUrl(), "http://rspamd:11334");
+  delete process.env.ZINQ_RSPAMD_URL;
+  assert.equal(rspamdControllerUrl(), "");
+});
+
+test("password-protected attachment shows a warning", () => {
+  const r = assessMessageRisk({
+    fromEmail: "a@partner.example",
+    fromName: "A",
+    authSpf: "pass",
+    authDkim: "pass",
+    authDmarc: "pass",
+    folder: "inbox",
+    ownDomains: ["zinq.test"],
+    spamReasons: ["rspamd:no action", "encrypted-attachment:invoice.zip"],
+  });
+  assert.equal(r.level, "caution");
+  assert.match(r.reasons[0], /invoice\.zip is password-protected/);
+});
