@@ -60,6 +60,12 @@ test("buildEmailSrcDoc preserves readability and button link colors in dark mode
   const plainDoc = buildEmailSrcDoc(plainHtmlEmail, true, false);
   assert.equal(plainDoc.includes("background: transparent;"), true);
   assert.equal(plainDoc.includes("color: #e2e8f0 !important;"), true);
+
+  const nordicCardDoc = buildEmailSrcDoc(cardEmail, true, false, "nordic");
+  assert.equal(nordicCardDoc.includes("a { color: #0369A1; text-decoration: underline; }"), true);
+
+  const nebulaPlainDoc = buildEmailSrcDoc(plainHtmlEmail, true, false, "nebula");
+  assert.equal(nebulaPlainDoc.includes("a { color: #818CF8; text-decoration: underline; }"), true);
 });
 
 test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS records", () => {
