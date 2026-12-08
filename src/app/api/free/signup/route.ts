@@ -7,7 +7,7 @@ import {
   SESSION_COOKIE,
   signSessionToken,
 } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
@@ -215,6 +215,8 @@ export async function POST(req: NextRequest) {
     orgId,
     freeQuota
   );
+
+  createDefaultLabelsForUser(db, userId, { orgId });
 
   // Hold the same name on the other free domain for this user. It receives
   // nothing and can't be sent from until a paid upgrade switches it on.

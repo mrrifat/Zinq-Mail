@@ -139,15 +139,24 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-6">
-      <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
+      <div
+        style={{
+          backgroundColor: "var(--env-card-bg)",
+          borderColor: "var(--env-card-border)",
+        }}
+        className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden text-slate-900 dark:text-zinc-100"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800">
+        <div
+          style={{ borderColor: "var(--env-card-border)" }}
+          className="flex items-center justify-between px-5 py-3.5 border-b"
+        >
           <div className="flex items-center gap-2.5">
-            <UserPlus className="w-5 h-5 text-copper-700 dark:text-copper-400" />
-            <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-              Contacts & Address Book
+            <UserPlus className="w-5 h-5 text-[var(--env-accent-ink)]" />
+            <h2 className="font-[family-name:var(--font-display)] text-base font-semibold tracking-tight">
+              Contacts &amp; Address Book
             </h2>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+            <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--env-row-hover)] text-[var(--env-muted)] font-mono">
               {contacts.length}
             </span>
           </div>
@@ -155,7 +164,8 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
             <button
               type="button"
               onClick={exportCsv}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+              style={{ borderColor: "var(--env-card-border)" }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border hover:bg-[var(--env-row-hover)] cursor-pointer transition"
             >
               <Download className="w-3.5 h-3.5" />
               Export CSV
@@ -172,7 +182,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                   is_favorite: 0,
                 })
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-copper-500 hover:bg-copper-600 text-[#11151B]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold btn-zinq-primary cursor-pointer transition"
             >
               <Plus className="w-3.5 h-3.5" />
               New contact
@@ -181,7 +191,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Close contacts"
-              className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="p-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
             >
               <X className="w-4 h-4" />
             </button>

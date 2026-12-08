@@ -70,7 +70,7 @@ export async function POST() {
        VALUES (?, ?, 'Alex Rivera', ?, ?, ?, 'member', '#4f46e5')`
     ).run(userId, demoEmail, passwordHash, domain.org_id || "org-default", domain.id);
 
-    createDefaultLabelsForUser(db, userId);
+    createDefaultLabelsForUser(db, userId, { orgId: domain.org_id || "org-default" });
     seedWelcomeMessages(db, userId, demoEmail, "Alex Rivera", domain.name);
 
     user = {

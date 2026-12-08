@@ -97,24 +97,34 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-3xl max-h-[88vh] bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
+      <div
+        style={{
+          backgroundColor: "var(--env-card-bg)",
+          borderColor: "var(--env-card-border)",
+        }}
+        className="w-full max-w-3xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-zinc-100"
+      >
+        <div
+          style={{ borderColor: "var(--env-card-border)" }}
+          className="px-6 py-4 border-b flex items-center justify-between"
+        >
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-copper-50 dark:bg-copper-500/10 text-copper-700 dark:text-copper-400">
+            <div className="p-2 rounded-xl bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)]">
               <Globe className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              <h2 className="font-[family-name:var(--font-display)] text-base font-semibold tracking-tight">
                 Custom Domains &amp; DNS Setup
               </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
+              <p className="text-xs text-[var(--env-muted)]">
                 Add your domain and configure MX, SPF, DKIM, and DMARC records
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+            className="p-2 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
+            aria-label="Close domains"
           >
             <X className="h-4 w-4" />
           </button>

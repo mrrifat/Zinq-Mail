@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
       avatarColor
     );
 
-    createDefaultLabelsForUser(db, userId);
+    createDefaultLabelsForUser(db, userId, { orgId: domain.org_id || "org-default" });
     seedWelcomeMessages(db, userId, email, parsed.data.name.trim(), domain.name);
 
     const sessionId = createUserSession(userId, {

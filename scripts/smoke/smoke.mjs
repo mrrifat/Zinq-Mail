@@ -89,7 +89,7 @@ await call("POST", "/api/messages", { to: ["later@example.com"], subject: "Later
 if (first) await call("POST", "/api/messages", { to: ["friend@example.org"], subject: "Re: Inbound smoke", textBody: "reply", threadId: first.threadId || first.thread_id, inReplyTo: first.messageIdHeader || first.message_id_header });
 
 // Organising
-const lab = await call("POST", "/api/labels", { name: "Clients", color: "#22aa66" });
+const lab = await call("POST", "/api/labels", { name: "SmokeTest", color: "#22aa66" });
 await call("GET", "/api/labels");
 const labelId = lab.data?.label?.id || lab.data?.id;
 if (first && labelId) await call("PATCH", `/api/messages/${first.id}`, { addLabelId: labelId });

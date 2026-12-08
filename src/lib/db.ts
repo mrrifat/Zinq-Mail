@@ -11,6 +11,11 @@ import {
 } from "./storage/postgres-adapter";
 import { runMigrations } from "./migrations";
 import { getBlobStorage, migrateBase64Attachments } from "./storage/blob";
+import {
+  getDefaultLabelsForAccountType,
+  getLabelAccountTypeForOrg,
+  type LabelAccountType,
+} from "./labels/defaults";
 
 const globalForDb = globalThis as unknown as {
   __zinqDb?: DatabaseSync;
@@ -144,13 +149,24 @@ export function getDbAdapter(): DbAdapter {
   return globalForDb.__zinqAdapter!;
 }
 
-export function createDefaultLabelsForUser(db: DatabaseSync, userId: string) {
-  const defaults = [
-    { name: "Work", color: "#3b82f6" },
-    { name: "Personal", color: "#10b981" },
-    { name: "Receipts", color: "#f59e0b" },
-    { name: "Important", color: "#ef4444" },
-  ];
+export function createDefaultLabelsForUser(
+  db: DatabaseSync,
+  userId: string,
+  options?: { orgId?: string | null; accountType?: LabelAccountType }
+) {
+  let accountType = options?.accountType;
+  if (!accountType) {
+    let orgId = options?.orgId;
+    if (orgId === undefined) {
+      const user = db
+        .prepare("SELECT org_id FROM users WHERE id = ?")
+        .get(userId) as { org_id?: string | null } | undefined;
+      orgId = user?.org_id;
+    }
+    accountType = getLabelAccountTypeForOrg(orgId);
+  }
+
+  const defaults = getDefaultLabelsForAccountType(accountType);
   const stmt = db.prepare(
     "INSERT OR IGNORE INTO labels (id, user_id, name, color) VALUES (?, ?, ?, ?)"
   );

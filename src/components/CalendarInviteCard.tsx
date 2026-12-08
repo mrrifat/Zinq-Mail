@@ -88,7 +88,7 @@ export function CalendarInviteCard({ attachmentId }: { attachmentId: string }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">
-          <span className="h-8 w-8 rounded-lg bg-[#E8693A]/15 text-[#E8693A] flex items-center justify-center shrink-0">
+          <span className="h-8 w-8 rounded-lg bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)] flex items-center justify-center shrink-0">
             <Calendar className="h-4 w-4" />
           </span>
           <div className="min-w-0">

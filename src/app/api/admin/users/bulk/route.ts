@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
       quotaBytes
     );
 
-    createDefaultLabelsForUser(db, userId);
+    createDefaultLabelsForUser(db, userId, { orgId });
     created.push(email);
   }
 

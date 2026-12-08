@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
     quotaBytes
   );
 
-  createDefaultLabelsForUser(db, userId);
+  createDefaultLabelsForUser(db, userId, { orgId });
   seedWelcomeMessages(db, userId, email, parsed.data.name.trim(), domain.name);
 
   recordEeAuditIfActive(orgId, {
