@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-html";
+import { rewriteEmailHtmlForPrivacy } from "@/lib/mail/tracker-proxy";
 
 interface EmailBodyProps {
   htmlBody: string;
@@ -18,10 +19,13 @@ export function hasRemoteContent(html: string): boolean {
   return REMOTE_CONTENT_RE.test(html);
 }
 
-function contentPolicy(allowRemote: boolean): string {
-  return allowRemote
-    ? "default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *; font-src * data:; media-src *"
-    : "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
+function contentPolicy(allowRemote: boolean, proxyOnly: boolean): string {
+  if (!allowRemote) {
+    return "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
+  }
+  return proxyOnly
+    ? "default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; font-src data:"
+    : "default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *; font-src * data:; media-src *";
 }
 
 export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
@@ -71,7 +75,12 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
   }
 
   const sanitized = sanitizeEmailHtml(htmlBody);
-  const remote = hasRemoteContent(sanitized);
+  const privacy = rewriteEmailHtmlForPrivacy(sanitized, {
+    blockTrackers: true,
+    proxyImages: showRemote,
+  });
+  const bodyHtml = privacy.html;
+  const remote = hasRemoteContent(bodyHtml);
   const textColor = isDark ? "#e2e8f0" : "#1e293b";
   const mutedColor = isDark ? "#94a3b8" : "#64748b";
   const linkColor = isDark ? "#E8693A" : "#B4481C";
@@ -81,7 +90,7 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
 <html>
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="${contentPolicy(showRemote)}" />
+<meta http-equiv="Content-Security-Policy" content="${contentPolicy(showRemote, true)}" />
 <base target="_blank" />
 <style>
   html, body {
@@ -126,23 +135,35 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
   }
 </style>
 </head>
-<body>${sanitized}</body>
+<body>${bodyHtml}</body>
 </html>`;
 
   return (
     <>
-      {remote && !showRemote && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-black/10 dark:border-white/15 px-3 py-2 text-[12.5px] text-[var(--env-muted)]">
-          <span>
-            Images from the internet are hidden to protect your privacy.
-          </span>
-          <button
-            type="button"
-            onClick={() => setRemoteAllowedFor(htmlBody)}
-            className="font-medium text-[var(--env-text,inherit)] underline"
-          >
-            Show images
-          </button>
+      {((remote && !showRemote) || privacy.blockedTrackers > 0) && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 dark:border-white/15 px-3 py-2 text-[12.5px] text-[var(--env-muted)]">
+          <div className="flex flex-wrap items-center gap-2">
+            {privacy.blockedTrackers > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 text-[11px] font-medium">
+                Blocked {privacy.blockedTrackers}{" "}
+                {privacy.blockedTrackers === 1 ? "tracker" : "trackers"}
+              </span>
+            )}
+            {remote && !showRemote && (
+              <span>
+                External images are hidden to protect your privacy.
+              </span>
+            )}
+          </div>
+          {remote && !showRemote && (
+            <button
+              type="button"
+              onClick={() => setRemoteAllowedFor(htmlBody)}
+              className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
+            >
+              Show images via proxy
+            </button>
+          )}
         </div>
       )}
       <iframe

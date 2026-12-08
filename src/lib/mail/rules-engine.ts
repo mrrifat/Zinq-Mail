@@ -236,6 +236,31 @@ export function evaluateInboundRulesAndLists(
   return { folder, isRead, isStarred, labelIds, forwardTo, listOverride };
 }
 
+export function evaluateOutboundRuleLabels(
+  db: DatabaseSync,
+  userId: string,
+  msg: Omit<InboundMessageCandidate, "initialFolder">
+): string[] {
+  const labelIds: string[] = [];
+  const candidate: InboundMessageCandidate = { ...msg, initialFolder: "sent" };
+  const rules = listMailRules(db, userId).filter((r) => r.enabled === 1);
+  for (const rule of rules) {
+    if (rule.conditions.length === 0) continue;
+    const matched =
+      rule.match_mode === "all"
+        ? rule.conditions.every((c) => matchCondition(c, candidate))
+        : rule.conditions.some((c) => matchCondition(c, candidate));
+    if (!matched) continue;
+    for (const action of rule.actions) {
+      if (action.type === "apply_label" && action.value) {
+        if (!labelIds.includes(action.value)) labelIds.push(action.value);
+      }
+    }
+    if (rule.stop_processing) break;
+  }
+  return labelIds;
+}
+
 export function applyRulesToExistingMessages(
   db: DatabaseSync,
   userId: string

@@ -90,6 +90,13 @@ export interface MessageDetail extends MessageSummary {
     content_type: string;
     size: number;
   }>;
+  unsubscribe?: {
+    available: boolean;
+    oneClick: boolean;
+    url: string;
+    mailto: string;
+    unsubscribed: boolean;
+  };
 }
 
 export type FolderKey =

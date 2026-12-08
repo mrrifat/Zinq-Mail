@@ -8,6 +8,8 @@ import { notifyMailboxChange } from "@/lib/mail/imap-store";
 import { assessMessageRisk } from "@/lib/mail/phishing";
 import { getSmimeResults } from "@/lib/mail/smime";
 import { learnFromMove } from "@/lib/mail/spam-learn";
+import { getMessageUnsubscribeInfo } from "@/lib/mail/unsubscribe";
+import { getSharedThreadCollab } from "@/lib/mail/shared-collab";
 
 export async function GET(
   _req: NextRequest,
@@ -96,18 +98,31 @@ export async function GET(
       spamReasons: parseReasons(m.spam_reasons),
     });
   const smime = getSmimeResults(db, Array.from(new Set([id, ...threadMessages.map((t) => String(t.id))])));
+  const unsubscribe = getMessageUnsubscribeInfo(db, {
+    userId: user.id,
+    messageId: id,
+    fromEmail: String(msg.from_email || ""),
+    htmlBody: String(msg.html_body || ""),
+    textBody: String(msg.text_body || ""),
+  });
+  const sharedAliasId = String(msg.shared_alias_id || "");
+  const sharedCollab = sharedAliasId
+    ? getSharedThreadCollab(db, sharedAliasId, String(msg.thread_id || ""))
+    : null;
 
   return NextResponse.json({
     message: {
       ...msg,
       risk: riskOf(msg),
       smime: smime.get(id) || null,
+      unsubscribe,
       to_emails: JSON.parse((msg.to_emails as string) || "[]"),
       cc_emails: JSON.parse((msg.cc_emails as string) || "[]"),
       bcc_emails: JSON.parse((msg.bcc_emails as string) || "[]"),
       attachments,
       labels,
     },
+    sharedCollab,
     thread: threadMessages.map((t) => ({
       ...t,
       risk: riskOf(t),
