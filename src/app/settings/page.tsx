@@ -65,30 +65,40 @@ type SectionId =
   | "appearance"
   | "shortcuts";
 
+type SectionGroup = "General" | "Mail & Workflow" | "Security & Apps" | "Data & Developers";
+
 interface SectionDef {
   id: SectionId;
   label: string;
+  group: SectionGroup;
   keywords: string;
   icon: typeof User;
 }
 
+const SECTION_GROUPS: SectionGroup[] = [
+  "General",
+  "Mail & Workflow",
+  "Security & Apps",
+  "Data & Developers",
+];
+
 const SECTIONS: SectionDef[] = [
-  { id: "account", label: "Account", keywords: "name avatar timezone language date time plan storage", icon: User },
-  { id: "layout", label: "Mail layout", keywords: "reading pane density conversation preview avatars mark read delete archive", icon: LayoutPanelLeft },
-  { id: "compose", label: "Compose & reply", keywords: "font size rich plain signature reply all undo send later cc bcc attachment", icon: FilePenLine },
-  { id: "addresses", label: "Addresses & aliases", keywords: "alias send as default from per-address", icon: AtSign },
-  { id: "autoreply", label: "Automatic replies", keywords: "vacation out of office responder", icon: PlaneTakeoff },
-  { id: "forwarding", label: "Forwarding", keywords: "forward copy archive delete verify", icon: Forward },
-  { id: "rules", label: "Filters & rules", keywords: "sieve filter condition action folder label star", icon: Filter },
-  { id: "blockedsafe", label: "Blocked & safe senders", keywords: "spam block allow safe domain sensitivity", icon: Ban },
-  { id: "labels", label: "Labels & folders", keywords: "rename color reorder sidebar unread", icon: FolderKanban },
-  { id: "notifications", label: "Notifications", keywords: "desktop sound digest important", icon: Bell },
-  { id: "security", label: "Security", keywords: "password 2fa totp app passwords sessions activity recovery", icon: Shield },
-  { id: "apps", label: "Email apps", keywords: "imap smtp autoconfig mobileconfig qr caldav carddav", icon: Smartphone },
-  { id: "developers", label: "API, MCP & Webhooks", keywords: "api key rest mcp webhook developer automation", icon: Code2 },
-  { id: "importexport", label: "Import & export", keywords: "gmail microsoft mbox eml migration", icon: Download },
-  { id: "appearance", label: "Appearance", keywords: "theme dark mode accent", icon: Palette },
-  { id: "shortcuts", label: "Keyboard shortcuts", keywords: "keys hotkeys navigation", icon: Keyboard },
+  { id: "account", label: "Account", group: "General", keywords: "name avatar timezone language date time plan storage", icon: User },
+  { id: "appearance", label: "Appearance", group: "General", keywords: "theme dark mode accent cream", icon: Palette },
+  { id: "notifications", label: "Notifications", group: "General", keywords: "desktop sound digest important", icon: Bell },
+  { id: "shortcuts", label: "Keyboard shortcuts", group: "General", keywords: "keys hotkeys navigation", icon: Keyboard },
+  { id: "layout", label: "Mail layout", group: "Mail & Workflow", keywords: "reading pane density conversation preview avatars mark read delete archive", icon: LayoutPanelLeft },
+  { id: "compose", label: "Compose & reply", group: "Mail & Workflow", keywords: "font size rich plain signature reply all undo send later cc bcc attachment", icon: FilePenLine },
+  { id: "addresses", label: "Addresses & aliases", group: "Mail & Workflow", keywords: "alias send as default from per-address", icon: AtSign },
+  { id: "labels", label: "Labels & folders", group: "Mail & Workflow", keywords: "rename color reorder sidebar unread", icon: FolderKanban },
+  { id: "autoreply", label: "Automatic replies", group: "Mail & Workflow", keywords: "vacation out of office responder", icon: PlaneTakeoff },
+  { id: "forwarding", label: "Forwarding", group: "Mail & Workflow", keywords: "forward copy archive delete verify", icon: Forward },
+  { id: "rules", label: "Filters & rules", group: "Mail & Workflow", keywords: "sieve filter condition action folder label star", icon: Filter },
+  { id: "blockedsafe", label: "Blocked & safe senders", group: "Mail & Workflow", keywords: "spam block allow safe domain sensitivity", icon: Ban },
+  { id: "security", label: "Security", group: "Security & Apps", keywords: "password 2fa totp passkey app passwords sessions activity recovery", icon: Shield },
+  { id: "apps", label: "Email apps", group: "Security & Apps", keywords: "imap smtp autoconfig mobileconfig qr caldav carddav", icon: Smartphone },
+  { id: "developers", label: "API, MCP & Webhooks", group: "Data & Developers", keywords: "api key rest mcp webhook developer automation", icon: Code2 },
+  { id: "importexport", label: "Import & export", group: "Data & Developers", keywords: "gmail microsoft mbox eml migration", icon: Download },
 ];
 
 interface SessionUser {
@@ -278,6 +288,14 @@ function SettingsPageInner() {
           "zinq_shortcuts_enabled",
           String(data.preferences.shortcutsEnabled)
         );
+        localStorage.setItem(
+          "zinq_follow_system_dark",
+          String(Boolean(data.preferences.followSystemDark))
+        );
+        if (data.preferences.followSystemDark) {
+          const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+          applyZinqTheme(prefersDark ? "zinq-dark" : "zinq-light");
+        }
       }
 
       setBanner({ type: "ok", text: "Settings saved" });
@@ -326,7 +344,7 @@ function SettingsPageInner() {
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="h-14 border-b px-4 md:px-6 flex items-center justify-between shrink-0 sticky top-0 z-30"
+        className="h-[52px] border-b px-4 md:px-6 flex items-center justify-between shrink-0 sticky top-0 z-30"
       >
         <div className="flex items-center gap-3">
           <Link
@@ -345,23 +363,16 @@ function SettingsPageInner() {
               backgroundColor: "var(--env-canvas-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:opacity-85 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)]"
+            className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-medium hover:bg-[var(--env-row-hover)] transition zinq-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)]"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to Inbox
           </Link>
           <div className="h-4 w-px bg-[var(--env-card-border)]" />
           <div className="flex items-center gap-2">
-            <span
-              style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
-              }}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md font-bold text-xs"
-            >
-              Z
-            </span>
-            <span className="font-[family-name:var(--font-display)] font-semibold text-sm tracking-tight">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/zinq-mark.svg" alt="" className="h-5 w-5 rounded-md" />
+            <span className="font-[family-name:var(--font-display)] font-semibold text-sm tracking-[-0.01em]">
               Settings
             </span>
           </div>
@@ -369,32 +380,32 @@ function SettingsPageInner() {
 
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="text-right hidden sm:block min-w-0">
-            <div className="text-xs font-semibold truncate">
+            <div className="text-[12.5px] font-medium truncate">
               {draftProfile.name || user.name}
             </div>
-            <div className="text-[11px] font-mono text-[#4B5563] dark:text-[#B4BDC8] truncate">
+            <div className="text-[10.5px] font-mono text-[var(--env-muted)] truncate">
               {user.email}
             </div>
           </div>
           <div
             style={{ backgroundColor: draftProfile.avatarColor || "#11151B" }}
-            className="h-8 w-8 rounded-full text-white text-xs font-semibold flex items-center justify-center shrink-0"
+            className="h-7 w-7 rounded-lg text-white text-[11px] font-semibold flex items-center justify-center shrink-0"
           >
             {(draftProfile.name || user.email).slice(0, 2).toUpperCase()}
           </div>
         </div>
       </header>
 
-      {/* Main 2-Column Outlook Shell */}
+      {/* Main 2-Column Settings Shell */}
       <div className="flex-1 max-w-6xl w-full mx-auto flex flex-col md:flex-row gap-6 p-4 md:p-6">
         {/* Left Navigation Column */}
         <aside
           className={`${
             mobileDrillIn ? "hidden md:block" : "block"
-          } w-full md:w-64 shrink-0 space-y-3`}
+          } w-full md:w-60 shrink-0 space-y-3`}
         >
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#4B5563] dark:text-[#9AA3AE]" />
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--env-muted)]" />
             <input
               type="search"
               value={searchQuery}
@@ -405,56 +416,72 @@ function SettingsPageInner() {
                 backgroundColor: "var(--env-card-bg)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="w-full min-h-[44px] sm:min-h-[38px] pl-9 pr-8 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+              className="w-full min-h-[44px] sm:min-h-[36px] pl-9 pr-8 rounded-xl border text-[13px] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70 transition"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Clear settings search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-[#4B5563] hover:text-[#11151B]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-[var(--env-muted)] hover:text-current cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          <nav aria-label="Settings sections" className="space-y-0.5">
-            {filteredSections.map((sec) => {
-              const Icon = sec.icon;
-              const active = activeSection === sec.id;
+          <nav aria-label="Settings sections" className="space-y-4">
+            {(searchQuery.trim() ? [null] : SECTION_GROUPS).map((group) => {
+              const items = group
+                ? filteredSections.filter((s) => s.group === group)
+                : filteredSections;
+              if (items.length === 0) return null;
               return (
-                <button
-                  key={sec.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveSection(sec.id);
-                    setMobileDrillIn(true);
-                  }}
-                  style={
-                    active
-                      ? {
-                          backgroundColor: "var(--env-accent)",
-                          color: "var(--env-on-accent)",
+                <div key={group ?? "search"} className="space-y-0.5">
+                  {group && (
+                    <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--env-muted)]">
+                      {group}
+                    </div>
+                  )}
+                  {items.map((sec) => {
+                    const Icon = sec.icon;
+                    const active = activeSection === sec.id;
+                    return (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveSection(sec.id);
+                          setMobileDrillIn(true);
+                        }}
+                        style={
+                          active
+                            ? { backgroundColor: "var(--env-nav-active)" }
+                            : undefined
                         }
-                      : undefined
-                  }
-                  className={`w-full min-h-[44px] sm:min-h-[36px] px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-between gap-2.5 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
-                    active
-                      ? "font-semibold"
-                      : "text-[#374151] dark:text-[#D1D5DB] hover:bg-black/5 dark:hover:bg-white/5"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{sec.label}</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 md:hidden opacity-60 shrink-0" />
-                </button>
+                        className={`relative w-full min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2.5 transition cursor-pointer zinq-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
+                          active
+                            ? "font-semibold text-[#11151B] dark:text-[#EEF1EA]"
+                            : "font-medium text-[var(--env-muted)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] hover:bg-[var(--env-row-hover)]"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon
+                            className={`w-4 h-4 shrink-0 ${
+                              active ? "text-[var(--env-accent-ink)]" : "opacity-80"
+                            }`}
+                          />
+                          <span className="truncate">{sec.label}</span>
+                        </span>
+                        <ChevronRight className="w-4 h-4 md:hidden opacity-60 shrink-0" />
+                      </button>
+                    );
+                  })}
+                </div>
               );
             })}
             {filteredSections.length === 0 && (
-              <p className="px-3 py-4 text-xs text-[#4B5563] dark:text-[#B4BDC8]">
+              <p className="px-3 py-4 text-xs text-[var(--env-muted)]">
                 No matching settings found.
               </p>
             )}
@@ -573,7 +600,7 @@ function SettingsPageInner() {
                 backgroundColor: "var(--env-card-bg)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[calc(100%-22rem)] max-w-3xl rounded-xl border shadow-xl px-4 py-3 flex items-center justify-between gap-3 z-40"
+              className="zinq-popover origin-bottom fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[calc(100%-22rem)] max-w-3xl rounded-2xl border shadow-xl px-4 py-3 flex items-center justify-between gap-3 z-40"
             >
               <span className="text-xs sm:text-sm font-medium">
                 You have unsaved changes
@@ -584,7 +611,7 @@ function SettingsPageInner() {
                   onClick={handleDiscard}
                   disabled={saving}
                   style={{ borderColor: "var(--env-card-border)" }}
-                  className="min-h-[44px] sm:min-h-[34px] px-3.5 py-1.5 rounded-lg border text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[34px] px-3.5 py-1.5 rounded-xl border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
                 >
                   Discard
                 </button>
@@ -592,11 +619,7 @@ function SettingsPageInner() {
                   type="button"
                   onClick={handleSave}
                   disabled={saving}
-                  style={{
-                    backgroundColor: "var(--env-accent)",
-                    color: "var(--env-on-accent)",
-                  }}
-                  className="min-h-[44px] sm:min-h-[34px] px-4 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] sm:min-h-[34px] px-4 py-1.5 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {saving ? "Saving..." : "Save"}
                 </button>

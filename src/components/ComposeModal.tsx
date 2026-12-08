@@ -359,12 +359,16 @@ export function ComposeModal({
 
   return (
     <div
-      className={`fixed z-50 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl shadow-slate-900/20 dark:shadow-black/60 flex flex-col overflow-hidden transition-all ${
+      style={{
+        backgroundColor: "var(--env-card-bg)",
+        borderColor: "var(--env-card-border)",
+      }}
+      className={`zinq-popover origin-bottom-right fixed z-50 border shadow-2xl shadow-black/20 dark:shadow-black/60 flex flex-col overflow-hidden text-[#11151B] dark:text-[#EEF1EA] ${
         expanded
           ? "inset-6 rounded-2xl"
           : minimized
             ? "bottom-0 right-6 w-80 rounded-t-2xl"
-            : "bottom-0 right-4 sm:right-8 w-[calc(100vw-2rem)] sm:w-[580px] h-[540px] rounded-t-2xl"
+            : "bottom-0 right-4 sm:right-8 w-[calc(100vw-2rem)] sm:w-[600px] h-[560px] rounded-t-2xl"
       }`}
     >
       {/* Header */}
@@ -420,15 +424,18 @@ export function ComposeModal({
       {!minimized && (
         <>
           {/* Fields */}
-          <div className="divide-y divide-slate-100 dark:divide-zinc-800 text-sm">
-            <div className="px-4 py-2 flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
-              <span className="w-8">From</span>
+          <div
+            style={{ borderColor: "var(--env-card-border)" }}
+            className="divide-y divide-[var(--env-card-border)] text-sm border-b"
+          >
+            <div className="px-4 py-2 flex items-center gap-2 text-xs text-[var(--env-muted)]">
+              <span className="w-11 shrink-0 font-medium">From</span>
               {addresses.length > 1 ? (
                 <select
                   aria-label="Send from address"
                   value={selectedFrom}
                   onChange={(e) => handleFromChange(e.target.value)}
-                  className="bg-transparent font-medium text-slate-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
+                  className="bg-transparent font-medium text-slate-900 dark:text-zinc-100 focus:outline-none cursor-pointer"
                 >
                   {addresses.map((a) => (
                     <option
@@ -441,14 +448,14 @@ export function ComposeModal({
                   ))}
                 </select>
               ) : (
-                <span className="font-medium text-slate-800 dark:text-zinc-200">
+                <span className="font-mono text-[12px] font-medium text-slate-800 dark:text-zinc-200">
                   {selectedFrom}
                 </span>
               )}
             </div>
 
             <div className="px-4 py-2 flex items-center gap-2">
-              <span className="text-xs text-slate-500 dark:text-zinc-400 w-8">
+              <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">
                 To
               </span>
               <EmailAutocompleteInput
@@ -461,7 +468,7 @@ export function ComposeModal({
               <button
                 type="button"
                 onClick={() => setShowCcBcc(!showCcBcc)}
-                className="text-xs text-slate-500 hover:text-[var(--env-accent-ink)] dark:text-zinc-400 shrink-0"
+                className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-accent-ink)] shrink-0 cursor-pointer transition"
               >
                 Cc/Bcc
               </button>
@@ -470,7 +477,7 @@ export function ComposeModal({
             {showCcBcc && (
               <>
                 <div className="px-4 py-2 flex items-center gap-2">
-                  <span className="text-xs text-slate-500 dark:text-zinc-400 w-8">
+                  <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">
                     Cc
                   </span>
                   <EmailAutocompleteInput
@@ -482,7 +489,7 @@ export function ComposeModal({
                   />
                 </div>
                 <div className="px-4 py-2 flex items-center gap-2">
-                  <span className="text-xs text-slate-500 dark:text-zinc-400 w-8">
+                  <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">
                     Bcc
                   </span>
                   <EmailAutocompleteInput
@@ -496,13 +503,13 @@ export function ComposeModal({
               </>
             )}
 
-            <div className="px-4 py-2 flex items-center gap-2">
+            <div className="px-4 py-2.5 flex items-center gap-2">
               <input
                 type="text"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Subject"
-                className="flex-1 bg-transparent text-sm font-medium text-slate-900 dark:text-white focus:outline-none"
+                className="flex-1 bg-transparent text-[14px] font-semibold text-slate-900 dark:text-white focus:outline-none"
               />
             </div>
           </div>
@@ -553,7 +560,10 @@ export function ComposeModal({
           )}
 
           {/* Footer Toolbar */}
-          <div className="relative px-4 py-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-zinc-950/60">
+          <div
+            style={{ borderColor: "var(--env-card-border)" }}
+            className="relative px-4 py-3 border-t flex items-center justify-between gap-2 bg-[var(--env-row-hover)]"
+          >
             <div className="flex items-center gap-1.5 flex-wrap">
               {/* Split Send + Schedule Send button */}
               <div className="relative inline-flex rounded-full shadow-sm">
