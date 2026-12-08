@@ -212,7 +212,7 @@ export function scimCreateUser(
     org?.default_quota_bytes || 5 * 1024 * 1024 * 1024,
     payload.externalId || ""
   );
-  createDefaultLabelsForUser(db, userId);
+  createDefaultLabelsForUser(db, userId, { orgId });
 
   recordAuditEvent(db, {
     orgId,

@@ -7,7 +7,7 @@ import {
   SESSION_COOKIE,
   signSessionToken,
 } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { REF_COOKIE, saveOrgReferral } from "@/lib/cloud/affiliate";
@@ -136,6 +136,8 @@ export async function POST(req: NextRequest) {
     orgId,
     plan.pooledStorageBytes
   );
+
+  createDefaultLabelsForUser(db, userId, { orgId });
 
   // Credit the affiliate whose link brought this visitor, if any.
   saveOrgReferral(orgId, req.cookies.get(REF_COOKIE)?.value);
