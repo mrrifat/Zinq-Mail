@@ -16,6 +16,8 @@ export interface MessageRiskInput {
   folder?: string;
   /** The reader's own domains (their address and their org's domains). */
   ownDomains: string[];
+  /** Stored delivery notes (spam_reasons), e.g. "encrypted-attachment:file.zip". */
+  spamReasons?: string[];
 }
 
 export interface MessageRisk {
@@ -111,6 +113,16 @@ export function assessMessageRisk(input: MessageRiskInput): MessageRisk {
   const replyDomain = input.replyTo ? domainOf(input.replyTo) : "";
   if (replyDomain && fromDomain && baseDomain(replyDomain) !== baseDomain(fromDomain) && !authenticated) {
     bump("caution", `Replies would go to a different domain (${replyDomain}).`);
+  }
+
+  const locked = (input.spamReasons || [])
+    .filter((r) => r.startsWith("encrypted-attachment:"))
+    .map((r) => r.slice("encrypted-attachment:".length));
+  if (locked.length) {
+    bump(
+      "caution",
+      `${locked.length === 1 ? `The attachment ${locked[0]} is` : `${locked.length} attachments are`} password-protected, so our virus scanner couldn't look inside. Only open it if you expected it from this sender.`
+    );
   }
 
   if (level === "none" && dkim !== "pass" && dmarc !== "pass" && (spf === "softfail" || spf === "neutral")) {

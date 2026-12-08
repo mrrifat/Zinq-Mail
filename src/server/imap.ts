@@ -24,6 +24,7 @@ import { addStorageUsage } from "../lib/mail/routing";
 import { permanentlyDeleteMessage } from "../lib/mail/message-cleanup";
 import { scanRawMessage } from "../lib/mail/clamav";
 import { readProxyHeader, streamWithPrefix } from "../lib/mail/proxy-protocol";
+import { learnFromMove } from "../lib/mail/spam-learn";
 
 export interface ImapServerOptions {
   tls?: { key: Buffer; cert: Buffer } | null;
@@ -1463,6 +1464,8 @@ class ImapSession {
         db.prepare(
           "UPDATE messages SET folder = ?, imap_uid = ?, is_deleted = 0 WHERE id = ?"
         ).run(destDef.dbFolder, newUid, msg.id);
+        // Moving into/out of Junk in a mail app teaches the spam filter.
+        learnFromMove(msg.raw_storage_key, this.selectedFolder.dbFolder, destDef.dbFolder);
         this.sendLine(`* ${msg.seq - offset} EXPUNGE`);
         offset++;
       }
