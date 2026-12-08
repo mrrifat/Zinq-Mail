@@ -83,11 +83,19 @@ Tagline: **"Business email without the per-seat tax."**
 - [ ] "Always show images from this sender"
 - [ ] Inline `cid:` images from attachments
 
+### Phase 11: Productivity, Security & Cloud Differentiation (December 2026)
+- [x] 2FA single-use backup recovery codes (`totp_recovery_codes`, generate/download/regenerate/consume at login)
+- [x] Webmail Calendar Invites (iTIP / iMIP): parse `.ics` attachments, Accept / Maybe / Decline, update calendar & send RSVP reply
+- [x] Gmail-style email translation via self-hosted LibreTranslate (`zinq-libretranslate`)
+- [x] Stronger ClamAV & Rspamd filtering (`deploy/mail-filter/` with `unbound`, `fangfrisch`, and Redis Bayes learning on Spam/Ham moves)
+- [x] Mail edge relay (`deploy/mail-edge/` with PROXY protocol) and `app.<domain>` webmail host split
+- [x] Cloud/Paid-gated features (`src/lib/cloud/feature-gate.ts`): auto follow-up nudges, shared team calendars, `/admin` deliverability & queue dashboard, and JMAP core sync (`/.well-known/jmap`)
+
 ## Next
-- [ ] Put the production `docker-compose` file (Caddy, rspamd, ClamAV, `ZINQ_EDITION`) in the repo so the server and the repo can't drift
+- [x] Put the production `docker-compose` and `Caddyfile` (`deploy/server/Caddyfile`, `docker-compose.yml`) in the repo so the server and the repo stay in sync
 - [x] Background worker (`src/server/worker.ts`) runs in production as `zinq-worker`, maintenance only (abuse scans, usage alerts, uptime, IP warm-up, admin jobs)
 - [ ] Postgres smoke suites in CI so SQL that only works on SQLite can't ship
 - [x] Buy `zinqmail.app` and `zinq.im` (`zinq.email` dropped: renewals too expensive)
 - [x] One name across both free domains, held address, signup limits per network, Cloudflare Turnstile check
 - [ ] DNS (MX, SPF, DKIM, DMARC) and Mailgun for both free domains, then switch on `FREE_MAIL_ENABLED`
-- [ ] Paid personal upgrade that switches the held address on (price to be decided)
+- [x] Paid Zinq Personal ($2/month) upgrade that switches the held address on
