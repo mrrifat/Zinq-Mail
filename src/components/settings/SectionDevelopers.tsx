@@ -1,8 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KeyRound, Webhook, Terminal, Plus, Trash2, Copy, Check, Send, ShieldCheck, ExternalLink } from "lucide-react";
-import { SectionHeader, SettingCard } from "./SettingsUi";
+import {
+  KeyRound,
+  Webhook,
+  Plus,
+  Trash2,
+  Copy,
+  Check,
+  Send,
+  ShieldCheck,
+  ArrowUpRight,
+  ChevronRight,
+  Sparkles,
+} from "lucide-react";
+import { ActionButton, SectionHeader, SettingCard } from "./SettingsUi";
+import {
+  AntigravityIcon,
+  ClaudeIcon,
+  CursorIcon,
+  OpenAiIcon,
+  VsCodeIcon,
+} from "./McpClientIcons";
 
 interface ApiKeyItem {
   id: string;
@@ -170,236 +189,364 @@ export function SectionDevelopers() {
 
   function copyMcpOnly(label: string) {
     navigator.clipboard.writeText(mcpUrl);
-    setConnectNotice(`MCP URL copied — add "${mcpUrl}" in ${label} and sign in with OAuth.`);
+    setConnectNotice(`MCP URL copied — add "${mcpUrl}" in ${label} to sign in with OAuth.`);
   }
+
+  function copyAntigravityConfig() {
+    const cfg = JSON.stringify(
+      { mcpServers: { "zinq-mail": { serverUrl: mcpUrl } } },
+      null,
+      2
+    );
+    navigator.clipboard.writeText(cfg);
+    setConnectNotice(
+      "Antigravity mcp_config.json snippet copied — paste into Settings → Manage MCP Servers (View raw config)."
+    );
+  }
+
+  const tileBaseClass =
+    "group flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left shadow-2xs transition-all hover:bg-[var(--env-row-hover)] hover:border-[var(--env-accent)]/40 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)]";
 
   return (
     <div className="space-y-5">
       <SectionHeader
         title="API, MCP & Webhooks"
-        description="Connect external apps, AI agents (MCP), and automation pipelines to your Zinq Mail account."
+        description="Connect external apps, AI assistants over MCP, and automation pipelines to your Zinq Mail account."
       />
 
       <SettingCard
         title="Public REST API Keys"
         description="Authenticate requests to /api/v1/messages, /api/v1/contacts, and /api/mcp using Authorization: Bearer <key>."
       >
-        <form onSubmit={createKey} className="py-3 flex flex-wrap gap-2">
-          <input
-            type="text"
-            placeholder="Key name (e.g. Zapier or Cursor MCP)"
-            value={keyName}
-            onChange={(e) => setKeyName(e.target.value)}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="flex-1 min-w-[200px] rounded-lg border px-3 py-1.5 text-xs"
-          />
-          <button
-            type="submit"
-            disabled={!keyName.trim()}
-            style={{
-              backgroundColor: "var(--env-accent)",
-              color: "var(--env-on-accent)",
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Generate API key
-          </button>
-        </form>
+        <div className="py-3 first:pt-0 space-y-3">
+          <form onSubmit={createKey} className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              placeholder="Key name (e.g. Zapier or CI script)"
+              value={keyName}
+              onChange={(e) => setKeyName(e.target.value)}
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className="flex-1 min-w-[200px] h-9 rounded-lg border px-3 text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+            />
+            <ActionButton
+              type="submit"
+              variant="primary"
+              disabled={!keyName.trim()}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Generate API key
+            </ActionButton>
+          </form>
 
-        {newRawKey && (
-          <div className="mb-3 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-3 text-xs space-y-1.5">
-            <div className="font-semibold text-emerald-800 dark:text-emerald-200">
-              Copy your new API key now — it won&apos;t be shown again:
-            </div>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 font-mono break-all">{newRawKey}</code>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(newRawKey);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                }}
-                className="p-1.5 rounded border border-emerald-300 dark:border-emerald-700"
-              >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="divide-y divide-black/5 dark:divide-white/5">
-          {apiKeys.map((k) => (
-            <div key={k.id} className="py-2.5 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-3.5 h-3.5 opacity-60" />
-                <span className="font-semibold">{k.name}</span>
-                <code className="font-mono opacity-70">{k.key_prefix}...</code>
+          {newRawKey && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs space-y-1.5">
+              <div className="font-semibold text-emerald-800 dark:text-emerald-200">
+                Copy your new API key now — it won&apos;t be shown again:
               </div>
-              <button
-                type="button"
-                onClick={() => void revokeKey(k.id)}
-                className="text-red-600 hover:underline text-xs"
-              >
-                Revoke
-              </button>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 font-mono text-[12px] text-[#11151B] dark:text-[#EEF1EA] break-all">
+                  {newRawKey}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(newRawKey);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 px-2.5 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/10 cursor-pointer"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
             </div>
-          ))}
+          )}
+        </div>
+
+        <div className="py-3 last:pb-0">
+          {apiKeys.length === 0 ? (
+            <p className="text-xs text-[var(--env-muted)]">
+              No API keys yet. Create one above to authenticate REST API requests.
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--env-card-border)]">
+              {apiKeys.map((k) => (
+                <div key={k.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <KeyRound className="w-3.5 h-3.5 text-[var(--env-muted)] shrink-0" />
+                    <span className="font-medium text-[#11151B] dark:text-[#EEF1EA] truncate">
+                      {k.name}
+                    </span>
+                    <code className="rounded px-1.5 py-0.5 font-mono text-[11px] bg-black/[0.04] dark:bg-white/[0.06] text-[var(--env-muted)]">
+                      {k.key_prefix}...
+                    </code>
+                  </div>
+                  <ActionButton
+                    variant="danger"
+                    size="sm"
+                    onClick={() => void revokeKey(k.id)}
+                    className="shrink-0"
+                  >
+                    Revoke
+                  </ActionButton>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </SettingCard>
 
       <SettingCard
         title="Model Context Protocol (MCP) Server"
-        description="Connect AI assistants (Claude, ChatGPT, Cursor, VS Code, Antigravity) to read, search, and send emails, search contacts, and create calendar events."
+        description="Connect AI assistants to read, search, and send emails, search contacts, and create calendar events."
       >
-        <div className="py-3 space-y-3.5 text-xs">
-          <div className="space-y-2">
-            <div className="font-semibold text-[11px] uppercase tracking-wider opacity-60">
-              One-click connect
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => copyAndOpen("https://claude.ai/settings/connectors", "Claude Connectors")}
-                className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/15 px-3 py-2.5 text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-              >
-                <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-[#D97757]" fill="currentColor" aria-hidden="true">
-                  <path d="M12 2l2.1 6.4L20.5 6l-4.2 5.4L22 14l-6.4 1.6L18 22l-5.4-4.2L10 23l-.6-6.6L3 18l4.2-5.4L2 10l6.4-1.6L6 2l5.4 4.2L12 2z" />
-                </svg>
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold flex items-center gap-1">
-                    Claude <ExternalLink className="w-3 h-3 opacity-50" />
-                  </div>
-                  <div className="text-[10px] opacity-60 truncate">Copy &amp; open</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => copyAndOpen("https://chatgpt.com/#settings/Connectors", "ChatGPT Connectors")}
-                className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/15 px-3 py-2.5 text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-              >
-                <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="M12 3a4.5 4.5 0 0 1 4.2 2.9 4.5 4.5 0 0 1 3.3 6.1 4.5 4.5 0 0 1-1.9 6.6 4.5 4.5 0 0 1-6.9 1.4A4.5 4.5 0 0 1 4.5 17a4.5 4.5 0 0 1 0-6.4A4.5 4.5 0 0 1 7.8 4.9 4.5 4.5 0 0 1 12 3z" />
-                  <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
-                </svg>
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold flex items-center gap-1">
-                    ChatGPT <ExternalLink className="w-3 h-3 opacity-50" />
-                  </div>
-                  <div className="text-[10px] opacity-60 truncate">Copy &amp; open</div>
-                </div>
-              </button>
-
-              <a
-                href={cursorInstallUrl}
-                className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/15 px-3 py-2.5 text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-              >
-                <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="currentColor" aria-hidden="true">
-                  <path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3l6.8 3.8L12 12 5.2 8.1 12 4.3zm-7 5.5l6 3.4v6.5l-6-3.3V9.8zm8 9.9v-6.5l6-3.4v6.6l-6 3.3z" />
-                </svg>
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold">Cursor</div>
-                  <div className="text-[10px] opacity-60 truncate">1-click install</div>
-                </div>
-              </a>
-
-              <a
-                href={vscodeInstallUrl}
-                className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/15 px-3 py-2.5 text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-              >
-                <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-sky-500" fill="currentColor" aria-hidden="true">
-                  <path d="M17.5 2L8 10.5 3.8 7.3 2 8.5l4.3 3.5L2 15.5l1.8 1.2L8 13.5 17.5 22l4.5-2.2V4.2L17.5 2zm0 4.6v10.8L11 12l6.5-5.4z" />
-                </svg>
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold">VS Code</div>
-                  <div className="text-[10px] opacity-60 truncate">1-click install</div>
-                </div>
-              </a>
-
-              <button
-                type="button"
-                onClick={() => copyMcpOnly("Antigravity")}
-                className="flex items-center gap-2.5 rounded-xl border border-black/10 dark:border-white/15 px-3 py-2.5 text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-              >
-                <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-indigo-500" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M12 3L4 20l8-4 8 4L12 3z" />
-                </svg>
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold">Antigravity</div>
-                  <div className="text-[10px] opacity-60 truncate">Copy MCP URL</div>
-                </div>
-              </button>
-            </div>
-            {connectNotice && (
-              <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-[11px] text-emerald-700 dark:text-emerald-300">
-                {connectNotice}
-              </div>
-            )}
+        <div className="py-3 first:pt-0 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#11151B] dark:text-[#EEF1EA]">
+              Connect an AI client
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+              OAuth 2.1 + PKCE
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 font-semibold pt-1">
-            <Terminal className="w-3.5 h-3.5" />
-            MCP Server URL (OAuth enabled):
-          </div>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 rounded-lg bg-black/5 dark:bg-white/5 p-2.5 font-mono text-[11px] break-all">
-              {mcpUrl}
-            </code>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
               type="button"
+              onClick={() => copyAndOpen("https://claude.ai/settings/connectors", "Claude Connectors")}
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className={`${tileBaseClass} cursor-pointer`}
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#D97757]/12 text-[#D97757]">
+                <ClaudeIcon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-[#11151B] dark:text-[#EEF1EA]">
+                  Claude
+                </div>
+                <div className="text-[11px] text-[var(--env-muted)] truncate">
+                  Copy URL &amp; open Connectors
+                </div>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--env-muted)] opacity-60 group-hover:opacity-100 shrink-0 transition-opacity" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => copyAndOpen("https://chatgpt.com/#settings/Connectors", "ChatGPT Connectors")}
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className={`${tileBaseClass} cursor-pointer`}
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12 text-[#10A37F]">
+                <OpenAiIcon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-[#11151B] dark:text-[#EEF1EA]">
+                  ChatGPT
+                </div>
+                <div className="text-[11px] text-[var(--env-muted)] truncate">
+                  Copy URL &amp; open Connectors
+                </div>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--env-muted)] opacity-60 group-hover:opacity-100 shrink-0 transition-opacity" />
+            </button>
+
+            <a
+              href={cursorInstallUrl}
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className={tileBaseClass}
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/[0.06] dark:bg-white/[0.08] text-[#11151B] dark:text-[#EEF1EA]">
+                <CursorIcon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-[#11151B] dark:text-[#EEF1EA]">
+                  Cursor
+                </div>
+                <div className="text-[11px] text-[var(--env-muted)] truncate">
+                  One-click deep link install
+                </div>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--env-muted)] opacity-60 group-hover:opacity-100 shrink-0 transition-opacity" />
+            </a>
+
+            <a
+              href={vscodeInstallUrl}
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className={tileBaseClass}
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#007ACC]/12 text-[#007ACC]">
+                <VsCodeIcon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-[#11151B] dark:text-[#EEF1EA]">
+                  VS Code
+                </div>
+                <div className="text-[11px] text-[var(--env-muted)] truncate">
+                  One-click deep link install
+                </div>
+              </div>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--env-muted)] opacity-60 group-hover:opacity-100 shrink-0 transition-opacity" />
+            </a>
+
+            <button
+              type="button"
+              onClick={copyAntigravityConfig}
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className={`${tileBaseClass} cursor-pointer`}
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10">
+                <AntigravityIcon className="w-4 h-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-[#11151B] dark:text-[#EEF1EA]">
+                  Antigravity
+                </div>
+                <div className="text-[11px] text-[var(--env-muted)] truncate">
+                  Copy mcp_config.json
+                </div>
+              </div>
+              <Copy className="w-3.5 h-3.5 text-[var(--env-muted)] opacity-60 group-hover:opacity-100 shrink-0 transition-opacity" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => copyMcpOnly("your MCP client")}
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className={`${tileBaseClass} cursor-pointer`}
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/[0.06] dark:bg-white/[0.08] text-[var(--env-muted)]">
+                <Sparkles className="w-4 h-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold text-[#11151B] dark:text-[#EEF1EA]">
+                  Other MCP client
+                </div>
+                <div className="text-[11px] text-[var(--env-muted)] truncate">
+                  Copy URL for OAuth discovery
+                </div>
+              </div>
+              <Copy className="w-3.5 h-3.5 text-[var(--env-muted)] opacity-60 group-hover:opacity-100 shrink-0 transition-opacity" />
+            </button>
+          </div>
+
+          {connectNotice && (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200">
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>{connectNotice}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="py-3.5 space-y-2">
+          <div className="text-xs font-medium text-[#11151B] dark:text-[#EEF1EA]">
+            MCP Endpoint URL
+          </div>
+          <div
+            style={{
+              backgroundColor: "var(--env-canvas-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="flex items-center gap-2 rounded-xl border pl-3 pr-1.5 py-1.5"
+          >
+            <code className="flex-1 font-mono text-[12px] text-[#11151B] dark:text-[#EEF1EA] truncate select-all">
+              {mcpUrl}
+            </code>
+            <ActionButton
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 navigator.clipboard.writeText(mcpUrl);
                 setCopiedMcp(true);
                 setTimeout(() => setCopiedMcp(false), 2000);
               }}
-              className="p-2 rounded-lg border border-black/10 dark:border-white/15 shrink-0"
+              className="shrink-0"
               title="Copy MCP URL"
             >
-              {copiedMcp ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            </button>
+              {copiedMcp ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-[var(--env-muted)]" />
+                  <span>Copy</span>
+                </>
+              )}
+            </ActionButton>
           </div>
-          <p className="text-[11px] opacity-75">
-            Paste this URL into any MCP client — it will automatically prompt you to sign in with your Zinq Mail account via OAuth.
+          <p className="text-xs text-[var(--env-muted)]">
+            Paste this URL into any OAuth-enabled MCP client to sign in with your Zinq Mail account.
           </p>
+        </div>
 
-          {oauthApps.length > 0 && (
-            <div className="pt-2 space-y-1.5">
-              <div className="font-semibold text-[11px] uppercase tracking-wider opacity-60">
-                Connected OAuth Apps
-              </div>
-              <div className="divide-y divide-black/5 dark:divide-white/5">
-                {oauthApps.map((app) => (
-                  <div key={app.id} className="py-2 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      <span className="font-semibold truncate">{app.client_name}</span>
-                      <span className="text-[11px] opacity-60 truncate">
-                        {app.scope}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void revokeOAuthApp(app.id)}
-                      className="text-red-600 hover:underline text-xs shrink-0"
-                    >
-                      Disconnect
-                    </button>
-                  </div>
-                ))}
-              </div>
+        {oauthApps.length > 0 && (
+          <div className="py-3.5 space-y-2">
+            <div className="text-xs font-medium text-[#11151B] dark:text-[#EEF1EA]">
+              Connected OAuth Apps
             </div>
-          )}
+            <div className="divide-y divide-[var(--env-card-border)]">
+              {oauthApps.map((app) => (
+                <div key={app.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span className="font-medium text-[#11151B] dark:text-[#EEF1EA] truncate">
+                      {app.client_name}
+                    </span>
+                    <span className="text-[11px] text-[var(--env-muted)] truncate">
+                      {app.scope}
+                    </span>
+                  </div>
+                  <ActionButton
+                    variant="danger"
+                    size="sm"
+                    onClick={() => void revokeOAuthApp(app.id)}
+                    className="shrink-0"
+                  >
+                    Disconnect
+                  </ActionButton>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-          <details className="pt-1">
-            <summary className="cursor-pointer text-[11px] font-medium opacity-75 hover:opacity-100">
-              Or connect manually with an API key
+        <div className="py-3 last:pb-0">
+          <details className="group">
+            <summary className="inline-flex items-center gap-1.5 cursor-pointer text-xs font-medium text-[var(--env-muted)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] list-none select-none">
+              <ChevronRight className="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
+              Manual configuration with an API key
             </summary>
-            <pre className="mt-2 rounded-lg bg-black/5 dark:bg-white/5 p-2.5 font-mono text-[11px] overflow-x-auto">
+            <pre
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className="mt-2.5 rounded-xl border p-3 font-mono text-[11.5px] leading-relaxed text-[#11151B] dark:text-[#EEF1EA] overflow-x-auto"
+            >
 {`{
   "mcpServers": {
     "zinq-mail": {
@@ -417,67 +564,73 @@ export function SectionDevelopers() {
         title="Webhooks"
         description="Receive HMAC-SHA256 signed POST notifications when emails are received or sent."
       >
-        <form onSubmit={createWebhook} className="py-3 flex flex-wrap gap-2">
-          <input
-            type="url"
-            required
-            placeholder="https://your-app.example.com/webhooks/zinq"
-            value={webhookUrl}
-            onChange={(e) => setWebhookUrl(e.target.value)}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="flex-1 min-w-[220px] rounded-lg border px-3 py-1.5 text-xs"
-          />
-          <button
-            type="submit"
-            style={{
-              backgroundColor: "var(--env-accent)",
-              color: "var(--env-on-accent)",
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-          >
-            <Webhook className="w-3.5 h-3.5" />
-            Add webhook
-          </button>
-          {webhooks.length > 0 && (
-            <button
-              type="button"
-              onClick={() => void testWebhooks()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/15 px-3 py-1.5 text-xs font-medium"
-            >
-              <Send className="w-3.5 h-3.5" />
-              Test
-            </button>
-          )}
-        </form>
-
-        {newSecret && (
-          <div className="mb-2 text-xs font-mono text-copper-700 dark:text-copper-400 break-all">
-            Signing secret: {newSecret}
-          </div>
-        )}
-        {testMsg && <p className="text-xs text-emerald-600 mb-2">{testMsg}</p>}
-
-        <div className="divide-y divide-black/5 dark:divide-white/5">
-          {webhooks.map((wh) => (
-            <div key={wh.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-              <div className="min-w-0">
-                <div className="font-mono truncate">{wh.url}</div>
-                <div className="text-[11px] opacity-60">
-                  Last status: {wh.last_status || "Never triggered"}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => void deleteWebhook(wh.id)}
-                className="p-1.5 rounded text-red-600 hover:bg-red-500/10"
+        <div className="py-3 first:pt-0 space-y-3">
+          <form onSubmit={createWebhook} className="flex flex-wrap gap-2">
+            <input
+              type="url"
+              required
+              placeholder="https://your-app.example.com/webhooks/zinq"
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              style={{
+                backgroundColor: "var(--env-canvas-bg)",
+                borderColor: "var(--env-card-border)",
+              }}
+              className="flex-1 min-w-[220px] h-9 rounded-lg border px-3 text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+            />
+            <ActionButton type="submit" variant="primary">
+              <Webhook className="w-3.5 h-3.5" />
+              Add webhook
+            </ActionButton>
+            {webhooks.length > 0 && (
+              <ActionButton
+                variant="secondary"
+                onClick={() => void testWebhooks()}
               >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+                <Send className="w-3.5 h-3.5" />
+                Test
+              </ActionButton>
+            )}
+          </form>
+
+          {newSecret && (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-mono text-emerald-800 dark:text-emerald-200 break-all">
+              Signing secret: {newSecret}
             </div>
-          ))}
+          )}
+          {testMsg && <p className="text-xs text-emerald-600 dark:text-emerald-400">{testMsg}</p>}
+        </div>
+
+        <div className="py-3 last:pb-0">
+          {webhooks.length === 0 ? (
+            <p className="text-xs text-[var(--env-muted)]">
+              No webhooks configured yet. Add an HTTPS endpoint above to receive delivery events.
+            </p>
+          ) : (
+            <div className="divide-y divide-[var(--env-card-border)]">
+              {webhooks.map((wh) => (
+                <div key={wh.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-mono text-[#11151B] dark:text-[#EEF1EA] truncate">
+                      {wh.url}
+                    </div>
+                    <div className="text-[11px] text-[var(--env-muted)] mt-0.5">
+                      Last status: {wh.last_status || "Never triggered"}
+                    </div>
+                  </div>
+                  <ActionButton
+                    variant="danger"
+                    size="sm"
+                    onClick={() => void deleteWebhook(wh.id)}
+                    aria-label={`Delete webhook ${wh.url}`}
+                    className="shrink-0 px-2"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </ActionButton>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </SettingCard>
     </div>
