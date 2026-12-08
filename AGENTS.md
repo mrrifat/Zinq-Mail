@@ -23,7 +23,8 @@ Claude and Antigravity both work on this repo. Read this before changing code. K
 ## What runs where
 
 - Production: Webdock VPS `flexmcm` (mail.zinqmail.com), Docker Compose in `/opt/zinq/app`, **Postgres**, `ZINQ_EDITION=cloud`.
-- zinqmail.com = marketing homepage, mail.zinqmail.com = webmail sign-in and inbox. `src/proxy.ts` routes by host.
+- zinqmail.com = marketing homepage, app.zinqmail.com = webmail sign-in and inbox (`ZINQ_WEBMAIL_URL`), mail.zinqmail.com = mail apps (IMAP/SMTP) and MX; browser pages there redirect to app. `src/proxy.ts` routes by host. Server Caddyfile copy: `deploy/server/Caddyfile` (live file is /opt/zinq/Caddyfile; keep both in step).
+- Mail edge relay (`deploy/mail-edge/`): small Webdock server `zinqedge` that will be the only host behind mail.zinqmail.com, passing mail ports over WireGuard to PROXY-protocol twin ports (port + 10000) on the main server, so the main IP can stay hidden.
 - Containers: `zinq-web` (Next.js), `zinq-mail` (SMTP 25/587/465, IMAP 143/993, queue), `zinq-postgres`, `zinq-caddy`, `zinq-rspamd`, `zinq-clamav`, `zinq-backup`.
 - Outgoing mail: Mailgun EU. Own domain uses `MAILGUN_API_KEY` (sending key); customer domains are added to Mailgun with `MAILGUN_ACCOUNT_KEY` and send through it once active (`src/lib/mail/mailgun-domains.ts`).
 - Affiliates: Creem Affiliate Hub. Our own `?via=CODE` links set the `zinq_ref` cookie (`src/proxy.ts`), sign-up saves it (`org_referrals`), checkout sends it as `affiliate_code` (`src/lib/cloud/affiliate.ts`). Commission/join link shown on /affiliates live in `src/lib/cloud/affiliate-config.ts` and must match Creem.
@@ -52,7 +53,7 @@ Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (79 tests).
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (84 tests).
 - If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108, mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27.
 
 ## Git and deploy
