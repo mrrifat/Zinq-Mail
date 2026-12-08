@@ -56,12 +56,14 @@ export function MarketingNav() {
         <div className="hidden items-center gap-2.5 md:flex">
           <Link
             href="/login"
+            prefetch={false}
             className="rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
           >
             Sign in
           </Link>
           <Link
             href="/signup"
+            prefetch={false}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#E8693A] px-4 py-1.5 text-sm font-semibold text-[#11151B] shadow-sm transition hover:brightness-95"
           >
             Get started
@@ -105,6 +107,7 @@ export function MarketingNav() {
           <div className="mt-4 flex flex-col gap-2 border-t border-white/10 pt-4">
             <Link
               href="/login"
+              prefetch={false}
               onClick={() => setMobileOpen(false)}
               className="rounded-full border border-white/15 px-4 py-2 text-center text-sm font-medium text-white hover:bg-white/5"
             >
@@ -112,6 +115,7 @@ export function MarketingNav() {
             </Link>
             <Link
               href="/signup"
+              prefetch={false}
               onClick={() => setMobileOpen(false)}
               className="rounded-full bg-[#E8693A] px-4 py-2 text-center text-sm font-semibold text-[#11151B]"
             >
@@ -150,6 +154,7 @@ export function MarketingFooter() {
             <div className="mt-5 flex flex-wrap gap-2.5 text-xs">
               <Link
                 href="/signup"
+                prefetch={false}
                 className="rounded-full bg-[#E8693A] px-3.5 py-1.5 font-semibold text-[#11151B] hover:brightness-95"
               >
                 Start Cloud Trial
@@ -157,6 +162,7 @@ export function MarketingFooter() {
               {FREE_MAIL_ENABLED && (
                 <Link
                   href="/free"
+                  prefetch={false}
                   className="rounded-full border border-white/15 px-3.5 py-1.5 font-medium text-slate-200 hover:bg-white/5"
                 >
                   Free @zinqmail.app
@@ -184,7 +190,7 @@ export function MarketingFooter() {
                 </li>
                 {FREE_MAIL_ENABLED && (
                   <li>
-                    <Link href="/free" className="hover:text-white transition">
+                    <Link href="/free" prefetch={false} className="hover:text-white transition">
                       Zinq Free (@zinqmail.app)
                     </Link>
                   </li>
@@ -195,7 +201,7 @@ export function MarketingFooter() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login" className="hover:text-white transition">
+                  <Link href="/login" prefetch={false} className="hover:text-white transition">
                     Webmail Sign In
                   </Link>
                 </li>

@@ -207,6 +207,7 @@ export function SavingsCalculator() {
 
             <Link
               href="/signup"
+              prefetch={false}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#E8693A] px-5 py-2.5 text-sm font-semibold text-[#11151B] hover:brightness-95 transition"
             >
               Switch &amp; Save <ArrowRight className="h-4 w-4" />
