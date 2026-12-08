@@ -21,7 +21,10 @@ export async function GET(req: NextRequest) {
   const cfg = resolveMailClientConfig({
     email,
     displayName: user?.name,
-    requestHost: req.headers.get("host") || undefined,
+    requestHost:
+      req.headers.get("x-forwarded-host") ||
+      req.headers.get("host") ||
+      undefined,
   });
 
   const safeFilename = cfg.email.replace(/[^a-z0-9._@-]/gi, "_");

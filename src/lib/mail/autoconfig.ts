@@ -31,9 +31,9 @@ export function resolveMailClientConfig(opts: {
 
   let mailHost = process.env.ZINQ_MAIL_HOST || "";
   if (!mailHost && opts.requestHost) {
-    const cleanHost = opts.requestHost.split(":")[0];
+    const cleanHost = opts.requestHost.split(",")[0].trim().split(":")[0];
     if (cleanHost && cleanHost !== "localhost" && cleanHost !== "127.0.0.1") {
-      mailHost = cleanHost;
+      mailHost = cleanHost.replace(/^(app|webmail)\./i, "mail.");
     }
   }
   if (!mailHost) {
