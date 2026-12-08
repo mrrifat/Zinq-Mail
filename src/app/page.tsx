@@ -22,6 +22,8 @@ export default function HomePage() {
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [edition, setEdition] = useState<"community" | "free" | "cloud">("community");
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [orgLogoUrl, setOrgLogoUrl] = useState("");
+  const [userAvatarUrl, setUserAvatarUrl] = useState("");
   const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
 
   useEffect(() => {
@@ -62,6 +64,8 @@ export default function HomePage() {
         setAllowSignup(data.allowSignup !== false);
         setDemoEnabled(data.demoEnabled === true);
         setIsPlatformAdmin(data.isPlatformAdmin === true);
+        setOrgLogoUrl(data.orgLogoUrl || "");
+        setUserAvatarUrl(data.userAvatarUrl || "");
         if (data.edition) setEdition(data.edition);
       }
     } finally {
@@ -110,6 +114,8 @@ export default function HomePage() {
       user={user}
       edition={edition}
       isPlatformAdmin={isPlatformAdmin}
+      orgLogoUrl={orgLogoUrl}
+      userAvatarUrl={userAvatarUrl}
       initialLabels={labels}
       sharedInboxes={sharedInboxes}
       themeId={themeId}
