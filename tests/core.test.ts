@@ -6,6 +6,10 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { sanitizeEmailHtml } from "../src/lib/sanitize-html";
 import {
+  buildEmailSrcDoc,
+  hasExplicitBackground,
+} from "../src/components/EmailBody";
+import {
   generateDkimKeyPair,
   buildRecommendedDnsRecords,
 } from "../src/lib/mail/dkim";
@@ -37,6 +41,25 @@ test("sanitizeEmailHtml strips scripts, iframes, event handlers, and javascript 
   assert.equal(clean.includes("onclick"), false);
   assert.equal(clean.includes("javascript:"), false);
   assert.equal(clean.includes("<p>Hello</p>"), true);
+});
+
+test("buildEmailSrcDoc preserves readability and button link colors in dark mode", () => {
+  const cardEmail =
+    '<div style="background-color: #ffffff; color: #111827;"><p>Refunded</p><a href="https://example.com" style="background: #1754d8; color: #ffffff;">View Billing History</a></div>';
+  assert.equal(hasExplicitBackground(cardEmail), true);
+
+  const cardDoc = buildEmailSrcDoc(cardEmail, true, false);
+  assert.equal(cardDoc.includes("background: #ffffff;"), true);
+  assert.equal(cardDoc.includes("color: #e2e8f0 !important;"), false);
+  assert.equal(cardDoc.includes("a { color: #B4481C; text-decoration: underline; }"), true);
+  assert.equal(cardDoc.includes("a { color: #E8693A !important;"), false);
+
+  const plainHtmlEmail = '<p style="color: #222222;">Hello world</p>';
+  assert.equal(hasExplicitBackground(plainHtmlEmail), false);
+
+  const plainDoc = buildEmailSrcDoc(plainHtmlEmail, true, false);
+  assert.equal(plainDoc.includes("background: transparent;"), true);
+  assert.equal(plainDoc.includes("color: #e2e8f0 !important;"), true);
 });
 
 test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS records", () => {
