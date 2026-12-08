@@ -5,9 +5,9 @@ Full plan: project file `mail-relay/mail-relay-plan.md`.
 A small server that is the only host behind `mail.zinqmail.com`. HAProxy passes
 ports 25/465/587/143/993 through a WireGuard tunnel (edge 10.66.0.1, main
 10.66.0.2) to "proxy twin" ports on the main server (normal port + 10000),
+adding a PROXY v1 line with the real client IP. TLS stays on the main server.
 It also passes HTTPS (443) straight to the main server's Caddy, so Outlook and
 Apple setup lookups on https://mail.zinqmail.com keep working.
-adding a PROXY v1 line with the real client IP. TLS stays on the main server.
 
 ## Main server settings (`/opt/zinq/app/.env`)
 
