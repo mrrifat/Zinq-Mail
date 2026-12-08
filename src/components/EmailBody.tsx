@@ -111,7 +111,7 @@ export function buildEmailSrcDoc(
       ? `body, div, p, span, li, td, th, h1, h2, h3, h4 { color: ${textColor} !important; }`
       : ""
   }
-  a { color: ${linkColor}; text-decoration: underline; }
+  :where(a):not([style*="background" i]) { color: ${linkColor}; text-decoration: underline; }
   code, pre {
     background: ${codeBg};
     padding: 2px 6px;
@@ -160,8 +160,24 @@ export function EmailBody({ htmlBody, textBody, isDark, themeId }: EmailBodyProp
     if (!frame) return;
     let observer: ResizeObserver | undefined;
     const onLoad = () => {
-      measure();
       const doc = frame.contentDocument;
+      if (doc) {
+        doc.querySelectorAll("a").forEach((a) => {
+          const parent = a.parentElement;
+          const aBg = getComputedStyle(a).backgroundColor;
+          const hasOwnBg = aBg !== "rgba(0, 0, 0, 0)" && aBg !== "transparent";
+          const parentHasColor = Boolean(parent?.style?.color);
+          const parentBg = parent ? getComputedStyle(parent).backgroundColor : "";
+          const parentHasBg =
+            Boolean(parentBg) &&
+            parentBg !== "rgba(0, 0, 0, 0)" &&
+            parentBg !== "transparent";
+          if ((hasOwnBg || (parentHasBg && parentHasColor)) && !a.style.color) {
+            a.style.color = "inherit";
+          }
+        });
+      }
+      measure();
       if (doc?.body && typeof ResizeObserver !== "undefined") {
         observer = new ResizeObserver(measure);
         observer.observe(doc.body);
