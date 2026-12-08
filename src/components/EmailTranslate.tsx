@@ -150,7 +150,7 @@ function LanguageMenu({
 }
 
 /**
- * An email body with Gmail/Proton-style translation: a slim banner offers to
+ * An email body with built-in translation: a slim banner offers to
  * translate mail written in another language, and the translation replaces
  * the body in place with its formatting kept. Translation runs on Zinq's own
  * LibreTranslate server, so the email never leaves Zinq.

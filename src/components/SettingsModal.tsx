@@ -381,7 +381,7 @@ export function SettingsModal({
                   type="email"
                   value={forwardTo}
                   onChange={(e) => setForwardTo(e.target.value)}
-                  placeholder="backup@gmail.com"
+                  placeholder="backup@example.com"
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white"
                 />
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-500">
