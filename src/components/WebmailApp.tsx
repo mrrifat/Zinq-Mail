@@ -73,10 +73,13 @@ import { DomainsModal } from "./DomainsModal";
 import { SettingsModal, type SettingsTab } from "./SettingsModal";
 import { MessageSecurityNotice } from "./MessageSecurityNotice";
 import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
+import { SharedCollabBar, SharedInternalNotes } from "./SharedCollabPanel";
+import type { SharedThreadCollab } from "@/lib/mail/shared-collab";
 
 interface WebmailAppProps {
   user: UserProfile;
   edition?: "community" | "free" | "cloud";
+  isPlatformAdmin?: boolean;
   initialLabels: LabelItem[];
   sharedInboxes: SharedInboxItem[];
   themeId: ThemeId;
@@ -190,6 +193,7 @@ function getInitials(name: string, email: string): string {
 export function WebmailApp({
   user,
   edition = "community",
+  isPlatformAdmin = false,
   initialLabels,
   sharedInboxes,
   themeId,
@@ -220,7 +224,9 @@ export function WebmailApp({
   const [detail, setDetail] = useState<{
     message: MessageDetail;
     thread: MessageDetail[];
+    sharedCollab?: SharedThreadCollab | null;
   } | null>(null);
+  const [unsubscribing, setUnsubscribing] = useState(false);
   // Older read messages in a conversation start collapsed; the person opens them one by one.
   // Kept per open conversation, so switching emails starts collapsed again.
   const [expandedThread, setExpandedThread] = useState<{ forId: string; ids: string[] }>({ forId: "", ids: [] });
@@ -768,6 +774,46 @@ export function WebmailApp({
     }
   }
 
+  async function handleUnsubscribe(messageId: string) {
+    if (unsubscribing) return;
+    setUnsubscribing(true);
+    try {
+      const res = await fetch(`/api/messages/${messageId}/unsubscribe`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Could not unsubscribe");
+        return;
+      }
+      if (data.method === "link" && data.url) {
+        window.open(data.url, "_blank", "noopener,noreferrer");
+      } else if (data.method === "mailto" && data.mailto) {
+        window.open(data.mailto, "_blank", "noopener,noreferrer");
+      }
+      setDetail((prev) =>
+        prev && prev.message.id === messageId
+          ? {
+              ...prev,
+              message: {
+                ...prev.message,
+                unsubscribe: prev.message.unsubscribe
+                  ? { ...prev.message.unsubscribe, unsubscribed: true }
+                  : undefined,
+              },
+            }
+          : prev
+      );
+      showToast(
+        data.method === "one_click_post"
+          ? "Unsubscribed in one click"
+          : "Unsubscribe requested"
+      );
+    } finally {
+      setUnsubscribing(false);
+    }
+  }
+
   async function patchMessage(
     id: string,
     payload: Record<string, unknown>,
@@ -990,7 +1036,9 @@ export function WebmailApp({
     { key: "contacts", label: t.contacts, Icon: UserPlus, onClick: () => setContactsOpen(true) },
     { key: "cleanup", label: t.aiCleanup, Icon: MailX, onClick: () => setAiCleanupOpen(true) },
     { key: "dmarc", label: t.dmarcHealth, Icon: ShieldCheck, href: "/dmarc" },
-    { key: "platform", label: t.platformOps, Icon: Building2, href: "/superadmin" },
+    ...(isPlatformAdmin
+      ? [{ key: "platform", label: t.platformOps, Icon: Building2, href: "/superadmin" }]
+      : []),
   ];
 
   const navRowBase =
@@ -2736,7 +2784,36 @@ export function WebmailApp({
                             {l.name}
                           </span>
                         ))}
+                        {detail.message.unsubscribe?.available && (
+                          detail.message.unsubscribe.unsubscribed ? (
+                            <span className="ml-auto px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">
+                              Unsubscribed
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={unsubscribing}
+                              onClick={() => void handleUnsubscribe(detail.message.id)}
+                              style={{ borderColor: "var(--env-card-border)" }}
+                              className="ml-auto px-2.5 py-0.5 rounded-full border text-[11.5px] font-medium hover:bg-[var(--env-row-hover)] disabled:opacity-50 cursor-pointer transition"
+                            >
+                              {unsubscribing ? "Unsubscribing…" : "Unsubscribe"}
+                            </button>
+                          )
+                        )}
                       </div>
+
+                      {detail.sharedCollab && (
+                        <SharedCollabBar
+                          messageId={detail.message.id}
+                          initialCollab={detail.sharedCollab}
+                          onChange={(next) =>
+                            setDetail((prev) =>
+                              prev ? { ...prev, sharedCollab: next } : prev
+                            )
+                          }
+                        />
+                      )}
 
                       {detail.thread.map((msg, idx) =>
                         idx < detail.thread.length - 1 &&
@@ -2886,6 +2963,19 @@ export function WebmailApp({
                             ))}
                           </div>
                         </div>
+                      )}
+
+                      {detail.sharedCollab && (
+                        <SharedInternalNotes
+                          messageId={detail.message.id}
+                          currentUserId={user.id}
+                          collab={detail.sharedCollab}
+                          onChange={(next) =>
+                            setDetail((prev) =>
+                              prev ? { ...prev, sharedCollab: next } : prev
+                            )
+                          }
+                        />
                       )}
 
                       {/* Smart Replies */}

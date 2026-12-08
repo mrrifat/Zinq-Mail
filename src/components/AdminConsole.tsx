@@ -215,6 +215,9 @@ export function AdminConsole() {
   );
   const [org, setOrg] = useState<OrgInfo | null>(null);
   const [edition, setEdition] = useState<string>("community");
+  const [actorId, setActorId] = useState<string>("");
+  const [actorRole, setActorRole] = useState<string>("admin");
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [billing, setBilling] = useState<{ state: string; trialDaysLeft: number | null; message: string | null } | null>(null);
   const [totalStorage, setTotalStorage] = useState(0);
@@ -265,12 +268,13 @@ export function AdminConsole() {
   async function loadAll() {
     setError("");
     try {
-      const [orgRes, usersRes, domRes, aliasRes, jobsRes] = await Promise.all([
+      const [orgRes, usersRes, domRes, aliasRes, jobsRes, meRes] = await Promise.all([
         fetch("/api/admin/org"),
         fetch("/api/admin/users"),
         fetch("/api/domains"),
         fetch("/api/admin/aliases"),
         fetch("/api/admin/migrations").catch(() => null),
+        fetch("/api/auth/me").catch(() => null),
       ]);
       if (orgRes.status === 401) {
         setError("Please sign in to open the Admin Console.");
@@ -287,6 +291,12 @@ export function AdminConsole() {
         aliasRes.json(),
       ]);
       const jobsData = jobsRes && jobsRes.ok ? await jobsRes.json().catch(() => ({})) : {};
+      const meData = meRes && meRes.ok ? await meRes.json().catch(() => null) : null;
+      if (meData?.user) {
+        setActorId(meData.user.id || "");
+        setActorRole(meData.user.role || "admin");
+        setIsPlatformAdmin(meData.isPlatformAdmin === true);
+      }
 
       setOrg(orgData.org || null);
       setTotalStorage(Number(orgData.stats?.totalStorageBytes) || 0);
@@ -360,6 +370,19 @@ export function AdminConsole() {
     if (!res.ok) return notify(data.error || "Import failed");
     notify(`Created ${data.created?.length || 0} mailboxes, skipped ${data.skipped?.length || 0}`);
     setPanel("");
+    void loadAll();
+  }
+
+  async function handleChangeRole(u: MemberRow, role: "owner" | "admin" | "member") {
+    if (role === u.role) return;
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not update role");
+    notify(`Updated ${u.email} to ${role}`);
     void loadAll();
   }
 
@@ -987,6 +1010,32 @@ export function AdminConsole() {
       )}
 
       <div className={card}>
+        {(() => {
+          const owners = users.filter((u) => u.role === "owner").length;
+          const admins = users.filter((u) => u.role === "admin").length;
+          const members = users.filter((u) => u.role !== "owner" && u.role !== "admin").length;
+          return (
+            <div className="px-4 py-2.5 border-b border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <span className="font-semibold text-[var(--env-muted)] uppercase tracking-[0.06em] text-[11px]">
+                Roles distribution
+              </span>
+              <div className="flex flex-wrap items-center gap-3 tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-[#E8693A]" />
+                  <strong>{owners}</strong> Owner{owners === 1 ? "" : "s"}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-[#2563C9]" />
+                  <strong>{admins}</strong> Admin{admins === 1 ? "" : "s"}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-[#9AA3AE]" />
+                  <strong>{members}</strong> Member{members === 1 ? "" : "s"}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
         <div className="p-3 flex flex-wrap items-center gap-2 border-b border-[#EEF0E9] dark:border-[#262E38]">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AA3AE]" />
@@ -1034,7 +1083,29 @@ export function AdminConsole() {
                       </div>
                     </td>
                     <td className="px-3 py-3">
-                      <span className="capitalize text-[#5A6370] dark:text-[#9AA3AE]">{u.role}</span>
+                      {edition !== "free" &&
+                      (actorRole === "owner" || (actorRole === "admin" && u.role === "member")) ? (
+                        <select
+                          aria-label={`Role for ${u.email}`}
+                          value={u.role}
+                          onChange={(e) =>
+                            void handleChangeRole(
+                              u,
+                              e.target.value as "owner" | "admin" | "member"
+                            )
+                          }
+                          className="px-2 py-1 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-xs font-medium capitalize cursor-pointer"
+                        >
+                          {actorRole === "owner" && <option value="owner">Owner</option>}
+                          <option value="admin">Admin</option>
+                          <option value="member">Member</option>
+                        </select>
+                      ) : (
+                        <span className="capitalize text-[var(--env-muted)]">{u.role}</span>
+                      )}
+                      {u.id === actorId && (
+                        <span className="ml-1.5 text-[10.5px] text-[var(--env-muted)]">(you)</span>
+                      )}
                     </td>
                     <td className="px-3 py-3">
                       {u.status === "suspended" ? <StatusPill tone="danger">Suspended</StatusPill> : <StatusPill tone="success">Active</StatusPill>}
@@ -1423,7 +1494,7 @@ export function AdminConsole() {
               <div className="h-full rounded-full bg-[#E8693A]" style={{ width: `${Math.max(storagePct, storageUsed > 0 ? 2 : 0)}%` }} />
             </div>
           </div>
-          {billingState === "exempt" && (
+          {isPlatformAdmin && (
             <Link href="/superadmin" className="h-10 px-3 rounded-[10px] flex items-center gap-2.5 text-[13px] text-[#EEF1EA] hover:bg-white/[0.04] transition">
               <ShieldCheck className="h-4 w-4 text-[#E8693A]" strokeWidth={1.75} />
               <span className="flex-1">Platform admin</span>

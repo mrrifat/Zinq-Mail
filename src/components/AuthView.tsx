@@ -11,6 +11,8 @@ import type { DomainSummary } from "@/lib/types";
 import { ZINQ_THEMES, type ThemeId } from "@/lib/themes";
 import { ThemePicker } from "./ThemePicker";
 import { PasskeySignInButton, TwoFactorSetupPanel } from "./LoginSecuritySteps";
+import { PasswordInputWithGenerator } from "./PasswordInputWithGenerator";
+import Link from "next/link";
 
 interface AuthViewProps {
   domains: DomainSummary[];
@@ -254,9 +256,17 @@ export function AuthView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  Password
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-medium text-[var(--env-muted)]">
+                    Password
+                  </label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-[var(--env-accent-ink)] hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
                 <input
                   type="password"
                   required
@@ -351,15 +361,11 @@ export function AuthView({
                 <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
+                <PasswordInputWithGenerator
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={setPassword}
+                  minLength={6}
                   placeholder="At least 6 characters"
-                  style={{ borderColor: "var(--env-card-border)" }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
                 />
               </div>
               <button
