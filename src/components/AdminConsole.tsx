@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ZinqSelect } from "./ZinqSelect";
 import {
   Users,
   Globe,
@@ -937,26 +938,33 @@ export function AdminConsole() {
                   placeholder="sarah"
                   className={`${inputCls} rounded-r-none`}
                 />
-                <select
+                <ZinqSelect
+                  aria-label="Domain"
+                  size="sm"
+                  align="right"
+                  className="min-w-[140px]"
                   value={newDomainId}
-                  onChange={(e) => setNewDomainId(e.target.value)}
-                  className={`${inputCls} rounded-l-none border-l-0 w-auto max-w-[55%] bg-[#F7F8F4] dark:bg-[#1B222B]`}
-                >
-                  {domains.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      @{d.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setNewDomainId}
+                  options={domains.map((d) => ({
+                    value: d.id,
+                    label: `@${d.name}`,
+                  }))}
+                />
               </div>
             </div>
             <div>
               <label className={labelCls}>Role</label>
-              <select value={newRole} onChange={(e) => setNewRole(e.target.value as "member" | "admin" | "owner")} className={inputCls}>
-                <option value="member">Member: uses email</option>
-                <option value="admin">Admin: manages people</option>
-                <option value="owner">Owner: full control</option>
-              </select>
+              <ZinqSelect
+                aria-label="Role"
+                size="sm"
+                value={newRole}
+                onChange={(v) => setNewRole(v as "member" | "admin" | "owner")}
+                options={[
+                  { value: "member", label: "Member: uses email" },
+                  { value: "admin", label: "Admin: manages people" },
+                  { value: "owner", label: "Owner: full control" },
+                ]}
+              />
             </div>
             <div className="sm:col-span-2">
               <label className={labelCls}>First password</label>
@@ -987,13 +995,17 @@ export function AdminConsole() {
               <X className="h-4 w-4" />
             </button>
           </div>
-          <select value={newDomainId} onChange={(e) => setNewDomainId(e.target.value)} className={`${inputCls} max-w-xs`}>
-            {domains.map((d) => (
-              <option key={d.id} value={d.id}>
-                @{d.name}
-              </option>
-            ))}
-          </select>
+          <ZinqSelect
+            aria-label="Domain for bulk import"
+            size="sm"
+            className="max-w-xs"
+            value={newDomainId}
+            onChange={setNewDomainId}
+            options={domains.map((d) => ({
+              value: d.id,
+              label: `@${d.name}`,
+            }))}
+          />
           <textarea
             rows={6}
             value={csvText}
@@ -1085,21 +1097,25 @@ export function AdminConsole() {
                     <td className="px-3 py-3">
                       {edition !== "free" &&
                       (actorRole === "owner" || (actorRole === "admin" && u.role === "member")) ? (
-                        <select
+                        <ZinqSelect
                           aria-label={`Role for ${u.email}`}
+                          size="xs"
+                          className="w-28"
                           value={u.role}
-                          onChange={(e) =>
+                          onChange={(v) =>
                             void handleChangeRole(
                               u,
-                              e.target.value as "owner" | "admin" | "member"
+                              v as "owner" | "admin" | "member"
                             )
                           }
-                          className="px-2 py-1 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-xs font-medium capitalize cursor-pointer"
-                        >
-                          {actorRole === "owner" && <option value="owner">Owner</option>}
-                          <option value="admin">Admin</option>
-                          <option value="member">Member</option>
-                        </select>
+                          options={[
+                            ...(actorRole === "owner"
+                              ? [{ value: "owner", label: "Owner" }]
+                              : []),
+                            { value: "admin", label: "Admin" },
+                            { value: "member", label: "Member" },
+                          ]}
+                        />
                       ) : (
                         <span className="capitalize text-[var(--env-muted)]">{u.role}</span>
                       )}
@@ -1205,14 +1221,19 @@ export function AdminConsole() {
                   <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-[#EEF0E9] dark:border-[#262E38]">
                     <div>
                       <label className={labelCls}>Catch-all</label>
-                      <select value={d.catch_all_user_id || ""} onChange={(e) => handleSetCatchAll(d.id, e.target.value)} className={inputCls}>
-                        <option value="">Off: unknown addresses bounce</option>
-                        {users.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            Deliver unknown addresses to {u.email}
-                          </option>
-                        ))}
-                      </select>
+                      <ZinqSelect
+                        aria-label="Catch-all mailbox"
+                        size="sm"
+                        value={d.catch_all_user_id || ""}
+                        onChange={(v) => handleSetCatchAll(d.id, v)}
+                        options={[
+                          { value: "", label: "Off: unknown addresses bounce" },
+                          ...users.map((u) => ({
+                            value: u.id,
+                            label: `Deliver unknown addresses to ${u.email}`,
+                          })),
+                        ]}
+                      />
                     </div>
                     <div className="flex items-end justify-end">
                       <button
@@ -1282,13 +1303,18 @@ export function AdminConsole() {
               <label className={labelCls}>Address</label>
               <div className="flex">
                 <input required value={aliasLocal} onChange={(e) => setAliasLocal(e.target.value.toLowerCase())} placeholder="support" className={`${inputCls} rounded-r-none`} />
-                <select value={aliasDomainId} onChange={(e) => setAliasDomainId(e.target.value)} className={`${inputCls} rounded-l-none border-l-0 w-auto max-w-[60%] bg-[#F7F8F4] dark:bg-[#1B222B]`}>
-                  {domains.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      @{d.name}
-                    </option>
-                  ))}
-                </select>
+                <ZinqSelect
+                  aria-label="Alias domain"
+                  size="sm"
+                  align="right"
+                  className="min-w-[140px]"
+                  value={aliasDomainId}
+                  onChange={setAliasDomainId}
+                  options={domains.map((d) => ({
+                    value: d.id,
+                    label: `@${d.name}`,
+                  }))}
+                />
               </div>
             </div>
             <div>

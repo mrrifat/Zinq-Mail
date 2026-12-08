@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ZinqSelect } from "@/components/ZinqSelect";
 import {
   Activity,
   AlertTriangle,
@@ -613,33 +614,39 @@ export default function SuperAdminPage() {
                                 </div>
                               </td>
                               <td className="px-4 py-3">
-                                <select
+                                <ZinqSelect
+                                  aria-label={`Plan for ${o.name}`}
+                                  size="xs"
                                   disabled={!can("orgs:write")}
+                                  className="w-36"
                                   value={o.plan_id}
-                                  onChange={(e) => void updateOrg(o.id, { planId: e.target.value })}
-                                  className="px-2 py-1 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-xs disabled:opacity-60"
-                                >
-                                  <option value="free">Free</option>
-                                  <option value="solo">Solo ($4)</option>
-                                  <option value="team">Team ($19)</option>
-                                  <option value="business">Business ($49)</option>
-                                  <option value="scale">Scale ($149)</option>
-                                  <option value="enterprise">Enterprise ($499+)</option>
-                                </select>
+                                  onChange={(v) => void updateOrg(o.id, { planId: v })}
+                                  options={[
+                                    { value: "free", label: "Free" },
+                                    { value: "solo", label: "Solo ($4)" },
+                                    { value: "team", label: "Team ($19)" },
+                                    { value: "business", label: "Business ($49)" },
+                                    { value: "scale", label: "Scale ($149)" },
+                                    { value: "enterprise", label: "Enterprise ($499+)" },
+                                  ]}
+                                />
                               </td>
                               <td className="px-4 py-3">
-                                <select
+                                <ZinqSelect
+                                  aria-label={`Billing status for ${o.name}`}
+                                  size="xs"
                                   disabled={!can("orgs:write")}
+                                  className="w-28"
                                   value={o.billing_status || "active"}
-                                  onChange={(e) =>
-                                    void updateOrg(o.id, { billingStatus: e.target.value })
+                                  onChange={(v) =>
+                                    void updateOrg(o.id, { billingStatus: v })
                                   }
-                                  className="px-2 py-1 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-xs disabled:opacity-60"
-                                >
-                                  <option value="active">active</option>
-                                  <option value="trialing">trialing</option>
-                                  <option value="past_due">past_due</option>
-                                </select>
+                                  options={[
+                                    { value: "active", label: "active" },
+                                    { value: "trialing", label: "trialing" },
+                                    { value: "past_due", label: "past_due" },
+                                  ]}
+                                />
                               </td>
                               <td className="px-4 py-3 tabular-nums">
                                 {o.mailbox_count} / {o.max_mailboxes}
@@ -790,14 +797,17 @@ export default function SuperAdminPage() {
                         onChange={(e) => setNewIp(e.target.value)}
                         className={`${inputCls} font-mono w-56`}
                       />
-                      <select
+                      <ZinqSelect
+                        aria-label="IP Pool"
+                        size="xs"
+                        className="w-32"
                         value={newPool}
-                        onChange={(e) => setNewPool(e.target.value as "free" | "paid")}
-                        className={inputCls}
-                      >
-                        <option value="paid">Paid Pool</option>
-                        <option value="free">Free Pool</option>
-                      </select>
+                        onChange={(v) => setNewPool(v as "free" | "paid")}
+                        options={[
+                          { value: "paid", label: "Paid Pool" },
+                          { value: "free", label: "Free Pool" },
+                        ]}
+                      />
                       <label className="inline-flex items-center gap-1.5 cursor-pointer">
                         <input
                           type="checkbox"
@@ -838,21 +848,24 @@ export default function SuperAdminPage() {
                               {ip.sent_today} / {ip.daily_limit}
                             </td>
                             <td className="px-4 py-3">
-                              <select
+                              <ZinqSelect
+                                aria-label={`Status for ${ip.ip_address}`}
+                                size="xs"
                                 disabled={!can("ips:write")}
+                                className="w-28"
                                 value={ip.status}
-                                onChange={(e) =>
+                                onChange={(v) =>
                                   void handleIpStatus(
                                     ip.id,
-                                    e.target.value as "warming" | "active" | "paused"
+                                    v as "warming" | "active" | "paused"
                                   )
                                 }
-                                className="px-2 py-1 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] disabled:opacity-60"
-                              >
-                                <option value="warming">Warming</option>
-                                <option value="active">Active</option>
-                                <option value="paused">Paused</option>
-                              </select>
+                                options={[
+                                  { value: "warming", label: "Warming" },
+                                  { value: "active", label: "Active" },
+                                  { value: "paused", label: "Paused" },
+                                ]}
+                              />
                             </td>
                           </tr>
                         ))}
@@ -876,24 +889,27 @@ export default function SuperAdminPage() {
                       onChange={(e) => setStaffEmail(e.target.value)}
                       className={`${inputCls} w-64`}
                     />
-                    <select
+                    <ZinqSelect
+                      aria-label="Staff role"
+                      size="xs"
+                      className="min-w-[240px]"
                       value={staffRole}
-                      onChange={(e) =>
+                      onChange={(v) =>
                         setStaffRole(
-                          e.target.value as
+                          v as
                             | "trust_safety"
                             | "billing_ops"
                             | "ops_monitor"
                             | "support"
                         )
                       }
-                      className={inputCls}
-                    >
-                      <option value="support">Support (Read-only)</option>
-                      <option value="trust_safety">Trust &amp; Safety (Abuse + Suspend)</option>
-                      <option value="billing_ops">Billing Ops (Plans + Alerts)</option>
-                      <option value="ops_monitor">Ops Monitor (IPs + Queue + Errors)</option>
-                    </select>
+                      options={[
+                        { value: "support", label: "Support (Read-only)" },
+                        { value: "trust_safety", label: "Trust & Safety (Abuse + Suspend)" },
+                        { value: "billing_ops", label: "Billing Ops (Plans + Alerts)" },
+                        { value: "ops_monitor", label: "Ops Monitor (IPs + Queue + Errors)" },
+                      ]}
+                    />
                     <button
                       type="submit"
                       className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl btn-zinq-primary font-semibold cursor-pointer"

@@ -7,6 +7,7 @@ import Script from "next/script";
 import { ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 declare global {
   interface Window {
@@ -177,17 +178,18 @@ function ZinqFreeSignupForm() {
                   placeholder="alex"
                   className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm font-mono"
                 />
-                <select
+                <ZinqSelect
+                  aria-label="Email domain"
+                  size="md"
+                  align="right"
+                  className="w-40 font-mono"
                   value={primaryDomain}
-                  onChange={(e) => setPrimaryDomain(e.target.value as FreeDomain)}
-                  className="px-3 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm font-mono"
-                >
-                  {FREE_DOMAINS.map((d) => (
-                    <option key={d} value={d}>
-                      @{d}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(v) => setPrimaryDomain(v as FreeDomain)}
+                  options={FREE_DOMAINS.map((d) => ({
+                    value: d,
+                    label: `@${d}`,
+                  }))}
+                />
               </div>
               {availability && (
                 <div className="mt-1.5 flex items-center gap-1.5 text-xs">

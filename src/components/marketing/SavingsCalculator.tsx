@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Calculator, ArrowRight } from "lucide-react";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 const COMPETITORS = [
   {
@@ -151,20 +152,20 @@ export function SavingsCalculator() {
             <label className="block text-sm font-medium text-[#11151B]">
               Your current email provider
             </label>
-            <select
+            <ZinqSelect
+              aria-label="Your current email provider"
+              size="md"
+              className="mt-2"
               value={competitorId}
-              onChange={(e) => setCompetitorId(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] px-3.5 py-2.5 text-sm text-[#11151B] focus:border-[#11151B] focus:outline-none"
-            >
-              {COMPETITORS.map((c) => {
+              onChange={setCompetitorId}
+              options={COMPETITORS.map((c) => {
                 const rate = billing === "yearly" ? c.yearlyPerSeat : c.monthlyPerSeat;
-                return (
-                  <option key={c.id} value={c.id}>
-                    {c.label} (${rate.toFixed(2)}/seat/mo)
-                  </option>
-                );
+                return {
+                  value: c.id,
+                  label: `${c.label} ($${rate.toFixed(2)}/seat/mo)`,
+                };
               })}
-            </select>
+            />
           </div>
         </div>
 

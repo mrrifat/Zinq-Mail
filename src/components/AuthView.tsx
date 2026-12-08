@@ -8,6 +8,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
+import { ZinqSelect } from "@/components/ZinqSelect";
 import { ZINQ_THEMES, type ThemeId } from "@/lib/themes";
 import { ThemePicker } from "./ThemePicker";
 import { PasskeySignInButton, TwoFactorSetupPanel } from "./LoginSecuritySteps";
@@ -340,21 +341,18 @@ export function AuthView({
                   <span className="flex items-center px-1 text-[var(--env-muted)] text-sm">
                     @
                   </span>
-                  <select
+                  <ZinqSelect
+                    aria-label="Domain"
+                    size="sm"
+                    align="right"
+                    className="min-w-[140px]"
                     value={domainId || domains[0]?.id || ""}
-                    onChange={(e) => setDomainId(e.target.value)}
-                    style={{
-                      backgroundColor: "var(--env-row-hover)",
-                      borderColor: "var(--env-card-border)",
-                    }}
-                    className="px-2.5 py-2.5 text-xs font-medium border-l focus:outline-none"
-                  >
-                    {domains.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setDomainId}
+                    options={domains.map((d) => ({
+                      value: d.id,
+                      label: d.name,
+                    }))}
+                  />
                 </div>
               </div>
               <div>
