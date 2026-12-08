@@ -45,7 +45,7 @@ table inet filter {
     ct state established,related accept
     meta l4proto { icmp, ipv6-icmp } accept
     tcp dport 22 accept
-    tcp dport { 25, 465, 587, 143, 993 } accept
+    tcp dport { 25, 443, 465, 587, 143, 993 } accept
     ip saddr ${MAIN_PUBLIC_IP} udp dport 51820 accept
   }
   chain forward { type filter hook forward priority 0; policy drop; }
