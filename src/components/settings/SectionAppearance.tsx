@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { applyZinqTheme, ZINQ_THEMES, type ThemeId } from "@/lib/themes";
+import { ZINQ_THEMES, type ThemeId } from "@/lib/themes";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
   SectionHeader,
@@ -24,7 +24,6 @@ export function SectionAppearance({
 
   function selectTheme(id: ThemeId) {
     onChange({ themeId: id });
-    applyZinqTheme(id);
   }
 
   return (
@@ -111,7 +110,10 @@ export function SectionAppearance({
         title="Accent preview"
         description="Live preview of buttons, badges, and active highlights."
       >
-        <div className="py-2 flex flex-wrap items-center gap-3">
+        <div
+          data-theme={currentTheme.id}
+          className="py-2 flex flex-wrap items-center gap-3"
+        >
           <span
             style={{
               backgroundColor: "var(--env-accent)",
