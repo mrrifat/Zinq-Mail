@@ -23,6 +23,10 @@ const {
   findNewsletters,
 } = require("../src/lib/ai/assistant") as typeof import("../src/lib/ai/assistant");
 const {
+  detectEventFromEmail,
+  stripQuotedReplies,
+} = require("../src/lib/mail/event-detector") as typeof import("../src/lib/mail/event-detector");
+const {
   computeWkdHash,
   computePgpFingerprint,
   lookupRecipientPgpKey,
@@ -158,4 +162,186 @@ test("Public API & MCP: createApiKey and authenticateApiKey", () => {
   const principal = authenticateApiKey(fakeReq, "mail:read");
   assert.equal(principal?.email, email);
   assert.equal(authenticateApiKey(fakeReq, "nonexistent:scope"), null);
+});
+
+test("Event detection: ignores quoted replies, past timestamps, non-event dates, and detects real upcoming events", async () => {
+  // Exact regression from Gmail reply header ("On Wed, Dec 9, 2026 at 12:43 AM ... wrote:")
+  const quotedReply = detectEventFromEmail(
+    "Re: Hi",
+    "Send me the product list\n\nOn Wed, Dec 9, 2026 at 12:43 AM Md Rokonuzzaman Rifat <rokon@zinqmail.com> wrote:\n> hii",
+    "",
+    "2026-12-08T18:46:00Z"
+  );
+  assert.equal(quotedReply, null);
+
+  // HTML blockquote / gmail_quote should also be ignored even if body mentions meeting
+  const htmlQuoted = detectEventFromEmail(
+    "Re: Catch up",
+    "",
+    '<div>Sounds good!</div><div class="gmail_quote">On Wed, Dec 9, 2026 at 12:43 AM Alice wrote:<blockquote>Let us meet Dec 15, 2026 at 3:00 PM</blockquote></div>',
+    "2026-12-08T18:46:00Z"
+  );
+  assert.equal(htmlQuoted, null);
+
+  // Receipt / security alert timestamps without event cues should not trigger
+  const receipt = detectEventFromEmail(
+    "Order #12345",
+    "Your payment was processed on Dec 15, 2026 at 3:00 PM.",
+    "",
+    "2026-12-08T18:46:00Z"
+  );
+  assert.equal(receipt, null);
+
+  // Past event date relative to messageDate should not trigger
+  const pastEvent = detectEventFromEmail(
+    "Meeting recap",
+    "Thanks for joining the meeting on Dec 1, 2026 at 10:00 AM.",
+    "",
+    "2026-12-08T18:46:00Z"
+  );
+  assert.equal(pastEvent, null);
+
+  // Invalid calendar date (Feb 31) must not roll over into March
+  const invalidDate = detectEventFromEmail(
+    "Sync",
+    "Let's schedule a meeting on Feb 31, 2027 at 2:00 PM.",
+    "",
+    "2026-12-08T18:46:00Z"
+  );
+  assert.equal(invalidDate, null);
+
+  // Real upcoming event with stacked Re:/Fwd: prefixes
+  const realEvent = detectEventFromEmail(
+    "Re: Fwd: Product Demo",
+    "Let's schedule our demo for Dec 15, 2026 at 3:00 PM.",
+    "",
+    "2026-12-08T18:46:00Z"
+  );
+  assert.ok(realEvent);
+  assert.equal(realEvent.summary, "Product Demo");
+  assert.equal(realEvent.startAt.getFullYear(), 2026);
+  assert.equal(realEvent.startAt.getMonth(), 11);
+  assert.equal(realEvent.startAt.getDate(), 15);
+  assert.equal(realEvent.startAt.getHours(), 15);
+
+  // Year-boundary rollover: Dec 2026 email mentioning "Jan 5 at 2pm" -> Jan 5, 2027
+  const rolloverEvent = detectEventFromEmail(
+    "Kickoff call",
+    "Can we have a kickoff call on Jan 5 at 2:00 PM?",
+    "",
+    "2026-12-20T10:00:00Z"
+  );
+  assert.ok(rolloverEvent);
+  assert.equal(rolloverEvent.startAt.getFullYear(), 2027);
+  assert.equal(rolloverEvent.startAt.getMonth(), 0);
+  assert.equal(rolloverEvent.startAt.getDate(), 5);
+
+  // Smart replies: ignore quoted text & URLs, handle direct requests
+  const reqReplies = await generateSmartReplies({
+    from_name: "Rifat",
+    from_email: "mrrifat612@gmail.com",
+    subject: "Re: Hi",
+    text_body:
+      "Send me the product list\n\nOn Wed, Dec 9, 2026 at 12:43 AM Rifat wrote:\n> Can we meet tomorrow at 10am?",
+  });
+  assert.equal(reqReplies.replies.length, 3);
+  assert.ok(reqReplies.replies[0].toLowerCase().includes("send"));
+
+  assert.equal(
+    stripQuotedReplies("Hello\n\nOn Wed, Dec 9, 2026 at 12:43 AM X wrote:\n> old"),
+    "Hello"
+  );
+});
+
+test("MCP OAuth: registration, PKCE code exchange, token auth, refresh, and revocation", () => {
+  const {
+    registerOAuthClient,
+    redirectUriMatches,
+    createAuthorizationCode,
+    exchangeAuthorizationCode,
+    exchangeRefreshToken,
+    authenticateMcpBearer,
+    listUserOAuthApps,
+    revokeUserOAuthApp,
+  } = require("../src/lib/oauth/mcp-oauth") as typeof import("../src/lib/oauth/mcp-oauth");
+
+  const { userId, orgId, email } = seedTestUser();
+  const client = registerOAuthClient({
+    clientName: "Claude Desktop",
+    redirectUris: ["http://127.0.0.1:43210/callback"],
+  });
+  assert.ok(client.client_id.startsWith("zq_cli_"));
+  assert.equal(redirectUriMatches(client.redirect_uris, "http://127.0.0.1:55555/callback"), true);
+  assert.equal(redirectUriMatches(client.redirect_uris, "https://evil.example/cb"), false);
+
+  const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+  const challenge = crypto.createHash("sha256").update(verifier, "utf8").digest("base64url");
+
+  const code = createAuthorizationCode({
+    clientId: client.client_id,
+    userId,
+    orgId,
+    redirectUri: "http://127.0.0.1:43210/callback",
+    scope: "mail:read mail:send",
+    codeChallenge: challenge,
+    codeChallengeMethod: "S256",
+  });
+
+  // Wrong verifier fails
+  const badExchange = exchangeAuthorizationCode({
+    code,
+    clientId: client.client_id,
+    redirectUri: "http://127.0.0.1:43210/callback",
+    codeVerifier: "wrong-verifier",
+  });
+  assert.equal(badExchange.ok, false);
+
+  // Correct verifier succeeds
+  const okExchange = exchangeAuthorizationCode({
+    code,
+    clientId: client.client_id,
+    redirectUri: "http://127.0.0.1:43210/callback",
+    codeVerifier: verifier,
+  });
+  assert.equal(okExchange.ok, true);
+  if (!okExchange.ok) return;
+
+  assert.ok(okExchange.data.access_token.startsWith("zq_oat_"));
+  assert.ok(okExchange.data.refresh_token.startsWith("zq_oar_"));
+
+  // Code cannot be reused
+  const replay = exchangeAuthorizationCode({
+    code,
+    clientId: client.client_id,
+    redirectUri: "http://127.0.0.1:43210/callback",
+    codeVerifier: verifier,
+  });
+  assert.equal(replay.ok, false);
+
+  // Authenticate MCP bearer
+  const req = {
+    headers: new Headers({ Authorization: `Bearer ${okExchange.data.access_token}` }),
+  } as unknown as import("next/server").NextRequest;
+  const principal = authenticateMcpBearer(req, "mail:read");
+  assert.equal(principal?.email, email);
+  assert.equal(authenticateMcpBearer(req, "calendar:write"), null);
+
+  // Refresh token rotates pair
+  const refreshed = exchangeRefreshToken({
+    refreshToken: okExchange.data.refresh_token,
+    clientId: client.client_id,
+  });
+  assert.equal(refreshed.ok, true);
+  if (!refreshed.ok) return;
+  assert.notEqual(refreshed.data.access_token, okExchange.data.access_token);
+
+  // Old access token is revoked after refresh
+  assert.equal(authenticateMcpBearer(req, "mail:read"), null);
+
+  // Connected app appears in user's list and can be revoked
+  const apps = listUserOAuthApps(userId);
+  assert.equal(apps.length, 1);
+  assert.equal(apps[0].client_name, "Claude Desktop");
+  assert.equal(revokeUserOAuthApp(apps[0].id, userId), true);
+  assert.equal(listUserOAuthApps(userId).length, 0);
 });
