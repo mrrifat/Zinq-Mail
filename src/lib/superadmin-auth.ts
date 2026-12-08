@@ -63,6 +63,30 @@ export interface PlatformActor {
   permissions: PlatformPermission[];
 }
 
+/** Lightweight check for UI gating: whether this user is a platform owner or staff. */
+export function isPlatformUser(
+  db: ReturnType<typeof getDb>,
+  user: { email: string; org_id?: string | null; role: string }
+): boolean {
+  const emailLower = user.email.toLowerCase();
+  const configuredOwners = (process.env.ZINQ_SUPERADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (
+    (configuredOwners.length > 0 && configuredOwners.includes(emailLower)) ||
+    (configuredOwners.length === 0 &&
+      user.org_id === "org-default" &&
+      user.role === "owner")
+  ) {
+    return true;
+  }
+  const staffRow = db
+    .prepare("SELECT staff_role FROM platform_staff WHERE email = ?")
+    .get(emailLower) as { staff_role: PlatformStaffRole } | undefined;
+  return Boolean(staffRow && ROLE_PERMISSIONS[staffRow.staff_role]);
+}
+
 export async function getPlatformActor(
   req: NextRequest,
   requiredPermission?: PlatformPermission

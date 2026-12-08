@@ -6,6 +6,7 @@ import Link from "next/link";
 import Script from "next/script";
 import { ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
+import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 
 declare global {
   interface Window {
@@ -218,14 +219,11 @@ function ZinqFreeSignupForm() {
               <label className="block text-xs font-medium text-[#5A6370] mb-1">
                 Password
               </label>
-              <input
-                required
-                type="password"
-                minLength={8}
+              <PasswordInputWithGenerator
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={setPassword}
+                minLength={8}
                 placeholder="Min 8 characters"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm"
               />
             </div>
 
