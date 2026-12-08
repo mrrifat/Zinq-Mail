@@ -242,26 +242,25 @@ services:
     volumes:
       - zinq_redis:/data
 
-  # Self-hosted translation for the webmail "Translate" button. Internal only
-  # (no published port). Each language costs ~150-200 MB RAM; ZINQ_TRANSLATE_LANGS
-  # in .env changes the list (en is needed as the pivot language).
+  # Self-hosted translation (NLLB-200 distilled 600M int8 via CTranslate2) for
+  # the webmail "Translate" button. Internal only (no published port).
+  # ZINQ_TRANSLATE_LANGS in .env controls which languages are offered.
   libretranslate:
-    image: libretranslate/libretranslate:latest
+    build:
+      context: ./deploy/translate
     container_name: zinq-libretranslate
     restart: unless-stopped
-    mem_limit: 3g
+    mem_limit: 2500m
     cpus: 2
     environment:
       LT_LOAD_ONLY: ${ZINQ_TRANSLATE_LANGS:-en,es,fr,de,pt,it,ar,zh,hi,bn}
-      LT_UPDATE_MODELS: "true"
-      LT_DISABLE_WEB_UI: "true"
-      LT_CHAR_LIMIT: "20000"
+      LT_CHAR_LIMIT: "80000"
       LT_THREADS: "2"
     volumes:
-      - libretranslate_models:/home/libretranslate/.local
+      - translate_models:/models
 
 volumes:
-  libretranslate_models:
+  translate_models:
   zinq_pgdata:
   clamav_db:
   fangfrisch_db:

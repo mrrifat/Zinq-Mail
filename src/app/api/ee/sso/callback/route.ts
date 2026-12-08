@@ -64,6 +64,9 @@ export async function GET(req: NextRequest) {
     const uiRes = await fetch(endpoints.userinfo_endpoint, {
       headers: { Authorization: `Bearer ${tokenJson.access_token}` },
     });
+    if (!uiRes.ok) {
+      return NextResponse.json({ error: "OIDC userinfo request failed" }, { status: 502 });
+    }
     const profile = (await uiRes.json()) as { email?: string };
     const email = (profile.email || "").trim().toLowerCase();
     if (!email) {

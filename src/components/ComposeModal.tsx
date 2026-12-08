@@ -47,6 +47,14 @@ interface AddressOption {
   address: string;
   kind: "primary" | "alias" | "shared";
   label: string;
+  signature?: string;
+}
+
+interface SharedTemplateOption {
+  id: string;
+  alias_id: string;
+  title: string;
+  body: string;
 }
 
 interface ComposeModalProps {
@@ -121,9 +129,13 @@ export function ComposeModal({
     { id: "primary", address: fromEmail, kind: "primary", label: "Primary" },
   ]);
 
-  const resolveSignature = (addr: string) => {
+  const resolveSignature = (addr: string, list: AddressOption[] = addresses) => {
     const override = perAddressSignatures[addr];
     if (override !== undefined && override.trim() !== "") return override;
+    const sharedSig = list.find(
+      (a) => a.address.toLowerCase() === addr.toLowerCase() && a.kind === "shared"
+    )?.signature;
+    if (sharedSig && sharedSig.trim() !== "") return sharedSig;
     return signature;
   };
 
@@ -153,8 +165,13 @@ export function ComposeModal({
   // Templates menu
   const [showTemplatesMenu, setShowTemplatesMenu] = useState(false);
   const [templates, setTemplates] = useState<EmailTemplateItem[]>([]);
+  const [sharedTemplates, setSharedTemplates] = useState<SharedTemplateOption[]>([]);
   const [newTemplateName, setNewTemplateName] = useState("");
   const [savingTemplate, setSavingTemplate] = useState(false);
+
+  const selectedSharedAddress = addresses.find(
+    (a) => a.address.toLowerCase() === selectedFrom.toLowerCase() && a.kind === "shared"
+  );
 
   useEffect(() => {
     fetch("/api/settings/addresses")
@@ -162,6 +179,11 @@ export function ComposeModal({
       .then((d) => {
         if (d?.addresses?.length) {
           setAddresses(d.addresses);
+          const resolved = resolveSignature(initialFrom, d.addresses);
+          if (!initial?.textBody && resolved && resolved !== lastAppliedSigRef.current) {
+            setBody(`\n\n--\n${resolved}`);
+            lastAppliedSigRef.current = resolved;
+          }
         }
       })
       .catch(() => {});
@@ -182,6 +204,21 @@ export function ComposeModal({
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const sharedId = selectedSharedAddress?.id;
+    if (!sharedId) return;
+    let cancelled = false;
+    fetch(`/api/shared-inboxes/${sharedId}/templates`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.templates) setSharedTemplates(d.templates);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSharedAddress?.id]);
 
   function handleFromChange(nextFrom: string) {
     setSelectedFrom(nextFrom);
@@ -669,6 +706,37 @@ export function ComposeModal({
                 </button>
                 {showTemplatesMenu && (
                   <div className="absolute left-0 bottom-full mb-2 w-72 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl p-2 z-50 space-y-1.5">
+                    {selectedSharedAddress && (
+                      <>
+                        <div className="px-2 py-1 text-[11px] font-semibold text-[#B4481C] dark:text-[#E8693A] uppercase tracking-wider">
+                          Shared responses ({selectedSharedAddress.address})
+                        </div>
+                        <div className="max-h-32 overflow-y-auto space-y-0.5">
+                          {sharedTemplates.length === 0 ? (
+                            <p className="px-2 py-1.5 text-xs text-zinc-400">
+                              No shared responses yet.
+                            </p>
+                          ) : (
+                            sharedTemplates.map((tpl) => (
+                              <button
+                                key={tpl.id}
+                                type="button"
+                                onClick={() => {
+                                  const sig = resolveSignature(selectedFrom);
+                                  const sigMarker = sig ? `\n\n--\n${sig}` : "";
+                                  setBody(`${tpl.body}${sigMarker}`);
+                                  setShowTemplatesMenu(false);
+                                }}
+                                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--env-row-hover)] text-zinc-800 dark:text-zinc-200 truncate"
+                              >
+                                {tpl.title}
+                              </button>
+                            ))
+                          )}
+                        </div>
+                        <div className="border-t border-zinc-200 dark:border-zinc-700 my-1" />
+                      </>
+                    )}
                     <div className="px-2 py-1 text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
                       Insert template
                     </div>

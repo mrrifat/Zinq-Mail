@@ -56,7 +56,11 @@ import {
   handleCreemWebhookEvent,
   verifyCreemWebhookSignature,
 } from "../src/lib/cloud/creem";
-import { emailTextForTranslation, translateEmailContent } from "../src/lib/i18n/translate";
+import {
+  cleanHtmlForTranslation,
+  emailTextForTranslation,
+  translateEmailContent,
+} from "../src/lib/i18n/translate";
 
 test("Reliability: classifyDeliveryError distinguishes 4xx transient vs 5xx permanent", () => {
   const err421 = Object.assign(new Error("Try again later"), { responseCode: 421 });
@@ -576,4 +580,38 @@ test("Reliability: emailTextForTranslation keeps text, drops styles and scripts"
   assert.ok(!text.includes("alert"));
   assert.equal(emailTextForTranslation("plain body", "<p>x</p>"), "plain body");
   assert.equal(emailTextForTranslation("a".repeat(20000), "").length, 15000);
+});
+
+test("i18n: cleanHtmlForTranslation strips styles/comments and passes sourceLang", async () => {
+  const dirty =
+    "<!-- mso comment --><head><style>.a{color:red}</style></head><p>Bonjour</p><script>bad()</script>";
+  const cleaned = cleanHtmlForTranslation(dirty);
+  assert.equal(cleaned, "<p>Bonjour</p>");
+
+  const prevAzure = process.env.AZURE_TRANSLATOR_KEY;
+  const prevLibre = process.env.LIBRETRANSLATE_URL;
+  try {
+    delete process.env.AZURE_TRANSLATOR_KEY;
+    process.env.LIBRETRANSLATE_URL = "http://localhost:5000";
+    const seenSources: string[] = [];
+    const res = await translateEmailContent(
+      { subject: "Salut", textBody: "Bonjour", htmlBody: dirty, targetLang: "en", sourceLang: "fr" },
+      async (_url, init) => {
+        const body = JSON.parse(String(init?.body || "{}")) as { source?: string; q?: string };
+        seenSources.push(body.source || "");
+        return new Response(
+          JSON.stringify({ translatedText: body.q === "Salut" ? "Hi" : "<p>Hello</p>" }),
+          { status: 200 }
+        );
+      }
+    );
+    assert.deepEqual(seenSources, ["fr", "fr"]);
+    assert.equal(res.htmlBody, "<p>Hello</p>");
+    assert.equal(res.subject, "Hi");
+  } finally {
+    if (prevAzure === undefined) delete process.env.AZURE_TRANSLATOR_KEY;
+    else process.env.AZURE_TRANSLATOR_KEY = prevAzure;
+    if (prevLibre === undefined) delete process.env.LIBRETRANSLATE_URL;
+    else process.env.LIBRETRANSLATE_URL = prevLibre;
+  }
 });

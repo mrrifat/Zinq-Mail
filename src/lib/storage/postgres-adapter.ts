@@ -5,6 +5,7 @@ import {
   type MessagePort,
 } from "node:worker_threads";
 import type { DatabaseSync } from "node:sqlite";
+import { Pool, types, type Pool as PgPool } from "pg";
 import type { DbAdapter, RunResult } from "./db-adapter";
 
 /**
@@ -229,10 +230,13 @@ export class PostgresSyncDb {
   private readonly signalBuffer: SharedArrayBuffer;
   private readonly signal: Int32Array;
   private readonly port1: MessagePort;
+  private readonly connectionString: string;
+  private asyncPool: PgPool | null = null;
   private nextId = 1;
   private workerDead = false;
 
   constructor(connectionString: string) {
+    this.connectionString = connectionString;
     this.signalBuffer = new SharedArrayBuffer(4);
     this.signal = new Int32Array(this.signalBuffer);
     const { port1, port2 } = new MessageChannel();
@@ -311,6 +315,31 @@ export class PostgresSyncDb {
     return msg.data || { rows: [], rowCount: 0 };
   }
 
+  async _queryAsync(
+    sql: string,
+    params: unknown[] = []
+  ): Promise<{ rows: Record<string, unknown>[]; rowCount: number }> {
+    if (!this.asyncPool) {
+      types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
+      this.asyncPool = new Pool({
+        connectionString: this.connectionString,
+        max: Number(process.env.ZINQ_PG_POOL_MAX || 10),
+        statement_timeout: STATEMENT_TIMEOUT_MS,
+        connectionTimeoutMillis: 10000,
+        idleTimeoutMillis: 30000,
+      });
+      this.asyncPool.on("error", (err) => {
+        console.error("[Zinq PG] async pool idle client error:", err?.message);
+      });
+    }
+    const translated = translateSqlForPostgres(sql);
+    const res = await this.asyncPool.query(translated, params);
+    return {
+      rows: (res.rows || []) as Record<string, unknown>[],
+      rowCount: typeof res.rowCount === "number" ? res.rowCount : 0,
+    };
+  }
+
   prepare(sql: string): PostgresStatement {
     return new PostgresStatement(this, sql);
   }
@@ -330,6 +359,10 @@ export class PostgresSyncDb {
     Atomics.wait(this.signal, 0, 0, 2000);
     this.port1.close();
     void this.worker.terminate();
+    if (this.asyncPool) {
+      void this.asyncPool.end();
+      this.asyncPool = null;
+    }
   }
 }
 
@@ -351,6 +384,27 @@ export class PostgresAdapter implements DbAdapter {
 
   execute(sql: string, ...params: unknown[]): RunResult {
     return this.db.prepare(sql).run(...params);
+  }
+
+  async queryAllAsync<T = Record<string, unknown>>(
+    sql: string,
+    ...params: unknown[]
+  ): Promise<T[]> {
+    const res = await this.db._queryAsync(sql, params);
+    return res.rows as T[];
+  }
+
+  async queryOneAsync<T = Record<string, unknown>>(
+    sql: string,
+    ...params: unknown[]
+  ): Promise<T | undefined> {
+    const res = await this.db._queryAsync(sql, params);
+    return res.rows[0] as T | undefined;
+  }
+
+  async executeAsync(sql: string, ...params: unknown[]): Promise<RunResult> {
+    const res = await this.db._queryAsync(sql, params);
+    return { changes: res.rowCount, lastInsertRowid: 0 };
   }
 
   execRaw(sql: string): void {

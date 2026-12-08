@@ -3,10 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 
 import { z } from "zod";
-import { getDatabaseDriver, getDb } from "@/lib/db";
+import { getDatabaseDriver, getDb, getDbAdapter } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail/sender";
 import { canSendAs } from "@/lib/mail/mail-auth";
+import { ensureSharedCollabTables } from "@/lib/mail/shared-collab";
 import { canUseCloudFeature } from "@/lib/cloud/feature-gate";
 import { scheduleFollowUpNudge } from "@/lib/mail/followups";
 import { recordContactInteraction } from "@/lib/contacts";
@@ -36,6 +37,8 @@ export async function GET(req: NextRequest) {
   const folder = searchParams.get("folder") || "inbox";
   const labelId = searchParams.get("labelId") || "";
   const sharedAliasId = searchParams.get("sharedAliasId") || "";
+  const sharedStatus = searchParams.get("sharedStatus") || "all";
+  const sharedAssignee = searchParams.get("sharedAssignee") || "all";
   const rawQ = (searchParams.get("q") || "").trim();
   const explicitFrom = searchParams.get("from") || "";
   const explicitHasAttachment = searchParams.get("hasAttachment") === "1";
@@ -59,22 +62,38 @@ export async function GET(req: NextRequest) {
   });
 
   const db = getDb();
+  const adapter = getDbAdapter();
 
   const conditions: string[] = [];
   const params: (string | number)[] = [];
 
   if (sharedAliasId) {
-    const member = db
-      .prepare(
-        "SELECT 1 FROM shared_inbox_members WHERE alias_id = ? AND user_id = ?"
-      )
-      .get(sharedAliasId, user.id);
+    ensureSharedCollabTables(db);
+    const member = await adapter.queryOneAsync(
+      "SELECT 1 FROM shared_inbox_members WHERE alias_id = ? AND user_id = ?",
+      sharedAliasId,
+      user.id
+    );
     if (!member) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     conditions.push("m.shared_alias_id = ?");
     params.push(sharedAliasId);
     conditions.push("m.folder NOT IN ('trash', 'spam')");
+
+    if (sharedStatus === "open") {
+      conditions.push("(sts.status IS NULL OR sts.status = 'open')");
+    } else if (sharedStatus === "pending" || sharedStatus === "resolved") {
+      conditions.push("sts.status = ?");
+      params.push(sharedStatus);
+    }
+
+    if (sharedAssignee === "unassigned") {
+      conditions.push("(sts.assignee_user_id IS NULL OR sts.assignee_user_id = '')");
+    } else if (sharedAssignee === "me") {
+      conditions.push("sts.assignee_user_id = ?");
+      params.push(user.id);
+    }
   } else {
     conditions.push("m.user_id = ?");
     conditions.push("m.shared_alias_id = ''");
@@ -151,12 +170,19 @@ export async function GET(req: NextRequest) {
   }
 
   if (parsedSearch.text && !useFts) {
-    // LOWER() on both sides: Postgres LIKE is case-sensitive, SQLite's isn't.
-    conditions.push(
-      "(LOWER(m.subject) LIKE ? OR LOWER(m.from_email) LIKE ? OR LOWER(m.from_name) LIKE ? OR LOWER(m.to_emails) LIKE ? OR LOWER(m.text_body) LIKE ?)"
-    );
-    const like = `%${parsedSearch.text.toLowerCase()}%`;
-    params.push(like, like, like, like, like);
+    if (getDatabaseDriver() === "postgres") {
+      conditions.push(
+        "to_tsvector('english', COALESCE(m.subject, '') || ' ' || COALESCE(m.from_email, '') || ' ' || COALESCE(m.from_name, '') || ' ' || COALESCE(m.to_emails, '') || ' ' || COALESCE(m.text_body, '')) @@ plainto_tsquery('english', ?)"
+      );
+      params.push(parsedSearch.text);
+    } else {
+      // LOWER() on both sides: Postgres LIKE is case-sensitive, SQLite's isn't.
+      conditions.push(
+        "(LOWER(m.subject) LIKE ? OR LOWER(m.from_email) LIKE ? OR LOWER(m.from_name) LIKE ? OR LOWER(m.to_emails) LIKE ? OR LOWER(m.text_body) LIKE ?)"
+      );
+      const like = `%${parsedSearch.text.toLowerCase()}%`;
+      params.push(like, like, like, like, like);
+    }
   }
 
   if (cursor) {
@@ -173,22 +199,19 @@ export async function GET(req: NextRequest) {
   }
   finalParams.push(...params);
 
+  const sharedJoin = sharedAliasId
+    ? `LEFT JOIN shared_thread_state sts
+         ON sts.alias_id = m.shared_alias_id AND sts.thread_id = m.thread_id
+       LEFT JOIN users su ON su.id = sts.assignee_user_id`
+    : "";
+  const sharedSelect = sharedAliasId
+    ? `, COALESCE(sts.status, 'open') as shared_status,
+         COALESCE(sts.assignee_user_id, '') as shared_assignee_id,
+         COALESCE(su.name, '') as shared_assignee_name`
+    : "";
+
   const whereClause = conditions.join(" AND ");
-  const messages = db
-    .prepare(
-      `SELECT
-        m.id, m.thread_id, m.folder, m.from_email, m.from_name,
-        m.to_emails, m.cc_emails, m.subject, m.snippet,
-        m.is_read, m.is_starred, m.created_at,
-        m.snoozed_until, m.remind_at, m.reminder_note, m.reminder_triggered,
-        (SELECT COUNT(*) FROM attachments a WHERE a.message_id = m.id) as attachment_count
-       FROM messages m
-       ${ftsJoin}
-       WHERE ${whereClause}
-       ORDER BY m.created_at DESC, m.id DESC
-       LIMIT ${PAGE_SIZE + 1}`
-    )
-    .all(...finalParams) as Array<{
+  const messages = await adapter.queryAllAsync<{
     id: string;
     thread_id: string;
     folder: string;
@@ -206,7 +229,25 @@ export async function GET(req: NextRequest) {
     reminder_note: string;
     reminder_triggered: number;
     attachment_count: number;
-  }>;
+    shared_status?: string;
+    shared_assignee_id?: string;
+    shared_assignee_name?: string;
+  }>(
+    `SELECT
+      m.id, m.thread_id, m.folder, m.from_email, m.from_name,
+      m.to_emails, m.cc_emails, m.subject, m.snippet,
+      m.is_read, m.is_starred, m.created_at,
+      m.snoozed_until, m.remind_at, m.reminder_note, m.reminder_triggered,
+      (SELECT COUNT(*) FROM attachments a WHERE a.message_id = m.id) as attachment_count
+      ${sharedSelect}
+     FROM messages m
+     ${ftsJoin}
+     ${sharedJoin}
+     WHERE ${whereClause}
+     ORDER BY m.created_at DESC, m.id DESC
+     LIMIT ${PAGE_SIZE + 1}`,
+    ...finalParams
+  );
 
   const hasMore = messages.length > PAGE_SIZE;
   if (hasMore) messages.length = PAGE_SIZE;
@@ -222,19 +263,18 @@ export async function GET(req: NextRequest) {
 
   if (msgIds.length > 0) {
     const placeholders = msgIds.map(() => "?").join(",");
-    const rows = db
-      .prepare(
-        `SELECT ml.message_id, l.id, l.name, l.color
-         FROM message_labels ml
-         JOIN labels l ON l.id = ml.label_id
-         WHERE ml.message_id IN (${placeholders})`
-      )
-      .all(...msgIds) as Array<{
+    const rows = await adapter.queryAllAsync<{
       message_id: string;
       id: string;
       name: string;
       color: string;
-    }>;
+    }>(
+      `SELECT ml.message_id, l.id, l.name, l.color
+       FROM message_labels ml
+       JOIN labels l ON l.id = ml.label_id
+       WHERE ml.message_id IN (${placeholders})`,
+      ...msgIds
+    );
 
     for (const r of rows) {
       if (!labelsByMsg[r.message_id]) labelsByMsg[r.message_id] = [];
@@ -243,21 +283,23 @@ export async function GET(req: NextRequest) {
   }
 
   // Unread counts per folder
-  const countRows = db
-    .prepare(
-      `SELECT folder, COUNT(*) as total, SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END) as unread
-       FROM messages
-       WHERE user_id = ?
-       GROUP BY folder`
-    )
-    .all(user.id) as Array<{ folder: string; total: number; unread: number }>;
+  const countRows = await adapter.queryAllAsync<{
+    folder: string;
+    total: number;
+    unread: number;
+  }>(
+    `SELECT folder, COUNT(*) as total, SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END) as unread
+     FROM messages
+     WHERE user_id = ?
+     GROUP BY folder`,
+    user.id
+  );
 
   const starredCount = (
-    db
-      .prepare(
-        "SELECT COUNT(*) as c FROM messages WHERE user_id = ? AND is_starred = 1 AND folder NOT IN ('trash', 'spam')"
-      )
-      .get(user.id) as { c: number }
+    (await adapter.queryOneAsync<{ c: number }>(
+      "SELECT COUNT(*) as c FROM messages WHERE user_id = ? AND is_starred = 1 AND folder NOT IN ('trash', 'spam')",
+      user.id
+    )) || { c: 0 }
   ).c;
 
   const scheduledCount = (

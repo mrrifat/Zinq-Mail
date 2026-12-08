@@ -33,6 +33,7 @@ import {
   Forward,
   UsersRound,
   Activity,
+  Pencil,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
@@ -42,6 +43,7 @@ import { EnterprisePanel } from "./EnterprisePanel";
 import { OrgSecurityPanel } from "./OrgSecurityPanel";
 import { BillingPanel } from "./BillingPanel";
 import { DeliverabilityPanel } from "./DeliverabilityPanel";
+import { LogsTracePanel } from "./LogsTracePanel";
 
 interface OrgInfo {
   id: string;
@@ -59,12 +61,37 @@ interface MemberRow {
   status: string;
   storage_quota_bytes: number;
   storage_used_bytes: number;
+  totp_enabled?: number;
+  forward_to?: string;
+  last_seen_at?: string | null;
   created_at?: string;
+}
+
+interface UserSessionRow {
+  id: string;
+  user_agent: string;
+  ip: string;
+  created_at: string;
+  last_seen_at: string;
+}
+
+interface UserDetailData {
+  user: MemberRow;
+  sessions: UserSessionRow[];
+  aliases: Array<{ id: string; address: string; type: string }>;
 }
 
 interface DomainRow extends DomainSummary {
   verified: boolean;
   catch_all_user_id: string | null;
+}
+
+interface SharedInboxSettingsState {
+  autoReplyEnabled: boolean;
+  autoReplySubject: string;
+  autoReplyBody: string;
+  signature: string;
+  defaultAssigneeUserId: string;
 }
 
 interface AliasRow {
@@ -73,6 +100,10 @@ interface AliasRow {
   address: string;
   type: "alias" | "group" | "shared";
   targets: string[];
+  memberRoles?: Record<string, "manager" | "member" | "readonly">;
+  settings?: SharedInboxSettingsState;
+  groupSettings?: { postPermission: "anyone" | "org_only" };
+  stats?: { memberCount: number; openCount: number; unassignedCount: number };
 }
 
 interface Usage {
@@ -89,9 +120,22 @@ interface Usage {
   trialEndsAt?: string | null;
 }
 
-type Tab = "overview" | "users" | "domains" | "aliases" | "import" | "deliverability" | "billing" | "enterprise" | "org";
+type Tab = "overview" | "users" | "domains" | "aliases" | "import" | "deliverability" | "logs" | "billing" | "enterprise" | "org";
 
 const DEFAULT_ORG_NAME = "Primary Organisation";
+
+function relDate(iso: string): string {
+  const ts = new Date(iso.endsWith("Z") ? iso : `${iso.replace(" ", "T")}Z`).getTime();
+  if (Number.isNaN(ts)) return iso;
+  const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(ts).toLocaleDateString();
+}
 
 function formatBytes(bytes: number): string {
   if (!bytes || bytes < 0) return "0 MB";
@@ -240,6 +284,16 @@ export function AdminConsole() {
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<"member" | "admin" | "owner">("member");
   const [csvText, setCsvText] = useState("name,username,password,role\n");
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [bulkQuotaGb, setBulkQuotaGb] = useState("5");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [detailUserId, setDetailUserId] = useState<string | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailData, setDetailData] = useState<UserDetailData | null>(null);
+  const [detailName, setDetailName] = useState("");
+  const [detailQuotaGb, setDetailQuotaGb] = useState("5");
+  const [detailForwardTo, setDetailForwardTo] = useState("");
+  const [detailSaving, setDetailSaving] = useState(false);
 
   // Aliases
   const [showAliasForm, setShowAliasForm] = useState(false);
@@ -247,11 +301,31 @@ export function AdminConsole() {
   const [aliasDomainId, setAliasDomainId] = useState("");
   const [aliasType, setAliasType] = useState<"alias" | "group" | "shared">("shared");
   const [aliasTargets, setAliasTargets] = useState("");
+  const [editingAliasId, setEditingAliasId] = useState<string | null>(null);
+  const [editAliasTargets, setEditAliasTargets] = useState("");
+  const [editMemberRoles, setEditMemberRoles] = useState<
+    Record<string, "manager" | "member" | "readonly">
+  >({});
+  const [editSharedSettings, setEditSharedSettings] =
+    useState<SharedInboxSettingsState>({
+      autoReplyEnabled: false,
+      autoReplySubject: "",
+      autoReplyBody: "",
+      signature: "",
+      defaultAssigneeUserId: "",
+    });
+  const [editGroupPermission, setEditGroupPermission] = useState<"anyone" | "org_only">("anyone");
+  const [savingAlias, setSavingAlias] = useState(false);
 
   // Settings
   const [orgName, setOrgName] = useState("");
   const [defaultQuotaMb, setDefaultQuotaMb] = useState(5120);
   const [applyQuotaToAll, setApplyQuotaToAll] = useState(true);
+  const [policyDisclaimer, setPolicyDisclaimer] = useState("");
+  const [policyBlockedExts, setPolicyBlockedExts] = useState("");
+  const [policyAutoBcc, setPolicyAutoBcc] = useState("");
+  const [policyMaxAttMb, setPolicyMaxAttMb] = useState(0);
+  const [savingPolicy, setSavingPolicy] = useState(false);
 
   // Domains
   const [newDomainName, setNewDomainName] = useState("");
@@ -269,13 +343,14 @@ export function AdminConsole() {
   async function loadAll() {
     setError("");
     try {
-      const [orgRes, usersRes, domRes, aliasRes, jobsRes, meRes] = await Promise.all([
+      const [orgRes, usersRes, domRes, aliasRes, jobsRes, meRes, policyRes] = await Promise.all([
         fetch("/api/admin/org"),
         fetch("/api/admin/users"),
         fetch("/api/domains"),
         fetch("/api/admin/aliases"),
         fetch("/api/admin/migrations").catch(() => null),
         fetch("/api/auth/me").catch(() => null),
+        fetch("/api/admin/org-mail-policy").catch(() => null),
       ]);
       if (orgRes.status === 401) {
         setError("Please sign in to open the Admin Console.");
@@ -293,6 +368,13 @@ export function AdminConsole() {
       ]);
       const jobsData = jobsRes && jobsRes.ok ? await jobsRes.json().catch(() => ({})) : {};
       const meData = meRes && meRes.ok ? await meRes.json().catch(() => null) : null;
+      const policyData = policyRes && policyRes.ok ? await policyRes.json().catch(() => null) : null;
+      if (policyData?.policy) {
+        setPolicyDisclaimer(policyData.policy.outboundDisclaimer || "");
+        setPolicyBlockedExts((policyData.policy.blockedExtensions || []).join(", "));
+        setPolicyAutoBcc(policyData.policy.autoBccCompliance || "");
+        setPolicyMaxAttMb(Number(policyData.policy.maxAttachmentMb || 0));
+      }
       if (meData?.user) {
         setActorId(meData.user.id || "");
         setActorRole(meData.user.role || "admin");
@@ -413,6 +495,148 @@ export function AdminConsole() {
     notify(`Password changed for ${u.email}`);
   }
 
+  function toggleSelectUser(id: string) {
+    setSelectedUserIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  function toggleSelectAllUsers(visibleIds: string[]) {
+    const allSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedUserIds.includes(id));
+    setSelectedUserIds(allSelected ? [] : visibleIds);
+  }
+
+  async function handleBulkAction(
+    action: "suspend" | "activate" | "set_quota" | "revoke_sessions"
+  ) {
+    if (selectedUserIds.length === 0) return;
+    const quotaMb =
+      action === "set_quota" ? Math.round(Number(bulkQuotaGb) * 1024) : undefined;
+    if (action === "set_quota" && (!quotaMb || quotaMb < 50)) {
+      return notify("Enter a valid storage size in GB");
+    }
+    setBulkBusy(true);
+    try {
+      const res = await fetch("/api/admin/users/bulk", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userIds: selectedUserIds, action, quotaMb }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return notify(data.error || "Bulk action failed");
+      const updatedCount = data.updated?.length || 0;
+      const skippedCount = data.skipped?.length || 0;
+      notify(
+        skippedCount > 0
+          ? `Updated ${updatedCount} mailbox(es), skipped ${skippedCount}`
+          : `Updated ${updatedCount} mailbox(es)`
+      );
+      setSelectedUserIds([]);
+      void loadAll();
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function openUserDetail(u: MemberRow) {
+    setDetailUserId(u.id);
+    setDetailName(u.name);
+    setDetailQuotaGb(
+      String(Math.max(1, Math.round(Number(u.storage_quota_bytes) / 1024 ** 3)))
+    );
+    setDetailForwardTo(u.forward_to || "");
+    setDetailLoading(true);
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}`);
+      if (res.ok) {
+        const data = (await res.json()) as UserDetailData;
+        setDetailData(data);
+        setDetailName(data.user.name);
+        setDetailQuotaGb(
+          String(
+            Math.max(1, Math.round(Number(data.user.storage_quota_bytes) / 1024 ** 3))
+          )
+        );
+        setDetailForwardTo(data.user.forward_to || "");
+      }
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  async function handleSaveUserDetail(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detailUserId) return;
+    const quotaMb = Math.round(Number(detailQuotaGb) * 1024);
+    if (!quotaMb || quotaMb < 50) return notify("Enter a valid storage size in GB");
+    setDetailSaving(true);
+    try {
+      const res = await fetch(`/api/admin/users/${detailUserId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: detailName.trim(),
+          quotaMb,
+          forwardTo: detailForwardTo.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return notify(data.error || "Could not update mailbox");
+      notify("Mailbox updated");
+      void loadAll();
+      if (detailData) {
+        void openUserDetail(detailData.user);
+      }
+    } finally {
+      setDetailSaving(false);
+    }
+  }
+
+  async function handleResetTotp(u: MemberRow) {
+    if (!window.confirm(`Disable 2FA for ${u.email}? They will need to set it up again.`)) return;
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resetTotp: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not reset 2FA");
+    notify(`2FA reset for ${u.email}`);
+    void loadAll();
+    void openUserDetail(u);
+  }
+
+  async function handleRevokeUserSessions(u: MemberRow) {
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revokeSessions: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not sign out devices");
+    notify(`Signed out all devices for ${u.email}`);
+    void openUserDetail(u);
+  }
+
+  async function handleOffboardUser(u: MemberRow) {
+    if (!window.confirm(`Offboard ${u.email}? This suspends their mailbox and signs out all devices.`)) return;
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "suspended",
+        revokeSessions: true,
+        ...(detailForwardTo.trim() ? { forwardTo: detailForwardTo.trim() } : {}),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not offboard mailbox");
+    notify(`Offboarded ${u.email}`);
+    void loadAll();
+    void openUserDetail(u);
+  }
+
   async function handleChangeQuota(u: MemberRow) {
     const current = Math.round(Number(u.storage_quota_bytes) / 1024 ** 3);
     const input = window.prompt(`Storage for ${u.email}, in GB:`, String(current || 1));
@@ -460,8 +684,86 @@ export function AdminConsole() {
     if (!window.confirm(`Remove ${a.address}? Mail sent to it will bounce.`)) return;
     const res = await fetch(`/api/admin/aliases/${a.id}`, { method: "DELETE" });
     if (res.ok) {
+      if (editingAliasId === a.id) setEditingAliasId(null);
       notify(`Removed ${a.address}`);
       void loadAll();
+    }
+  }
+
+  function startEditAlias(a: AliasRow) {
+    if (editingAliasId === a.id) {
+      setEditingAliasId(null);
+      return;
+    }
+    setEditingAliasId(a.id);
+    setEditAliasTargets(a.targets.join(", "));
+    const roleMap: Record<string, "manager" | "member" | "readonly"> = {};
+    for (const email of a.targets) {
+      const u = users.find((x) => x.email.toLowerCase() === email.toLowerCase());
+      if (u) {
+        roleMap[email.toLowerCase()] = a.memberRoles?.[u.id] || "member";
+      }
+    }
+    setEditMemberRoles(roleMap);
+    setEditSharedSettings({
+      autoReplyEnabled: Boolean(a.settings?.autoReplyEnabled),
+      autoReplySubject: a.settings?.autoReplySubject || "",
+      autoReplyBody: a.settings?.autoReplyBody || "",
+      signature: a.settings?.signature || "",
+      defaultAssigneeUserId: a.settings?.defaultAssigneeUserId || "",
+    });
+    setEditGroupPermission(a.groupSettings?.postPermission || "anyone");
+  }
+
+  function toggleEditTarget(email: string) {
+    const lower = email.toLowerCase();
+    const list = editAliasTargets
+      .split(/[,;\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const exists = list.some((s) => s.toLowerCase() === lower);
+    const next = exists
+      ? list.filter((s) => s.toLowerCase() !== lower)
+      : [...list, email];
+    setEditAliasTargets(next.join(", "));
+    if (!exists) {
+      setEditMemberRoles((prev) => ({
+        ...prev,
+        [lower]: prev[lower] || "member",
+      }));
+    }
+  }
+
+  async function handleUpdateAlias(e: React.FormEvent, a: AliasRow) {
+    e.preventDefault();
+    const targets = editAliasTargets
+      .split(/[,;\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (targets.length === 0) {
+      return notify("Add at least one recipient");
+    }
+    setSavingAlias(true);
+    try {
+      const payload: Record<string, unknown> = { targets };
+      if (a.type === "shared") {
+        payload.memberRoles = editMemberRoles;
+        payload.settings = editSharedSettings;
+      } else if (a.type === "group") {
+        payload.groupSettings = { postPermission: editGroupPermission };
+      }
+      const res = await fetch(`/api/admin/aliases/${a.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return notify(data.error || "Could not update the address");
+      setEditingAliasId(null);
+      notify(`Updated ${a.address}`);
+      void loadAll();
+    } finally {
+      setSavingAlias(false);
     }
   }
 
@@ -513,6 +815,33 @@ export function AdminConsole() {
       void loadAll();
     } else {
       notify("Could not save the settings");
+    }
+  }
+
+  async function handleSaveMailPolicy(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPolicy(true);
+    try {
+      const blockedExtensions = policyBlockedExts
+        .split(/[,;\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await fetch("/api/admin/org-mail-policy", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outboundDisclaimer: policyDisclaimer,
+          blockedExtensions,
+          autoBccCompliance: policyAutoBcc.trim(),
+          maxAttachmentMb: Number(policyMaxAttMb) || 0,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return notify(data.error || "Could not save mail policies");
+      notify("Organisation mail policies saved");
+      void loadAll();
+    } finally {
+      setSavingPolicy(false);
     }
   }
 
@@ -594,6 +923,7 @@ export function AdminConsole() {
         ["domains", "Domains", Globe, domains.length - verifiedDomains > 0 ? "!" : String(domains.length)],
         ["import", "Import mail", CloudDownload],
         ...(isCloud ? ([["deliverability", "Deliverability", Activity]] as Array<[Tab, string, React.ElementType]>) : []),
+        ["logs", "Logs & trace", Search],
       ],
     },
     {
@@ -1068,6 +1398,63 @@ export function AdminConsole() {
             ))}
           </div>
         </div>
+        {selectedUserIds.length > 0 && (
+          <div className="px-4 py-2.5 bg-[#FDF1EB] dark:bg-[#E8693A]/10 border-b border-[#E8693A]/30 flex flex-wrap items-center gap-2 text-[12.5px]">
+            <span className="font-semibold text-[#B4481C] dark:text-[#E8693A] mr-1">
+              {selectedUserIds.length} selected
+            </span>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkAction("suspend")}
+              className={btnSecondary}
+            >
+              Suspend
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkAction("activate")}
+              className={btnSecondary}
+            >
+              Activate
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkAction("revoke_sessions")}
+              className={btnSecondary}
+            >
+              Sign out devices
+            </button>
+            <div className="inline-flex items-center gap-1.5 ml-1">
+              <input
+                type="number"
+                min={1}
+                max={1000}
+                value={bulkQuotaGb}
+                onChange={(e) => setBulkQuotaGb(e.target.value)}
+                aria-label="Bulk storage GB"
+                className={`${inputCls} !h-8 !w-16 text-center`}
+              />
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void handleBulkAction("set_quota")}
+                className={btnSecondary}
+              >
+                Set GB
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedUserIds([])}
+              className="ml-auto text-[12px] text-[#5A6370] dark:text-[#9AA3AE] hover:underline cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        )}
         {filteredUsers.length === 0 ? (
           <EmptyState icon={Inbox} title="No mailboxes match" text="Try another name, or clear the filter." />
         ) : (
@@ -1075,24 +1462,55 @@ export function AdminConsole() {
             <table className="w-full text-left text-[13px]">
               <thead className="text-[11px] uppercase tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
                 <tr>
-                  <th className="px-5 py-3 font-semibold">Person</th>
+                  <th className="pl-4 pr-1 py-3 w-8">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all mailboxes"
+                      checked={
+                        filteredUsers.length > 0 &&
+                        filteredUsers.every((u) => selectedUserIds.includes(u.id))
+                      }
+                      onChange={() => toggleSelectAllUsers(filteredUsers.map((u) => u.id))}
+                      className="rounded border-[#C9CDC2] text-[#E8693A] focus:ring-[#E8693A]"
+                    />
+                  </th>
+                  <th className="px-4 py-3 font-semibold">Person</th>
                   <th className="px-3 py-3 font-semibold">Role</th>
                   <th className="px-3 py-3 font-semibold">Status</th>
-                  <th className="px-3 py-3 font-semibold w-48">Storage</th>
+                  <th className="px-3 py-3 font-semibold">2FA</th>
+                  <th className="px-3 py-3 font-semibold w-44">Storage</th>
                   <th className="px-5 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
                 {filteredUsers.map((u) => (
                   <tr key={u.id} className="group hover:bg-[#FAFAF7] dark:hover:bg-[#1B222B]/60">
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-3">
+                    <td className="pl-4 pr-1 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${u.email}`}
+                        checked={selectedUserIds.includes(u.id)}
+                        onChange={() => toggleSelectUser(u.id)}
+                        className="rounded border-[#C9CDC2] text-[#E8693A] focus:ring-[#E8693A]"
+                      />
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => void openUserDetail(u)}
+                        className="flex items-center gap-3 text-left cursor-pointer group/person"
+                      >
                         <Avatar name={u.name} email={u.email} />
                         <div className="min-w-0">
-                          <div className="font-medium truncate">{u.name}</div>
-                          <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">{u.email}</div>
+                          <div className="font-medium truncate group-hover/person:text-[#B4481C] dark:group-hover/person:text-[#E8693A] transition">
+                            {u.name}
+                          </div>
+                          <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">
+                            {u.email}
+                            {u.last_seen_at ? ` · Active ${relDate(u.last_seen_at)}` : ""}
+                          </div>
                         </div>
-                      </div>
+                      </button>
                     </td>
                     <td className="px-3 py-3">
                       {edition !== "free" &&
@@ -1127,6 +1545,13 @@ export function AdminConsole() {
                       {u.status === "suspended" ? <StatusPill tone="danger">Suspended</StatusPill> : <StatusPill tone="success">Active</StatusPill>}
                     </td>
                     <td className="px-3 py-3">
+                      {u.totp_enabled ? (
+                        <StatusPill tone="success">On</StatusPill>
+                      ) : (
+                        <StatusPill tone="neutral">Off</StatusPill>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
                       <button
                         type="button"
                         onClick={() => handleChangeQuota(u)}
@@ -1139,6 +1564,9 @@ export function AdminConsole() {
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-0.5 opacity-70 group-hover:opacity-100 transition">
+                        <button type="button" onClick={() => void openUserDetail(u)} className={iconBtn} title="Manage mailbox">
+                          <Settings className="h-4 w-4" strokeWidth={1.75} />
+                        </button>
                         <button type="button" onClick={() => handleChangeQuota(u)} className={iconBtn} title="Change storage">
                           <HardDrive className="h-4 w-4" strokeWidth={1.75} />
                         </button>
@@ -1160,6 +1588,190 @@ export function AdminConsole() {
           </div>
         )}
       </div>
+
+      {detailUserId && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
+          onClick={() => setDetailUserId(null)}
+        >
+          <div
+            className="w-full max-w-md h-full overflow-y-auto bg-[var(--env-card-bg)] border-l border-[var(--env-card-border)] p-6 space-y-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {detailData?.user && (
+                  <Avatar name={detailData.user.name} email={detailData.user.email} />
+                )}
+                <div className="min-w-0">
+                  <h2 className="font-[family-name:var(--font-display)] text-[18px] font-semibold truncate">
+                    {detailData?.user?.name || "Mailbox details"}
+                  </h2>
+                  <p className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">
+                    {detailData?.user?.email}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className={iconBtn}
+                onClick={() => setDetailUserId(null)}
+                aria-label="Close drawer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {detailLoading && !detailData ? (
+              <div className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">Loading mailbox details...</div>
+            ) : detailData?.user ? (
+              <>
+                <form onSubmit={handleSaveUserDetail} className="space-y-3 rounded-[14px] border border-[var(--env-card-border)] p-4">
+                  <div className="text-[13px] font-semibold">Profile, storage & forwarding</div>
+                  <div>
+                    <label className={labelCls}>Full name</label>
+                    <input
+                      required
+                      value={detailName}
+                      onChange={(e) => setDetailName(e.target.value)}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>Storage quota (GB)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={1000}
+                        value={detailQuotaGb}
+                        onChange={(e) => setDetailQuotaGb(e.target.value)}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="flex flex-col justify-end text-[12px] text-[#5A6370] dark:text-[#9AA3AE] pb-2">
+                      Used: {formatBytes(detailData.user.storage_used_bytes)}
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Auto-forward incoming mail to</label>
+                    <input
+                      type="email"
+                      value={detailForwardTo}
+                      onChange={(e) => setDetailForwardTo(e.target.value)}
+                      placeholder="Optional (e.g. colleague@company.com)"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div className="flex justify-end pt-1">
+                    <button type="submit" disabled={detailSaving} className={btnPrimary}>
+                      {detailSaving ? "Saving..." : "Save changes"}
+                    </button>
+                  </div>
+                </form>
+
+                <div className="space-y-3 rounded-[14px] border border-[var(--env-card-border)] p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-[13px] font-semibold">Two-factor authentication</div>
+                      <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                        {detailData.user.totp_enabled ? "Authenticator app enabled" : "Not configured"}
+                      </div>
+                    </div>
+                    {detailData.user.totp_enabled ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleResetTotp(detailData.user)}
+                        className={btnSecondary}
+                      >
+                        Reset 2FA
+                      </button>
+                    ) : (
+                      <StatusPill tone="neutral">Off</StatusPill>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-3 rounded-[14px] border border-[var(--env-card-border)] p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="text-[13px] font-semibold">
+                      Active sessions ({detailData.sessions.length})
+                    </div>
+                    {detailData.sessions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleRevokeUserSessions(detailData.user)}
+                        className={btnSecondary}
+                      >
+                        Sign out all
+                      </button>
+                    )}
+                  </div>
+                  {detailData.sessions.length === 0 ? (
+                    <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                      No active web sessions.
+                    </div>
+                  ) : (
+                    <ul className="space-y-2 max-h-40 overflow-y-auto">
+                      {detailData.sessions.map((s) => (
+                        <li
+                          key={s.id}
+                          className="text-[12px] rounded-[10px] bg-[#F7F7F4] dark:bg-[#1B222B] px-3 py-2"
+                        >
+                          <div className="truncate font-medium">{s.user_agent || "Unknown device"}</div>
+                          <div className="text-[#5A6370] dark:text-[#9AA3AE]">
+                            {s.ip || "Unknown IP"} · Last active {relDate(s.last_seen_at)}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="space-y-2 rounded-[14px] border border-[var(--env-card-border)] p-4">
+                  <div className="text-[13px] font-semibold">
+                    Aliases & shared inboxes ({detailData.aliases.length})
+                  </div>
+                  {detailData.aliases.length === 0 ? (
+                    <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                      Not a member of any aliases or shared inboxes.
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {detailData.aliases.map((al) => (
+                        <span
+                          key={al.id}
+                          className="px-2.5 py-1 rounded-full text-[12px] bg-[#F1F2EC] dark:bg-[#1B222B]"
+                        >
+                          {al.address} ({al.type})
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {detailData.user.id !== actorId && detailData.user.status !== "suspended" && (
+                  <div className="rounded-[14px] border border-[#C0262D]/30 bg-[#C0262D]/5 p-4 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[13px] font-semibold text-[#C0262D]">Offboard mailbox</div>
+                      <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                        Suspend login, sign out all devices, and keep forwarding active.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleOffboardUser(detailData.user)}
+                      className="h-9 px-3 rounded-[10px] text-[12.5px] font-semibold bg-[#C0262D] text-white hover:opacity-90 shrink-0 cursor-pointer"
+                    >
+                      Offboard
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : null}
+          </div>
+        </div>
+      )}
     </div>
   );
 
@@ -1357,23 +1969,245 @@ export function AdminConsole() {
           <ul className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
             {aliases.map((a) => {
               const t = aliasTypes.find((x) => x.id === a.type) || aliasTypes[2];
+              const isEditing = editingAliasId === a.id;
+              const selectedTargets = new Set(
+                editAliasTargets
+                  .split(/[,;\s]+/)
+                  .map((s) => s.trim().toLowerCase())
+                  .filter(Boolean)
+              );
               return (
-                <li key={a.id} className="group px-5 py-3.5 flex items-center gap-3">
-                  <span className="h-9 w-9 rounded-[10px] bg-[#F1F2EC] dark:bg-[#1B222B] grid place-items-center shrink-0">
-                    <t.icon className="h-4 w-4 text-[#5A6370] dark:text-[#9AA3AE]" strokeWidth={1.75} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[13.5px] font-medium">{a.address}</span>
-                      <StatusPill tone="neutral">{t.title}</StatusPill>
+                <li key={a.id} className="group px-5 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <span className="h-9 w-9 rounded-[10px] bg-[#F1F2EC] dark:bg-[#1B222B] grid place-items-center shrink-0">
+                      <t.icon className="h-4 w-4 text-[#5A6370] dark:text-[#9AA3AE]" strokeWidth={1.75} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13.5px] font-medium">{a.address}</span>
+                        <StatusPill tone="neutral">{t.title}</StatusPill>
+                        {a.type === "shared" && a.stats && (
+                          <span className="text-[11.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+                            {a.stats.openCount} open
+                            {a.stats.unassignedCount > 0 ? ` · ${a.stats.unassignedCount} unassigned` : ""}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">
+                        Delivers to {a.targets.join(", ")}
+                      </div>
                     </div>
-                    <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">
-                      Delivers to {a.targets.join(", ")}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => startEditAlias(a)}
+                      className={iconBtn}
+                      title={a.type === "shared" ? "Manage members" : "Edit recipients"}
+                      aria-label={a.type === "shared" ? `Manage members for ${a.address}` : `Edit ${a.address}`}
+                    >
+                      <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
+                    <button type="button" onClick={() => handleDeleteAlias(a)} className={`${iconBtn} hover:!text-[#C0262D] hover:!bg-[#C0262D]/10`} title="Remove">
+                      <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
                   </div>
-                  <button type="button" onClick={() => handleDeleteAlias(a)} className={`${iconBtn} hover:!text-[#C0262D] hover:!bg-[#C0262D]/10`} title="Remove">
-                    <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                  </button>
+
+                  {isEditing && (
+                    <form onSubmit={(e) => handleUpdateAlias(e, a)} className="mt-3 pl-12 space-y-3">
+                      {users.length > 0 && (
+                        <div>
+                          <div className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE] mb-1.5">
+                            {a.type === "shared" ? "Team members with access" : "Quick-select team members"}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {users.map((u) => {
+                              const active = selectedTargets.has(u.email.toLowerCase());
+                              return (
+                                <button
+                                  key={u.id}
+                                  type="button"
+                                  onClick={() => toggleEditTarget(u.email)}
+                                  className={`px-2.5 py-1 rounded-full text-[12px] border transition cursor-pointer ${
+                                    active
+                                      ? "border-[#E8693A] bg-[#FDF1EB] text-[#B4481C] dark:bg-[#E8693A]/15 dark:text-[#E8693A] font-medium"
+                                      : "border-[#E3E6DE] dark:border-[#262E38] text-[#5A6370] dark:text-[#9AA3AE] hover:border-[#C9CDC2]"
+                                  }`}
+                                >
+                                  {u.email}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      <div>
+                        <label className={labelCls}>
+                          {a.type === "shared" ? "Members (comma-separated)" : "Deliver to"}
+                        </label>
+                        <input
+                          required
+                          list="console-mailboxes"
+                          value={editAliasTargets}
+                          onChange={(e) => setEditAliasTargets(e.target.value)}
+                          placeholder={users.slice(0, 2).map((u) => u.email).join(", ") || "name@yourcompany.com"}
+                          className={inputCls}
+                        />
+                      </div>
+
+                      {a.type === "shared" && (
+                        <div className="space-y-4 pt-2 border-t border-[#EEF0E9] dark:border-[#262E38]">
+                          {Array.from(selectedTargets).length > 0 && (
+                            <div>
+                              <div className={labelCls}>Member permissions</div>
+                              <div className="space-y-1.5">
+                                {Array.from(selectedTargets).map((email) => (
+                                  <div
+                                    key={email}
+                                    className="flex items-center justify-between gap-3 rounded-[10px] bg-[#F7F7F4] dark:bg-[#1B222B] px-3 py-2"
+                                  >
+                                    <span className="text-[12.5px] truncate">{email}</span>
+                                    <ZinqSelect
+                                      aria-label={`Role for ${email}`}
+                                      size="sm"
+                                      align="right"
+                                      className="min-w-[140px]"
+                                      value={editMemberRoles[email] || "member"}
+                                      onChange={(val) =>
+                                        setEditMemberRoles((prev) => ({
+                                          ...prev,
+                                          [email]: val as "manager" | "member" | "readonly",
+                                        }))
+                                      }
+                                      options={[
+                                        { value: "member", label: "Can reply" },
+                                        { value: "manager", label: "Manager" },
+                                        { value: "readonly", label: "Read-only" },
+                                      ]}
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="grid sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className={labelCls}>Default assignee for new mail</label>
+                              <ZinqSelect
+                                aria-label="Default assignee"
+                                size="sm"
+                                className="w-full"
+                                value={editSharedSettings.defaultAssigneeUserId}
+                                onChange={(val) =>
+                                  setEditSharedSettings((prev) => ({
+                                    ...prev,
+                                    defaultAssigneeUserId: val,
+                                  }))
+                                }
+                                options={[
+                                  { value: "", label: "Unassigned" },
+                                  ...users
+                                    .filter((u) => selectedTargets.has(u.email.toLowerCase()))
+                                    .map((u) => ({ value: u.id, label: u.email })),
+                                ]}
+                              />
+                            </div>
+                            <div className="flex items-end pb-1">
+                              <label className="inline-flex items-center gap-2 text-[13px] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={editSharedSettings.autoReplyEnabled}
+                                  onChange={(e) =>
+                                    setEditSharedSettings((prev) => ({
+                                      ...prev,
+                                      autoReplyEnabled: e.target.checked,
+                                    }))
+                                  }
+                                  className="rounded border-[#C9CDC2] text-[#E8693A] focus:ring-[#E8693A]"
+                                />
+                                <span>Auto-acknowledge incoming mail</span>
+                              </label>
+                            </div>
+                          </div>
+
+                          {editSharedSettings.autoReplyEnabled && (
+                            <div className="space-y-2 rounded-[12px] border border-[#E3E6DE] dark:border-[#262E38] p-3">
+                              <div>
+                                <label className={labelCls}>Auto-reply subject</label>
+                                <input
+                                  value={editSharedSettings.autoReplySubject}
+                                  onChange={(e) =>
+                                    setEditSharedSettings((prev) => ({
+                                      ...prev,
+                                      autoReplySubject: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="We received your message"
+                                  className={inputCls}
+                                />
+                              </div>
+                              <div>
+                                <label className={labelCls}>Auto-reply message</label>
+                                <textarea
+                                  rows={2}
+                                  value={editSharedSettings.autoReplyBody}
+                                  onChange={(e) =>
+                                    setEditSharedSettings((prev) => ({
+                                      ...prev,
+                                      autoReplyBody: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Thanks for reaching out. Someone from our team will reply soon."
+                                  className={`${inputCls} !h-auto py-2`}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <div>
+                            <label className={labelCls}>Shared signature (used when replying as {a.address})</label>
+                            <textarea
+                              rows={2}
+                              value={editSharedSettings.signature}
+                              onChange={(e) =>
+                                setEditSharedSettings((prev) => ({
+                                  ...prev,
+                                  signature: e.target.value,
+                                }))
+                              }
+                              placeholder={`Best regards,\nThe Support Team`}
+                              className={`${inputCls} !h-auto py-2`}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {a.type === "group" && (
+                        <div className="pt-2 border-t border-[#EEF0E9] dark:border-[#262E38]">
+                          <label className={labelCls}>Who can email this group</label>
+                          <ZinqSelect
+                            aria-label="Who can email this group"
+                            size="sm"
+                            className="max-w-xs"
+                            value={editGroupPermission}
+                            onChange={(val) => setEditGroupPermission(val as "anyone" | "org_only")}
+                            options={[
+                              { value: "anyone", label: "Anyone (external & team)" },
+                              { value: "org_only", label: "Organisation members only" },
+                            ]}
+                          />
+                        </div>
+                      )}
+
+                      <div className="flex justify-end gap-2">
+                        <button type="button" className={btnSecondary} onClick={() => setEditingAliasId(null)}>
+                          Cancel
+                        </button>
+                        <button type="submit" disabled={savingAlias} className={btnPrimary}>
+                          {savingAlias ? "Saving..." : "Save changes"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </li>
               );
             })}
@@ -1439,12 +2273,95 @@ export function AdminConsole() {
           </button>
         </div>
       </form>
+
+      <form onSubmit={handleSaveMailPolicy} className={`${card} divide-y divide-[#EEF0E9] dark:divide-[#262E38]`}>
+        <div className="p-5">
+          <div className="text-[15px] font-semibold">Organisation mail policies</div>
+          <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            Enforced across every mailbox in your organisation.
+          </div>
+        </div>
+        <div className="p-5 grid md:grid-cols-3 gap-4">
+          <div>
+            <div className="text-[14px] font-semibold">Outbound disclaimer</div>
+            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+              Appended automatically to every outgoing email.
+            </div>
+          </div>
+          <div className="md:col-span-2">
+            <textarea
+              rows={3}
+              value={policyDisclaimer}
+              onChange={(e) => setPolicyDisclaimer(e.target.value)}
+              placeholder="Confidentiality notice: This email is intended only for the named recipient..."
+              className={`${inputCls} !h-auto py-2 max-w-xl`}
+            />
+          </div>
+        </div>
+        <div className="p-5 grid md:grid-cols-3 gap-4">
+          <div>
+            <div className="text-[14px] font-semibold">Blocked attachment types</div>
+            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+              Comma-separated file extensions blocked on outbound mail (in addition to executables).
+            </div>
+          </div>
+          <div className="md:col-span-2">
+            <input
+              value={policyBlockedExts}
+              onChange={(e) => setPolicyBlockedExts(e.target.value)}
+              placeholder="zip, iso, dmg, html"
+              className={`${inputCls} max-w-md`}
+            />
+          </div>
+        </div>
+        <div className="p-5 grid md:grid-cols-3 gap-4">
+          <div>
+            <div className="text-[14px] font-semibold">Max attachment size (MB)</div>
+            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+              Set to 0 to use your plan&apos;s default limit.
+            </div>
+          </div>
+          <div className="md:col-span-2">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={policyMaxAttMb}
+              onChange={(e) => setPolicyMaxAttMb(Number(e.target.value))}
+              className={`${inputCls} w-28`}
+            />
+          </div>
+        </div>
+        <div className="p-5 grid md:grid-cols-3 gap-4">
+          <div>
+            <div className="text-[14px] font-semibold">Compliance auto-BCC</div>
+            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+              Silently copy all outgoing mail to an archive mailbox.
+            </div>
+          </div>
+          <div className="md:col-span-2">
+            <input
+              type="email"
+              value={policyAutoBcc}
+              onChange={(e) => setPolicyAutoBcc(e.target.value)}
+              placeholder="archive@yourcompany.com"
+              className={`${inputCls} max-w-md`}
+            />
+          </div>
+        </div>
+        <div className="p-4 flex justify-end bg-[#FAFAF7] dark:bg-[#11151B] rounded-b-[14px]">
+          <button type="submit" disabled={savingPolicy} className={btnPrimary}>
+            {savingPolicy ? "Saving..." : "Save mail policies"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 
   const pageIntro: Partial<Record<Tab, { title: string; subtitle: string }>> = {
     import: { title: "Import mail", subtitle: "Copy existing email into Zinq from Gmail, Microsoft 365, Zoho or any IMAP server, or upload an .mbox file. Imports resume if they stop." },
     deliverability: { title: "Deliverability & Queue", subtitle: "Outbound delivery health, DNS authentication status, and retry queue for your organisation." },
+    logs: { title: "Message trace & audit log", subtitle: "Trace inbound and outbound mail delivery, and review every admin change in your organisation." },
     billing: { title: "Plan & billing", subtitle: "One flat price for the whole organisation, however many people you add." },
     enterprise: { title: "Security & compliance", subtitle: "Two-factor rules, allowed networks and the security log, plus single sign-on and retention for teams with stricter rules." },
   };
@@ -1584,11 +2501,12 @@ export function AdminConsole() {
             {tab === "domains" && domainsPage}
             {tab === "aliases" && aliasesPage}
             {tab === "org" && settingsPage}
-            {(tab === "import" || tab === "deliverability" || tab === "billing" || tab === "enterprise") && (
+            {(tab === "import" || tab === "deliverability" || tab === "logs" || tab === "billing" || tab === "enterprise") && (
               <div className="space-y-5">
                 <PageHeader title={pageIntro[tab]!.title} subtitle={pageIntro[tab]!.subtitle} />
                 {tab === "import" && <MigrationPanel users={users} domains={domains} onNotify={notify} />}
                 {tab === "deliverability" && <DeliverabilityPanel />}
+                {tab === "logs" && <LogsTracePanel />}
                 {tab === "billing" && <BillingPanel onNotify={notify} />}
                 {tab === "enterprise" && <OrgSecurityPanel onNotify={notify} />}
                 {tab === "enterprise" && <EnterprisePanel onNotify={notify} edition={edition} onSeePlans={() => setTab("billing")} />}

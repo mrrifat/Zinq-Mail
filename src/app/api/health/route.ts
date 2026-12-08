@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { getDatabaseDriver, getDb } from "@/lib/db";
+import { getDatabaseDriver, getDbAdapter } from "@/lib/db";
 
 export async function GET() {
   try {
-    const db = getDb();
-    db.prepare("SELECT 1").get();
+    const adapter = getDbAdapter();
+    await adapter.queryOneAsync("SELECT 1");
     return NextResponse.json({
       status: "ok",
       db: "connected",

@@ -204,6 +204,12 @@ export function WebmailApp({
   const [folder, setFolder] = useState<FolderKey>("inbox");
   const [activeLabelId, setActiveLabelId] = useState<string>("");
   const [activeSharedId, setActiveSharedId] = useState<string>("");
+  const [sharedStatusFilter, setSharedStatusFilter] = useState<
+    "all" | "open" | "pending" | "resolved"
+  >("all");
+  const [sharedAssigneeFilter, setSharedAssigneeFilter] = useState<
+    "all" | "unassigned" | "me"
+  >("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [messages, setMessages] = useState<MessageSummary[]>([]);
   const [counts, setCounts] = useState<
@@ -507,6 +513,12 @@ export function WebmailApp({
       }
       if (activeSharedId) {
         params.set("sharedAliasId", activeSharedId);
+        if (sharedStatusFilter !== "all") {
+          params.set("sharedStatus", sharedStatusFilter);
+        }
+        if (sharedAssigneeFilter !== "all") {
+          params.set("sharedAssignee", sharedAssigneeFilter);
+        }
       } else if (activeLabelId) {
         params.set("labelId", activeLabelId);
       } else {
@@ -563,6 +575,8 @@ export function WebmailApp({
     folder,
     activeLabelId,
     activeSharedId,
+    sharedStatusFilter,
+    sharedAssigneeFilter,
     searchQuery,
     filterFrom,
     filterHasAttachment,
@@ -2073,6 +2087,78 @@ export function WebmailApp({
                     ))}
                   </div>
                 )}
+
+                {activeSharedId && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <div
+                      className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-hover)]"
+                      role="tablist"
+                      aria-label="Shared inbox status filter"
+                    >
+                      {(
+                        [
+                          ["all", "All"],
+                          ["open", "Open"],
+                          ["pending", "Pending"],
+                          ["resolved", "Resolved"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={sharedStatusFilter === key}
+                          onClick={() => setSharedStatusFilter(key)}
+                          style={
+                            sharedStatusFilter === key
+                              ? { backgroundColor: "var(--env-card-bg)" }
+                              : undefined
+                          }
+                          className={`h-6 px-2 rounded-md text-[11px] whitespace-nowrap transition cursor-pointer ${
+                            sharedStatusFilter === key
+                              ? "font-semibold shadow-2xs text-current"
+                              : "text-[var(--env-muted)] hover:text-current font-medium"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div
+                      className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-hover)]"
+                      role="tablist"
+                      aria-label="Shared inbox assignee filter"
+                    >
+                      {(
+                        [
+                          ["all", "Anyone"],
+                          ["unassigned", "Unassigned"],
+                          ["me", "Mine"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={sharedAssigneeFilter === key}
+                          onClick={() => setSharedAssigneeFilter(key)}
+                          style={
+                            sharedAssigneeFilter === key
+                              ? { backgroundColor: "var(--env-card-bg)" }
+                              : undefined
+                          }
+                          className={`h-6 px-2 rounded-md text-[11px] whitespace-nowrap transition cursor-pointer ${
+                            sharedAssigneeFilter === key
+                              ? "font-semibold shadow-2xs text-current"
+                              : "text-[var(--env-muted)] hover:text-current font-medium"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* AI Inbox Summary Banner */}
@@ -2381,6 +2467,20 @@ export function WebmailApp({
                             >
                               {msg.subject || "(No subject)"}
                             </span>
+                            {activeSharedId && msg.shared_status && (
+                              <span
+                                className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${
+                                  msg.shared_status === "resolved"
+                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                    : msg.shared_status === "pending"
+                                    ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                    : "bg-copper-500/15 text-copper-700 dark:text-copper-300"
+                                }`}
+                              >
+                                {msg.shared_status}
+                                {msg.shared_assignee_name ? ` · ${msg.shared_assignee_name}` : ""}
+                              </span>
+                            )}
                             {msg.attachment_count > 0 && (
                               <Paperclip className="h-3.5 w-3.5 text-[var(--env-muted)] shrink-0" />
                             )}
@@ -2439,6 +2539,78 @@ export function WebmailApp({
                     >
                       {loadingMore ? "Loading…" : "Load older messages"}
                     </button>
+                  </div>
+                )}
+
+                {activeSharedId && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <div
+                      className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-hover)]"
+                      role="tablist"
+                      aria-label="Shared inbox status filter"
+                    >
+                      {(
+                        [
+                          ["all", "All"],
+                          ["open", "Open"],
+                          ["pending", "Pending"],
+                          ["resolved", "Resolved"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={sharedStatusFilter === key}
+                          onClick={() => setSharedStatusFilter(key)}
+                          style={
+                            sharedStatusFilter === key
+                              ? { backgroundColor: "var(--env-card-bg)" }
+                              : undefined
+                          }
+                          className={`h-6 px-2 rounded-md text-[11px] whitespace-nowrap transition cursor-pointer ${
+                            sharedStatusFilter === key
+                              ? "font-semibold shadow-2xs text-current"
+                              : "text-[var(--env-muted)] hover:text-current font-medium"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div
+                      className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-hover)]"
+                      role="tablist"
+                      aria-label="Shared inbox assignee filter"
+                    >
+                      {(
+                        [
+                          ["all", "Anyone"],
+                          ["unassigned", "Unassigned"],
+                          ["me", "Mine"],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={sharedAssigneeFilter === key}
+                          onClick={() => setSharedAssigneeFilter(key)}
+                          style={
+                            sharedAssigneeFilter === key
+                              ? { backgroundColor: "var(--env-card-bg)" }
+                              : undefined
+                          }
+                          className={`h-6 px-2 rounded-md text-[11px] whitespace-nowrap transition cursor-pointer ${
+                            sharedAssigneeFilter === key
+                              ? "font-semibold shadow-2xs text-current"
+                              : "text-[var(--env-muted)] hover:text-current font-medium"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

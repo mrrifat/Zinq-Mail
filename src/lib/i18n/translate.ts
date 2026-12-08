@@ -88,18 +88,36 @@ export async function translateEmailContent(
   if (libreUrl) {
     const base = libreUrl.replace(/\/+$/, "");
     const apiKey = process.env.LIBRETRANSLATE_API_KEY?.trim();
-    const translateOne = async (text: string, format: "text" | "html" = "text") => {
+    const resolvedSource = input.sourceLang?.trim().toLowerCase() || "auto";
+
+    if (resolvedSource !== "auto" && resolvedSource === targetLang) {
+      return {
+        subject: input.subject,
+        textBody: input.textBody,
+        ...(input.htmlBody?.trim() ? { htmlBody: input.htmlBody } : {}),
+        detectedLanguage: resolvedSource,
+        provider: "libretranslate",
+        targetLang,
+      };
+    }
+
+    const translateOne = async (
+      text: string,
+      format: "text" | "html" = "text",
+      source = resolvedSource
+    ) => {
       if (!text.trim()) return { translatedText: text, detectedLanguage: undefined };
       const res = await fetchImpl(`${base}/translate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           q: text,
-          source: input.sourceLang || "auto",
+          source,
           target: targetLang,
           format,
           ...(apiKey ? { api_key: apiKey } : {}),
         }),
+        signal: AbortSignal.timeout(45_000),
       });
       if (!res.ok) {
         const errText = await res.text().catch(() => "LibreTranslate error");
@@ -113,17 +131,27 @@ export async function translateEmailContent(
       };
     };
 
-    const html = input.htmlBody?.trim() ? input.htmlBody : "";
+    const cleanedHtml = input.htmlBody?.trim()
+      ? cleanHtmlForTranslation(input.htmlBody)
+      : "";
+    const useHtml = cleanedHtml.length > 0 && cleanedHtml.length <= MAX_TRANSLATE_HTML_CHARS;
+
     const [subjRes, bodyRes] = await Promise.all([
       translateOne(input.subject || ""),
-      html ? translateOne(html, "html") : translateOne(input.textBody || ""),
+      useHtml
+        ? translateOne(cleanedHtml, "html").catch(() =>
+            translateOne(input.textBody || "", "text")
+          )
+        : translateOne(input.textBody || "", "text"),
     ]);
 
     return {
       subject: subjRes.translatedText ?? input.subject,
-      textBody: html ? input.textBody : bodyRes.translatedText ?? input.textBody,
-      ...(html ? { htmlBody: bodyRes.translatedText ?? html } : {}),
-      detectedLanguage: bodyRes.detectedLanguage?.language,
+      textBody: useHtml ? input.textBody : bodyRes.translatedText ?? input.textBody,
+      ...(useHtml ? { htmlBody: bodyRes.translatedText ?? cleanedHtml } : {}),
+      detectedLanguage:
+        bodyRes.detectedLanguage?.language ??
+        (resolvedSource !== "auto" ? resolvedSource : undefined),
       provider: "libretranslate",
       targetLang,
     };
@@ -218,3 +246,16 @@ export async function detectLanguage(
 
 /** Largest HTML body we translate with formatting; bigger mails fall back to text. */
 export const MAX_TRANSLATE_HTML_CHARS = 80000;
+
+/**
+ * Strip non-visible HTML bloat (scripts, styles, head, comments, extra whitespace)
+ * before sending HTML to the translation service, so it translates faster and
+ * stays under character limits without losing visible formatting.
+ */
+export function cleanHtmlForTranslation(html: string): string {
+  return (html || "")
+    .replace(/<(script|style|head|noscript)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/>\s{2,}</g, "> <")
+    .trim();
+}

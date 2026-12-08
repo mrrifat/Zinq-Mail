@@ -985,6 +985,28 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "organisations", "creem_subscription_id", "TEXT NOT NULL DEFAULT ''");
     },
   },
+  {
+    version: 17,
+    name: "017_attachments_and_pg_search_indexes",
+    up(db) {
+      db.execRaw("CREATE INDEX IF NOT EXISTS idx_attachments_message ON attachments(message_id);");
+      if (db.driver === "postgres") {
+        db.execRaw(`
+          CREATE INDEX IF NOT EXISTS idx_messages_pg_fts ON messages
+          USING GIN (
+            to_tsvector(
+              'english',
+              COALESCE(subject, '') || ' ' ||
+              COALESCE(from_email, '') || ' ' ||
+              COALESCE(from_name, '') || ' ' ||
+              COALESCE(to_emails, '') || ' ' ||
+              COALESCE(text_body, '')
+            )
+          );
+        `);
+      }
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {

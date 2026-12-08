@@ -6,7 +6,7 @@ import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
 import { canGrantRole } from "@/lib/roles";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition } from "@/lib/edition";
-import { recordEeAuditIfActive } from "@/lib/ee-guard";
+import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 
@@ -22,12 +22,13 @@ export async function GET() {
   const db = getDb();
   const users = db
     .prepare(
-      `SELECT id, email, name, role, status, domain_id,
-              storage_quota_bytes, storage_used_bytes, forward_to,
-              totp_enabled, created_at
-       FROM users
-       WHERE org_id = ?
-       ORDER BY created_at ASC`
+      `SELECT u.id, u.email, u.name, u.role, u.status, u.domain_id,
+              u.storage_quota_bytes, u.storage_used_bytes, u.forward_to,
+              u.totp_enabled, u.created_at,
+              (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) as last_seen_at
+       FROM users u
+       WHERE u.org_id = ?
+       ORDER BY u.created_at ASC`
     )
     .all(actor.org_id || "org-default");
 
@@ -130,7 +131,8 @@ export async function POST(req: NextRequest) {
   createDefaultLabelsForUser(db, userId, { orgId });
   seedWelcomeMessages(db, userId, email, parsed.data.name.trim(), domain.name);
 
-  recordEeAuditIfActive(orgId, {
+  recordAdminAudit(db, {
+    orgId,
     actorId: actor.id,
     actorEmail: actor.email,
     action: "user.created",
