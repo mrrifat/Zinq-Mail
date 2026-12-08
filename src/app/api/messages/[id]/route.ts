@@ -10,6 +10,7 @@ import { getSmimeResults } from "@/lib/mail/smime";
 import { learnFromMove } from "@/lib/mail/spam-learn";
 import { getMessageUnsubscribeInfo } from "@/lib/mail/unsubscribe";
 import { getSharedThreadCollab } from "@/lib/mail/shared-collab";
+import { resolveSenderBrandLogo } from "@/lib/branding";
 
 export async function GET(
   _req: NextRequest,
@@ -123,6 +124,7 @@ export async function GET(
       labels,
     },
     sharedCollab,
+    senderBrandLogo: resolveSenderBrandLogo(db, String(msg.from_email || "")),
     thread: threadMessages.map((t) => ({
       ...t,
       risk: riskOf(t),

@@ -77,6 +77,7 @@ export interface MessageDetail extends MessageSummary {
   auth_dkim?: string;
   auth_dmarc?: string;
   spam_score?: number;
+  senderBrandLogo?: string;
   /** Phishing warning, computed when the message is opened. */
   risk?: { level: "none" | "caution" | "danger"; reasons: string[] };
   /** S/MIME signature or encryption on incoming mail. */

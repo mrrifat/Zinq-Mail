@@ -8,6 +8,7 @@ import {
 } from "@/lib/edition";
 import { isDemoModeEnabled } from "@/lib/demo";
 import { isPlatformUser } from "@/lib/superadmin-auth";
+import { getOrgBranding, getUserAvatar } from "@/lib/branding";
 
 export async function GET() {
   const db = getDb();
@@ -77,10 +78,15 @@ export async function GET() {
     quotaBytes: number;
   };
 
+  const branding = getOrgBranding(db, user.org_id || "org-default");
+  const userAvatarUrl = getUserAvatar(db, user.id);
+
   return NextResponse.json({
     edition,
     isPlatformAdmin: isPlatformUser(db, user),
     user,
+    orgLogoUrl: branding.logoDataUrl,
+    userAvatarUrl,
     orgStorage,
     hasUsers: true,
     domains,

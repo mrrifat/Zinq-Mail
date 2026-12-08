@@ -83,6 +83,8 @@ export function SettingsModal({
 
   const [name, setName] = useState(user.name);
   const [signature, setSignature] = useState(user.signature || "");
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [avatarColor, setAvatarColor] = useState(
     user.avatar_color || "#4f46e5"
   );
@@ -100,6 +102,42 @@ export function SettingsModal({
   const [savedNotice, setSavedNotice] = useState("");
 
   // 2FA state
+  useEffect(() => {
+    fetch("/api/settings/avatar")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.avatarDataUrl) setAvatarUrl(d.avatarDataUrl);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function saveAvatar(nextUrl: string) {
+    setSavingAvatar(true);
+    try {
+      const res = await fetch("/api/settings/avatar", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatarDataUrl: nextUrl }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setAvatarUrl(d.avatarDataUrl || "");
+        onSaved();
+      }
+    } finally {
+      setSavingAvatar(false);
+    }
+  }
+
+  function onAvatarFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || file.size > 300 * 1024) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") void saveAvatar(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
   const [totpEnabled, setTotpEnabled] = useState(Boolean(user.totp_enabled));
   const [pendingSecret, setPendingSecret] = useState("");
   const [pendingUri, setPendingUri] = useState("");
@@ -343,6 +381,48 @@ export function SettingsModal({
                   onChange={(e) => setName(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-2">
+                  Profile Photo
+                </label>
+                <div className="flex items-center gap-3">
+                  {avatarUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={avatarUrl}
+                      alt={user.name}
+                      className="h-10 w-10 rounded-full object-cover border border-slate-200 dark:border-zinc-700"
+                    />
+                  ) : (
+                    <span
+                      style={{ backgroundColor: avatarColor }}
+                      className="h-10 w-10 rounded-full flex items-center justify-center text-white text-sm font-semibold"
+                    >
+                      {(name || user.email).slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <label className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-medium cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800">
+                    {savingAvatar ? "Uploading..." : "Upload photo"}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={onAvatarFileChange}
+                      className="hidden"
+                    />
+                  </label>
+                  {avatarUrl && (
+                    <button
+                      type="button"
+                      disabled={savingAvatar}
+                      onClick={() => void saveAvatar("")}
+                      className="px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:text-red-600 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div>
