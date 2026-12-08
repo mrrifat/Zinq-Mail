@@ -1035,7 +1035,9 @@ export function WebmailApp({
     { key: "calendar", label: t.calendar, Icon: Calendar, href: "/calendar" },
     { key: "contacts", label: t.contacts, Icon: UserPlus, onClick: () => setContactsOpen(true) },
     { key: "cleanup", label: t.aiCleanup, Icon: MailX, onClick: () => setAiCleanupOpen(true) },
-    { key: "dmarc", label: t.dmarcHealth, Icon: ShieldCheck, href: "/dmarc" },
+    ...(user.role === "owner" || user.role === "admin" || isPlatformAdmin
+      ? [{ key: "dmarc", label: t.dmarcHealth, Icon: ShieldCheck, href: "/dmarc" }]
+      : []),
     ...(isPlatformAdmin
       ? [{ key: "platform", label: t.platformOps, Icon: Building2, href: "/superadmin" }]
       : []),
@@ -1745,20 +1747,24 @@ export function WebmailApp({
                 <MailX className="h-4 w-4 shrink-0 opacity-75" />
                 <span className="flex-1 text-left truncate">{t.aiCleanup}</span>
               </button>
-              <Link
-                href="/dmarc"
-                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
-              >
-                <ShieldCheck className="h-4 w-4 shrink-0 opacity-75" />
-                <span className="flex-1 text-left truncate">{t.dmarcHealth}</span>
-              </Link>
-              <Link
-                href="/superadmin"
-                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
-              >
-                <Building2 className="h-4 w-4 shrink-0 opacity-75" />
-                <span className="flex-1 text-left truncate">{t.platformOps}</span>
-              </Link>
+              {(user.role === "owner" || user.role === "admin" || isPlatformAdmin) && (
+                <Link
+                  href="/dmarc"
+                  className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0 opacity-75" />
+                  <span className="flex-1 text-left truncate">{t.dmarcHealth}</span>
+                </Link>
+              )}
+              {isPlatformAdmin && (
+                <Link
+                  href="/superadmin"
+                  className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
+                >
+                  <Building2 className="h-4 w-4 shrink-0 opacity-75" />
+                  <span className="flex-1 text-left truncate">{t.platformOps}</span>
+                </Link>
+              )}
             </div>
 
             {/* Labels */}

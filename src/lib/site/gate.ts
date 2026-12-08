@@ -52,6 +52,7 @@ const OPEN_PREFIXES = [
   "/Autodiscover",
   "/mail/config-v1.1.xml",
   "/robots.txt",
+  "/manifest.webmanifest",
   "/zinq-logo.svg",
   "/favicon",
   "/icon",

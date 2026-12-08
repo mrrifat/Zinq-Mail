@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -386,8 +386,11 @@ export default function CalendarPage() {
     return cursorDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   }, [view, cursorDate, weekDays]);
 
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "http://localhost:3000"
+  );
   const caldavUrl = `${origin}/api/dav/calendars/`;
   const carddavUrl = `${origin}/api/dav/addressbooks/`;
 

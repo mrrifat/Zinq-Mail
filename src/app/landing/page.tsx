@@ -189,6 +189,7 @@ export default function LandingPage() {
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
                   href="/signup?plan=team"
+                  prefetch={false}
                   className="inline-flex h-12 items-center gap-2 rounded-full bg-[#11151B] px-6 text-sm font-semibold text-white transition hover:bg-black"
                 >
                   Start free for 14 days
@@ -196,6 +197,7 @@ export default function LandingPage() {
                 </Link>
                 <Link
                   href={FREE_MAIL_ENABLED ? "/free" : "#pricing"}
+                  prefetch={FREE_MAIL_ENABLED ? false : undefined}
                   className="inline-flex h-12 items-center gap-2 rounded-full border border-[#11151B]/20 px-6 text-sm font-semibold transition hover:border-[#11151B]"
                 >
                   {FREE_MAIL_ENABLED ? "Free address @zinqmail.app" : "See pricing"}
@@ -594,6 +596,7 @@ export default function LandingPage() {
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
                   href="/signup?plan=team"
+                  prefetch={false}
                   className="inline-flex h-12 items-center gap-2 rounded-full bg-[#11151B] px-6 text-sm font-semibold text-white transition hover:bg-black"
                 >
                   Start your free trial
@@ -602,6 +605,7 @@ export default function LandingPage() {
                 {FREE_MAIL_ENABLED ? (
                   <Link
                     href="/free"
+                    prefetch={false}
                     className="inline-flex h-12 items-center rounded-full border border-[#11151B] px-6 text-sm font-semibold transition hover:bg-[#11151B] hover:text-white"
                   >
                     Or get a free @zinqmail.app

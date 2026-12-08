@@ -75,6 +75,7 @@ export default function PricingPage() {
             </div>
             <Link
               href="/free"
+              prefetch={false}
               className="mt-6 block rounded-lg bg-[#E8693A] px-4 py-2 text-center text-sm font-semibold text-[#11151B] hover:brightness-95"
             >
               Claim your free address
@@ -165,6 +166,7 @@ export default function PricingPage() {
 
                 <Link
                   href="/signup"
+                  prefetch={false}
                   className={`mt-6 block rounded-lg px-4 py-2 text-center text-sm font-medium ${
                     highlighted
                       ? "bg-copper-500 text-[#11151B] hover:bg-copper-600"

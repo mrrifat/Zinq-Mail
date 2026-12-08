@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { getDb } from "./db";
+import { FREE_ORG_ID } from "./free/constants";
 
 export interface AutocompleteSuggestion {
   email: string;
@@ -99,8 +100,8 @@ export function searchAutocompleteContacts(
 
   if (results.length >= limit) return results.slice(0, limit);
 
-  // 2. Organisation directory (teammates + aliases)
-  if (orgId) {
+  // 2. Organisation directory (teammates + aliases — never across shared free users)
+  if (orgId && orgId !== FREE_ORG_ID) {
     const teammates = (
       q
         ? db

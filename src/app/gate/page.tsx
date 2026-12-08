@@ -23,7 +23,7 @@ export default async function GatePage({
         className="w-full max-w-sm space-y-4 rounded-2xl border border-[#E3E6DE] bg-white p-6"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/zinq-logo.svg" alt="zinq mail" className="h-7 w-auto" />
+        <img src="/zinq-logo.svg" alt="zinq mail" width={296} height={72} className="h-7 w-auto" />
         <div>
           <h1 className="text-lg font-semibold">We&apos;re doing some maintenance</h1>
           <p className="mt-1 text-sm text-[#5A6370]">

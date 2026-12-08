@@ -477,6 +477,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
           </ul>
           <Link
             href="/free"
+            prefetch={false}
             className="mt-6 rounded-full border border-[#11151B] px-4 py-2.5 text-center text-sm font-semibold transition hover:bg-[#11151B] hover:text-white"
           >
             Get a free address
