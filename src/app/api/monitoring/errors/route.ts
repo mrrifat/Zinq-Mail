@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { captureException } from "@/lib/monitoring/sentry";
+import { getPlatformActor } from "@/lib/superadmin-auth";
 
-export async function GET() {
-  const user = await getSessionUser();
-  if (!user || (user.role !== "owner" && user.role !== "admin")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+export async function GET(req: NextRequest) {
+  const { actor, error, status } = await getPlatformActor(req, "ops:read");
+  if (!actor) {
+    return NextResponse.json({ error }, { status: status || 403 });
   }
 
   const db = getDb();
