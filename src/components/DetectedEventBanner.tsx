@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarPlus, Check, X } from "lucide-react";
+import { detectEventFromEmail } from "@/lib/mail/event-detector";
 
 interface DetectedEventBannerProps {
   messageId: string;
@@ -10,126 +11,6 @@ interface DetectedEventBannerProps {
   textBody: string;
   htmlBody: string;
   messageDate: string;
-}
-
-interface DetectedEvent {
-  summary: string;
-  startAt: Date;
-  endAt: Date;
-}
-
-const MONTHS: Record<string, number> = {
-  jan: 0, january: 0,
-  feb: 1, february: 1,
-  mar: 2, march: 2,
-  apr: 3, april: 3,
-  may: 4,
-  jun: 5, june: 5,
-  jul: 6, july: 6,
-  aug: 7, august: 7,
-  sep: 8, sept: 8, september: 8,
-  oct: 9, october: 9,
-  nov: 10, november: 10,
-  dec: 11, december: 11,
-};
-
-const WEEKDAYS: Record<string, number> = {
-  sunday: 0, sun: 0,
-  monday: 1, mon: 1,
-  tuesday: 2, tue: 2,
-  wednesday: 3, wed: 3,
-  thursday: 4, thu: 4,
-  friday: 5, fri: 5,
-  saturday: 6, sat: 6,
-};
-
-function parseTimeParts(hourStr: string, minStr?: string, ampm?: string): { h: number; m: number } | null {
-  let h = Number(hourStr);
-  const m = minStr ? Number(minStr) : 0;
-  if (Number.isNaN(h) || Number.isNaN(m) || m < 0 || m > 59) return null;
-  if (ampm) {
-    const lower = ampm.toLowerCase();
-    if (h < 1 || h > 12) return null;
-    if (lower === "pm" && h < 12) h += 12;
-    if (lower === "am" && h === 12) h = 0;
-  } else if (h < 0 || h > 23) {
-    return null;
-  }
-  return { h, m };
-}
-
-function detectEventFromEmail(
-  subject: string,
-  plain: string,
-  refIso: string
-): DetectedEvent | null {
-  const ref = new Date(refIso.endsWith("Z") || refIso.includes("+") ? refIso : `${refIso}Z`);
-  const base = Number.isNaN(ref.getTime()) ? new Date() : ref;
-  const corpus = `${subject}\n${plain}`.slice(0, 3000);
-  const summary = subject.replace(/^(re|fwd?):\s*/i, "").trim() || "Calendar Event";
-
-  // 1. ISO date + time: 2026-12-15 at 14:30 or 2026-12-15 2:30 PM
-  const isoMatch = corpus.match(
-    /\b(20\d{2})-(\d{2})-(\d{2})(?:[\s,]+(?:at\s+)?)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i
-  );
-  if (isoMatch) {
-    const t = parseTimeParts(isoMatch[4], isoMatch[5], isoMatch[6]);
-    if (t) {
-      const startAt = new Date(
-        Number(isoMatch[1]),
-        Number(isoMatch[2]) - 1,
-        Number(isoMatch[3]),
-        t.h,
-        t.m
-      );
-      if (!Number.isNaN(startAt.getTime())) {
-        return { summary, startAt, endAt: new Date(startAt.getTime() + 3600_000) };
-      }
-    }
-  }
-
-  // 2. Month Day(, Year) + time: Dec 15, 2026 at 3:00 PM / January 8 at 10am
-  const monthMatch = corpus.match(
-    /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(20\d{2}))?(?:[\s,]+(?:at|@)?\s*)(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i
-  );
-  if (monthMatch) {
-    const month = MONTHS[monthMatch[1].toLowerCase()];
-    const day = Number(monthMatch[2]);
-    const year = monthMatch[3] ? Number(monthMatch[3]) : base.getFullYear();
-    const t = parseTimeParts(monthMatch[4], monthMatch[5], monthMatch[6]);
-    if (month !== undefined && day >= 1 && day <= 31 && t) {
-      const startAt = new Date(year, month, day, t.h, t.m);
-      if (!Number.isNaN(startAt.getTime())) {
-        return { summary, startAt, endAt: new Date(startAt.getTime() + 3600_000) };
-      }
-    }
-  }
-
-  // 3. Relative day ("tomorrow" / weekday) + time, gated by meeting/event cue
-  const hasCue = /\b(meet(?:ing)?|call|sync|appointment|interview|flight|dinner|lunch|demo|zoom|calendar|schedule)\b/i.test(
-    corpus
-  );
-  if (hasCue) {
-    const relMatch = corpus.match(
-      /\b(tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(?:at\s+|@\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i
-    );
-    if (relMatch) {
-      const word = relMatch[1].toLowerCase();
-      const t = parseTimeParts(relMatch[2], relMatch[3], relMatch[4]);
-      if (t) {
-        const d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), t.h, t.m);
-        if (word === "tomorrow") {
-          d.setDate(d.getDate() + 1);
-        } else if (word !== "today" && WEEKDAYS[word] !== undefined) {
-          const diff = (WEEKDAYS[word] - d.getDay() + 7) % 7 || 7;
-          d.setDate(d.getDate() + diff);
-        }
-        return { summary, startAt: d, endAt: new Date(d.getTime() + 3600_000) };
-      }
-    }
-  }
-
-  return null;
 }
 
 export function DetectedEventBanner({
@@ -143,16 +24,10 @@ export function DetectedEventBanner({
   const [addedFor, setAddedFor] = useState<string>("");
   const [saving, setSaving] = useState(false);
 
-  const detected = useMemo(() => {
-    const plain =
-      textBody?.trim() ||
-      htmlBody
-        .replace(/<style[\s\S]*?<\/style>/gi, " ")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-    return detectEventFromEmail(subject, plain, messageDate);
-  }, [subject, textBody, htmlBody, messageDate]);
+  const detected = useMemo(
+    () => detectEventFromEmail(subject, textBody, htmlBody, messageDate),
+    [subject, textBody, htmlBody, messageDate]
+  );
 
   if (!detected || dismissedFor === messageId) return null;
 

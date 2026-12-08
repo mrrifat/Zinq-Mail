@@ -44,6 +44,7 @@ export function LogsTracePanel() {
   const [traceQuery, setTraceQuery] = useState("");
   const [traceStatus, setTraceStatus] = useState<"all" | "sent" | "pending" | "failed" | "received">("all");
   const [traces, setTraces] = useState<TraceRow[]>([]);
+  const [retentionDays, setRetentionDays] = useState<number>(30);
   const [loadingTrace, setLoadingTrace] = useState(false);
 
   const [auditQuery, setAuditQuery] = useState("");
@@ -60,6 +61,7 @@ export function LogsTracePanel() {
       if (res.ok) {
         const data = await res.json();
         setTraces(data.traces || []);
+        if (typeof data.retentionDays === "number") setRetentionDays(data.retentionDays);
       }
     } finally {
       setLoadingTrace(false);
@@ -90,7 +92,10 @@ export function LogsTracePanel() {
       fetch(`/api/admin/message-trace?${params.toString()}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (!cancelled && data) setTraces(data.traces || []);
+          if (!cancelled && data) {
+            setTraces(data.traces || []);
+            if (typeof data.retentionDays === "number") setRetentionDays(data.retentionDays);
+          }
         })
         .catch(() => {});
     } else {
@@ -170,6 +175,9 @@ export function LogsTracePanel() {
               <RefreshCw className={`h-3.5 w-3.5 ${loadingTrace ? "animate-spin" : ""}`} />
               Refresh
             </button>
+            <span className="text-[11.5px] text-[#5A6370] dark:text-[#9AA3AE] px-1">
+              Last {retentionDays} days
+            </span>
           </div>
 
           {traces.length === 0 ? (

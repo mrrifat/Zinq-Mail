@@ -1,5 +1,6 @@
 import { getDb } from "../db";
 import { isSafePublicUrl } from "../ssrf";
+import { stripQuotedReplies } from "../mail/event-detector";
 
 async function callOptionalLlm(
   systemPrompt: string,
@@ -52,9 +53,10 @@ export function classifyMessageAiSignals(msg: {
   unsubscribeUrl: string;
 } {
   const subjectLower = (msg.subject || "").toLowerCase();
-  const bodyLower = (msg.text_body || "").toLowerCase();
+  const freshBody = stripQuotedReplies(msg.text_body || "");
+  const bodyLower = freshBody.toLowerCase();
   const fromLower = (msg.from_email || "").toLowerCase();
-  const rawAll = `${msg.text_body || ""}\n${msg.html_body || ""}`;
+  const rawAll = `${freshBody}\n${msg.html_body || ""}`;
 
   // Detect unsubscribe links
   let unsubscribeUrl = "";
@@ -198,9 +200,11 @@ export async function generateSmartReplies(msg: {
   subject: string;
   text_body: string;
 }): Promise<{ replies: string[]; provider: "llm" | "local" }> {
+  const freshBody = stripQuotedReplies(msg.text_body || "");
+
   const llm = await callOptionalLlm(
     'Generate 3 short, natural email reply options as a JSON array of 3 strings (e.g. ["Sounds good!", "Let me check...", "Thanks!"]). Return ONLY valid JSON.',
-    `From: ${msg.from_name || msg.from_email}\nSubject: ${msg.subject}\nBody:\n${msg.text_body.slice(0, 1200)}`
+    `From: ${msg.from_name || msg.from_email}\nSubject: ${msg.subject}\nBody:\n${freshBody.slice(0, 1200)}`
   );
 
   if (llm) {
@@ -217,7 +221,9 @@ export async function generateSmartReplies(msg: {
     }
   }
 
-  const text = `${msg.subject} ${msg.text_body}`.toLowerCase();
+  const text = `${msg.subject} ${freshBody}`
+    .replace(/https?:\/\/\S+/gi, " ")
+    .toLowerCase();
   if (/\b(meet|schedule|call|calendar|time|tomorrow|available)\b/.test(text)) {
     return {
       replies: [
@@ -234,6 +240,16 @@ export async function generateSmartReplies(msg: {
         "Thanks, received! We'll process this shortly.",
         "Could you send an updated copy with our billing details?",
         "Got it, thank you for the confirmation.",
+      ],
+      provider: "local",
+    };
+  }
+  if (/\b(send|share|provide|forward|attach|please|pls|could you|can you)\b/.test(text)) {
+    return {
+      replies: [
+        "Sure, I'll send that over shortly.",
+        "On it — I'll follow up with that soon.",
+        "Got it, let me put that together for you.",
       ],
       provider: "local",
     };
