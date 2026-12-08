@@ -3,7 +3,48 @@ import type { InboundAuthResult } from "./inbound-auth";
 export interface SpamEvaluation {
   score: number;
   isSpam: boolean;
+  /** So obviously spam that it should be refused at the door (rspamd "reject"). */
+  reject?: boolean;
   reasons: string[];
+}
+
+/** SMTP envelope facts rspamd needs for IP blocklists, SPF and sender reputation. */
+export interface SpamEnvelope {
+  ip?: string;
+  helo?: string;
+  mailFrom?: string;
+  rcptTo?: string[];
+  /** Reverse DNS name of the sending IP, when known. */
+  hostname?: string;
+}
+
+/** Headers for rspamd's /checkv2 (see rspamd protocol docs). */
+export function rspamdHeaders(env?: SpamEnvelope): Record<string, string> {
+  const h: Record<string, string> = {};
+  if (!env) return h;
+  const ip = (env.ip || "").replace(/^::ffff:/i, "");
+  if (ip) h["IP"] = ip;
+  if (env.helo) h["Helo"] = env.helo;
+  if (env.mailFrom) h["From"] = env.mailFrom;
+  if (env.hostname) h["Hostname"] = env.hostname;
+  // rspamd reads one Rcpt header per recipient; fetch joins repeated values,
+  // so send the first and let rspamd see the rest in the message headers.
+  if (env.rcptTo && env.rcptTo.length) h["Rcpt"] = env.rcptTo[0];
+  return h;
+}
+
+/** Turn an rspamd answer into our decision. Exported for tests. */
+export function decideFromRspamd(data: { score?: number; action?: string; required_score?: number }): SpamEvaluation | null {
+  if (typeof data.score !== "number") return null;
+  const action = (data.action || "no action").toLowerCase();
+  const reject = action === "reject";
+  const isSpam = reject || action === "add header" || action === "rewrite subject" || data.score >= (data.required_score ?? 15) * 0.4;
+  return {
+    score: Number(data.score.toFixed(2)),
+    isSpam,
+    reject,
+    reasons: [`rspamd:${action}`],
+  };
 }
 
 const SUSPICIOUS_SUBJECTS = [
@@ -23,6 +64,32 @@ export async function evaluateSpam(input: {
   htmlBody: string;
   attachmentNames?: string[];
   auth: InboundAuthResult;
+  envelope?: SpamEnvelope;
+  /** Spam patterns ClamAV found (third-party lists): always lands in Spam. */
+  clamSpamSignatures?: string[];
+  /** Password-protected archives ClamAV couldn't look inside. */
+  encryptedAttachments?: string[];
+}): Promise<SpamEvaluation> {
+  const result = await evaluateSpamCore(input);
+  if (input.clamSpamSignatures?.length) {
+    result.isSpam = true;
+    result.score = Number(Math.max(result.score, 10).toFixed(2));
+    result.reasons.push(`clamav:${input.clamSpamSignatures[0]}`);
+  }
+  for (const name of input.encryptedAttachments || []) {
+    result.reasons.push(`encrypted-attachment:${name}`);
+  }
+  return result;
+}
+
+async function evaluateSpamCore(input: {
+  rawMessage?: Buffer;
+  subject: string;
+  textBody: string;
+  htmlBody: string;
+  attachmentNames?: string[];
+  auth: InboundAuthResult;
+  envelope?: SpamEnvelope;
 }): Promise<SpamEvaluation> {
   let score = 0;
   const reasons: string[] = [];
@@ -33,24 +100,18 @@ export async function evaluateSpam(input: {
     try {
       const res = await fetch(`${rspamdUrl.replace(/\/$/, "")}/checkv2`, {
         method: "POST",
+        headers: rspamdHeaders(input.envelope),
         body: new Uint8Array(input.rawMessage),
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(8000),
       });
       if (res.ok) {
         const data = (await res.json()) as {
           score?: number;
+          required_score?: number;
           action?: string;
-          symbols?: Record<string, { score?: number }>;
         };
-        if (typeof data.score === "number") {
-          score += data.score;
-          reasons.push(`rspamd:${data.action || "checked"}`);
-          return {
-            score: Number(score.toFixed(2)),
-            isSpam: score >= 5,
-            reasons,
-          };
-        }
+        const decided = decideFromRspamd(data);
+        if (decided) return decided;
       }
     } catch {
       // Fall back to built-in rules if rspamd is unreachable
