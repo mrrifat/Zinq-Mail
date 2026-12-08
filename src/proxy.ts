@@ -22,6 +22,30 @@ function freeHost(host: string): string | null {
   return isFreeDomain(bare) ? bare : null;
 }
 
+/**
+ * Host that serves browser webmail, from NEXT_PUBLIC_APP_URL when it names an
+ * app host (e.g. https://app.zinqmail.com). Null means "mail.<site host>" as
+ * before. Since the mail edge relay, mail.zinqmail.com is for mail apps only.
+ */
+function webmailHost(): string | null {
+  try {
+    const h = new URL(process.env.NEXT_PUBLIC_APP_URL || "").hostname.toLowerCase();
+    return /^(mail|app|webmail)\./.test(h) ? h : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Paths mail apps and other servers still use on the mail host. */
+function isMailHostServicePath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/.well-known/") ||
+    pathname.startsWith("/mail/config-v1.1.xml") ||
+    pathname.toLowerCase().startsWith("/autodiscover/")
+  );
+}
+
 function mainSiteOrigin(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || "https://zinqmail.com").replace(/\/+$/, "");
 }
@@ -90,10 +114,17 @@ async function route(req: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(`${mainSiteOrigin()}${pathname}${req.nextUrl.search}`, 308);
   }
 
-  // zinqmail.com/login -> mail.zinqmail.com (webmail lives on the mail host).
+  // Browser pages on mail.<domain> move to the webmail host when it differs
+  // (mail.zinqmail.com -> app.zinqmail.com). Mail-app and API paths stay.
+  const webmail = webmailHost();
+  if (webmail && host !== webmail && host.startsWith("mail.") && !isMailHostServicePath(pathname)) {
+    return NextResponse.redirect(`https://${webmail}${pathname}${req.nextUrl.search}`, 308);
+  }
+
+  // zinqmail.com/login -> the webmail host (app.zinqmail.com, or mail.<domain>).
   if (pathname === "/login") {
     if (marketingHomeEnabled() && !isAppHost && host.includes(".")) {
-      return NextResponse.redirect(`https://mail.${host}/`, 307);
+      return NextResponse.redirect(`https://${webmail || `mail.${host}`}/`, 307);
     }
     return NextResponse.next();
   }
