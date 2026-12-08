@@ -34,6 +34,7 @@ import {
   Activity,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
+import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { DnsSetupCard } from "./DnsSetupCard";
 import { MigrationPanel } from "./MigrationPanel";
 import { EnterprisePanel } from "./EnterprisePanel";
@@ -121,16 +122,16 @@ function daysUntil(dateText?: string | null): number | null {
 
 /* ---------- small building blocks ---------- */
 
-const card = "rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38]";
+const card = "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] shadow-2xs";
 const inputCls =
-  "w-full h-10 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[#9AA3AE] focus:outline-none focus:ring-2 focus:ring-[#E8693A]/60 focus:border-transparent transition";
-const labelCls = "block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE] mb-1.5";
+  "w-full h-10 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70 focus:border-transparent transition";
+const labelCls = "block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--env-muted)] mb-1.5";
 const btnPrimary =
-  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#E8693A] hover:bg-[#D2582B] text-[#11151B] text-[13px] font-semibold transition cursor-pointer disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl btn-zinq-primary text-[13px] font-semibold transition cursor-pointer disabled:opacity-50";
 const btnSecondary =
-  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] hover:bg-[#F7F8F4] dark:hover:bg-[#1B222B] text-[13px] font-semibold transition cursor-pointer";
+  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] hover:bg-[var(--env-row-hover)] text-[13px] font-semibold transition cursor-pointer zinq-press";
 const iconBtn =
-  "h-8 w-8 inline-grid place-items-center rounded-lg text-[#5A6370] dark:text-[#9AA3AE] hover:bg-[#F1F2EC] dark:hover:bg-[#1B222B] hover:text-[#11151B] dark:hover:text-[#EEF1EA] transition cursor-pointer";
+  "h-8 w-8 inline-grid place-items-center rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] transition cursor-pointer zinq-press";
 
 function Meter({ value, tone = "copper" }: { value: number; tone?: "copper" | "warning" | "danger" }) {
   const color = tone === "danger" ? "bg-[#C0262D]" : tone === "warning" ? "bg-[#A15C07]" : "bg-[#E8693A]";
@@ -271,8 +272,12 @@ export function AdminConsole() {
         fetch("/api/admin/aliases"),
         fetch("/api/admin/migrations").catch(() => null),
       ]);
-      if (orgRes.status === 401 || orgRes.status === 403) {
-        setError("Only owners and admins can open the console.");
+      if (orgRes.status === 401) {
+        setError("Please sign in to open the Admin Console.");
+        return;
+      }
+      if (orgRes.status === 403) {
+        setError("Only organisation owners and admins can open the Admin Console.");
         return;
       }
       const [orgData, usersData, domData, aliasData] = await Promise.all([
@@ -308,6 +313,7 @@ export function AdminConsole() {
   }
 
   useEffect(() => {
+    applyZinqTheme(resolveActiveTheme());
     const t = setTimeout(() => void loadAll(), 0);
     return () => clearTimeout(t);
   }, []);
@@ -1349,7 +1355,10 @@ export function AdminConsole() {
   /* ---------- shell ---------- */
 
   return (
-    <div className="min-h-screen flex bg-[#F7F8F4] dark:bg-[#0D1014] text-[#11151B] dark:text-[#EEF1EA]">
+    <div
+      style={{ backgroundColor: "var(--env-canvas-bg)" }}
+      className="min-h-screen flex text-[#11151B] dark:text-[#EEF1EA]"
+    >
       <aside className="hidden lg:flex w-[260px] shrink-0 flex-col bg-[#11151B] text-[#EEF1EA] sticky top-0 h-screen">
         <div className="px-5 pt-5 pb-4 flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1430,7 +1439,13 @@ export function AdminConsole() {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-14 shrink-0 border-b border-[#E3E6DE] dark:border-[#262E38] bg-[#F7F8F4]/85 dark:bg-[#0D1014]/85 backdrop-blur sticky top-0 z-20 px-5 lg:px-8 flex items-center justify-between gap-4">
+        <header
+          style={{
+            backgroundColor: "var(--env-card-bg)",
+            borderColor: "var(--env-card-border)",
+          }}
+          className="h-[52px] shrink-0 border-b sticky top-0 z-20 px-5 lg:px-8 flex items-center justify-between gap-4"
+        >
           <div className="flex items-center gap-2 text-[13px] min-w-0">
             <span className="text-[#5A6370] dark:text-[#9AA3AE] truncate">{orgDisplayName}</span>
             <ChevronRight className="h-3.5 w-3.5 text-[#9AA3AE]" />
