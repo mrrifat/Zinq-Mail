@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { hashPassword, verifyPassword } from "../auth";
 import { getOrgSecurityPolicy, isIpAllowed } from "../security/org-policy";
 import { checkRateLimit, isRateLimited } from "../rate-limit";
+import { getSharedInboxMemberRole } from "./shared-inbox-settings";
 
 export interface AuthenticatedMailUser {
   id: string;
@@ -172,7 +173,8 @@ export function canSendAs(
         "SELECT 1 FROM shared_inbox_members WHERE alias_id = ? AND user_id = ?"
       )
       .get(alias.id, userId);
-    return Boolean(member);
+    if (!member) return false;
+    return getSharedInboxMemberRole(db, alias.id, userId) !== "readonly";
   }
 
   try {

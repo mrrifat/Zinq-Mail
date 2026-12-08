@@ -23,6 +23,8 @@ import { checkAndRecordOutboundSend } from "../cloud/plans";
 import { getOrgBillingAccess } from "../cloud/billing-access";
 import { isCloudEdition, isFreeEdition } from "../edition";
 import { hasStorageCapacity } from "./message-cleanup";
+import { applySharedInboxDefaultsOnInbound } from "./shared-inbox-settings";
+import { getOrgMailPolicy } from "./org-mail-policy";
 import { isEmailSuppressed } from "./suppression";
 import {
   classifyDeliveryError,
@@ -132,6 +134,30 @@ export async function sendEmail(input: SendMailInput): Promise<{
     .get(input.senderUserId) as { org_id?: string; data_region?: string } | undefined;
 
   if (senderUserOrg?.org_id) {
+    const mailPolicy = getOrgMailPolicy(db, senderUserOrg.org_id);
+    if (mailPolicy.blockedExtensions.length > 0 && input.attachments?.length) {
+      for (const att of input.attachments) {
+        const ext = (att.filename || "").split(".").pop()?.toLowerCase() || "";
+        if (ext && mailPolicy.blockedExtensions.includes(ext)) {
+          throw new Error(
+            `Attachment "${att.filename}" (.${ext}) is blocked by organisation policy.`
+          );
+        }
+      }
+    }
+    if (mailPolicy.maxAttachmentMb > 0 && input.attachments?.length) {
+      const totalAttBytes = input.attachments.reduce(
+        (s, a) =>
+          s + Math.max(a.size || 0, Math.floor(((a.contentBase64 || "").length * 3) / 4)),
+        0
+      );
+      if (totalAttBytes > mailPolicy.maxAttachmentMb * 1024 * 1024) {
+        throw new Error(
+          `Attachments exceed organisation limit of ${mailPolicy.maxAttachmentMb} MB.`
+        );
+      }
+    }
+
     const dlp = evaluateOutboundDlp(db, {
       orgId: senderUserOrg.org_id,
       actorId: input.senderUserId,
@@ -145,6 +171,29 @@ export async function sendEmail(input: SendMailInput): Promise<{
     }
     input.textBody = dlp.redactedTextBody;
     input.htmlBody = dlp.redactedHtmlBody;
+
+    if (mailPolicy.outboundDisclaimer && !input.rawMessage) {
+      input.textBody = `${input.textBody || ""}\n\n--\n${mailPolicy.outboundDisclaimer}`;
+      if (input.htmlBody) {
+        const escaped = mailPolicy.outboundDisclaimer
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\n/g, "<br>");
+        input.htmlBody = `${input.htmlBody}<hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0"><p style="font-size:12px;color:#6b7280">${escaped}</p>`;
+      }
+    }
+
+    if (mailPolicy.autoBccCompliance) {
+      const existingAll = new Set(
+        [...(input.to || []), ...(input.cc || []), ...(input.bcc || [])].map((e) =>
+          e.trim().toLowerCase()
+        )
+      );
+      if (!existingAll.has(mailPolicy.autoBccCompliance)) {
+        input.bcc = [...(input.bcc || []), mailPolicy.autoBccCompliance];
+      }
+    }
   }
   const estBytes =
     Buffer.byteLength(input.textBody || "", "utf8") +
@@ -287,7 +336,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
   const externalRecipients: string[] = [];
 
   for (const recipient of allRecipients) {
-    const plan = resolveLocalRecipient(db, recipient);
+    const plan = resolveLocalRecipient(db, recipient, input.fromEmail);
 
     if (plan) {
       if (plan.localTargets.length === 0 && plan.externalForwards.length === 0) {
@@ -335,7 +384,13 @@ export async function sendEmail(input: SendMailInput): Promise<{
           inboxRawKey,
           target.sharedAliasId || ""
         );
-        if (!target.sharedAliasId) {
+        if (target.sharedAliasId) {
+          try {
+            applySharedInboxDefaultsOnInbound(db, target.sharedAliasId, threadId);
+          } catch (err) {
+            console.warn("[Zinq Sender] could not apply shared inbox defaults:", err);
+          }
+        } else {
           notifyMailboxChange(target.userId, "inbox");
           void sendWebPushToUser(target.userId, {
             title: input.fromName || input.fromEmail,

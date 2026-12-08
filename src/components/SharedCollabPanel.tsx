@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ZinqSelect } from "./ZinqSelect";
-import { MessageSquare, Trash2, UserCheck } from "lucide-react";
+import { Eye, MessageSquare, Trash2, UserCheck } from "lucide-react";
 import type {
   SharedThreadCollab,
   SharedThreadStatus,
 } from "@/lib/mail/shared-collab";
+import type { SharedThreadViewer } from "@/lib/mail/shared-presence";
 
 const STATUS_LABELS: Record<SharedThreadStatus, string> = {
   open: "Open",
@@ -24,6 +25,29 @@ export function SharedCollabBar({
   onChange: (next: SharedThreadCollab) => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const [viewers, setViewers] = useState<SharedThreadViewer[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const ping = () => {
+      fetch(`/api/messages/${messageId}/shared-collab`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activity: "viewing" }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!cancelled && data?.viewers) setViewers(data.viewers);
+        })
+        .catch(() => {});
+    };
+    ping();
+    const timer = setInterval(ping, 20_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [messageId]);
 
   async function updateState(patch: {
     status?: SharedThreadStatus;
@@ -53,9 +77,17 @@ export function SharedCollabBar({
       }}
       className="mb-4 rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
     >
-      <div className="flex items-center gap-2 font-medium">
+      <div className="flex flex-wrap items-center gap-2 font-medium">
         <UserCheck className="h-4 w-4 text-[var(--env-accent)]" />
         <span>Shared Inbox</span>
+        {viewers.length > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+            <Eye className="h-3 w-3" />
+            {viewers
+              .map((v) => `${v.userName} is ${v.activity}`)
+              .join(", ")}
+          </span>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
         <label className="flex items-center gap-1.5">

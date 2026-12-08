@@ -13,6 +13,15 @@ export interface DbAdapter {
     ...params: unknown[]
   ): T | undefined;
   execute(sql: string, ...params: unknown[]): RunResult;
+  queryAllAsync<T = Record<string, unknown>>(
+    sql: string,
+    ...params: unknown[]
+  ): Promise<T[]>;
+  queryOneAsync<T = Record<string, unknown>>(
+    sql: string,
+    ...params: unknown[]
+  ): Promise<T | undefined>;
+  executeAsync(sql: string, ...params: unknown[]): Promise<RunResult>;
   execRaw(sql: string): void;
   transaction<T>(fn: () => T): T;
 }
@@ -35,6 +44,24 @@ export class SqliteAdapter implements DbAdapter {
 
   execute(sql: string, ...params: unknown[]): RunResult {
     return this.db.prepare(sql).run(...params);
+  }
+
+  async queryAllAsync<T = Record<string, unknown>>(
+    sql: string,
+    ...params: unknown[]
+  ): Promise<T[]> {
+    return this.queryAll<T>(sql, ...params);
+  }
+
+  async queryOneAsync<T = Record<string, unknown>>(
+    sql: string,
+    ...params: unknown[]
+  ): Promise<T | undefined> {
+    return this.queryOne<T>(sql, ...params);
+  }
+
+  async executeAsync(sql: string, ...params: unknown[]): Promise<RunResult> {
+    return this.execute(sql, ...params);
   }
 
   execRaw(sql: string): void {

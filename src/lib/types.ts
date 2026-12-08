@@ -62,6 +62,9 @@ export interface MessageSummary {
   remind_at?: string;
   reminder_note?: string;
   reminder_triggered?: number;
+  shared_status?: "open" | "pending" | "resolved";
+  shared_assignee_id?: string;
+  shared_assignee_name?: string;
 }
 
 export interface MessageDetail extends MessageSummary {

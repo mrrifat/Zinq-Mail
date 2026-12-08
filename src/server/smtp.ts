@@ -29,6 +29,7 @@ import { createImapServer } from "./imap";
 import { mailProxyPortsEnabled, proxyPortFor, smtpUseProxyOption } from "../lib/mail/proxy-protocol";
 import { startHousekeeping } from "../lib/maintenance/cleanup";
 import { startOutboundQueueWorker } from "../lib/mail/outbound-queue";
+import { applySharedInboxDefaultsOnInbound } from "../lib/mail/shared-inbox-settings";
 
 function extractAddresses(
   field: AddressObject | AddressObject[] | undefined
@@ -228,7 +229,7 @@ return new SMTPServer({
         );
 
         for (const recipient of recipients) {
-          const plan = resolveLocalRecipient(db, recipient);
+          const plan = resolveLocalRecipient(db, recipient, fromEmail);
           if (!plan) continue;
 
           // A DMARC aggregate report to postmaster@ goes to the DMARC page,
@@ -373,7 +374,13 @@ return new SMTPServer({
                 "INSERT OR IGNORE INTO message_labels (message_id, label_id) VALUES (?, ?)"
               ).run(msgId, labelId);
             }
-            if (!target.sharedAliasId) {
+            if (target.sharedAliasId) {
+              try {
+                applySharedInboxDefaultsOnInbound(db, target.sharedAliasId, threadId);
+              } catch (err) {
+                console.warn("[Zinq SMTP] could not apply shared inbox defaults:", err);
+              }
+            } else {
               notifyMailboxChange(targetUserId, targetFolder);
             }
 

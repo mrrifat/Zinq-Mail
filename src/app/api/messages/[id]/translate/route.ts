@@ -3,9 +3,9 @@ import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import {
-  MAX_TRANSLATE_HTML_CHARS,
   detectLanguage,
   emailTextForTranslation,
+  getTranslationProvider,
   translateEmailContent,
 } from "@/lib/i18n/translate";
 
@@ -50,6 +50,32 @@ function deny(result: "missing" | "forbidden") {
     : NextResponse.json({ error: "Forbidden" }, { status: 403 });
 }
 
+let cacheTableReady = false;
+function ensureCacheTable() {
+  if (cacheTableReady) return;
+  getDb().exec(`
+    CREATE TABLE IF NOT EXISTS message_translations (
+      message_id TEXT NOT NULL,
+      target_lang TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      text_body TEXT NOT NULL,
+      html_body TEXT,
+      detected_language TEXT,
+      provider TEXT NOT NULL,
+      PRIMARY KEY (message_id, target_lang)
+    )
+  `);
+  cacheTableReady = true;
+}
+
+type CachedTranslation = {
+  subject: string;
+  text_body: string;
+  html_body: string | null;
+  detected_language: string | null;
+  provider: string;
+};
+
 /** Which language the email is written in, so webmail can offer to translate it. */
 export async function GET(
   _req: NextRequest,
@@ -83,16 +109,71 @@ export async function POST(
 
   try {
     const parsed = translateSchema.parse(await req.json());
+    const targetLang = parsed.targetLang.trim().toLowerCase();
+    const provider = getTranslationProvider();
+
+    if (provider) {
+      try {
+        ensureCacheTable();
+        const cached = getDb()
+          .prepare(
+            `SELECT subject, text_body, html_body, detected_language, provider
+             FROM message_translations
+             WHERE message_id = ? AND target_lang = ?`
+          )
+          .get(id, targetLang) as CachedTranslation | undefined;
+        if (cached && cached.provider === provider) {
+          return NextResponse.json({
+            subject: cached.subject,
+            textBody: cached.text_body,
+            ...(cached.html_body ? { htmlBody: cached.html_body } : {}),
+            ...(cached.detected_language ? { detectedLanguage: cached.detected_language } : {}),
+            provider: cached.provider,
+            targetLang,
+          });
+        }
+      } catch {
+        // Cache read failure should never block translation.
+      }
+    }
+
     const plainBody = emailTextForTranslation(msg.text_body, msg.html_body);
     const html = msg.html_body?.trim();
 
     const translated = await translateEmailContent({
       subject: msg.subject || "",
       textBody: plainBody,
-      htmlBody: html && html.length <= MAX_TRANSLATE_HTML_CHARS ? html : undefined,
-      targetLang: parsed.targetLang,
+      htmlBody: html || undefined,
+      targetLang,
       sourceLang: parsed.sourceLang,
     });
+
+    try {
+      ensureCacheTable();
+      getDb()
+        .prepare(
+          `INSERT INTO message_translations
+             (message_id, target_lang, subject, text_body, html_body, detected_language, provider)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (message_id, target_lang) DO UPDATE SET
+             subject = excluded.subject,
+             text_body = excluded.text_body,
+             html_body = excluded.html_body,
+             detected_language = excluded.detected_language,
+             provider = excluded.provider`
+        )
+        .run(
+          id,
+          translated.targetLang,
+          translated.subject,
+          translated.textBody,
+          translated.htmlBody ?? null,
+          translated.detectedLanguage ?? null,
+          translated.provider
+        );
+    } catch {
+      // Cache write failure should never fail the response.
+    }
 
     return NextResponse.json(translated);
   } catch (err) {

@@ -3,7 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
-import { canGrantRole } from "@/lib/roles";
+import { canGrantRole, checkUserChange } from "@/lib/roles";
+import { recordAdminAudit } from "@/lib/admin-audit";
+import { getClientIp } from "@/lib/rate-limit";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition } from "@/lib/edition";
 
@@ -115,4 +117,104 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ created, skipped });
+}
+
+const bulkPatchSchema = z.object({
+  userIds: z.array(z.string().min(1)).min(1).max(200),
+  action: z.enum(["suspend", "activate", "set_quota", "revoke_sessions"]),
+  quotaMb: z.number().min(50).max(1_000_000).optional(),
+});
+
+export async function PATCH(req: NextRequest) {
+  const actor = await getSessionUser();
+  if (!actor) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isAdminRole(actor.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = bulkPatchSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid bulk payload" },
+      { status: 400 }
+    );
+  }
+
+  if (parsed.data.action === "set_quota" && parsed.data.quotaMb === undefined) {
+    return NextResponse.json(
+      { error: "quotaMb is required for set_quota" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const orgId = actor.org_id || "org-default";
+  const updated: string[] = [];
+  const skipped: Array<{ id: string; reason: string }> = [];
+
+  for (const id of parsed.data.userIds) {
+    const target = db
+      .prepare("SELECT id, org_id, role, status FROM users WHERE id = ?")
+      .get(id) as
+      | { id: string; org_id: string; role: string; status: string }
+      | undefined;
+
+    if (!target || target.org_id !== orgId) {
+      skipped.push({ id, reason: "User not found" });
+      continue;
+    }
+
+    if (parsed.data.action === "suspend" && id === actor.id) {
+      skipped.push({ id, reason: "Cannot suspend yourself" });
+      continue;
+    }
+
+    const denied = checkUserChange(
+      db,
+      { ...actor, org_id: orgId },
+      target,
+      { suspend: parsed.data.action === "suspend" }
+    );
+    if (denied) {
+      skipped.push({ id, reason: denied });
+      continue;
+    }
+
+    if (parsed.data.action === "suspend") {
+      db.prepare("UPDATE users SET status = 'suspended' WHERE id = ?").run(id);
+      db.prepare(
+        "UPDATE sessions SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL"
+      ).run(id);
+    } else if (parsed.data.action === "activate") {
+      db.prepare("UPDATE users SET status = 'active' WHERE id = ?").run(id);
+    } else if (parsed.data.action === "set_quota") {
+      db.prepare("UPDATE users SET storage_quota_bytes = ? WHERE id = ?").run(
+        Math.round((parsed.data.quotaMb as number) * 1024 * 1024),
+        id
+      );
+    } else if (parsed.data.action === "revoke_sessions") {
+      db.prepare(
+        "UPDATE sessions SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL"
+      ).run(id);
+    }
+
+    updated.push(id);
+  }
+
+  if (updated.length > 0) {
+    recordAdminAudit(db, {
+      orgId,
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: `user.bulk_${parsed.data.action}`,
+      target: `${updated.length} mailbox(es)`,
+      metadata: { updated, quotaMb: parsed.data.quotaMb },
+      ip: getClientIp(req.headers),
+    });
+  }
+
+  return NextResponse.json({ updated, skipped });
 }

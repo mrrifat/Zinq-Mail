@@ -5,6 +5,8 @@ import { getDb } from "@/lib/db";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { importMboxBuffer, importRawEmlMessage } from "@/lib/mail/importer";
 
+const MAX_IMPORT_BYTES = Number(process.env.ZINQ_MAX_IMPORT_BYTES || 50 * 1024 * 1024);
+
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
@@ -24,6 +26,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "File and target userId are required" },
       { status: 400 }
+    );
+  }
+
+  if (file.size > MAX_IMPORT_BYTES) {
+    return NextResponse.json(
+      { error: `Import file exceeds maximum size (${Math.round(MAX_IMPORT_BYTES / (1024 * 1024))} MB)` },
+      { status: 413 }
     );
   }
 
