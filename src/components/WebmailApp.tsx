@@ -70,6 +70,7 @@ import { DomainsModal } from "./DomainsModal";
 import { SettingsModal, type SettingsTab } from "./SettingsModal";
 import { EmailBody } from "./EmailBody";
 import { MessageSecurityNotice } from "./MessageSecurityNotice";
+import { EmailTranslate } from "./EmailTranslate";
 
 interface WebmailAppProps {
   user: UserProfile;
@@ -2723,6 +2724,7 @@ export function WebmailApp({
 
                           <div className="sm:pl-[52px]">
                             <MessageSecurityNotice msg={msg} />
+                            <EmailTranslate messageId={msg.id} preferredLang={language} />
                             <EmailBody
                               htmlBody={msg.html_body}
                               textBody={msg.text_body}

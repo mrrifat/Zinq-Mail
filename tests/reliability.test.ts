@@ -56,7 +56,7 @@ import {
   handleCreemWebhookEvent,
   verifyCreemWebhookSignature,
 } from "../src/lib/cloud/creem";
-import { translateEmailContent } from "../src/lib/i18n/translate";
+import { emailTextForTranslation, translateEmailContent } from "../src/lib/i18n/translate";
 
 test("Reliability: classifyDeliveryError distinguishes 4xx transient vs 5xx permanent", () => {
   const err421 = Object.assign(new Error("Try again later"), { responseCode: 421 });
@@ -564,4 +564,16 @@ test("Reliability: housekeeping removes only old rows from ever-growing tables",
   assert.deepEqual(keys, ["hk-new"]);
   const errs = (db.prepare("SELECT id FROM error_events WHERE id LIKE 'hk-%'").all() as Array<{ id: string }>).map((r) => r.id);
   assert.deepEqual(errs, ["hk-e2"]);
+});
+
+test("Reliability: emailTextForTranslation keeps text, drops styles and scripts", () => {
+  const html =
+    "<html><head><style>p{color:red}</style></head><body><p>Hola&nbsp;amigo</p><script>alert(1)</script><div>Tom &amp; Jerry</div></body></html>";
+  const text = emailTextForTranslation("", html);
+  assert.ok(text.includes("Hola amigo"));
+  assert.ok(text.includes("Tom & Jerry"));
+  assert.ok(!text.includes("color:red"));
+  assert.ok(!text.includes("alert"));
+  assert.equal(emailTextForTranslation("plain body", "<p>x</p>"), "plain body");
+  assert.equal(emailTextForTranslation("a".repeat(20000), "").length, 15000);
 });

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { translateEmailContent } from "@/lib/i18n/translate";
+import { emailTextForTranslation, translateEmailContent } from "@/lib/i18n/translate";
 
 const translateSchema = z.object({
   targetLang: z.string().min(2).max(12),
@@ -56,12 +56,7 @@ export async function POST(
 
   try {
     const parsed = translateSchema.parse(await req.json());
-    const plainBody =
-      msg.text_body?.trim() ||
-      (msg.html_body || "")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
+    const plainBody = emailTextForTranslation(msg.text_body, msg.html_body);
 
     const translated = await translateEmailContent({
       subject: msg.subject || "",
@@ -72,9 +67,10 @@ export async function POST(
 
     return NextResponse.json(translated);
   } catch (err) {
+    console.error("[translate]", err instanceof Error ? err.message : err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Translation failed" },
-      { status: 400 }
+      { error: "Translation is not available right now. Please try again later." },
+      { status: 503 }
     );
   }
 }
