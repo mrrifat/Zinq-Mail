@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Languages, Loader2, RotateCcw, X } from "lucide-react";
 import type { TranslateLanguage } from "@/lib/i18n/translate";
 import { EmailBody } from "./EmailBody";
+import type { ThemeId } from "@/lib/themes";
 
 /** Toolbar "Translate" button: window.dispatchEvent(new CustomEvent(TRANSLATE_EVENT, { detail: messageId })) */
 export const TRANSLATE_EVENT = "zinq:translate";
@@ -160,6 +161,7 @@ export function TranslatableEmailBody({
   htmlBody,
   textBody,
   isDark,
+  themeId,
   preferredLang,
   detect,
 }: {
@@ -167,6 +169,7 @@ export function TranslatableEmailBody({
   htmlBody: string;
   textBody: string;
   isDark: boolean;
+  themeId?: ThemeId;
   preferredLang: string;
   /** Look up the email's language and offer to translate (the open message). */
   detect: boolean;
@@ -416,6 +419,7 @@ export function TranslatableEmailBody({
           htmlBody={translatedView ? result.htmlBody || "" : htmlBody}
           textBody={translatedView ? result.textBody : textBody}
           isDark={isDark}
+          themeId={themeId}
         />
       </div>
     </>

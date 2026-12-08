@@ -3,11 +3,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-html";
 import { rewriteEmailHtmlForPrivacy } from "@/lib/mail/tracker-proxy";
+import type { ThemeId } from "@/lib/themes";
 
 interface EmailBodyProps {
   htmlBody: string;
   textBody: string;
   isDark: boolean;
+  themeId?: ThemeId;
 }
 
 // Remote images, stylesheets and fonts let a sender see when and where an
@@ -28,6 +30,29 @@ export function hasExplicitBackground(html: string): boolean {
   return EXPLICIT_BG_RE.test(html);
 }
 
+const THEME_LINK_COLORS: Record<ThemeId, { onLight: string; onDark: string }> = {
+  "zinq-light": { onLight: "#B4481C", onDark: "#E8693A" },
+  "zinq-dark": { onLight: "#B4481C", onDark: "#E8693A" },
+  cream: { onLight: "#B4481C", onDark: "#E8693A" },
+  galvanized: { onLight: "#B4481C", onDark: "#E8693A" },
+  carbon: { onLight: "#B4481C", onDark: "#E8693A" },
+  "high-contrast": { onLight: "#B4481C", onDark: "#E8693A" },
+  nordic: { onLight: "#0369A1", onDark: "#38BDF8" },
+  obsidian: { onLight: "#1D4ED8", onDark: "#60A5FA" },
+  nebula: { onLight: "#4338CA", onDark: "#818CF8" },
+  forest: { onLight: "#047857", onDark: "#34D399" },
+  paper: { onLight: "#B45309", onDark: "#FBBF24" },
+  sunset: { onLight: "#BE123C", onDark: "#FB7185" },
+};
+
+export function getThemeLinkColor(
+  themeId: ThemeId | undefined,
+  onDarkSurface: boolean
+): string {
+  const pair = (themeId && THEME_LINK_COLORS[themeId]) || THEME_LINK_COLORS["zinq-light"];
+  return onDarkSurface ? pair.onDark : pair.onLight;
+}
+
 function contentPolicy(allowRemote: boolean, proxyOnly: boolean): string {
   if (!allowRemote) {
     return "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
@@ -40,13 +65,14 @@ function contentPolicy(allowRemote: boolean, proxyOnly: boolean): string {
 export function buildEmailSrcDoc(
   bodyHtml: string,
   isDark: boolean,
-  showRemote: boolean
+  showRemote: boolean,
+  themeId?: ThemeId
 ): string {
   const hasOwnBg = hasExplicitBackground(bodyHtml);
   const useDarkSurface = isDark && !hasOwnBg;
   const textColor = useDarkSurface ? "#e2e8f0" : "#1e293b";
   const mutedColor = useDarkSurface ? "#94a3b8" : "#64748b";
-  const linkColor = useDarkSurface ? "#E8693A" : "#B4481C";
+  const linkColor = getThemeLinkColor(themeId, useDarkSurface);
   const codeBg = useDarkSurface
     ? "rgba(255,255,255,0.08)"
     : "rgba(15,23,42,0.06)";
@@ -113,7 +139,7 @@ export function buildEmailSrcDoc(
 </html>`;
 }
 
-export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
+export function EmailBody({ htmlBody, textBody, isDark, themeId }: EmailBodyProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(120);
   // Remember which email the reader allowed, so a different email starts blocked.
@@ -149,7 +175,7 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
       frame.removeEventListener("load", onLoad);
       observer?.disconnect();
     };
-  }, [measure, htmlBody, isDark, showRemote]);
+  }, [measure, htmlBody, isDark, showRemote, themeId]);
 
   if (!htmlBody) {
     return (
@@ -166,7 +192,7 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
   });
   const bodyHtml = privacy.html;
   const remote = hasRemoteContent(bodyHtml);
-  const srcDoc = buildEmailSrcDoc(bodyHtml, isDark, showRemote);
+  const srcDoc = buildEmailSrcDoc(bodyHtml, isDark, showRemote, themeId);
 
   return (
     <>
