@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { ZinqSelect } from "./ZinqSelect";
 import {
   ShieldCheck,
   FileText,
@@ -276,14 +277,16 @@ export function EnterprisePanel({
         </div>
 
         <div className="grid sm:grid-cols-2 gap-3">
-          <select
+          <ZinqSelect
+            aria-label="SSO provider"
+            size="xs"
             value={ssoProvider}
-            onChange={(e) => setSsoProvider(e.target.value as "oidc" | "saml")}
-            className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
-          >
-            <option value="oidc">OpenID Connect (OIDC)</option>
-            <option value="saml">SAML 2.0</option>
-          </select>
+            onChange={(v) => setSsoProvider(v as "oidc" | "saml")}
+            options={[
+              { value: "oidc", label: "OpenID Connect (OIDC)" },
+              { value: "saml", label: "SAML 2.0" },
+            ]}
+          />
           <label className="flex items-center gap-2 text-xs px-3 py-2">
             <input
               type="checkbox"

@@ -2,6 +2,7 @@
 
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { ReferCard } from "@/components/ReferCard";
+import { ZinqSelect } from "@/components/ZinqSelect";
 import {
   SectionHeader,
   SegmentedControl,
@@ -131,22 +132,15 @@ export function SectionAccount({
         description="Controls timestamps in the message list and headers."
       >
         <SettingRow label="Time zone" htmlFor="account-timezone">
-          <select
+          <ZinqSelect
             id="account-timezone"
+            size="xs"
+            align="right"
+            className="min-w-[180px]"
             value={prefs.timezone}
-            onChange={(e) => onPrefsChange({ timezone: e.target.value })}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium"
-          >
-            {TIMEZONES.map((tz) => (
-              <option key={tz} value={tz}>
-                {tz}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => onPrefsChange({ timezone: v })}
+            options={TIMEZONES.map((tz) => ({ value: tz, label: tz }))}
+          />
         </SettingRow>
 
         <SettingRow
@@ -154,22 +148,21 @@ export function SectionAccount({
           description="Interface localization (i18n-ready)."
           htmlFor="account-language"
         >
-          <select
+          <ZinqSelect
             id="account-language"
+            size="xs"
+            align="right"
+            className="min-w-[180px]"
             value={prefs.language}
-            onChange={(e) =>
-              onPrefsChange({ language: e.target.value as "en" | "zh" | "ar" })
+            onChange={(v) =>
+              onPrefsChange({ language: v as "en" | "zh" | "ar" })
             }
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium"
-          >
-            <option value="en">English (US)</option>
-            <option value="zh">简体中文 (Chinese)</option>
-            <option value="ar">العربية (Arabic · RTL)</option>
-          </select>
+            options={[
+              { value: "en", label: "English (US)" },
+              { value: "zh", label: "简体中文 (Chinese)" },
+              { value: "ar", label: "العربية (Arabic · RTL)" },
+            ]}
+          />
         </SettingRow>
 
         <SettingRow label="Date format">

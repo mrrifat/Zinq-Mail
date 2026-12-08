@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { ZinqSelect } from "@/components/ZinqSelect";
 import {
   ArrowLeft,
   Calendar as CalendarIcon,
@@ -693,18 +694,17 @@ export default function CalendarPage() {
                   className="w-full px-2.5 py-1.5 rounded-lg border bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
                 />
                 <div className="flex gap-1.5">
-                  <select
+                  <ZinqSelect
+                    aria-label="Share permission"
+                    size="xs"
+                    className="flex-1"
                     value={sharePerm}
-                    onChange={(e) => setSharePerm(e.target.value as "read" | "write")}
-                    style={{
-                      backgroundColor: "var(--env-card-bg)",
-                      borderColor: "var(--env-card-border)",
-                    }}
-                    className="flex-1 px-2 py-1.5 rounded-lg border text-xs"
-                  >
-                    <option value="read">View only</option>
-                    <option value="write">Can edit</option>
-                  </select>
+                    onChange={(v) => setSharePerm(v as "read" | "write")}
+                    options={[
+                      { value: "read", label: "View only" },
+                      { value: "write", label: "Can edit" },
+                    ]}
+                  />
                   <button
                     type="submit"
                     className="px-3 py-1.5 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer"

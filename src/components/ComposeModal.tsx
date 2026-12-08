@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { ZinqSelect } from "./ZinqSelect";
 import {
   X,
   Minimize2,
@@ -431,22 +432,17 @@ export function ComposeModal({
             <div className="px-4 py-2 flex items-center gap-2 text-xs text-[var(--env-muted)]">
               <span className="w-11 shrink-0 font-medium">From</span>
               {addresses.length > 1 ? (
-                <select
+                <ZinqSelect
                   aria-label="Send from address"
+                  size="xs"
+                  className="min-w-[220px]"
                   value={selectedFrom}
-                  onChange={(e) => handleFromChange(e.target.value)}
-                  className="bg-transparent font-medium text-slate-900 dark:text-zinc-100 focus:outline-none cursor-pointer"
-                >
-                  {addresses.map((a) => (
-                    <option
-                      key={a.id}
-                      value={a.address}
-                      className="bg-white dark:bg-zinc-900"
-                    >
-                      {a.address} ({a.label})
-                    </option>
-                  ))}
-                </select>
+                  onChange={handleFromChange}
+                  options={addresses.map((a) => ({
+                    value: a.address,
+                    label: `${a.address} (${a.label})`,
+                  }))}
+                />
               ) : (
                 <span className="font-mono text-[12px] font-medium text-slate-800 dark:text-zinc-200">
                   {selectedFrom}
@@ -631,19 +627,21 @@ export function ComposeModal({
               </div>
 
               {followUpAllowed && (
-                <select
+                <ZinqSelect
                   aria-label="Remind if no reply"
-                  title="Remind me if nobody replies"
-                  value={followUpDays}
-                  onChange={(e) => setFollowUpDays(Number(e.target.value))}
-                  className="h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-700 dark:text-zinc-200"
-                >
-                  <option value={0}>No follow-up</option>
-                  <option value={2}>Nudge in 2d</option>
-                  <option value={3}>Nudge in 3d</option>
-                  <option value={5}>Nudge in 5d</option>
-                  <option value={7}>Nudge in 7d</option>
-                </select>
+                  size="xs"
+                  align="right"
+                  className="w-32"
+                  value={String(followUpDays)}
+                  onChange={(v) => setFollowUpDays(Number(v))}
+                  options={[
+                    { value: "0", label: "No follow-up" },
+                    { value: "2", label: "Nudge in 2d" },
+                    { value: "3", label: "Nudge in 3d" },
+                    { value: "5", label: "Nudge in 5d" },
+                    { value: "7", label: "Nudge in 7d" },
+                  ]}
+                />
               )}
 
               <button

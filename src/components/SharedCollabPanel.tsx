@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { ZinqSelect } from "./ZinqSelect";
 import { MessageSquare, Trash2, UserCheck } from "lucide-react";
 import type {
   SharedThreadCollab,
@@ -59,51 +60,43 @@ export function SharedCollabBar({
       <div className="flex flex-wrap items-center gap-2.5">
         <label className="flex items-center gap-1.5">
           <span className="text-[11.5px] text-[var(--env-muted)]">Status</span>
-          <select
+          <ZinqSelect
             aria-label="Shared thread status"
+            size="xs"
             disabled={saving}
+            className="min-w-[110px]"
             value={initialCollab.status}
-            onChange={(e) =>
-              void updateState({ status: e.target.value as SharedThreadStatus })
+            onChange={(v) =>
+              void updateState({ status: v as SharedThreadStatus })
             }
-            style={{
-              backgroundColor: "var(--env-card-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="h-7 rounded-lg border px-2 text-[12px] font-medium cursor-pointer"
-          >
-            {(Object.keys(STATUS_LABELS) as SharedThreadStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
+            options={(Object.keys(STATUS_LABELS) as SharedThreadStatus[]).map((s) => ({
+              value: s,
+              label: STATUS_LABELS[s],
+            }))}
+          />
         </label>
 
         <label className="flex items-center gap-1.5">
           <span className="text-[11.5px] text-[var(--env-muted)]">
             Assignee
           </span>
-          <select
+          <ZinqSelect
             aria-label="Shared thread assignee"
+            size="xs"
             disabled={saving}
+            className="min-w-[140px]"
             value={initialCollab.assigneeUserId}
-            onChange={(e) =>
-              void updateState({ assigneeUserId: e.target.value })
+            onChange={(v) =>
+              void updateState({ assigneeUserId: v })
             }
-            style={{
-              backgroundColor: "var(--env-card-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="h-7 rounded-lg border px-2 text-[12px] font-medium cursor-pointer"
-          >
-            <option value="">Unassigned</option>
-            {initialCollab.members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name || m.email}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: "Unassigned" },
+              ...initialCollab.members.map((m) => ({
+                value: m.id,
+                label: m.name || m.email,
+              })),
+            ]}
+          />
         </label>
       </div>
     </div>

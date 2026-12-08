@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { ZinqSelect } from "./ZinqSelect";
 import {
   CloudDownload,
   FileUp,
@@ -286,17 +287,16 @@ export function MigrationPanel({
         <p className="text-xs text-slate-500 dark:text-zinc-400">{activePreset.hint}</p>
 
         <div className="grid sm:grid-cols-3 gap-3">
-          <select
+          <ZinqSelect
+            aria-label="Target mailbox"
+            size="xs"
             value={effectiveTargetUserId}
-            onChange={(e) => setTargetUserId(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
-          >
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                To: {u.email}
-              </option>
-            ))}
-          </select>
+            onChange={setTargetUserId}
+            options={users.map((u) => ({
+              value: u.id,
+              label: `To: ${u.email}`,
+            }))}
+          />
           <input
             required
             value={host}
@@ -356,27 +356,28 @@ export function MigrationPanel({
           <h2 className="text-sm font-bold">Import .mbox or .eml Archive</h2>
         </div>
         <div className="grid sm:grid-cols-4 gap-3 items-center">
-          <select
+          <ZinqSelect
+            aria-label="Target mailbox for archive"
+            size="xs"
             value={effectiveUploadUserId}
-            onChange={(e) => setUploadUserId(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
-          >
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                To: {u.email}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={setUploadUserId}
+            options={users.map((u) => ({
+              value: u.id,
+              label: `To: ${u.email}`,
+            }))}
+          />
+          <ZinqSelect
+            aria-label="Target folder"
+            size="xs"
             value={uploadFolder}
-            onChange={(e) => setUploadFolder(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
-          >
-            <option value="inbox">Folder: Inbox</option>
-            <option value="sent">Folder: Sent</option>
-            <option value="archive">Folder: Archive</option>
-            <option value="drafts">Folder: Drafts</option>
-          </select>
+            onChange={setUploadFolder}
+            options={[
+              { value: "inbox", label: "Folder: Inbox" },
+              { value: "sent", label: "Folder: Sent" },
+              { value: "archive", label: "Folder: Archive" },
+              { value: "drafts", label: "Folder: Drafts" },
+            ]}
+          />
           <input
             type="file"
             accept=".mbox,.eml,message/rfc822"
@@ -497,17 +498,18 @@ export function MigrationPanel({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <select
+            <ZinqSelect
+              aria-label="Cutover domain"
+              size="xs"
+              align="right"
+              className="min-w-[160px]"
               value={effectiveCutoverDomainId}
-              onChange={(e) => setCutoverDomainId(e.target.value)}
-              className="px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
-            >
-              {domains.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+              onChange={setCutoverDomainId}
+              options={domains.map((d) => ({
+                value: d.id,
+                label: d.name,
+              }))}
+            />
             <button
               type="button"
               onClick={checkCutover}

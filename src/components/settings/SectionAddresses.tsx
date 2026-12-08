@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2 } from "lucide-react";
+import { ZinqSelect } from "@/components/ZinqSelect";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
 
@@ -204,15 +205,18 @@ export function SectionAddresses({
                 className="min-h-[36px] flex-1 min-w-[140px] rounded-lg border px-3 text-xs bg-transparent"
                 style={{ borderColor: "var(--env-card-border)" }}
               />
-              <select
+              <ZinqSelect
+                aria-label="Alias domain"
+                size="xs"
+                align="right"
+                className="w-36"
                 value={aliasDomain}
-                onChange={(e) => setAliasDomain(e.target.value)}
-                className="min-h-[36px] rounded-lg border px-2 text-xs bg-transparent"
-                style={{ borderColor: "var(--env-card-border)" }}
-              >
-                <option value="zinqmail.app">@zinqmail.app</option>
-                <option value="zinq.im">@zinq.im</option>
-              </select>
+                onChange={setAliasDomain}
+                options={[
+                  { value: "zinqmail.app", label: "@zinqmail.app" },
+                  { value: "zinq.im", label: "@zinq.im" },
+                ]}
+              />
               <button
                 type="submit"
                 disabled={personalBusy}
@@ -291,22 +295,18 @@ export function SectionAddresses({
         description="Choose which address is selected by default when composing."
       >
         <SettingRow label="Default From address" htmlFor="default-from-select">
-          <select
+          <ZinqSelect
             id="default-from-select"
+            size="xs"
+            align="right"
+            className="min-w-[210px] font-mono"
             value={defaultFrom}
-            onChange={(e) => onChange({ defaultFromAddress: e.target.value })}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-mono"
-          >
-            {addresses.map((a) => (
-              <option key={a.id} value={a.address}>
-                {a.address} ({a.label})
-              </option>
-            ))}
-          </select>
+            onChange={(v) => onChange({ defaultFromAddress: v })}
+            options={addresses.map((a) => ({
+              value: a.address,
+              label: `${a.address} (${a.label})`,
+            }))}
+          />
         </SettingRow>
       </SettingCard>
 

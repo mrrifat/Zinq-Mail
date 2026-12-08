@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { ZinqSelect } from "@/components/ZinqSelect";
 import type { EmailTemplateItem } from "@/lib/types";
 import type { SignatureItem, UserPreferences } from "@/lib/settings/preferences";
 import {
@@ -113,47 +114,31 @@ export function SectionComposeReply({
           description="Font family and size used in the composer."
         >
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <ZinqSelect
               aria-label="Default font"
+              size="xs"
+              className="min-w-[130px]"
               value={prefs.defaultFont}
-              onChange={(e) =>
+              onChange={(v) =>
                 onChange({
-                  defaultFont: e.target.value as UserPreferences["defaultFont"],
+                  defaultFont: v as UserPreferences["defaultFont"],
                 })
               }
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
-            >
-              {FONTS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
-            <select
+              options={FONTS.map((f) => ({ value: f, label: f }))}
+            />
+            <ZinqSelect
               aria-label="Default font size"
+              size="xs"
+              align="right"
+              className="w-24 font-mono"
               value={prefs.defaultFontSize}
-              onChange={(e) =>
+              onChange={(v) =>
                 onChange({
-                  defaultFontSize: e.target
-                    .value as UserPreferences["defaultFontSize"],
+                  defaultFontSize: v as UserPreferences["defaultFontSize"],
                 })
               }
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium font-mono focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
-            >
-              {FONT_SIZES.map((sz) => (
-                <option key={sz} value={sz}>
-                  {sz}
-                </option>
-              ))}
-            </select>
+              options={FONT_SIZES.map((sz) => ({ value: sz, label: sz }))}
+            />
           </div>
         </SettingRow>
 
@@ -267,45 +252,33 @@ export function SectionComposeReply({
         </div>
 
         <SettingRow label="For new messages" description="Default signature on new drafts.">
-          <select
+          <ZinqSelect
             aria-label="Default signature for new messages"
+            size="xs"
+            align="right"
+            className="min-w-[150px]"
             value={prefs.defaultNewSignatureId}
-            onChange={(e) => onChange({ defaultNewSignatureId: e.target.value })}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium"
-          >
-            <option value="">None</option>
-            {prefs.signatures.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => onChange({ defaultNewSignatureId: v })}
+            options={[
+              { value: "", label: "None" },
+              ...prefs.signatures.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
         </SettingRow>
 
         <SettingRow label="For replies & forwards" description="Default signature when replying.">
-          <select
+          <ZinqSelect
             aria-label="Default signature for replies"
+            size="xs"
+            align="right"
+            className="min-w-[150px]"
             value={prefs.defaultReplySignatureId}
-            onChange={(e) =>
-              onChange({ defaultReplySignatureId: e.target.value })
-            }
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium"
-          >
-            <option value="">None</option>
-            {prefs.signatures.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => onChange({ defaultReplySignatureId: v })}
+            options={[
+              { value: "", label: "None" },
+              ...prefs.signatures.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
         </SettingRow>
       </SettingCard>
 
@@ -346,25 +319,23 @@ export function SectionComposeReply({
           label="Send later default preset"
           description="Quick-schedule suggestion shown in the Send later menu."
         >
-          <select
+          <ZinqSelect
             aria-label="Send later default preset"
+            size="xs"
+            align="right"
+            className="min-w-[175px]"
             value={prefs.sendLaterDefault}
-            onChange={(e) =>
+            onChange={(v) =>
               onChange({
-                sendLaterDefault: e.target
-                  .value as UserPreferences["sendLaterDefault"],
+                sendLaterDefault: v as UserPreferences["sendLaterDefault"],
               })
             }
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 py-1.5 text-xs font-medium"
-          >
-            <option value="tomorrow_8am">Tomorrow at 8:00 AM</option>
-            <option value="tomorrow_1pm">Tomorrow at 1:00 PM</option>
-            <option value="monday_8am">Next Monday at 8:00 AM</option>
-          </select>
+            options={[
+              { value: "tomorrow_8am", label: "Tomorrow at 8:00 AM" },
+              { value: "tomorrow_1pm", label: "Tomorrow at 1:00 PM" },
+              { value: "monday_8am", label: "Next Monday at 8:00 AM" },
+            ]}
+          />
         </SettingRow>
 
         <SettingRow
