@@ -18,7 +18,7 @@ test("domain connect: template variables cover Zinq DKIM and Mailgun TXT/CNAME k
   const txt = buildTemplateParams("acme.test", "zinq", publicKey, [
     { type: "TXT", host: "smtp._domainkey", value: "k=rsa; p=ABC123+/=", priority: null, purpose: "" },
   ]);
-  assert.deepEqual(txt.groups, ["mail", "mgtxt"]);
+  assert.deepEqual(txt.groups, ["mail", "mgtxt", "apps"]);
   assert.equal(txt.vars.dkimsel, "zinq");
   assert.ok(txt.vars.dkimkey.startsWith("MII"));
   assert.equal(txt.vars.mgsel, "smtp");
@@ -28,7 +28,7 @@ test("domain connect: template variables cover Zinq DKIM and Mailgun TXT/CNAME k
     { type: "CNAME", host: "pdk1._domainkey", value: "pdk1._domainkey.x.dkim.mailgun.org.", priority: null, purpose: "" },
     { type: "CNAME", host: "pdk2._domainkey", value: "pdk2._domainkey.x.dkim.mailgun.org", priority: null, purpose: "" },
   ]);
-  assert.deepEqual(cname.groups, ["mail", "mgcname1", "mgcname2"]);
+  assert.deepEqual(cname.groups, ["mail", "mgcname1", "mgcname2", "apps"]);
   assert.equal(cname.vars.mgctarget1, "pdk1._domainkey.x.dkim.mailgun.org");
 });
 

@@ -114,7 +114,8 @@ export async function templateSupported(settings: DomainConnectSettings): Promis
  * Variables and record groups for our template.
  * Groups: "mail" (MX, SPF, Zinq DKIM, DMARC), then whichever Mailgun DKIM
  * records Mailgun gave this domain: "mgtxt" (one TXT key) or "mgcname1" /
- * "mgcname2" (CNAMEs, with automatic sender security).
+ * "mgcname2" (CNAMEs, with automatic sender security), and "apps" (SRV
+ * records so Outlook and phone mail apps set themselves up).
  */
 export function buildTemplateParams(
   domain: string,
@@ -142,6 +143,8 @@ export function buildTemplateParams(
     vars[`mgctarget${i + 1}`] = r.value.replace(/\.$/, "");
     groups.push(`mgcname${i + 1}`);
   });
+  // Optional mail-app records (SRV): always applied, they only help apps find us.
+  groups.push("apps");
   return { vars, groups };
 }
 
