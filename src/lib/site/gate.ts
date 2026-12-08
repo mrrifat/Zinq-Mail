@@ -46,6 +46,8 @@ const OPEN_PREFIXES = [
   "/api/health",
   "/api/webhooks/", // Creem payments, Mailgun bounces (signed)
   "/api/dav", // CalDAV / CardDAV apps (own login)
+  "/api/mcp", // MCP server (own OAuth 2.1 / Bearer token auth)
+  "/api/oauth/", // OAuth 2.1 discovery/DCR/token/revoke endpoints
   "/api/autoconfig",
   "/.well-known/",
   "/autodiscover",
