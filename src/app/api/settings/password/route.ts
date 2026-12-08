@@ -8,6 +8,7 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { logUserEvent } from "@/lib/security/events";
 
 const changePasswordSchema = z.object({
@@ -20,6 +21,14 @@ export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`settings-pw:${user.id}`, 10, 15 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many password attempts. Please try again later." },
+      { status: 429 }
+    );
   }
 
   let body: unknown;

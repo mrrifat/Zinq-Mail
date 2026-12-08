@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
+import { isHttps } from "@/lib/security/login-flow";
 import { discoverOidcEndpoints, getSsoConfig } from "@ee/sso";
 
 export async function GET(req: NextRequest) {
@@ -40,7 +41,15 @@ export async function GET(req: NextRequest) {
     if (!sso.sso_login_url) {
       return NextResponse.json({ error: "Missing SAML login URL" }, { status: 400 });
     }
-    return NextResponse.redirect(sso.sso_login_url);
+    try {
+      const targetUrl = new URL(sso.sso_login_url);
+      if (targetUrl.protocol !== "https:" && targetUrl.protocol !== "http:") {
+        return NextResponse.json({ error: "Invalid SAML login URL" }, { status: 400 });
+      }
+      return NextResponse.redirect(targetUrl.toString());
+    } catch {
+      return NextResponse.json({ error: "Invalid SAML login URL" }, { status: 400 });
+    }
   }
 
   try {
@@ -60,14 +69,15 @@ export async function GET(req: NextRequest) {
     const res = NextResponse.redirect(authUrl.toString());
     res.cookies.set("zinq_sso_state", state, {
       httpOnly: true,
+      secure: isHttps(req),
       sameSite: "lax",
       path: "/",
       maxAge: 600,
     });
     return res;
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "OIDC discovery error" },
+      { error: "OIDC discovery error" },
       { status: 502 }
     );
   }

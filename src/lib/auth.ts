@@ -137,21 +137,20 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
     const db = getDb();
     const sessionId = payload.jti;
-    if (sessionId) {
-      const sess = db
-        .prepare(
-          "SELECT id, revoked_at FROM sessions WHERE id = ? AND user_id = ?"
-        )
-        .get(sessionId, userId) as
-        | { id: string; revoked_at: string | null }
-        | undefined;
-      if (!sess || sess.revoked_at) {
-        return null;
-      }
-      db.prepare(
-        "UPDATE sessions SET last_seen_at = datetime('now') WHERE id = ?"
-      ).run(sessionId);
+    if (!sessionId) return null;
+    const sess = db
+      .prepare(
+        "SELECT id, revoked_at FROM sessions WHERE id = ? AND user_id = ?"
+      )
+      .get(sessionId, userId) as
+      | { id: string; revoked_at: string | null }
+      | undefined;
+    if (!sess || sess.revoked_at) {
+      return null;
     }
+    db.prepare(
+      "UPDATE sessions SET last_seen_at = datetime('now') WHERE id = ?"
+    ).run(sessionId);
 
     const user = db
       .prepare(
