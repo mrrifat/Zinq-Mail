@@ -9,17 +9,25 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [qrUrl, setQrUrl] = useState<string>("");
 
-  const host =
+  const webHost =
     typeof window !== "undefined"
       ? window.location.hostname
-      : `mail.${userEmail.split("@")[1] || "zinq.local"}`;
+      : `app.${userEmail.split("@")[1] || "zinq.local"}`;
+  const mailHost =
+    webHost === "localhost" || webHost === "127.0.0.1"
+      ? webHost
+      : webHost.replace(/^(app|webmail)\./i, "mail.");
 
   useEffect(() => {
-    const setupUri = `https://${host}/api/autoconfig/mobileconfig`;
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : `https://${webHost}`;
+    const setupUri = `${origin}/api/autoconfig/mobileconfig?email=${encodeURIComponent(
+      userEmail
+    )}`;
     QRCode.toDataURL(setupUri, { width: 140, margin: 1 })
       .then(setQrUrl)
       .catch(() => setQrUrl(""));
-  }, [host]);
+  }, [webHost, userEmail]);
 
   function copyText(key: string, val: string) {
     navigator.clipboard.writeText(val);
@@ -43,13 +51,13 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
             {
               key: "imap",
               title: "Incoming mail (IMAP)",
-              host,
+              host: mailHost,
               ports: "993 (SSL/TLS) · 143 (STARTTLS)",
             },
             {
               key: "smtp",
               title: "Outgoing mail (SMTP)",
-              host,
+              host: mailHost,
               ports: "465 (SSL/TLS) · 587 (STARTTLS)",
             },
           ].map((item) => (
@@ -94,7 +102,7 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
           description="Pre-configures IMAP and SMTP in one click."
         >
           <a
-            href="/api/autoconfig/mobileconfig"
+            href={`/api/autoconfig/mobileconfig?email=${encodeURIComponent(userEmail)}`}
             style={{
               backgroundColor: "var(--env-accent)",
               color: "var(--env-on-accent)",
