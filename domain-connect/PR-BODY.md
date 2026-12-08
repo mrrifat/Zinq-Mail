@@ -1,6 +1,6 @@
 # Description
 
-Zinq Mail (https://zinqmail.com) is an email hosting service. This template lets a customer point their domain's mail at Zinq in one step: MX to mail.zinqmail.com, SPF (SPFM), our DKIM key, DMARC, and the DKIM key of our outbound relay (Mailgun) as either a TXT key (group `mgtxt`) or one/two CNAMEs (groups `mgcname1`, `mgcname2`), depending on how the relay issued the key for that domain.
+Zinq Mail (https://zinqmail.com) is an email hosting service. This template lets a customer point their domain's mail at Zinq in one step: MX to mail.zinqmail.com, SPF (SPFM), our DKIM key, DMARC, and the DKIM key of our outbound relay (Mailgun) as either a TXT key (group `mgtxt`) or one/two CNAMEs (groups `mgcname1`, `mgcname2`), depending on how the relay issued the key for that domain. Group `apps` adds three optional SRV records (RFC 6186 `_imaps._tcp`, `_submission._tcp` to mail.zinqmail.com, and `_autodiscover._tcp` to app.zinqmail.com) so Outlook and phone mail apps configure themselves.
 
 ## Type of change
 

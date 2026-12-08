@@ -92,10 +92,24 @@ export function buildRecommendedDnsRecords(
   const base = mailHostIsOwn && serverIp ? records : records.filter((r) => r.type !== "A");
   // Optional SRV records (RFC 6186 + Outlook): mail apps find the server from
   // just the address and password. Value is "priority weight port target".
+  // Outlook's autodiscover is a web request (port 443), so it points at the
+  // host that serves browser pages, which may differ from the mail host.
+  const webHost = autodiscoverHost(mailHost);
   const apps = [
-    { host: "_autodiscover._tcp", port: 443, purpose: "Lets Outlook set itself up (optional)" },
-    { host: "_imaps._tcp", port: 993, purpose: "Tells mail apps where to read mail (optional)" },
-    { host: "_submission._tcp", port: 587, purpose: "Tells mail apps where to send mail (optional)" },
-  ].map((r) => ({ type: "SRV", host: r.host, value: `0 1 ${r.port} ${mailHost}`, priority: null, purpose: r.purpose }));
+    { host: "_autodiscover._tcp", port: 443, target: webHost, purpose: "Lets Outlook set itself up (optional)" },
+    { host: "_imaps._tcp", port: 993, target: mailHost, purpose: "Tells mail apps where to read mail (optional)" },
+    { host: "_submission._tcp", port: 587, target: mailHost, purpose: "Tells mail apps where to send mail (optional)" },
+  ].map((r) => ({ type: "SRV", host: r.host, value: `0 1 ${r.port} ${r.target}`, priority: null, purpose: r.purpose }));
   return [...base, ...mailgunDnsRecordsFor(domain), ...apps];
+}
+
+/** Host that answers web requests (autodiscover): ZINQ_WEBMAIL_URL's host, else the mail host. */
+export function autodiscoverHost(mailHost: string): string {
+  try {
+    const h = new URL(process.env.ZINQ_WEBMAIL_URL || "").hostname;
+    if (h) return h;
+  } catch {
+    // not set
+  }
+  return mailHost;
 }
