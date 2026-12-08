@@ -11,10 +11,10 @@ export function SectionHeader({
 }) {
   return (
     <div className="mb-5">
-      <h1 className="font-[family-name:var(--font-display)] text-xl font-semibold tracking-tight text-[#11151B] dark:text-[#EEF1EA]">
+      <h1 className="font-[family-name:var(--font-display)] text-[22px] font-semibold tracking-[-0.02em] text-[#11151B] dark:text-[#EEF1EA]">
         {title}
       </h1>
-      <p className="mt-1 text-sm text-[#4B5563] dark:text-[#B4BDC8]">
+      <p className="mt-1 text-[13.5px] text-[var(--env-muted)]">
         {description}
       </p>
     </div>
@@ -36,14 +36,14 @@ export function SettingCard({
         backgroundColor: "var(--env-card-bg)",
         borderColor: "var(--env-card-border)",
       }}
-      className="rounded-xl border p-5 space-y-4"
+      className="rounded-2xl border p-5 sm:p-6 shadow-2xs space-y-4"
     >
       <div>
-        <h2 className="text-sm font-semibold text-[#11151B] dark:text-[#EEF1EA]">
+        <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#11151B] dark:text-[#EEF1EA]">
           {title}
         </h2>
         {description && (
-          <p className="mt-0.5 text-xs text-[#4B5563] dark:text-[#B4BDC8]">
+          <p className="mt-0.5 text-xs text-[var(--env-muted)]">
             {description}
           </p>
         )}
@@ -70,17 +70,17 @@ export function SettingRow({
         {htmlFor ? (
           <label
             htmlFor={htmlFor}
-            className="block text-sm font-medium text-[#11151B] dark:text-[#EEF1EA]"
+            className="block text-[13.5px] font-medium text-[#11151B] dark:text-[#EEF1EA]"
           >
             {label}
           </label>
         ) : (
-          <div className="text-sm font-medium text-[#11151B] dark:text-[#EEF1EA]">
+          <div className="text-[13.5px] font-medium text-[#11151B] dark:text-[#EEF1EA]">
             {label}
           </div>
         )}
         {description && (
-          <p className="mt-0.5 text-xs text-[#4B5563] dark:text-[#B4BDC8]">
+          <p className="mt-0.5 text-xs text-[var(--env-muted)]">
             {description}
           </p>
         )}
@@ -148,10 +148,10 @@ export function SegmentedControl<T extends string | number>({
       role="radiogroup"
       aria-label={ariaLabel}
       style={{
-        backgroundColor: "var(--env-canvas-bg)",
+        backgroundColor: "var(--env-row-hover)",
         borderColor: "var(--env-card-border)",
       }}
-      className="inline-flex flex-wrap rounded-lg border p-1 gap-1"
+      className="inline-flex flex-wrap rounded-xl border p-1 gap-1"
     >
       {options.map((opt) => {
         const active = value === opt.value;
@@ -165,15 +165,14 @@ export function SegmentedControl<T extends string | number>({
             style={
               active
                 ? {
-                    backgroundColor: "var(--env-accent)",
-                    color: "var(--env-on-accent)",
+                    backgroundColor: "var(--env-card-bg)",
                   }
                 : undefined
             }
-            className={`min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
+            className={`min-h-[44px] sm:min-h-[30px] px-3 py-1 rounded-lg text-xs inline-flex items-center gap-1.5 transition cursor-pointer zinq-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
               active
-                ? "shadow-xs font-semibold"
-                : "text-[#374151] dark:text-[#D1D5DB] hover:bg-black/5 dark:hover:bg-white/5"
+                ? "shadow-2xs font-semibold text-[#11151B] dark:text-[#EEF1EA]"
+                : "text-[var(--env-muted)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] font-medium"
             }`}
           >
             {opt.icon}

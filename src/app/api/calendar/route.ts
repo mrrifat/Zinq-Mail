@@ -134,6 +134,86 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ event }, { status: 201 });
 }
 
+const updateEventSchema = z.object({
+  id: z.string().min(1),
+  summary: z.string().min(1).max(200),
+  description: z.string().max(4000).default(""),
+  location: z.string().max(300).default(""),
+  startAt: z.string().min(4),
+  endAt: z.string().min(4),
+  allDay: z.boolean().default(false),
+});
+
+export async function PATCH(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const parsed = updateEventSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid event" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT id, calendar_id, user_id, uid FROM calendar_events WHERE id = ?")
+    .get(parsed.data.id) as
+    | { id: string; calendar_id: string; user_id: string; uid: string }
+    | undefined;
+
+  if (!existing) {
+    return NextResponse.json({ error: "Event not found" }, { status: 404 });
+  }
+
+  if (existing.user_id !== user.id) {
+    const sharedGate = canUseCloudFeature(db, user, "shared_calendars");
+    const writeCheck = sharedGate.allowed
+      ? canWriteCalendar(db, user.id, existing.calendar_id)
+      : { allowed: false };
+    if (!writeCheck.allowed) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
+
+  const startIso = new Date(parsed.data.startAt).toISOString();
+  const endIso = new Date(parsed.data.endAt).toISOString();
+  const etag = crypto.randomBytes(8).toString("hex");
+  const icsRaw = eventToIcs({
+    id: existing.id,
+    uid: existing.uid,
+    summary: parsed.data.summary,
+    description: parsed.data.description,
+    location: parsed.data.location,
+    start_at: startIso,
+    end_at: endIso,
+    all_day: parsed.data.allDay ? 1 : 0,
+  });
+
+  db.prepare(
+    `UPDATE calendar_events
+     SET summary = ?, description = ?, location = ?, start_at = ?, end_at = ?, all_day = ?, ics_raw = ?, etag = ?
+     WHERE id = ?`
+  ).run(
+    parsed.data.summary.trim(),
+    parsed.data.description.trim(),
+    parsed.data.location.trim(),
+    startIso,
+    endIso,
+    parsed.data.allDay ? 1 : 0,
+    icsRaw,
+    etag,
+    existing.id
+  );
+
+  const event = db.prepare("SELECT * FROM calendar_events WHERE id = ?").get(existing.id);
+  return NextResponse.json({ event });
+}
+
 export async function DELETE(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {

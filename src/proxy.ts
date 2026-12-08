@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AFFILIATE_COOKIE_DAYS, cleanAffiliateCode, REF_COOKIE, REF_QUERY_PARAMS, refCookieDomain } from "@/lib/cloud/affiliate-config";
 import { isFreeDomain } from "@/lib/free/constants";
-import { GATE_COOKIE, isGateTokenValid, isNoIndex, isOpenPath, isSiteLocked } from "@/lib/site/gate";
+import { GATE_COOKIE, isGateTokenValid, isNoIndex, isOpenPath, isSiteLocked, publicOrigin } from "@/lib/site/gate";
 
 const DAV_CUSTOM_METHODS = new Set(["PROPFIND", "REPORT", "MKCOL"]);
 
@@ -87,7 +87,7 @@ async function route(req: NextRequest): Promise<NextResponse> {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Zinq Mail is closed for maintenance." }, { status: 401 });
     }
-    const gate = new URL("/gate", req.url);
+    const gate = new URL("/gate", publicOrigin(req));
     gate.searchParams.set("next", pathname + req.nextUrl.search);
     return NextResponse.redirect(gate, 307);
   }

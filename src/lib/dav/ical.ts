@@ -213,3 +213,45 @@ export function buildIcsReply(input: {
   ];
   return lines.join("\r\n");
 }
+
+/** Parse one or more VEVENT blocks from an .ics calendar file. */
+export function parseIcsEvents(ics: string): Array<{
+  uid: string;
+  summary: string;
+  description: string;
+  location: string;
+  start_at: string;
+  end_at: string;
+  all_day: boolean;
+}> {
+  const blocks = ics.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/gi) || [];
+  return blocks.map((block) => {
+    const parsed = parseIcsEvent(block);
+    const all_day = /DTSTART;VALUE=DATE:/i.test(block) || /DTSTART:\d{8}\b/.test(block);
+    return { ...parsed, all_day };
+  });
+}
+
+/** Serialize a list of events into a single multi-event .ics calendar file. */
+export function eventsToIcs(events: CalendarEventRecord[]): string {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Zinq Mail//Calendar//EN",
+  ];
+  for (const ev of events) {
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${ev.uid}`,
+      `DTSTAMP:${toIcsUtc(new Date().toISOString())}`,
+      `DTSTART:${toIcsUtc(ev.start_at)}`,
+      `DTEND:${toIcsUtc(ev.end_at)}`,
+      `SUMMARY:${escapeIcs(ev.summary)}`
+    );
+    if (ev.description) lines.push(`DESCRIPTION:${escapeIcs(ev.description)}`);
+    if (ev.location) lines.push(`LOCATION:${escapeIcs(ev.location)}`);
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
