@@ -69,24 +69,34 @@ export function AiCleanupModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-      <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+      <div
+        style={{
+          backgroundColor: "var(--env-card-bg)",
+          borderColor: "var(--env-card-border)",
+        }}
+        className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden text-slate-900 dark:text-zinc-100"
+      >
+        <div
+          style={{ borderColor: "var(--env-card-border)" }}
+          className="px-5 py-3.5 border-b flex items-center justify-between"
+        >
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-copper-700 dark:text-copper-400" />
-            <h2 className="text-sm sm:text-base font-semibold">
+            <Sparkles className="w-5 h-5 text-[var(--env-accent-ink)]" />
+            <h2 className="font-[family-name:var(--font-display)] text-sm sm:text-base font-semibold tracking-tight">
               AI Newsletter &amp; Bulk Cleanup
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            className="p-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
+            aria-label="Close AI cleanup"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800">
+        <div className="flex-1 overflow-y-auto divide-y divide-[var(--env-card-border)]">
           {loading ? (
             <div className="p-8 text-center text-xs text-zinc-500">
               Scanning inbox for newsletters and bulk senders...

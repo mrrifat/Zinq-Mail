@@ -264,20 +264,27 @@ export function SettingsModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden"
+        style={{
+          backgroundColor: "var(--env-card-bg)",
+          borderColor: "var(--env-card-border)",
+        }}
+        className="w-full max-w-2xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-zinc-100"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
+        <div
+          style={{ borderColor: "var(--env-card-border)" }}
+          className="px-6 py-4 border-b flex items-center justify-between shrink-0"
+        >
           <div className="flex items-center gap-2">
-            <Settings className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
-            <h2 className="font-[family-name:var(--font-display)] text-base font-semibold text-slate-900 dark:text-white">
+            <Settings className="h-4 w-4 text-[var(--env-accent-ink)]" />
+            <h2 className="font-[family-name:var(--font-display)] text-base font-semibold tracking-tight">
               Settings
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
             aria-label="Close settings"
           >
             <X className="h-4 w-4" />
@@ -285,7 +292,10 @@ export function SettingsModal({
         </div>
 
         {/* Tab Bar */}
-        <div className="px-4 py-2 border-b border-slate-100 dark:border-zinc-800 flex gap-1 overflow-x-auto shrink-0 bg-slate-50/70 dark:bg-zinc-950/60">
+        <div
+          style={{ borderColor: "var(--env-card-border)" }}
+          className="px-4 py-2 border-b flex gap-1 overflow-x-auto shrink-0 bg-[var(--env-row-hover)]"
+        >
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
