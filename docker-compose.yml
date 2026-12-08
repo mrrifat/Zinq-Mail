@@ -23,6 +23,9 @@ x-zinq-env: &zinq-env
   TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-}
   # Browser webmail address when it differs from mail.<domain> (app.zinqmail.com).
   ZINQ_WEBMAIL_URL: ${ZINQ_WEBMAIL_URL:-}
+  # Email translation: our own LibreTranslate container (mail stays on our server).
+  LIBRETRANSLATE_URL: ${LIBRETRANSLATE_URL:-http://libretranslate:5000}
+  LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
   SMTP_RELAY_HOST: ${SMTP_RELAY_HOST:-}
   SMTP_RELAY_PORT: ${SMTP_RELAY_PORT:-587}
   SMTP_RELAY_SECURE: ${SMTP_RELAY_SECURE:-false}
@@ -239,7 +242,26 @@ services:
     volumes:
       - zinq_redis:/data
 
+  # Self-hosted translation for the webmail "Translate" button. Internal only
+  # (no published port). Each language costs ~150-200 MB RAM; ZINQ_TRANSLATE_LANGS
+  # in .env changes the list (en is needed as the pivot language).
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    container_name: zinq-libretranslate
+    restart: unless-stopped
+    mem_limit: 3g
+    cpus: 2
+    environment:
+      LT_LOAD_ONLY: ${ZINQ_TRANSLATE_LANGS:-en,es,fr,de,pt,it,ar,zh,hi,bn}
+      LT_UPDATE_MODELS: "true"
+      LT_DISABLE_WEB_UI: "true"
+      LT_CHAR_LIMIT: "20000"
+      LT_THREADS: "2"
+    volumes:
+      - libretranslate_models:/home/libretranslate/.local
+
 volumes:
+  libretranslate_models:
   zinq_pgdata:
   clamav_db:
   fangfrisch_db:

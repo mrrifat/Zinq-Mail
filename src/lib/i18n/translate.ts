@@ -128,3 +128,60 @@ export async function translateEmailContent(
     "Email translation is not configured. Set AZURE_TRANSLATOR_KEY or LIBRETRANSLATE_URL."
   );
 }
+
+export interface TranslateLanguage {
+  code: string;
+  name: string;
+}
+
+let languageCache: { at: number; list: TranslateLanguage[] } | null = null;
+
+/** Languages the translation service can produce (cached for 10 minutes). */
+export async function getTranslateLanguages(
+  fetchImpl: typeof fetch = fetch
+): Promise<TranslateLanguage[]> {
+  const libreUrl = process.env.LIBRETRANSLATE_URL?.trim();
+  if (!libreUrl || process.env.AZURE_TRANSLATOR_KEY?.trim()) return [];
+  if (languageCache && Date.now() - languageCache.at < 10 * 60_000) {
+    return languageCache.list;
+  }
+  try {
+    const res = await fetchImpl(`${libreUrl.replace(/\/+$/, "")}/languages`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as Array<{ code?: string; name?: string }>;
+    const list = data
+      .filter((l) => l.code && l.name)
+      .map((l) => ({ code: String(l.code), name: String(l.name) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    languageCache = { at: Date.now(), list };
+    return list;
+  } catch {
+    return [];
+  }
+}
+
+const MAX_TRANSLATE_CHARS = 15000;
+
+/** Turn an email's HTML into readable plain text for translation. */
+export function emailTextForTranslation(textBody: string, htmlBody: string): string {
+  let text = textBody?.trim();
+  if (!text) {
+    text = (htmlBody || "")
+      .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n\s*\n\s*\n+/g, "\n\n")
+      .trim();
+  }
+  return text.length > MAX_TRANSLATE_CHARS ? text.slice(0, MAX_TRANSLATE_CHARS) : text;
+}
