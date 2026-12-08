@@ -1,8 +1,28 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Languages, Loader2, X } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Languages, Loader2, RotateCcw, X } from "lucide-react";
 import type { TranslateLanguage } from "@/lib/i18n/translate";
+import { EmailBody } from "./EmailBody";
+
+/** Toolbar "Translate" button: window.dispatchEvent(new CustomEvent(TRANSLATE_EVENT, { detail: messageId })) */
+export const TRANSLATE_EVENT = "zinq:translate";
+
+const SUBJECT_EVENT = "zinq:translated-subject";
+
+/** The open email's subject, switched to its translation while the body is translated. */
+export function TranslatedSubject({ messageId, subject }: { messageId: string; subject: string }) {
+  const [translated, setTranslated] = useState<{ id: string; subject: string } | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; subject: string | null }>).detail;
+      if (d.id === messageId) setTranslated(d.subject ? { id: d.id, subject: d.subject } : null);
+    };
+    window.addEventListener(SUBJECT_EVENT, on);
+    return () => window.removeEventListener(SUBJECT_EVENT, on);
+  }, [messageId]);
+  return <>{translated?.id === messageId ? translated.subject : subject}</>;
+}
 
 // One request per page load for the language list, shared by every message.
 let languagesPromise: Promise<TranslateLanguage[]> | null = null;
@@ -16,145 +36,378 @@ function loadLanguages(): Promise<TranslateLanguage[]> {
   return languagesPromise;
 }
 
-const LAST_LANG_KEY = "zinq-translate-lang";
+const TARGET_KEY = "zinq-translate-lang";
+const ALWAYS_KEY = "zinq-translate-always";
 
-function pickDefault(list: TranslateLanguage[], preferred: string): string {
+function readList(key: string): string[] {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(key) || "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function pickTarget(list: TranslateLanguage[], preferred: string): string {
   const codes = new Set(list.map((l) => l.code));
   const candidates = [
-    typeof window !== "undefined" ? window.localStorage.getItem(LAST_LANG_KEY) : null,
+    window.localStorage.getItem(TARGET_KEY),
     preferred,
-    typeof navigator !== "undefined" ? navigator.language?.split("-")[0] : null,
+    navigator.language?.split("-")[0],
     "en",
   ];
   return candidates.find((c): c is string => !!c && codes.has(c)) || list[0]?.code || "en";
 }
 
-interface Result {
+type Phase = "idle" | "offer" | "loading" | "done" | "error";
+
+interface Translation {
   subject: string;
   textBody: string;
+  htmlBody?: string;
   detectedLanguage?: string;
   targetLang: string;
 }
 
+const bannerStyle: React.CSSProperties = {
+  background: "color-mix(in srgb, var(--env-accent) 6%, var(--env-card-bg))",
+  borderColor: "color-mix(in srgb, var(--env-accent) 24%, var(--env-card-border))",
+};
+
+function LanguageMenu({
+  languages,
+  value,
+  onPick,
+  disabled,
+  exclude,
+}: {
+  languages: TranslateLanguage[];
+  value: string;
+  onPick: (code: string) => void;
+  disabled?: boolean;
+  exclude?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const current = languages.find((l) => l.code === value)?.name || value;
+  return (
+    <div className="relative inline-block" ref={ref}>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold text-[var(--env-accent-ink,var(--env-accent))] hover:bg-[var(--env-accent-soft)] transition disabled:opacity-60 cursor-pointer"
+      >
+        {current}
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+          className="absolute left-0 top-full z-50 mt-1.5 w-52 max-h-72 overflow-y-auto rounded-xl border p-1.5 shadow-xl"
+        >
+          <div className="px-2.5 pb-1 pt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--env-muted)]">
+            Translate to
+          </div>
+          {languages
+            .filter((l) => l.code !== exclude)
+            .map((l) => (
+              <button
+                key={l.code}
+                type="button"
+                role="option"
+                aria-selected={l.code === value}
+                onClick={() => {
+                  setOpen(false);
+                  onPick(l.code);
+                }}
+                className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer"
+              >
+                {l.name}
+                {l.code === value && <Check className="h-3.5 w-3.5 text-[var(--env-accent)]" />}
+              </button>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * "Translate" link under an open email. Translation runs on our own
+ * An email body with Gmail/Proton-style translation: a slim banner offers to
+ * translate mail written in another language, and the translation replaces
+ * the body in place with its formatting kept. Translation runs on Zinq's own
  * LibreTranslate server, so the email never leaves Zinq.
  */
-export function EmailTranslate({
+export function TranslatableEmailBody({
   messageId,
+  htmlBody,
+  textBody,
+  isDark,
   preferredLang,
+  detect,
 }: {
   messageId: string;
+  htmlBody: string;
+  textBody: string;
+  isDark: boolean;
   preferredLang: string;
+  /** Look up the email's language and offer to translate (the open message). */
+  detect: boolean;
 }) {
   const [languages, setLanguages] = useState<TranslateLanguage[]>([]);
   const [target, setTarget] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [result, setResult] = useState<Result | null>(null);
+  const [source, setSource] = useState("");
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [result, setResult] = useState<Translation | null>(null);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [always, setAlways] = useState<string[]>([]);
 
+  const nameOf = useCallback(
+    (code?: string) => languages.find((l) => l.code === code)?.name || code || "",
+    [languages]
+  );
+
+  const translate = useCallback(
+    async (lang: string) => {
+      setTarget(lang);
+      window.localStorage.setItem(TARGET_KEY, lang);
+      setPhase("loading");
+      setShowOriginal(false);
+      try {
+        const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetLang: lang }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Translation failed");
+        const t = data as Translation;
+        setResult(t);
+        if (t.detectedLanguage && t.detectedLanguage !== "auto") setSource(t.detectedLanguage);
+        setPhase("done");
+      } catch {
+        setPhase("error");
+      }
+    },
+    [messageId]
+  );
+
+  // Load languages, then ask the server which language this email is in.
   useEffect(() => {
     let alive = true;
-    loadLanguages().then((list) => {
-      if (!alive) return;
+    loadLanguages().then(async (list) => {
+      if (!alive || !list.length) return;
       setLanguages(list);
-      if (list.length) setTarget(pickDefault(list, preferredLang));
+      const tgt = pickTarget(list, preferredLang);
+      setTarget(tgt);
+      const alwaysList = readList(ALWAYS_KEY);
+      setAlways(alwaysList);
+      if (!detect) return;
+      try {
+        const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`);
+        const data = (await res.json()) as { detected?: { language: string; confidence: number } | null };
+        const d = data.detected;
+        if (!alive || !d || d.confidence < 50 || d.language === tgt) return;
+        if (!list.some((l) => l.code === d.language)) return;
+        setSource(d.language);
+        if (alwaysList.includes(d.language)) void translate(tgt);
+        else setPhase("offer");
+      } catch {
+        /* no banner */
+      }
     });
     return () => {
       alive = false;
     };
-  }, [preferredLang]);
+  }, [messageId, preferredLang, detect, translate]);
 
-  if (!languages.length) return null;
+  // Toolbar "Translate" button.
+  useEffect(() => {
+    const onEvent = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== messageId || !languages.length) return;
+      if (phase === "done") setShowOriginal((v) => !v);
+      else if (phase !== "loading") void translate(target);
+    };
+    window.addEventListener(TRANSLATE_EVENT, onEvent);
+    return () => window.removeEventListener(TRANSLATE_EVENT, onEvent);
+  }, [messageId, languages.length, phase, target, translate]);
 
-  const nameOf = (code?: string) =>
-    languages.find((l) => l.code === code)?.name || code || "";
+  const toggleAlways = () => {
+    if (!source) return;
+    const next = always.includes(source) ? always.filter((c) => c !== source) : [...always, source];
+    setAlways(next);
+    window.localStorage.setItem(ALWAYS_KEY, JSON.stringify(next));
+  };
 
-  async function translate(lang: string) {
-    setTarget(lang);
-    window.localStorage.setItem(LAST_LANG_KEY, lang);
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetLang: lang }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Translation failed");
-      setResult(data as Result);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Translation failed");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const translatedView = phase === "done" && result && !showOriginal;
+  const subjectShown = translatedView ? result.subject || null : null;
 
-  const select = (
-    <select
-      value={target}
-      onChange={(e) => (result ? translate(e.target.value) : setTarget(e.target.value))}
-      disabled={busy}
-      aria-label="Translate to"
-      className="bg-transparent border rounded px-1.5 py-0.5 text-[12px]"
-      style={{ borderColor: "var(--env-card-border)" }}
-    >
-      {languages.map((l) => (
-        <option key={l.code} value={l.code}>
-          {l.name}
-        </option>
-      ))}
-    </select>
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(SUBJECT_EVENT, { detail: { id: messageId, subject: subjectShown } }));
+  }, [messageId, subjectShown]);
+  useEffect(
+    () => () => {
+      window.dispatchEvent(new CustomEvent(SUBJECT_EVENT, { detail: { id: messageId, subject: null } }));
+    },
+    [messageId]
   );
+  const fromName = nameOf(source);
 
-  return (
-    <div className="mb-3 text-[12.5px]">
-      {!result ? (
-        <div className="flex flex-wrap items-center gap-2 text-[var(--env-muted)]">
+  let banner: React.ReactNode = null;
+  if (phase === "offer" || phase === "loading" || phase === "error" || phase === "done") {
+    banner = (
+      <div
+        style={bannerStyle}
+        className="mb-4 flex items-start gap-3 rounded-xl border px-3.5 py-3 text-[13px]"
+        role="status"
+      >
+        <span className="mt-px flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--env-accent-soft)] text-[var(--env-accent)]">
+          {phase === "loading" ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <Languages className="h-4 w-4" aria-hidden />
+          )}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          {phase === "offer" && (
+            <>
+              <div className="flex flex-wrap items-center gap-x-1 leading-6">
+                <span>
+                  This email is in <strong className="font-semibold">{fromName}</strong>.
+                </span>
+                <span className="text-[var(--env-muted)]">Translate to</span>
+                <LanguageMenu languages={languages} value={target} onPick={translate} exclude={source} />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => translate(target)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--env-accent)] px-3 text-[12.5px] font-semibold text-[var(--env-on-accent)] shadow-sm transition hover:bg-[var(--env-accent-hover)] cursor-pointer"
+                >
+                  Translate to {nameOf(target)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleAlways();
+                    void translate(target);
+                  }}
+                  className="inline-flex h-8 items-center rounded-lg px-2.5 text-[12.5px] font-medium text-[var(--env-muted)] transition hover:bg-[var(--env-row-hover)] hover:text-inherit cursor-pointer"
+                >
+                  Always translate {fromName}
+                </button>
+              </div>
+            </>
+          )}
+
+          {phase === "loading" && (
+            <div className="leading-8">
+              Translating{fromName ? ` from ${fromName}` : ""} to{" "}
+              <strong className="font-semibold">{nameOf(target)}</strong>…
+            </div>
+          )}
+
+          {phase === "error" && (
+            <div className="flex flex-wrap items-center gap-x-3 leading-8">
+              <span>Translation isn&apos;t available right now.</span>
+              <button
+                type="button"
+                onClick={() => translate(target)}
+                className="inline-flex items-center gap-1 font-semibold text-[var(--env-accent-ink,var(--env-accent))] hover:underline cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Try again
+              </button>
+            </div>
+          )}
+
+          {phase === "done" && result && (
+            <>
+              <div className="flex flex-wrap items-center gap-x-1 leading-6">
+                {showOriginal ? (
+                  <span>
+                    Showing the original{fromName ? ` in ${fromName}` : ""}.
+                  </span>
+                ) : (
+                  <>
+                    <span>Translated{fromName ? ` from ${fromName}` : ""} to</span>
+                    <LanguageMenu languages={languages} value={target} onPick={translate} exclude={source} />
+                  </>
+                )}
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-[var(--env-muted)]">
+                <button
+                  type="button"
+                  onClick={() => setShowOriginal((v) => !v)}
+                  className="font-semibold text-[var(--env-accent-ink,var(--env-accent))] hover:underline cursor-pointer"
+                >
+                  {showOriginal ? "Show translation" : "Show original"}
+                </button>
+                {source && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <button
+                      type="button"
+                      onClick={toggleAlways}
+                      className="inline-flex items-center gap-1 hover:text-inherit hover:underline cursor-pointer"
+                    >
+                      {always.includes(source) && <Check className="h-3.5 w-3.5 text-[var(--env-accent)]" />}
+                      Always translate {fromName}
+                    </button>
+                  </>
+                )}
+                <span aria-hidden>·</span>
+                <span>Translated privately on Zinq&apos;s servers</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {(phase === "offer" || phase === "error") && (
           <button
             type="button"
-            onClick={() => translate(target)}
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 font-medium hover:text-[var(--env-text,inherit)] hover:underline disabled:opacity-60"
+            onClick={() => setPhase("idle")}
+            className="-mr-1 -mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--env-muted)] transition hover:bg-[var(--env-row-hover)] hover:text-inherit cursor-pointer"
+            title="Dismiss"
+            aria-label="Dismiss"
           >
-            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
-            {busy ? "Translating…" : "Translate to"}
+            <X className="h-4 w-4" />
           </button>
-          {select}
-          {error && <span className="text-red-600 dark:text-red-400">{error}</span>}
-        </div>
-      ) : (
-        <div
-          className="rounded-lg border p-3"
-          style={{ borderColor: "var(--env-card-border)" }}
-        >
-          <div className="flex flex-wrap items-center gap-2 text-[var(--env-muted)] mb-2">
-            <Languages className="h-3.5 w-3.5" />
-            <span>
-              Translated
-              {result.detectedLanguage ? ` from ${nameOf(result.detectedLanguage)}` : ""} to
-            </span>
-            {select}
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <button
-              type="button"
-              onClick={() => setResult(null)}
-              className="ml-auto inline-flex items-center gap-1 hover:underline"
-            >
-              <X className="h-3.5 w-3.5" /> Show original
-            </button>
-          </div>
-          {error && <div className="text-red-600 dark:text-red-400 mb-2">{error}</div>}
-          {result.subject && (
-            <div className="font-semibold text-[14px] mb-2">{result.subject}</div>
-          )}
-          <div className="whitespace-pre-wrap text-[14px] leading-relaxed">{result.textBody}</div>
-          <div className="mt-2 text-[11.5px] text-[var(--env-muted)]">
-            Machine translation on Zinq&apos;s own servers. Your email is not sent to any outside service.
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {banner}
+      <div
+        className={phase === "loading" ? "opacity-40 transition-opacity" : "transition-opacity"}
+        aria-busy={phase === "loading"}
+      >
+        <EmailBody
+          htmlBody={translatedView ? result.htmlBody || "" : htmlBody}
+          textBody={translatedView ? result.textBody : textBody}
+          isDark={isDark}
+        />
+      </div>
+    </>
   );
 }
