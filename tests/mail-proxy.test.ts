@@ -48,6 +48,7 @@ function firstLine(port: number, prefix: string): Promise<string> {
 test("parses PROXY v1 lines and rejects bad ones", () => {
   assert.deepEqual(parseProxyV1("PROXY TCP4 203.0.113.7 10.66.0.2 51234 10143"), { clientIp: "203.0.113.7" });
   assert.deepEqual(parseProxyV1("PROXY TCP6 2001:db8::1 2001:db8::2 1 2"), { clientIp: "2001:db8::1" });
+  assert.deepEqual(parseProxyV1("PROXY TCP6 ::ffff:203.0.113.7 ::ffff:10.66.0.2 1 2"), { clientIp: "203.0.113.7" });
   assert.deepEqual(parseProxyV1("PROXY UNKNOWN"), { clientIp: null });
   assert.equal(parseProxyV1("PROXY TCP4 2001:db8::1 10.0.0.1 1 2"), null);
   assert.equal(parseProxyV1("PROXY TCP4 1.2.3.4 5.6.7.8 1"), null);
