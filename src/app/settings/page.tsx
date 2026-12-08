@@ -46,6 +46,7 @@ import { SectionImportExport } from "@/components/settings/SectionImportExport";
 import { SectionAppearance } from "@/components/settings/SectionAppearance";
 import { SectionShortcuts } from "@/components/settings/SectionShortcuts";
 import { SectionDevelopers } from "@/components/settings/SectionDevelopers";
+import { ActionButton } from "@/components/settings/SettingsUi";
 
 type SectionId =
   | "account"
@@ -461,9 +462,9 @@ function SettingsPageInner() {
                             ? { backgroundColor: "var(--env-nav-active)" }
                             : undefined
                         }
-                        className={`relative w-full min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2.5 transition cursor-pointer zinq-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
+                        className={`relative w-full min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2.5 transition cursor-pointer zinq-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
                           active
-                            ? "font-semibold text-[#11151B] dark:text-[#EEF1EA]"
+                            ? "font-semibold text-[#11151B] dark:text-[#EEF1EA] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-[var(--env-accent)]"
                             : "font-medium text-[var(--env-muted)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
@@ -494,7 +495,7 @@ function SettingsPageInner() {
         <main
           className={`${
             mobileDrillIn ? "block" : "hidden md:block"
-          } flex-1 min-w-0 pb-24`}
+          } flex-1 min-w-0 max-w-3xl pb-24`}
         >
           <div className="md:hidden mb-4">
             <button
@@ -608,23 +609,20 @@ function SettingsPageInner() {
                 You have unsaved changes
               </span>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <ActionButton
+                  variant="secondary"
                   onClick={handleDiscard}
                   disabled={saving}
-                  style={{ borderColor: "var(--env-card-border)" }}
-                  className="min-h-[44px] sm:min-h-[34px] px-3.5 py-1.5 rounded-xl border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
                 >
                   Discard
-                </button>
-                <button
-                  type="button"
+                </ActionButton>
+                <ActionButton
+                  variant="primary"
                   onClick={handleSave}
                   disabled={saving}
-                  className="min-h-[44px] sm:min-h-[34px] px-4 py-1.5 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : "Save"}
-                </button>
+                  {saving ? "Saving..." : "Save changes"}
+                </ActionButton>
               </div>
             </div>
           )}
