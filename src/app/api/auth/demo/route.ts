@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { isHttps } from "@/lib/security/login-flow";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import {
   createUserSession,
@@ -11,7 +12,7 @@ import {
 import { DEMO_PASSWORD, isDemoModeEnabled } from "@/lib/demo";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 
-export async function POST() {
+export async function POST(req: NextRequest) {
   if (!isDemoModeEnabled()) {
     return NextResponse.json(
       { error: "Demo mode is disabled" },
@@ -93,6 +94,7 @@ export async function POST() {
   const res = NextResponse.json({ user });
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
+    secure: isHttps(req),
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 14,

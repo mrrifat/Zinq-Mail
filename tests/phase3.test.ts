@@ -116,6 +116,8 @@ test("Phase 3: resumable IMAP migration copies mail & checkpoints cursor_state",
   const addr = imapServer.address() as net.AddressInfo;
   const port = addr!.port;
 
+  const prevAllowPrivate = process.env.ZINQ_ALLOW_PRIVATE_FETCH;
+  process.env.ZINQ_ALLOW_PRIVATE_FETCH = "true";
   try {
     db.prepare(
       `INSERT INTO migration_jobs (
@@ -147,6 +149,11 @@ test("Phase 3: resumable IMAP migration copies mail & checkpoints cursor_state",
     assert.equal(copied.subject, "Legacy IMAP Thread");
     assert.equal(copied.is_read, 1);
   } finally {
+    if (prevAllowPrivate === undefined) {
+      delete process.env.ZINQ_ALLOW_PRIVATE_FETCH;
+    } else {
+      process.env.ZINQ_ALLOW_PRIVATE_FETCH = prevAllowPrivate;
+    }
     await new Promise<void>((resolve) => imapServer.close(() => resolve()));
   }
 });

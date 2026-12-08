@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { isHttps } from "@/lib/security/login-flow";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
@@ -147,6 +148,7 @@ export async function POST(req: NextRequest) {
 
     res.cookies.set(SESSION_COOKIE, token, {
       httpOnly: true,
+      secure: isHttps(req),
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 14,

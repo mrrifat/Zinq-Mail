@@ -1,3 +1,4 @@
+import dns from "node:dns";
 import net from "node:net";
 
 export function isPrivateOrReservedIp(ip: string): boolean {
@@ -40,6 +41,30 @@ export function assertPublicHost(hostOrUrl: string): void {
     isPrivateOrReservedIp(lower)
   ) {
     throw new Error(`Blocked private or reserved host: ${host}`);
+  }
+}
+
+export async function assertPublicHostAsync(hostOrUrl: string): Promise<void> {
+  assertPublicHost(hostOrUrl);
+  if (process.env.ZINQ_ALLOW_PRIVATE_FETCH === "true") return;
+
+  let host = hostOrUrl.trim();
+  if (host.includes("://")) {
+    host = new URL(host).hostname;
+  } else {
+    host = host.split(":")[0];
+  }
+  const clean = host.replace(/^\[|\]$/g, "");
+  if (net.isIP(clean)) return;
+
+  const records = await dns.promises.lookup(clean, { all: true });
+  if (!records.length) {
+    throw new Error(`Could not resolve host: ${host}`);
+  }
+  for (const record of records) {
+    if (isPrivateOrReservedIp(record.address)) {
+      throw new Error(`Blocked private or reserved host: ${host}`);
+    }
   }
 }
 
