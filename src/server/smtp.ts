@@ -23,6 +23,7 @@ import { ingestDmarcFromMail } from "../lib/mail/dmarc-reports";
 import { evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { createSubmissionServer } from "./submission";
 import { createImapServer } from "./imap";
+import { mailProxyPortsEnabled, proxyPortFor, smtpUseProxyOption } from "../lib/mail/proxy-protocol";
 import { startHousekeeping } from "../lib/maintenance/cleanup";
 import { startOutboundQueueWorker } from "../lib/mail/outbound-queue";
 
@@ -62,7 +63,9 @@ const port = Number(process.env.SMTP_PORT || 2525);
 const host = process.env.SMTP_HOST || "0.0.0.0";
 const tls = loadTlsOptions();
 
-const server = new SMTPServer({
+function createInboundServer(useProxy: boolean | string[] = false): SMTPServer {
+return new SMTPServer({
+  useProxy,
   name: process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local",
   authOptional: true,
   ...(tls
@@ -345,6 +348,9 @@ const server = new SMTPServer({
     });
   },
 });
+}
+
+const server = createInboundServer();
 
 // Say plainly at start-up whether virus scanning works.
 void pingClamd().then((state) => {
@@ -421,6 +427,27 @@ if (tls) {
   imapsServer.listen(imapsPort, host, () => {
     console.log(`[Zinq IMAPS] Implicit TLS IMAP listening on ${host}:${imapsPort}`);
   });
+}
+
+// Mail edge relay: a second set of listeners (normal port + 10000) that
+// expect a PROXY protocol line from the relay with the real client address.
+// docker-compose publishes them only on ZINQ_MAIL_PROXY_BIND (the tunnel).
+if (mailProxyPortsEnabled()) {
+  const useProxy = smtpUseProxyOption();
+  const name = process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local";
+  const listen = (label: string, srv: { listen: (p: number, h: string, cb: () => void) => unknown; on: (e: "error", cb: (err: Error) => void) => unknown }, p: number) => {
+    srv.on("error", (err) => console.error(`[Zinq Relay] ${label} error:`, err));
+    srv.listen(p, host, () => console.log(`[Zinq Relay] ${label} (PROXY protocol) listening on ${host}:${p}`));
+  };
+  listen("SMTP inbound", createInboundServer(useProxy), proxyPortFor(port));
+  listen("Submission", createSubmissionServer({ name, secure: false, tls, useProxy }), proxyPortFor(submissionPort));
+  listen("IMAP", createImapServer({ secure: false, tls, proxyProtocol: true }), proxyPortFor(imapPort));
+  if (tls) {
+    const smtpsPort = Number(process.env.SMTPS_PORT || (port === 25 ? 465 : 2465));
+    const imapsPort = Number(process.env.IMAPS_PORT || (port === 25 ? 993 : 2993));
+    listen("SMTPS", createSubmissionServer({ name, secure: true, tls, useProxy }), proxyPortFor(smtpsPort));
+    listen("IMAPS", createImapServer({ secure: true, tls, proxyProtocol: true }), proxyPortFor(imapsPort));
+  }
 }
 
 startOutboundQueueWorker(Number(process.env.ZINQ_QUEUE_INTERVAL_MS || 30_000));

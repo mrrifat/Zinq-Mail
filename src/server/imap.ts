@@ -23,6 +23,7 @@ import {
 import { addStorageUsage } from "../lib/mail/routing";
 import { permanentlyDeleteMessage } from "../lib/mail/message-cleanup";
 import { scanRawMessage } from "../lib/mail/clamav";
+import { readProxyHeader, streamWithPrefix } from "../lib/mail/proxy-protocol";
 
 export interface ImapServerOptions {
   tls?: { key: Buffer; cert: Buffer } | null;
@@ -34,6 +35,11 @@ export interface ImapServerOptions {
   authTimeoutMs?: number;
   /** Simultaneous connections allowed from one IP address (default 30). */
   maxConnectionsPerIp?: number;
+  /**
+   * Expect a PROXY protocol v1 line before anything else (mail edge relay).
+   * The real client address from that line is used for limits and sign-in logs.
+   */
+  proxyProtocol?: boolean;
 }
 
 // Memory guards: a client must not be able to make the server buffer
@@ -281,7 +287,8 @@ class ImapSession {
   constructor(
     private socket: net.Socket,
     private readonly options: ImapServerOptions,
-    isTls: boolean
+    isTls: boolean,
+    private readonly clientIp: string | undefined = socket.remoteAddress
   ) {
     this.isTls = isTls;
     this.attachSocketListeners(socket);
@@ -745,7 +752,7 @@ class ImapSession {
   private async doLogin(tag: string, username: string, password: string) {
     const db = getDb();
     const user = await verifyMailCredentials(db, username, password, { service: "imap",
-      ip: this.socket.remoteAddress || undefined,
+      ip: this.clientIp || undefined,
     });
     if (!user) {
       this.sendLine(`${tag} NO [AUTHENTICATIONFAILED] Invalid credentials`);
@@ -1577,8 +1584,8 @@ export function createImapServer(options: ImapServerOptions = {}): net.Server {
 
   // Caps simultaneous connections per client IP so one host can't exhaust
   // memory/file handles. Entries are removed when they reach zero.
-  const accept = (socket: net.Socket, isTls: boolean) => {
-    const ip = socket.remoteAddress || "unknown";
+  const accept = (socket: net.Socket, isTls: boolean, clientIp?: string) => {
+    const ip = clientIp || socket.remoteAddress || "unknown";
     const open = openPerIp.get(ip) ?? 0;
     if (open >= maxPerIp) {
       socket.end("* BYE Too many connections from your address\r\n");
@@ -1591,8 +1598,33 @@ export function createImapServer(options: ImapServerOptions = {}): net.Server {
       if (n <= 0) openPerIp.delete(ip);
       else openPerIp.set(ip, n);
     });
-    new ImapSession(socket, options, isTls);
+    new ImapSession(socket, options, isTls, ip);
   };
+
+  if (options.proxyProtocol) {
+    // The relay sends "PROXY ..." first, before any TLS, so the listener is
+    // always plain TCP and implicit TLS starts after the header.
+    return net.createServer((raw) => {
+      raw.on("error", () => {});
+      readProxyHeader(raw, (header, rest) => {
+        const ip = header.clientIp || raw.remoteAddress || "unknown";
+        if (options.secure && options.tls) {
+          const tlsSock = new tls.TLSSocket(streamWithPrefix(raw, rest) as unknown as net.Socket, {
+            isServer: true,
+            key: options.tls.key,
+            cert: options.tls.cert,
+          });
+          tlsSock.on("error", () => tlsSock.destroy());
+          tlsSock.once("secure", () => accept(tlsSock, true, ip));
+          raw.resume();
+          return;
+        }
+        if (rest.length) raw.unshift(rest);
+        accept(raw, false, ip);
+        raw.resume();
+      });
+    });
+  }
 
   if (options.secure && options.tls) {
     return tls.createServer(
