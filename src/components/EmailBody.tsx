@@ -15,8 +15,17 @@ interface EmailBodyProps {
 const REMOTE_CONTENT_RE =
   /(?:\bsrc\s*=\s*["']?\s*(?:https?:)?\/\/)|(?:url\(\s*["']?\s*(?:https?:)?\/\/)|(?:<link\b[^>]*\bhref\s*=)|(?:\bbackground\s*=\s*["']?\s*(?:https?:)?\/\/)|(?:\bsrcset\s*=)/i;
 
+// Emails that declare their own background (e.g. white receipt/newsletter cards)
+// should not have their text forced to light colors in dark mode.
+const EXPLICIT_BG_RE =
+  /(?:\bbgcolor\s*=\s*["']?\s*(?!transparent\b|none\b)[^"'\s>]+)|(?:\bbackground(?:-color)?\s*:\s*(?!transparent\b|none\b|inherit\b|initial\b|unset\b)[^;}"']+)/i;
+
 export function hasRemoteContent(html: string): boolean {
   return REMOTE_CONTENT_RE.test(html);
+}
+
+export function hasExplicitBackground(html: string): boolean {
+  return EXPLICIT_BG_RE.test(html);
 }
 
 function contentPolicy(allowRemote: boolean, proxyOnly: boolean): string {
@@ -26,6 +35,82 @@ function contentPolicy(allowRemote: boolean, proxyOnly: boolean): string {
   return proxyOnly
     ? "default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; font-src data:"
     : "default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *; font-src * data:; media-src *";
+}
+
+export function buildEmailSrcDoc(
+  bodyHtml: string,
+  isDark: boolean,
+  showRemote: boolean
+): string {
+  const hasOwnBg = hasExplicitBackground(bodyHtml);
+  const useDarkSurface = isDark && !hasOwnBg;
+  const textColor = useDarkSurface ? "#e2e8f0" : "#1e293b";
+  const mutedColor = useDarkSurface ? "#94a3b8" : "#64748b";
+  const linkColor = useDarkSurface ? "#E8693A" : "#B4481C";
+  const codeBg = useDarkSurface
+    ? "rgba(255,255,255,0.08)"
+    : "rgba(15,23,42,0.06)";
+  const bodySurface =
+    isDark && hasOwnBg
+      ? "background: #ffffff; border-radius: 10px; padding: 12px;"
+      : "background: transparent; padding: 0;";
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="${contentPolicy(showRemote, true)}" />
+<base target="_blank" />
+<style>
+  html, body {
+    overflow-y: hidden;
+    overflow-x: auto;
+    margin: 0;
+    background: transparent;
+    color: ${textColor};
+    font-family: Inter, "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.65;
+    word-break: break-word;
+  }
+  html {
+    padding: 0;
+  }
+  body {
+    ${bodySurface}
+  }
+  /* Ensure simple HTML emails without explicit backgrounds remain readable in dark themes */
+  ${
+    useDarkSurface
+      ? `body, div, p, span, li, td, th, h1, h2, h3, h4 { color: ${textColor} !important; }`
+      : ""
+  }
+  a { color: ${linkColor}; text-decoration: underline; }
+  code, pre {
+    background: ${codeBg};
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+  }
+  ul, ol { padding-left: 20px; margin: 10px 0; }
+  li { margin: 4px 0; }
+  blockquote {
+    border-left: 3px solid ${mutedColor};
+    margin: 12px 0;
+    padding-left: 12px;
+    color: ${mutedColor} !important;
+  }
+  img { max-width: 100%; height: auto; border-radius: 8px; }
+  ${
+    showRemote
+      ? ""
+      : `img[src^="http:" i], img[src^="https:" i], img[src^="//"] { display: none !important; }`
+  }
+</style>
+</head>
+<body>${bodyHtml}</body>
+</html>`;
 }
 
 export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
@@ -81,62 +166,7 @@ export function EmailBody({ htmlBody, textBody, isDark }: EmailBodyProps) {
   });
   const bodyHtml = privacy.html;
   const remote = hasRemoteContent(bodyHtml);
-  const textColor = isDark ? "#e2e8f0" : "#1e293b";
-  const mutedColor = isDark ? "#94a3b8" : "#64748b";
-  const linkColor = isDark ? "#E8693A" : "#B4481C";
-  const codeBg = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.06)";
-
-  const srcDoc = `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="${contentPolicy(showRemote, true)}" />
-<base target="_blank" />
-<style>
-  html, body {
-    overflow-y: hidden;
-    overflow-x: auto;
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    color: ${textColor};
-    font-family: Inter, "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 14px;
-    line-height: 1.65;
-    word-break: break-word;
-  }
-  /* Ensure external HTML emails with hardcoded dark inline colors remain readable in dark themes */
-  ${
-    isDark
-      ? `body, div, p, span, li, td, th, h1, h2, h3, h4 { color: ${textColor} !important; }`
-      : ""
-  }
-  a { color: ${linkColor} !important; text-decoration: underline; }
-  code, pre {
-    background: ${codeBg};
-    padding: 2px 6px;
-    border-radius: 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12.5px;
-  }
-  ul, ol { padding-left: 20px; margin: 10px 0; }
-  li { margin: 4px 0; }
-  blockquote {
-    border-left: 3px solid ${mutedColor};
-    margin: 12px 0;
-    padding-left: 12px;
-    color: ${mutedColor} !important;
-  }
-  img { max-width: 100%; height: auto; border-radius: 8px; }
-  ${
-    showRemote
-      ? ""
-      : `img[src^="http:" i], img[src^="https:" i], img[src^="//"] { display: none !important; }`
-  }
-</style>
-</head>
-<body>${bodyHtml}</body>
-</html>`;
+  const srcDoc = buildEmailSrcDoc(bodyHtml, isDark, showRemote);
 
   return (
     <>
