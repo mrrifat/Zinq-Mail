@@ -22,6 +22,8 @@ import { hasStorageCapacity } from "../lib/mail/message-cleanup";
 import { ingestDmarcFromMail } from "../lib/mail/dmarc-reports";
 import { clearFollowUpOnReply } from "../lib/mail/followups";
 import { checkSenderListStatus, evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
+import { computeAutoLabelIds } from "../lib/labels/auto-label";
+import { saveMessageUnsubscribeMeta } from "../lib/mail/unsubscribe";
 import { createSubmissionServer } from "./submission";
 import { createImapServer } from "./imap";
 import { mailProxyPortsEnabled, proxyPortFor, smtpUseProxyOption } from "../lib/mail/proxy-protocol";
@@ -285,6 +287,32 @@ return new SMTPServer({
               spamScore: spam.score,
             });
             const targetFolder = ruleOutcome.folder;
+            if (targetFolder !== "spam" && targetFolder !== "trash") {
+              try {
+                const listUnsub = parsed.headers?.get("list-unsubscribe");
+                const precedence = parsed.headers?.get("precedence");
+                const autoLabelIds = computeAutoLabelIds(db, {
+                  userId: targetUserId,
+                  direction: "inbound",
+                  fromEmail,
+                  toEmails: toEmails.length ? toEmails : [recipient],
+                  subject,
+                  textBody,
+                  htmlBody,
+                  hasAttachment: Boolean(parsed.attachments?.length),
+                  sizeBytes: rawBuffer.length,
+                  listUnsubscribe: typeof listUnsub === "string" ? listUnsub : listUnsub ? JSON.stringify(listUnsub) : "",
+                  precedence: typeof precedence === "string" ? precedence : "",
+                });
+                for (const id of autoLabelIds) {
+                  if (!ruleOutcome.labelIds.includes(id)) {
+                    ruleOutcome.labelIds.push(id);
+                  }
+                }
+              } catch (err) {
+                console.warn("[Zinq SMTP] auto-label skipped:", err);
+              }
+            }
 
             const imapUid = target.sharedAliasId
               ? 0
@@ -328,6 +356,17 @@ return new SMTPServer({
               saveSmimeResult(db, msgId, smime);
             } catch (err) {
               console.warn("[Zinq SMTP] could not save S/MIME result:", err);
+            }
+            try {
+              const rawUnsub = parsed.headers?.get("list-unsubscribe");
+              const rawUnsubPost = parsed.headers?.get("list-unsubscribe-post");
+              const unsubStr = typeof rawUnsub === "string" ? rawUnsub : rawUnsub ? String(rawUnsub) : "";
+              const unsubPostStr = typeof rawUnsubPost === "string" ? rawUnsubPost : rawUnsubPost ? String(rawUnsubPost) : "";
+              if (unsubStr || unsubPostStr) {
+                saveMessageUnsubscribeMeta(db, msgId, unsubStr, unsubPostStr);
+              }
+            } catch (err) {
+              console.warn("[Zinq SMTP] could not save unsubscribe meta:", err);
             }
             for (const labelId of ruleOutcome.labelIds) {
               db.prepare(

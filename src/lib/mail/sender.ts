@@ -15,6 +15,7 @@ import {
   resolveLocalRecipient,
 } from "./routing";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
+import { applyAutoLabelsForMessage } from "../labels/auto-label";
 import { sendWebPushToUser } from "../push";
 import { poolForPlan, selectSendingIpForPlan } from "./ip-pools";
 import { dispatchWebhookEvent } from "../api/webhooks";
@@ -217,6 +218,23 @@ export async function sendEmail(input: SendMailInput): Promise<{
     sentRawKey
   );
   notifyMailboxChange(input.senderUserId, "sent");
+
+  try {
+    applyAutoLabelsForMessage(db, {
+      userId: input.senderUserId,
+      messageId: sentMsgId,
+      direction: "outbound",
+      fromEmail: input.fromEmail,
+      toEmails: [...input.to, ...cc, ...bcc],
+      subject: input.subject || "(No subject)",
+      textBody: input.textBody,
+      htmlBody: input.htmlBody,
+      hasAttachment: Boolean(input.attachments?.length),
+      sizeBytes: input.rawMessage?.length ?? 0,
+    });
+  } catch (err) {
+    console.warn("[Zinq Mail] outbound auto-label skipped:", err);
+  }
 
   const sentAttachmentRefs: QueuedAttachmentRef[] = [];
   if (input.attachments?.length) {

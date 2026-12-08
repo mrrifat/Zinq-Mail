@@ -159,6 +159,27 @@ export function SectionLabelsFolders({
       />
 
       <SettingCard
+        title="Automatic labeling"
+        description="Automatically categorize incoming and outgoing messages using your existing labels."
+      >
+        <div className="py-3 flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <div className="text-sm font-medium">
+              Auto-label incoming &amp; outgoing mail
+            </div>
+            <p className="text-xs text-[var(--env-muted)]">
+              Applies matching labels (such as Receipts, Finance, Clients, Team, or Invoices) automatically.
+            </p>
+          </div>
+          <ToggleSwitch
+            label="Auto-label incoming and outgoing mail"
+            checked={prefs.autoLabelMessages}
+            onChange={(val) => onPrefsChange({ autoLabelMessages: val })}
+          />
+        </div>
+      </SettingCard>
+
+      <SettingCard
         title="System folders"
         description="Choose which folders appear in the sidebar and whether unread counts are shown."
       >
