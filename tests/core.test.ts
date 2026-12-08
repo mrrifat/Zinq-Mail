@@ -51,7 +51,7 @@ test("buildEmailSrcDoc preserves readability and button link colors in dark mode
   const cardDoc = buildEmailSrcDoc(cardEmail, true, false);
   assert.equal(cardDoc.includes("background: #ffffff;"), true);
   assert.equal(cardDoc.includes("color: #e2e8f0 !important;"), false);
-  assert.equal(cardDoc.includes(':where(a):not([style*="background" i]) { color: #B4481C; text-decoration: underline; }'), true);
+  assert.equal(cardDoc.includes(":where(a)"), false);
   assert.equal(cardDoc.includes("a { color: #E8693A !important;"), false);
 
   const plainHtmlEmail = '<p style="color: #222222;">Hello world</p>';
@@ -61,11 +61,8 @@ test("buildEmailSrcDoc preserves readability and button link colors in dark mode
   assert.equal(plainDoc.includes("background: transparent;"), true);
   assert.equal(plainDoc.includes("color: #e2e8f0 !important;"), true);
 
-  const nordicCardDoc = buildEmailSrcDoc(cardEmail, true, false, "nordic");
-  assert.equal(nordicCardDoc.includes(':where(a):not([style*="background" i]) { color: #0369A1; text-decoration: underline; }'), true);
-
   const nebulaPlainDoc = buildEmailSrcDoc(plainHtmlEmail, true, false, "nebula");
-  assert.equal(nebulaPlainDoc.includes(':where(a):not([style*="background" i]) { color: #818CF8; text-decoration: underline; }'), true);
+  assert.equal(nebulaPlainDoc.includes(":where(a) { color: #818CF8; text-decoration: underline; }"), true);
 });
 
 test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS records", () => {

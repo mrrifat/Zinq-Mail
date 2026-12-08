@@ -295,6 +295,8 @@ function SettingsPageInner() {
         if (data.preferences.followSystemDark) {
           const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
           applyZinqTheme(prefersDark ? "zinq-dark" : "zinq-light");
+        } else if (data.preferences.themeId) {
+          applyZinqTheme(data.preferences.themeId);
         }
       }
 
