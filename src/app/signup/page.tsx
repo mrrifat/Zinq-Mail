@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 import { ArrowRight, Check } from "lucide-react";
 
 const PLANS = [
@@ -250,18 +251,15 @@ export default function CloudSignupPage() {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm font-mono"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-3">
                 <label className="block text-xs font-medium text-[#5A6370] mb-1">
                   Password
                 </label>
-                <input
-                  required
-                  type="password"
-                  minLength={8}
+                <PasswordInputWithGenerator
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={setPassword}
+                  minLength={8}
                   placeholder="Min 8 chars"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm"
                 />
               </div>
             </div>

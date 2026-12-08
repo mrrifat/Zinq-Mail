@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Laptop, Lock, Trash2 } from "lucide-react";
+import { Check, Copy, Laptop, Lock, Trash2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
 import { SecurityExtras } from "./SecurityExtras";
 import { TotpQr } from "./TotpQr";
+import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 
 interface SessionItem {
   id: string;
@@ -54,6 +55,12 @@ export function SectionSecurity({
   const [regenPw, setRegenPw] = useState("");
   const [regenOpen, setRegenOpen] = useState(false);
 
+  // Recovery phrase (12-word)
+  const [phraseConfigured, setPhraseConfigured] = useState(false);
+  const [phrasePw, setPhrasePw] = useState("");
+  const [generatedPhrase, setGeneratedPhrase] = useState<string | null>(null);
+  const [phraseSaving, setPhraseSaving] = useState(false);
+
   // Sessions & App passwords
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [appPasswords, setAppPasswords] = useState<AppPasswordItem[]>([]);
@@ -67,11 +74,13 @@ export function SectionSecurity({
       fetch("/api/sessions").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/settings/app-passwords").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/settings/2fa/recovery").then((r) => (r.ok ? r.json() : null)),
-    ]).then(([s, a, rec]) => {
+      fetch("/api/settings/recovery-phrase").then((r) => (r.ok ? r.json() : null)),
+    ]).then(([s, a, rec, rp]) => {
       if (!active) return;
       if (s?.sessions) setSessions(s.sessions);
       if (a?.appPasswords) setAppPasswords(a.appPasswords);
       if (typeof rec?.remaining === "number") setRecoveryRemaining(rec.remaining);
+      if (typeof rp?.configured === "boolean") setPhraseConfigured(rp.configured);
     });
     return () => {
       active = false;
@@ -256,70 +265,70 @@ export function SectionSecurity({
 
       <SettingCard
         title="Change password"
-        description="Choose a strong password of at least 8 characters."
+        description="Use a strong, unique password. You can generate one automatically."
       >
-        <form onSubmit={handleChangePassword} className="py-2 space-y-3 max-w-md">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#4B5563] dark:text-[#B4BDC8]">
-            <KeyRound className="w-3.5 h-3.5" />
-            Account password
+        <form onSubmit={handleChangePassword} className="py-2 space-y-3.5 max-w-md">
+          <div>
+            <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+              Current password
+            </label>
+            <PasswordInputWithGenerator
+              value={currentPassword}
+              onChange={setCurrentPassword}
+              minLength={1}
+              placeholder="Enter current password"
+              ariaLabel="Current password"
+              showStrength={false}
+              allowGenerate={false}
+            />
           </div>
-          <input
-            type="password"
-            required
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            placeholder="Current password"
-            aria-label="Current password"
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="w-full min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 text-sm"
-          />
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="New password (min 8 chars)"
-            aria-label="New password"
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="w-full min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 text-sm"
-          />
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Confirm new password"
-            aria-label="Confirm new password"
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="w-full min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 text-sm"
-          />
-          <label className="flex items-center gap-2 text-xs">
+          <div>
+            <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+              New password
+            </label>
+            <PasswordInputWithGenerator
+              value={newPassword}
+              onChange={setNewPassword}
+              onGenerated={(pw) => setConfirmPassword(pw)}
+              minLength={8}
+              placeholder="Min 8 characters"
+              ariaLabel="New password"
+              showStrength
+              allowGenerate
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+              Confirm new password
+            </label>
+            <PasswordInputWithGenerator
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              minLength={8}
+              placeholder="Re-enter new password"
+              ariaLabel="Confirm new password"
+              showStrength={false}
+              allowGenerate={false}
+            />
+            {confirmPassword.length > 0 && newPassword !== confirmPassword && (
+              <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                Passwords do not match.
+              </p>
+            )}
+          </div>
+          <label className="flex items-center gap-2 text-xs cursor-pointer">
             <input
               type="checkbox"
               checked={revokeOthers}
               onChange={(e) => setRevokeOthers(e.target.checked)}
+              className="accent-[var(--env-accent)] rounded"
             />
             Sign out all other devices
           </label>
           <button
             type="submit"
-            disabled={pwSaving}
-            style={{
-              backgroundColor: "var(--env-accent)",
-              color: "var(--env-on-accent)",
-            }}
-            className="min-h-[44px] sm:min-h-[36px] rounded-lg px-4 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            disabled={pwSaving || (confirmPassword.length > 0 && newPassword !== confirmPassword)}
+            className="min-h-[44px] sm:min-h-[36px] rounded-xl btn-zinq-primary px-4 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             {pwSaving ? "Updating..." : "Update password"}
           </button>
@@ -517,6 +526,124 @@ export function SectionSecurity({
             className="w-64 min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 text-xs font-mono"
           />
         </SettingRow>
+      </SettingCard>
+
+      <SettingCard
+        title="12-word recovery phrase"
+        description="Reset your password offline if you ever forget it—even without a recovery email."
+      >
+        <div className="py-2 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-[var(--env-muted)]">
+              {phraseConfigured
+                ? "A 12-word recovery phrase is active on your account."
+                : "No recovery phrase generated yet."}
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setMsg(null);
+                setPhraseSaving(true);
+                try {
+                  const res = await fetch("/api/settings/recovery-phrase", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ currentPassword: phrasePw }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setMsg({ type: "err", text: data.error || "Could not generate recovery phrase" });
+                    return;
+                  }
+                  setPhrasePw("");
+                  setPhraseConfigured(true);
+                  setGeneratedPhrase(data.phrase);
+                  setMsg({ type: "ok", text: "Save this 12-word recovery phrase somewhere safe." });
+                } finally {
+                  setPhraseSaving(false);
+                }
+              }}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <input
+                type="password"
+                required
+                value={phrasePw}
+                onChange={(e) => setPhrasePw(e.target.value)}
+                placeholder="Confirm password"
+                style={{
+                  backgroundColor: "var(--env-canvas-bg)",
+                  borderColor: "var(--env-card-border)",
+                }}
+                className="h-9 rounded-xl border px-3 text-xs w-40"
+              />
+              <button
+                type="submit"
+                disabled={phraseSaving}
+                className="h-9 px-3.5 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {phraseSaving
+                  ? "Generating..."
+                  : phraseConfigured
+                    ? "Regenerate phrase"
+                    : "Generate 12-word phrase"}
+              </button>
+            </form>
+          </div>
+
+          {generatedPhrase && (
+            <div className="rounded-xl border border-[#E8693A] bg-[#FDF1EB] dark:bg-[#E8693A]/10 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold">
+                  Save this 12-word recovery phrase now (shown once):
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(generatedPhrase);
+                      setMsg({ type: "ok", text: "Recovery phrase copied." });
+                    }}
+                    className="rounded-lg border border-black/15 bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs font-medium cursor-pointer"
+                  >
+                    Copy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const blob = new Blob(
+                        [
+                          `Zinq Mail 12-Word Account Recovery Phrase\n\n${generatedPhrase}\n\nKeep this phrase offline and private. Anyone with it can reset your password.\n`,
+                        ],
+                        { type: "text/plain" }
+                      );
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "zinq-recovery-phrase.txt";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="rounded-lg border border-black/15 bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs font-medium cursor-pointer"
+                  >
+                    Download .txt
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 font-mono text-xs">
+                {generatedPhrase.split(" ").map((word, idx) => (
+                  <div
+                    key={`${idx}-${word}`}
+                    className="rounded-lg bg-white/85 dark:bg-black/30 px-2 py-1 text-center"
+                  >
+                    <span className="opacity-50 mr-1">{idx + 1}.</span>
+                    {word}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </SettingCard>
 
       <SecurityExtras prefs={prefs} onPrefsChange={onPrefsChange} onMessage={setMsg} />

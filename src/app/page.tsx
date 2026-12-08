@@ -21,6 +21,7 @@ export default function HomePage() {
   const [allowSignup, setAllowSignup] = useState(true);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [edition, setEdition] = useState<"community" | "free" | "cloud">("community");
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
 
   useEffect(() => {
@@ -60,6 +61,7 @@ export default function HomePage() {
         setHasUsers(Boolean(data.hasUsers));
         setAllowSignup(data.allowSignup !== false);
         setDemoEnabled(data.demoEnabled === true);
+        setIsPlatformAdmin(data.isPlatformAdmin === true);
         if (data.edition) setEdition(data.edition);
       }
     } finally {
@@ -107,6 +109,7 @@ export default function HomePage() {
     <WebmailApp
       user={user}
       edition={edition}
+      isPlatformAdmin={isPlatformAdmin}
       initialLabels={labels}
       sharedInboxes={sharedInboxes}
       themeId={themeId}

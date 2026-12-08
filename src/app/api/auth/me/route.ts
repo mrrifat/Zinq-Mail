@@ -7,6 +7,7 @@ import {
   isOpenSignupAllowed,
 } from "@/lib/edition";
 import { isDemoModeEnabled } from "@/lib/demo";
+import { isPlatformUser } from "@/lib/superadmin-auth";
 
 export async function GET() {
   const db = getDb();
@@ -78,6 +79,7 @@ export async function GET() {
 
   return NextResponse.json({
     edition,
+    isPlatformAdmin: isPlatformUser(db, user),
     user,
     orgStorage,
     hasUsers: true,
