@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ZinqSelect } from "@/components/ZinqSelect";
 import {
   ArrowDown,
   ArrowUp,
@@ -274,30 +275,29 @@ export function SectionFiltersRules() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold">Conditions</span>
-                <select
+                <ZinqSelect
                   aria-label="Condition match mode"
+                  size="xs"
+                  align="right"
+                  className="min-w-[165px]"
                   value={matchMode}
-                  onChange={(e) =>
-                    setMatchMode(e.target.value === "any" ? "any" : "all")
-                  }
-                  style={{
-                    backgroundColor: "var(--env-canvas-bg)",
-                    borderColor: "var(--env-card-border)",
-                  }}
-                  className="rounded-lg border px-2 py-1 text-xs"
-                >
-                  <option value="all">Match ALL conditions</option>
-                  <option value="any">Match ANY condition</option>
-                </select>
+                  onChange={(v) => setMatchMode(v === "any" ? "any" : "all")}
+                  options={[
+                    { value: "all", label: "Match ALL conditions" },
+                    { value: "any", label: "Match ANY condition" },
+                  ]}
+                />
               </div>
 
               {conditions.map((cond, idx) => (
                 <div key={idx} className="flex flex-wrap gap-2 items-center">
-                  <select
+                  <ZinqSelect
                     aria-label="Condition field"
+                    size="xs"
+                    className="min-w-[130px]"
                     value={cond.field}
-                    onChange={(e) => {
-                      const field = e.target.value as RuleCondition["field"];
+                    onChange={(val) => {
+                      const field = val as RuleCondition["field"];
                       setConditions((prev) =>
                         prev.map((c, i) =>
                           i === idx
@@ -315,68 +315,56 @@ export function SectionFiltersRules() {
                         )
                       );
                     }}
-                    style={{
-                      backgroundColor: "var(--env-canvas-bg)",
-                      borderColor: "var(--env-card-border)",
-                    }}
-                    className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs"
-                  >
-                    {Object.entries(FIELD_LABELS).map(([k, lbl]) => (
-                      <option key={k} value={k}>
-                        {lbl}
-                      </option>
-                    ))}
-                  </select>
+                    options={Object.entries(FIELD_LABELS).map(([k, lbl]) => ({
+                      value: k,
+                      label: lbl,
+                    }))}
+                  />
 
                   {cond.field !== "has_attachment" && cond.field !== "size_kb" && (
-                    <select
+                    <ZinqSelect
                       aria-label="Condition operator"
+                      size="xs"
+                      className="min-w-[120px]"
                       value={cond.operator}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setConditions((prev) =>
                           prev.map((c, i) =>
                             i === idx
                               ? {
                                   ...c,
-                                  operator: e.target
-                                    .value as RuleCondition["operator"],
+                                  operator: val as RuleCondition["operator"],
                                 }
                               : c
                           )
                         )
                       }
-                      style={{
-                        backgroundColor: "var(--env-canvas-bg)",
-                        borderColor: "var(--env-card-border)",
-                      }}
-                      className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs"
-                    >
-                      <option value="contains">contains</option>
-                      <option value="equals">equals</option>
-                      <option value="starts_with">starts with</option>
-                    </select>
+                      options={[
+                        { value: "contains", label: "contains" },
+                        { value: "equals", label: "equals" },
+                        { value: "starts_with", label: "starts with" },
+                      ]}
+                    />
                   )}
 
                   {cond.field === "has_attachment" ? (
-                    <select
+                    <ZinqSelect
                       aria-label="Has attachment value"
+                      size="xs"
+                      className="w-24"
                       value={cond.value}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setConditions((prev) =>
                           prev.map((c, i) =>
-                            i === idx ? { ...c, value: e.target.value } : c
+                            i === idx ? { ...c, value: val } : c
                           )
                         )
                       }
-                      style={{
-                        backgroundColor: "var(--env-canvas-bg)",
-                        borderColor: "var(--env-card-border)",
-                      }}
-                      className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs"
-                    >
-                      <option value="true">Yes</option>
-                      <option value="false">No</option>
-                    </select>
+                      options={[
+                        { value: "true", label: "Yes" },
+                        { value: "false", label: "No" },
+                      ]}
+                    />
                   ) : (
                     <input
                       type={cond.field === "size_kb" ? "number" : "text"}
@@ -419,11 +407,13 @@ export function SectionFiltersRules() {
               <span className="block text-xs font-semibold">Actions</span>
               {actions.map((act, idx) => (
                 <div key={idx} className="flex flex-wrap gap-2 items-center">
-                  <select
+                  <ZinqSelect
                     aria-label="Rule action"
+                    size="xs"
+                    className="min-w-[140px]"
                     value={act.type}
-                    onChange={(e) => {
-                      const type = e.target.value as RuleAction["type"];
+                    onChange={(val) => {
+                      const type = val as RuleAction["type"];
                       setActions((prev) =>
                         prev.map((a, i) =>
                           i === idx
@@ -440,66 +430,52 @@ export function SectionFiltersRules() {
                         )
                       );
                     }}
-                    style={{
-                      backgroundColor: "var(--env-canvas-bg)",
-                      borderColor: "var(--env-card-border)",
-                    }}
-                    className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs"
-                  >
-                    {Object.entries(ACTION_LABELS).map(([k, lbl]) => (
-                      <option key={k} value={k}>
-                        {lbl}
-                      </option>
-                    ))}
-                  </select>
+                    options={Object.entries(ACTION_LABELS).map(([k, lbl]) => ({
+                      value: k,
+                      label: lbl,
+                    }))}
+                  />
 
                   {act.type === "move_folder" && (
-                    <select
+                    <ZinqSelect
                       aria-label="Target folder"
+                      size="xs"
+                      className="w-28"
                       value={act.value || "archive"}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setActions((prev) =>
                           prev.map((a, i) =>
-                            i === idx ? { ...a, value: e.target.value } : a
+                            i === idx ? { ...a, value: val } : a
                           )
                         )
                       }
-                      style={{
-                        backgroundColor: "var(--env-canvas-bg)",
-                        borderColor: "var(--env-card-border)",
-                      }}
-                      className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs"
-                    >
-                      <option value="archive">Archive</option>
-                      <option value="inbox">Inbox</option>
-                      <option value="spam">Spam</option>
-                      <option value="trash">Trash</option>
-                    </select>
+                      options={[
+                        { value: "archive", label: "Archive" },
+                        { value: "inbox", label: "Inbox" },
+                        { value: "spam", label: "Spam" },
+                        { value: "trash", label: "Trash" },
+                      ]}
+                    />
                   )}
 
                   {act.type === "apply_label" && (
-                    <select
+                    <ZinqSelect
                       aria-label="Target label"
+                      size="xs"
+                      className="min-w-[130px]"
                       value={act.value || ""}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setActions((prev) =>
                           prev.map((a, i) =>
-                            i === idx ? { ...a, value: e.target.value } : a
+                            i === idx ? { ...a, value: val } : a
                           )
                         )
                       }
-                      style={{
-                        backgroundColor: "var(--env-canvas-bg)",
-                        borderColor: "var(--env-card-border)",
-                      }}
-                      className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs"
-                    >
-                      {labels.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name}
-                        </option>
-                      ))}
-                    </select>
+                      options={labels.map((l) => ({
+                        value: l.id,
+                        label: l.name,
+                      }))}
+                    />
                   )}
 
                   {act.type === "forward" && (
