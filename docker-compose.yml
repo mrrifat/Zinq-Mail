@@ -17,6 +17,10 @@ x-zinq-env: &zinq-env
   SMTPS_PORT: "465"
   IMAP_PORT: "143"
   IMAPS_PORT: "993"
+  # Mail edge relay (see deploy/mail-edge/README.md). Off by default.
+  ZINQ_MAIL_PROXY_PORTS: ${ZINQ_MAIL_PROXY_PORTS:-}
+  ZINQ_MAIL_PROXY_TRUSTED: ${ZINQ_MAIL_PROXY_TRUSTED:-}
+  TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-}
   SMTP_RELAY_HOST: ${SMTP_RELAY_HOST:-}
   SMTP_RELAY_PORT: ${SMTP_RELAY_PORT:-587}
   SMTP_RELAY_SECURE: ${SMTP_RELAY_SECURE:-false}
@@ -102,6 +106,13 @@ services:
       - "587:587"
       - "143:143"
       - "993:993"
+      # PROXY-protocol twins for the mail edge relay, published only on the
+      # tunnel address (localhost until ZINQ_MAIL_PROXY_BIND is set).
+      - "${ZINQ_MAIL_PROXY_BIND:-127.0.0.1}:10025:10025"
+      - "${ZINQ_MAIL_PROXY_BIND:-127.0.0.1}:10465:10465"
+      - "${ZINQ_MAIL_PROXY_BIND:-127.0.0.1}:10587:10587"
+      - "${ZINQ_MAIL_PROXY_BIND:-127.0.0.1}:10143:10143"
+      - "${ZINQ_MAIL_PROXY_BIND:-127.0.0.1}:10993:10993"
     environment:
       <<: *zinq-env
       ZINQ_SERVICE: mail
