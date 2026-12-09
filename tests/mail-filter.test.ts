@@ -51,6 +51,22 @@ test("rspamd: envelope headers and actions", () => {
   const rej = decideFromRspamd({ score: 18, action: "reject" });
   assert.equal(rej?.reject, true);
   assert.equal(decideFromRspamd({ action: "no action" }), null);
+
+  const withSyms = decideFromRspamd({
+    score: 6.52,
+    action: "add header",
+    symbols: {
+      R_SPF_ALLOW: { score: -0.2 },
+      MIME_HTML_ONLY: { score: 0.2 },
+      BAYES_SPAM: { score: 3.7 },
+      ZERO_INFO: { score: 0 },
+    },
+  });
+  assert.deepEqual(withSyms?.reasons, [
+    "rspamd:add header",
+    "BAYES_SPAM(3.70)",
+    "MIME_HTML_ONLY(0.20)",
+  ]);
 });
 
 test("learning: which folder moves teach the filter", () => {
