@@ -7,6 +7,7 @@ import {
   WARMUP_SCHEDULE,
 } from "@/lib/mail/ip-pools";
 import { getPlatformActor } from "@/lib/superadmin-auth";
+import { recordPlatformAudit } from "@/lib/platform-audit";
 
 export async function GET(req: NextRequest) {
   const { actor, error, status } = await getPlatformActor(req, "ips:read");
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const ip = addSendingIp(parsed.data);
+    recordPlatformAudit(req, actor, "ip.added", null, parsed.data);
     return NextResponse.json({ ip }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
@@ -101,6 +103,7 @@ export async function PATCH(req: NextRequest) {
   const updated = db
     .prepare("SELECT * FROM sending_ips WHERE id = ?")
     .get(parsed.data.id);
+  recordPlatformAudit(req, actor, "ip.updated", parsed.data.id, parsed.data);
   return NextResponse.json({ ip: updated });
 }
 
@@ -118,5 +121,6 @@ export async function DELETE(req: NextRequest) {
 
   const db = getDb();
   db.prepare("DELETE FROM sending_ips WHERE id = ?").run(id);
+  recordPlatformAudit(req, actor, "ip.removed", id);
   return NextResponse.json({ ok: true });
 }

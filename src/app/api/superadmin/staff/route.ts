@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getPlatformActor } from "@/lib/superadmin-auth";
+import { recordPlatformAudit } from "@/lib/platform-audit";
 
 export async function GET(req: NextRequest) {
   const { actor, error, status } = await getPlatformActor(req);
@@ -67,6 +68,7 @@ export async function POST(req: NextRequest) {
     const updated = db
       .prepare("SELECT * FROM platform_staff WHERE id = ?")
       .get(existing.id);
+    recordPlatformAudit(req, actor, "staff.role_changed", email, { staffRole: parsed.data.staffRole });
     return NextResponse.json({ member: updated });
   }
 
@@ -85,6 +87,7 @@ export async function POST(req: NextRequest) {
   const member = db
     .prepare("SELECT * FROM platform_staff WHERE id = ?")
     .get(id);
+  recordPlatformAudit(req, actor, "staff.added", email, { staffRole: parsed.data.staffRole });
   return NextResponse.json({ member }, { status: 201 });
 }
 
@@ -104,6 +107,8 @@ export async function DELETE(req: NextRequest) {
   }
 
   const db = getDb();
+  const removed = db.prepare("SELECT email, staff_role FROM platform_staff WHERE id = ?").get(id) as { email: string; staff_role: string } | undefined;
   db.prepare("DELETE FROM platform_staff WHERE id = ?").run(id);
+  if (removed) recordPlatformAudit(req, actor, "staff.removed", removed.email, { staffRole: removed.staff_role });
   return NextResponse.json({ ok: true });
 }
