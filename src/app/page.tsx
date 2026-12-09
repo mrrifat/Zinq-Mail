@@ -16,6 +16,7 @@ export default function HomePage() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [domains, setDomains] = useState<DomainSummary[]>([]);
   const [labels, setLabels] = useState<LabelItem[]>([]);
+  const [orgLabels, setOrgLabels] = useState<LabelItem[]>([]);
   const [sharedInboxes, setSharedInboxes] = useState<SharedInboxItem[]>([]);
   const [hasUsers, setHasUsers] = useState(true);
   const [allowSignup, setAllowSignup] = useState(true);
@@ -59,6 +60,7 @@ export default function HomePage() {
         setUser(data.user || null);
         setDomains(data.domains || []);
         setLabels(data.labels || []);
+        setOrgLabels(data.orgLabels || []);
         setSharedInboxes(data.sharedInboxes || []);
         setHasUsers(Boolean(data.hasUsers));
         setAllowSignup(data.allowSignup !== false);
@@ -117,6 +119,7 @@ export default function HomePage() {
       orgLogoUrl={orgLogoUrl}
       userAvatarUrl={userAvatarUrl}
       initialLabels={labels}
+      initialOrgLabels={orgLabels}
       sharedInboxes={sharedInboxes}
       themeId={themeId}
       onSelectTheme={handleSelectTheme}

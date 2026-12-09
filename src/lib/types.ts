@@ -41,6 +41,10 @@ export interface LabelItem {
   id: string;
   name: string;
   color: string;
+  unreadCount?: number;
+  messageCount?: number;
+  isAuto?: boolean;
+  isOrg?: boolean;
 }
 
 export interface MessageSummary {
@@ -78,6 +82,11 @@ export interface MessageDetail extends MessageSummary {
   auth_dmarc?: string;
   spam_score?: number;
   senderBrandLogo?: string;
+  sender_meta?: {
+    sent_by_email: string;
+    sent_by_name: string;
+    on_behalf_of: string;
+  } | null;
   /** Phishing warning, computed when the message is opened. */
   risk?: { level: "none" | "caution" | "danger"; reasons: string[] };
   /** S/MIME signature or encryption on incoming mail. */
