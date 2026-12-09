@@ -15,6 +15,9 @@ import { generateDkimKeyPair } from "@/lib/mail/dkim";
 import { provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import { verifyFlowToken } from "@/lib/security/login-flow";
+import { saveOrgContact } from "@/lib/cloud/signup-verify";
+import { saveUserPreferences } from "@/lib/settings/preferences";
 
 const signupSchema = z.object({
   orgName: z.string().trim().min(2).max(80),
@@ -31,7 +34,8 @@ const signupSchema = z.object({
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9._-]+$/, "Invalid mailbox username"),
-  password: z.string().min(8).max(128),
+  password: z.string().min(10, "Use at least 10 characters for your password").max(128),
+  verifiedToken: z.string().min(1, "Verify your current email address first"),
   dataRegion: z.enum(["us", "eu"]).default("us"),
   turnstileToken: z.string().optional(),
 });
@@ -64,6 +68,15 @@ export async function POST(req: NextRequest) {
   if (!(await verifyTurnstileToken(parsed.data.turnstileToken, ip))) {
     return NextResponse.json(
       { error: "CAPTCHA verification failed" },
+      { status: 400 }
+    );
+  }
+
+  const proof = await verifyFlowToken(parsed.data.verifiedToken, "signup-email");
+  const contactEmail = proof?.email || "";
+  if (!contactEmail) {
+    return NextResponse.json(
+      { error: "Your email verification expired. Go back and verify your email again." },
       { status: 400 }
     );
   }
@@ -138,6 +151,11 @@ export async function POST(req: NextRequest) {
   );
 
   createDefaultLabelsForUser(db, userId, { orgId });
+
+  // The verified address is where password resets, sign-in alerts and
+  // billing mail go until the new mailbox can receive mail.
+  saveUserPreferences(db, userId, { recoveryEmail: contactEmail });
+  saveOrgContact(db, orgId, contactEmail);
 
   // Credit the affiliate whose link brought this visitor, if any.
   saveOrgReferral(orgId, req.cookies.get(REF_COOKIE)?.value);

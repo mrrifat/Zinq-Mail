@@ -14,7 +14,12 @@ const PLANS = [
 
 export default function CloudSignupPage() {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [contactEmail, setContactEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [verifiedToken, setVerifiedToken] = useState("");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
   const [orgName, setOrgName] = useState("");
   const [planId, setPlanId] = useState<"solo" | "team" | "business" | "scale">("business");
   const [billingCycle, setBillingCycle] = useState<"yearly" | "monthly">("yearly");
@@ -50,6 +55,55 @@ export default function CloudSignupPage() {
     }
   }, []);
 
+  async function sendCode(e?: React.FormEvent) {
+    e?.preventDefault();
+    setError("");
+    if (!ownerName.trim() || !contactEmail.trim()) {
+      setError("Enter your name and current email address.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/cloud/signup/email-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: contactEmail.trim(), name: ownerName.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "We couldn't send the code. Try again.");
+        return;
+      }
+      setCodeSent(true);
+      setCode("");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function verifyCode(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/cloud/signup/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: contactEmail.trim(), code: code.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "That code didn't work.");
+        return;
+      }
+      setVerifiedToken(data.verifiedToken);
+      setVerifiedEmail(data.email);
+      setStep(2);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function handleNextStep(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -57,7 +111,7 @@ export default function CloudSignupPage() {
       setError("Enter your company name and domain to continue.");
       return;
     }
-    setStep(2);
+    setStep(3);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -77,6 +131,7 @@ export default function CloudSignupPage() {
           ownerName,
           username,
           password,
+          verifiedToken,
         }),
       });
       const data = await res.json();
@@ -115,11 +170,104 @@ export default function CloudSignupPage() {
               </p>
             </div>
             <span className="text-[13px] text-[#6B7280] tabular-nums shrink-0">
-              Step {step} of 2
+              Step {step} of 3
             </span>
           </div>
 
           {step === 1 ? (
+            <form onSubmit={codeSent ? verifyCode : sendCode} className="space-y-5">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                    Your name
+                  </label>
+                  <input
+                    required
+                    autoFocus
+                    value={ownerName}
+                    onChange={(e) => setOwnerName(e.target.value)}
+                    placeholder="Your full name"
+                    autoComplete="name"
+                    disabled={codeSent}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                    Current email
+                  </label>
+                  <input
+                    required
+                    type="email"
+                    value={contactEmail}
+                    onChange={(e) => setContactEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    disabled={codeSent}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+              <p className="text-[13px] text-[#6B7280] -mt-2">
+                We use this address to confirm it&apos;s you, for password resets and for billing until your new mailbox is ready.
+              </p>
+
+              {codeSent && (
+                <div>
+                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                    6-digit code sent to {contactEmail.trim()}
+                  </label>
+                  <input
+                    required
+                    autoFocus
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9 ]{6,7}"
+                    maxLength={7}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="123456"
+                    className={`${inputClass} tracking-[0.2em] tabular-nums`}
+                  />
+                  <div className="flex items-center gap-3 mt-2 text-[13px]">
+                    <button
+                      type="button"
+                      onClick={() => void sendCode()}
+                      disabled={loading}
+                      className="font-medium text-[#B4481C] hover:underline cursor-pointer"
+                    >
+                      Send a new code
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCodeSent(false);
+                        setCode("");
+                        setError("");
+                      }}
+                      className="text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                    >
+                      Use a different email
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full h-9 rounded-md btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
+              >
+                {loading ? "Please wait..." : codeSent ? "Verify email" : "Send code"}
+              </button>
+            </form>
+          ) : step === 2 ? (
             <form onSubmit={handleNextStep} className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
@@ -221,32 +369,24 @@ export default function CloudSignupPage() {
             </form>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
-                    Your name
-                  </label>
+              <div>
+                <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                  Your new email address
+                </label>
+                <div className="flex items-center rounded-md border border-[#E5E7EB] bg-white zinq-input-focus">
                   <input
                     required
                     autoFocus
-                    value={ownerName}
-                    onChange={(e) => setOwnerName(e.target.value)}
-                    placeholder="Your full name"
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
-                    Username
-                  </label>
-                  <input
-                    required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="you"
-                    className={inputClass}
+                    className="flex-1 min-w-0 h-9 px-3 bg-transparent text-sm text-[#111827] placeholder:text-[#6B7280] outline-none"
                   />
+                  <span className="pr-3 text-sm text-[#6B7280] truncate">@{domainName.trim().toLowerCase()}</span>
                 </div>
+                <p className="text-[12.5px] text-[#6B7280] mt-1">
+                  Verified contact: {verifiedEmail}
+                </p>
               </div>
 
               <div>
@@ -256,8 +396,8 @@ export default function CloudSignupPage() {
                 <PasswordInputWithGenerator
                   value={password}
                   onChange={setPassword}
-                  minLength={8}
-                  placeholder="At least 8 characters"
+                  minLength={10}
+                  placeholder="At least 10 characters"
                 />
               </div>
 
@@ -300,7 +440,7 @@ export default function CloudSignupPage() {
                   type="button"
                   onClick={() => {
                     setError("");
-                    setStep(1);
+                    setStep(2);
                   }}
                   className="h-9 px-4 rounded-md border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] cursor-pointer"
                 >

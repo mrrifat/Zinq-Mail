@@ -23,6 +23,8 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
    - `node scripts/smoke/security.mjs http://localhost:3005` (security log, new sign-in alerts, require 2FA with setup at sign-in, IP allowlist on web and IMAP, phishing banner, S/MIME check, passkey endpoints). Run after features.mjs.
    - `node scripts/smoke/roles.mjs http://localhost:3005` (ROLES.md: admins can't touch owners or billing, last owner kept, a free user starts an organization and adds a domain; the free part needs free signups open)
 
+Business sign-ups in the scripts verify their contact email through `signup-helper.mjs`, which reads the code from `/tmp/fake.log`, so start `fake-services.mjs` before the app.
+
 Set `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com` (the smoke owner) so the platform checks pass, and `ZINQ_DEFAULT_DOMAIN=zinqmail.com` too, or smoke.mjs can't create its first mailbox.
 
 billing.mjs needs every `CREEM_PRODUCT_<PLAN>_<CYCLE>` id (solo, team, business, scale × monthly, yearly) and a fresh database.

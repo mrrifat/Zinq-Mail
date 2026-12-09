@@ -1,3 +1,4 @@
+import { signupProof } from "./signup-helper.mjs";
 const BASE = process.argv[2] || "http://localhost:3005";
 async function req(cookie, method, path, body) {
   const r = await fetch(BASE + path, { method, headers: { "content-type": "application/json", origin: BASE, ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -12,7 +13,7 @@ const aDomain = aDomains.find((d) => d.name === "zinqmail.com");
 const aMsgs = (await req(a, "GET", "/api/messages?folder=inbox")).data.messages;
 const aMe = (await req(a, "GET", "/api/auth/me")).data.user;
 // Company B
-const s = await req("", "POST", "/api/cloud/signup", { orgName: "Other Co " + Date.now(), domainName: `other${Date.now()}.com`, ownerName: "Bob Other", username: "bob", password: "Bob-pass-1234", planId: "team" });
+const s = await req("", "POST", "/api/cloud/signup", { verifiedToken: await signupProof(BASE), orgName: "Other Co " + Date.now(), domainName: `other${Date.now()}.com`, ownerName: "Bob Other", username: "bob", password: "Bob-pass-1234", planId: "team" });
 out.push(["company B signup", s.status < 300, s.status + " " + JSON.stringify(s.data).slice(0, 120)]);
 let b = s.cookie;
 if (!b) { const l = await req("", "POST", "/api/auth/login", { email: `bob@${JSON.stringify(s.data).match(/other\d+\.com/)?.[0]}`, password: "Bob-pass-1234" }); b = l.cookie; }

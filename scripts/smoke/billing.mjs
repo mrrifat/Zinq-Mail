@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import net from "node:net";
 import { createRequire } from "node:module";
+import { signupProof } from "./signup-helper.mjs";
 
 const BASE = process.argv[2] || "http://localhost:3005";
 const SECRET = process.env.CREEM_WEBHOOK_SECRET || "whsec_test";
@@ -40,7 +41,7 @@ function smtp(to) {
 
 const stamp = Date.now();
 const domain = `billtest${stamp}.com`;
-const signup = await req("", "POST", "/api/cloud/signup", { orgName: "Bill Co", domainName: domain, ownerName: "Bill Owner", username: "owner", password: "Owner-pass-123", planId: "team" });
+const signup = await req("", "POST", "/api/cloud/signup", { verifiedToken: await signupProof(BASE), orgName: "Bill Co", domainName: domain, ownerName: "Bill Owner", username: "owner", password: "Owner-pass-123", planId: "team" });
 check("signup creates trial org", signup.status === 201, signup.status);
 let c = signup.cookie;
 const orgId = signup.data?.org?.id;

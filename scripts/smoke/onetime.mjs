@@ -3,6 +3,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import { signupProof } from "./signup-helper.mjs";
 
 const BASE = process.argv[2] || "http://localhost:3005";
 const SECRET = process.env.CREEM_WEBHOOK_SECRET || "whsec_test";
@@ -33,7 +34,7 @@ const lastCheckout = () => fs.readFileSync("/tmp/fake.log", "utf8").trim().split
 const daysFromNow = (text) => (new Date(text.replace(" ", "T") + "Z").getTime() - Date.now()) / 86400000;
 
 const stamp = Date.now();
-const s = await req("", "POST", "/api/cloud/signup", { orgName: "Once Co", domainName: `once${stamp}.com`, ownerName: "Once Owner", username: "owner", password: "Owner-pass-123", planId: "team" });
+const s = await req("", "POST", "/api/cloud/signup", { verifiedToken: await signupProof(BASE), orgName: "Once Co", domainName: `once${stamp}.com`, ownerName: "Once Owner", username: "owner", password: "Owner-pass-123", planId: "team" });
 const c = s.cookie;
 const orgId = s.data?.org?.id;
 check("signup", s.status === 201, s.status);
