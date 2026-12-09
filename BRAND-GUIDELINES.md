@@ -1,6 +1,6 @@
 # Zinq Mail brand guidelines
 
-Version 3 (9 December 2026). Version 2 brought **copper** and the **envelope q** logo. Version 3 removes the patterns that made Zinq look AI-generated (section 12), moves copper buttons to burnished copper with white text, and sets the tagline Rokon chose.
+Version 3 (9 December 2026). Version 2 brought **copper** and the **envelope q** logo. Version 3 simplifies the visual style (section 12 lists patterns we no longer use), moves copper buttons to burnished copper with white text, and sets the new tagline.
 
 ## 1. Who we are
 
@@ -22,7 +22,7 @@ Version 3 (9 December 2026). Version 2 brought **copper** and the **envelope q**
 
 ## 3. Voice and tone
 
-Plain, calm and specific. Talk to an office manager or a founder, not a sysadmin. Sound like a careful person wrote it, not a copywriter or a chatbot.
+Plain, calm and specific. Talk to an office manager or a founder, not a sysadmin. Write like a helpful colleague, not an ad.
 
 **Do**
 - Say what the thing does, with real numbers: "15 people for $19 a month."
@@ -34,7 +34,7 @@ Plain, calm and specific. Talk to an office manager or a founder, not a sysadmin
 - Use "revolutionary", "seamless", "empower", "next-gen" or "game-changing".
 - Use exclamation marks or emoji in the product UI.
 - Name competitors in the product UI. Fact-based comparisons belong on the marketing site only.
-- Write slogans in pairs of short sentences ("Add 50 people. Pay the same.", "It's just good email. That's the point.", "Stop paying for headcount."). This rhythm is the clearest sign of AI copy.
+- Write slogans in pairs of short sentences ("Add 50 people. Pay the same.", "It's just good email. That's the point.", "Stop paying for headcount."). They sound like ad copy, not like us.
 - Use em dashes (—) in UI text. Use a comma, a full stop or brackets.
 - Use filler like "quietly", "simply", "effortlessly", "just works" (except in the tagline itself), "that's the point", "in one place".
 
@@ -252,9 +252,9 @@ Browser theme colour: `#F8F9FB` (light), `#0D0F13` (dark).
 - [ ] Logo: right file for the background (light sidebar = `zinq-logo.svg`); only the q is copper.
 - [ ] Screenshots at 1440×900 and phone size, light and dark, shown to Rokon before anything is deployed.
 
-## 12. What makes a screen look AI-generated (never do these)
+## 12. Patterns we don't use
 
-Rokon's standing rule: every screen must look as polished and calm as Proton Mail, Fastmail or Gmail. These patterns are what made earlier Zinq screens look AI-made. Search for them before you finish any UI work.
+Every screen should look as polished and calm as the best mail apps. These patterns make an interface feel generic and templated, and earlier versions of Zinq used several of them. Check for them before you finish any UI work.
 
 | Pattern | Do this instead |
 | --- | --- |
