@@ -1,6 +1,7 @@
 // Affiliate referrals end-to-end against a running instance with fake Creem
 // (scripts/smoke/fake-services.mjs, which refuses the code AFFBAD like Creem would).
 import fs from "node:fs";
+import { signupProof } from "./signup-helper.mjs";
 
 const BASE = process.argv[2] || "http://localhost:3005";
 const out = [];
@@ -31,7 +32,7 @@ check("a junk code sets no cookie", !pick(junk.sets, "zinq_ref"), junk.sets.join
 
 // 2. Sign-up with that cookie saves the referral; checkout sends it to Creem.
 async function signup(name, cookie) {
-  const s = await req(cookie, "POST", "/api/cloud/signup", { orgName: name, domainName: `${name.toLowerCase()}${stamp}.com`, ownerName: "Ref Owner", username: "owner", password: "Owner-pass-123", planId: "team" });
+  const s = await req(cookie, "POST", "/api/cloud/signup", { verifiedToken: await signupProof(BASE), orgName: name, domainName: `${name.toLowerCase()}${stamp}.com`, ownerName: "Ref Owner", username: "owner", password: "Owner-pass-123", planId: "team" });
   return { status: s.status, cookie: [pick(s.sets, "zinq_session"), cookie].filter(Boolean).join("; ") };
 }
 const a = await signup("RefA", ref);
