@@ -128,7 +128,7 @@ export async function summarizeInbox(userId: string): Promise<{
 
   if (rows.length === 0) {
     return {
-      summary: "Your inbox is empty — nothing needs your attention right now.",
+      summary: "Your inbox is empty. Nothing needs your attention right now.",
       highlights: [],
       unreadCount: 0,
       urgentCount: 0,
@@ -203,7 +203,7 @@ export async function generateSmartReplies(msg: {
   const freshBody = stripQuotedReplies(msg.text_body || "");
 
   const llm = await callOptionalLlm(
-    'Generate 3 short, natural email reply options as a JSON array of 3 strings (e.g. ["Sounds good!", "Let me check...", "Thanks!"]). Return ONLY valid JSON.',
+    'Generate 3 short, natural email reply options (2 to 6 words each, no em dashes or exclamation marks) as a JSON array of 3 strings (e.g. ["Yes, that works for me.", "Let me check on that.", "Got it, thank you."]). Return ONLY valid JSON.',
     `From: ${msg.from_name || msg.from_email}\nSubject: ${msg.subject}\nBody:\n${freshBody.slice(0, 1200)}`
   );
 
@@ -227,9 +227,9 @@ export async function generateSmartReplies(msg: {
   if (/\b(meet|schedule|call|calendar|time|tomorrow|available)\b/.test(text)) {
     return {
       replies: [
-        "That time works for me — see you then!",
-        "Could we push this back by an hour or do tomorrow?",
-        "Thanks for reaching out, let me check my calendar and confirm.",
+        "That time works for me.",
+        "Can we meet an hour later?",
+        "Let me check my calendar.",
       ],
       provider: "local",
     };
@@ -237,9 +237,9 @@ export async function generateSmartReplies(msg: {
   if (/\b(invoice|payment|receipt|billing|quote)\b/.test(text)) {
     return {
       replies: [
-        "Thanks, received! We'll process this shortly.",
-        "Could you send an updated copy with our billing details?",
-        "Got it, thank you for the confirmation.",
+        "Thanks, we will process this.",
+        "Please send an updated invoice.",
+        "Got it, thank you.",
       ],
       provider: "local",
     };
@@ -247,9 +247,9 @@ export async function generateSmartReplies(msg: {
   if (/\b(send|share|provide|forward|attach|please|pls|could you|can you)\b/.test(text)) {
     return {
       replies: [
-        "Sure, I'll send that over shortly.",
-        "On it — I'll follow up with that soon.",
-        "Got it, let me put that together for you.",
+        "Sure, I will send that soon.",
+        "Thanks, I will follow up soon.",
+        "On it, sending shortly.",
       ],
       provider: "local",
     };
@@ -258,8 +258,8 @@ export async function generateSmartReplies(msg: {
     return {
       replies: [
         "Yes, that works for me.",
-        "Thanks for checking — I'll follow up with details shortly.",
-        "Let's discuss this further later today.",
+        "Thanks, I will follow up soon.",
+        "Let us talk later today.",
       ],
       provider: "local",
     };
@@ -267,9 +267,9 @@ export async function generateSmartReplies(msg: {
 
   return {
     replies: [
-      "Thanks for the update!",
+      "Thanks for the update.",
       "Got it, thank you.",
-      "Sounds good — I'll take a look and get back to you.",
+      "I will take a look.",
     ],
     provider: "local",
   };

@@ -1,5 +1,6 @@
 "use client";
 
+import { AVATAR_COLORS } from "@/lib/avatar";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { ReferCard } from "@/components/ReferCard";
 import { ZinqSelect } from "@/components/ZinqSelect";
@@ -9,17 +10,6 @@ import {
   SettingCard,
   SettingRow,
 } from "./SettingsUi";
-
-const AVATAR_COLORS = [
-  "#11151B",
-  "#4F46E5",
-  "#0D9488",
-  "#EA580C",
-  "#DB2777",
-  "#7C3AED",
-  "#0284C7",
-  "#B4481C",
-];
 
 const TIMEZONES = [
   "UTC",
@@ -82,10 +72,19 @@ export function SectionAccount({
         title="Identity & avatar"
         description="How your name and avatar appear across Zinq Mail and to recipients."
       >
-        <SettingRow label="Primary address" description="Read-only mailbox identifier.">
-          <span className="font-mono text-xs px-2.5 py-1.5 rounded-md bg-black/5 dark:bg-white/5">
-            {user.email}
-          </span>
+        <SettingRow label="Primary address" description="Your sign-in address. It can't be changed.">
+          <div className="flex items-center gap-2">
+            <span className="text-[14px] text-[#111827] dark:text-[#EEF1EA]">
+              {user.email}
+            </span>
+            <button
+              type="button"
+              onClick={() => navigator.clipboard.writeText(user.email)}
+              className="h-7 px-2 rounded-md text-xs font-medium text-[var(--env-muted)] hover:text-[#111827] dark:hover:text-[#EEF1EA] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
+            >
+              Copy
+            </button>
+          </div>
         </SettingRow>
 
         <SettingRow label="Display name" htmlFor="account-display-name">
@@ -145,7 +144,7 @@ export function SectionAccount({
 
         <SettingRow
           label="Language"
-          description="Interface localization (i18n-ready)."
+          description="Language used for menus and buttons."
           htmlFor="account-language"
         >
           <ZinqSelect

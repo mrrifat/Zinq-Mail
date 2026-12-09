@@ -98,7 +98,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           </ol>
         </nav>
         <article className="mt-6">
-          <Link href={`/blog/tag/${post.tag}`} className="text-xs font-semibold uppercase tracking-wide text-copper-700">
+          <Link href={`/blog/tag/${post.tag}`} className="text-[13px] font-medium text-[#B4481C] hover:underline">
             {tag?.label}
           </Link>
           <h1 className="mt-3 font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{post.title}</h1>
@@ -106,8 +106,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             {post.author} · <time dateTime={post.date}>{formatPostDate(post.date)}</time> · {post.readMinutes} min read
           </p>
           {toc.length > 2 && (
-            <nav aria-label="On this page" className="mt-8 rounded-2xl border border-[#E3E6DE] bg-white p-5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#5A6370]">On this page</p>
+            <nav aria-label="On this page" className="mt-8 rounded-xl border border-[#E3E6DE] bg-white p-5">
+              <p className="text-[13px] font-medium text-[#6B7280]">On this page</p>
               <ol className="mt-3 space-y-1.5 text-sm">
                 {toc.map((t) => (
                   <li key={t.id}><a href={`#${t.id}`} className="text-[#11151B] hover:text-copper-700">{t.text}</a></li>
@@ -120,7 +120,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           {post.faq?.length ? (
             <section className="mt-14">
               <h2 id="faq" className="scroll-mt-24 font-display text-2xl font-semibold tracking-tight">Questions and answers</h2>
-              <dl className="mt-6 divide-y divide-[#E3E6DE] rounded-2xl border border-[#E3E6DE] bg-white">
+              <dl className="mt-6 divide-y divide-[#E3E6DE] rounded-xl border border-[#E3E6DE] bg-white">
                 {post.faq.map((f) => (
                   <div key={f.q} className="p-5">
                     <dt className="font-semibold text-[#11151B]">{f.q}</dt>

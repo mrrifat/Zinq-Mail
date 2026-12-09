@@ -223,16 +223,16 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
 
       <main>
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 lg:pb-24 lg:pt-16">
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#B4481C]">{c.eyebrow}</p>
-          <h1 className="mt-5 max-w-3xl font-display text-[40px] font-bold leading-[1.04] tracking-[-0.035em] sm:text-[64px]">
+          <p className="text-[13px] font-medium text-[#6B7280]">{c.eyebrow}</p>
+          <h1 className="mt-3 max-w-3xl font-display text-[40px] font-semibold leading-[1.07] tracking-[-0.02em] sm:text-[56px]">
             {c.headline}
           </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[#5A6370]">{c.sub}</p>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#4B5563]">{c.sub}</p>
 
           {FREE_MAIL_ENABLED ? (
             <FreeDomainClaimInput domain={domain} signupOrigin={SITE_URL} />
           ) : (
-            <div className="mt-8 inline-flex items-center rounded-2xl border border-[#11151B]/10 bg-white px-5 py-4 font-mono text-xl sm:text-2xl">
+            <div className="mt-8 inline-flex items-center rounded-xl border border-[#E5E7EB] bg-white px-5 py-4 text-xl sm:text-2xl">
               <span className="text-[#9AA3AE]">yourname</span>
               <span className="font-semibold">@{domain}</span>
             </div>
@@ -266,7 +266,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
             </h2>
             <div className="mt-10 grid gap-6 sm:grid-cols-3">
               {c.why.map((w) => (
-                <div key={w.h} className="rounded-2xl border border-[#11151B]/10 p-6">
+                <div key={w.h} className="rounded-xl border border-[#11151B]/10 p-6">
                   <h3 className="font-display text-lg font-semibold">{w.h}</h3>
                   <p className="mt-2 text-[#5A6370]">{w.p}</p>
                 </div>
@@ -283,7 +283,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
             <p className="mt-4 text-lg text-[#5A6370]">
               Start free. Upgrade to Personal any time for more space and your favourite mail app.
             </p>
-            <div className="mt-8 overflow-x-auto rounded-2xl border border-[#11151B]/10 bg-white">
+            <div className="mt-8 overflow-x-auto rounded-xl border border-[#11151B]/10 bg-white">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#11151B]/10">
@@ -346,7 +346,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
             <h2 id="faq-heading" className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[40px]">
               Questions
             </h2>
-            <div className="mt-8 divide-y divide-[#11151B]/10 rounded-2xl border border-[#11151B]/10 bg-white">
+            <div className="mt-8 divide-y divide-[#11151B]/10 rounded-xl border border-[#11151B]/10 bg-white">
               {list.map((f) => (
                 <details key={f.q} className="group p-5">
                   <summary className="cursor-pointer list-none font-medium">{f.q}</summary>
@@ -362,7 +362,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
               .
             </p>
             {FREE_MAIL_ENABLED && (
-              <div className="mt-10 rounded-2xl border border-[#11151B]/10 bg-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="mt-10 rounded-xl border border-[#11151B]/10 bg-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                   <h3 className="font-display text-xl font-bold tracking-tight">
                     Claim your @{domain} address

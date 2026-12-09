@@ -56,7 +56,7 @@ export function PostBody({ blocks }: { blocks: BlogBlock[] }) {
           }
           case "callout":
             return (
-              <div key={idx} className="rounded-2xl border border-copper-100 bg-copper-50/60 p-5 text-[15px]">
+              <div key={idx} className="rounded-xl border border-copper-100 bg-copper-50/60 p-5 text-[15px]">
                 {b.title && <p className="mb-1 font-semibold text-[#11151B]">{b.title}</p>}
                 <p><InlineText text={b.text} /></p>
               </div>
@@ -69,7 +69,7 @@ export function PostBody({ blocks }: { blocks: BlogBlock[] }) {
             );
           case "table":
             return (
-              <div key={idx} className="overflow-x-auto rounded-2xl border border-[#E3E6DE] bg-white">
+              <div key={idx} className="overflow-x-auto rounded-xl border border-[#E3E6DE] bg-white">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-[#F7F8F4] text-xs uppercase text-[#5A6370]">
                     <tr>{b.headers.map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>

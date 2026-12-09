@@ -16,17 +16,17 @@ export default async function GatePage({
     e === "wrong" ? "That password isn't right." : e === "wait" ? "Too many tries. Please wait 10 minutes." : "";
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[#F7F8F4] px-4 text-[#11151B]">
+    <main className="min-h-screen flex items-center justify-center bg-[#F8F9FB] px-4 text-[#111827]">
       <form
         method="post"
         action="/api/gate"
-        className="w-full max-w-sm space-y-4 rounded-2xl border border-[#E3E6DE] bg-white p-6"
+        className="w-full max-w-sm space-y-4 rounded-xl border border-[#E5E7EB] bg-white p-6"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/zinq-logo.svg" alt="zinq mail" width={296} height={72} className="h-7 w-auto" />
+        <img src="/zinq-logo.svg" alt="Zinq Mail" width={296} height={72} className="h-6 w-auto" />
         <div>
           <h1 className="text-lg font-semibold">We&apos;re doing some maintenance</h1>
-          <p className="mt-1 text-sm text-[#5A6370]">
+          <p className="mt-1 text-sm text-[#4B5563]">
             The site is closed for now. Mail apps keep working as normal.
           </p>
         </div>
@@ -38,12 +38,12 @@ export default async function GatePage({
           autoFocus
           placeholder="Password"
           aria-label="Password"
-          className="w-full rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] px-3.5 py-2.5 text-sm"
+          className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
         />
-        {error && <p className="text-xs text-red-700">{error}</p>}
+        {error && <p className="text-xs text-[#C0262D]">{error}</p>}
         <button
           type="submit"
-          className="h-11 w-full rounded-xl bg-[#E8693A] text-sm font-semibold text-[#11151B] hover:brightness-95"
+          className="h-9 w-full rounded-md bg-[#C94A1E] text-sm font-medium text-white hover:bg-[#B13D16] transition cursor-pointer"
         >
           Enter
         </button>

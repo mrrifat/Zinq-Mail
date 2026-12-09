@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   ArrowUpRight,
   ChevronRight,
-  Sparkles,
+  Plug,
 } from "lucide-react";
 import { ActionButton, SectionHeader, SettingCard } from "./SettingsUi";
 import {
@@ -183,13 +183,13 @@ export function SectionDevelopers() {
 
   function copyAndOpen(url: string, label: string) {
     navigator.clipboard.writeText(mcpUrl);
-    setConnectNotice(`MCP URL copied — paste it into ${label} to sign in with OAuth.`);
+    setConnectNotice(`MCP URL copied. Paste it into ${label} to sign in with OAuth.`);
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
   function copyMcpOnly(label: string) {
     navigator.clipboard.writeText(mcpUrl);
-    setConnectNotice(`MCP URL copied — add "${mcpUrl}" in ${label} to sign in with OAuth.`);
+    setConnectNotice(`MCP URL copied. Add "${mcpUrl}" in ${label} to sign in with OAuth.`);
   }
 
   function copyAntigravityConfig() {
@@ -200,7 +200,7 @@ export function SectionDevelopers() {
     );
     navigator.clipboard.writeText(cfg);
     setConnectNotice(
-      "Antigravity mcp_config.json snippet copied — paste into Settings → Manage MCP Servers (View raw config)."
+      "Antigravity mcp_config.json snippet copied. Paste into Settings > Manage MCP Servers (View raw config)."
     );
   }
 
@@ -244,7 +244,7 @@ export function SectionDevelopers() {
           {newRawKey && (
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs space-y-1.5">
               <div className="font-semibold text-emerald-800 dark:text-emerald-200">
-                Copy your new API key now — it won&apos;t be shown again:
+                Copy your new API key now (it won&apos;t be shown again):
               </div>
               <div className="flex items-center gap-2">
                 <code className="flex-1 font-mono text-[12px] text-[#11151B] dark:text-[#EEF1EA] break-all">
@@ -438,7 +438,7 @@ export function SectionDevelopers() {
               className={`${tileBaseClass} cursor-pointer`}
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/[0.06] dark:bg-white/[0.08] text-[var(--env-muted)]">
-                <Sparkles className="w-4 h-4" />
+                <Plug className="w-4 h-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-semibold text-[#11151B] dark:text-[#EEF1EA]">

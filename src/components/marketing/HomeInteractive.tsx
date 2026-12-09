@@ -127,17 +127,10 @@ export function SeatCounter() {
 
 const TOUR = [
   {
-    id: "inbox",
-    label: "Inbox",
-    src: "/screens/webmail-inbox.webp",
-    alt: "Zinq Mail webmail inbox with an open message and smart replies",
-    note: "Fast webmail with verified-sender badges, smart replies, snooze and labels.",
-  },
-  {
     id: "admin",
     label: "Admin console",
     src: "/screens/admin-mailboxes.webp",
-    alt: "Zinq Mail admin console listing 12 mailboxes on one flat plan",
+    alt: "Zinq Mail admin console listing mailboxes on one flat plan",
     note: "Create a mailbox in ten seconds. There is no seat counter to watch.",
   },
   {
@@ -157,7 +150,7 @@ const TOUR = [
 ] as const;
 
 export function ProductTour() {
-  const [active, setActive] = useState<(typeof TOUR)[number]["id"]>("inbox");
+  const [active, setActive] = useState<(typeof TOUR)[number]["id"]>("admin");
   const current = TOUR.find((t) => t.id === active)!;
 
   return (
@@ -174,28 +167,20 @@ export function ProductTour() {
             type="button"
             aria-selected={t.id === active}
             onClick={() => setActive(t.id)}
-            className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+            className={`rounded-md px-3.5 py-2 text-sm font-medium transition cursor-pointer ${
               t.id === active
-                ? "bg-[#E8693A] text-[#11151B]"
-                : "text-[#9AA3AE] hover:bg-white/[0.06] hover:text-white"
+                ? "bg-[#C94A1E] text-white"
+                : "text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
             }`}
           >
             {t.label}
           </button>
         ))}
-        <span className="ml-auto hidden text-sm text-[#9AA3AE] lg:block">{current.note}</span>
+        <span className="ml-auto hidden text-sm text-[#4B5563] lg:block">{current.note}</span>
       </div>
 
-      <div className="mt-5 overflow-hidden rounded-[18px] border border-white/10 bg-[#1B222B]">
-        <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-          <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-          <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-          <span className="mx-auto rounded-md bg-white/[0.06] px-3 py-0.5 font-mono text-[11px] text-[#9AA3AE]">
-            {active === "admin" || active === "dns" ? "console.acme.studio" : "mail.acme.studio"}
-          </span>
-        </div>
-        <div className="relative aspect-[16/10] bg-[#F7F8F4]">
+      <div className="mt-5 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white">
+        <div className="relative aspect-[16/10] bg-[#F8F9FB]">
           {TOUR.map((t, i) => (
             <Image
               key={t.id}
@@ -204,14 +189,14 @@ export function ProductTour() {
               fill
               sizes="(min-width: 1200px) 1150px, 100vw"
               priority={i === 0}
-              className={`object-cover object-top transition-opacity duration-300 ${
+              className={`object-cover object-top transition-opacity duration-200 ${
                 t.id === active ? "opacity-100" : "opacity-0"
               }`}
             />
           ))}
         </div>
       </div>
-      <p className="mt-3 text-sm text-[#9AA3AE] lg:hidden">{current.note}</p>
+      <p className="mt-3 text-sm text-[#4B5563] lg:hidden">{current.note}</p>
     </div>
   );
 }
@@ -357,13 +342,13 @@ export function HandleClaim() {
     <form
       action="/free"
       method="get"
-      className="min-w-0 rounded-[20px] bg-white p-5 text-[#11151B] sm:p-6"
+      className="min-w-0 rounded-xl bg-white p-5 text-[#111827] sm:p-6"
     >
       <input type="hidden" name="d" value={domain} />
       <label htmlFor="free-handle" className="text-sm font-medium">
         Pick your name
       </label>
-      <div className="mt-2 flex items-stretch overflow-hidden rounded-xl border border-[#11151B] focus-within:ring-4 focus-within:ring-[#E8693A]/60">
+      <div className="mt-2 flex items-stretch overflow-hidden rounded-md border border-[#E5E7EB] focus-within:border-[#C94A1E] focus-within:ring-[3px] focus-within:ring-[rgba(201,74,30,0.18)]">
         <input
           id="free-handle"
           name="u"
@@ -376,34 +361,34 @@ export function HandleClaim() {
           autoComplete="off"
           spellCheck={false}
           maxLength={32}
-          className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono text-base outline-none"
+          className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-sm outline-none focus-visible:outline-none"
         />
-        <span className="flex shrink-0 items-center bg-[#F7F8F4] px-3 font-mono text-sm text-[#5A6370] sm:px-4">
+        <span className="flex shrink-0 items-center bg-[#F8F9FB] px-3 text-sm text-[#4B5563] sm:px-3.5">
           @{domain}
         </span>
       </div>
 
-      <ul className="mt-4 space-y-2 font-mono text-sm">
+      <ul className="mt-4 space-y-2 text-sm">
         {FREE_DOMAINS.map((d) => (
           <li key={d}>
             <button
               type="button"
               onClick={() => setDomain(d)}
               aria-pressed={domain === d}
-              className="flex w-full items-center justify-between gap-3 text-left"
+              className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
             >
               <span className="truncate">
                 <span
-                  className={`mr-2 inline-block h-2.5 w-2.5 rounded-full border border-[#11151B] ${
-                    domain === d ? "bg-[#E8693A]" : "bg-transparent"
+                  className={`mr-2 inline-block h-2.5 w-2.5 rounded-full border ${
+                    domain === d ? "border-[#C94A1E] bg-[#C94A1E]" : "border-[#9CA3AF] bg-transparent"
                   }`}
                 />
                 {clean || "yourname"}
-                <span className="text-[#5A6370]">@{d}</span>
+                <span className="text-[#6B7280]">@{d}</span>
               </span>
               <span
-                className={`shrink-0 text-xs font-sans ${
-                  shown === false ? "text-[#B42318]" : "text-[#5A6370]"
+                className={`shrink-0 text-xs ${
+                  shown === false ? "text-[#C0262D]" : "text-[#6B7280]"
                 }`}
               >
                 {shown === false ? "taken" : domain === d ? "your address" : "held for you"}
@@ -416,12 +401,11 @@ export function HandleClaim() {
       <button
         type="submit"
         disabled={shown === false}
-        className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#E8693A] text-sm font-semibold text-[#11151B] transition hover:brightness-95 disabled:opacity-50"
+        className="mt-5 flex h-10 w-full items-center justify-center rounded-md bg-[#C94A1E] text-sm font-medium text-white transition hover:bg-[#B13D16] disabled:opacity-50 cursor-pointer"
       >
-        Claim it free
-        <ArrowRight className="h-4 w-4" />
+        Claim your address
       </button>
-      <p className="mt-3 text-center text-xs text-[#5A6370]">
+      <p className="mt-3 text-center text-xs text-[#6B7280]">
         No card. No ads. 1 GB. The same name on the other domain is held so nobody else can take it.
       </p>
     </form>
@@ -444,15 +428,15 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
 
   return (
     <div>
-      <div className="inline-flex rounded-full border border-[#E3E6DE] bg-white p-1 text-sm">
+      <div className="inline-flex rounded-md border border-[#E5E7EB] bg-white p-0.5 text-sm">
         {(["yearly", "monthly"] as const).map((b) => (
           <button
             key={b}
             type="button"
             onClick={() => setBilling(b)}
             aria-pressed={billing === b}
-            className={`rounded-full px-4 py-1.5 font-medium transition ${
-              billing === b ? "bg-[#11151B] text-white" : "text-[#5A6370] hover:text-[#11151B]"
+            className={`rounded-[5px] px-3.5 py-1.5 font-medium transition cursor-pointer ${
+              billing === b ? "bg-[#F3F4F6] text-[#111827]" : "text-[#6B7280] hover:text-[#111827]"
             }`}
           >
             {b === "yearly" ? "Billed yearly" : "Billed monthly"}
@@ -462,15 +446,15 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
 
       <div className={`mt-6 grid gap-4 ${showFree ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         {showFree && (
-        <div className="flex flex-col rounded-[20px] border border-[#E3E6DE] bg-white p-6">
-          <div className="text-sm font-semibold">Free</div>
-          <div className="mt-1 text-xs text-[#5A6370]">For one person</div>
-          <div className="mt-5 font-display text-4xl font-bold">$0</div>
-          <div className="text-xs text-[#5A6370]">forever</div>
-          <ul className="mt-5 flex-1 space-y-2 text-sm">
+        <div className="flex flex-col rounded-xl border border-[#E5E7EB] bg-white p-6">
+          <div className="text-sm font-semibold text-[#111827]">Free</div>
+          <div className="mt-1 text-xs text-[#6B7280]">For one person</div>
+          <div className="mt-5 text-4xl font-semibold tabular-nums text-[#111827]">$0</div>
+          <div className="text-xs text-[#6B7280]">forever</div>
+          <ul className="mt-5 flex-1 space-y-2 text-sm text-[#4B5563]">
             {["you@zinqmail.app or you@zinq.im", "1 GB storage", "The same name held on the other domain"].map((f) => (
               <li key={f} className="flex gap-2">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#B4481C]" />
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#6B7280]" />
                 {f}
               </li>
             ))}
@@ -478,7 +462,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
           <Link
             href="/free"
             prefetch={false}
-            className="mt-6 rounded-full border border-[#11151B] px-4 py-2.5 text-center text-sm font-semibold transition hover:bg-[#11151B] hover:text-white"
+            className="mt-6 rounded-md border border-[#E5E7EB] bg-white px-4 py-2 text-center text-sm font-medium text-[#111827] transition hover:bg-[#F8F9FB]"
           >
             Get a free address
           </Link>
@@ -491,44 +475,44 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
           return (
             <div
               key={p.id}
-              className={`flex flex-col rounded-[20px] p-6 ${
-                featured ? "bg-[#11151B] text-white" : "border border-[#E3E6DE] bg-white"
+              className={`flex flex-col rounded-xl bg-white p-6 ${
+                featured ? "border-[1.5px] border-[#C94A1E]" : "border border-[#E5E7EB]"
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">{p.name}</span>
+                <span className="text-sm font-semibold text-[#111827]">{p.name}</span>
                 {featured && (
-                  <span className="rounded-full bg-[#E8693A] px-2.5 py-0.5 text-[11px] font-semibold text-[#11151B]">
+                  <span className="text-[12px] font-medium text-[#B4481C]">
                     Most teams
                   </span>
                 )}
               </div>
-              <div className={`mt-1 text-xs ${featured ? "text-[#9AA3AE]" : "text-[#5A6370]"}`}>
+              <div className="mt-1 text-xs text-[#6B7280]">
                 Up to {p.max} mailboxes on your domain
               </div>
-              <div className="mt-5 font-display text-4xl font-bold tabular-nums">
+              <div className="mt-5 text-4xl font-semibold tabular-nums text-[#111827]">
                 ${price}
-                <span className={`text-base font-medium ${featured ? "text-[#9AA3AE]" : "text-[#5A6370]"}`}>
+                <span className="text-base font-medium text-[#6B7280]">
                   /mo
                 </span>
               </div>
-              <div className={`text-xs ${featured ? "text-[#9AA3AE]" : "text-[#5A6370]"}`}>
+              <div className="text-xs text-[#6B7280]">
                 for the whole team · {p.storage} pooled
               </div>
-              <ul className="mt-5 flex-1 space-y-2 text-sm">
+              <ul className="mt-5 flex-1 space-y-2 text-sm text-[#4B5563]">
                 {PLAN_NOTES[p.id].map((f) => (
                   <li key={f} className="flex gap-2">
-                    <Check className={`mt-0.5 h-4 w-4 shrink-0 ${featured ? "text-[#E8693A]" : "text-[#B4481C]"}`} />
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#6B7280]" />
                     {f}
                   </li>
                 ))}
               </ul>
               <Link
                 href={`/signup?plan=${p.id}`}
-                className={`mt-6 rounded-full px-4 py-2.5 text-center text-sm font-semibold transition ${
+                className={`mt-6 rounded-md px-4 py-2 text-center text-sm font-medium transition ${
                   featured
-                    ? "bg-[#E8693A] text-[#11151B] hover:brightness-95"
-                    : "border border-[#11151B] hover:bg-[#11151B] hover:text-white"
+                    ? "bg-[#C94A1E] text-white hover:bg-[#B13D16]"
+                    : "border border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#F8F9FB]"
                 }`}
               >
                 Start 14-day trial

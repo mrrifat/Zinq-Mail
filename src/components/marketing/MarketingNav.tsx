@@ -39,12 +39,10 @@ export function MarketingNav() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-full px-3.5 py-1.5 transition ${
-                  item.highlight
-                    ? "text-[#E8693A] hover:bg-[#E8693A]/10"
-                    : active
-                      ? "bg-white/10 text-white"
-                      : "text-slate-300 hover:bg-white/5 hover:text-white"
+                className={`rounded-md px-3 py-1.5 transition ${
+                  active
+                    ? "bg-white/10 text-white"
+                    : "text-slate-300 hover:bg-white/5 hover:text-white"
                 }`}
               >
                 {item.label}
@@ -64,10 +62,9 @@ export function MarketingNav() {
           <Link
             href="/signup"
             prefetch={false}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#E8693A] px-4 py-1.5 text-sm font-semibold text-[#11151B] shadow-sm transition hover:brightness-95"
+            className="inline-flex h-9 items-center rounded-md bg-[#C94A1E] px-4 text-sm font-medium text-white transition hover:bg-[#B13D16]"
           >
             Get started
-            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
@@ -150,31 +147,12 @@ export function MarketingFooter() {
               )}
               , and an open-source self-hosted edition.
             </p>
-
-            <div className="mt-5 flex flex-wrap gap-2.5 text-xs">
-              <Link
-                href="/signup"
-                prefetch={false}
-                className="rounded-full bg-[#E8693A] px-3.5 py-1.5 font-semibold text-[#11151B] hover:brightness-95"
-              >
-                Start Cloud Trial
-              </Link>
-              {FREE_MAIL_ENABLED && (
-                <Link
-                  href="/free"
-                  prefetch={false}
-                  className="rounded-full border border-white/15 px-3.5 py-1.5 font-medium text-slate-200 hover:bg-white/5"
-                >
-                  Free @zinqmail.app
-                </Link>
-              )}
-            </div>
           </div>
 
           {/* Link Columns */}
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-white">
+              <div className="text-[13px] font-medium text-white">
                 Product
               </div>
               <ul className="mt-3.5 space-y-2.5 text-xs">
@@ -209,7 +187,7 @@ export function MarketingFooter() {
             </div>
 
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-white">
+              <div className="text-[13px] font-medium text-white">
                 Compare
               </div>
               <ul className="mt-3.5 space-y-2.5 text-xs">
@@ -254,7 +232,7 @@ export function MarketingFooter() {
             </div>
 
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-white">
+              <div className="text-[13px] font-medium text-white">
                 Resources
               </div>
               <ul className="mt-3.5 space-y-2.5 text-xs">
