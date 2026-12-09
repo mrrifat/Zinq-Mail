@@ -16,9 +16,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
-# Zinq Mail: shared rules for every coding agent
+# Zinq Mail: contributor rules
 
-Claude and Antigravity both work on this repo. Read this before changing code. Keep it current: if you learn something the next agent needs, add it here.
+Read this before changing code. Keep it current: if you learn something the next person needs, add it here.
 
 ## What runs where
 
@@ -45,7 +45,7 @@ Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `
 
 ## UI and design rules (read before touching any screen)
 
-Rokon's standing rule: every page (website, webmail, admin, settings, sign-in) must look as polished and calm as Proton Mail, Fastmail or Gmail, and must not look AI-generated. The full rules, tokens and a banned-pattern table are in `BRAND-GUIDELINES.md` (sections 5 to 12). Short version:
+Every page (website, webmail, admin, settings, sign-in) should feel as polished and calm as the best mail apps: quiet, consistent and easy to scan. The full rules, tokens and a list of patterns to avoid are in `BRAND-GUIDELINES.md` (sections 5 to 12). Short version:
 
 - **Copper once per screen.** Primary button = `#C94A1E` with white text (hover `#B13D16`). Timestamps, unread dots, badges, icons and chips are never copper. Brand copper `#E8693A` is for the logo and marketing graphics only.
 - **Fonts.** Inter for everything in the product. Space Grotesk only for marketing-site H1/H2. JetBrains Mono only for text people copy (DNS records, keys, app passwords, code), never for emails, domains, sizes or labels.
