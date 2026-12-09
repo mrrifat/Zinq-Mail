@@ -33,6 +33,7 @@ export function SectionNotifications({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
   const [desktopStatus, setDesktopStatus] = useState("");
+  const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
   const [canInstall, setCanInstall] = useState(
     () => typeof window !== "undefined" && Boolean(window.__zinqInstallPrompt)
   );
@@ -40,6 +41,13 @@ export function SectionNotifications({
   useEffect(() => {
     let active = true;
     async function checkSubscription() {
+      fetch("/api/push/vapid-key")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { publicKey?: string } | null) => {
+          if (active && d?.publicKey) setVapidPublicKey(d.publicKey.trim());
+        })
+        .catch(() => {});
+
       if (
         typeof window === "undefined" ||
         !("serviceWorker" in navigator) ||
@@ -144,11 +152,30 @@ export function SectionNotifications({
 
     setPushBusy(true);
     try {
+      if (enable) {
+        const perm =
+          Notification.permission === "granted"
+            ? "granted"
+            : await Notification.requestPermission();
+        if (perm !== "granted") {
+          setPushStatus("Notification permission was denied by the browser.");
+          return;
+        }
+      }
+
       let reg = await navigator.serviceWorker.getRegistration();
       if (!reg) {
-        await navigator.serviceWorker.register("/sw.js");
+        reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       }
-      reg = await navigator.serviceWorker.ready;
+      reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error("Service worker activation timed out.")),
+            8000
+          )
+        ),
+      ]);
 
       if (!enable) {
         const existing = await reg.pushManager.getSubscription();
@@ -165,26 +192,22 @@ export function SectionNotifications({
         return;
       }
 
-      const perm =
-        Notification.permission === "granted"
-          ? "granted"
-          : await Notification.requestPermission();
-      if (perm !== "granted") {
-        setPushStatus("Notification permission was denied by the browser.");
-        return;
+      let publicKey = vapidPublicKey;
+      if (!publicKey) {
+        const keyRes = await fetch("/api/push/vapid-key");
+        if (!keyRes.ok) {
+          setPushStatus("Failed to fetch VAPID key.");
+          return;
+        }
+        const keyData = (await keyRes.json()) as { publicKey?: string };
+        publicKey = keyData.publicKey?.trim() || null;
+        if (publicKey) setVapidPublicKey(publicKey);
       }
-
-      const keyRes = await fetch("/api/push/vapid-key");
-      if (!keyRes.ok) {
-        setPushStatus("Failed to fetch VAPID key.");
-        return;
-      }
-      const { publicKey } = (await keyRes.json()) as { publicKey?: string };
       if (!publicKey) {
         setPushStatus("Server VAPID key is missing.");
         return;
       }
-      const appServerKey = urlBase64ToUint8Array(publicKey.trim());
+      const appServerKey = urlBase64ToUint8Array(publicKey);
 
       const existing = await reg.pushManager.getSubscription();
       let sub: PushSubscription;
@@ -251,10 +274,12 @@ export function SectionNotifications({
     } catch (err) {
       console.error("[Zinq Push] subscribe failed:", err);
       if (err instanceof DOMException && err.name === "NotAllowedError") {
-        setPushStatus("Notification permission was blocked by the browser.");
+        setPushStatus(
+          `Notification permission was blocked by the browser${err.message ? ` (${err.message})` : ""}.`
+        );
       } else if (err instanceof DOMException && err.name === "AbortError") {
         setPushStatus(
-          "This browser does not have a background Web Push service available. Enable Desktop notifications below to get system alerts while Zinq Mail is open."
+          `Push service unavailable in this browser${err.message ? ` (${err.message})` : ""}. Enable Desktop notifications below to get system alerts while Zinq Mail is open.`
         );
       } else if (err instanceof Error && err.message) {
         setPushStatus(`Could not register push subscription: ${err.message}`);
