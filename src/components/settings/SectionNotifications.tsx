@@ -37,16 +37,40 @@ export function SectionNotifications({
   );
 
   useEffect(() => {
-    fetch("/api/push/subscribe")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d) setPushSubscribed(Boolean(d.subscribed));
-      })
-      .catch(() => {});
+    let active = true;
+    async function checkSubscription() {
+      if (
+        typeof window === "undefined" ||
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window)
+      ) {
+        return;
+      }
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        if (!sub) {
+          if (active) setPushSubscribed(false);
+          return;
+        }
+        const res = await fetch(
+          `/api/push/subscribe?endpoint=${encodeURIComponent(sub.endpoint)}`
+        );
+        if (!res.ok) return;
+        const d = (await res.json()) as { endpointSubscribed?: boolean };
+        if (active) setPushSubscribed(Boolean(d.endpointSubscribed));
+      } catch {
+        // Ignore check failures
+      }
+    }
+    void checkSubscription();
 
     const onAvail = () => setCanInstall(true);
     window.addEventListener("zinq:install-available", onAvail);
-    return () => window.removeEventListener("zinq:install-available", onAvail);
+    return () => {
+      active = false;
+      window.removeEventListener("zinq:install-available", onAvail);
+    };
   }, []);
 
   async function handleDesktopToggle(next: boolean) {
@@ -68,14 +92,27 @@ export function SectionNotifications({
   async function handlePushToggle(enable: boolean) {
     if (pushBusy) return;
     setPushStatus("");
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    if (typeof window !== "undefined" && !window.isSecureContext) {
+      setPushStatus("Push notifications require HTTPS (or localhost).");
+      return;
+    }
+    if (
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window) ||
+      !("Notification" in window)
+    ) {
       setPushStatus("Push notifications are not supported in this browser.");
       return;
     }
 
     setPushBusy(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
+      let reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        await navigator.serviceWorker.register("/sw.js");
+      }
+      reg = await navigator.serviceWorker.ready;
+
       if (!enable) {
         const existing = await reg.pushManager.getSubscription();
         if (existing) {
@@ -91,7 +128,10 @@ export function SectionNotifications({
         return;
       }
 
-      const perm = await Notification.requestPermission();
+      const perm =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
       if (perm !== "granted") {
         setPushStatus("Notification permission was denied by the browser.");
         return;
@@ -102,15 +142,59 @@ export function SectionNotifications({
         setPushStatus("Failed to fetch VAPID key.");
         return;
       }
-      const { publicKey } = (await keyRes.json()) as { publicKey: string };
-      const appServerKey = urlBase64ToUint8Array(publicKey);
+      const { publicKey } = (await keyRes.json()) as { publicKey?: string };
+      if (!publicKey) {
+        setPushStatus("Server VAPID key is missing.");
+        return;
+      }
+      const appServerKey = urlBase64ToUint8Array(publicKey.trim());
 
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: appServerKey.buffer as ArrayBuffer,
-      });
+      const existing = await reg.pushManager.getSubscription();
+      let sub: PushSubscription;
+      if (existing) {
+        const existingKey = existing.options?.applicationServerKey;
+        const keysMatch =
+          existingKey &&
+          existingKey.byteLength === appServerKey.byteLength &&
+          new Uint8Array(existingKey).every((b, i) => b === appServerKey[i]);
+        if (keysMatch) {
+          sub = existing;
+        } else {
+          await existing.unsubscribe();
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: appServerKey as BufferSource,
+          });
+        }
+      } else {
+        try {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: appServerKey as BufferSource,
+          });
+        } catch (subErr) {
+          if (
+            subErr instanceof DOMException &&
+            subErr.name === "InvalidStateError"
+          ) {
+            const stale = await reg.pushManager.getSubscription();
+            if (stale) await stale.unsubscribe();
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: appServerKey as BufferSource,
+            });
+          } else {
+            throw subErr;
+          }
+        }
+      }
 
       const subJson = sub.toJSON();
+      if (!subJson.keys?.p256dh || !subJson.keys?.auth) {
+        setPushStatus("Browser did not provide push encryption keys.");
+        return;
+      }
+
       const saveRes = await fetch("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -124,10 +208,22 @@ export function SectionNotifications({
         setPushSubscribed(true);
         setPushStatus("Device subscribed to push notifications.");
       } else {
-        setPushStatus("Failed to save push subscription.");
+        const errBody = await saveRes.json().catch(() => null);
+        setPushStatus(errBody?.error || "Failed to save push subscription.");
       }
-    } catch {
-      setPushStatus("Could not register push subscription.");
+    } catch (err) {
+      console.error("[Zinq Push] subscribe failed:", err);
+      if (err instanceof DOMException && err.name === "NotAllowedError") {
+        setPushStatus("Notification permission was blocked by the browser.");
+      } else if (err instanceof DOMException && err.name === "AbortError") {
+        setPushStatus(
+          "Push service registration failed. If using Brave, enable Google services for push messaging in browser settings."
+        );
+      } else if (err instanceof Error && err.message) {
+        setPushStatus(`Could not register push subscription: ${err.message}`);
+      } else {
+        setPushStatus("Could not register push subscription.");
+      }
     } finally {
       setPushBusy(false);
     }
@@ -143,6 +239,8 @@ export function SectionNotifications({
           ? `Sent test push to ${d.sent} device(s).`
           : "No active push endpoints delivered."
       );
+    } else {
+      setPushStatus("Failed to send test push.");
     }
   }
 

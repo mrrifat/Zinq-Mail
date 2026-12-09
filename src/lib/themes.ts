@@ -154,11 +154,17 @@ export function isThemeSidebarLight(themeId: ThemeId): boolean {
   return isLightHex(theme.swatches[0]);
 }
 
-export function applyZinqTheme(themeId: ThemeId) {
+export function applyZinqTheme(
+  themeId: ThemeId,
+  options: { persist?: boolean } = {}
+) {
+  const { persist = true } = options;
   const theme = ZINQ_THEMES.find((t) => t.id === themeId) || ZINQ_THEMES[0];
   document.documentElement.setAttribute("data-theme", theme.id);
   document.documentElement.classList.toggle("dark", theme.isDark);
-  localStorage.setItem("zinq_theme_id", theme.id);
+  if (persist) {
+    localStorage.setItem("zinq_theme_id", theme.id);
+  }
 }
 
 /** Resolve active theme, honoring OS dark-mode preference when followSystemDark is enabled. */

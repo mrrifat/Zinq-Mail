@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -17,7 +17,22 @@ export async function GET() {
       .get(user.id) as { c: number }
   ).c;
 
-  return NextResponse.json({ subscribed: count > 0, count });
+  const endpoint = req.nextUrl.searchParams.get("endpoint");
+  let endpointSubscribed = false;
+  if (endpoint) {
+    const row = db
+      .prepare(
+        "SELECT id FROM push_subscriptions WHERE user_id = ? AND endpoint = ?"
+      )
+      .get(user.id, endpoint) as { id: string } | undefined;
+    endpointSubscribed = Boolean(row);
+  }
+
+  return NextResponse.json({
+    subscribed: count > 0,
+    count,
+    endpointSubscribed,
+  });
 }
 
 const subSchema = z.object({

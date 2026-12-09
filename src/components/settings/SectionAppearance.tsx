@@ -23,7 +23,7 @@ export function SectionAppearance({
     ZINQ_THEMES.find((t) => t.id === prefs.themeId) || ZINQ_THEMES[0];
 
   function selectTheme(id: ThemeId) {
-    onChange({ themeId: id });
+    onChange({ themeId: id, followSystemDark: false });
   }
 
   return (
@@ -110,10 +110,7 @@ export function SectionAppearance({
         title="Accent preview"
         description="Live preview of buttons, badges, and active highlights."
       >
-        <div
-          data-theme={currentTheme.id}
-          className="py-2 flex flex-wrap items-center gap-3"
-        >
+        <div className="py-2 flex flex-wrap items-center gap-3">
           <span
             style={{
               backgroundColor: "var(--env-accent)",
