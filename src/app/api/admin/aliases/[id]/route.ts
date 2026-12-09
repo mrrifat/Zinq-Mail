@@ -74,6 +74,16 @@ export async function PATCH(
     new Set(parsed.data.targets.map((t) => t.trim().toLowerCase()))
   );
 
+  const prevMembers =
+    existing.type === "shared"
+      ? (db
+          .prepare("SELECT user_id FROM shared_inbox_members WHERE alias_id = ?")
+          .all(id) as Array<{ user_id: string }>).map((r) => r.user_id)
+      : [];
+  const prevRoles = existing.type === "shared" ? getSharedInboxMemberRoles(db, id) : {};
+
+  let resolvedRolesByEmail: Record<string, SharedInboxRole> | undefined;
+
   if (nextType === "shared") {
     const memberIdsByEmail = new Map<string, string>();
     const memberIds: string[] = [];
@@ -105,6 +115,7 @@ export async function PATCH(
 
     if (parsed.data.memberRoles) {
       const rolesByUserId: Record<string, SharedInboxRole> = {};
+      resolvedRolesByEmail = {};
       for (const [key, role] of Object.entries(parsed.data.memberRoles)) {
         const normalizedKey = key.trim().toLowerCase();
         const userId =
@@ -112,6 +123,7 @@ export async function PATCH(
           (memberIds.includes(key) ? key : "");
         if (userId) {
           rolesByUserId[userId] = role;
+          resolvedRolesByEmail[normalizedKey] = role;
         }
       }
       setSharedInboxMemberRoles(db, id, rolesByUserId);
@@ -128,6 +140,30 @@ export async function PATCH(
         ...(parsed.data.settings.defaultAssigneeUserId !== undefined
           ? { defaultAssigneeUserId: nextDefaultAssignee }
           : {}),
+      });
+    }
+
+    const nextRoles = getSharedInboxMemberRoles(db, id);
+    const delegationChanged =
+      JSON.stringify(prevMembers.sort()) !== JSON.stringify([...memberIds].sort()) ||
+      JSON.stringify(prevRoles) !== JSON.stringify(nextRoles);
+    if (delegationChanged) {
+      recordAdminAudit(db, {
+        orgId,
+        actorId: actor.id,
+        actorEmail: actor.email,
+        action: "shared_mailbox.delegation_updated",
+        target: existing.address,
+        metadata: {
+          readers: targets,
+          sendAs: targets.filter(
+            (e) => (resolvedRolesByEmail?.[e] ?? "member") !== "readonly"
+          ),
+          readOnly: targets.filter(
+            (e) => (resolvedRolesByEmail?.[e] ?? "member") === "readonly"
+          ),
+        },
+        ip: getClientIp(req.headers),
       });
     }
   } else {
@@ -147,7 +183,11 @@ export async function PATCH(
     actorEmail: actor.email,
     action: "address.updated",
     target: existing.address,
-    metadata: { type: nextType, targets },
+    metadata: {
+      type: nextType,
+      targets,
+      ...(resolvedRolesByEmail ? { memberRoles: resolvedRolesByEmail } : {}),
+    },
     ip: getClientIp(req.headers),
   });
 

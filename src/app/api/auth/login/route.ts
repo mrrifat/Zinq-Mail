@@ -9,6 +9,7 @@ import { verifyAndConsumeRecoveryCode } from "@/lib/security/recovery-codes";
 import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
 import { logSecurityEvent } from "@/lib/security/events";
 import { completeLogin, requestMeta, signFlowToken } from "@/lib/security/login-flow";
+import { getMustChangePassword } from "@/lib/admin/invites";
 import { checkOrgIpPolicy, getOrgSecurityPolicy } from "@/lib/security/org-policy";
 import { getSsoConfig } from "@ee/sso";
 
@@ -142,6 +143,18 @@ export async function POST(req: NextRequest) {
           requires2faSetup: true,
           setupToken,
           error: "Your organisation requires two-factor authentication. Set it up to continue.",
+        },
+        { status: 401 }
+      );
+    }
+
+    if (getMustChangePassword(db, user.id)) {
+      const flowToken = await signFlowToken("password-change", { userId: user.id });
+      return NextResponse.json(
+        {
+          requiresPasswordChange: true,
+          flowToken,
+          error: "Choose a new password before signing in.",
         },
         { status: 401 }
       );

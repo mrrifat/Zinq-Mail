@@ -1,7 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
+import { sanitizeEmailHtml } from "../sanitize-html";
 
 export interface OrgMailPolicy {
   outboundDisclaimer: string;
+  disclaimerEnabled: boolean;
   blockedExtensions: string[];
   autoBccCompliance: string;
   maxAttachmentMb: number;
@@ -11,6 +13,7 @@ export type GroupPostPermission = "anyone" | "org_only";
 
 export const DEFAULT_ORG_MAIL_POLICY: OrgMailPolicy = {
   outboundDisclaimer: "",
+  disclaimerEnabled: true,
   blockedExtensions: [],
   autoBccCompliance: "",
   maxAttachmentMb: 0,
@@ -32,6 +35,11 @@ export function ensureOrgMailPolicyTables(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS group_settings (
       alias_id TEXT PRIMARY KEY,
       post_permission TEXT NOT NULL DEFAULT 'anyone',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS org_disclaimer_flags (
+      org_id TEXT PRIMARY KEY,
+      enabled INTEGER NOT NULL DEFAULT 1,
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
@@ -79,8 +87,13 @@ export function getOrgMailPolicy(
     blockedExtensions = [];
   }
 
+  const flagRow = db
+    .prepare("SELECT enabled FROM org_disclaimer_flags WHERE org_id = ?")
+    .get(orgId) as { enabled: number } | undefined;
+
   return {
     outboundDisclaimer: row.outbound_disclaimer || "",
+    disclaimerEnabled: flagRow ? flagRow.enabled === 1 : true,
     blockedExtensions,
     autoBccCompliance: row.auto_bcc_compliance || "",
     maxAttachmentMb: Number(row.max_attachment_mb || 0),
@@ -97,8 +110,12 @@ export function upsertOrgMailPolicy(
   const next: OrgMailPolicy = {
     outboundDisclaimer:
       policy.outboundDisclaimer !== undefined
-        ? policy.outboundDisclaimer.trim()
+        ? sanitizeEmailHtml(policy.outboundDisclaimer.trim())
         : current.outboundDisclaimer,
+    disclaimerEnabled:
+      policy.disclaimerEnabled !== undefined
+        ? Boolean(policy.disclaimerEnabled)
+        : current.disclaimerEnabled,
     blockedExtensions:
       policy.blockedExtensions !== undefined
         ? normalizeExtensions(policy.blockedExtensions)
@@ -131,6 +148,14 @@ export function upsertOrgMailPolicy(
     next.autoBccCompliance,
     next.maxAttachmentMb
   );
+
+  db.prepare(
+    `INSERT INTO org_disclaimer_flags (org_id, enabled, updated_at)
+     VALUES (?, ?, datetime('now'))
+     ON CONFLICT (org_id) DO UPDATE SET
+       enabled = EXCLUDED.enabled,
+       updated_at = datetime('now')`
+  ).run(orgId, next.disclaimerEnabled ? 1 : 0);
 
   return next;
 }

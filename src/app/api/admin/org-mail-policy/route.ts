@@ -25,6 +25,7 @@ export async function GET() {
 
 const patchPolicySchema = z.object({
   outboundDisclaimer: z.string().max(4000).optional(),
+  disclaimerEnabled: z.boolean().optional(),
   blockedExtensions: z.array(z.string().max(20)).max(100).optional(),
   autoBccCompliance: z.string().max(254).optional(),
   maxAttachmentMb: z.number().min(0).max(100).optional(),
@@ -70,6 +71,7 @@ export async function PATCH(req: NextRequest) {
     target: orgId,
     metadata: {
       hasDisclaimer: Boolean(policy.outboundDisclaimer),
+      disclaimerEnabled: policy.disclaimerEnabled,
       blockedExtensionsCount: policy.blockedExtensions.length,
       hasComplianceBcc: Boolean(policy.autoBccCompliance),
       maxAttachmentMb: policy.maxAttachmentMb,

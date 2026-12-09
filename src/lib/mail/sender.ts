@@ -172,15 +172,29 @@ export async function sendEmail(input: SendMailInput): Promise<{
     input.textBody = dlp.redactedTextBody;
     input.htmlBody = dlp.redactedHtmlBody;
 
-    if (mailPolicy.outboundDisclaimer && !input.rawMessage) {
-      input.textBody = `${input.textBody || ""}\n\n--\n${mailPolicy.outboundDisclaimer}`;
+    if (mailPolicy.disclaimerEnabled && mailPolicy.outboundDisclaimer && !input.rawMessage) {
+      const plainFooter = mailPolicy.outboundDisclaimer
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/(p|div|li|tr)>/gi, "\n")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .trim();
+      if (plainFooter) {
+        input.textBody = `${input.textBody || ""}\n\n--\n${plainFooter}`;
+      }
+      const footerHtml = `<div style="border-top:1px solid #e5e7eb;margin-top:16px;padding-top:12px;font-size:12px;color:#6b7280">${mailPolicy.outboundDisclaimer}</div>`;
       if (input.htmlBody) {
-        const escaped = mailPolicy.outboundDisclaimer
+        input.htmlBody = `${input.htmlBody}${footerHtml}`;
+      } else if (input.textBody) {
+        const escapedBody = (input.textBody.split("\n\n--\n")[0] || "")
           .replace(/&/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;")
           .replace(/\n/g, "<br>");
-        input.htmlBody = `${input.htmlBody}<hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0"><p style="font-size:12px;color:#6b7280">${escaped}</p>`;
+        input.htmlBody = `<div>${escapedBody}</div>${footerHtml}`;
       }
     }
 

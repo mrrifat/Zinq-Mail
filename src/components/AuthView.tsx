@@ -36,6 +36,9 @@ export function AuthView({
   const [requires2fa, setRequires2fa] = useState(false);
   const [totpCode, setTotpCode] = useState("");
   const [setupToken, setSetupToken] = useState("");
+  const [passwordChangeToken, setPasswordChangeToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [domainId, setDomainId] = useState(domains[0]?.id || "");
@@ -64,6 +67,10 @@ export function AuthView({
         if (data.requires2fa) setRequires2fa(true);
         if (data.requires2faSetup && data.setupToken) {
           setSetupToken(data.setupToken);
+          return;
+        }
+        if (data.requiresPasswordChange && data.flowToken) {
+          setPasswordChangeToken(data.flowToken);
           return;
         }
         setError(data.error || "Sign in failed");
@@ -170,6 +177,83 @@ export function AuthView({
               onSuccess={onSuccess}
               onCancel={() => setSetupToken("")}
             />
+          ) : mode === "login" && passwordChangeToken ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (newPassword.length < 10) {
+                  setError("Password must be at least 10 characters");
+                  return;
+                }
+                if (newPassword !== confirmNewPassword) {
+                  setError("Passwords do not match");
+                  return;
+                }
+                setLoading(true);
+                setError("");
+                try {
+                  const res = await fetch("/api/auth/change-password", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ flowToken: passwordChangeToken, newPassword }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setError(data.error || "Could not update password");
+                    return;
+                  }
+                  onSuccess();
+                } catch {
+                  setError("Network error while updating password");
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              className="space-y-4"
+            >
+              <div className="text-sm font-semibold text-[var(--env-ink)]">
+                Choose a new password
+              </div>
+              <p className="text-xs text-[var(--env-muted)]">
+                Your administrator set a temporary password. Choose your own password (at least 10 characters) to continue.
+              </p>
+              <div>
+                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                  New password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={10}
+                  autoFocus
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 10 characters"
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-input-bg)] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                  Confirm new password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={10}
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Repeat password"
+                  className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-input-bg)] text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 rounded-lg bg-[#C94A1E] hover:bg-[#B13D16] text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
+              >
+                {loading ? "Saving..." : "Set password and sign in"}
+              </button>
+            </form>
           ) : mode === "login" ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>

@@ -1215,11 +1215,26 @@ export function WebmailApp({
           >
             <Menu className="h-5 w-5" />
           </button>
-          <img
-            src={isLightSidebar ? "/zinq-logo.svg" : "/zinq-logo-dark.svg"}
-            alt="Zinq Mail"
-            className="h-[25px] w-auto hidden sm:block"
-          />
+          {isLightSidebar ? (
+            <>
+              <img
+                src="/zinq-logo.svg"
+                alt="Zinq Mail"
+                className="h-[25px] w-auto hidden sm:block dark:sm:hidden"
+              />
+              <img
+                src="/zinq-logo-dark.svg"
+                alt="Zinq Mail"
+                className="h-[25px] w-auto hidden dark:sm:block"
+              />
+            </>
+          ) : (
+            <img
+              src="/zinq-logo-dark.svg"
+              alt="Zinq Mail"
+              className="h-[25px] w-auto hidden sm:block"
+            />
+          )}
           <div className="relative hidden lg:block ml-auto mr-2">
             <button
               type="button"
@@ -1771,11 +1786,26 @@ export function WebmailApp({
           } fixed lg:static inset-y-0 left-0 z-40 w-[260px] lg:w-[232px] flex flex-col shrink-0 transition-transform duration-200 lg:transition-none`}
         >
           <div className="lg:hidden h-14 flex items-center justify-between px-4">
-            <img
-              src={isLightSidebar ? "/zinq-logo.svg" : "/zinq-logo-dark.svg"}
-              alt="Zinq Mail"
-              className="h-[24px] w-auto"
-            />
+            {isLightSidebar ? (
+              <>
+                <img
+                  src="/zinq-logo.svg"
+                  alt="Zinq Mail"
+                  className="h-[24px] w-auto dark:hidden"
+                />
+                <img
+                  src="/zinq-logo-dark.svg"
+                  alt="Zinq Mail"
+                  className="h-[24px] w-auto hidden dark:block"
+                />
+              </>
+            ) : (
+              <img
+                src="/zinq-logo-dark.svg"
+                alt="Zinq Mail"
+                className="h-[24px] w-auto"
+              />
+            )}
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
