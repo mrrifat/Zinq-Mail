@@ -1,0 +1,54 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getDb } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
+import { DEFAULT_LABEL_COLOR } from "@/lib/labels/palette";
+import { createOrgLabel, listOrgLabels } from "@/lib/labels/org-labels";
+
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const db = getDb();
+  const orgLabels = listOrgLabels(db, user.org_id, user.id);
+  return NextResponse.json({ orgLabels });
+}
+
+const createSchema = z.object({
+  name: z.string().trim().min(1).max(48),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .default(DEFAULT_LABEL_COLOR),
+});
+
+export async function POST(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const parsed = createSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Valid label name and hex color required" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const result = createOrgLabel(db, user, parsed.data);
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+  return NextResponse.json({ orgLabel: result.label });
+}

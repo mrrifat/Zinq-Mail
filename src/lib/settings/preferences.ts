@@ -60,7 +60,7 @@ export const userPreferencesSchema = z.object({
   spamSensitivity: z.enum(["standard", "strict"]).default("standard"),
 
   // 9. Labels & folders
-  autoLabelMessages: z.boolean().default(true),
+  autoLabelMessages: z.boolean().default(false),
   blockEmailTrackers: z.boolean().default(true),
   proxyExternalImages: z.boolean().default(true),
   sidebarPrefs: z
@@ -68,6 +68,7 @@ export const userPreferencesSchema = z.object({
       z.string(),
       z.object({
         hidden: z.boolean().optional(),
+        hideInList: z.boolean().optional(),
         showUnread: z.boolean().optional(),
         order: z.number().int().optional(),
       })

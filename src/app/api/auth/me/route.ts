@@ -9,6 +9,9 @@ import {
 import { isDemoModeEnabled } from "@/lib/demo";
 import { isPlatformUser } from "@/lib/superadmin-auth";
 import { getOrgBranding, getUserAvatar } from "@/lib/branding";
+import { ensureExistingMailboxesLabelsReset } from "@/lib/labels/schema";
+import { listUserLabelsWithCounts } from "@/app/api/labels/route";
+import { listOrgLabels } from "@/lib/labels/org-labels";
 
 export async function GET() {
   const db = getDb();
@@ -51,11 +54,9 @@ export async function GET() {
     verified: number;
   }[];
 
-  const labels = db
-    .prepare(
-      "SELECT id, name, color FROM labels WHERE user_id = ? ORDER BY name ASC"
-    )
-    .all(user.id);
+  ensureExistingMailboxesLabelsReset(db);
+  const labels = listUserLabelsWithCounts(db, user.id);
+  const orgLabels = listOrgLabels(db, user.org_id, user.id);
 
   const sharedInboxes = db
     .prepare(
@@ -91,6 +92,7 @@ export async function GET() {
     hasUsers: true,
     domains,
     labels,
+    orgLabels,
     sharedInboxes,
     allowSignup,
   });

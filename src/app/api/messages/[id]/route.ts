@@ -11,6 +11,13 @@ import { learnFromMove } from "@/lib/mail/spam-learn";
 import { getMessageUnsubscribeInfo } from "@/lib/mail/unsubscribe";
 import { getSharedThreadCollab } from "@/lib/mail/shared-collab";
 import { resolveSenderBrandLogo } from "@/lib/branding";
+import { getSenderMetaForMessages } from "@/lib/mail/sender-meta";
+import { ensureLabelSystemTables } from "@/lib/labels/schema";
+import {
+  recordAutoLabelFeedback,
+  recordManualLabelDomainUsage,
+} from "@/lib/labels/auto-label";
+import { FREE_ORG_ID } from "@/lib/free/constants";
 
 export async function GET(
   _req: NextRequest,
@@ -54,14 +61,46 @@ export async function GET(
     )
     .all(id);
 
-  const labels = db
-    .prepare(
-      `SELECT l.id, l.name, l.color
-       FROM message_labels ml
-       JOIN labels l ON l.id = ml.label_id
-       WHERE ml.message_id = ?`
-    )
-    .all(id);
+  ensureLabelSystemTables(db);
+  const personalLabels = (
+    db
+      .prepare(
+        `SELECT l.id, l.name, l.color, COALESCE(mlm.is_auto, 0) as is_auto
+         FROM message_labels ml
+         JOIN labels l ON l.id = ml.label_id
+         LEFT JOIN message_label_meta mlm ON mlm.message_id = ml.message_id AND mlm.label_id = ml.label_id
+         WHERE ml.message_id = ?`
+      )
+      .all(id) as Array<{ id: string; name: string; color: string; is_auto: number }>
+  ).map((r) => ({
+    id: r.id,
+    name: r.name,
+    color: r.color,
+    isAuto: Boolean(r.is_auto),
+    isOrg: false,
+  }));
+
+  const orgLabels =
+    user.org_id && user.org_id !== FREE_ORG_ID
+      ? (
+          db
+            .prepare(
+              `SELECT ol.id, ol.name, ol.color
+               FROM message_org_labels mol
+               JOIN org_labels ol ON ol.id = mol.org_label_id
+               WHERE mol.message_id = ? AND ol.org_id = ?`
+            )
+            .all(id, user.org_id) as Array<{ id: string; name: string; color: string }>
+        ).map((r) => ({
+          id: r.id,
+          name: r.name,
+          color: r.color,
+          isAuto: false,
+          isOrg: true,
+        }))
+      : [];
+
+  const labels = [...personalLabels, ...orgLabels];
 
   const threadMessages = db
     .prepare(
@@ -111,9 +150,16 @@ export async function GET(
     ? getSharedThreadCollab(db, sharedAliasId, String(msg.thread_id || ""))
     : null;
 
+  const senderMetaMap = getSenderMetaForMessages(
+    db,
+    [id, ...threadMessages.map((t) => String(t.id))]
+  );
+  const msgSenderMeta = senderMetaMap.get(id) || null;
+
   return NextResponse.json({
     message: {
       ...msg,
+      sender_meta: msgSenderMeta,
       risk: riskOf(msg),
       smime: smime.get(id) || null,
       unsubscribe,
@@ -127,6 +173,7 @@ export async function GET(
     senderBrandLogo: resolveSenderBrandLogo(db, String(msg.from_email || "")),
     thread: threadMessages.map((t) => ({
       ...t,
+      sender_meta: senderMetaMap.get(String(t.id)) || null,
       risk: riskOf(t),
       smime: smime.get(String(t.id)) || null,
       to_emails: JSON.parse((t.to_emails as string) || "[]"),
@@ -143,6 +190,8 @@ const patchSchema = z.object({
     .optional(),
   addLabelId: z.string().optional(),
   removeLabelId: z.string().optional(),
+  addOrgLabelId: z.string().optional(),
+  removeOrgLabelId: z.string().optional(),
   snoozedUntil: z.string().nullable().optional(),
   remindAt: z.string().nullable().optional(),
   reminderNote: z.string().max(240).optional(),
@@ -167,8 +216,8 @@ export async function PATCH(
 
   const db = getDb();
   const existing = db
-    .prepare("SELECT id, folder, raw_storage_key FROM messages WHERE id = ? AND user_id = ?")
-    .get(id, user.id) as { id: string; folder: string; raw_storage_key: string | null } | undefined;
+    .prepare("SELECT id, folder, raw_storage_key, from_email FROM messages WHERE id = ? AND user_id = ?")
+    .get(id, user.id) as { id: string; folder: string; raw_storage_key: string | null; from_email: string } | undefined;
 
   if (!existing) {
     return NextResponse.json({ error: "Message not found" }, { status: 404 });
@@ -180,6 +229,8 @@ export async function PATCH(
     folder,
     addLabelId,
     removeLabelId,
+    addOrgLabelId,
+    removeOrgLabelId,
     snoozedUntil,
     remindAt,
     reminderNote,
@@ -242,14 +293,61 @@ export async function PATCH(
     ).run(id);
   }
   if (addLabelId) {
-    db.prepare(
-      "INSERT OR IGNORE INTO message_labels (message_id, label_id) VALUES (?, ?)"
-    ).run(id, addLabelId);
+    ensureLabelSystemTables(db);
+    const labelRow = db
+      .prepare("SELECT id, name FROM labels WHERE id = ? AND user_id = ?")
+      .get(addLabelId, user.id) as { id: string; name: string } | undefined;
+    if (labelRow) {
+      db.prepare(
+        "INSERT OR IGNORE INTO message_labels (message_id, label_id) VALUES (?, ?)"
+      ).run(id, addLabelId);
+      db.prepare(
+        "DELETE FROM message_label_meta WHERE message_id = ? AND label_id = ?"
+      ).run(id, addLabelId);
+      recordManualLabelDomainUsage(db, user.id, existing.from_email, labelRow.name);
+    }
   }
   if (removeLabelId) {
+    ensureLabelSystemTables(db);
+    const labelRow = db
+      .prepare("SELECT id, name FROM labels WHERE id = ? AND user_id = ?")
+      .get(removeLabelId, user.id) as { id: string; name: string } | undefined;
+    const meta = db
+      .prepare(
+        "SELECT is_auto FROM message_label_meta WHERE message_id = ? AND label_id = ?"
+      )
+      .get(id, removeLabelId) as { is_auto: number } | undefined;
+    if (labelRow && meta?.is_auto === 1) {
+      recordAutoLabelFeedback(db, user.id, existing.from_email, labelRow.name);
+    }
     db.prepare(
       "DELETE FROM message_labels WHERE message_id = ? AND label_id = ?"
     ).run(id, removeLabelId);
+    db.prepare(
+      "DELETE FROM message_label_meta WHERE message_id = ? AND label_id = ?"
+    ).run(id, removeLabelId);
+  }
+  if (addOrgLabelId && user.org_id && user.org_id !== FREE_ORG_ID) {
+    ensureLabelSystemTables(db);
+    const orgLabel = db
+      .prepare("SELECT id FROM org_labels WHERE id = ? AND org_id = ?")
+      .get(addOrgLabelId, user.org_id) as { id: string } | undefined;
+    if (orgLabel) {
+      db.prepare(
+        "INSERT OR IGNORE INTO message_org_labels (message_id, org_label_id, applied_by) VALUES (?, ?, ?)"
+      ).run(id, addOrgLabelId, user.id);
+    }
+  }
+  if (removeOrgLabelId && user.org_id && user.org_id !== FREE_ORG_ID) {
+    ensureLabelSystemTables(db);
+    const orgLabel = db
+      .prepare("SELECT id FROM org_labels WHERE id = ? AND org_id = ?")
+      .get(removeOrgLabelId, user.org_id) as { id: string } | undefined;
+    if (orgLabel) {
+      db.prepare(
+        "DELETE FROM message_org_labels WHERE message_id = ? AND org_label_id = ?"
+      ).run(id, removeOrgLabelId);
+    }
   }
 
   // Tell connected mail apps (IMAP IDLE) right away instead of on their next poll.

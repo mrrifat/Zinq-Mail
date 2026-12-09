@@ -1,4 +1,5 @@
 import { FREE_ORG_ID } from "../free/constants";
+import { LABEL_PALETTE } from "./palette";
 
 export type LabelAccountType = "personal" | "organization";
 
@@ -7,30 +8,44 @@ export interface DefaultLabelPreset {
   color: string;
 }
 
+const colorById = (id: string) =>
+  LABEL_PALETTE.find((p) => p.id === id)?.dot || LABEL_PALETTE[0].dot;
+
 /**
- * Pre-configured labels for personal mailboxes (Zinq Free / Zinq Personal),
- * modeled after personal webmail conventions (life admin, finances, travel, triage).
+ * Starter labels for personal mailboxes (at most 3 neutral/essential ones).
  */
 export const PERSONAL_DEFAULT_LABELS: readonly DefaultLabelPreset[] = [
-  { name: "Important", color: "#ef4444" },
-  { name: "Personal", color: "#10b981" },
-  { name: "Finance", color: "#0d9488" },
-  { name: "Receipts", color: "#f59e0b" },
-  { name: "Travel", color: "#3b82f6" },
-  { name: "Newsletters", color: "#8b5cf6" },
+  { name: "Important", color: colorById("red") },
+  { name: "Receipts", color: colorById("amber") },
+  { name: "Follow up", color: colorById("indigo") },
 ];
 
 /**
- * Pre-configured labels for organization mailboxes (custom-domain teams & businesses),
- * modeled after business/workspace email conventions (triage, clients, projects, billing).
+ * Starter labels for organization mailboxes (at most 3).
  */
 export const ORGANIZATION_DEFAULT_LABELS: readonly DefaultLabelPreset[] = [
-  { name: "Action Required", color: "#ef4444" },
-  { name: "Clients", color: "#3b82f6" },
-  { name: "Projects", color: "#8b5cf6" },
-  { name: "Team", color: "#10b981" },
-  { name: "Invoices", color: "#f59e0b" },
-  { name: "Waiting", color: "#64748b" },
+  { name: "Important", color: colorById("red") },
+  { name: "Clients", color: colorById("blue") },
+  { name: "Follow up", color: colorById("indigo") },
+];
+
+/**
+ * Optional one-click suggestions shown in Settings > Labels ("Add suggested labels").
+ */
+export const SUGGESTED_PERSONAL_LABELS: readonly DefaultLabelPreset[] = [
+  { name: "Personal", color: colorById("emerald") },
+  { name: "Finance", color: colorById("teal") },
+  { name: "Travel", color: colorById("cyan") },
+  { name: "Newsletters", color: colorById("violet") },
+  { name: "Action Required", color: colorById("rose") },
+];
+
+export const SUGGESTED_ORGANIZATION_LABELS: readonly DefaultLabelPreset[] = [
+  { name: "Action Required", color: colorById("rose") },
+  { name: "Projects", color: colorById("violet") },
+  { name: "Team", color: colorById("emerald") },
+  { name: "Invoices", color: colorById("amber") },
+  { name: "Waiting", color: colorById("slate") },
 ];
 
 export function getLabelAccountTypeForOrg(
@@ -45,4 +60,12 @@ export function getDefaultLabelsForAccountType(
   return accountType === "personal"
     ? PERSONAL_DEFAULT_LABELS
     : ORGANIZATION_DEFAULT_LABELS;
+}
+
+export function getSuggestedLabelsForAccountType(
+  accountType: LabelAccountType
+): readonly DefaultLabelPreset[] {
+  return accountType === "personal"
+    ? SUGGESTED_PERSONAL_LABELS
+    : SUGGESTED_ORGANIZATION_LABELS;
 }

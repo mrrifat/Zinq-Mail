@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { getUserPreferences } from "../settings/preferences";
 import { evaluateOutboundRuleLabels } from "../mail/rules-engine";
 import { getLabelAccountTypeForOrg } from "./defaults";
+import { ensureLabelSystemTables } from "./schema";
 
 export interface AutoLabelInput {
   userId: string;
@@ -16,10 +17,41 @@ export interface AutoLabelInput {
   sizeBytes?: number;
   listUnsubscribe?: string;
   precedence?: string;
+  autoSubmitted?: string;
+  listId?: string;
 }
 
 const AUTOMATED_SENDER_RE =
-  /^(no-?reply|donotreply|do-not-reply|newsletter|digest|notifications?|mailer-daemon|bounce|updates?)@/i;
+  /^(no-?reply|donotreply|do-not-reply|newsletter|digest|notifications?|mailer-daemon|bounce|updates?|alerts?|automated|system|robot|noreply-[a-z0-9_-]+)@/i;
+
+const KNOWN_SERVICE_DOMAINS = new Set([
+  "amazonaws.com",
+  "aws.amazon.com",
+  "amazon.com",
+  "github.com",
+  "stripe.com",
+  "paypal.com",
+  "google.com",
+  "accounts.google.com",
+  "microsoft.com",
+  "apple.com",
+  "cloudflare.com",
+  "vercel.com",
+  "netlify.com",
+  "sendgrid.net",
+  "mailgun.org",
+  "postmarkapp.com",
+  "intercom.io",
+  "zendesk.com",
+  "atlassian.com",
+  "slack.com",
+  "linear.app",
+  "notion.so",
+  "figma.com",
+  "shopify.com",
+  "digitalocean.com",
+  "hetzner.com",
+]);
 
 const NEWSLETTER_BODY_RE =
   /\b(unsubscribe|manage (your )?(email )?preferences|opt out|view in browser)\b/i;
@@ -34,7 +66,7 @@ const TRAVEL_RE =
   /\b(flight|airline|boarding pass|hotel reservation|check-in|itinerary|car rental|airbnb|booking confirmation|e-ticket|pnr)\b/i;
 
 const IMPORTANT_RE =
-  /\b(urgent|asap|security alert|verify your|verification code|password reset|suspicious sign-?in|deadline|interview|action required)\b/i;
+  /\b(urgent|asap|deadline|interview)\b/i;
 
 const INVOICE_RE =
   /\b(invoice|purchase order|po #|remittance|billing statement|payment due|expense report|wire transfer|quote|retainer)\b/i;
@@ -42,33 +74,108 @@ const INVOICE_RE =
 const PROJECT_RE =
   /\b(project|milestone|deliverable|sprint|roadmap|release|deployment|kickoff|specification|spec review|pull request)\b/i;
 
-const ACTION_REQUIRED_RE =
-  /\b(action required|please review|approval needed|approve|sign off|sign-off|urgent|asap|deadline|by eod|by tomorrow)\b/i;
+const DIRECT_REQUEST_RE =
+  /\b(by eod|by end of day|by tomorrow|by monday|by tuesday|by wednesday|by thursday|by friday|by \d{1,2}(:\d{2})?\s?(am|pm)|deadline|due (on|by)|please review|please approve|please confirm|sign off|sign-off|let me know|could you|can you|would you)\b/i;
 
 const WAITING_RE =
   /(\?\s*$|let me know|please confirm|looking forward to hearing|awaiting your|follow up|following up|checking in|could you|can you)/i;
 
 function extractDomain(email: string): string {
-  const at = email.lastIndexOf("@");
+  const clean = email.trim().toLowerCase();
+  const at = clean.lastIndexOf("@");
   if (at === -1) return "";
-  return email.slice(at + 1).trim().toLowerCase();
+  return clean.slice(at + 1);
 }
 
-function isBulkOrAutomated(input: AutoLabelInput): boolean {
-  const prec = (input.precedence || "").toLowerCase();
-  if (prec === "bulk" || prec === "list" || prec === "junk") return true;
-  if (input.listUnsubscribe) return true;
-  if (AUTOMATED_SENDER_RE.test(input.fromEmail)) return true;
+function isKnownServiceDomain(domain: string): boolean {
+  if (!domain) return false;
+  if (KNOWN_SERVICE_DOMAINS.has(domain)) return true;
+  for (const svc of KNOWN_SERVICE_DOMAINS) {
+    if (domain.endsWith(`.${svc}`)) return true;
+  }
+  return false;
+}
+
+function stripQuotedText(text: string): string {
+  const lines = text.split(/\r?\n/);
+  const kept: string[] = [];
+  for (const line of lines) {
+    if (/^\s*>/.test(line)) continue;
+    if (/^On .+ wrote:\s*$/i.test(line)) break;
+    kept.push(line);
+  }
+  return kept.join("\n");
+}
+
+export function isBulkOrAutomated(input: AutoLabelInput): boolean {
+  const prec = (input.precedence || "").trim().toLowerCase();
+  if (prec === "bulk" || prec === "list" || prec === "junk" || prec === "auto-reply") {
+    return true;
+  }
+  const autoSub = (input.autoSubmitted || "").trim().toLowerCase();
+  if (autoSub && autoSub !== "no") {
+    return true;
+  }
+  if (input.listId && input.listId.trim()) return true;
+  if (input.listUnsubscribe && input.listUnsubscribe.trim()) return true;
+  if (AUTOMATED_SENDER_RE.test(input.fromEmail.trim())) return true;
+  if (isKnownServiceDomain(extractDomain(input.fromEmail))) return true;
   const combined = `${input.textBody.slice(0, 2000)}\n${(input.htmlBody || "").slice(0, 2000)}`;
   return NEWSLETTER_BODY_RE.test(combined);
 }
 
-function detectPersonalLabels(input: AutoLabelInput): string[] {
+function hasDirectHumanRequest(input: AutoLabelInput): boolean {
+  const cleanBody = stripQuotedText(input.textBody.slice(0, 2500));
+  const text = `${input.subject}\n${cleanBody}`;
+  if (DIRECT_REQUEST_RE.test(text)) return true;
+  return /\?/.test(cleanBody);
+}
+
+function isClientSender(
+  db: DatabaseSync,
+  userId: string,
+  senderEmail: string
+): boolean {
+  const cleanEmail = senderEmail.trim().toLowerCase();
+  const domain = extractDomain(cleanEmail);
+  if (!cleanEmail) return false;
+
+  const contact = db
+    .prepare(
+      `SELECT is_client, notes FROM contacts
+       WHERE user_id = ? AND lower(email) = ?`
+    )
+    .get(userId, cleanEmail) as
+    | { is_client?: number; notes?: string }
+    | undefined;
+
+  if (contact) {
+    if (contact.is_client === 1) return true;
+    if (contact.notes && /\bclient\b/i.test(contact.notes)) return true;
+  }
+
+  if (domain) {
+    const hist = db
+      .prepare(
+        `SELECT manual_count FROM label_domain_history
+         WHERE user_id = ? AND sender_domain = ? AND label_name = 'clients'`
+      )
+      .get(userId, domain) as { manual_count: number } | undefined;
+    if (hist && hist.manual_count >= 2) return true;
+  }
+
+  return false;
+}
+
+function detectPersonalLabels(
+  db: DatabaseSync,
+  input: AutoLabelInput
+): string[] {
   const names: string[] = [];
   const text = `${input.subject}\n${input.textBody.slice(0, 2500)}`;
   const bulk = isBulkOrAutomated(input);
 
-  if (input.direction === "inbound" && bulk) {
+  if (input.direction === "inbound" && bulk && NEWSLETTER_BODY_RE.test(text + (input.htmlBody || ""))) {
     names.push("Newsletters");
   }
   if (RECEIPT_RE.test(text)) {
@@ -83,14 +190,19 @@ function detectPersonalLabels(input: AutoLabelInput): string[] {
   if (!bulk && IMPORTANT_RE.test(text)) {
     names.push("Important");
   }
-  if (names.length === 0 && !bulk) {
-    names.push("Personal");
+  if (!bulk && input.direction === "inbound" && hasDirectHumanRequest(input)) {
+    names.push("Action Required");
+    names.push("Follow up");
+  }
+  if (input.direction === "outbound" && WAITING_RE.test(text)) {
+    names.push("Follow up");
   }
 
   return names;
 }
 
 function detectOrganizationLabels(
+  db: DatabaseSync,
   input: AutoLabelInput,
   orgDomains: Set<string>
 ): string[] {
@@ -104,15 +216,19 @@ function detectOrganizationLabels(
   if (PROJECT_RE.test(text)) {
     names.push("Projects");
   }
-  if (ACTION_REQUIRED_RE.test(text) && !bulk) {
+  if (!bulk && IMPORTANT_RE.test(text)) {
+    names.push("Important");
+  }
+  if (!bulk && input.direction === "inbound" && hasDirectHumanRequest(input)) {
     names.push("Action Required");
+    names.push("Follow up");
   }
 
   if (input.direction === "inbound") {
     const senderDomain = extractDomain(input.fromEmail);
     if (senderDomain && orgDomains.has(senderDomain)) {
       names.push("Team");
-    } else if (!bulk) {
+    } else if (!bulk && isClientSender(db, input.userId, input.fromEmail)) {
       names.push("Clients");
     }
   } else {
@@ -121,10 +237,17 @@ function detectOrganizationLabels(
       .filter(Boolean);
     if (recipientDomains.length > 0) {
       const allInternal = recipientDomains.every((d) => orgDomains.has(d));
-      names.push(allInternal ? "Team" : "Clients");
+      if (allInternal) {
+        names.push("Team");
+      } else if (
+        input.toEmails.some((e) => isClientSender(db, input.userId, e))
+      ) {
+        names.push("Clients");
+      }
     }
     if (WAITING_RE.test(text)) {
       names.push("Waiting");
+      names.push("Follow up");
     }
   }
 
@@ -133,13 +256,14 @@ function detectOrganizationLabels(
 
 /**
  * Computes matching label IDs from the user's existing labels for an
- * incoming or outgoing message. Respects the `autoLabelMessages` preference
- * and never creates new labels if the user deleted them.
+ * incoming or outgoing message. Respects the `autoLabelMessages` preference,
+ * negative sender feedback, and never creates new labels.
  */
 export function computeAutoLabelIds(
   db: DatabaseSync,
   input: AutoLabelInput
 ): string[] {
+  ensureLabelSystemTables(db);
   const prefs = getUserPreferences(db, input.userId);
   if (!prefs.autoLabelMessages) {
     return [];
@@ -166,7 +290,7 @@ export function computeAutoLabelIds(
   let candidateNames: string[];
 
   if (accountType === "personal") {
-    candidateNames = detectPersonalLabels(input);
+    candidateNames = detectPersonalLabels(db, input);
   } else {
     const domainRows = userRow?.org_id
       ? (db
@@ -176,12 +300,25 @@ export function computeAutoLabelIds(
     const orgDomains = new Set(
       domainRows.map((d) => d.name.trim().toLowerCase())
     );
-    candidateNames = detectOrganizationLabels(input, orgDomains);
+    candidateNames = detectOrganizationLabels(db, input, orgDomains);
   }
+
+  // Filter out labels the user previously removed from this sender.
+  const senderEmail = input.fromEmail.trim().toLowerCase();
+  const suppressedRows = senderEmail
+    ? (db
+        .prepare(
+          "SELECT label_name FROM auto_label_feedback WHERE user_id = ? AND sender_email = ?"
+        )
+        .all(input.userId, senderEmail) as Array<{ label_name: string }>)
+    : [];
+  const suppressed = new Set(suppressedRows.map((r) => r.label_name));
 
   const resolved: string[] = [];
   for (const name of candidateNames) {
-    const id = labelIdByName.get(name.toLowerCase());
+    const key = name.trim().toLowerCase();
+    if (suppressed.has(key)) continue;
+    const id = labelIdByName.get(key);
     if (id && !resolved.includes(id)) {
       resolved.push(id);
     }
@@ -190,14 +327,60 @@ export function computeAutoLabelIds(
 }
 
 /**
+ * Records that the user removed an auto-applied label from a sender so we
+ * stop applying that label to that sender in the future.
+ */
+export function recordAutoLabelFeedback(
+  db: DatabaseSync,
+  userId: string,
+  senderEmail: string,
+  labelName: string
+): void {
+  ensureLabelSystemTables(db);
+  const cleanEmail = senderEmail.trim().toLowerCase();
+  const cleanLabel = labelName.trim().toLowerCase();
+  if (!cleanEmail || !cleanLabel) return;
+
+  db.prepare(
+    `INSERT OR IGNORE INTO auto_label_feedback (user_id, sender_email, label_name)
+     VALUES (?, ?, ?)`
+  ).run(userId, cleanEmail, cleanLabel);
+}
+
+/**
+ * Records manual label application on a sender's domain (e.g. "Clients")
+ * so auto-label can learn after >= 2 manual applications.
+ */
+export function recordManualLabelDomainUsage(
+  db: DatabaseSync,
+  userId: string,
+  senderEmail: string,
+  labelName: string
+): void {
+  ensureLabelSystemTables(db);
+  const domain = extractDomain(senderEmail);
+  const cleanLabel = labelName.trim().toLowerCase();
+  if (!domain || !cleanLabel) return;
+
+  db.prepare(
+    `INSERT INTO label_domain_history (user_id, sender_domain, label_name, manual_count)
+     VALUES (?, ?, ?, 1)
+     ON CONFLICT(user_id, sender_domain, label_name)
+     DO UPDATE SET manual_count = label_domain_history.manual_count + 1`
+  ).run(userId, domain, cleanLabel);
+}
+
+/**
  * Computes and persists auto-labels (plus outbound user rules for sent mail)
- * onto `message_labels`.
+ * onto `message_labels`, marking auto-applied ones in `message_label_meta`.
  */
 export function applyAutoLabelsForMessage(
   db: DatabaseSync,
   input: AutoLabelInput & { messageId: string }
 ): string[] {
-  const labelIds = computeAutoLabelIds(db, input);
+  ensureLabelSystemTables(db);
+  const autoIds = computeAutoLabelIds(db, input);
+  const allIds = [...autoIds];
 
   if (input.direction === "outbound") {
     const ruleLabels = evaluateOutboundRuleLabels(db, input.userId, {
@@ -209,17 +392,23 @@ export function applyAutoLabelsForMessage(
       sizeBytes: input.sizeBytes ?? 0,
     });
     for (const id of ruleLabels) {
-      if (!labelIds.includes(id)) labelIds.push(id);
+      if (!allIds.includes(id)) allIds.push(id);
     }
   }
 
-  if (labelIds.length === 0) return [];
+  if (allIds.length === 0) return [];
 
   const stmt = db.prepare(
     "INSERT OR IGNORE INTO message_labels (message_id, label_id) VALUES (?, ?)"
   );
-  for (const labelId of labelIds) {
+  const metaStmt = db.prepare(
+    "INSERT OR IGNORE INTO message_label_meta (message_id, label_id, is_auto) VALUES (?, ?, 1)"
+  );
+  for (const labelId of allIds) {
     stmt.run(input.messageId, labelId);
+    if (autoIds.includes(labelId)) {
+      metaStmt.run(input.messageId, labelId);
+    }
   }
-  return labelIds;
+  return allIds;
 }

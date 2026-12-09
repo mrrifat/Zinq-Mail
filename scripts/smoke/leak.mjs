@@ -44,4 +44,14 @@ out.push(["can't delete domain with mailboxes", blocked.status === 409, blocked.
 const nd = await req(a, "POST", "/api/domains", { name: `spare${Date.now()}.com` });
 const ndel = await req(a, "DELETE", `/api/domains/${nd.data.domain.id}`);
 out.push(["delete empty domain", ndel.status === 200, ndel.status]);
+// Shared org labels stay scoped by org
+const olA = await req(a, "POST", "/api/org-labels", { name: `Shared-${Date.now()}`, color: "#2563EB" });
+out.push(["A creates shared org label", olA.status === 200 && Boolean(olA.data?.orgLabel?.id), olA.status]);
+const olBList = await req(b, "GET", "/api/org-labels");
+out.push(["B cannot list A's shared org labels", !(olBList.data?.orgLabels || []).some((l) => l.id === olA.data?.orgLabel?.id), JSON.stringify(olBList.data).slice(0, 80)]);
+const olBDel = await req(b, "DELETE", `/api/org-labels/${olA.data?.orgLabel?.id}`);
+out.push(["B cannot delete A's shared org label", olBDel.status === 404 || olBDel.status === 403, olBDel.status]);
+if (olA.data?.orgLabel?.id) {
+  await req(a, "DELETE", `/api/org-labels/${olA.data.orgLabel.id}`);
+}
 for (const [n, ok, d] of out) console.log(ok ? "ok  " : "FAIL", n, "-", d);

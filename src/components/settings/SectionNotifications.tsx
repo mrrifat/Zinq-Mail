@@ -32,6 +32,7 @@ export function SectionNotifications({
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
+  const [desktopStatus, setDesktopStatus] = useState("");
   const [canInstall, setCanInstall] = useState(
     () => typeof window !== "undefined" && Boolean(window.__zinqInstallPrompt)
   );
@@ -74,19 +75,55 @@ export function SectionNotifications({
   }, []);
 
   async function handleDesktopToggle(next: boolean) {
-    if (
-      next &&
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      Notification.permission === "default"
-    ) {
-      try {
-        await Notification.requestPermission();
-      } catch {
-        // Ignore browser denial
+    setDesktopStatus("");
+    if (next && typeof window !== "undefined" && "Notification" in window) {
+      let perm = Notification.permission;
+      if (perm === "default") {
+        try {
+          perm = await Notification.requestPermission();
+        } catch {
+          perm = "denied";
+        }
+      }
+      if (perm !== "granted") {
+        setDesktopStatus("Notification permission was denied by the browser.");
+        return;
       }
     }
     onChange({ desktopNotifications: next });
+  }
+
+  async function sendTestDesktopNotification() {
+    setDesktopStatus("");
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setDesktopStatus("Desktop notifications are not supported in this browser.");
+      return;
+    }
+    if (Notification.permission !== "granted") {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setDesktopStatus("Notification permission was denied by the browser.");
+        return;
+      }
+    }
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg && reg.showNotification) {
+        await reg.showNotification("Zinq Mail", {
+          body: "Desktop notifications are active while Zinq Mail is open.",
+          icon: "/icon-192.png",
+          tag: "zinq-test-desktop",
+        });
+      } else {
+        new Notification("Zinq Mail", {
+          body: "Desktop notifications are active while Zinq Mail is open.",
+          icon: "/icon-192.png",
+        });
+      }
+      setDesktopStatus("Sent test desktop notification.");
+    } catch {
+      setDesktopStatus("Could not display desktop notification.");
+    }
   }
 
   async function handlePushToggle(enable: boolean) {
@@ -217,7 +254,7 @@ export function SectionNotifications({
         setPushStatus("Notification permission was blocked by the browser.");
       } else if (err instanceof DOMException && err.name === "AbortError") {
         setPushStatus(
-          "Push service registration failed. If using Brave, enable Google services for push messaging in browser settings."
+          "This browser does not have a background Web Push service available. Enable Desktop notifications below to get system alerts while Zinq Mail is open."
         );
       } else if (err instanceof Error && err.message) {
         setPushStatus(`Could not register push subscription: ${err.message}`);
@@ -330,13 +367,31 @@ export function SectionNotifications({
           description="Show a system notification when new mail arrives."
           htmlFor="toggle-desktop-notif"
         >
-          <ToggleSwitch
-            id="toggle-desktop-notif"
-            label="Desktop notifications"
-            checked={prefs.desktopNotifications}
-            onChange={(val) => void handleDesktopToggle(val)}
-          />
+          <div className="flex items-center gap-2">
+            <ToggleSwitch
+              id="toggle-desktop-notif"
+              label="Desktop notifications"
+              checked={prefs.desktopNotifications}
+              onChange={(val) => void handleDesktopToggle(val)}
+            />
+            {prefs.desktopNotifications && (
+              <button
+                type="button"
+                onClick={() => void sendTestDesktopNotification()}
+                className="inline-flex items-center gap-1 rounded-lg border border-black/10 dark:border-white/15 px-2.5 py-1 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                Test
+              </button>
+            )}
+          </div>
         </SettingRow>
+
+        {desktopStatus && (
+          <p className="py-1.5 text-xs text-copper-700 dark:text-copper-400">
+            {desktopStatus}
+          </p>
+        )}
 
         <SettingRow
           label="Notification sound"

@@ -7,11 +7,15 @@ import { getDatabaseDriver, getDb, getDbAdapter } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail/sender";
 import { canSendAs } from "@/lib/mail/mail-auth";
+import { recordSenderMeta } from "@/lib/mail/sender-meta";
 import { ensureSharedCollabTables } from "@/lib/mail/shared-collab";
 import { canUseCloudFeature } from "@/lib/cloud/feature-gate";
 import { scheduleFollowUpNudge } from "@/lib/mail/followups";
 import { recordContactInteraction } from "@/lib/contacts";
 import { buildFtsMatchQuery, parseSearchFilters } from "@/lib/mail/search";
+import { ensureLabelSystemTables } from "@/lib/labels/schema";
+import { FREE_ORG_ID } from "@/lib/free/constants";
+import { cleanSnippet } from "@/lib/mail/snippet";
 import {
   ensureBackgroundScheduler,
   processDueScheduledMessages,
@@ -36,6 +40,7 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const folder = searchParams.get("folder") || "inbox";
   const labelId = searchParams.get("labelId") || "";
+  const orgLabelId = searchParams.get("orgLabelId") || "";
   const sharedAliasId = searchParams.get("sharedAliasId") || "";
   const sharedStatus = searchParams.get("sharedStatus") || "all";
   const sharedAssignee = searchParams.get("sharedAssignee") || "all";
@@ -99,7 +104,14 @@ export async function GET(req: NextRequest) {
     conditions.push("m.shared_alias_id = ''");
     params.push(user.id);
 
-    if (labelId) {
+    if (orgLabelId && user.org_id && user.org_id !== FREE_ORG_ID) {
+      ensureLabelSystemTables(db);
+      conditions.push(
+        "EXISTS (SELECT 1 FROM message_org_labels mol JOIN org_labels ol ON ol.id = mol.org_label_id WHERE mol.message_id = m.id AND mol.org_label_id = ? AND ol.org_id = ?)"
+      );
+      params.push(orgLabelId, user.org_id);
+      conditions.push("m.folder NOT IN ('trash', 'spam')");
+    } else if (labelId) {
       conditions.push(
         "EXISTS (SELECT 1 FROM message_labels ml WHERE ml.message_id = m.id AND ml.label_id = ?)"
       );
@@ -255,10 +267,11 @@ export async function GET(req: NextRequest) {
   const nextCursor = hasMore && last ? `${last.created_at}|${last.id}` : null;
 
   // Fetch labels for these messages
+  ensureLabelSystemTables(db);
   const msgIds = messages.map((m) => m.id);
   const labelsByMsg: Record<
     string,
-    Array<{ id: string; name: string; color: string }>
+    Array<{ id: string; name: string; color: string; isAuto?: boolean; isOrg?: boolean }>
   > = {};
 
   if (msgIds.length > 0) {
@@ -268,17 +281,52 @@ export async function GET(req: NextRequest) {
       id: string;
       name: string;
       color: string;
+      is_auto: number;
     }>(
-      `SELECT ml.message_id, l.id, l.name, l.color
+      `SELECT ml.message_id, l.id, l.name, l.color, COALESCE(mlm.is_auto, 0) as is_auto
        FROM message_labels ml
        JOIN labels l ON l.id = ml.label_id
+       LEFT JOIN message_label_meta mlm ON mlm.message_id = ml.message_id AND mlm.label_id = ml.label_id
        WHERE ml.message_id IN (${placeholders})`,
       ...msgIds
     );
 
     for (const r of rows) {
       if (!labelsByMsg[r.message_id]) labelsByMsg[r.message_id] = [];
-      labelsByMsg[r.message_id].push({ id: r.id, name: r.name, color: r.color });
+      labelsByMsg[r.message_id].push({
+        id: r.id,
+        name: r.name,
+        color: r.color,
+        isAuto: Boolean(r.is_auto),
+        isOrg: false,
+      });
+    }
+
+    if (user.org_id && user.org_id !== FREE_ORG_ID) {
+      const orgRows = await adapter.queryAllAsync<{
+        message_id: string;
+        id: string;
+        name: string;
+        color: string;
+      }>(
+        `SELECT mol.message_id, ol.id, ol.name, ol.color
+         FROM message_org_labels mol
+         JOIN org_labels ol ON ol.id = mol.org_label_id
+         WHERE mol.message_id IN (${placeholders}) AND ol.org_id = ?`,
+        ...msgIds,
+        user.org_id
+      );
+
+      for (const r of orgRows) {
+        if (!labelsByMsg[r.message_id]) labelsByMsg[r.message_id] = [];
+        labelsByMsg[r.message_id].push({
+          id: r.id,
+          name: r.name,
+          color: r.color,
+          isAuto: false,
+          isOrg: true,
+        });
+      }
     }
   }
 
@@ -320,6 +368,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     messages: messages.map((m) => ({
       ...m,
+      snippet: cleanSnippet(String(m.snippet || "")),
       to_emails: JSON.parse(m.to_emails || "[]"),
       cc_emails: JSON.parse(m.cc_emails || "[]"),
       labels: labelsByMsg[m.id] || [],
@@ -548,6 +597,16 @@ export async function POST(req: NextRequest) {
       threadId: data.threadId,
       attachments: data.attachments,
     });
+
+    if (result.messageId && effectiveFrom !== user.email.toLowerCase()) {
+      recordSenderMeta(db, {
+        messageId: result.messageId,
+        sentByUserId: user.id,
+        sentByEmail: user.email,
+        sentByName: user.name,
+        onBehalfOf: effectiveFrom,
+      });
+    }
 
     for (const addr of [...data.to, ...data.cc, ...data.bcc]) {
       recordContactInteraction(user.id, addr);
