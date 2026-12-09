@@ -1,16 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Mail,
-  Sparkles,
-} from "lucide-react";
+import { Terminal } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import { ZINQ_THEMES, type ThemeId } from "@/lib/themes";
-import { ThemePicker } from "./ThemePicker";
 import { PasskeySignInButton, TwoFactorSetupPanel } from "./LoginSecuritySteps";
 import { PasswordInputWithGenerator } from "./PasswordInputWithGenerator";
 import Link from "next/link";
@@ -31,7 +25,7 @@ export function AuthView({
   allowSignup,
   demoEnabled = false,
   themeId,
-  onSelectTheme,
+  onSelectTheme: _onSelectTheme,
   onSuccess,
 }: AuthViewProps) {
   const [mode, setMode] = useState<"login" | "register">(
@@ -131,101 +125,38 @@ export function AuthView({
 
   return (
     <div
-      style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="min-h-screen flex flex-col text-[#11151B] dark:text-[#EEF1EA]"
+      style={{ backgroundColor: "var(--env-canvas-bg)", color: "var(--env-text)" }}
+      className="min-h-screen flex flex-col"
     >
       {/* Minimal Webmail Header */}
-      <header className="w-full max-w-5xl mx-auto px-5 py-4 flex items-center justify-between">
+      <header className="w-full max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={isDarkTheme ? "/zinq-logo-dark.svg" : "/zinq-logo.svg"}
           alt="Zinq Mail"
-          className="h-7 w-auto"
-        />
-        <ThemePicker
-          currentTheme={themeId}
-          onSelectTheme={onSelectTheme}
-          variant={isDarkTheme ? "dark" : "light"}
+          className="h-6 w-auto"
         />
       </header>
 
-      {/* Centered Webmail Sign-In Card */}
-      <main className="flex-1 flex items-center justify-center px-4 py-8">
+      {/* Centered Webmail Sign-In */}
+      <main className="flex-1 flex flex-col items-center justify-center px-4 py-8">
         <div
           style={{
             backgroundColor: "var(--env-card-bg)",
             borderColor: "var(--env-card-border)",
           }}
-          className="w-full max-w-md rounded-2xl border shadow-xl p-6 sm:p-7"
+          className="w-full max-w-[400px] rounded-xl border p-7 sm:p-8"
         >
-          <div className="flex items-center gap-2.5 mb-5">
-            <span
-              style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
-              }}
-              className="h-9 w-9 rounded-xl flex items-center justify-center shrink-0"
-            >
-              <Mail className="h-4.5 w-4.5" />
-            </span>
-            <div>
-              <h1 className="font-[family-name:var(--font-display)] text-lg font-semibold tracking-[-0.01em]">
-                {hasUsers ? "Sign in to Webmail" : "Create Admin Mailbox"}
-              </h1>
-              <p className="text-xs text-[var(--env-muted)]">
-                Access your Zinq Mail inbox
-              </p>
-            </div>
+          <div className="mb-6">
+            <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
+              {mode === "register" ? "Set up your server" : "Sign in to Zinq Mail"}
+            </h1>
+            <p className="mt-1 text-[13px] text-[var(--env-muted)]">
+              {mode === "register"
+                ? "Create the first administrator mailbox for this server."
+                : "Enter your email and password to open your inbox."}
+            </p>
           </div>
-
-          {allowSignup && (
-            <div
-              style={{
-                backgroundColor: "var(--env-row-hover)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="flex rounded-xl border p-1 mb-5 gap-1"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("login");
-                  setError("");
-                }}
-                style={
-                  mode === "login"
-                    ? { backgroundColor: "var(--env-card-bg)" }
-                    : undefined
-                }
-                className={`flex-1 py-1.5 text-xs rounded-lg transition cursor-pointer ${
-                  mode === "login"
-                    ? "font-semibold shadow-2xs"
-                    : "text-[var(--env-muted)] hover:text-current font-medium"
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("register");
-                  setError("");
-                }}
-                style={
-                  mode === "register"
-                    ? { backgroundColor: "var(--env-card-bg)" }
-                    : undefined
-                }
-                className={`flex-1 py-1.5 text-xs rounded-lg transition cursor-pointer ${
-                  mode === "register"
-                    ? "font-semibold shadow-2xs"
-                    : "text-[var(--env-muted)] hover:text-current font-medium"
-                }`}
-              >
-                Create Mailbox
-              </button>
-            </div>
-          )}
 
           {error && (
             <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
@@ -251,16 +182,23 @@ export function AuthView({
                   autoFocus
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={`alex@${domains[0]?.name || "zinqmail.com"}`}
-                  style={{ borderColor: "var(--env-card-border)" }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
+                  placeholder={`name@${domains[0]?.name || "yourcompany.com"}`}
+                  className="w-full h-9 px-3 rounded-md border border-[var(--env-card-border)] bg-transparent text-sm transition zinq-input-focus"
                 />
               </div>
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-medium text-[var(--env-muted)]">
-                    Password
-                  </label>
+                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full h-9 px-3 rounded-md border border-[var(--env-card-border)] bg-transparent text-sm transition zinq-input-focus"
+                />
+                <div className="mt-1.5 flex justify-end">
                   <Link
                     href="/forgot-password"
                     className="text-xs font-medium text-[var(--env-accent-ink)] hover:underline"
@@ -268,20 +206,11 @@ export function AuthView({
                     Forgot password?
                   </Link>
                 </div>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  style={{ borderColor: "var(--env-card-border)" }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
-                />
               </div>
               {requires2fa && (
                 <div>
-                  <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                    Authenticator or Backup Recovery Code
+                  <label className="block text-xs font-medium text-[var(--env-muted)] mb-1.5">
+                    Authenticator or backup code
                   </label>
                   <input
                     type="text"
@@ -291,17 +220,16 @@ export function AuthView({
                     onChange={(e) => setTotpCode(e.target.value)}
                     placeholder="123456 or ABCD-EFGH"
                     style={{ borderColor: "var(--env-card-border)" }}
-                    className="w-full px-3.5 py-2.5 rounded-xl border bg-transparent text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
+                    className="w-full h-10 px-3 rounded-lg border bg-transparent text-sm font-mono tracking-widest transition focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20"
                   />
                 </div>
               )}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 rounded-xl btn-zinq-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full h-9 rounded-md btn-zinq-primary text-sm font-medium flex items-center justify-center cursor-pointer"
               >
-                {loading ? "Signing in…" : "Sign In"}
-                <ArrowRight className="h-4 w-4" />
+                {loading ? "Signing in..." : "Sign in"}
               </button>
               <PasskeySignInButton onSuccess={onSuccess} onError={setError} />
             </form>
@@ -317,9 +245,9 @@ export function AuthView({
                   autoFocus
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Alex Rivera"
+                  placeholder="Your full name"
                   style={{ borderColor: "var(--env-card-border)" }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
+                  className="w-full h-9 px-3 rounded-md border bg-transparent text-sm focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20"
                 />
               </div>
               <div>
@@ -328,15 +256,15 @@ export function AuthView({
                 </label>
                 <div
                   style={{ borderColor: "var(--env-card-border)" }}
-                  className="flex rounded-xl border bg-transparent overflow-hidden focus-within:ring-2 focus-within:ring-[var(--env-accent)]/70"
+                  className="flex rounded-md border bg-transparent overflow-hidden focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20"
                 >
                   <input
                     type="text"
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="alex"
-                    className="flex-1 min-w-0 px-3.5 py-2.5 bg-transparent text-sm focus:outline-none"
+                    placeholder="you"
+                    className="flex-1 min-w-0 h-9 px-3 bg-transparent text-sm focus:outline-none"
                   />
                   <span className="flex items-center px-1 text-[var(--env-muted)] text-sm">
                     @
@@ -369,11 +297,23 @@ export function AuthView({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 rounded-xl btn-zinq-primary text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full h-9 rounded-md btn-zinq-primary text-sm font-medium flex items-center justify-center cursor-pointer"
               >
-                {loading ? "Creating…" : "Create Mailbox"}
-                <CheckCircle2 className="h-4 w-4" />
+                {loading ? "Creating..." : "Create mailbox"}
               </button>
+              <p className="text-center text-xs text-[var(--env-muted)]">
+                Already set up?{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("login");
+                    setError("");
+                  }}
+                  className="font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
+                >
+                  Sign in
+                </button>
+              </p>
             </form>
           )}
 
@@ -384,14 +324,29 @@ export function AuthView({
                 onClick={handleDemo}
                 disabled={loading}
                 style={{ borderColor: "var(--env-card-border)" }}
-                className="w-full h-9 rounded-xl border text-xs font-medium hover:bg-[var(--env-row-hover)] flex items-center justify-center gap-1.5 cursor-pointer zinq-press"
+                className="w-full h-9 rounded-md border text-xs font-medium hover:bg-[var(--env-row-hover)] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />
-                Launch Demo Inbox
+                <Terminal className="h-3.5 w-3.5 text-[var(--env-muted)]" />
+                Open demo inbox
               </button>
             </div>
           )}
         </div>
+        {mode === "login" && (
+          <p className="mt-4 text-xs text-[var(--env-muted)]">
+            New to Zinq?{" "}
+            <Link href="/signup" className="font-medium text-[var(--env-accent-ink)] hover:underline">
+              Start a free trial
+            </Link>
+          </p>
+        )}
+        <footer className="mt-6 flex items-center gap-4 text-xs text-[var(--env-muted)]">
+          <Link href="/privacy" className="hover:underline">Privacy</Link>
+          <span aria-hidden className="opacity-40">/</span>
+          <Link href="/terms" className="hover:underline">Terms</Link>
+          <span aria-hidden className="opacity-40">/</span>
+          <Link href="/security" className="hover:underline">Security</Link>
+        </footer>
       </main>
     </div>
   );

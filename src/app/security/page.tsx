@@ -170,24 +170,22 @@ function Inline({ text }: { text: string }) {
 
 export default function SecurityPage() {
   return (
-    <div className="min-h-screen bg-[#F7F8F4] text-[#11151B]">
+    <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
       <MarketingNav />
       <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
-        <p className="text-sm font-semibold uppercase tracking-wider text-copper-700">Security</p>
-        <h1 className="mt-2 max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">
-          Your email is safe with us, and here is exactly how.
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-5xl">
+          How Zinq Mail protects your email
         </h1>
-        <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#5A6370]">
+        <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#4B5563]">
           Email holds your contracts, invoices and passwords. This page explains, in plain words, how Zinq Mail
           protects it. We only list what is actually in place today.
         </p>
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {HIGHLIGHTS.map((h) => (
-            <div key={h.title} className="rounded-2xl border border-[#E3E6DE] bg-white p-5">
-              <div className="mb-3 h-1.5 w-8 rounded-full bg-copper-500" aria-hidden />
-              <h2 className="font-semibold">{h.title}</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#5A6370]">{h.text}</p>
+            <div key={h.title} className="rounded-xl border border-[#E5E7EB] bg-white p-5">
+              <h2 className="font-semibold text-[#111827]">{h.title}</h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#4B5563]">{h.text}</p>
             </div>
           ))}
         </div>

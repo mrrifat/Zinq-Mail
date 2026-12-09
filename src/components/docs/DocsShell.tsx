@@ -129,7 +129,7 @@ function EndpointCard({ endpoint }: { endpoint: DocEndpoint }) {
 
         {endpoint.params && endpoint.params.length > 0 && (
           <div className="border-t border-[#E3E6DE] dark:border-[#262E38] pt-3 space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">
               Body parameters
             </div>
             <div className="divide-y divide-[#E3E6DE] dark:divide-[#262E38]">
@@ -148,7 +148,7 @@ function EndpointCard({ endpoint }: { endpoint: DocEndpoint }) {
                     </span>
                   )}
                   <span className="text-[#5A6370] dark:text-[#9AA3AE]">
-                    — {p.desc}
+                    - {p.desc}
                   </span>
                 </div>
               ))}
@@ -375,14 +375,7 @@ export function DocsShell({
         {/* Main Content */}
         <main className="min-w-0 max-w-3xl">
           {isHome && (
-            <div
-              style={{
-                backgroundImage:
-                  "radial-gradient(rgba(232, 105, 58,0.16) 1px, transparent 1px)",
-                backgroundSize: "16px 16px",
-              }}
-              className="mb-8 rounded-[16px] bg-[#11151B] text-[#EEF1EA] p-6 sm:p-8 border border-[#262E38]"
-            >
+            <div className="mb-8 rounded-xl bg-[#11151B] text-[#EEF1EA] p-6 sm:p-8 border border-[#262E38]">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E8693A]/15 px-3 py-1 text-xs font-medium text-[#E8693A] mb-3">
                 <BookOpen className="w-3.5 h-3.5" />
                 Zinq Mail Developer &amp; Operator Docs
