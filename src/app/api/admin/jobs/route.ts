@@ -7,6 +7,7 @@ import {
   retryDeadJob,
 } from "@/lib/jobs/worker-queue";
 import { getPlatformActor } from "@/lib/superadmin-auth";
+import { recordPlatformAudit } from "@/lib/platform-audit";
 
 export async function GET(req: NextRequest) {
   const { actor, error, status } = await getPlatformActor(req, "ops:read");
@@ -42,11 +43,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "jobId required" }, { status: 400 });
     }
     const ok = retryDeadJob(parsed.data.jobId);
+    recordPlatformAudit(req, actor, "job.retried", parsed.data.jobId);
     return NextResponse.json({ ok });
   }
 
   if (parsed.data.action === "process") {
     const res = await processNextJobs(20);
+    recordPlatformAudit(req, actor, "jobs.processed", null);
     return NextResponse.json(res);
   }
 
@@ -59,5 +62,6 @@ export async function POST(req: NextRequest) {
     parsed.data.jobType,
     parsed.data.payload || {}
   );
+  recordPlatformAudit(req, actor, "job.enqueued", parsed.data.jobType, { queue: parsed.data.queue });
   return NextResponse.json({ ok: true, job }, { status: 201 });
 }

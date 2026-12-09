@@ -8,6 +8,7 @@ import {
 } from "@/lib/cloud/abuse";
 import { evaluateOrgUsageAlerts } from "@/lib/cloud/billing-alerts";
 import { getPlatformActor } from "@/lib/superadmin-auth";
+import { recordPlatformAudit } from "@/lib/platform-audit";
 
 export async function GET(req: NextRequest) {
   const { actor, error, status } = await getPlatformActor(req, "abuse:read");
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
   if (parsed.data.action === "scan") {
     const scan = scanForAbuseSignals();
     const alerts = evaluateOrgUsageAlerts();
+    recordPlatformAudit(req, actor, "abuse.scan", null, { opened: scan.opened, alerts: alerts.created });
     return NextResponse.json({
       openedCases: scan.opened,
       createdAlerts: alerts.created,
@@ -78,6 +80,7 @@ export async function POST(req: NextRequest) {
     severity: parsed.data.severity,
   });
 
+  recordPlatformAudit(req, actor, "abuse.case_opened", parsed.data.email.toLowerCase(), { reason: parsed.data.reason, severity: parsed.data.severity });
   return NextResponse.json(created, { status: 201 });
 }
 
@@ -108,5 +111,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Case not found" }, { status: 404 });
   }
 
+  recordPlatformAudit(req, actor, "abuse.case_" + parsed.data.action, parsed.data.caseId);
   return NextResponse.json({ case: updated });
 }

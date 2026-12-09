@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
   );
 
   createDefaultLabelsForUser(db, userId, { orgId });
-  seedWelcomeMessages(db, userId, email, parsed.data.name.trim(), domain.name);
+  seedWelcomeMessages(db, userId, email, parsed.data.name.trim(), domain.name, parsed.data.role);
 
   recordAdminAudit(db, {
     orgId,

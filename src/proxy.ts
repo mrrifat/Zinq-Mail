@@ -50,6 +50,51 @@ function mainSiteOrigin(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || "https://zinqmail.com").replace(/\/+$/, "");
 }
 
+const STATE_CHANGING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const SESSION_COOKIE_NAME = "zinq_session";
+
+/** API paths that other servers or identity providers call on purpose. */
+const CROSS_SITE_API_PREFIXES = ["/api/webhooks/", "/api/oauth/", "/api/ee/sso/", "/api/scim/", "/api/dav", "/api/mcp", "/api/v1/", "/api/autoconfig", "/api/health"];
+
+function hostOf(url: string | undefined | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a browser page on this host may send signed-in requests to our API. */
+function isOwnHost(origin: string, requestHost: string): boolean {
+  if (origin === requestHost) return true;
+  if (isFreeDomain(origin.replace(/^www\./, ""))) return true;
+  const site = hostOf(mainSiteOrigin())?.replace(/^www\./, "");
+  if (site && (origin === site || origin.endsWith(`.${site}`))) return true;
+  for (const env of [process.env.ZINQ_WEBMAIL_URL, process.env.NEXT_PUBLIC_APP_URL]) {
+    if (hostOf(env) === origin) return true;
+  }
+  return false;
+}
+
+/**
+ * Cross-site request forgery check: a state-changing API request that carries
+ * our session cookie must come from one of our own pages. Requests without the
+ * cookie (API keys, mail apps, webhooks) are not affected.
+ */
+function isForgedApiRequest(req: NextRequest, pathname: string, requestHost: string): boolean {
+  if (!pathname.startsWith("/api/") || !STATE_CHANGING.has(req.method)) return false;
+  if (CROSS_SITE_API_PREFIXES.some((p) => pathname.startsWith(p))) return false;
+  if (!req.cookies.get(SESSION_COOKIE_NAME)?.value) return false;
+  const origin = req.headers.get("origin");
+  if (origin && origin !== "null") {
+    const h = hostOf(origin);
+    return !h || !isOwnHost(h, requestHost);
+  }
+  // No Origin header: fall back to the browser's own fetch metadata.
+  return req.headers.get("sec-fetch-site") === "cross-site";
+}
+
 export async function proxy(req: NextRequest) {
   const res = await route(req);
   // During maintenance tell search engines and AI crawlers to stay away.
@@ -93,6 +138,9 @@ async function route(req: NextRequest): Promise<NextResponse> {
   }
 
   const host = (req.headers.get("host") || req.nextUrl.hostname).split(":")[0].toLowerCase();
+  if (isForgedApiRequest(req, pathname, host)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const isAppHost = /^(mail|app|webmail)\./.test(host);
 
   // Free-address domains (zinqmail.app, zinq.im): "/" is that domain's own
