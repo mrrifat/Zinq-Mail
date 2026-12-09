@@ -44,7 +44,6 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.5",
-    "@types/bcryptjs": "^2.4.6",
     "@types/mailparser": "^3.9.0",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",

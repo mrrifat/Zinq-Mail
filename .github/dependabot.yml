@@ -8,6 +8,11 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: ["minor", "patch"]
+    # Big version jumps need real testing, so only take them on purpose.
+    # Security fixes still arrive through Dependabot security updates.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -21,8 +26,14 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Python minor versions can break the translation models' wheels.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: "pip"
     directory: "/deploy/translate"
+    # requirements.txt uses ">=" so builds already get the newest versions;
+    # only raise a minimum when a security fix needs it.
+    versioning-strategy: "increase-if-necessary"
     schedule:
       interval: "weekly"
