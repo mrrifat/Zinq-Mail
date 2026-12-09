@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { getAvatarColor, getInitials } from "@/lib/avatar";
-import { applyZinqTheme, type ThemeId } from "@/lib/themes";
+import { applyZinqTheme, resolveActiveTheme, type ThemeId } from "@/lib/themes";
 import {
   DEFAULT_USER_PREFERENCES,
   type UserPreferences,
@@ -176,9 +176,34 @@ function SettingsPageInner() {
   const isDirty = prefsDirty || profileDirty;
 
   useEffect(() => {
-    const savedTheme =
-      (localStorage.getItem("zinq_theme_id") as ThemeId) || "zinq-light";
-    applyZinqTheme(savedTheme);
+    applyZinqTheme(resolveActiveTheme(), { persist: false });
+  }, []);
+
+  const savedPrefsRef = useRef(savedPrefs);
+  useEffect(() => {
+    savedPrefsRef.current = savedPrefs;
+  }, [savedPrefs]);
+
+  useEffect(() => {
+    if (loading) return;
+    const previewId: ThemeId = draftPrefs.followSystemDark
+      ? window.matchMedia?.("(prefers-color-scheme: dark)").matches
+        ? "zinq-dark"
+        : "zinq-light"
+      : (draftPrefs.themeId as ThemeId);
+    applyZinqTheme(previewId, { persist: false });
+  }, [loading, draftPrefs.themeId, draftPrefs.followSystemDark]);
+
+  useEffect(() => {
+    return () => {
+      const p = savedPrefsRef.current;
+      const savedId: ThemeId = p.followSystemDark
+        ? window.matchMedia?.("(prefers-color-scheme: dark)").matches
+          ? "zinq-dark"
+          : "zinq-light"
+        : (p.themeId as ThemeId);
+      applyZinqTheme(savedId, { persist: false });
+    };
   }, []);
 
   useEffect(() => {

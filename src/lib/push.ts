@@ -36,8 +36,8 @@ export function getOrCreateVapidKeys(): VapidKeys {
 
   if (process.env.ZINQ_VAPID_PUBLIC_KEY && process.env.ZINQ_VAPID_PRIVATE_KEY) {
     cachedVapid = {
-      publicKey: process.env.ZINQ_VAPID_PUBLIC_KEY,
-      privateKeyPem: process.env.ZINQ_VAPID_PRIVATE_KEY.replace(/\\n/g, "\n"),
+      publicKey: process.env.ZINQ_VAPID_PUBLIC_KEY.trim(),
+      privateKeyPem: process.env.ZINQ_VAPID_PRIVATE_KEY.trim().replace(/\\n/g, "\n"),
     };
     return cachedVapid;
   }
