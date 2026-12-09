@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { getAvatarColor, getInitials } from "@/lib/avatar";
 import { ZinqSelect } from "./ZinqSelect";
 import {
   Users,
@@ -151,13 +152,6 @@ function pct(used: number, total: number): number {
   return Math.min(100, Math.round((used / total) * 100));
 }
 
-function initials(name: string, email: string): string {
-  const src = (name || email.split("@")[0] || "?").trim();
-  const parts = src.split(/\s+/).filter(Boolean);
-  const two = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : src.slice(0, 2);
-  return two.toUpperCase();
-}
-
 function daysUntil(dateText?: string | null): number | null {
   if (!dateText) return null;
   const t = new Date(dateText.includes("T") ? dateText : dateText.replace(" ", "T") + "Z").getTime();
@@ -167,14 +161,14 @@ function daysUntil(dateText?: string | null): number | null {
 
 /* ---------- small building blocks ---------- */
 
-const card = "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] shadow-2xs";
+const card = "rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] shadow-2xs";
 const inputCls =
-  "w-full h-10 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70 focus:border-transparent transition";
-const labelCls = "block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--env-muted)] mb-1.5";
+  "w-full h-9 px-3 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[13px] text-[var(--env-text)] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/20 focus:border-[var(--env-accent)] transition";
+const labelCls = "block text-xs font-medium text-[var(--env-muted)] mb-1.5";
 const btnPrimary =
-  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl btn-zinq-primary text-[13px] font-semibold transition cursor-pointer disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg btn-zinq-primary text-[13px] font-medium transition cursor-pointer disabled:opacity-50";
 const btnSecondary =
-  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] hover:bg-[var(--env-row-hover)] text-[13px] font-semibold transition cursor-pointer zinq-press";
+  "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] hover:bg-[var(--env-row-hover)] text-[13px] font-medium transition cursor-pointer zinq-press";
 const iconBtn =
   "h-8 w-8 inline-grid place-items-center rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] transition cursor-pointer zinq-press";
 
@@ -210,17 +204,13 @@ function StatusPill({ tone, children }: { tone: "success" | "warning" | "danger"
   );
 }
 
-function Avatar({ name, email, size = 32 }: { name: string; email: string; size?: number }) {
-  // Stable warm tint per person, from the brand's copper/zinc family.
-  const tints = ["#FBE0D3", "#E6E9E1", "#F6C2A8", "#DCE3EA", "#EDE3D6"];
-  let h = 0;
-  for (const c of email) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+function Avatar({ name, email, size = 32, avatarColor }: { name: string; email: string; size?: number; avatarColor?: string | null }) {
   return (
     <span
-      className="shrink-0 inline-grid place-items-center rounded-full text-[#11151B] font-semibold"
-      style={{ width: size, height: size, background: tints[h % tints.length], fontSize: size * 0.36 }}
+      className="shrink-0 inline-grid place-items-center rounded-full text-white font-semibold"
+      style={{ width: size, height: size, backgroundColor: getAvatarColor(avatarColor, email), fontSize: size * 0.36 }}
     >
-      {initials(name, email)}
+      {getInitials(name, email)}
     </span>
   );
 }
@@ -229,10 +219,10 @@ function PageHeader({ title, subtitle, action }: { title: string; subtitle?: str
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-[family-name:var(--font-display)] text-[26px] leading-[32px] font-semibold tracking-[-0.02em]">
+        <h1 className="text-[22px] leading-7 font-semibold tracking-[-0.015em]">
           {title}
         </h1>
-        {subtitle && <p className="mt-1 text-[13.5px] text-[#5A6370] dark:text-[#9AA3AE] max-w-2xl">{subtitle}</p>}
+        {subtitle && <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-2xl">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -262,6 +252,7 @@ export function AdminConsole() {
   const [edition, setEdition] = useState<string>("community");
   const [actorId, setActorId] = useState<string>("");
   const [actorRole, setActorRole] = useState<string>("admin");
+  const [actorAvatarColor, setActorAvatarColor] = useState<string | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [billing, setBilling] = useState<{ state: string; trialDaysLeft: number | null; message: string | null } | null>(null);
@@ -387,6 +378,7 @@ export function AdminConsole() {
       if (meData?.user) {
         setActorId(meData.user.id || "");
         setActorRole(meData.user.role || "admin");
+        setActorAvatarColor(meData.user.avatar_color || null);
         setIsPlatformAdmin(meData.isPlatformAdmin === true);
       }
 
@@ -1091,85 +1083,40 @@ export function AdminConsole() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <button type="button" onClick={() => setTab("users")} className={`${card} p-5 text-left flex flex-col hover:border-[#C9CDC2] dark:hover:border-[#3A434F] transition cursor-pointer`}>
-          <div className="flex items-center justify-between text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
-            Mailboxes <Users className="h-4 w-4" strokeWidth={1.75} />
-          </div>
-          <div className="mt-2 font-[family-name:var(--font-display)] text-[30px] leading-none font-semibold tracking-[-0.02em]">
-            {mailboxCount}
-            {maxMailboxes > 0 && <span className="text-[15px] text-[#9AA3AE] font-medium"> / {maxMailboxes}</span>}
-          </div>
-          <div className="mt-3">
-            {maxMailboxes > 0 ? (
-              <Meter value={pct(mailboxCount, maxMailboxes)} tone={usage?.nearBandLimit ? "warning" : "copper"} />
-            ) : (
-              <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
-                {users.filter((u) => u.status === "active").length} active
-              </div>
-            )}
-          </div>
-        </button>
-
-        <div className={`${card} p-5 flex flex-col`}>
-          <div className="flex items-center justify-between text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
-            Storage <HardDrive className="h-4 w-4" strokeWidth={1.75} />
-          </div>
-          <div className="mt-2 font-[family-name:var(--font-display)] text-[30px] leading-none font-semibold tracking-[-0.02em]">
-            {formatBytes(storageUsed)}
-            {pooledQuota > 0 && <span className="text-[15px] text-[#9AA3AE] font-medium"> / {formatBytes(pooledQuota)}</span>}
-          </div>
-          <div className="mt-3">
-            <Meter value={storagePct} tone={storagePct >= 95 ? "danger" : storagePct >= 85 ? "warning" : "copper"} />
-          </div>
+      <div className="px-4 py-3 rounded-lg bg-[var(--env-card-bg)] border border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-3 text-[13.5px] tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#4B5563] dark:text-[#B4BBC4]">
+          <button type="button" onClick={() => setTab("users")} className="hover:text-[#111827] dark:hover:text-[#EEF1EA] cursor-pointer">
+            <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{mailboxCount}</span>
+            {maxMailboxes > 0 ? ` of ${maxMailboxes} mailboxes` : ` mailbox${mailboxCount === 1 ? "" : "es"}`}
+          </button>
+          <span aria-hidden className="opacity-40">·</span>
+          <span>
+            <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{formatBytes(storageUsed)}</span>
+            {pooledQuota > 0 ? ` of ${formatBytes(pooledQuota)}` : " used"}
+          </span>
+          <span aria-hidden className="opacity-40">·</span>
+          <button type="button" onClick={() => setTab("domains")} className="hover:text-[#111827] dark:hover:text-[#EEF1EA] cursor-pointer">
+            <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{verifiedDomains}</span>
+            {` domain${verifiedDomains === 1 ? "" : "s"} receiving mail`}
+          </button>
         </div>
-
-        <button type="button" onClick={() => setTab("domains")} className={`${card} p-5 text-left flex flex-col hover:border-[#C9CDC2] dark:hover:border-[#3A434F] transition cursor-pointer`}>
-          <div className="flex items-center justify-between text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
-            Domains <Globe className="h-4 w-4" strokeWidth={1.75} />
-          </div>
-          <div className="mt-2 font-[family-name:var(--font-display)] text-[30px] leading-none font-semibold tracking-[-0.02em]">
-            {verifiedDomains}
-            <span className="text-[15px] text-[#9AA3AE] font-medium"> / {domains.length} ready</span>
-          </div>
-          <div className="mt-3 text-[12px]">
-            {domains.length === 0 ? (
-              <span className="text-[#5A6370] dark:text-[#9AA3AE]">No domain yet</span>
-            ) : verifiedDomains === domains.length ? (
-              <StatusPill tone="success">All receiving mail</StatusPill>
-            ) : (
-              <StatusPill tone="warning">{domains.length - verifiedDomains} need DNS</StatusPill>
-            )}
-          </div>
-        </button>
-
-        <button type="button" onClick={() => setTab(isCloud ? "billing" : "org")} className={`${card} p-5 text-left flex flex-col hover:border-[#C9CDC2] dark:hover:border-[#3A434F] transition cursor-pointer`}>
-          <div className="flex items-center justify-between text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
-            Plan <CreditCard className="h-4 w-4" strokeWidth={1.75} />
-          </div>
-          <div className="mt-2 font-[family-name:var(--font-display)] text-[30px] leading-none font-semibold tracking-[-0.02em]">
-            {usage?.plan.name || (isCloud ? "None" : "Self-hosted")}
-          </div>
-          <div className="mt-3 text-[12px]">
-            {usage ? (
-              <StatusPill tone={billingTone}>
-                {billingState === "trialing" && trialDays !== null
-                  ? `Free trial, ${trialDays} day${trialDays === 1 ? "" : "s"} left`
-                  : billingLabel[billingState] || billingState.replace(/_/g, " ")}
-              </StatusPill>
-            ) : (
-              <span className="text-[#5A6370] dark:text-[#9AA3AE]">Free, you run it</span>
-            )}
-          </div>
-        </button>
+        {(storagePct >= 85 || (maxMailboxes > 0 && pct(mailboxCount, maxMailboxes) >= 85)) && (
+          <button
+            type="button"
+            onClick={() => setTab(isCloud ? "billing" : "org")}
+            className="text-[12.5px] font-medium text-[#A15C07] dark:text-[#FBBF24] hover:underline cursor-pointer"
+          >
+            Approaching plan limit
+          </button>
+        )}
       </div>
 
-      <div className="grid lg:grid-cols-5 gap-4">
-        <div className={`${card} lg:col-span-3`}>
-          <div className="px-5 pt-5 pb-3 flex items-center justify-between">
+      <div className="grid lg:grid-cols-5 gap-4 items-start">
+        <div className={`${card} ${setupDone < setupSteps.length ? "lg:col-span-3" : "lg:col-span-5"}`}>
+          <div className="px-5 pt-4 pb-3 flex items-center justify-between">
             <div>
-              <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Domain health</h2>
-              <p className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">Live from the last DNS check.</p>
+              <h2 className="text-[15px] font-semibold">Domain health</h2>
+              <p className="text-[12.5px] text-[var(--env-muted)]">Live from the last DNS check.</p>
             </div>
             <button type="button" className={btnSecondary} onClick={() => setTab("domains")}>
               Manage
@@ -1183,67 +1130,85 @@ export function AdminConsole() {
               action={<button type="button" className={btnPrimary} onClick={() => setTab("domains")}><Plus className="h-4 w-4" />Add domain</button>}
             />
           ) : (
-            <ul className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
-              {domains.map((d) => (
-                <li key={d.id}>
-                  <button
-                    type="button"
-                    onClick={() => { setOpenDomainId(d.id); setTab("domains"); }}
-                    className="w-full px-5 py-3.5 flex flex-wrap items-center gap-3 text-left hover:bg-[#F7F8F4] dark:hover:bg-[#1B222B] transition cursor-pointer"
-                  >
-                    <Globe className="h-4 w-4 text-[#9AA3AE]" strokeWidth={1.75} />
-                    <span className="font-mono text-[13px] flex-1 min-w-[120px] truncate">{d.name}</span>
-                    {d.verified ? <StatusPill tone="success">Receiving</StatusPill> : <StatusPill tone="warning">DNS needed</StatusPill>}
-                    {sendingPill(d)}
-                    <ChevronRight className="h-4 w-4 text-[#9AA3AE]" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <table className="w-full text-left border-t border-[var(--env-card-border)]">
+              <tbody className="divide-y divide-[var(--env-card-border)]">
+                {domains.map((d) => {
+                  const needsSending = d.verified && isCloud && d.sendingStatus !== "active";
+                  return (
+                    <tr
+                      key={d.id}
+                      onClick={() => { setOpenDomainId(d.id); setTab("domains"); }}
+                      className="hover:bg-[var(--env-row-hover)] transition cursor-pointer"
+                    >
+                      <td className="px-5 py-3 text-[13.5px] font-medium">
+                        {d.name}
+                      </td>
+                      <td className="px-3 py-3 text-[13px]">
+                        {d.verified ? (
+                          <span className="text-[#1E7F4A] dark:text-[#4ACB86] font-medium">Receiving</span>
+                        ) : (
+                          <span className="text-[#A15C07] dark:text-[#FBBF24] font-medium">DNS needed</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3 text-[13px] text-right">
+                        {needsSending ? (
+                          <span className="text-[#A15C07] dark:text-[#FBBF24] font-medium">
+                            Sending not set up - Fix
+                          </span>
+                        ) : d.sendingStatus === "active" ? (
+                          <span className="text-[#1E7F4A] dark:text-[#4ACB86] font-medium">Sending ready</span>
+                        ) : (
+                          <span className="text-[var(--env-muted)]">Pending</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
         </div>
 
+        {setupDone < setupSteps.length && (
         <div className={`${card} lg:col-span-2 p-5`}>
           <div className="flex items-center justify-between">
-            <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Setup</h2>
-            <span className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">
+            <h2 className="text-[15px] font-semibold">Setup</h2>
+            <span className="text-[12px] font-medium text-[var(--env-muted)] tabular-nums">
               {setupDone} of {setupSteps.length} done
             </span>
           </div>
-          <div className="mt-3">
-            <Meter value={pct(setupDone, setupSteps.length)} />
-          </div>
-          <ul className="mt-4 space-y-1">
+          <ul className="mt-3 space-y-1">
             {setupSteps.map((s) => (
               <li key={s.title}>
                 <button
                   type="button"
                   onClick={s.go}
-                  className="w-full flex items-start gap-3 p-2 -mx-2 rounded-lg text-left hover:bg-[#F7F8F4] dark:hover:bg-[#1B222B] transition cursor-pointer"
+                  className="w-full flex items-start gap-3 p-2 -mx-2 rounded-lg text-left hover:bg-[var(--env-row-hover)] transition cursor-pointer"
                 >
                   {s.done ? (
-                    <CheckCircle2 className="h-[18px] w-[18px] mt-0.5 shrink-0 text-[#1E7F4A] dark:text-[#4ACB86]" strokeWidth={1.75} />
+                    <CheckCircle2 className="h-[18px] w-[18px] mt-0.5 shrink-0 text-[var(--env-muted)]" strokeWidth={1.75} />
                   ) : (
                     <Circle className="h-[18px] w-[18px] mt-0.5 shrink-0 text-[#C9CDC2] dark:text-[#3A434F]" strokeWidth={1.75} />
                   )}
                   <span className="min-w-0">
-                    <span className={`block text-[13.5px] font-medium ${s.done ? "text-[#5A6370] dark:text-[#9AA3AE] line-through decoration-[#C9CDC2]" : ""}`}>
+                    <span className={`block text-[13.5px] font-medium ${s.done ? "text-[var(--env-muted)]" : ""}`}>
                       {s.title}
                     </span>
-                    {!s.done && <span className="block text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">{s.text}</span>}
+                    {!s.done && <span className="block text-[12.5px] text-[var(--env-muted)]">{s.text}</span>}
                   </span>
                 </button>
               </li>
             ))}
           </ul>
         </div>
+        )}
       </div>
 
       <div className={card}>
         <div className="px-5 pt-5 pb-3 flex items-center justify-between">
-          <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Largest mailboxes</h2>
-          <button type="button" className="text-[13px] font-semibold text-[#B4481C] dark:text-[#E8693A] hover:underline cursor-pointer" onClick={() => setTab("users")}>
-            All {users.length} mailboxes
+          <h2 className="text-[15px] font-semibold">Largest mailboxes</h2>
+          <button type="button" className="text-[13px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer" onClick={() => setTab("users")}>
+            View all
           </button>
         </div>
         <ul className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
@@ -1252,7 +1217,7 @@ export function AdminConsole() {
             .slice(0, 5)
             .map((u) => (
               <li key={u.id} className="px-5 py-3 flex items-center gap-3">
-                <Avatar name={u.name} email={u.email} />
+                <Avatar name={u.name} email={u.email} avatarColor={u.id === actorId ? actorAvatarColor : undefined} />
                 <div className="min-w-0 flex-1">
                   <div className="text-[13.5px] font-medium truncate">{u.name}</div>
                   <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">{u.email}</div>
@@ -1305,7 +1270,7 @@ export function AdminConsole() {
       {panel === "new" && (
         <form onSubmit={handleCreateUser} className={`${card} p-5`}>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">New mailbox</h2>
+            <h2 className="text-[15px] font-semibold">New mailbox</h2>
             <button type="button" className={iconBtn} onClick={() => setPanel("")} aria-label="Close">
               <X className="h-4 w-4" />
             </button>
@@ -1373,7 +1338,7 @@ export function AdminConsole() {
         <form onSubmit={handleBulkImport} className={`${card} p-5 space-y-3`}>
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Create many mailboxes at once</h2>
+              <h2 className="text-[15px] font-semibold">Create many mailboxes at once</h2>
               <p className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
                 One person per line: name, username, password, role. They go on the domain you pick.
               </p>
@@ -1415,7 +1380,7 @@ export function AdminConsole() {
           const members = users.filter((u) => u.role !== "owner" && u.role !== "admin").length;
           return (
             <div className="px-4 py-2.5 border-b border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-2 text-[12px]">
-              <span className="font-semibold text-[var(--env-muted)] uppercase tracking-[0.06em] text-[11px]">
+              <span className="font-medium text-[var(--env-muted)] text-[12px]">
                 Roles distribution
               </span>
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
@@ -1517,7 +1482,7 @@ export function AdminConsole() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="text-[11px] uppercase tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
+              <thead className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">
                 <tr>
                   <th className="pl-4 pr-1 py-3 w-8">
                     <input
@@ -1557,7 +1522,7 @@ export function AdminConsole() {
                         onClick={() => void openUserDetail(u)}
                         className="flex items-center gap-3 text-left cursor-pointer group/person"
                       >
-                        <Avatar name={u.name} email={u.email} />
+                        <Avatar name={u.name} email={u.email} avatarColor={u.id === actorId ? actorAvatarColor : undefined} />
                         <div className="min-w-0">
                           <div className="font-medium truncate group-hover/person:text-[#B4481C] dark:group-hover/person:text-[#E8693A] transition">
                             {u.name}
@@ -1658,10 +1623,10 @@ export function AdminConsole() {
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 {detailData?.user && (
-                  <Avatar name={detailData.user.name} email={detailData.user.email} />
+                  <Avatar name={detailData.user.name} email={detailData.user.email} avatarColor={detailData.user.id === actorId ? actorAvatarColor : undefined} />
                 )}
                 <div className="min-w-0">
-                  <h2 className="font-[family-name:var(--font-display)] text-[18px] font-semibold truncate">
+                  <h2 className="text-[16px] font-semibold truncate">
                     {detailData?.user?.name || "Mailbox details"}
                   </h2>
                   <p className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">
@@ -1872,7 +1837,7 @@ export function AdminConsole() {
                 <span className="h-9 w-9 rounded-[10px] bg-[#F1F2EC] dark:bg-[#1B222B] grid place-items-center">
                   <Globe className="h-4 w-4 text-[#5A6370] dark:text-[#9AA3AE]" strokeWidth={1.75} />
                 </span>
-                <span className="font-mono text-[14px] font-medium flex-1 min-w-[140px]">{d.name}</span>
+                <span className="text-[14px] font-medium flex-1 min-w-[140px]">{d.name}</span>
                 {d.verified ? <StatusPill tone="success">Receiving mail</StatusPill> : <StatusPill tone="warning">DNS records needed</StatusPill>}
                 {sendingPill(d)}
                 <ChevronRight className={`h-4 w-4 text-[#9AA3AE] transition ${open ? "rotate-90" : ""}`} />
@@ -1944,7 +1909,7 @@ export function AdminConsole() {
       {showAliasForm && (
         <form onSubmit={handleCreateAlias} className={`${card} p-5 space-y-4`}>
           <div className="flex items-center justify-between">
-            <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">New shared address</h2>
+            <h2 className="text-[15px] font-semibold">New shared address</h2>
             <button type="button" className={iconBtn} onClick={() => setShowAliasForm(false)} aria-label="Close">
               <X className="h-4 w-4" />
             </button>
@@ -2322,7 +2287,7 @@ export function AdminConsole() {
             <div className="text-[14px] font-semibold">Webmail address</div>
             <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">Where your team signs in.</div>
           </div>
-          <div className="md:col-span-2 font-mono text-[13px] flex items-center">{typeof window !== "undefined" ? window.location.host : ""}</div>
+          <div className="md:col-span-2 text-[13px] flex items-center">{typeof window !== "undefined" ? window.location.host : ""}</div>
         </div>
         <div className="p-4 flex justify-end bg-[#FAFAF7] dark:bg-[#11151B] rounded-b-[14px]">
           <button type="submit" className={btnPrimary}>
@@ -2525,28 +2490,45 @@ export function AdminConsole() {
       style={{ backgroundColor: "var(--env-canvas-bg)" }}
       className="min-h-screen flex text-[#11151B] dark:text-[#EEF1EA]"
     >
-      <aside className="hidden lg:flex w-[260px] shrink-0 flex-col bg-[#11151B] text-[#EEF1EA] sticky top-0 h-screen">
-        <div className="px-5 pt-5 pb-4 flex items-center gap-2.5">
+      <aside
+        style={{
+          backgroundColor: "var(--env-sidebar-bg)",
+          color: "var(--env-sidebar-fg)",
+          borderColor: "var(--env-sidebar-border)",
+        }}
+        className="hidden lg:flex w-[248px] shrink-0 flex-col border-r sticky top-0 h-screen"
+      >
+        <div className="px-4 pt-4 pb-3 flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-[24px] w-auto" />
-          <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-white/5 text-[#9AA3AE]">Admin</span>
+          <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-[22px] w-auto dark:hidden" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-[22px] w-auto hidden dark:block" />
         </div>
 
-        <div className="mx-3 mb-3 flex items-center gap-2.5 p-2.5 rounded-[12px] bg-[#1B222B]">
+        <div
+          style={{
+            backgroundColor: "var(--env-card-bg)",
+            borderColor: "var(--env-card-border)",
+          }}
+          className="mx-3 mb-3 flex items-center gap-2.5 p-2.5 rounded-lg border"
+        >
           {orgLogoUrl ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={orgLogoUrl} alt={orgDisplayName} className="w-9 h-9 shrink-0 rounded-[9px] object-contain bg-white p-0.5" />
+              <img src={orgLogoUrl} alt={orgDisplayName} className="w-8 h-8 shrink-0 rounded-md object-contain bg-white p-0.5" />
             </>
           ) : (
-            <span className="w-9 h-9 shrink-0 rounded-[9px] bg-[#E8693A] text-[#11151B] grid place-items-center font-[family-name:var(--font-display)] font-bold text-[15px]">
+            <span
+              style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
+              className="w-8 h-8 shrink-0 rounded-md grid place-items-center font-semibold text-[13px]"
+            >
               {orgDisplayName.slice(0, 1).toUpperCase()}
             </span>
           )}
           <div className="min-w-0 flex-1 leading-tight">
-            <div className="text-[13.5px] font-semibold truncate">{orgDisplayName}</div>
-            <div className="text-[11.5px] text-[#9AA3AE] truncate">
-              {usage ? `${usage.plan.name} · ${billingLabel[billingState] || billingState}` : primaryDomain}
+            <div className="text-[13px] font-semibold truncate">{orgDisplayName}</div>
+            <div className="text-[11px] text-[var(--env-sidebar-muted)] truncate">
+              {usage ? `${usage.plan.name} plan` : primaryDomain}
             </div>
           </div>
         </div>
@@ -2554,7 +2536,7 @@ export function AdminConsole() {
         <nav className="flex-1 overflow-y-auto px-3 space-y-4">
           {navGroups.map((g, i) => (
             <div key={i}>
-              {g.label && <div className="px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#5A6370]">{g.label}</div>}
+              {g.label && <div className="px-2.5 pb-1 text-[11px] font-medium text-[var(--env-sidebar-muted)]">{g.label}</div>}
               <div className="space-y-0.5">
                 {g.items.map(([key, label, Icon, badge]) => {
                   const active = tab === key;
@@ -2563,17 +2545,17 @@ export function AdminConsole() {
                       key={key}
                       type="button"
                       onClick={() => setTab(key)}
-                      className={`relative w-full h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-[13.5px] transition cursor-pointer ${
-                        active ? "bg-[#1B222B] text-[#EEF1EA] font-medium" : "text-[#9AA3AE] hover:bg-white/[0.04] hover:text-[#EEF1EA]"
+                      style={active ? { backgroundColor: "var(--env-nav-active)" } : undefined}
+                      className={`relative w-full h-8.5 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] transition cursor-pointer ${
+                        active ? "font-semibold text-[var(--env-sidebar-fg)]" : "text-[var(--env-sidebar-muted)] hover:bg-[var(--env-sidebar-hover)] hover:text-[var(--env-sidebar-fg)]"
                       }`}
                     >
-                      {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-[#E8693A]" />}
-                      <Icon className={`h-4 w-4 ${active ? "text-[#E8693A]" : ""}`} strokeWidth={1.75} />
+                      <Icon className={`h-4 w-4 ${active ? "text-[var(--env-accent-ink)]" : "opacity-75"}`} strokeWidth={1.75} />
                       <span className="flex-1 text-left">{label}</span>
                       {badge === "!" ? (
                         <span className="h-2 w-2 rounded-full bg-[#E9A23B]" title="Needs attention" />
                       ) : (
-                        badge && <span className="text-[11.5px] tabular-nums text-[#5A6370]">{badge}</span>
+                        badge && <span className="text-[11px] tabular-nums text-[var(--env-sidebar-muted)]">{badge}</span>
                       )}
                     </button>
                   );
@@ -2583,30 +2565,18 @@ export function AdminConsole() {
           ))}
         </nav>
 
-        <div className="p-3 space-y-2">
-          <div className="p-3 rounded-[12px] bg-[#1B222B] space-y-2">
-            <div className="flex justify-between text-[11.5px]">
-              <span className="text-[#9AA3AE]">Storage</span>
-              <span className="tabular-nums">
-                {formatBytes(storageUsed)}
-                {pooledQuota > 0 && <span className="text-[#5A6370]"> / {formatBytes(pooledQuota)}</span>}
-              </span>
-            </div>
-            <div className="h-1.5 rounded-full bg-[#262E38] overflow-hidden">
-              <div className="h-full rounded-full bg-[#E8693A]" style={{ width: `${Math.max(storagePct, storageUsed > 0 ? 2 : 0)}%` }} />
-            </div>
-          </div>
+        <div className="p-3 space-y-2 border-t border-[var(--env-sidebar-border)]">
           {isPlatformAdmin && (
-            <Link href="/superadmin" className="h-10 px-3 rounded-[10px] flex items-center gap-2.5 text-[13px] text-[#EEF1EA] hover:bg-white/[0.04] transition">
-              <ShieldCheck className="h-4 w-4 text-[#E8693A]" strokeWidth={1.75} />
+            <Link href="/superadmin" className="h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition">
+              <ShieldCheck className="h-4 w-4 text-[var(--env-accent-ink)]" strokeWidth={1.75} />
               <span className="flex-1">Platform admin</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#5A6370]" />
+              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--env-sidebar-muted)]" />
             </Link>
           )}
-          <Link href="/" className="h-10 px-3 rounded-[10px] flex items-center gap-2.5 text-[13px] text-[#EEF1EA] hover:bg-white/[0.04] transition">
-            <Mail className="h-4 w-4 text-[#9AA3AE]" strokeWidth={1.75} />
+          <Link href="/" className="h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition">
+            <Mail className="h-4 w-4 text-[var(--env-sidebar-muted)]" strokeWidth={1.75} />
             <span className="flex-1">Open webmail</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-[#5A6370]" />
+            <ArrowUpRight className="h-3.5 w-3.5 text-[var(--env-sidebar-muted)]" />
           </Link>
         </div>
       </aside>

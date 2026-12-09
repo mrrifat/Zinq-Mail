@@ -7,20 +7,23 @@ import {
   Activity,
   AlertTriangle,
   ArrowLeft,
-  ArrowUpRight,
   Building2,
+  ChevronDown,
+  ChevronRight,
   Cpu,
+  ExternalLink,
+  History,
   Mail,
   Plus,
   RefreshCw,
   Search,
   Server,
-  Shield,
   ShieldCheck,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
-import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
+import { applyZinqTheme, isThemeSidebarLight, resolveActiveTheme, type ThemeId } from "@/lib/themes";
 
 interface SuperOrgRow {
   id: string;
@@ -96,13 +99,87 @@ interface ErrorEventItem {
   created_at: string;
 }
 
-type SuperTab = "orgs" | "abuse" | "ips" | "ops" | "staff";
+interface AuditEntry {
+  created_at: string;
+  actor_email: string;
+  staff_role: string;
+  action: string;
+  target: string;
+  detail: string;
+  ip: string;
+}
 
-function formatGb(bytes: number): string {
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+interface ConfirmDialogState {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  danger?: boolean;
+  onConfirm: () => Promise<void>;
+}
+
+type SuperTab = "orgs" | "abuse" | "ips" | "ops" | "staff" | "activity";
+
+const PLAN_LABELS: Record<string, string> = {
+  free: "Free",
+  solo: "Solo",
+  team: "Team",
+  business: "Business",
+  scale: "Scale",
+  enterprise: "Enterprise",
+};
+
+const BILLING_LABELS: Record<string, string> = {
+  active: "Active",
+  trialing: "Trialing",
+  past_due: "Past due",
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  owner: "Platform owner",
+  support: "Support",
+  trust_safety: "Trust & safety",
+  billing_ops: "Billing ops",
+  ops_monitor: "Ops monitor",
+};
+
+function formatStorage(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 GB";
+  const gb = bytes / (1024 * 1024 * 1024);
+  if (gb >= 1) {
+    const rounded = Math.round(gb * 10) / 10;
+    return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} GB`;
+  }
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return `${Math.round(mb)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function formatActionLabel(action: string): string {
+  if (action === "org.updated") return "Changed organisation";
+  if (action === "staff.added") return "Added staff";
+  if (action === "staff.removed") return "Removed staff";
+  if (action === "staff.role_changed") return "Changed staff role";
+  if (action === "ip.added") return "Added sending IP";
+  if (action === "ip.updated") return "Changed sending IP";
+  if (action === "ip.removed") return "Removed sending IP";
+  if (action.startsWith("abuse.")) return `Abuse case: ${action.slice(6).replace(/_/g, " ")}`;
+  if (action.startsWith("job.")) return `Job: ${action.slice(4).replace(/_/g, " ")}`;
+  return action;
+}
+
+function formatTimestamp(iso: string): string {
+  const d = new Date(iso.includes("T") ? iso : iso.replace(" ", "T") + "Z");
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export default function SuperAdminPage() {
+  const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
   const [tab, setTab] = useState<SuperTab>("orgs");
   const [me, setMe] = useState<{
     email: string;
@@ -112,6 +189,9 @@ export default function SuperAdminPage() {
   const [orgs, setOrgs] = useState<SuperOrgRow[]>([]);
   const [orgQuery, setOrgQuery] = useState("");
   const [orgFilter, setOrgFilter] = useState<"all" | "active" | "suspended" | "free" | "paid">("all");
+  const [selectedOrgId, setSelectedOrgId] = useState<string>("");
+  const [draftPlan, setDraftPlan] = useState<string>("team");
+  const [draftBilling, setDraftBilling] = useState<string>("active");
 
   const [cases, setCases] = useState<AbuseCaseItem[]>([]);
   const [alerts, setAlerts] = useState<BillingAlertItem[]>([]);
@@ -120,6 +200,10 @@ export default function SuperAdminPage() {
   const [jobs, setJobs] = useState<WorkerJobItem[]>([]);
   const [errors, setErrors] = useState<ErrorEventItem[]>([]);
   const [staff, setStaff] = useState<StaffItem[]>([]);
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [auditAllowed, setAuditAllowed] = useState<boolean>(false);
+  const [expandedAuditIdx, setExpandedAuditIdx] = useState<number | null>(null);
+  const [deniedSections, setDeniedSections] = useState<Record<string, boolean>>({});
 
   const [newIp, setNewIp] = useState("");
   const [newPool, setNewPool] = useState<"free" | "paid">("paid");
@@ -130,66 +214,79 @@ export default function SuperAdminPage() {
     "trust_safety" | "billing_ops" | "ops_monitor" | "support"
   >("support");
 
-  const [error, setError] = useState("");
-  const [errorStatus, setErrorStatus] = useState<number>(0);
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    setError("");
-    setErrorStatus(0);
     setRefreshing(true);
     try {
-      const [staffRes, orgsRes] = await Promise.all([
+      const [staffRes, orgsRes, abuseRes, ipsRes, jobsRes, errRes, auditRes] = await Promise.all([
         fetch("/api/superadmin/staff"),
         fetch("/api/superadmin/orgs"),
-      ]);
-
-      if (!staffRes.ok) {
-        const data = await staffRes.json().catch(() => ({}));
-        setErrorStatus(staffRes.status);
-        if (staffRes.status === 401) {
-          setError("You are not signed in. Please sign in as the platform owner or a staff member first.");
-        } else {
-          setError(data.error || "Platform owner or staff access required.");
-        }
-        return;
-      }
-
-      const staffData = await staffRes.json();
-      setMe(staffData.me || null);
-      setStaff(staffData.staff || []);
-
-      if (orgsRes.ok) {
-        const data = await orgsRes.json();
-        setOrgs(data.orgs || []);
-      }
-
-      const [abuseRes, ipsRes, jobsRes, errRes] = await Promise.all([
         fetch("/api/superadmin/abuse"),
         fetch("/api/superadmin/ips"),
         fetch("/api/admin/jobs"),
         fetch("/api/monitoring/errors"),
+        fetch("/api/superadmin/audit"),
       ]);
+
+      const denied: Record<string, boolean> = {};
+
+      if (staffRes.ok) {
+        const staffData = await staffRes.json();
+        setMe(staffData.me || null);
+        setStaff(staffData.staff || []);
+      } else if (staffRes.status === 403) {
+        denied.staff = true;
+      }
+
+      if (orgsRes.ok) {
+        const data = await orgsRes.json();
+        setOrgs(data.orgs || []);
+      } else if (orgsRes.status === 403) {
+        denied.orgs = true;
+      }
 
       if (abuseRes.ok) {
         const ad = await abuseRes.json();
         setCases(ad.cases || []);
         setAlerts(ad.billingAlerts || []);
+      } else if (abuseRes.status === 403) {
+        denied.abuse = true;
       }
+
       if (ipsRes.ok) {
         const idata = await ipsRes.json();
         setIps(idata.ips || []);
+      } else if (ipsRes.status === 403) {
+        denied.ips = true;
       }
+
       if (jobsRes.ok) {
         const jdata = await jobsRes.json();
         setJobCounts(jdata.counts || {});
         setJobs(jdata.recentJobs || []);
+      } else if (jobsRes.status === 403) {
+        denied.ops = true;
       }
+
       if (errRes.ok) {
         const edata = await errRes.json();
         setErrors(edata.errors || []);
       }
+
+      if (auditRes.ok) {
+        const aud = await auditRes.json();
+        setAuditEntries(aud.entries || []);
+        setAuditAllowed(true);
+      } else {
+        setAuditAllowed(false);
+        if (auditRes.status === 403) denied.activity = true;
+      }
+
+      setDeniedSections(denied);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -197,12 +294,27 @@ export default function SuperAdminPage() {
   }, []);
 
   useEffect(() => {
-    applyZinqTheme(resolveActiveTheme());
-    const t = setTimeout(() => void load(), 0);
+    const active = resolveActiveTheme();
+    applyZinqTheme(active);
+    const t = setTimeout(() => {
+      setThemeId(active);
+      void load();
+    }, 0);
     return () => clearTimeout(t);
   }, [load]);
 
   const can = (perm: string) => Boolean(me?.permissions.includes(perm));
+
+  const selectedOrg = useMemo(
+    () => orgs.find((o) => o.id === selectedOrgId) || null,
+    [orgs, selectedOrgId]
+  );
+
+  function openOrgDrawer(o: SuperOrgRow) {
+    setSelectedOrgId(o.id);
+    setDraftPlan(o.plan_id);
+    setDraftBilling(o.billing_status || "active");
+  }
 
   async function updateOrg(orgId: string, patch: Record<string, string>) {
     await fetch("/api/superadmin/orgs", {
@@ -252,6 +364,13 @@ export default function SuperAdminPage() {
     await load();
   }
 
+  async function handleDeleteIp(id: string) {
+    await fetch(`/api/superadmin/ips?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    await load();
+  }
+
   async function handleAddStaff(e: React.FormEvent) {
     e.preventDefault();
     if (!staffEmail.trim()) return;
@@ -289,10 +408,17 @@ export default function SuperAdminPage() {
     });
   }, [orgs, orgQuery, orgFilter]);
 
+  const orgAuditEntries = useMemo(() => {
+    if (!selectedOrg) return [];
+    return auditEntries.filter((e) => e.target === selectedOrg.id).slice(0, 10);
+  }, [auditEntries, selectedOrg]);
+
   const totalSendsToday = orgs.reduce((s, o) => s + (o.sends_today || 0), 0);
   const totalMailboxes = orgs.reduce((s, o) => s + (o.mailbox_count || 0), 0);
   const openAbuseCount = cases.filter((c) => c.status === "open").length;
   const activeAlertsCount = alerts.filter((a) => !a.acknowledged).length;
+
+  const isLightSidebar = isThemeSidebarLight(themeId);
 
   const navItems: Array<{
     key: SuperTab;
@@ -304,43 +430,70 @@ export default function SuperAdminPage() {
     { key: "orgs", label: "Organisations", Icon: Building2, badge: String(orgs.length), allowed: true },
     {
       key: "abuse",
-      label: "Abuse & Billing",
+      label: "Abuse & billing",
       Icon: AlertTriangle,
       badge: openAbuseCount > 0 ? String(openAbuseCount) : undefined,
-      allowed: can("abuse:read") || can("billing:read"),
+      allowed: !me || can("abuse:read") || can("billing:read"),
     },
-    { key: "ips", label: "Sending IPs", Icon: Server, badge: String(ips.length), allowed: can("ips:read") },
+    {
+      key: "ips",
+      label: "Sending IPs",
+      Icon: Server,
+      badge: ips.length > 0 ? String(ips.length) : undefined,
+      // Hidden while outgoing mail goes through Mailgun; keep code for future own-IP sending.
+      allowed: false && (!me || can("ips:read")),
+    },
     {
       key: "ops",
-      label: "Queue & Errors",
+      label: "Queue & errors",
       Icon: Cpu,
       badge: errors.length > 0 ? String(errors.length) : undefined,
-      allowed: can("ops:read"),
+      allowed: !me || can("ops:read"),
     },
-    { key: "staff", label: "Platform Staff", Icon: Users, badge: String(staff.length), allowed: can("staff:manage") },
+    {
+      key: "staff",
+      label: "Platform staff",
+      Icon: Users,
+      badge: staff.length > 0 ? String(staff.length) : undefined,
+      allowed: !me || can("staff:manage"),
+    },
+    {
+      key: "activity",
+      label: "Activity",
+      Icon: History,
+      allowed: auditAllowed,
+    },
   ];
 
   const cardCls =
-    "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] shadow-2xs";
+    "rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]";
   const inputCls =
-    "h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-xs placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70";
+    "h-9 px-3 rounded-md border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs placeholder:text-[var(--env-muted)] zinq-input-focus";
 
   return (
     <div
       style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="min-h-screen flex text-[#11151B] dark:text-[#EEF1EA]"
+      className="min-h-screen flex text-[#111827] dark:text-[#EEF1EA]"
     >
       {/* Left Sidebar (Desktop) */}
-      <aside className="hidden lg:flex w-60 shrink-0 flex-col bg-[#11151B] text-[#EEF1EA] sticky top-0 h-screen border-r border-[#262E38]">
-        <div className="px-5 pt-5 pb-4 flex items-center gap-2.5">
+      <aside
+        style={{
+          backgroundColor: "var(--env-sidebar-bg)",
+          color: "var(--env-sidebar-fg)",
+          borderColor: "var(--env-sidebar-border)",
+        }}
+        className="hidden lg:flex w-[240px] shrink-0 flex-col border-r sticky top-0 h-screen"
+      >
+        <div className="px-4 pt-4 pb-3 flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-6 w-auto" />
-          <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-md bg-[#E8693A]/20 text-[#E8693A]">
-            Superadmin
-          </span>
+          <img
+            src={isLightSidebar ? "/zinq-logo.svg" : "/zinq-logo-dark.svg"}
+            alt="Zinq Mail"
+            className="h-[22px] w-auto"
+          />
         </div>
 
-        <nav className="flex-1 px-3 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5" aria-label="Platform sections">
           {navItems
             .filter((n) => n.allowed)
             .map(({ key, label, Icon, badge }) => {
@@ -350,49 +503,54 @@ export default function SuperAdminPage() {
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  className={`relative w-full h-9 px-3 rounded-xl flex items-center gap-2.5 text-[13px] transition cursor-pointer ${
+                  style={active ? { backgroundColor: "var(--env-nav-active)" } : undefined}
+                  className={`w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] font-medium transition cursor-pointer ${
                     active
-                      ? "bg-[#1B222B] text-[#EEF1EA] font-semibold"
-                      : "text-[#9AA3AE] hover:bg-white/[0.04] hover:text-[#EEF1EA]"
+                      ? "text-[var(--env-accent-ink)]"
+                      : "text-[var(--env-sidebar-muted)] hover:bg-[var(--env-sidebar-hover)] hover:text-[var(--env-sidebar-fg)]"
                   }`}
                 >
-                  {active && (
-                    <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#E8693A]" />
-                  )}
-                  <Icon className={`h-4 w-4 ${active ? "text-[#E8693A]" : ""}`} />
+                  <Icon
+                    className={`h-[18px] w-[18px] shrink-0 ${
+                      active ? "text-[var(--env-accent-ink)]" : "opacity-75"
+                    }`}
+                    strokeWidth={1.75}
+                  />
                   <span className="flex-1 text-left truncate">{label}</span>
                   {badge && (
-                    <span className="text-[11px] tabular-nums text-[#9AA3AE]">{badge}</span>
+                    <span className="text-[12px] tabular-nums text-[var(--env-sidebar-muted)]">
+                      {badge}
+                    </span>
                   )}
                 </button>
               );
             })}
         </nav>
 
-        <div className="p-3 border-t border-[#262E38] space-y-1 text-[12.5px]">
+        <div
+          style={{ borderColor: "var(--env-sidebar-border)" }}
+          className="p-3 border-t space-y-0.5 text-[13px]"
+        >
           <Link
             href="/admin"
-            className="h-9 px-3 rounded-xl flex items-center gap-2.5 text-[#9AA3AE] hover:text-[#EEF1EA] hover:bg-white/[0.04]"
+            className="h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition"
           >
-            <ShieldCheck className="h-4 w-4 text-[#E8693A]" />
-            <span className="flex-1">Org Admin</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            <ShieldCheck className="h-[18px] w-[18px] opacity-75" strokeWidth={1.75} />
+            <span className="flex-1">Org admin</span>
           </Link>
           <Link
             href="/status"
-            className="h-9 px-3 rounded-xl flex items-center gap-2.5 text-[#9AA3AE] hover:text-[#EEF1EA] hover:bg-white/[0.04]"
+            className="h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition"
           >
-            <Activity className="h-4 w-4" />
-            <span className="flex-1">Status Page</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            <Activity className="h-[18px] w-[18px] opacity-75" strokeWidth={1.75} />
+            <span className="flex-1">Status page</span>
           </Link>
           <Link
             href="/"
-            className="h-9 px-3 rounded-xl flex items-center gap-2.5 text-[#9AA3AE] hover:text-[#EEF1EA] hover:bg-white/[0.04]"
+            className="h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition"
           >
-            <Mail className="h-4 w-4" />
-            <span className="flex-1">Open Webmail</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            <Mail className="h-[18px] w-[18px] opacity-75" strokeWidth={1.75} />
+            <span className="flex-1">Open webmail</span>
           </Link>
         </div>
       </aside>
@@ -404,29 +562,24 @@ export default function SuperAdminPage() {
             backgroundColor: "var(--env-card-bg)",
             borderColor: "var(--env-card-border)",
           }}
-          className="h-[52px] border-b sticky top-0 z-20 px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0"
+          className="border-b sticky top-0 z-20 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="h-7 w-7 rounded-lg btn-zinq-primary grid place-items-center shrink-0">
-              <Shield className="h-3.5 w-3.5" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="font-[family-name:var(--font-display)] text-sm font-semibold truncate">
-                Platform Operations
-              </h1>
-              {me && (
-                <p className="text-[11px] text-[var(--env-muted)] truncate hidden sm:block">
-                  {me.email} · {me.staffRole}
-                </p>
-              )}
-            </div>
+          <div className="min-w-0">
+            <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em] truncate">
+              Platform
+            </h1>
+            {me && (
+              <p className="text-[13px] text-[var(--env-muted)] truncate">
+                Signed in as {me.email} · {ROLE_LABELS[me.staffRole] || me.staffRole}
+              </p>
+            )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => void load()}
               style={{ borderColor: "var(--env-card-border)" }}
-              className="h-8 px-2.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+              className="h-8 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Refresh</span>
@@ -434,7 +587,7 @@ export default function SuperAdminPage() {
             <Link
               href="/"
               style={{ borderColor: "var(--env-card-border)" }}
-              className="lg:hidden h-8 px-2.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5"
+              className="lg:hidden h-8 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Mail
@@ -443,7 +596,7 @@ export default function SuperAdminPage() {
         </header>
 
         {/* Mobile Tab Strip */}
-        {!loading && !error && (
+        {!loading && (
           <div
             style={{ borderColor: "var(--env-card-border)" }}
             className="lg:hidden border-b px-4 py-2 flex gap-1.5 overflow-x-auto"
@@ -458,8 +611,8 @@ export default function SuperAdminPage() {
                   style={
                     tab === key ? { backgroundColor: "var(--env-nav-active)" } : undefined
                   }
-                  className={`h-8 px-3 rounded-xl text-xs whitespace-nowrap cursor-pointer ${
-                    tab === key ? "font-semibold" : "text-[var(--env-muted)]"
+                  className={`h-8 px-3 rounded-lg text-xs whitespace-nowrap cursor-pointer ${
+                    tab === key ? "font-semibold text-[var(--env-accent-ink)]" : "text-[var(--env-muted)]"
                   }`}
                 >
                   {label}
@@ -468,87 +621,62 @@ export default function SuperAdminPage() {
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-6">
+        <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-5">
           {loading ? (
             <div className="space-y-4 animate-pulse">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {[0, 1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    style={{ backgroundColor: "var(--env-card-bg)" }}
-                    className="h-24 rounded-2xl border border-[var(--env-card-border)]"
-                  />
-                ))}
-              </div>
-              <div
-                style={{ backgroundColor: "var(--env-card-bg)" }}
-                className="h-64 rounded-2xl border border-[var(--env-card-border)]"
-              />
-            </div>
-          ) : error ? (
-            <div className={`${cardCls} p-6 max-w-lg space-y-3`}>
-              <div className="flex items-center gap-2 text-sm font-semibold text-red-600 dark:text-red-400">
-                <Shield className="h-4 w-4 shrink-0" />
-                {error}
-              </div>
-              <p className="text-xs text-[var(--env-muted)] leading-relaxed">
-                {error.toLowerCase().includes("2fa") || error.toLowerCase().includes("passkey")
-                  ? "Platform Operations requires Two-Factor Authentication (2FA) or a Passkey on your account."
-                  : "Sign in as the platform owner (ZINQ_SUPERADMIN_EMAILS or org-default owner), or ask the owner to add your email under Platform Staff."}
-              </p>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {errorStatus === 401 ? (
-                  <Link href="/" className="h-9 px-4 rounded-xl btn-zinq-primary text-xs font-semibold inline-flex items-center gap-1.5">
-                    Sign in to Webmail
-                  </Link>
-                ) : error.toLowerCase().includes("2fa") || error.toLowerCase().includes("passkey") ? (
-                  <Link
-                    href="/settings?tab=security"
-                    className="h-9 px-4 rounded-xl btn-zinq-primary text-xs font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    Enable 2FA in Settings
-                  </Link>
-                ) : (
-                  <Link href="/" className="h-9 px-4 rounded-xl btn-zinq-primary text-xs font-semibold inline-flex items-center gap-1.5">
-                    Back to Webmail
-                  </Link>
-                )}
-              </div>
+              <div className="h-10 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)]" />
+              <div className="h-64 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)]" />
             </div>
           ) : (
             <>
-              {/* KPI Summary */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className={`${cardCls} p-4`}>
-                  <div className="text-xs text-[var(--env-muted)]">Organisations</div>
-                  <div className="text-2xl font-bold mt-1 tabular-nums">{orgs.length}</div>
-                  <div className="text-[11px] text-[var(--env-muted)] mt-0.5 tabular-nums">
-                    {totalMailboxes} total mailboxes
-                  </div>
-                </div>
-                <div className={`${cardCls} p-4`}>
-                  <div className="text-xs text-[var(--env-muted)]">Sends Today</div>
-                  <div className="text-2xl font-bold mt-1 tabular-nums">{totalSendsToday}</div>
-                  <div className="text-[11px] text-[var(--env-muted)] mt-0.5">Outbound across all orgs</div>
-                </div>
-                <div className={`${cardCls} p-4`}>
-                  <div className="text-xs text-[var(--env-muted)]">Open Abuse Cases</div>
-                  <div className="text-2xl font-bold mt-1 tabular-nums text-red-600 dark:text-red-400">
+              {/* Summary line */}
+              <div className="px-4 py-3 rounded-lg bg-[var(--env-card-bg)] border border-[var(--env-card-border)] flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] tabular-nums text-[#4B5563] dark:text-[#B4BBC4]">
+                <span>
+                  <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{orgs.length}</span>{" "}
+                  {orgs.length === 1 ? "organisation" : "organisations"}
+                </span>
+                <span aria-hidden className="opacity-40">·</span>
+                <span>
+                  <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{totalMailboxes}</span>{" "}
+                  {totalMailboxes === 1 ? "mailbox" : "mailboxes"}
+                </span>
+                <span aria-hidden className="opacity-40">·</span>
+                <span>
+                  <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{totalSendsToday}</span>{" "}
+                  {totalSendsToday === 1 ? "send today" : "sends today"}
+                </span>
+                <span aria-hidden className="opacity-40">·</span>
+                <span>
+                  <span
+                    className={`font-semibold ${
+                      openAbuseCount > 0
+                        ? "text-[#C0262D] dark:text-[#F87171]"
+                        : "text-[#111827] dark:text-[#EEF1EA]"
+                    }`}
+                  >
                     {openAbuseCount}
-                  </div>
-                  <div className="text-[11px] text-[var(--env-muted)] mt-0.5">{cases.length} total cases</div>
-                </div>
-                <div className={`${cardCls} p-4`}>
-                  <div className="text-xs text-[var(--env-muted)]">Active Billing Alerts</div>
-                  <div className="text-2xl font-bold mt-1 tabular-nums text-amber-600 dark:text-amber-400">
+                  </span>{" "}
+                  open abuse {openAbuseCount === 1 ? "case" : "cases"}
+                </span>
+                <span aria-hidden className="opacity-40">·</span>
+                <span>
+                  <span
+                    className={`font-semibold ${
+                      activeAlertsCount > 0
+                        ? "text-[#A15C07] dark:text-[#FBBF24]"
+                        : "text-[#111827] dark:text-[#EEF1EA]"
+                    }`}
+                  >
                     {activeAlertsCount}
-                  </div>
-                  <div className="text-[11px] text-[var(--env-muted)] mt-0.5">{alerts.length} total alerts</div>
-                </div>
+                  </span>{" "}
+                  billing {activeAlertsCount === 1 ? "alert" : "alerts"}
+                </span>
               </div>
 
               {tab === "orgs" && (
+                deniedSections.orgs ? (
+                  <p className="text-[13px] text-[var(--env-muted)]">You don&apos;t have access to this section.</p>
+                ) : (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="relative w-full sm:w-72">
@@ -557,11 +685,14 @@ export default function SuperAdminPage() {
                         type="search"
                         value={orgQuery}
                         onChange={(e) => setOrgQuery(e.target.value)}
-                        placeholder="Search org name, slug, or plan"
+                        placeholder="Search organisation, slug, or plan"
                         className={`${inputCls} w-full pl-8`}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center gap-1">
+                    <div
+                      style={{ borderColor: "var(--env-card-border)" }}
+                      className="inline-flex rounded-md border p-0.5 bg-[var(--env-row-hover)] text-xs"
+                    >
                       {(["all", "active", "suspended", "free", "paid"] as const).map((f) => (
                         <button
                           key={f}
@@ -569,12 +700,12 @@ export default function SuperAdminPage() {
                           onClick={() => setOrgFilter(f)}
                           style={
                             orgFilter === f
-                              ? { backgroundColor: "var(--env-nav-active)" }
-                              : { borderColor: "var(--env-card-border)" }
+                              ? { backgroundColor: "var(--env-card-bg)" }
+                              : undefined
                           }
-                          className={`h-8 px-3 rounded-xl border text-xs capitalize cursor-pointer transition ${
+                          className={`px-2.5 py-1 rounded-[5px] capitalize cursor-pointer transition ${
                             orgFilter === f
-                              ? "font-semibold border-transparent"
+                              ? "font-medium text-[#111827] dark:text-[#EEF1EA]"
                               : "text-[var(--env-muted)] hover:text-current"
                           }`}
                         >
@@ -585,110 +716,84 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div className={`${cardCls} overflow-x-auto`}>
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[var(--env-card-border)] text-[var(--env-muted)]">
+                    <table className="w-full text-left text-[13px]">
+                      <thead className="border-b border-[var(--env-card-border)] text-[12px] text-[var(--env-muted)]">
                         <tr>
                           <th className="px-4 py-3 font-medium">Organisation</th>
                           <th className="px-4 py-3 font-medium">Plan</th>
                           <th className="px-4 py-3 font-medium">Billing</th>
                           <th className="px-4 py-3 font-medium">Mailboxes</th>
-                          <th className="px-4 py-3 font-medium">Pooled Storage</th>
-                          <th className="px-4 py-3 font-medium">Sends Today</th>
+                          <th className="px-4 py-3 font-medium">Pooled storage</th>
+                          <th className="px-4 py-3 font-medium">Sends today</th>
                           <th className="px-4 py-3 font-medium">Status</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--env-card-border)]">
                         {filteredOrgs.length === 0 ? (
                           <tr>
-                            <td colSpan={7} className="px-4 py-8 text-center text-[var(--env-muted)]">
+                            <td colSpan={7} className="px-4 py-8 text-center text-[13px] text-[var(--env-muted)]">
                               No organisations match this filter.
                             </td>
                           </tr>
                         ) : (
-                          filteredOrgs.map((o) => (
-                            <tr key={o.id} className="hover:bg-[var(--env-row-hover)] transition">
-                              <td className="px-4 py-3">
-                                <div className="font-semibold">{o.name}</div>
-                                <div className="font-mono text-[11px] text-[var(--env-muted)]">
-                                  {o.slug} · {o.domain_count} domain(s)
-                                </div>
-                              </td>
-                              <td className="px-4 py-3">
-                                <ZinqSelect
-                                  aria-label={`Plan for ${o.name}`}
-                                  size="xs"
-                                  disabled={!can("orgs:write")}
-                                  className="w-36"
-                                  value={o.plan_id}
-                                  onChange={(v) => void updateOrg(o.id, { planId: v })}
-                                  options={[
-                                    { value: "free", label: "Free" },
-                                    { value: "solo", label: "Solo ($4)" },
-                                    { value: "team", label: "Team ($19)" },
-                                    { value: "business", label: "Business ($49)" },
-                                    { value: "scale", label: "Scale ($149)" },
-                                    { value: "enterprise", label: "Enterprise ($499+)" },
-                                  ]}
-                                />
-                              </td>
-                              <td className="px-4 py-3">
-                                <ZinqSelect
-                                  aria-label={`Billing status for ${o.name}`}
-                                  size="xs"
-                                  disabled={!can("orgs:write")}
-                                  className="w-28"
-                                  value={o.billing_status || "active"}
-                                  onChange={(v) =>
-                                    void updateOrg(o.id, { billingStatus: v })
-                                  }
-                                  options={[
-                                    { value: "active", label: "active" },
-                                    { value: "trialing", label: "trialing" },
-                                    { value: "past_due", label: "past_due" },
-                                  ]}
-                                />
-                              </td>
-                              <td className="px-4 py-3 tabular-nums">
-                                {o.mailbox_count} / {o.max_mailboxes}
-                              </td>
-                              <td className="px-4 py-3 tabular-nums">
-                                {formatGb(o.storage_used_bytes)} / {formatGb(o.pooled_quota_bytes)}
-                              </td>
-                              <td className="px-4 py-3 tabular-nums">{o.sends_today}</td>
-                              <td className="px-4 py-3">
-                                <button
-                                  type="button"
-                                  disabled={!can("orgs:write")}
-                                  onClick={() =>
-                                    void updateOrg(o.id, {
-                                      status: o.status === "suspended" ? "active" : "suspended",
-                                    })
-                                  }
-                                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer disabled:opacity-60 zinq-press ${
-                                    o.status === "suspended"
-                                      ? "bg-red-500/15 text-red-600 dark:text-red-400"
-                                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                                  }`}
-                                >
-                                  {o.status}
-                                </button>
-                              </td>
-                            </tr>
-                          ))
+                          filteredOrgs.map((o) => {
+                            const mbText =
+                              o.max_mailboxes <= 0
+                                ? `${o.mailbox_count} (no limit)`
+                                : `${o.mailbox_count} of ${o.max_mailboxes}`;
+                            return (
+                              <tr
+                                key={o.id}
+                                onClick={() => openOrgDrawer(o)}
+                                className="hover:bg-[var(--env-row-hover)] transition cursor-pointer"
+                              >
+                                <td className="px-4 py-3">
+                                  <div className="font-medium text-[#111827] dark:text-[#EEF1EA]">{o.name}</div>
+                                  <div className="text-[12px] text-[var(--env-muted)]">
+                                    {o.slug} · {o.domain_count} {o.domain_count === 1 ? "domain" : "domains"}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  {PLAN_LABELS[o.plan_id] || o.plan_id}
+                                </td>
+                                <td className="px-4 py-3 text-[var(--env-muted)]">
+                                  {BILLING_LABELS[o.billing_status || "active"] || o.billing_status}
+                                </td>
+                                <td className="px-4 py-3 tabular-nums">{mbText}</td>
+                                <td className="px-4 py-3 tabular-nums">
+                                  {formatStorage(o.storage_used_bytes)} of {formatStorage(o.pooled_quota_bytes)}
+                                </td>
+                                <td className="px-4 py-3 tabular-nums">{o.sends_today}</td>
+                                <td className="px-4 py-3">
+                                  <span
+                                    className={`text-[12.5px] font-medium ${
+                                      o.status === "suspended"
+                                        ? "text-[#C0262D] dark:text-[#F87171]"
+                                        : "text-[#1E7F4A] dark:text-[#4ACB86]"
+                                    }`}
+                                  >
+                                    {o.status === "suspended" ? "Suspended" : "Active"}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })
                         )}
                       </tbody>
                     </table>
                   </div>
                 </div>
+                )
               )}
 
               {tab === "abuse" && (
+                deniedSections.abuse ? (
+                  <p className="text-[13px] text-[var(--env-muted)]">You don&apos;t have access to this section.</p>
+                ) : (
                 <div className="space-y-6">
                   <div className={`${cardCls} overflow-hidden`}>
                     <div className="px-4 py-3 border-b border-[var(--env-card-border)] flex items-center justify-between">
-                      <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--env-muted)]">
-                        Abuse Cases
-                      </h2>
+                      <h2 className="text-[14px] font-semibold">Abuse cases</h2>
                       {can("abuse:write") && (
                         <button
                           type="button"
@@ -699,47 +804,53 @@ export default function SuperAdminPage() {
                               body: JSON.stringify({ action: "scan" }),
                             }).then(() => load())
                           }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
+                          className="h-8 px-3 rounded-md btn-zinq-primary text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <RefreshCw className="w-3 h-3" />
-                          Scan Signals
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          Scan signals
                         </button>
                       )}
                     </div>
                     <div className="divide-y divide-[var(--env-card-border)]">
                       {cases.length === 0 ? (
-                        <div className="p-6 text-center text-xs text-[var(--env-muted)]">
-                          No abuse cases detected.
-                        </div>
+                        <p className="p-6 text-[13px] text-[var(--env-muted)]">
+                          No open abuse cases
+                        </p>
                       ) : (
                         cases.map((c) => (
                           <div
                             key={c.id}
-                            className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                            className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-[13px]"
                           >
                             <div>
-                              <div className="font-semibold">
-                                {c.email || "System"} — {c.reason}
+                              <div className="font-medium">
+                                {c.email || "System"} · {c.reason}
                               </div>
-                              <div className="text-[11px] text-[var(--env-muted)] mt-0.5">
-                                Severity: <span className="font-semibold">{c.severity}</span> · Status:{" "}
-                                <span className="font-semibold">{c.status}</span> ·{" "}
-                                {new Date(c.created_at).toLocaleString()}
+                              <div className="text-[12px] text-[var(--env-muted)] mt-0.5">
+                                Severity: {c.severity} · Status: {c.status} · {formatTimestamp(c.created_at)}
                               </div>
                             </div>
                             {can("abuse:write") && (
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => void handleAbuseAction(c.id, "suspend")}
-                                  className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-semibold cursor-pointer"
+                                  onClick={() =>
+                                    setConfirmState({
+                                      title: "Suspend user?",
+                                      message: `Suspend ${c.email || "this account"} for: ${c.reason}?`,
+                                      confirmLabel: "Suspend user",
+                                      danger: true,
+                                      onConfirm: () => handleAbuseAction(c.id, "suspend"),
+                                    })
+                                  }
+                                  className="h-7 px-2.5 rounded-md bg-[#C0262D] text-white text-xs font-medium cursor-pointer"
                                 >
-                                  Suspend User
+                                  Suspend user
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void handleAbuseAction(c.id, "resolve")}
-                                  className="px-2.5 py-1 rounded-lg border border-[var(--env-card-border)] text-[11px] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                  className="h-7 px-2.5 rounded-md border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
                                   Resolve
                                 </button>
@@ -752,27 +863,27 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div className={`${cardCls} overflow-hidden`}>
-                    <div className="px-4 py-3 border-b border-[var(--env-card-border)] text-xs font-semibold uppercase tracking-wider text-[var(--env-muted)]">
-                      Usage-Based Billing Alerts
+                    <div className="px-4 py-3 border-b border-[var(--env-card-border)]">
+                      <h2 className="text-[14px] font-semibold">Billing alerts</h2>
                     </div>
                     <div className="divide-y divide-[var(--env-card-border)]">
                       {alerts.length === 0 ? (
-                        <div className="p-6 text-center text-xs text-[var(--env-muted)]">
-                          All organisations are within quota thresholds.
-                        </div>
+                        <p className="p-6 text-[13px] text-[var(--env-muted)]">
+                          No billing alerts
+                        </p>
                       ) : (
                         alerts.map((a) => (
                           <div
                             key={a.id}
-                            className="px-4 py-3 text-xs flex items-center justify-between gap-3"
+                            className="px-4 py-3 text-[13px] flex items-center justify-between gap-3"
                           >
                             <div>
-                              <div className="font-semibold">{a.message}</div>
-                              <div className="text-[11px] text-[var(--env-muted)]">
+                              <div className="font-medium">{a.message}</div>
+                              <div className="text-[12px] text-[var(--env-muted)]">
                                 {a.alert_type} · Threshold {a.threshold_pct}%
                               </div>
                             </div>
-                            <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-semibold">
+                            <span className="text-[12px] font-medium text-[#A15C07] dark:text-[#FBBF24]">
                               {a.acknowledged ? "Acknowledged" : "Active"}
                             </span>
                           </div>
@@ -781,9 +892,13 @@ export default function SuperAdminPage() {
                     </div>
                   </div>
                 </div>
+                )
               )}
 
               {tab === "ips" && (
+                deniedSections.ips ? (
+                  <p className="text-[13px] text-[var(--env-muted)]">You don&apos;t have access to this section.</p>
+                ) : (
                 <div className="space-y-4">
                   {can("ips:write") && (
                     <form
@@ -798,84 +913,206 @@ export default function SuperAdminPage() {
                         className={`${inputCls} font-mono w-56`}
                       />
                       <ZinqSelect
-                        aria-label="IP Pool"
+                        aria-label="IP pool"
                         size="xs"
                         className="w-32"
                         value={newPool}
                         onChange={(v) => setNewPool(v as "free" | "paid")}
                         options={[
-                          { value: "paid", label: "Paid Pool" },
-                          { value: "free", label: "Free Pool" },
+                          { value: "paid", label: "Paid pool" },
+                          { value: "free", label: "Free pool" },
                         ]}
                       />
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-[13px]">
                         <input
                           type="checkbox"
                           checked={newWarmup}
                           onChange={(e) => setNewWarmup(e.target.checked)}
-                          className="accent-[var(--env-accent)]"
+                          className="accent-[#C94A1E]"
                         />
                         Start 28-day warm-up
                       </label>
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl btn-zinq-primary font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md btn-zinq-primary text-[13px] font-medium cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        Add Sending IP
+                        Add sending IP
                       </button>
                     </form>
                   )}
 
                   <div className={`${cardCls} overflow-x-auto`}>
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[var(--env-card-border)] text-[var(--env-muted)]">
+                    <table className="w-full text-left text-[13px]">
+                      <thead className="border-b border-[var(--env-card-border)] text-[12px] text-[var(--env-muted)]">
                         <tr>
-                          <th className="px-4 py-3 font-medium">IP Address</th>
+                          <th className="px-4 py-3 font-medium">IP address</th>
                           <th className="px-4 py-3 font-medium">Pool</th>
-                          <th className="px-4 py-3 font-medium">Warm-up Stage</th>
-                          <th className="px-4 py-3 font-medium">Sent Today / Limit</th>
+                          <th className="px-4 py-3 font-medium">Warm-up stage</th>
+                          <th className="px-4 py-3 font-medium">Sent today</th>
                           <th className="px-4 py-3 font-medium">Status</th>
+                          {can("ips:write") && <th className="px-4 py-3 font-medium text-right">Actions</th>}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--env-card-border)]">
-                        {ips.map((ip) => (
-                          <tr key={ip.id} className="hover:bg-[var(--env-row-hover)] transition">
-                            <td className="px-4 py-3 font-mono font-semibold">{ip.ip_address}</td>
-                            <td className="px-4 py-3 uppercase font-semibold">{ip.pool}</td>
-                            <td className="px-4 py-3">Stage {ip.warmup_stage} / 6</td>
-                            <td className="px-4 py-3 tabular-nums">
-                              {ip.sent_today} / {ip.daily_limit}
-                            </td>
-                            <td className="px-4 py-3">
-                              <ZinqSelect
-                                aria-label={`Status for ${ip.ip_address}`}
-                                size="xs"
-                                disabled={!can("ips:write")}
-                                className="w-28"
-                                value={ip.status}
-                                onChange={(v) =>
-                                  void handleIpStatus(
-                                    ip.id,
-                                    v as "warming" | "active" | "paused"
-                                  )
-                                }
-                                options={[
-                                  { value: "warming", label: "Warming" },
-                                  { value: "active", label: "Active" },
-                                  { value: "paused", label: "Paused" },
-                                ]}
-                              />
+                        {ips.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-6 text-[13px] text-[var(--env-muted)]">
+                              No sending IPs added
                             </td>
                           </tr>
-                        ))}
+                        ) : (
+                          ips.map((ip) => (
+                            <tr key={ip.id} className="hover:bg-[var(--env-row-hover)] transition">
+                              <td className="px-4 py-3 font-mono font-medium">{ip.ip_address}</td>
+                              <td className="px-4 py-3 capitalize">{ip.pool}</td>
+                              <td className="px-4 py-3 tabular-nums">Stage {ip.warmup_stage} of 6</td>
+                              <td className="px-4 py-3 tabular-nums">
+                                {ip.sent_today} of {ip.daily_limit}
+                              </td>
+                              <td className="px-4 py-3">
+                                <ZinqSelect
+                                  aria-label={`Status for ${ip.ip_address}`}
+                                  size="xs"
+                                  disabled={!can("ips:write")}
+                                  className="w-28"
+                                  value={ip.status}
+                                  onChange={(v) =>
+                                    void handleIpStatus(
+                                      ip.id,
+                                      v as "warming" | "active" | "paused"
+                                    )
+                                  }
+                                  options={[
+                                    { value: "warming", label: "Warming" },
+                                    { value: "active", label: "Active" },
+                                    { value: "paused", label: "Paused" },
+                                  ]}
+                                />
+                              </td>
+                              {can("ips:write") && (
+                                <td className="px-4 py-3 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setConfirmState({
+                                        title: "Remove sending IP?",
+                                        message: `Remove ${ip.ip_address} from the ${ip.pool} pool? Outbound mail will stop using this IP.`,
+                                        confirmLabel: "Remove IP",
+                                        danger: true,
+                                        onConfirm: () => handleDeleteIp(ip.id),
+                                      })
+                                    }
+                                    className="p-1.5 rounded-md text-[#C0262D] hover:bg-red-500/10 cursor-pointer"
+                                    title="Remove sending IP"
+                                    aria-label={`Remove ${ip.ip_address}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              )}
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                     </table>
                   </div>
                 </div>
+                )
+              )}
+
+              {tab === "ops" && (
+                deniedSections.ops ? (
+                  <p className="text-[13px] text-[var(--env-muted)]">You don&apos;t have access to this section.</p>
+                ) : (
+                <div className="space-y-6">
+                  <div className={`${cardCls} p-4 space-y-4`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap gap-4 text-[13px] tabular-nums">
+                        <span>
+                          Pending: <strong>{jobCounts.pending || 0}</strong>
+                        </span>
+                        <span>
+                          Processing: <strong>{jobCounts.processing || 0}</strong>
+                        </span>
+                        <span>
+                          Completed: <strong>{jobCounts.completed || 0}</strong>
+                        </span>
+                        <span className={jobCounts.dead ? "text-[#C0262D] dark:text-[#F87171]" : ""}>
+                          Dead: <strong>{jobCounts.dead || 0}</strong>
+                        </span>
+                      </div>
+                      {can("ops:write") && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void fetch("/api/admin/jobs", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ action: "process" }),
+                            }).then(() => load())
+                          }
+                          className="h-8 px-3 rounded-md btn-zinq-primary text-xs font-medium cursor-pointer"
+                        >
+                          Process queue now
+                        </button>
+                      )}
+                    </div>
+                    <div className="divide-y divide-[var(--env-card-border)] text-[13px]">
+                      {jobs.length === 0 ? (
+                        <p className="py-4 text-[var(--env-muted)]">No recent worker jobs</p>
+                      ) : (
+                        jobs.map((j) => (
+                          <div key={j.id} className="py-2.5 flex items-center justify-between gap-3">
+                            <div>
+                              <span className="font-medium">{j.job_type}</span>{" "}
+                              <span className="text-[var(--env-muted)]">({j.queue})</span>
+                              {j.last_error && (
+                                <div className="text-[12px] text-[#C0262D] dark:text-[#F87171]">
+                                  {j.last_error}
+                                </div>
+                              )}
+                            </div>
+                            <span className="text-[12px] text-[var(--env-muted)] tabular-nums">
+                              {j.status} ({j.attempts}/{j.max_attempts})
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div className={`${cardCls} overflow-hidden`}>
+                    <div className="px-4 py-3 border-b border-[var(--env-card-border)]">
+                      <h2 className="text-[14px] font-semibold">Recent errors</h2>
+                    </div>
+                    <div className="divide-y divide-[var(--env-card-border)] text-[13px]">
+                      {errors.length === 0 ? (
+                        <p className="p-6 text-[var(--env-muted)]">
+                          No errors recorded
+                        </p>
+                      ) : (
+                        errors.map((err) => (
+                          <div key={err.id} className="px-4 py-3">
+                            <div className="font-medium text-[#C0262D] dark:text-[#F87171]">
+                              [{err.source}] {err.message}
+                            </div>
+                            <div className="text-[12px] text-[var(--env-muted)] mt-0.5">
+                              {formatTimestamp(err.created_at)}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+                )
               )}
 
               {tab === "staff" && (
+                deniedSections.staff ? (
+                  <p className="text-[13px] text-[var(--env-muted)]">You don&apos;t have access to this section.</p>
+                ) : (
                 <div className="space-y-4">
                   <form
                     onSubmit={handleAddStaff}
@@ -884,7 +1121,7 @@ export default function SuperAdminPage() {
                     <input
                       type="email"
                       required
-                      placeholder="Staff email (e.g. ops@zinqmail.com)"
+                      placeholder="Staff email address"
                       value={staffEmail}
                       onChange={(e) => setStaffEmail(e.target.value)}
                       className={`${inputCls} w-64`}
@@ -905,40 +1142,48 @@ export default function SuperAdminPage() {
                       }
                       options={[
                         { value: "support", label: "Support (Read-only)" },
-                        { value: "trust_safety", label: "Trust & Safety (Abuse + Suspend)" },
-                        { value: "billing_ops", label: "Billing Ops (Plans + Alerts)" },
-                        { value: "ops_monitor", label: "Ops Monitor (IPs + Queue + Errors)" },
+                        { value: "trust_safety", label: "Trust & safety (Abuse + suspend)" },
+                        { value: "billing_ops", label: "Billing ops (Plans + alerts)" },
+                        { value: "ops_monitor", label: "Ops monitor (IPs + queue + errors)" },
                       ]}
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl btn-zinq-primary font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md btn-zinq-primary text-[13px] font-medium cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      Grant Staff Access
+                      Add staff
                     </button>
                   </form>
 
                   <div className={`${cardCls} divide-y divide-[var(--env-card-border)]`}>
                     {staff.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-[var(--env-muted)]">
-                        No staff members added yet. Add a teammate above to grant them monitoring access.
-                      </div>
+                      <p className="p-6 text-[13px] text-[var(--env-muted)]">
+                        No staff members added
+                      </p>
                     ) : (
                       staff.map((s) => (
-                        <div key={s.id} className="px-4 py-3 flex items-center justify-between text-xs">
+                        <div key={s.id} className="px-4 py-3 flex items-center justify-between text-[13px]">
                           <div>
-                            <div className="font-semibold">{s.email}</div>
-                            <div className="text-[11px] text-[var(--env-muted)]">
-                              Role: <span className="font-mono font-semibold">{s.staff_role}</span> · Added by{" "}
-                              {s.added_by}
+                            <div className="font-medium">{s.email}</div>
+                            <div className="text-[12px] text-[var(--env-muted)]">
+                              {ROLE_LABELS[s.staff_role] || s.staff_role} · Added by {s.added_by}
                             </div>
                           </div>
                           <button
                             type="button"
-                            onClick={() => void handleRemoveStaff(s.id)}
-                            className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
-                            title="Revoke access"
+                            onClick={() =>
+                              setConfirmState({
+                                title: "Remove staff member?",
+                                message: `Remove ${s.email} from platform staff? They will no longer be able to open the Platform console.`,
+                                confirmLabel: "Remove staff",
+                                danger: true,
+                                onConfirm: () => handleRemoveStaff(s.id),
+                              })
+                            }
+                            className="p-1.5 rounded-md text-[#C0262D] hover:bg-red-500/10 cursor-pointer"
+                            title="Remove staff access"
+                            aria-label={`Remove ${s.email}`}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -947,96 +1192,351 @@ export default function SuperAdminPage() {
                     )}
                   </div>
                 </div>
+                )
               )}
 
-              {tab === "ops" && (
-                <div className="space-y-6">
-                  <div className={`${cardCls} p-4 space-y-4`}>
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex flex-wrap gap-4 text-xs">
-                        <span>
-                          Pending: <strong>{jobCounts.pending || 0}</strong>
-                        </span>
-                        <span>
-                          Processing: <strong>{jobCounts.processing || 0}</strong>
-                        </span>
-                        <span>
-                          Completed: <strong>{jobCounts.completed || 0}</strong>
-                        </span>
-                        <span className="text-red-600 dark:text-red-400">
-                          Dead: <strong>{jobCounts.dead || 0}</strong>
-                        </span>
-                      </div>
-                      {can("ops:write") && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void fetch("/api/admin/jobs", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ action: "process" }),
-                            }).then(() => load())
-                          }
-                          className="h-8 px-3 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
-                        >
-                          Process Queue Now
-                        </button>
-                      )}
-                    </div>
-                    <div className="divide-y divide-[var(--env-card-border)] text-xs">
-                      {jobs.length === 0 ? (
-                        <div className="py-4 text-center text-[var(--env-muted)]">No recent worker jobs.</div>
+              {tab === "activity" && (
+                deniedSections.activity ? (
+                  <p className="text-[13px] text-[var(--env-muted)]">You don&apos;t have access to this section.</p>
+                ) : (
+                <div className={`${cardCls} overflow-x-auto`}>
+                  <table className="w-full text-left text-[13px]">
+                    <thead className="border-b border-[var(--env-card-border)] text-[12px] text-[var(--env-muted)]">
+                      <tr>
+                        <th className="w-8 px-3 py-3" />
+                        <th className="px-4 py-3 font-medium">Time</th>
+                        <th className="px-4 py-3 font-medium">Who</th>
+                        <th className="px-4 py-3 font-medium">Action</th>
+                        <th className="px-4 py-3 font-medium">Target</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--env-card-border)]">
+                      {auditEntries.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-8 text-center text-[13px] text-[var(--env-muted)]">
+                            No activity yet
+                          </td>
+                        </tr>
                       ) : (
-                        jobs.map((j) => (
-                          <div key={j.id} className="py-2.5 flex items-center justify-between gap-3">
-                            <div>
-                              <span className="font-mono font-semibold">{j.job_type}</span>{" "}
-                              <span className="text-[var(--env-muted)]">({j.queue})</span>
-                              {j.last_error && (
-                                <div className="text-[11px] text-red-600 dark:text-red-400">
-                                  {j.last_error}
-                                </div>
+                        auditEntries.map((entry, idx) => {
+                          const expanded = expandedAuditIdx === idx;
+                          const hasDetail = Boolean(entry.detail && entry.detail !== "{}");
+                          const targetOrg = orgs.find((o) => o.id === entry.target);
+                          return (
+                            <React.Fragment key={`${entry.created_at}-${idx}`}>
+                              <tr
+                                onClick={() => hasDetail && setExpandedAuditIdx(expanded ? null : idx)}
+                                className={hasDetail ? "hover:bg-[var(--env-row-hover)] cursor-pointer transition" : ""}
+                              >
+                                <td className="px-3 py-3 text-[var(--env-muted)]">
+                                  {hasDetail && (expanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />)}
+                                </td>
+                                <td className="px-4 py-3 tabular-nums text-[var(--env-muted)] whitespace-nowrap">
+                                  {formatTimestamp(entry.created_at)}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="font-medium">{entry.actor_email}</div>
+                                  <div className="text-[12px] text-[var(--env-muted)]">
+                                    {ROLE_LABELS[entry.staff_role] || entry.staff_role}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 font-medium">
+                                  {formatActionLabel(entry.action)}
+                                </td>
+                                <td className="px-4 py-3 text-[var(--env-muted)]">
+                                  {targetOrg ? targetOrg.name : entry.target || "-"}
+                                </td>
+                              </tr>
+                              {expanded && hasDetail && (
+                                <tr className="bg-[var(--env-row-hover)]">
+                                  <td colSpan={5} className="px-4 py-3">
+                                    <pre className="font-mono text-[12px] text-[var(--env-muted)] whitespace-pre-wrap break-all">
+                                      {entry.detail}
+                                    </pre>
+                                  </td>
+                                </tr>
                               )}
-                            </div>
-                            <span className="px-2.5 py-0.5 rounded-full bg-[var(--env-row-hover)] font-semibold">
-                              {j.status} ({j.attempts}/{j.max_attempts})
-                            </span>
-                          </div>
-                        ))
+                            </React.Fragment>
+                          );
+                        })
                       )}
-                    </div>
-                  </div>
-
-                  <div className={`${cardCls} overflow-hidden`}>
-                    <div className="px-4 py-3 border-b border-[var(--env-card-border)] text-xs font-semibold uppercase tracking-wider text-[var(--env-muted)]">
-                      Recent Error Events (Sentry)
-                    </div>
-                    <div className="divide-y divide-[var(--env-card-border)] text-xs">
-                      {errors.length === 0 ? (
-                        <div className="p-6 text-center text-[var(--env-muted)]">
-                          No errors recorded.
-                        </div>
-                      ) : (
-                        errors.map((err) => (
-                          <div key={err.id} className="px-4 py-3">
-                            <div className="font-semibold text-red-600 dark:text-red-400">
-                              [{err.source}] {err.message}
-                            </div>
-                            <div className="text-[11px] text-[var(--env-muted)] font-mono mt-0.5">
-                              Sentry ID: {err.sentry_event_id} ·{" "}
-                              {new Date(err.created_at).toLocaleString()}
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
+                    </tbody>
+                  </table>
                 </div>
+                )
               )}
             </>
           )}
         </main>
       </div>
+
+      {/* Org Detail Drawer */}
+      {selectedOrg && (
+        <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={() => setSelectedOrgId("")}>
+          <aside
+            style={{
+              backgroundColor: "var(--env-card-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="w-full max-w-md h-full border-l shadow-[0_8px_24px_rgba(17,24,39,0.12)] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Details for ${selectedOrg.name}`}
+          >
+            <div className="px-5 py-4 border-b border-[var(--env-card-border)] flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-[16px] font-semibold truncate">{selectedOrg.name}</h2>
+                <p className="text-[13px] text-[var(--env-muted)] truncate">
+                  {selectedOrg.slug} · {selectedOrg.domain_count} {selectedOrg.domain_count === 1 ? "domain" : "domains"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOrgId("")}
+                className="p-1.5 rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                aria-label="Close details"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-6 text-[13px]">
+              <dl className="grid grid-cols-2 gap-4">
+                <div>
+                  <dt className="text-[12px] text-[var(--env-muted)]">Plan</dt>
+                  <dd className="mt-0.5 font-medium">{PLAN_LABELS[selectedOrg.plan_id] || selectedOrg.plan_id}</dd>
+                </div>
+                <div>
+                  <dt className="text-[12px] text-[var(--env-muted)]">Billing status</dt>
+                  <dd className="mt-0.5 font-medium">
+                    {BILLING_LABELS[selectedOrg.billing_status || "active"] || selectedOrg.billing_status}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[12px] text-[var(--env-muted)]">Mailboxes</dt>
+                  <dd className="mt-0.5 font-medium tabular-nums">
+                    {selectedOrg.max_mailboxes <= 0
+                      ? `${selectedOrg.mailbox_count} (no limit)`
+                      : `${selectedOrg.mailbox_count} of ${selectedOrg.max_mailboxes}`}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[12px] text-[var(--env-muted)]">Pooled storage</dt>
+                  <dd className="mt-0.5 font-medium tabular-nums">
+                    {formatStorage(selectedOrg.storage_used_bytes)} of {formatStorage(selectedOrg.pooled_quota_bytes)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[12px] text-[var(--env-muted)]">Sends today</dt>
+                  <dd className="mt-0.5 font-medium tabular-nums">{selectedOrg.sends_today}</dd>
+                </div>
+                <div>
+                  <dt className="text-[12px] text-[var(--env-muted)]">Status</dt>
+                  <dd
+                    className={`mt-0.5 font-medium ${
+                      selectedOrg.status === "suspended"
+                        ? "text-[#C0262D] dark:text-[#F87171]"
+                        : "text-[#1E7F4A] dark:text-[#4ACB86]"
+                    }`}
+                  >
+                    {selectedOrg.status === "suspended" ? "Suspended" : "Active"}
+                  </dd>
+                </div>
+              </dl>
+
+              {can("orgs:write") && (
+                <div className="pt-5 border-t border-[var(--env-card-border)] space-y-4">
+                  <h3 className="text-[14px] font-semibold">Manage organisation</h3>
+
+                  <div className="space-y-2">
+                    <label className="block text-[12px] font-medium text-[var(--env-muted)]">
+                      Plan
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <ZinqSelect
+                        aria-label="Select plan"
+                        size="sm"
+                        className="flex-1"
+                        value={draftPlan}
+                        onChange={setDraftPlan}
+                        options={[
+                          { value: "free", label: "Free" },
+                          { value: "solo", label: "Solo ($4)" },
+                          { value: "team", label: "Team ($19)" },
+                          { value: "business", label: "Business ($49)" },
+                          { value: "scale", label: "Scale ($149)" },
+                          { value: "enterprise", label: "Enterprise ($499+)" },
+                        ]}
+                      />
+                      <button
+                        type="button"
+                        disabled={draftPlan === selectedOrg.plan_id}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Change plan?",
+                            message: `Change ${selectedOrg.name} from ${PLAN_LABELS[selectedOrg.plan_id] || selectedOrg.plan_id} to ${PLAN_LABELS[draftPlan] || draftPlan}? This changes what they are billed.`,
+                            confirmLabel: "Change plan",
+                            onConfirm: () => updateOrg(selectedOrg.id, { planId: draftPlan }),
+                          })
+                        }
+                        className="h-9 px-3 rounded-md btn-zinq-primary text-xs font-medium cursor-pointer"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-[12px] font-medium text-[var(--env-muted)]">
+                      Billing status
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <ZinqSelect
+                        aria-label="Select billing status"
+                        size="sm"
+                        className="flex-1"
+                        value={draftBilling}
+                        onChange={setDraftBilling}
+                        options={[
+                          { value: "active", label: "Active" },
+                          { value: "trialing", label: "Trialing" },
+                          { value: "past_due", label: "Past due" },
+                        ]}
+                      />
+                      <button
+                        type="button"
+                        disabled={draftBilling === (selectedOrg.billing_status || "active")}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "Change billing status?",
+                            message: `Change ${selectedOrg.name} billing status from ${BILLING_LABELS[selectedOrg.billing_status || "active"] || selectedOrg.billing_status} to ${BILLING_LABELS[draftBilling] || draftBilling}?`,
+                            confirmLabel: "Save billing status",
+                            onConfirm: () => updateOrg(selectedOrg.id, { billingStatus: draftBilling }),
+                          })
+                        }
+                        className="h-9 px-3 rounded-md border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] disabled:opacity-40 cursor-pointer"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmState({
+                          title: selectedOrg.status === "suspended" ? "Unsuspend organisation?" : "Suspend organisation?",
+                          message:
+                            selectedOrg.status === "suspended"
+                              ? `Restore mail access for ${selectedOrg.name}?`
+                              : `Suspend ${selectedOrg.name}? Users will not be able to sign in or send mail.`,
+                          confirmLabel: selectedOrg.status === "suspended" ? "Unsuspend" : "Suspend",
+                          danger: selectedOrg.status !== "suspended",
+                          onConfirm: () =>
+                            updateOrg(selectedOrg.id, {
+                              status: selectedOrg.status === "suspended" ? "active" : "suspended",
+                            }),
+                        })
+                      }
+                      className={`h-9 px-3.5 rounded-md text-xs font-medium cursor-pointer ${
+                        selectedOrg.status === "suspended"
+                          ? "border border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
+                          : "bg-[#C0262D] text-white hover:bg-[#A31E24]"
+                      }`}
+                    >
+                      {selectedOrg.status === "suspended" ? "Unsuspend" : "Suspend"}
+                    </button>
+                    <a
+                      href="https://www.creem.io/dashboard"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-9 px-3.5 rounded-md border border-[var(--env-card-border)] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)]"
+                    >
+                      Open billing in Creem
+                      <ExternalLink className="w-3.5 h-3.5 text-[var(--env-muted)]" />
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {auditAllowed && (
+                <div className="pt-5 border-t border-[var(--env-card-border)] space-y-2.5">
+                  <h3 className="text-[14px] font-semibold">Recent activity</h3>
+                  {orgAuditEntries.length === 0 ? (
+                    <p className="text-[12.5px] text-[var(--env-muted)]">No activity yet</p>
+                  ) : (
+                    <ul className="divide-y divide-[var(--env-card-border)]">
+                      {orgAuditEntries.map((e, i) => (
+                        <li key={i} className="py-2">
+                          <div className="font-medium">{formatActionLabel(e.action)}</div>
+                          <div className="text-[12px] text-[var(--env-muted)]">
+                            {e.actor_email} · {formatTimestamp(e.created_at)}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Confirm Dialog */}
+      {confirmState && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div
+            style={{
+              backgroundColor: "var(--env-card-bg)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="w-full max-w-sm rounded-xl border p-5 shadow-[0_8px_24px_rgba(17,24,39,0.12)] space-y-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-dialog-title"
+          >
+            <div>
+              <h2 id="confirm-dialog-title" className="text-[15px] font-semibold">
+                {confirmState.title}
+              </h2>
+              <p className="mt-1.5 text-[13px] text-[var(--env-muted)] leading-relaxed">
+                {confirmState.message}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmState(null)}
+                className="h-9 px-3.5 rounded-md border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={async () => {
+                  setConfirmBusy(true);
+                  try {
+                    await confirmState.onConfirm();
+                    setConfirmState(null);
+                  } finally {
+                    setConfirmBusy(false);
+                  }
+                }}
+                className={`h-9 px-3.5 rounded-md text-xs font-medium cursor-pointer ${
+                  confirmState.danger
+                    ? "bg-[#C0262D] text-white hover:bg-[#A31E24]"
+                    : "btn-zinq-primary"
+                }`}
+              >
+                {confirmBusy ? "Saving..." : confirmState.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

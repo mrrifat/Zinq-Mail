@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, CheckCircle2, KeyRound, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Mail, ShieldCheck } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme, ZINQ_THEMES } from "@/lib/themes";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 
@@ -88,23 +88,23 @@ function ForgotPasswordInner() {
 
   return (
     <div
-      style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="min-h-screen flex flex-col text-[#11151B] dark:text-[#EEF1EA]"
+      style={{ backgroundColor: "var(--env-canvas-bg)", color: "var(--env-text)" }}
+      className="min-h-screen flex flex-col"
     >
-      <header className="w-full max-w-5xl mx-auto px-5 py-4 flex items-center justify-between">
+      <header className="w-full max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={isDark ? "/zinq-logo-dark.svg" : "/zinq-logo.svg"}
           alt="Zinq Mail"
-          className="h-7 w-auto"
+          className="h-6 w-auto"
         />
         <Link
           href="/"
           style={{ borderColor: "var(--env-card-border)" }}
-          className="h-8 px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)]"
+          className="h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Sign In
+          Back to sign in
         </Link>
       </header>
 
@@ -114,28 +114,17 @@ function ForgotPasswordInner() {
             backgroundColor: "var(--env-card-bg)",
             borderColor: "var(--env-card-border)",
           }}
-          className="w-full max-w-md rounded-2xl border shadow-xl p-6 sm:p-7 space-y-5"
+          className="w-full max-w-[400px] rounded-xl border shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_rgba(15,23,42,0.06)] p-7 sm:p-8 space-y-5"
         >
-          <div className="flex items-center gap-2.5">
-            <span
-              style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
-              }}
-              className="h-9 w-9 rounded-xl flex items-center justify-center shrink-0"
-            >
-              <KeyRound className="h-4.5 w-4.5" />
-            </span>
-            <div>
-              <h1 className="font-[family-name:var(--font-display)] text-lg font-semibold">
-                {token ? "Set a new password" : "Recover your account"}
-              </h1>
-              <p className="text-xs text-[var(--env-muted)]">
-                {token
-                  ? "Choose a strong new password for your mailbox"
-                  : "Reset via your recovery email or 12-word recovery phrase"}
-              </p>
-            </div>
+          <div>
+            <h1 className="text-xl font-semibold tracking-[-0.015em]">
+              {token ? "Set a new password" : "Recover your account"}
+            </h1>
+            <p className="mt-1 text-[13px] text-[var(--env-muted)]">
+              {token
+                ? "Choose a strong new password for your mailbox."
+                : "Reset via your recovery email or 12-word recovery phrase."}
+            </p>
           </div>
 
           {!token && (

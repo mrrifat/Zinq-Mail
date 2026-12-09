@@ -4,17 +4,17 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
-import { ArrowRight, Check } from "lucide-react";
 
 const PLANS = [
-  { id: "solo", name: "Solo", price: "$4", monthly: "$5", seats: "Up to 3 mailboxes", storage: "15 GB pooled" },
-  { id: "team", name: "Team", price: "$19", monthly: "$24", seats: "Up to 15 mailboxes", storage: "150 GB pooled" },
-  { id: "business", name: "Business", price: "$49", monthly: "$59", seats: "Up to 50 mailboxes", storage: "750 GB pooled" },
-  { id: "scale", name: "Scale", price: "$149", monthly: "$179", seats: "Up to 200 mailboxes", storage: "4 TB pooled" },
+  { id: "solo", name: "Solo", price: "$4", monthly: "$5", people: "up to 3 people" },
+  { id: "team", name: "Team", price: "$19", monthly: "$24", people: "up to 15 people" },
+  { id: "business", name: "Business", price: "$49", monthly: "$59", people: "up to 50 people" },
+  { id: "scale", name: "Scale", price: "$149", monthly: "$179", people: "up to 200 people" },
 ] as const;
 
 export default function CloudSignupPage() {
   const router = useRouter();
+  const [step, setStep] = useState<1 | 2>(1);
   const [orgName, setOrgName] = useState("");
   const [planId, setPlanId] = useState<"solo" | "team" | "business" | "scale">("business");
   const [billingCycle, setBillingCycle] = useState<"yearly" | "monthly">("yearly");
@@ -24,6 +24,7 @@ export default function CloudSignupPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   // Already signed in: this is a sign-up form, so send them to their inbox.
   useEffect(() => {
@@ -48,7 +49,16 @@ export default function CloudSignupPage() {
       return () => cancelAnimationFrame(id);
     }
   }, []);
-  const [loading, setLoading] = useState(false);
+
+  function handleNextStep(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (!orgName.trim() || !domainName.trim()) {
+      setError("Enter your company name and domain to continue.");
+      return;
+    }
+    setStep(2);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,7 +81,7 @@ export default function CloudSignupPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Could not create organisation");
+        setError(data.error || "Could not create organization");
         return;
       }
       router.push("/admin");
@@ -80,210 +90,237 @@ export default function CloudSignupPage() {
     }
   }
 
+  const inputClass =
+    "w-full h-9 px-3 rounded-md border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus";
+
   return (
-    <div className="min-h-screen bg-[#F7F8F4] text-[#11151B] py-10 px-4">
-      <div className="max-w-2xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#F8F9FB] text-[#111827] py-10 px-4">
+      <div className="max-w-lg mx-auto space-y-6">
         <div className="flex items-center justify-between">
-          <img src="/zinq-logo.svg" alt="zinq mail" className="h-7 w-auto" />
-          <Link href="/" className="text-xs font-semibold text-[#B4481C] hover:underline">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
+          <Link href="/" className="text-[13px] font-medium text-[#B4481C] hover:underline">
             Already have an account? Sign in
           </Link>
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#E3E6DE] p-6 sm:p-8 space-y-6">
-          <div>
-            <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em]">
-              Start your 14-day Zinq Cloud trial
-            </h1>
-            <p className="text-sm text-[#5A6370] mt-1">
-              One flat price per company. No card required during trial.
-            </p>
+        <div className="rounded-xl bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-6">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
+                Start your 14-day free trial
+              </h1>
+              <p className="text-[13px] text-[#6B7280] mt-1">
+                One flat price per company. No card required during trial.
+              </p>
+            </div>
+            <span className="text-[13px] text-[#6B7280] tabular-nums shrink-0">
+              Step {step} of 2
+            </span>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-[#5A6370] mb-1">
-                  Company / Organisation
-                </label>
-                <input
-                  required
-                  value={orgName}
-                  onChange={(e) => setOrgName(e.target.value)}
-                  placeholder="Northwind Studio"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#5A6370] mb-1">
-                  Your domain
-                </label>
-                <input
-                  required
-                  value={domainName}
-                  onChange={(e) => setDomainName(e.target.value)}
-                  placeholder="northwind.dev"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#5A6370]">Choose mailbox band</span>
-                <div className="inline-flex rounded-lg border border-[#E3E6DE] p-0.5 bg-[#F7F8F4] text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycle("yearly")}
-                    className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
-                      billingCycle === "yearly" ? "bg-[#11151B] text-[#EEF1EA]" : "text-[#5A6370]"
-                    }`}
-                  >
-                    Yearly (2 mo free)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycle("monthly")}
-                    className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
-                      billingCycle === "monthly" ? "bg-[#11151B] text-[#EEF1EA]" : "text-[#5A6370]"
-                    }`}
-                  >
-                    Monthly
-                  </button>
+          {step === 1 ? (
+            <form onSubmit={handleNextStep} className="space-y-5">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                    Company name
+                  </label>
+                  <input
+                    required
+                    autoFocus
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    placeholder="Company name"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                    Your domain
+                  </label>
+                  <input
+                    required
+                    value={domainName}
+                    onChange={(e) => setDomainName(e.target.value)}
+                    placeholder="yourcompany.com"
+                    className={inputClass}
+                  />
                 </div>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-2.5">
-                {PLANS.map((p) => {
-                  const active = planId === p.id;
-                  return (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-medium text-[#4B5563]">Plan</span>
+                  <div className="inline-flex rounded-md border border-[#E5E7EB] p-0.5 bg-[#F3F4F6] text-[12.5px]">
                     <button
-                      key={p.id}
                       type="button"
-                      onClick={() => setPlanId(p.id)}
-                      className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
-                        active
-                          ? "border-[#11151B] bg-[#F7F8F4]"
-                          : "border-[#E3E6DE] hover:bg-[#F7F8F4]/60"
+                      onClick={() => setBillingCycle("yearly")}
+                      className={`px-2.5 py-1 rounded-[5px] font-medium cursor-pointer transition ${
+                        billingCycle === "yearly"
+                          ? "bg-white text-[#111827]"
+                          : "text-[#6B7280] hover:text-[#111827]"
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-[family-name:var(--font-display)] font-semibold text-sm">
-                          {p.name}
-                        </span>
-                        <span className="font-[family-name:var(--font-display)] font-semibold text-base">
-                          {billingCycle === "yearly" ? p.price : p.monthly}
-                          <span className="text-xs font-normal text-[#5A6370]">/mo</span>
-                        </span>
-                      </div>
-                      <div className="text-xs text-[#5A6370] mt-1 flex items-center justify-between">
-                        <span>{p.seats} · {p.storage}</span>
-                        {active && <Check className="h-3.5 w-3.5 text-[#B4481C]" />}
-                      </div>
+                      Yearly, save 17%
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <span className="text-xs font-medium text-[#5A6370]">
-                Data storage region (Backblaze B2)
-              </span>
-              <div className="grid sm:grid-cols-2 gap-2.5">
-                {[
-                  {
-                    id: "us" as const,
-                    label: "United States (US)",
-                    sub: "us-west-004 · Low latency for Americas",
-                  },
-                  {
-                    id: "eu" as const,
-                    label: "European Union (EU)",
-                    sub: "eu-central-003 · GDPR data residency",
-                  },
-                ].map((r) => {
-                  const active = dataRegion === r.id;
-                  return (
                     <button
-                      key={r.id}
                       type="button"
-                      onClick={() => setDataRegion(r.id)}
-                      className={`text-left p-3 rounded-xl border transition cursor-pointer ${
-                        active
-                          ? "border-[#11151B] bg-[#F7F8F4] ring-1 ring-[#11151B]"
-                          : "border-[#E3E6DE] hover:bg-[#F7F8F4]/60"
+                      onClick={() => setBillingCycle("monthly")}
+                      className={`px-2.5 py-1 rounded-[5px] font-medium cursor-pointer transition ${
+                        billingCycle === "monthly"
+                          ? "bg-white text-[#111827]"
+                          : "text-[#6B7280] hover:text-[#111827]"
                       }`}
                     >
-                      <div className="flex items-center justify-between text-xs font-semibold">
-                        <span>{r.label}</span>
-                        {active && <Check className="h-3.5 w-3.5 text-[#B4481C]" />}
-                      </div>
-                      <div className="text-[11px] text-[#5A6370] mt-0.5">{r.sub}</div>
+                      Monthly
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                  </div>
+                </div>
 
-            <div className="grid sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-[#5A6370] mb-1">
-                  Your name
-                </label>
-                <input
-                  required
-                  value={ownerName}
-                  onChange={(e) => setOwnerName(e.target.value)}
-                  placeholder="Alex Morgan"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm"
-                />
+                <div className="space-y-2">
+                  {PLANS.map((p) => {
+                    const active = planId === p.id;
+                    const price = billingCycle === "yearly" ? p.price : p.monthly;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setPlanId(p.id)}
+                        className={`w-full px-3.5 py-2.5 rounded-md text-left text-[14px] flex items-center justify-between transition cursor-pointer ${
+                          active
+                            ? "border-[1.5px] border-[#C94A1E] bg-[#FBEEE8]/40"
+                            : "border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB]"
+                        }`}
+                      >
+                        <span>
+                          <span className="font-semibold text-[#111827]">{p.name}</span>
+                          <span className="text-[#6B7280]"> · {p.people}</span>
+                        </span>
+                        <span className="font-semibold tabular-nums text-[#111827]">
+                          {price}/mo
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-[#5A6370] mb-1">
-                  Admin username
-                </label>
-                <input
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="alex"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm font-mono"
-                />
+
+              {error && (
+                <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="w-full h-9 rounded-md btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
+              >
+                Continue
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                    Your name
+                  </label>
+                  <input
+                    required
+                    autoFocus
+                    value={ownerName}
+                    onChange={(e) => setOwnerName(e.target.value)}
+                    placeholder="Your full name"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                    Username
+                  </label>
+                  <input
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="you"
+                    className={inputClass}
+                  />
+                </div>
               </div>
-              <div className="sm:col-span-3">
-                <label className="block text-xs font-medium text-[#5A6370] mb-1">
+
+              <div>
+                <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
                   Password
                 </label>
                 <PasswordInputWithGenerator
                   value={password}
                   onChange={setPassword}
                   minLength={8}
-                  placeholder="Min 8 chars"
+                  placeholder="At least 8 characters"
                 />
               </div>
-            </div>
 
-            {error && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
-                {error}
+              <div className="space-y-2">
+                <span className="block text-[13px] font-medium text-[#4B5563]">
+                  Data region
+                </span>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {[
+                    { id: "us" as const, label: "United States" },
+                    { id: "eu" as const, label: "European Union (GDPR)" },
+                  ].map((r) => {
+                    const active = dataRegion === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => setDataRegion(r.id)}
+                        className={`text-left px-3.5 py-2.5 rounded-md text-[13.5px] font-medium transition cursor-pointer ${
+                          active
+                            ? "border-[1.5px] border-[#C94A1E] bg-[#FBEEE8]/40 text-[#111827]"
+                            : "border border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F8F9FB]"
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-11 rounded-xl btn-zinq-primary font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {loading ? "Creating workspace..." : "Create Organisation & Start Trial"}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-            <p className="text-center text-xs text-slate-500">
-              By continuing you agree to our{" "}
-              <Link href="/terms" className="underline">Terms</Link> and{" "}
-              <Link href="/privacy" className="underline">Privacy Policy</Link>.
-            </p>
-          </form>
+              {error && (
+                <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setStep(1);
+                  }}
+                  className="h-9 px-4 rounded-md border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] cursor-pointer"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex-1 h-9 rounded-md btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
+                >
+                  {loading ? "Creating workspace..." : "Start free trial"}
+                </button>
+              </div>
+              <p className="text-center text-xs text-[#6B7280]">
+                By continuing you agree to our{" "}
+                <Link href="/terms" className="underline">Terms</Link> and{" "}
+                <Link href="/privacy" className="underline">Privacy Policy</Link>.
+              </p>
+            </form>
+          )}
         </div>
       </div>
     </div>

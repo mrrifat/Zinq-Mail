@@ -64,7 +64,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
     all: "All",
     unread: "Unread",
     files: "Files",
-    smartReplies: "Smart replies",
+    smartReplies: "Quick reply",
   },
   zh: {
     dir: "ltr",

@@ -46,9 +46,11 @@ import {
   UserPlus,
   Undo2,
   Calendar,
-  Sparkles,
   MailX,
   LayoutGrid,
+  MoreHorizontal,
+  ChevronDown,
+  PanelRight,
 } from "lucide-react";
 import Link from "next/link";
 import type {
@@ -59,8 +61,9 @@ import type {
   SharedInboxItem,
   UserProfile,
 } from "@/lib/types";
+import { getAvatarColor, getInitials } from "@/lib/avatar";
 import type { ThemeId } from "@/lib/themes";
-import { ZINQ_THEMES } from "@/lib/themes";
+import { ZINQ_THEMES, getMutedLabelColor, isThemeSidebarLight } from "@/lib/themes";
 import {
   ComposeModal,
   type ComposeInitialData,
@@ -106,18 +109,8 @@ const FOLDERS: Array<{
   { key: "all", label: "All Mail", icon: FolderOpen },
 ];
 
-const AVATAR_PALETTES = [
-  "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
-  "bg-copper-100 text-copper-700 dark:bg-copper-500/20 dark:text-copper-300",
-  "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
-  "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300",
-  "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300",
-];
-
-function avatarClassFor(str: string): string {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_PALETTES[Math.abs(hash) % AVATAR_PALETTES.length];
+function avatarClassFor(_str: string): string {
+  return "bg-black/[0.06] text-[#4B5563] dark:bg-white/[0.09] dark:text-[#B4BBC4]";
 }
 
 const READING_FONTS = [
@@ -181,15 +174,6 @@ function formatFullDate(iso: string): string {
 function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function getInitials(name: string, email: string): string {
-  const source = (name || email || "E").trim();
-  const parts = source.split(/\s+/);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
 }
 
 export function WebmailApp({
@@ -258,6 +242,9 @@ export function WebmailApp({
   const t = getTranslations(language);
   const [domainsOpen, setDomainsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [rightRailOpen, setRightRailOpen] = useState(false);
 
   // Search filters
   const [searchFiltersOpen, setSearchFiltersOpen] = useState(false);
@@ -429,7 +416,7 @@ export function WebmailApp({
           });
           setComposeOpen(true);
         }
-        showToast("Sending cancelled — restored to composer");
+        showToast("Sending cancelled. Your draft is back in the editor.");
       }
     } catch {
       showToast("Could not cancel send");
@@ -1017,10 +1004,7 @@ export function WebmailApp({
   }
   const inboxUnread = counts.inbox?.unread || 0;
 
-  const isLightSidebar =
-    themeId === "cream" ||
-    themeId === "galvanized" ||
-    themeId === "high-contrast";
+  const isLightSidebar = isThemeSidebarLight(themeId);
 
   const currentTitle = activeSharedId
     ? sharedInboxes.find((s) => s.id === activeSharedId)?.address ||
@@ -1063,7 +1047,7 @@ export function WebmailApp({
   ];
 
   const navRowBase =
-    "relative w-full h-[34px] px-2.5 rounded-lg text-[13px] flex items-center gap-2.5 transition-colors duration-100 cursor-pointer";
+    "relative w-full h-8 px-2.5 rounded-lg text-[13px] font-medium flex items-center gap-2.5 transition-colors duration-150 cursor-pointer";
 
   return (
     <div
@@ -1166,28 +1150,22 @@ export function WebmailApp({
           </div>
         </div>
 
-        <div className="relative flex-1 max-w-[680px]">
-          <Search className="h-4 w-4 opacity-50 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="relative flex-1 max-w-[640px]">
+          <Search className="h-3.5 w-3.5 opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             ref={searchInputRef}
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t.searchMail}
+            placeholder="Search mail"
             aria-label="Search mail"
             style={{
               backgroundColor: "var(--env-search-bg)",
               color: "var(--env-sidebar-fg)",
-              borderColor: "var(--env-sidebar-border)",
             }}
-            className="w-full h-9 pl-10 pr-20 rounded-xl border text-[13px] placeholder:opacity-50 placeholder:text-current focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70 transition"
+            className="w-full h-8.5 pl-9 pr-14 rounded-md border border-transparent text-[13px] placeholder:opacity-55 placeholder:text-current focus:outline-none focus:bg-[var(--env-card-bg)] focus:border-[var(--env-card-border)] focus:ring-2 focus:ring-[var(--env-accent)]/20 transition"
           />
-          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-            {!searchQuery && !filterFrom && !filterHasAttachment && !filterAfter && !filterBefore && (
-              <kbd className="hidden md:inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 rounded-md border border-[var(--env-sidebar-border)] text-[10.5px] font-mono text-[var(--env-sidebar-muted)] pointer-events-none select-none">
-                /
-              </kbd>
-            )}
+          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {(searchQuery || filterFrom || filterHasAttachment || filterAfter || filterBefore) && (
               <button
                 type="button"
@@ -1225,9 +1203,9 @@ export function WebmailApp({
                 backgroundColor: "var(--env-card-bg)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="absolute left-0 right-0 top-full mt-2 rounded-2xl border shadow-2xl p-4 z-50 space-y-3.5 text-[#11151B] dark:text-[#EEF1EA]"
+              className="absolute left-0 right-0 top-full mt-2 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-4 z-50 space-y-3.5 text-[#111827] dark:text-[#EEF1EA]"
             >
-              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--env-muted)]">
+              <div className="text-[13px] font-medium text-[var(--env-muted)]">
                 Search filters
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -1503,6 +1481,21 @@ export function WebmailApp({
               </>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => setRightRailOpen((v) => !v)}
+            className={`hidden lg:flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+              rightRailOpen
+                ? "bg-[var(--env-sidebar-hover)] text-[var(--env-sidebar-fg)]"
+                : "text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)]"
+            }`}
+            title={rightRailOpen ? "Hide side panel" : "Show side panel"}
+            aria-label={rightRailOpen ? "Hide side panel" : "Show side panel"}
+            aria-pressed={rightRailOpen}
+          >
+            <PanelRight className="h-4 w-4" />
+          </button>
+
           <div className="relative">
             <button
               type="button"
@@ -1510,16 +1503,16 @@ export function WebmailApp({
                 setQuickSettingsOpen(false);
                 setAccountMenuOpen((v) => !v);
               }}
-              className="h-9 pl-1 lg:pl-2.5 pr-1 flex items-center gap-2 rounded-xl hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer zinq-press"
-              title={`${user.name} · ${user.email}`}
+              className="h-9 pl-1 lg:pl-2.5 pr-1 flex items-center gap-2 rounded-lg hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer zinq-press"
+              title={`${user.name} (${user.email})`}
               aria-expanded={accountMenuOpen}
             >
-              <span className="hidden lg:flex flex-col items-end leading-tight">
-                <span className="text-[12.5px] font-medium">{user.name}</span>
-                <span className="text-[10.5px] text-[var(--env-sidebar-muted)] font-[family-name:var(--font-mono)]">{user.email}</span>
+              <span className="hidden lg:inline text-[13px] font-medium">
+                {user.name}
               </span>
               <span
-                className="h-7 w-7 rounded-lg flex items-center justify-center bg-[var(--env-accent)] text-[var(--env-on-accent)] text-[11.5px] font-semibold"
+                style={{ backgroundColor: getAvatarColor(user.avatar_color, user.email) }}
+                className="h-7 w-7 rounded-md flex items-center justify-center text-white text-[11.5px] font-semibold"
               >
                 {getInitials(user.name, user.email)}
               </span>
@@ -1536,14 +1529,14 @@ export function WebmailApp({
                     backgroundColor: "var(--env-card-bg)",
                     borderColor: "var(--env-card-border)",
                   }}
-                  className="zinq-popover origin-top-right absolute right-0 top-full mt-1.5 w-72 rounded-2xl border shadow-xl p-2 z-50 space-y-1 text-[#11151B] dark:text-[#EEF1EA]"
+                  className="zinq-popover origin-top-right absolute right-0 top-full mt-1.5 w-72 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-2 z-50 space-y-1 text-[#111827] dark:text-[#EEF1EA]"
                 >
                   <div className="px-3 py-2.5 border-b border-[var(--env-card-border)] flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">
+                      <div className="text-[13px] font-semibold truncate">
                         {user.name}
                       </div>
-                      <div className="text-[11px] text-[var(--env-muted)] font-mono truncate">
+                      <div className="text-[12px] text-[var(--env-muted)] truncate">
                         {user.email}
                       </div>
                       <span className="mt-1.5 inline-block rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[10px] font-medium capitalize">
@@ -1661,16 +1654,11 @@ export function WebmailApp({
                 setComposeOpen(true);
                 setSidebarOpen(false);
               }}
-              className="w-full h-10 px-3.5 rounded-xl btn-zinq-primary font-semibold text-[13.5px] inline-flex items-center justify-between shadow-sm cursor-pointer"
-              title="New message (C)"
+              className="w-full h-9 px-3.5 rounded-lg btn-zinq-primary font-medium text-[13px] inline-flex items-center justify-center gap-2 cursor-pointer"
+              title="New message"
             >
-              <span className="inline-flex items-center gap-2">
-                <PenSquare className="h-4 w-4" />
-                {t.newMessage}
-              </span>
-              <kbd className="hidden lg:inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 rounded-md bg-black/15 text-[10.5px] font-mono">
-                C
-              </kbd>
+              <PenSquare className="h-4 w-4" />
+              <span>{t.newMessage}</span>
             </button>
           </div>
 
@@ -1679,18 +1667,7 @@ export function WebmailApp({
               {FOLDERS.map((f) => {
                 const active = !activeLabelId && !activeSharedId && folder === f.key;
                 const unread = counts[f.key]?.unread || 0;
-                const draftCount =
-                  f.key === "drafts"
-                    ? counts.drafts?.total || 0
-                    : f.key === "scheduled"
-                      ? counts.scheduled?.total || 0
-                      : f.key === "snoozed"
-                        ? counts.snoozed?.total || 0
-                        : 0;
-                const badge =
-                  f.key === "drafts" || f.key === "scheduled" || f.key === "snoozed"
-                    ? draftCount
-                    : unread;
+                const badge = f.key === "inbox" ? unread : 0;
                 const Icon = f.icon;
                 return (
                   <button
@@ -1705,28 +1682,16 @@ export function WebmailApp({
                     aria-current={active ? "page" : undefined}
                     className={`${navRowBase} ${
                       active
-                        ? "font-semibold"
+                        ? "text-[var(--env-accent-ink)]"
                         : "hover:bg-[var(--env-sidebar-hover)]"
                     }`}
                   >
-                    {active && (
-                      <span
-                        aria-hidden
-                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--env-sidebar-accent)]"
-                      />
-                    )}
                     <Icon
-                      className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-sidebar-accent)]" : "opacity-75"}`}
+                      className={`h-[18px] w-[18px] shrink-0 ${active ? "text-[var(--env-accent-ink)]" : "opacity-70"}`}
                     />
                     <span className="flex-1 text-left truncate">{f.label}</span>
                     {badge > 0 && (
-                      <span
-                        className={`text-[11.5px] tabular-nums ${
-                          f.key === "inbox"
-                            ? "min-w-[20px] h-5 px-1.5 rounded-full inline-flex items-center justify-center font-semibold bg-[var(--env-accent)] text-[var(--env-on-accent)]"
-                            : "px-1.5 py-0.5 rounded-md bg-[var(--env-sidebar-hover)] font-medium opacity-80"
-                        }`}
-                      >
+                      <span className="text-[12px] text-[var(--env-sidebar-muted)] tabular-nums">
                         {badge}
                       </span>
                     )}
@@ -1787,8 +1752,8 @@ export function WebmailApp({
             </div>
 
             {/* Labels */}
-            <div className="mt-5 mb-1 pl-3 pr-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--env-sidebar-muted)]">
+            <div className="mt-5 mb-1 pl-2.5 pr-1.5 flex items-center justify-between">
+              <span className="text-[11px] font-medium text-[var(--env-sidebar-muted)]">
                 Labels
               </span>
               <button
@@ -1849,7 +1814,7 @@ export function WebmailApp({
                     }`}
                   >
                     <span
-                      style={{ backgroundColor: lbl.color }}
+                      style={{ backgroundColor: getMutedLabelColor(lbl.color, lbl.name) }}
                       className="h-2.5 w-2.5 rounded-sm shrink-0 ml-[3px] mr-[3px]"
                     />
                     <span className="flex-1 text-left truncate">{lbl.name}</span>
@@ -1860,7 +1825,7 @@ export function WebmailApp({
 
             {sharedInboxes.length > 0 && (
               <>
-                <div className="mt-5 mb-1 pl-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--env-sidebar-muted)]">
+                <div className="mt-5 mb-1 pl-2.5 text-[12px] font-medium text-[var(--env-sidebar-muted)]">
                   Shared inboxes
                 </div>
                 <div className="space-y-px">
@@ -1912,13 +1877,10 @@ export function WebmailApp({
                   : `${Math.max(0, Math.round(b / (1024 * 1024)))} MB`;
               return (
                 <div className="space-y-1.5">
-                  <div className="flex justify-between text-[11px] text-[var(--env-sidebar-muted)]">
-                    <span>Storage</span>
-                    <span className="font-mono">
-                      {fmt(used)} / {fmt(quota)}
-                    </span>
+                  <div className="text-[12px] text-[var(--env-sidebar-muted)] tabular-nums">
+                    {fmt(used)} of {fmt(quota)} used
                   </div>
-                  <div className="h-1.5 rounded-full bg-[var(--env-sidebar-border)] overflow-hidden">
+                  <div className="h-[2px] rounded-full bg-[var(--env-sidebar-border)] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-[var(--env-sidebar-accent)]"
                       style={{ width: `${pct}%` }}
@@ -1946,7 +1908,7 @@ export function WebmailApp({
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="flex-1 min-w-0 flex overflow-hidden lg:rounded-2xl border-t lg:border shadow-sm text-[#11151B] dark:text-[#EEF1EA]"
+            className="flex-1 min-w-0 flex overflow-hidden lg:rounded-xl border-t lg:border text-[#111827] dark:text-[#EEF1EA]"
           >
             {/* Message list */}
             <section
@@ -1965,136 +1927,168 @@ export function WebmailApp({
               aria-label="Message list"
             >
               {/* List header */}
-              <div className="px-4 pt-3.5 pb-2 flex items-center justify-between gap-3">
-                <div className="flex items-baseline gap-2 min-w-0">
-                  <h1 className="font-[family-name:var(--font-display)] text-[18px] font-semibold tracking-[-0.02em] truncate">
-                    {currentTitle}
-                  </h1>
-                  <span className="text-[11.5px] text-[var(--env-muted)] tabular-nums shrink-0 font-medium">
+              <div
+                style={{ borderColor: "var(--env-card-border)" }}
+                className="px-3.5 py-2.5 border-b flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCheckedIds(
+                        allChecked ? [] : filteredMessages.map((m) => m.id)
+                      )
+                    }
+                    disabled={filteredMessages.length === 0}
+                    className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] disabled:opacity-40 cursor-pointer shrink-0"
+                    title={allChecked ? "Clear selection" : "Select all"}
+                    aria-label={allChecked ? "Clear selection" : "Select all"}
+                  >
+                    {allChecked ? (
+                      <CheckSquare className="h-4 w-4 text-[var(--env-accent-ink)]" />
+                    ) : (
+                      <Square className="h-4 w-4" />
+                    )}
+                  </button>
+
+                  {checkedIds.length > 0 ? (
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span className="px-1 text-[13px] font-semibold tabular-nums">
+                        {checkedIds.length}
+                      </span>
+                      <span className="mx-0.5 h-4 w-px bg-[var(--env-card-border)]" />
+                      <button
+                        type="button"
+                        onClick={() => runBulkAction({ isRead: true }, "Marked read")}
+                        className="h-7 px-2 rounded-md text-[12.5px] font-medium flex items-center gap-1 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Mark as read"
+                      >
+                        <MailOpen className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Read</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => runBulkAction({ folder: "archive" }, "Archived")}
+                        className="h-7 px-2 rounded-md text-[12.5px] font-medium flex items-center gap-1 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Archive"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Archive</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => runBulkAction({ folder: "trash" }, "Moved to Trash")}
+                        className="h-7 px-2 rounded-md text-[12.5px] font-medium flex items-center gap-1 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 cursor-pointer"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Delete</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em] truncate">
+                        {currentTitle}
+                      </h1>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setFilterMenuOpen((v) => !v)}
+                          className="h-7 px-2 rounded-md text-[13px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                          aria-expanded={filterMenuOpen}
+                        >
+                          <span>
+                            {listFilter === "all"
+                              ? "All mail"
+                              : listFilter === "priority"
+                                ? t.priority
+                                : listFilter === "unread"
+                                  ? t.unread
+                                  : listFilter === "starred"
+                                    ? t.starred
+                                    : t.files}
+                          </span>
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        </button>
+                        {filterMenuOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-40"
+                              onClick={() => setFilterMenuOpen(false)}
+                            />
+                            <div
+                              style={{
+                                backgroundColor: "var(--env-card-bg)",
+                                borderColor: "var(--env-card-border)",
+                              }}
+                              className="absolute left-0 top-full mt-1 w-40 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50"
+                              role="menu"
+                            >
+                              {(
+                                [
+                                  ["all", "All mail"],
+                                  ["priority", t.priority],
+                                  ["unread", t.unread],
+                                  ["starred", t.starred],
+                                  ["attachments", t.files],
+                                ] as const
+                              ).map(([key, label]) => (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setListFilter(key);
+                                    setFilterMenuOpen(false);
+                                  }}
+                                  className={`w-full h-8 px-2.5 rounded-md text-[13px] text-left flex items-center justify-between hover:bg-[var(--env-row-hover)] cursor-pointer ${
+                                    listFilter === key ? "font-semibold text-[var(--env-accent-ink)]" : ""
+                                  }`}
+                                >
+                                  <span>{label}</span>
+                                  {listFilter === key && <Check className="h-3.5 w-3.5" />}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <span className="hidden sm:inline text-[12px] text-[var(--env-muted)] tabular-nums mr-1">
                     {searchQuery
                       ? `${filteredMessages.length} results`
-                      : filteredMessages.length}
+                      : `${filteredMessages.length} ${filteredMessages.length === 1 ? "message" : "messages"}`}
                   </span>
-                </div>
-                <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={fetchMessages}
-                    className="h-7 w-7 flex items-center justify-center rounded-lg text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+                    className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                     title="Refresh"
                     aria-label="Refresh"
                   >
-                    <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`h-4 w-4 ${loadingList ? "animate-spin" : ""}`} />
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleSummarizeInbox()}
-                    className="h-7 px-2 rounded-lg text-[11.5px] font-medium flex items-center gap-1 text-[var(--env-accent-ink)] bg-[var(--env-accent-soft)]/50 hover:bg-[var(--env-accent-soft)] cursor-pointer zinq-press"
-                    title={t.aiSummary}
+                    className="h-7 w-7 sm:w-auto sm:px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center justify-center cursor-pointer"
+                    title="Summarize"
+                    aria-label="Summarize"
                   >
-                    <Sparkles className={`h-3 w-3 ${loadingSummary ? "animate-pulse" : ""}`} />
-                    <span>AI</span>
+                    <FileText className="h-4 w-4 sm:hidden" />
+                    <span className="hidden sm:inline">
+                      {loadingSummary ? "Summarizing..." : "Summarize"}
+                    </span>
                   </button>
                 </div>
               </div>
 
-              {/* Command bar */}
-              <div
-                style={{ borderColor: "var(--env-card-border)" }}
-                className="px-3 pb-2.5 flex items-center gap-1.5 border-b"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCheckedIds(
-                      allChecked ? [] : filteredMessages.map((m) => m.id)
-                    )
-                  }
-                  disabled={filteredMessages.length === 0}
-                  className="h-7 w-7 flex items-center justify-center rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] disabled:opacity-40 cursor-pointer shrink-0 zinq-press"
-                  title={allChecked ? "Clear selection" : "Select all"}
-                  aria-label={allChecked ? "Clear selection" : "Select all"}
-                >
-                  {allChecked ? (
-                    <CheckSquare className="h-4 w-4 text-[var(--env-accent-ink)]" />
-                  ) : (
-                    <Square className="h-4 w-4" />
-                  )}
-                </button>
-
-                {checkedIds.length > 0 ? (
-                  <div className="flex items-center gap-1 min-w-0">
-                    <span className="px-1 text-[12px] font-semibold tabular-nums">
-                      {checkedIds.length}
-                    </span>
-                    <span className="mx-0.5 h-4 w-px bg-[var(--env-card-border)]" />
-                    <button
-                      type="button"
-                      onClick={() => runBulkAction({ isRead: true }, "Marked read")}
-                      className="h-7 px-2 rounded-lg text-[12px] font-medium flex items-center gap-1 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-                      title="Mark as read"
-                    >
-                      <MailOpen className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Read</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => runBulkAction({ folder: "archive" }, "Archived")}
-                      className="h-7 px-2 rounded-lg text-[12px] font-medium flex items-center gap-1 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-                      title="Archive"
-                    >
-                      <Archive className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Archive</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => runBulkAction({ folder: "trash" }, "Moved to Trash")}
-                      className="h-7 px-2 rounded-lg text-[12px] font-medium flex items-center gap-1 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 cursor-pointer zinq-press"
-                      title="Delete"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Delete</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div
-                    className="flex-1 flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-row-hover)] overflow-x-auto"
-                    role="tablist"
-                  >
-                    {(
-                      [
-                        ["all", t.all],
-                        ["priority", t.priority],
-                        ["unread", t.unread],
-                        ["starred", t.starred],
-                        ["attachments", t.files],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        role="tab"
-                        aria-selected={listFilter === key}
-                        onClick={() => setListFilter(key)}
-                        style={
-                          listFilter === key
-                            ? { backgroundColor: "var(--env-card-bg)" }
-                            : undefined
-                        }
-                        className={`flex-1 h-6 px-2 rounded-md text-[11.5px] whitespace-nowrap inline-flex items-center justify-center transition cursor-pointer ${
-                          listFilter === key
-                            ? "font-semibold shadow-2xs text-current"
-                            : "text-[var(--env-muted)] hover:text-current font-medium"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {activeSharedId && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {activeSharedId && (
+                <div className="px-3 py-2 border-b border-[var(--env-card-border)] flex flex-wrap items-center gap-1.5">
                     <div
                       className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-hover)]"
                       role="tablist"
@@ -2164,15 +2158,11 @@ export function WebmailApp({
                     </div>
                   </div>
                 )}
-              </div>
 
               {/* AI Inbox Summary Banner */}
               {aiSummary && (
-                <div className="px-3.5 py-2.5 bg-copper-50/80 dark:bg-copper-950/30 border-b border-copper-200 dark:border-copper-800/60 flex items-start justify-between gap-2 text-xs text-copper-950 dark:text-copper-100">
-                  <div className="flex items-start gap-2">
-                    <Sparkles className="w-3.5 h-3.5 text-copper-700 dark:text-copper-400 shrink-0 mt-0.5" />
-                    <p className="leading-relaxed">{aiSummary}</p>
-                  </div>
+                <div className="px-3.5 py-2.5 bg-[var(--env-row-hover)] border-b border-[var(--env-card-border)] flex items-start justify-between gap-2 text-xs">
+                  <p className="leading-relaxed">{aiSummary}</p>
                   <button
                     type="button"
                     onClick={() => setAiSummary("")}
@@ -2288,11 +2278,11 @@ export function WebmailApp({
                   <div className="h-full min-h-[280px] flex flex-col items-center justify-center p-8 text-center">
                     <div
                       style={{ borderColor: "var(--env-card-border)" }}
-                      className="h-14 w-14 rounded-2xl border bg-[var(--env-row-hover)] flex items-center justify-center mb-3.5"
+                      className="h-12 w-12 rounded-xl border bg-[var(--env-row-hover)] flex items-center justify-center mb-3"
                     >
-                      <Inbox className="h-6 w-6 text-[var(--env-muted)]" />
+                      <Inbox className="h-5 w-5 text-[var(--env-muted)]" />
                     </div>
-                    <p className="font-[family-name:var(--font-display)] text-[15px] font-semibold tracking-tight">
+                    <p className="text-[14px] font-medium tracking-tight">
                       {searchQuery ? "No results" : "Nothing in here"}
                     </p>
                     <p className="text-[12.5px] text-[var(--env-muted)] mt-1 max-w-[240px]">
@@ -2322,13 +2312,20 @@ export function WebmailApp({
                     const isChecked = checkedIds.includes(msg.id);
                     const unread = msg.is_read === 0;
                     const showCheckbox = isChecked || checkedIds.length > 0;
+                    const allToday = listRows.every((m) => dateBucket(m.created_at) === "Today");
                     const bucket = dateBucket(msg.created_at);
                     const showBucket =
-                      rowIndex === 0 || dateBucket(listRows[rowIndex - 1].created_at) !== bucket;
+                      !allToday &&
+                      (rowIndex === 0 || dateBucket(listRows[rowIndex - 1].created_at) !== bucket);
+                    const showRowAvatar = density !== "compact";
+                    const senderInitial = getInitials(
+                      msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_name,
+                      msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_email
+                    ).slice(0, 1);
                     return (
                       <React.Fragment key={msg.id}>
                       {showBucket && (
-                        <div className="sticky top-0 z-[1] px-4 py-1.5 text-[11px] font-medium text-[var(--env-muted)] bg-[var(--env-card-bg)]/95 backdrop-blur-xs border-b border-[var(--env-card-border)]">
+                        <div className="sticky top-0 z-[1] px-4 py-1 text-[12px] font-medium text-[var(--env-muted)] bg-[var(--env-card-bg)]/95 border-b border-[var(--env-border-subtle)]">
                           {bucket}
                         </div>
                       )}
@@ -2345,8 +2342,8 @@ export function WebmailApp({
                             : undefined
                         }
                         className={`group relative pl-3.5 pr-3 ${
-                          density === "compact" ? "py-2" : "py-3"
-                        } flex gap-2.5 cursor-pointer border-b border-[var(--env-card-border)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
+                          density === "compact" ? "min-h-[44px] py-1.5" : "min-h-[56px] py-2"
+                        } flex items-center gap-2.5 cursor-pointer border-b border-[var(--env-border-subtle)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
                           isSelected || isChecked ? "" : "hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
@@ -2357,43 +2354,42 @@ export function WebmailApp({
                             e.stopPropagation();
                             toggleChecked(msg.id);
                           }}
-                          className="relative h-8 w-8 shrink-0 mt-0.5 cursor-pointer select-none"
+                          className={`relative shrink-0 cursor-pointer select-none ${
+                            showRowAvatar ? "h-8 w-8" : "h-5 w-5"
+                          }`}
                           aria-label={isChecked ? "Deselect" : "Select"}
                         >
-                          <span
-                            className={`absolute inset-0 rounded-full ring-1 ring-black/5 dark:ring-white/10 flex items-center justify-center text-[11px] font-semibold transition-opacity ${avatarClassFor(msg.from_email)} ${
-                              showCheckbox ? "opacity-0" : "group-hover:opacity-0"
-                            }`}
-                          >
-                            {getInitials(
-                              msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_name,
-                              msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_email
-                            )}
-                          </span>
+                          {showRowAvatar && (
+                            <span
+                              className={`absolute inset-0 rounded-full flex items-center justify-center text-[12px] font-medium transition-opacity ${avatarClassFor(msg.from_email)} ${
+                                showCheckbox ? "opacity-0" : "group-hover:opacity-0"
+                              }`}
+                            >
+                              {senderInitial}
+                            </span>
+                          )}
                           <span
                             className={`absolute inset-0 flex items-center justify-center transition-opacity ${
-                              showCheckbox ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                              showCheckbox
+                                ? "opacity-100"
+                                : showRowAvatar
+                                  ? "opacity-0 group-hover:opacity-100"
+                                  : "opacity-40 group-hover:opacity-100"
                             }`}
                           >
                             {isChecked ? (
-                              <CheckSquare className="h-[18px] w-[18px] text-[var(--env-accent-ink)]" />
+                              <CheckSquare className="h-[16px] w-[16px] text-[var(--env-accent-ink)]" />
                             ) : (
-                              <Square className="h-[18px] w-[18px] text-[var(--env-muted)]" />
+                              <Square className="h-[16px] w-[16px] text-[var(--env-muted)]" />
                             )}
                           </span>
                         </button>
 
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            {unread && (
-                              <span
-                                aria-label="Unread"
-                                className="h-2 w-2 rounded-full bg-[var(--env-accent-ink)] shrink-0"
-                              />
-                            )}
+                          <div className="flex items-center gap-2">
                             <span
-                              className={`flex-1 text-[13.5px] truncate ${
-                                unread ? "font-semibold" : "font-medium"
+                              className={`flex-1 text-[14px] leading-5 truncate ${
+                                unread ? "font-semibold" : "font-normal"
                               }`}
                             >
                               {msg.folder === "sent"
@@ -2401,20 +2397,14 @@ export function WebmailApp({
                                 : msg.from_name || msg.from_email}
                               {msg.threadCount > 1 && (
                                 <span
-                                  className="ml-1.5 px-1.5 py-0.5 rounded-md bg-[var(--env-row-hover)] text-[10.5px] font-medium text-[var(--env-muted)] tabular-nums"
+                                  className="ml-1.5 text-[12px] font-normal text-[var(--env-muted)] tabular-nums"
                                   title={`${msg.threadCount} messages in this conversation`}
                                 >
                                   {msg.threadCount}
                                 </span>
                               )}
                             </span>
-                            <span
-                              className={`text-[11.5px] tabular-nums shrink-0 group-hover:hidden ${
-                                unread
-                                  ? "font-semibold text-[var(--env-accent-ink)]"
-                                  : "text-[var(--env-muted)]"
-                              }`}
-                            >
+                            <span className="text-[13px] tabular-nums shrink-0 group-hover:hidden text-[var(--env-muted)]">
                               {formatListDate(msg.created_at)}
                             </span>
                             <div
@@ -2464,26 +2454,50 @@ export function WebmailApp({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 mt-px">
-                            <span
-                              className={`flex-1 text-[13px] truncate ${
-                                unread ? "font-semibold" : ""
-                              }`}
-                            >
-                              {msg.subject || "(No subject)"}
-                            </span>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <p className="flex-1 text-[13.5px] leading-5 truncate">
+                              <span className={unread ? "font-semibold" : "font-normal"}>
+                                {msg.subject || "(No subject)"}
+                              </span>
+                              {msg.snippet && (
+                                <span className="text-[var(--env-muted)] font-normal">
+                                  {" "}
+                                  - {msg.snippet}
+                                </span>
+                              )}
+                            </p>
+                            {msg.labels.slice(0, 2).map((l) => {
+                              const c = getMutedLabelColor(l.color, l.name);
+                              return (
+                                <span
+                                  key={l.id}
+                                  style={{
+                                    borderColor: `${c}59`,
+                                    color: c,
+                                  }}
+                                  className="px-1.5 py-0.5 rounded-md border text-[12px] font-medium leading-none shrink-0"
+                                >
+                                  {l.name}
+                                </span>
+                              );
+                            })}
+                            {msg.labels.length > 2 && (
+                              <span className="text-[12px] text-[var(--env-muted)] tabular-nums shrink-0">
+                                +{msg.labels.length - 2}
+                              </span>
+                            )}
                             {activeSharedId && msg.shared_status && (
                               <span
-                                className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium capitalize ${
+                                className={`shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium capitalize ${
                                   msg.shared_status === "resolved"
-                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                                     : msg.shared_status === "pending"
-                                    ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                                    : "bg-copper-500/15 text-copper-700 dark:text-copper-300"
+                                    ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                    : "bg-black/[0.06] text-[var(--env-muted)]"
                                 }`}
                               >
                                 {msg.shared_status}
-                                {msg.shared_assignee_name ? ` · ${msg.shared_assignee_name}` : ""}
+                                {msg.shared_assignee_name ? ` (${msg.shared_assignee_name})` : ""}
                               </span>
                             )}
                             {msg.attachment_count > 0 && (
@@ -2511,21 +2525,6 @@ export function WebmailApp({
                                 }`}
                               />
                             </button>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 mt-px">
-                            {msg.labels.slice(0, 2).map((l) => (
-                              <span
-                                key={l.id}
-                                style={{ backgroundColor: `${l.color}1a`, color: l.color }}
-                                className="px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold leading-none shrink-0"
-                              >
-                                {l.name}
-                              </span>
-                            ))}
-                            <p className="flex-1 text-[12.5px] text-[var(--env-muted)] truncate">
-                              {msg.snippet}
-                            </p>
                           </div>
                         </div>
                       </div>
@@ -2633,40 +2632,10 @@ export function WebmailApp({
               aria-label="Reading pane"
             >
               {!selectedId ? (
-                <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
-                  <div
-                    style={{ borderColor: "var(--env-card-border)" }}
-                    className="h-16 w-16 rounded-2xl border bg-[var(--env-row-hover)] flex items-center justify-center mb-4"
-                  >
-                    <MailOpen className="h-7 w-7 text-[var(--env-muted)]" />
-                  </div>
-                  <p className="font-[family-name:var(--font-display)] text-[16px] font-semibold tracking-tight">
-                    Select a message to read
+                <div className="flex-1 flex items-center justify-center p-8">
+                  <p className="text-[14px] text-[var(--env-muted)]">
+                    No message selected
                   </p>
-                  <p className="text-[13px] text-[var(--env-muted)] mt-1">
-                    {inboxUnread > 0
-                      ? `You have ${inboxUnread} unread in Inbox.`
-                      : "You’re all caught up."}
-                  </p>
-                  <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11.5px] text-[var(--env-muted)]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <kbd style={{ borderColor: "var(--env-card-border)" }} className="px-1.5 py-0.5 rounded-md border font-mono text-[10.5px]">J</kbd>
-                      <kbd style={{ borderColor: "var(--env-card-border)" }} className="px-1.5 py-0.5 rounded-md border font-mono text-[10.5px]">K</kbd>
-                      Navigate
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <kbd style={{ borderColor: "var(--env-card-border)" }} className="px-1.5 py-0.5 rounded-md border font-mono text-[10.5px]">C</kbd>
-                      Compose
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <kbd style={{ borderColor: "var(--env-card-border)" }} className="px-1.5 py-0.5 rounded-md border font-mono text-[10.5px]">R</kbd>
-                      Reply
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <kbd style={{ borderColor: "var(--env-card-border)" }} className="px-1.5 py-0.5 rounded-md border font-mono text-[10.5px]">/</kbd>
-                      Search
-                    </span>
-                  </div>
                 </div>
               ) : loadingDetail || !detail ? (
                 <div className="flex-1 p-6 space-y-4 animate-pulse" aria-busy="true">
@@ -2686,287 +2655,273 @@ export function WebmailApp({
                   {/* Reading toolbar */}
                   <div
                     style={{ borderColor: "var(--env-card-border)" }}
-                    className="h-12 px-3 sm:px-4 border-b flex items-center gap-1 shrink-0"
+                    className="h-12 px-3 sm:px-4 border-b flex items-center justify-between gap-2 shrink-0"
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedId("");
-                        setDetail(null);
-                      }}
-                      className={`${
-                        layoutMode === "row" ? "inline-flex" : "md:hidden inline-flex"
-                      } h-8 w-8 items-center justify-center rounded-lg hover:bg-[var(--env-row-hover)] zinq-press`}
-                      aria-label="Back to list"
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openReply(detail.message, false)}
-                      style={{ borderColor: "var(--env-card-border)" }}
-                      className="h-8 px-3 rounded-lg border text-[12.5px] font-medium flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-                      title="Reply (R)"
-                    >
-                      <Reply className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Reply</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openReply(detail.message, true)}
-                      className="h-8 px-2.5 rounded-lg text-[12.5px] font-medium flex items-center gap-1.5 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-                      title="Forward"
-                    >
-                      <Forward className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Forward</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        window.dispatchEvent(new CustomEvent(TRANSLATE_EVENT, { detail: detail.message.id }))
-                      }
-                      className="h-8 w-8 flex items-center justify-center rounded-lg text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-                      title="Translate"
-                    >
-                      <Languages className="h-4 w-4" />
-                    </button>
-                    <span className="mx-1 h-4 w-px bg-[var(--env-card-border)]" />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        patchMessage(detail.message.id, { folder: "archive" }, "Moved to Archive")
-                      }
-                      className="h-8 w-8 flex items-center justify-center rounded-lg text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-                      title="Archive"
-                    >
-                      <Archive className="h-4 w-4" />
-                    </button>
-
-                    {/* Snooze */}
-                    <div className="relative">
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => {
-                          setSnoozeMenuOpen((v) => !v);
-                          setReminderMenuOpen(false);
+                          setSelectedId("");
+                          setDetail(null);
                         }}
-                        className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title="Snooze"
+                        className={`${
+                          layoutMode === "row" ? "inline-flex" : "md:hidden inline-flex"
+                        } h-8 w-8 items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer`}
+                        title="Back to list"
+                        aria-label="Back to list"
                       >
-                        <Clock className="h-4 w-4" />
+                        <ArrowLeft className="h-4 w-4" />
                       </button>
-                      {snoozeMenuOpen && (
-                        <div
-                          style={{
-                            backgroundColor: "var(--env-card-bg)",
-                            borderColor: "var(--env-card-border)",
-                          }}
-                          className="absolute left-0 top-full mt-1 w-48 rounded-xl border shadow-xl p-1.5 z-50 text-xs space-y-0.5"
-                        >
-                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider opacity-60">
-                            Snooze until
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => void handleSnooze(detail.message.id, 3)}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
-                          >
-                            Later today (+3h)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleSnooze(detail.message.id, 24)}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
-                          >
-                            Tomorrow (+24h)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleSnooze(detail.message.id, 168)}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
-                          >
-                            Next week (+7d)
-                          </button>
-                        </div>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => openReply(detail.message, false)}
+                        style={{ borderColor: "var(--env-card-border)" }}
+                        className="h-8 px-3 rounded-md border text-[13px] font-medium flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Reply"
+                      >
+                        <Reply className="h-4 w-4" />
+                        <span>Reply</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openReply(detail.message, true)}
+                        className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Forward"
+                      >
+                        <Forward className="h-4 w-4" />
+                        <span className="hidden sm:inline">Forward</span>
+                      </button>
                     </div>
 
-                    {/* Follow-up Reminder */}
-                    <div className="relative">
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => {
-                          setReminderMenuOpen((v) => !v);
-                          setSnoozeMenuOpen(false);
-                        }}
-                        className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title="Set follow-up reminder"
+                        onClick={() =>
+                          patchMessage(detail.message.id, { folder: "archive" }, "Moved to Archive")
+                        }
+                        className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Archive"
+                        aria-label="Archive"
                       >
-                        <BellRing className="h-4 w-4" />
+                        <Archive className="h-4 w-4" />
+                        <span className="hidden md:inline">Archive</span>
                       </button>
-                      {reminderMenuOpen && (
-                        <div
-                          style={{
-                            backgroundColor: "var(--env-card-bg)",
-                            borderColor: "var(--env-card-border)",
-                          }}
-                          className="absolute left-0 top-full mt-1 w-48 rounded-xl border shadow-xl p-1.5 z-50 text-xs space-y-0.5"
+                      {detail.message.folder === "trash" ? (
+                        <button
+                          type="button"
+                          onClick={() => deleteForever(detail.message.id)}
+                          className="h-8 px-2.5 rounded-md text-[13px] font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
                         >
-                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider opacity-60">
-                            Remind me
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => void handleSetReminder(detail.message.id, 2)}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
-                          >
-                            In 2 hours
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleSetReminder(detail.message.id, 24)}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
-                          >
-                            Tomorrow
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleSetReminder(detail.message.id, 72)}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)]"
-                          >
-                            In 3 days
-                          </button>
-                        </div>
+                          Delete forever
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patchMessage(detail.message.id, { folder: "trash" }, "Moved to Trash")
+                          }
+                          className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
+                          title="Delete"
+                          aria-label="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          <span className="hidden md:inline">Delete</span>
+                        </button>
                       )}
-                    </div>
-                    {detail.message.folder === "trash" ? (
-                      <button
-                        type="button"
-                        onClick={() => deleteForever(detail.message.id)}
-                        className="h-9 px-2.5 rounded-md text-[13px] font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
-                      >
-                        Delete forever
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          patchMessage(detail.message.id, { folder: "trash" }, "Moved to Trash")
-                        }
-                        className="h-9 w-9 flex items-center justify-center rounded-md hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                    {detail.message.folder !== "spam" ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          patchMessage(detail.message.id, { folder: "spam" }, "Moved to Spam")
-                        }
-                        className="hidden sm:flex h-9 w-9 items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title="Report spam"
-                      >
-                        <AlertOctagon className="h-4 w-4" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          patchMessage(detail.message.id, { folder: "inbox" }, "Moved to Inbox")
-                        }
-                        className="h-9 px-2.5 rounded-md text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
-                      >
-                        Not spam
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        patchMessage(detail.message.id, { isRead: false }, "Marked as unread")
-                      }
-                      className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
-                      title="Mark as unread"
-                    >
-                      <MailOpen className="h-4 w-4" />
-                    </button>
-                    <div className="relative group">
-                      <button
-                        type="button"
-                        className="h-9 w-9 flex items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title="Label"
-                        aria-haspopup="menu"
-                      >
-                        <Tag className="h-4 w-4" />
-                      </button>
-                      <div
-                        style={{
-                          backgroundColor: "var(--env-card-bg)",
-                          borderColor: "var(--env-card-border)",
-                        }}
-                        className="hidden group-hover:block group-focus-within:block absolute left-0 top-full w-48 border rounded-lg shadow-lg p-1 z-20"
-                        role="menu"
-                      >
-                        <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--env-muted)]">
-                          Label as
-                        </div>
-                        {labels.map((l) => {
-                          const has = detail.message.labels.some((ml) => ml.id === l.id);
-                          return (
-                            <button
-                              key={l.id}
-                              type="button"
-                              role="menuitemcheckbox"
-                              aria-checked={has}
-                              onClick={() =>
-                                patchMessage(
-                                  detail.message.id,
-                                  has ? { removeLabelId: l.id } : { addLabelId: l.id }
-                                )
-                              }
-                              className="w-full h-8 px-2.5 rounded-md text-[13px] text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)]"
+
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMoreMenuOpen((v) => !v);
+                            setSnoozeMenuOpen(false);
+                            setReminderMenuOpen(false);
+                          }}
+                          className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                          title="More actions"
+                          aria-label="More actions"
+                          aria-expanded={moreMenuOpen}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                        {moreMenuOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-40"
+                              onClick={() => setMoreMenuOpen(false)}
+                            />
+                            <div
+                              style={{
+                                backgroundColor: "var(--env-card-bg)",
+                                borderColor: "var(--env-card-border)",
+                              }}
+                              className="absolute right-0 top-full mt-1 w-56 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50 text-[13px]"
+                              role="menu"
                             >
-                              <span style={{ backgroundColor: l.color }} className="h-2.5 w-2.5 rounded-sm" />
-                              <span className="flex-1">{l.name}</span>
-                              {has && <CheckSquare className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />}
-                            </button>
-                          );
-                        })}
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  void patchMessage(detail.message.id, { isRead: false }, "Marked as unread");
+                                }}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <MailOpen className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Mark as unread</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  window.dispatchEvent(new CustomEvent(TRANSLATE_EVENT, { detail: detail.message.id }));
+                                }}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <Languages className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Translate message</span>
+                              </button>
+                              {detail.message.folder !== "spam" ? (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMoreMenuOpen(false);
+                                    void patchMessage(detail.message.id, { folder: "spam" }, "Moved to Spam");
+                                  }}
+                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                >
+                                  <AlertOctagon className="h-4 w-4 text-[var(--env-muted)]" />
+                                  <span>Report spam</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMoreMenuOpen(false);
+                                    void patchMessage(detail.message.id, { folder: "inbox" }, "Moved to Inbox");
+                                  }}
+                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                >
+                                  <Inbox className="h-4 w-4 text-[var(--env-muted)]" />
+                                  <span>Not spam</span>
+                                </button>
+                              )}
+
+                              <div className="my-1 border-t border-[var(--env-card-border)]" />
+                              <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
+                                Snooze
+                              </div>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  void handleSnooze(detail.message.id, 3);
+                                }}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <Clock className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Later today (+3h)</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  void handleSnooze(detail.message.id, 24);
+                                }}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <Clock className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Tomorrow (+24h)</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  void handleSetReminder(detail.message.id, 24);
+                                }}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Remind me tomorrow</span>
+                              </button>
+
+                              {labels.length > 0 && (
+                                <>
+                                  <div className="my-1 border-t border-[var(--env-card-border)]" />
+                                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
+                                    Labels
+                                  </div>
+                                  {labels.map((l) => {
+                                    const has = detail.message.labels.some((ml) => ml.id === l.id);
+                                    return (
+                                      <button
+                                        key={l.id}
+                                        type="button"
+                                        role="menuitemcheckbox"
+                                        aria-checked={has}
+                                        onClick={() =>
+                                          patchMessage(
+                                            detail.message.id,
+                                            has ? { removeLabelId: l.id } : { addLabelId: l.id }
+                                          )
+                                        }
+                                        className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                      >
+                                        <span style={{ backgroundColor: getMutedLabelColor(l.color, l.name) }} className="h-2.5 w-2.5 rounded-sm shrink-0" />
+                                        <span className="flex-1 truncate">{l.name}</span>
+                                        {has && <Check className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />}
+                                      </button>
+                                    );
+                                  })}
+                                </>
+                              )}
+                            </div>
+                          </>
+                        )}
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedId("");
+                          setDetail(null);
+                        }}
+                        className="hidden md:flex h-8 w-8 items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title="Close"
+                        aria-label="Close message"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedId("");
-                        setDetail(null);
-                      }}
-                      className="hidden md:flex ml-auto h-9 w-9 items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-                      title="Close (Esc)"
-                      aria-label="Close message"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
                   </div>
 
                   <div className="flex-1 overflow-y-auto">
                     <div className="max-w-[780px] px-5 sm:px-8 pt-6 pb-24 md:pb-8">
                       <div className="flex flex-wrap items-center gap-2 mb-5">
-                        <h2 className="font-[family-name:var(--font-display)] text-[22px] leading-snug font-semibold tracking-[-0.02em] mr-1">
+                        <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.01em] mr-1">
                           <TranslatedSubject
                             messageId={detail.message.id}
                             subject={detail.message.subject || "(No subject)"}
                           />
                         </h2>
-                        {detail.message.labels.map((l) => (
-                          <span
-                            key={l.id}
-                            style={{ backgroundColor: `${l.color}1f`, color: l.color }}
-                            className="px-1.5 rounded text-[11px] font-medium leading-5 font-[family-name:var(--font-mono)]"
-                          >
-                            {l.name}
-                          </span>
-                        ))}
+                        {detail.message.labels.map((l) => {
+                          const c = getMutedLabelColor(l.color, l.name);
+                          return (
+                            <span
+                              key={l.id}
+                              style={{ borderColor: `${c}59`, color: c }}
+                              className="px-2 rounded-md border text-[12px] font-medium leading-5"
+                            >
+                              {l.name}
+                            </span>
+                          );
+                        })}
                         {detail.message.unsubscribe?.available && (
                           detail.message.unsubscribe.unsubscribed ? (
                             <span className="ml-auto px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">
@@ -3019,7 +2974,7 @@ export function WebmailApp({
                               <div className="text-[13px] font-semibold truncate">{msg.from_name || msg.from_email}</div>
                               <div className="text-[12px] text-[var(--env-muted)] truncate">{msg.snippet}</div>
                             </div>
-                            <time className="text-[11.5px] text-[var(--env-muted)] shrink-0 tabular-nums font-[family-name:var(--font-mono)]">
+                            <time className="text-[13px] text-[var(--env-muted)] shrink-0 tabular-nums">
                               {formatListDate(msg.created_at)}
                             </time>
                           </button>
@@ -3049,17 +3004,17 @@ export function WebmailApp({
                                 <span className="text-[14px] font-semibold">
                                   {msg.from_name || msg.from_email}
                                 </span>
-                                <span className="text-[12px] font-mono text-[var(--env-muted)] truncate">
+                                <span className="text-[13px] text-[var(--env-muted)] truncate">
                                   &lt;{msg.from_email}&gt;
                                 </span>
                                 {(msg.auth_dkim === "pass" || msg.auth_dmarc === "pass") && (
                                   <span
                                     title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
-                                    className="inline-flex items-center gap-1 px-1.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold leading-5"
+                                    className="inline-flex items-center gap-1 px-1.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[11px] font-medium leading-5"
                                   >
                                     <ShieldCheck className="h-3 w-3" />
-                                    <span className="font-[family-name:var(--font-mono)] font-medium">
-                                      {[msg.auth_dkim === "pass" && "DKIM", msg.auth_dmarc === "pass" && "DMARC"].filter(Boolean).join(" · ")} pass
+                                    <span>
+                                      {[msg.auth_dkim === "pass" && "DKIM", msg.auth_dmarc === "pass" && "DMARC"].filter(Boolean).join(" / ")} verified
                                     </span>
                                   </span>
                                 )}
@@ -3147,7 +3102,7 @@ export function WebmailApp({
                                   <span className="block text-[12.5px] font-medium truncate">
                                     {att.filename}
                                   </span>
-                                  <span className="block text-[11px] text-[var(--env-muted)] font-mono">
+                                  <span className="block text-[12px] text-[var(--env-muted)] tabular-nums">
                                     {formatSize(att.size)}
                                   </span>
                                 </span>
@@ -3174,9 +3129,8 @@ export function WebmailApp({
                       {/* Smart Replies */}
                       {smartReplies.length > 0 && (
                         <div className="mt-4 sm:ml-[52px] flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-medium text-[var(--env-muted)] flex items-center gap-1 mr-1">
-                            <Sparkles className="w-3 h-3 text-[var(--env-accent-ink)]" />
-                            {t.smartReplies}:
+                          <span className="text-[11px] font-medium text-[var(--env-muted)] mr-1">
+                            {t.smartReplies}
                           </span>
                           {smartReplies.map((sr, idx) => (
                             <button
@@ -3184,7 +3138,7 @@ export function WebmailApp({
                               type="button"
                               onClick={() => setQuickReply(sr)}
                               style={{ borderColor: "var(--env-card-border)" }}
-                              className="px-3 py-1 rounded-full border text-xs font-medium hover:bg-[var(--env-row-hover)] transition cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg border text-xs font-medium hover:bg-[var(--env-row-hover)] transition cursor-pointer"
                             >
                               {sr}
                             </button>
@@ -3199,11 +3153,11 @@ export function WebmailApp({
                           borderColor: "var(--env-card-border)",
                           backgroundColor: "var(--env-card-bg)",
                         }}
-                        className="mt-6 sm:ml-[52px] rounded-2xl border shadow-xs focus-within:ring-2 focus-within:ring-[var(--env-accent)]/70 overflow-hidden transition-shadow"
+                        className="mt-5 sm:ml-[52px] rounded-xl border shadow-2xs focus-within:border-[var(--env-accent)] focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20 overflow-hidden transition"
                       >
                         <div
-                          style={{ borderColor: "var(--env-card-border)" }}
-                          className="px-4 py-2.5 border-b bg-[var(--env-row-hover)]/60 flex items-center gap-2 text-[12px] text-[var(--env-muted)]"
+                          style={{ borderColor: "var(--env-border-subtle)" }}
+                          className="px-3.5 py-2 border-b bg-[var(--env-row-hover)]/50 flex items-center gap-2 text-[12px] text-[var(--env-muted)]"
                         >
                           <Reply className="h-3.5 w-3.5 shrink-0" />
                           <span>Reply to</span>
@@ -3218,22 +3172,22 @@ export function WebmailApp({
                           value={quickReply}
                           onChange={(e) => setQuickReply(e.target.value)}
                           placeholder="Write a reply…"
-                          className="w-full px-4 py-3 bg-transparent text-[14px] resize-none focus:outline-none leading-relaxed"
+                          className="w-full px-3.5 py-2.5 bg-transparent text-[13.5px] resize-none focus:outline-none leading-relaxed"
                         />
-                        <div className="px-4 pb-3 flex items-center justify-between gap-2">
+                        <div className="px-3.5 pb-2.5 flex items-center justify-between gap-2">
                           <button
                             type="button"
                             onClick={() => openReply(detail.message, false)}
-                            className="h-8 px-2.5 rounded-lg text-[12px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+                            className="h-7 px-2.5 rounded-md text-[12px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
                           >
                             Open full editor
                           </button>
                           <button
                             type="submit"
                             disabled={sendingQuickReply || !quickReply.trim()}
-                            className="h-8 px-4 rounded-lg btn-zinq-primary disabled:opacity-50 text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                            className="h-7 px-3.5 rounded-md btn-zinq-primary disabled:opacity-40 text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
                           >
-                            <Send className="h-3.5 w-3.5" />
+                            <Send className="h-3 w-3" />
                             {sendingQuickReply ? "Sending…" : "Send"}
                           </button>
                         </div>
@@ -3244,7 +3198,8 @@ export function WebmailApp({
               )}
             </main>
           </div>
-          {/* Right shortcut rail (desktop) */}
+          {/* Right shortcut rail (desktop, hidden by default) */}
+          {rightRailOpen && (
           <nav aria-label="Zinq apps" className="hidden lg:flex w-12 shrink-0 flex-col items-center gap-1 pt-1">
             {appTools.map(({ key, label, Icon, href, onClick }) =>
               href ? (
@@ -3271,12 +3226,14 @@ export function WebmailApp({
               )
             )}
           </nav>
+          )}
         </div>
       </div>
 
       {/* Modals */}
       {composeOpen && (
         <ComposeModal
+          fromName={user.name}
           fromEmail={user.email}
           signature={user.signature}
           perAddressSignatures={composePrefs.perAddressSignatures}

@@ -25,18 +25,18 @@ export const ZINQ_THEMES: ZinqTheme[] = [
   {
     id: "zinq-light",
     name: "Studio Copper",
-    tagline: "Warm zinc paper, ink rail & copper",
+    tagline: "Crisp slate paper & burnished copper",
     isDark: false,
     featured: true,
-    swatches: ["#11151B", "#F7F8F4", "#E8693A"],
+    swatches: ["#F3F4F6", "#FFFFFF", "#C94A1E"],
   },
   {
     id: "zinq-dark",
     name: "Midnight Forge",
-    tagline: "Deep slate-zinc & glowing copper",
+    tagline: "Deep slate & burnished copper",
     isDark: true,
     featured: true,
-    swatches: ["#1B222B", "#0D1014", "#E8693A"],
+    swatches: ["#11141A", "#161920", "#C94A1E"],
   },
   {
     id: "cream",
@@ -44,7 +44,7 @@ export const ZINQ_THEMES: ZinqTheme[] = [
     tagline: "Soft oat parchment & espresso ink",
     isDark: false,
     featured: true,
-    swatches: ["#F3EDE2", "#FCF9F3", "#E8693A"],
+    swatches: ["#F3EDE2", "#FCF9F3", "#C94A1E"],
   },
   {
     id: "galvanized",
@@ -52,31 +52,31 @@ export const ZINQ_THEMES: ZinqTheme[] = [
     tagline: "Cool galvanized steel & crisp white",
     isDark: false,
     featured: true,
-    swatches: ["#F2F4F7", "#FFFFFF", "#E8693A"],
+    swatches: ["#F2F4F7", "#FFFFFF", "#C94A1E"],
   },
   {
     id: "carbon",
     name: "Smoked Carbon",
-    tagline: "True obsidian charcoal & copper",
+    tagline: "Deep charcoal & burnished copper",
     isDark: true,
     featured: true,
-    swatches: ["#121417", "#090A0C", "#E8693A"],
+    swatches: ["#121417", "#14171C", "#C94A1E"],
   },
   {
     id: "high-contrast",
     name: "Daylight Mono",
-    tagline: "Stark ink-on-white (WCAG AAA)",
+    tagline: "High contrast ink on white",
     isDark: false,
     featured: true,
-    swatches: ["#FFFFFF", "#000000", "#E8693A"],
+    swatches: ["#FFFFFF", "#111827", "#C94A1E"],
   },
   {
     id: "nordic",
     name: "Arctic Fjord",
-    tagline: "Polar slate & glacial cyan",
+    tagline: "Polar slate & deep fjord blue",
     isDark: true,
     featured: true,
-    swatches: ["#10161d", "#161f28", "#0ea5e9"],
+    swatches: ["#0f151c", "#19232d", "#0369a1"],
   },
   {
     id: "obsidian",
@@ -90,30 +90,69 @@ export const ZINQ_THEMES: ZinqTheme[] = [
     name: "Deep Cosmos",
     tagline: "Midnight indigo & ultraviolet",
     isDark: true,
-    swatches: ["#070b18", "#0d1326", "#6366f1"],
+    swatches: ["#0c1020", "#131a33", "#4f46e5"],
   },
   {
     id: "forest",
     name: "Pine & Sage",
     tagline: "Dark spruce & botanical alabaster",
     isDark: false,
-    swatches: ["#0b1915", "#f3f7f4", "#059669"],
+    swatches: ["#0b1915", "#f3f7f4", "#047857"],
   },
   {
     id: "paper",
     name: "Amber Press",
     tagline: "Roasted espresso & newsprint amber",
     isDark: false,
-    swatches: ["#1c1917", "#faf7f2", "#d97706"],
+    swatches: ["#1c1917", "#faf7f2", "#b45309"],
   },
   {
     id: "sunset",
     name: "Velvet Rose",
     tagline: "Dusk plum & warm rose quartz",
     isDark: false,
-    swatches: ["#160f1d", "#fdf8fb", "#e11d48"],
+    swatches: ["#160f1d", "#fdf8fb", "#be123c"],
   },
 ];
+
+export const MUTED_LABEL_COLORS = [
+  "#64748B", // Slate
+  "#5F7F6B", // Sage
+  "#5B7390", // Steel
+  "#8A6A4A", // Bronze
+  "#7A5C80", // Plum
+  "#9A5B63", // Rose
+  "#7A7A4E", // Olive
+  "#4E7C7A", // Teal
+] as const;
+
+export function getMutedLabelColor(rawColor?: string | null, seed?: string | null): string {
+  const clean = (rawColor || "").trim().toLowerCase();
+  const existing = MUTED_LABEL_COLORS.find((c) => c.toLowerCase() === clean);
+  if (existing) return existing;
+  const key = seed || clean || "label";
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) | 0;
+  }
+  return MUTED_LABEL_COLORS[Math.abs(hash) % MUTED_LABEL_COLORS.length];
+}
+
+export function isLightHex(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  // Relative luminance (WCAG)
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.55;
+}
+
+export function isThemeSidebarLight(themeId: ThemeId): boolean {
+  const theme = ZINQ_THEMES.find((t) => t.id === themeId) || ZINQ_THEMES[0];
+  return isLightHex(theme.swatches[0]);
+}
 
 export function applyZinqTheme(themeId: ThemeId) {
   const theme = ZINQ_THEMES.find((t) => t.id === themeId) || ZINQ_THEMES[0];

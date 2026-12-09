@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Calculator, ArrowRight } from "lucide-react";
 import { ZinqSelect } from "@/components/ZinqSelect";
 
 const COMPETITORS = [
@@ -66,7 +65,6 @@ export function SavingsCalculator() {
     const compMonthly = seats * compPerSeat;
     const monthlySavings = Math.max(0, compMonthly - zinqMonthly);
     const annualSavings = monthlySavings * 12;
-    const savingsPct = compMonthly > 0 ? Math.round((monthlySavings / compMonthly) * 100) : 0;
     const perSeatEffective = zinqMonthly / Math.max(1, seats);
     return {
       comp,
@@ -74,47 +72,41 @@ export function SavingsCalculator() {
       zinqMonthly,
       compMonthly,
       annualSavings,
-      savingsPct,
       perSeatEffective,
     };
   }, [seats, billing, competitorId]);
 
   return (
-    <div className="rounded-3xl border border-[#E3E6DE] bg-white p-6 shadow-sm sm:p-10">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E3E6DE] pb-6">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#11151B] text-[#E8693A]">
-            <Calculator className="h-5 w-5" />
-          </span>
-          <div>
-            <h3 className="font-display text-xl font-bold text-[#11151B]">
-              Calculate Your Annual Email Savings
-            </h3>
-            <p className="text-xs text-[#5A6370]">
-              Compare Zinq Cloud flat-band pricing on zinqmail.com against per-seat suites
-            </p>
-          </div>
+    <div className="rounded-xl border border-[#E5E7EB] bg-white p-6 sm:p-10">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E7EB] pb-6">
+        <div>
+          <h3 className="font-display text-xl font-semibold text-[#111827]">
+            What you&apos;d save
+          </h3>
+          <p className="mt-0.5 text-xs text-[#6B7280]">
+            Compare Zinq Cloud pricing against per-seat email providers
+          </p>
         </div>
 
-        <div className="inline-flex rounded-full border border-[#E3E6DE] bg-[#F7F8F4] p-1 text-xs font-medium">
+        <div className="inline-flex rounded-md border border-[#E5E7EB] bg-[#F8F9FB] p-0.5 text-xs font-medium">
           <button
             type="button"
             onClick={() => setBilling("yearly")}
-            className={`rounded-full px-3.5 py-1.5 transition cursor-pointer ${
+            className={`rounded-[5px] px-3 py-1.5 transition cursor-pointer ${
               billing === "yearly"
-                ? "bg-[#11151B] text-white shadow-sm"
-                : "text-[#5A6370] hover:text-[#11151B]"
+                ? "bg-white text-[#111827]"
+                : "text-[#6B7280] hover:text-[#111827]"
             }`}
           >
-            Annual (Save up to 20%)
+            Annual
           </button>
           <button
             type="button"
             onClick={() => setBilling("monthly")}
-            className={`rounded-full px-3.5 py-1.5 transition cursor-pointer ${
+            className={`rounded-[5px] px-3 py-1.5 transition cursor-pointer ${
               billing === "monthly"
-                ? "bg-[#11151B] text-white shadow-sm"
-                : "text-[#5A6370] hover:text-[#11151B]"
+                ? "bg-white text-[#111827]"
+                : "text-[#6B7280] hover:text-[#111827]"
             }`}
           >
             Monthly
@@ -125,9 +117,9 @@ export function SavingsCalculator() {
       <div className="mt-8 grid gap-8 lg:grid-cols-2 lg:items-center">
         <div className="space-y-6">
           <div>
-            <div className="flex items-center justify-between text-sm font-medium text-[#11151B]">
+            <div className="flex items-center justify-between text-sm font-medium text-[#111827]">
               <label htmlFor="seat-slider">Team size (mailboxes)</label>
-              <span className="rounded-full bg-[#11151B] px-3 py-1 font-mono text-xs font-semibold text-[#E8693A]">
+              <span className="text-sm font-semibold tabular-nums text-[#111827]">
                 {seats} {seats === 1 ? "mailbox" : "mailboxes"}
               </span>
             </div>
@@ -138,9 +130,9 @@ export function SavingsCalculator() {
               max={200}
               value={seats}
               onChange={(e) => setSeats(Number(e.target.value))}
-              className="mt-4 w-full accent-[#11151B]"
+              className="mt-4 w-full accent-[#C94A1E]"
             />
-            <div className="mt-1.5 flex justify-between font-mono text-[11px] text-[#5A6370]">
+            <div className="mt-1.5 flex justify-between text-[12px] tabular-nums text-[#6B7280]">
               <span>1</span>
               <span>15 (Team)</span>
               <span>50 (Business)</span>
@@ -149,7 +141,7 @@ export function SavingsCalculator() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#11151B]">
+            <label className="block text-sm font-medium text-[#111827]">
               Your current email provider
             </label>
             <ZinqSelect
@@ -169,49 +161,46 @@ export function SavingsCalculator() {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl bg-[#0D1014] p-6 text-white sm:p-7">
+        <div className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] p-6 sm:p-7">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="text-xs text-[#9AA3AE]">{result.comp.label}</div>
-              <div className="mt-1 font-display text-2xl font-bold text-[#9AA3AE] line-through decoration-rose-400/80">
+              <div className="text-xs text-[#6B7280]">{result.comp.label}</div>
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-[#6B7280] line-through">
                 ${result.compMonthly.toFixed(0)}/mo
               </div>
-              <div className="text-xs text-[#5A6370]">
+              <div className="text-xs tabular-nums text-[#6B7280]">
                 ${(result.compMonthly * 12).toFixed(0)}/year
               </div>
             </div>
             <div>
-              <div className="text-xs text-[#E8693A]">
+              <div className="text-xs font-medium text-[#111827]">
                 Zinq {result.band.name} ({result.band.storage})
               </div>
-              <div className="mt-1 font-display text-2xl font-bold text-white">
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-[#111827]">
                 ${result.zinqMonthly}/mo
               </div>
-              <div className="text-xs text-[#9AA3AE]">
+              <div className="text-xs tabular-nums text-[#6B7280]">
                 ~${result.perSeatEffective.toFixed(2)}/mailbox effective
               </div>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#E5E7EB] pt-5">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#E8693A]">
-                You save every year
+              <div className="text-[13px] font-medium text-[#6B7280]">
+                You save each year
               </div>
-              <div className="mt-0.5 font-display text-3xl font-bold text-white">
+              <div className="mt-0.5 text-3xl font-semibold tabular-nums text-[#111827]">
                 ${result.annualSavings.toFixed(0)}/yr
-                <span className="ml-2 text-sm font-medium text-[#E8693A]">
-                  ({result.savingsPct}% less)
-                </span>
               </div>
             </div>
 
             <Link
               href="/signup"
               prefetch={false}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#E8693A] px-5 py-2.5 text-sm font-semibold text-[#11151B] hover:brightness-95 transition"
+              className="inline-flex h-9 items-center rounded-md bg-[#C94A1E] px-4 text-sm font-medium text-white transition hover:bg-[#B13D16]"
             >
-              Switch &amp; Save <ArrowRight className="h-4 w-4" />
+              Start free trial
             </Link>
           </div>
         </div>

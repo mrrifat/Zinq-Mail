@@ -530,7 +530,7 @@ export function SectionSecurity({
 
       <SettingCard
         title="12-word recovery phrase"
-        description="Reset your password offline if you ever forget it—even without a recovery email."
+        description="Reset your password offline if you ever forget it, even without a recovery email."
       >
         <div className="py-2 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">

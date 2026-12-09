@@ -11,10 +11,10 @@ export function SectionHeader({
 }) {
   return (
     <div className="mb-6">
-      <h1 className="font-[family-name:var(--font-display)] text-[22px] font-semibold tracking-[-0.02em] text-[#11151B] dark:text-[#EEF1EA]">
+      <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em] text-[#111827] dark:text-[#EEF1EA]">
         {title}
       </h1>
-      <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--env-muted)]">
+      <p className="mt-1 text-[13px] leading-relaxed text-[var(--env-muted)]">
         {description}
       </p>
     </div>
@@ -66,19 +66,13 @@ export function SettingCard({
   children: React.ReactNode;
 }) {
   return (
-    <section
-      style={{
-        backgroundColor: "var(--env-card-bg)",
-        borderColor: "var(--env-card-border)",
-      }}
-      className="rounded-2xl border p-5 sm:p-6 shadow-2xs space-y-4"
-    >
+    <section className="pt-8 first:pt-0 border-t first:border-t-0 border-[var(--env-card-border)] space-y-4">
       <div>
-        <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#11151B] dark:text-[#EEF1EA]">
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#111827] dark:text-[#EEF1EA]">
           {title}
         </h2>
         {description && (
-          <p className="mt-0.5 text-xs text-[var(--env-muted)]">
+          <p className="mt-0.5 text-[13px] text-[var(--env-muted)] max-w-[480px]">
             {description}
           </p>
         )}
@@ -100,22 +94,22 @@ export function SettingRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div className="min-w-0">
+    <div className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="min-w-0 max-w-[480px]">
         {htmlFor ? (
           <label
             htmlFor={htmlFor}
-            className="block text-[13.5px] font-medium text-[#11151B] dark:text-[#EEF1EA]"
+            className="block text-[14px] font-medium text-[#111827] dark:text-[#EEF1EA]"
           >
             {label}
           </label>
         ) : (
-          <div className="text-[13.5px] font-medium text-[#11151B] dark:text-[#EEF1EA]">
+          <div className="text-[14px] font-medium text-[#111827] dark:text-[#EEF1EA]">
             {label}
           </div>
         )}
         {description && (
-          <p className="mt-0.5 text-xs text-[var(--env-muted)]">
+          <p className="mt-0.5 text-[13px] text-[var(--env-muted)]">
             {description}
           </p>
         )}

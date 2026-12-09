@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, Sparkles, MailX, Trash2, Archive } from "lucide-react";
+import { X, MailX, Trash2, Archive } from "lucide-react";
 
 interface NewsletterItem {
   from_email: string;
@@ -74,18 +74,15 @@ export function AiCleanupModal({
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden text-slate-900 dark:text-zinc-100"
+        className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-xl border shadow-[0_8px_24px_rgba(17,24,39,0.12)] overflow-hidden text-slate-900 dark:text-zinc-100"
       >
         <div
           style={{ borderColor: "var(--env-card-border)" }}
           className="px-5 py-3.5 border-b flex items-center justify-between"
         >
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[var(--env-accent-ink)]" />
-            <h2 className="font-[family-name:var(--font-display)] text-sm sm:text-base font-semibold tracking-tight">
-              AI Newsletter &amp; Bulk Cleanup
-            </h2>
-          </div>
+          <h2 className="text-base font-semibold tracking-tight">
+            Newsletter &amp; bulk cleanup
+          </h2>
           <button
             type="button"
             onClick={onClose}

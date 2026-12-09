@@ -236,7 +236,7 @@ export function SectionComposeReply({
                 onChange={(e) =>
                   updateSignature(activeSig.id, { content: e.target.value })
                 }
-                placeholder="Best regards,&#10;Alex Rivera"
+                placeholder="Best regards,&#10;Your name"
                 style={{
                   backgroundColor: "var(--env-card-bg)",
                   borderColor: "var(--env-card-border)",

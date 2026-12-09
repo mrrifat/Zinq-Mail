@@ -56,7 +56,7 @@ export default async function ComparisonDetailPage({
           {data.summary}
         </p>
 
-        <div className="mt-10 overflow-hidden rounded-2xl border border-[#E3E6DE] bg-white">
+        <div className="mt-10 overflow-hidden rounded-xl border border-[#E3E6DE] bg-white">
           <table className="w-full text-left text-sm">
             <thead className="bg-[#F7F8F4] text-xs uppercase text-[#5A6370]">
               <tr>
@@ -83,7 +83,7 @@ export default async function ComparisonDetailPage({
           </table>
         </div>
 
-        <div className="mt-10 rounded-2xl border border-copper-100 bg-copper-50/50 p-6">
+        <div className="mt-10 rounded-xl border border-copper-100 bg-copper-50/50 p-6">
           <h2 className="text-base font-semibold text-[#11151B]">
             When Zinq Mail is the better fit
           </h2>

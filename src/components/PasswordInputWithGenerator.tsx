@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Check, Copy, Eye, EyeOff, Wand2 } from "lucide-react";
+import { Check, Copy, Eye, EyeOff } from "lucide-react";
 
 const LOWER = "abcdefghijkmnopqrstuvwxyz";
 const UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -133,10 +133,9 @@ export function PasswordInputWithGenerator({
               type="button"
               onClick={handleGenerate}
               title="Generate strong password"
-              className="ml-0.5 px-2 py-1 rounded-lg bg-[#E8693A]/15 text-[#B4481C] dark:text-[#E8693A] hover:bg-[#E8693A]/25 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="ml-0.5 px-2 py-1 rounded-md bg-black/[0.05] dark:bg-white/[0.08] text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.09] dark:hover:bg-white/[0.12] text-[11px] font-medium inline-flex items-center cursor-pointer"
             >
-              <Wand2 className="h-3 w-3" />
-              <span className="hidden sm:inline">Generate</span>
+              <span>Generate</span>
             </button>
           )}
         </div>

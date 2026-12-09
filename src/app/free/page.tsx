@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Script from "next/script";
-import { ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
+import { CheckCircle2, AlertCircle } from "lucide-react";
 import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 import { ZinqSelect } from "@/components/ZinqSelect";
@@ -128,41 +128,42 @@ function ZinqFreeSignupForm() {
   const otherDomains = FREE_DOMAINS.filter((d) => d !== primaryDomain);
 
   return (
-    <div className="min-h-screen bg-[#F7F8F4] text-[#11151B] py-10 px-4">
+    <div className="min-h-screen bg-[#F8F9FB] text-[#111827] py-10 px-4">
       <div className="max-w-lg mx-auto space-y-6">
         <div className="flex items-center justify-between">
-          <img src="/zinq-logo.svg" alt="zinq mail" className="h-7 w-auto" />
-          <Link href="/" className="text-xs font-semibold text-[#B4481C] hover:underline">
+          <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
+          <Link href="/" className="text-[13px] font-medium text-[#B4481C] hover:underline">
             Sign in
           </Link>
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#E3E6DE] p-6 sm:p-8 space-y-5">
+        <div className="rounded-xl bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-5">
           <div>
-            <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em]">
+            <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
               A free, private address. No ads.
             </h1>
-            <p className="text-sm text-[#5A6370] mt-1">
+            <p className="text-[13px] text-[#4B5563] mt-1">
               1 GB storage and access from any mail app. Pick @zinqmail.app or @zinq.im; the same name on the other one is held for you so nobody else can take it.
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-[#5A6370] mb-1">
+              <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
                 Full name
               </label>
               <input
                 required
+                autoFocus
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Alex Rivera"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm"
+                placeholder="Your full name"
+                className="w-full h-9 px-3 rounded-md border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#5A6370] mb-1">
+              <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
                 Pick your address
               </label>
               <div className="flex gap-2">
@@ -175,14 +176,14 @@ function ZinqFreeSignupForm() {
                     setUsername(val);
                     if (val.trim().length < 3) setAvailability(null);
                   }}
-                  placeholder="alex"
-                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#E3E6DE] bg-[#F7F8F4] text-sm font-mono"
+                  placeholder="yourname"
+                  className="flex-1 min-w-0 h-9 px-3 rounded-md border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
                 />
                 <ZinqSelect
                   aria-label="Email domain"
                   size="md"
                   align="right"
-                  className="w-40 font-mono"
+                  className="w-44 shrink-0"
                   value={primaryDomain}
                   onChange={(v) => setPrimaryDomain(v as FreeDomain)}
                   options={FREE_DOMAINS.map((d) => ({
@@ -229,9 +230,9 @@ function ZinqFreeSignupForm() {
               />
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F7F8F4] border border-[#E3E6DE] text-[11px] text-[#5A6370]">
+            <p className="text-xs text-[#6B7280]">
               Limits: 1 GB storage, 50 external emails/day (10/day during your first 7 days).
-            </div>
+            </p>
 
             {siteKey && (
               <>
@@ -244,13 +245,13 @@ function ZinqFreeSignupForm() {
             )}
 
             {!signupOpen && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+              <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800">
                 Free addresses aren&apos;t open yet. Check back soon.
               </div>
             )}
 
             {error && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+              <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
                 {error}
               </div>
             )}
@@ -263,10 +264,9 @@ function ZinqFreeSignupForm() {
                 isAvailable === false ||
                 (Boolean(siteKey) && !turnstileToken)
               }
-              className="w-full h-11 rounded-xl btn-zinq-primary font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full h-9 rounded-md btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
             >
-              {loading ? "Creating inbox..." : "Create Free Inbox"}
-              <ArrowRight className="h-4 w-4" />
+              {loading ? "Creating address..." : "Create free address"}
             </button>
             <p className="text-center text-xs text-slate-500">
               By continuing you agree to our{" "}

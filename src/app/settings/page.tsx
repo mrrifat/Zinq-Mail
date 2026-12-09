@@ -25,6 +25,7 @@ import {
   Code2,
   X,
 } from "lucide-react";
+import { getAvatarColor, getInitials } from "@/lib/avatar";
 import { applyZinqTheme, type ThemeId } from "@/lib/themes";
 import {
   DEFAULT_USER_PREFERENCES,
@@ -362,20 +363,16 @@ function SettingsPageInner() {
                 e.preventDefault();
               }
             }}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-medium hover:bg-[var(--env-row-hover)] transition zinq-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)]"
+            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--env-muted)] hover:text-[#111827] dark:hover:text-[#EEF1EA] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] rounded-md px-1"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Inbox
+            Inbox
           </Link>
           <div className="h-4 w-px bg-[var(--env-card-border)]" />
           <div className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/zinq-mark.svg" alt="" className="h-5 w-5 rounded-md" />
-            <span className="font-[family-name:var(--font-display)] font-semibold text-sm tracking-[-0.01em]">
+            <span className="font-semibold text-sm tracking-[-0.01em]">
               Settings
             </span>
           </div>
@@ -386,15 +383,15 @@ function SettingsPageInner() {
             <div className="text-[12.5px] font-medium truncate">
               {draftProfile.name || user.name}
             </div>
-            <div className="text-[10.5px] font-mono text-[var(--env-muted)] truncate">
+            <div className="text-[12px] text-[var(--env-muted)] truncate">
               {user.email}
             </div>
           </div>
           <div
-            style={{ backgroundColor: draftProfile.avatarColor || "#11151B" }}
+            style={{ backgroundColor: getAvatarColor(draftProfile.avatarColor, user.email) }}
             className="h-7 w-7 rounded-lg text-white text-[11px] font-semibold flex items-center justify-center shrink-0"
           >
-            {(draftProfile.name || user.email).slice(0, 2).toUpperCase()}
+            {getInitials(draftProfile.name || user.name, user.email)}
           </div>
         </div>
       </header>
@@ -419,7 +416,7 @@ function SettingsPageInner() {
                 backgroundColor: "var(--env-card-bg)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="w-full min-h-[44px] sm:min-h-[36px] pl-9 pr-8 rounded-xl border text-[13px] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70 transition"
+              className="w-full min-h-[44px] sm:min-h-[36px] pl-9 pr-8 rounded-lg border text-[13px] placeholder:text-[var(--env-muted)] focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20 transition"
             />
             {searchQuery && (
               <button
@@ -441,11 +438,6 @@ function SettingsPageInner() {
               if (items.length === 0) return null;
               return (
                 <div key={group ?? "search"} className="space-y-0.5">
-                  {group && (
-                    <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--env-muted)]">
-                      {group}
-                    </div>
-                  )}
                   {items.map((sec) => {
                     const Icon = sec.icon;
                     const active = activeSection === sec.id;
@@ -462,15 +454,15 @@ function SettingsPageInner() {
                             ? { backgroundColor: "var(--env-nav-active)" }
                             : undefined
                         }
-                        className={`relative w-full min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2.5 transition cursor-pointer zinq-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
+                        className={`relative w-full min-h-[44px] sm:min-h-[32px] px-2.5 rounded-lg text-[13px] font-medium flex items-center justify-between gap-2.5 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
                           active
-                            ? "font-semibold text-[#11151B] dark:text-[#EEF1EA] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-[var(--env-accent)]"
-                            : "font-medium text-[var(--env-muted)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] hover:bg-[var(--env-row-hover)]"
+                            ? "text-[var(--env-accent-ink)]"
+                            : "text-[var(--env-muted)] hover:text-[#111827] dark:hover:text-[#EEF1EA] hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <Icon
-                            className={`w-4 h-4 shrink-0 ${
+                            className={`w-[18px] h-[18px] shrink-0 ${
                               active ? "text-[var(--env-accent-ink)]" : "opacity-80"
                             }`}
                           />

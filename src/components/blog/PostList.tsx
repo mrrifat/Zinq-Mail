@@ -27,9 +27,9 @@ export function PostList({ posts }: { posts: BlogPost[] }) {
         <li key={p.slug}>
           <Link
             href={`/blog/${p.slug}`}
-            className="group flex h-full flex-col rounded-2xl border border-[#E3E6DE] bg-white p-6 transition hover:border-copper-300 hover:shadow-sm"
+            className="group flex h-full flex-col rounded-xl border border-[#E5E7EB] bg-white p-6 transition hover:border-[#C94A1E]"
           >
-            <span className="text-xs font-semibold uppercase tracking-wide text-copper-700">
+            <span className="text-[13px] font-medium text-[#B4481C]">
               {getTag(p.tag)?.label}
             </span>
             <span className="mt-2 font-display text-xl font-semibold leading-snug text-[#11151B] group-hover:text-copper-700">

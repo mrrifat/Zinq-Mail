@@ -14,13 +14,13 @@ export const metadata: Metadata = pageMetadata({
 
 export default function CompareIndexPage() {
   return (
-    <div className="min-h-screen bg-[#F7F8F4] text-[#11151B]">
+    <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
       <MarketingNav />
       <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
-        <h1 className="text-3xl font-bold tracking-tight text-[#11151B] sm:text-4xl">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-[#111827] sm:text-4xl">
           Compare Zinq Mail
         </h1>
-        <p className="mt-3 max-w-2xl text-base text-[#5A6370]">
+        <p className="mt-3 max-w-2xl text-base text-[#4B5563]">
           Detailed feature and cost comparisons against popular business and
           privacy email providers.
         </p>
@@ -30,19 +30,19 @@ export default function CompareIndexPage() {
             <Link
               key={c.slug}
               href={`/compare/${c.slug}`}
-              className="rounded-2xl border border-[#E3E6DE] bg-white p-6 transition hover:border-copper-300 hover:shadow-sm"
+              className="rounded-xl border border-[#E5E7EB] bg-white p-6 transition hover:border-[#C94A1E]"
             >
-              <h2 className="text-lg font-semibold text-[#11151B]">
+              <h2 className="text-lg font-semibold text-[#111827]">
                 {c.headline}
               </h2>
-              <p className="mt-2 text-sm text-[#5A6370]">{c.subheadline}</p>
-              <div className="mt-4 flex flex-wrap gap-3 text-xs">
-                <span className="rounded-md bg-[#FDF1EB] px-2.5 py-1 font-medium text-[#B4481C]">
+              <p className="mt-2 text-sm text-[#4B5563]">{c.subheadline}</p>
+              <div className="mt-4 space-y-1 text-[13px]">
+                <div className="font-medium text-[#111827]">
                   Zinq: {c.zinqPrice}
-                </span>
-                <span className="rounded-md bg-[#F7F8F4] px-2.5 py-1 text-[#5A6370]">
+                </div>
+                <div className="text-[#6B7280]">
                   {c.competitorName}: {c.competitorPrice}
-                </span>
+                </div>
               </div>
             </Link>
           ))}
