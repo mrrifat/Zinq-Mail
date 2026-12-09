@@ -5,6 +5,7 @@ import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { getClientIp } from "@/lib/rate-limit";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
 import { getPlatformActor } from "@/lib/superadmin-auth";
+import { recordPlatformAudit } from "@/lib/platform-audit";
 
 export async function GET(req: NextRequest) {
   const { actor, error, status } = await getPlatformActor(req, "orgs:read");
@@ -78,6 +79,7 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  recordPlatformAudit(req, actor, "org.updated", parsed.data.orgId, parsed.data);
   recordEeAuditIfActive(user.org_id || "org-default", {
     actorId: user.id,
     actorEmail: user.email,

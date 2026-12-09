@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { getSessionUser } from "./auth";
 import { getDb } from "./db";
 import { getClientIp } from "./rate-limit";
+import { isCloudEdition } from "./edition";
 
 export type PlatformStaffRole =
   | "owner"
@@ -63,28 +64,55 @@ export interface PlatformActor {
   permissions: PlatformPermission[];
 }
 
+function configuredOwnerEmails(): string[] {
+  return (process.env.ZINQ_SUPERADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * With no ZINQ_SUPERADMIN_EMAILS, a local self-hosted install treats the owner
+ * of the first organisation as platform owner so it can be set up. In
+ * production or on Zinq Cloud an empty list means nobody is superadmin.
+ */
+export function ownerFallbackAllowed(): boolean {
+  if (configuredOwnerEmails().length > 0) return false;
+  if (process.env.NODE_ENV === "production") return false;
+  if (isCloudEdition()) return false;
+  return true;
+}
+
+let warnedNoOwners = false;
+
+/** The platform role of this user, or null for everyone who isn't platform staff. */
+export function resolvePlatformRole(
+  db: ReturnType<typeof getDb>,
+  user: { email: string; org_id?: string | null; role: string }
+): PlatformStaffRole | null {
+  const emailLower = user.email.toLowerCase();
+  const owners = configuredOwnerEmails();
+  if (owners.includes(emailLower)) return "owner";
+  if (owners.length === 0) {
+    if (ownerFallbackAllowed()) {
+      if (user.org_id === "org-default" && user.role === "owner") return "owner";
+    } else if (!warnedNoOwners) {
+      warnedNoOwners = true;
+      console.warn("[Platform] ZINQ_SUPERADMIN_EMAILS is empty: nobody has superadmin access.");
+    }
+  }
+  const staffRow = db
+    .prepare("SELECT staff_role FROM platform_staff WHERE email = ?")
+    .get(emailLower) as { staff_role: PlatformStaffRole } | undefined;
+  return staffRow && ROLE_PERMISSIONS[staffRow.staff_role] ? staffRow.staff_role : null;
+}
+
 /** Lightweight check for UI gating: whether this user is a platform owner or staff. */
 export function isPlatformUser(
   db: ReturnType<typeof getDb>,
   user: { email: string; org_id?: string | null; role: string }
 ): boolean {
-  const emailLower = user.email.toLowerCase();
-  const configuredOwners = (process.env.ZINQ_SUPERADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  if (
-    (configuredOwners.length > 0 && configuredOwners.includes(emailLower)) ||
-    (configuredOwners.length === 0 &&
-      user.org_id === "org-default" &&
-      user.role === "owner")
-  ) {
-    return true;
-  }
-  const staffRow = db
-    .prepare("SELECT staff_role FROM platform_staff WHERE email = ?")
-    .get(emailLower) as { staff_role: PlatformStaffRole } | undefined;
-  return Boolean(staffRow && ROLE_PERMISSIONS[staffRow.staff_role]);
+  return resolvePlatformRole(db, user) !== null;
 }
 
 export async function getPlatformActor(
@@ -96,33 +124,10 @@ export async function getPlatformActor(
     return { error: "Unauthorized", status: 401 };
   }
 
-  const emailLower = user.email.toLowerCase();
-  const configuredOwners = (process.env.ZINQ_SUPERADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-  let staffRole: PlatformStaffRole | null = null;
-
-  if (
-    (configuredOwners.length > 0 && configuredOwners.includes(emailLower)) ||
-    (configuredOwners.length === 0 &&
-      user.org_id === "org-default" &&
-      user.role === "owner")
-  ) {
-    staffRole = "owner";
-  } else {
-    const db = getDb();
-    const staffRow = db
-      .prepare("SELECT staff_role FROM platform_staff WHERE email = ?")
-      .get(emailLower) as { staff_role: PlatformStaffRole } | undefined;
-    if (staffRow && ROLE_PERMISSIONS[staffRow.staff_role]) {
-      staffRole = staffRow.staff_role;
-    }
-  }
+  const staffRole = resolvePlatformRole(getDb(), user);
 
   if (!staffRole) {
-    return { error: "Forbidden: platform owner or staff access required", status: 403 };
+    return { error: "Forbidden", status: 403 };
   }
 
   const require2fa =

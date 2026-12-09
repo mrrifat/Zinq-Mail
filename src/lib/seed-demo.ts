@@ -6,8 +6,11 @@ export function seedWelcomeMessages(
   userId: string,
   userEmail: string,
   userName: string,
-  domainName: string
+  domainName: string,
+  role = "member"
 ) {
+  // Only people who can change DNS get the domain setup steps.
+  const canManageDomains = role === "owner" || role === "admin";
   const existing = db
     .prepare("SELECT COUNT(*) as count FROM messages WHERE user_id = ?")
     .get(userId) as { count: number };
@@ -15,19 +18,19 @@ export function seedWelcomeMessages(
   if (existing.count > 0) return;
 
   const brand = `font-family:'Inter',system-ui,-apple-system,sans-serif;line-height:1.6;color:#11151B`;
-  const samples = [
+  const allSamples = [
     {
       fromEmail: "hello@zinqmail.com",
       fromName: "Zinq Mail",
       subject: "Welcome to Zinq Mail: your mailbox is ready",
-      textBody: `Hi ${userName},\n\nWelcome to Zinq Mail. Your mailbox (${userEmail}) is ready.\n\nWhat you can do now:\n- Send and receive mail, signed so it lands in the inbox\n- Add your own domain: Domains & DNS walks you through it step by step\n- Use your mail on your phone or desktop app\n\nThe Zinq Mail team`,
+      textBody: `Hi ${userName},\n\nWelcome to Zinq Mail. Your mailbox (${userEmail}) is ready.\n\nWhat you can do now:\n- Send and receive mail, signed so it lands in the inbox\n${canManageDomains ? "- Add your own domain: Domains & DNS walks you through it step by step\n" : ""}- Use your mail on your phone or desktop app\n\nThe Zinq Mail team`,
       htmlBody: `<div style="${brand}">
         <h2 style="margin:0 0 12px">Welcome to Zinq Mail</h2>
         <p>Hi <strong>${userName}</strong>,</p>
         <p>Your mailbox (<code>${userEmail}</code>) is ready.</p>
         <ul>
           <li><strong>Send and receive</strong> mail, signed so it lands in the inbox</li>
-          <li><strong>Add your own domain</strong>: Domains &amp; DNS walks you through it step by step</li>
+          ${canManageDomains ? "<li><strong>Add your own domain</strong>: Domains &amp; DNS walks you through it step by step</li>" : ""}
           <li><strong>Use any device</strong>: webmail, phone and desktop apps</li>
         </ul>
         <p style="margin-top:20px;color:#5A6370">The Zinq Mail team</p>
@@ -48,8 +51,10 @@ export function seedWelcomeMessages(
       isRead: 0,
       isStarred: 0,
       minutesAgo: 1,
+      adminOnly: true,
     },
   ];
+  const samples = allSamples.filter((m) => canManageDomains || !("adminOnly" in m && m.adminOnly));
 
   const stmt = db.prepare(
     `INSERT INTO messages (
