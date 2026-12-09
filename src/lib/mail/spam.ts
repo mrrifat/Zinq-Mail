@@ -33,17 +33,32 @@ export function rspamdHeaders(env?: SpamEnvelope): Record<string, string> {
   return h;
 }
 
+export interface RspamdSymbol {
+  name?: string;
+  score?: number;
+}
+
 /** Turn an rspamd answer into our decision. Exported for tests. */
-export function decideFromRspamd(data: { score?: number; action?: string; required_score?: number }): SpamEvaluation | null {
+export function decideFromRspamd(data: {
+  score?: number;
+  action?: string;
+  required_score?: number;
+  symbols?: Record<string, RspamdSymbol>;
+}): SpamEvaluation | null {
   if (typeof data.score !== "number") return null;
   const action = (data.action || "no action").toLowerCase();
   const reject = action === "reject";
   const isSpam = reject || action === "add header" || action === "rewrite subject" || data.score >= (data.required_score ?? 15) * 0.4;
+  const topSymbols = Object.entries(data.symbols || {})
+    .filter(([, s]) => typeof s?.score === "number" && s.score > 0)
+    .sort((a, b) => (b[1].score ?? 0) - (a[1].score ?? 0))
+    .slice(0, 8)
+    .map(([key, s]) => `${s.name || key}(${(s.score ?? 0).toFixed(2)})`);
   return {
     score: Number(data.score.toFixed(2)),
     isSpam,
     reject,
-    reasons: [`rspamd:${action}`],
+    reasons: [`rspamd:${action}`, ...topSymbols],
   };
 }
 
@@ -109,6 +124,7 @@ async function evaluateSpamCore(input: {
           score?: number;
           required_score?: number;
           action?: string;
+          symbols?: Record<string, RspamdSymbol>;
         };
         const decided = decideFromRspamd(data);
         if (decided) return decided;
