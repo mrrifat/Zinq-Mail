@@ -1,9 +1,11 @@
-# Zinq Mail — brand system
+# Zinq Mail brand system
+
+Short version. The full, current rules are in `BRAND-GUIDELINES.md` in the repo; when the two differ, that file wins.
 
 **Zinq Mail** is open-source business email with a flat price. Companies pay one flat price for their team size, not per seat, for email on their own domain. The code is free to self-host (AGPL-3.0). Zinq Cloud at zinqmail.com is the paid, hosted version.
 
-**Tagline:** Business email without the per-seat tax.
-**One-liner:** Your whole team. One flat price. Your domain.
+**Tagline:** Business email that just works.
+**One-liner:** Email on your own domain for the whole team, at one flat price.
 
 ## Name
 
@@ -14,11 +16,11 @@
 
 ## Voice
 
-Plain, confident and a little blunt about pricing. Talk to an office manager or a founder, not to a sysadmin.
+Plain, calm and specific. Talk to an office manager or a founder, not to a sysadmin.
 
-- **Do:** lead with money and control. "Add 50 people. Pay the same." Use short sentences and real numbers.
+- **Do:** say what it does, with real numbers: "15 people for $19 a month." Headings describe the section.
 - **Do:** be honest about trade-offs. Self-hosting is free, but you run it; Zinq Cloud is paid, and we run it.
-- **Don't:** "revolutionary", "seamless", "empower", exclamation marks, or emoji in product UI.
+- **Don't:** "revolutionary", "seamless", "empower", exclamation marks, emoji, em dashes in UI text, or paired slogan headings ("Add 50 people. Pay the same.").
 - **Don't:** attack competitors by name in product UI. Comparisons belong on the marketing site, with facts.
 
 | Say | Don't say |
@@ -44,7 +46,7 @@ The wordmark is Space Grotesk Bold, converted to outlines, so the SVGs need no f
 
 ## Colour
 
-Zinq is **ink and copper on warm zinc**. Copper is the one brand colour: use it boldly as **fills**. For brand-coloured text on light backgrounds use `copper-ink` (#B4481C); plain copper is too light for small text there (about 3:1).
+Zinq is **ink and copper on cool neutral slate**. Copper is the one brand colour and is used rarely: the logo, and the one primary button per screen (action copper #C94A1E with white text). For brand-coloured text on light backgrounds use `copper-ink` (#B4481C); plain copper is too light for small text there (about 3:1).
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -55,30 +57,30 @@ Zinq is **ink and copper on warm zinc**. Copper is the one brand colour: use it 
 | `surface` | #F7F8F4 | #0D1014 | Page background |
 | `surface-deep` | #11151B | #1B222B | Dark panels, sidebar, hero blocks |
 
-- On a copper fill, text is always `on-copper` (#11151B, 5.8:1). Never white.
+- Primary buttons: #C94A1E fill, white text (4.7:1), #B13D16 hover. Never white text on #E8693A. Timestamps, badges, dots and icons are never copper.
 - Status colours (`success`, `warning`, `danger`, `info`) are only for states such as delivery, DNS and spam. Don't use them for decoration.
-- The rough ratio on marketing pages is 70% surface, 20% ink and deep, 10% copper.
+- The rough ratio is 85% neutral surface, 12% ink, 3% copper.
 - Every text token passes 4.5:1 on its surface in both themes. The ratios are in each token's note.
 
 ## Type
 
-- **Display, Space Grotesk** (600–700): headlines, numbers on pricing, the wordmark. Its slightly mechanical shapes fit the "zinc" feel.
-- **Text, Inter** (400–500): UI, email lists, body copy.
-- **Code, JetBrains Mono**: DNS records, config and CLI snippets.
+- **Display, Space Grotesk** (600): marketing-site H1 and H2 and the wordmark only. Never inside the product.
+- **Text, Inter** (400–600): everything in the product and all body copy.
+- **Code, JetBrains Mono**: only text people copy exactly (DNS records, keys, CLI). Never for decoration.
 - All three are free Google Fonts. Load them with `display=swap`.
-- Headlines are sentence case with tight tracking (-0.02em). Don't use all caps except tiny labels.
+- Sentence case everywhere. No all caps, no eyebrow labels, no highlighted words in headlines.
 
 ## Shape and layout
 
-- Radii: `radius-sm` 6, `radius-md` 10, `radius-lg` 16, `radius-xl` 28. The logo tile's corner is 22% of its width.
-- The style is flat. Separate things with `line` borders, not shadows. `shadow-pop` is only for menus and the compose window.
-- The marketing graphic language is **tall rounded slabs** (copper and deep ink) with a **dot grid** at an 8px multiple, as on the social image. Shapes only: no illustrations of people, envelopes or rockets.
+- Radii: 6 (inputs, buttons), 8 (menus), 12 (dialogs, screenshots). Nothing larger. The logo tile's corner is 22% of its width.
+- The style is flat. Separate things with hairlines and space, not cards; never a card inside a card. `shadow-pop` is only for menus and the compose window.
+- Marketing pages lead with real product screenshots on flat neutral sections. No dot grids, slabs, numbered circles, gradients or illustrations.
 - Spacing runs on a 4px grid: `space-1` to `space-12`.
 
 ## Icons and imagery
 
 - Use UI icons from **Lucide** (already in the codebase): a 1.75 stroke, `currentColor`, at 16 or 20px.
-- Use screenshots of the real product, framed on `surface-deep`. Avoid stock photos.
+- Use screenshots of the real product. No stock photos. No icons beside headings or in coloured tiles; every icon-only button has a tooltip.
 
 ## App icons and favicon
 
@@ -93,7 +95,7 @@ Add this to the Next.js `<head>` (or use `app/icon.svg` and `app/apple-icon.png`
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#11151B">
+<meta name="theme-color" content="#F8F9FB">
 ```
 
 ## Social
@@ -102,4 +104,4 @@ Add this to the Next.js `<head>` (or use `app/icon.svg` and `app/apple-icon.png`
 
 ## Using this system
 
-Colours are semantic tokens with a Light and a Dark theme, and Light is the fallback. The webmail app should map its six "studio themes" onto these tokens, so the default theme is Zinq Light / Zinq Dark. Fonts are hosted Google Fonts, named in `type.families`. There are no shared components yet. The cover shows the palette and the slab-and-dots pattern.
+Colours are semantic tokens with a Light and a Dark theme, and Light is the fallback. The webmail app should map its six "studio themes" onto these tokens, so the default theme is Zinq Light / Zinq Dark. Fonts are hosted Google Fonts, named in `type.families`. There are no shared components yet. The cover shows the palette.

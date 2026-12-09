@@ -43,6 +43,17 @@ Virus scanning (`src/lib/mail/clamav.ts`) is required when `ZINQ_CLAMAV_HOST` is
 
 Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `ROLES.md`; the rules live in `src/lib/roles.ts`. Use `canGrantRole` / `checkUserChange` / `canManageBilling` instead of raw `isAdminRole` when a change touches roles, owners or billing.
 
+## UI and design rules (read before touching any screen)
+
+Rokon's standing rule: every page (website, webmail, admin, settings, sign-in) must look as polished and calm as Proton Mail, Fastmail or Gmail, and must not look AI-generated. The full rules, tokens and a banned-pattern table are in `BRAND-GUIDELINES.md` (sections 5 to 12). Short version:
+
+- **Copper once per screen.** Primary button = `#C94A1E` with white text (hover `#B13D16`). Timestamps, unread dots, badges, icons and chips are never copper. Brand copper `#E8693A` is for the logo and marketing graphics only.
+- **Fonts.** Inter for everything in the product. Space Grotesk only for marketing-site H1/H2. JetBrains Mono only for text people copy (DNS records, keys, app passwords, code), never for emails, domains, sizes or labels.
+- **Never:** uppercase eyebrow labels, highlighted words or swooshes in headlines, dot-grid backgrounds, numbered copper circles, stat cards with corner icons, cards inside cards, `rounded-2xl` or larger, sparkle "AI" icons, icon-only toolbars without tooltips (more than 5 icons go in a More menu), keyboard-hint chips on buttons, em dashes in UI strings, two-sentence slogan headings, fake-person placeholders ("Alex Rivera", "Northwind"), developer words shown to users ("i18n-ready", "Backblaze B2", region codes).
+- **Copy:** plain and specific. Tagline: "Business email that just works." Headings describe the section.
+- **Logo:** pick `zinq-logo.svg` vs `zinq-logo-dark.svg` from the actual background colour of the theme, not a hard-coded theme list. Check every theme.
+- **Before you finish UI work:** screenshot each changed page at 1440x900 and phone size, light and dark, check it against the table in `BRAND-GUIDELINES.md` section 12, and show Rokon before/after screenshots. Don't deploy UI changes Rokon hasn't seen.
+
 ## Rules that have already caused outages
 
 1. **Production is Postgres, the unit tests are SQLite.** SQL that works in `npm test` can still crash in production. Avoid SQLite-only SQL: `datetime('now', ?)` with a parameter, `SELECT DISTINCT ... ORDER BY` a column not in the list, bare column names in `ON CONFLICT DO UPDATE SET x = x + ...` (write `table.x`), `INSERT OR REPLACE`, FTS5. `src/lib/storage/postgres-adapter.ts` translates only `?`, `datetime('now')`, `datetime(col,'+N unit')`, `INSERT OR IGNORE`, `PRAGMA table_info`.
