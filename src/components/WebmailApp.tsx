@@ -50,6 +50,8 @@ import {
   LayoutGrid,
   MoreHorizontal,
   ChevronDown,
+  ChevronRight,
+  Filter,
   PanelRight,
 } from "lucide-react";
 import Link from "next/link";
@@ -63,7 +65,14 @@ import type {
 } from "@/lib/types";
 import { getAvatarColor, getInitials } from "@/lib/avatar";
 import type { ThemeId } from "@/lib/themes";
-import { ZINQ_THEMES, getMutedLabelColor, isThemeSidebarLight } from "@/lib/themes";
+import { ZINQ_THEMES, isThemeSidebarLight } from "@/lib/themes";
+import {
+  LABEL_PALETTE,
+  getLabelChipColors,
+  getLabelDotColor,
+} from "@/lib/labels/palette";
+import { SenderAvatar } from "./SenderAvatar";
+import { LabelFilterModal } from "./LabelFilterModal";
 import {
   ComposeModal,
   type ComposeInitialData,
@@ -86,6 +95,7 @@ interface WebmailAppProps {
   orgLogoUrl?: string;
   userAvatarUrl?: string;
   initialLabels: LabelItem[];
+  initialOrgLabels?: LabelItem[];
   sharedInboxes: SharedInboxItem[];
   themeId: ThemeId;
   onSelectTheme: (id: ThemeId) => void;
@@ -106,7 +116,7 @@ const FOLDERS: Array<{
   { key: "archive", label: "Archive", icon: Archive },
   { key: "spam", label: "Spam", icon: AlertOctagon },
   { key: "trash", label: "Trash", icon: Trash2 },
-  { key: "all", label: "All Mail", icon: FolderOpen },
+  { key: "all", label: "All mail", icon: FolderOpen },
 ];
 
 function avatarClassFor(_str: string): string {
@@ -133,21 +143,21 @@ function parseDate(iso: string): Date {
   return new Date(iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`);
 }
 
-/** Outlook-style list date: time today, weekday this week, else short date. */
-function formatListDate(iso: string): string {
+/** List date: locale/preference time today, else short date ("2 Dec"). */
+function formatListDate(iso: string, timeFormat: "12h" | "24h" = "24h"): string {
   const date = parseDate(iso);
   const now = new Date();
   if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  }
-  const diffDays = (now.getTime() - date.getTime()) / 86400000;
-  if (diffDays < 6) {
-    return date.toLocaleDateString(undefined, { weekday: "short" });
+    return date.toLocaleTimeString(undefined, {
+      hour: timeFormat === "24h" ? "2-digit" : "numeric",
+      minute: "2-digit",
+      hour12: timeFormat !== "24h",
+    });
   }
   if (date.getFullYear() === now.getFullYear()) {
-    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
   }
-  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** Section heading for the message list: Today, Yesterday or Earlier. */
@@ -183,6 +193,7 @@ export function WebmailApp({
   orgLogoUrl: _orgLogoUrl = "",
   userAvatarUrl: _userAvatarUrl = "",
   initialLabels,
+  initialOrgLabels = [],
   sharedInboxes,
   themeId,
   onSelectTheme,
@@ -191,6 +202,7 @@ export function WebmailApp({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [folder, setFolder] = useState<FolderKey>("inbox");
   const [activeLabelId, setActiveLabelId] = useState<string>("");
+  const [activeOrgLabelId, setActiveOrgLabelId] = useState<string>("");
   const [activeSharedId, setActiveSharedId] = useState<string>("");
   const [sharedStatusFilter, setSharedStatusFilter] = useState<
     "all" | "open" | "pending" | "resolved"
@@ -204,12 +216,29 @@ export function WebmailApp({
     Record<string, { total: number; unread: number }>
   >({});
   const [labels, setLabels] = useState<LabelItem[]>(initialLabels);
+  const [orgLabels] = useState<LabelItem[]>(initialOrgLabels);
+  const [collapsedLabelParents, setCollapsedLabelParents] = useState<Record<string, boolean>>({});
+  const [timeFormat, setTimeFormat] = useState<"12h" | "24h">("24h");
+  const [sidebarPrefs, setSidebarPrefs] = useState<
+    Record<string, { hidden?: boolean; hideInList?: boolean; showUnread?: boolean; order?: number }>
+  >({});
+  const [filterModalMsg, setFilterModalMsg] = useState<MessageDetail | null>(null);
   const [loadingList, setLoadingList] = useState(true);
   // Paging: the API returns 100 messages at a time plus a cursor for the next page.
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const listKeyRef = React.useRef("");
   const messagesLengthRef = React.useRef(0);
+  const seenInboxIdsRef = React.useRef<Set<string> | null>(null);
+  const notifPrefsRef = React.useRef<{
+    desktopNotifications: boolean;
+    notificationSound: boolean;
+    notifyScope: "all" | "important";
+  }>({
+    desktopNotifications: false,
+    notificationSound: true,
+    notifyScope: "all",
+  });
   useEffect(() => {
     messagesLengthRef.current = messages.length;
   }, [messages]);
@@ -261,6 +290,17 @@ export function WebmailApp({
       subject: string;
       send_at: string;
       from_email: string;
+    }>
+  >([]);
+  const [quarantineItems, setQuarantineItems] = useState<
+    Array<{
+      id: string;
+      sender_email: string;
+      recipient_email: string;
+      subject: string;
+      reason: string;
+      kind: string;
+      created_at: string;
     }>
   >([]);
   const [undoState, setUndoState] = useState<
@@ -492,6 +532,13 @@ export function WebmailApp({
           setScheduledItems(data.scheduled || []);
         }
       }
+      if (folder === "spam" && !activeLabelId && !activeSharedId) {
+        const qRes = await fetch("/api/quarantine");
+        if (qRes.ok) {
+          const qData = await qRes.json();
+          setQuarantineItems(qData.items || []);
+        }
+      }
       const params = new URLSearchParams();
       if (listFilter === "priority") {
         const pRes = await fetch("/api/ai/priority");
@@ -511,6 +558,8 @@ export function WebmailApp({
         if (sharedAssigneeFilter !== "all") {
           params.set("sharedAssignee", sharedAssigneeFilter);
         }
+      } else if (activeOrgLabelId) {
+        params.set("orgLabelId", activeOrgLabelId);
       } else if (activeLabelId) {
         params.set("labelId", activeLabelId);
       } else {
@@ -531,6 +580,82 @@ export function WebmailApp({
       if (res.ok) {
         const data = await res.json();
         const firstPage: MessageSummary[] = data.messages || [];
+
+        if (folder === "inbox" && !activeLabelId && !activeOrgLabelId && !activeSharedId) {
+          if (seenInboxIdsRef.current === null) {
+            seenInboxIdsRef.current = new Set(firstPage.map((m) => m.id));
+          } else {
+            const newUnread = firstPage.filter(
+              (m) => m.is_read === 0 && !seenInboxIdsRef.current!.has(m.id)
+            );
+            for (const m of firstPage) seenInboxIdsRef.current.add(m.id);
+
+            const { desktopNotifications, notificationSound, notifyScope } =
+              notifPrefsRef.current;
+            const eligible =
+              notifyScope === "important"
+                ? newUnread.filter((m) =>
+                    m.labels?.some((l) => l.name.toLowerCase() === "important")
+                  )
+                : newUnread;
+
+            if (eligible.length > 0) {
+              const latest = eligible[0];
+              if (
+                desktopNotifications &&
+                typeof window !== "undefined" &&
+                "Notification" in window &&
+                Notification.permission === "granted"
+              ) {
+                const title =
+                  eligible.length === 1
+                    ? latest.from_name || latest.from_email
+                    : `${eligible.length} new messages`;
+                const body =
+                  eligible.length === 1
+                    ? latest.subject || "(No subject)"
+                    : latest.subject || "Open Zinq Mail to read";
+                void navigator.serviceWorker
+                  ?.getRegistration()
+                  .then((reg) => {
+                    if (reg && reg.showNotification) {
+                      return reg.showNotification(title, {
+                        body,
+                        icon: "/icon-192.png",
+                        tag: `zinq-inbox-${latest.id}`,
+                      });
+                    }
+                    new Notification(title, { body, icon: "/icon-192.png" });
+                  })
+                  .catch(() => {});
+              }
+              if (notificationSound && typeof window !== "undefined") {
+                try {
+                  const AudioCtx =
+                    window.AudioContext ||
+                    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+                      .webkitAudioContext;
+                  if (AudioCtx) {
+                    const ctx = new AudioCtx();
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "sine";
+                    osc.frequency.setValueAtTime(660, ctx.currentTime);
+                    osc.frequency.setValueAtTime(880, ctx.currentTime + 0.09);
+                    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.3);
+                  }
+                } catch {
+                  // Ignore audio context restriction
+                }
+              }
+            }
+          }
+        }
         // A background refresh of the same list keeps any older pages the
         // user already loaded with "Load more" instead of dropping them.
         setMessages((prev) => {
@@ -566,6 +691,7 @@ export function WebmailApp({
   }, [
     folder,
     activeLabelId,
+    activeOrgLabelId,
     activeSharedId,
     sharedStatusFilter,
     sharedAssigneeFilter,
@@ -604,6 +730,18 @@ export function WebmailApp({
       .then((d) => {
         if (d?.preferences) {
           setLanguage(d.preferences.language || "en");
+          if (d.preferences.timeFormat === "12h" || d.preferences.timeFormat === "24h") {
+            setTimeFormat(d.preferences.timeFormat);
+          }
+          if (d.preferences.sidebarPrefs) {
+            setSidebarPrefs(d.preferences.sidebarPrefs);
+          }
+          notifPrefsRef.current = {
+            desktopNotifications: Boolean(d.preferences.desktopNotifications),
+            notificationSound: d.preferences.notificationSound !== false,
+            notifyScope:
+              d.preferences.notifyScope === "important" ? "important" : "all",
+          };
           setComposePrefs({
             perAddressSignatures: d.preferences.perAddressSignatures || {},
             defaultFromAddress: d.preferences.defaultFromAddress || "",
@@ -869,8 +1007,7 @@ export function WebmailApp({
   async function handleCreateLabel(e: React.FormEvent) {
     e.preventDefault();
     if (!newLabelName.trim()) return;
-    const colors = ["#3b82f6", "#10b981", "#f59e0b", "#ec4899", "#8b5cf6"];
-    const color = colors[labels.length % colors.length];
+    const color = LABEL_PALETTE[labels.length % LABEL_PALETTE.length].dot;
     const res = await fetch("/api/labels", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1009,9 +1146,11 @@ export function WebmailApp({
   const currentTitle = activeSharedId
     ? sharedInboxes.find((s) => s.id === activeSharedId)?.address ||
       "Shared inbox"
-    : activeLabelId
-      ? labels.find((l) => l.id === activeLabelId)?.name || "Label"
-      : FOLDERS.find((f) => f.key === folder)?.label || "Inbox";
+    : activeOrgLabelId
+      ? orgLabels.find((l) => l.id === activeOrgLabelId)?.name || "Shared label"
+      : activeLabelId
+        ? labels.find((l) => l.id === activeLabelId)?.name || "Label"
+        : FOLDERS.find((f) => f.key === folder)?.label || "Inbox";
 
   const allChecked =
     filteredMessages.length > 0 &&
@@ -1020,6 +1159,7 @@ export function WebmailApp({
   function goToFolder(key: FolderKey) {
     setFolder(key);
     setActiveLabelId("");
+    setActiveOrgLabelId("");
     setActiveSharedId("");
     setSelectedId("");
     setDetail(null);
@@ -1664,10 +1804,13 @@ export function WebmailApp({
 
           <nav className="flex-1 overflow-y-auto px-2 pb-3" aria-label="Folders">
             <div className="space-y-px">
-              {FOLDERS.map((f) => {
-                const active = !activeLabelId && !activeSharedId && folder === f.key;
+              {FOLDERS.filter(
+                (f) => f.key === "inbox" || f.key === "starred" || sidebarPrefs[f.key]?.hidden !== true
+              ).map((f) => {
+                const active = !activeLabelId && !activeOrgLabelId && !activeSharedId && folder === f.key;
                 const unread = counts[f.key]?.unread || 0;
-                const badge = f.key === "inbox" ? unread : 0;
+                const showUnreadCount = sidebarPrefs[f.key]?.showUnread !== false;
+                const badge = f.key === "inbox" && showUnreadCount ? unread : 0;
                 const Icon = f.icon;
                 return (
                   <button
@@ -1790,38 +1933,167 @@ export function WebmailApp({
               </form>
             )}
             <div className="space-y-px">
-              {labels.map((lbl) => {
-                const active = activeLabelId === lbl.id;
-                return (
-                  <button
-                    key={lbl.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveLabelId(lbl.id);
-                      setActiveSharedId("");
-                      setSelectedId("");
-                      setDetail(null);
-                      setCheckedIds([]);
-                      setSidebarOpen(false);
-                    }}
-                    style={
-                      active
-                        ? { backgroundColor: "var(--env-nav-active)" }
-                        : undefined
-                    }
-                    className={`${navRowBase} ${
-                      active ? "font-semibold" : "hover:bg-[var(--env-sidebar-hover)]"
-                    }`}
-                  >
-                    <span
-                      style={{ backgroundColor: getMutedLabelColor(lbl.color, lbl.name) }}
-                      className="h-2.5 w-2.5 rounded-sm shrink-0 ml-[3px] mr-[3px]"
-                    />
-                    <span className="flex-1 text-left truncate">{lbl.name}</span>
-                  </button>
-                );
-              })}
+              {(() => {
+                const visibleLabels = [...labels]
+                  .filter((l) => sidebarPrefs[l.id]?.hidden !== true)
+                  .sort((a, b) => {
+                    const oa = sidebarPrefs[a.id]?.order ?? 9999;
+                    const ob = sidebarPrefs[b.id]?.order ?? 9999;
+                    return oa !== ob ? oa - ob : a.name.localeCompare(b.name);
+                  });
+                const childrenByParent = new Map<string, LabelItem[]>();
+                const topLevel: LabelItem[] = [];
+                for (const lbl of visibleLabels) {
+                  const slash = lbl.name.indexOf("/");
+                  if (slash > 0) {
+                    const parentName = lbl.name.slice(0, slash);
+                    const arr = childrenByParent.get(parentName) || [];
+                    arr.push(lbl);
+                    childrenByParent.set(parentName, arr);
+                  } else {
+                    topLevel.push(lbl);
+                  }
+                }
+                // Render orphan nested labels (whose parent wasn't a top-level label) at top level
+                const topNames = new Set(topLevel.map((l) => l.name));
+                for (const [parentName, kids] of childrenByParent.entries()) {
+                  if (!topNames.has(parentName)) {
+                    topLevel.push(...kids);
+                  }
+                }
+
+                const renderLabelButton = (lbl: LabelItem, displayName: string, indent: boolean) => {
+                  const active = activeLabelId === lbl.id;
+                  const children = indent ? [] : childrenByParent.get(lbl.name) || [];
+                  const hasChildren = children.length > 0;
+                  const isCollapsed = Boolean(collapsedLabelParents[lbl.name]);
+                  const showUnread =
+                    sidebarPrefs[lbl.id]?.showUnread !== false &&
+                    (lbl.unreadCount || 0) > 0;
+                  return (
+                    <div key={lbl.id}>
+                      <div className="flex items-center">
+                        {hasChildren ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCollapsedLabelParents((prev) => ({
+                                ...prev,
+                                [lbl.name]: !prev[lbl.name],
+                              }))
+                            }
+                            className="h-6 w-4 flex items-center justify-center text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] cursor-pointer shrink-0"
+                            aria-label={isCollapsed ? `Expand ${lbl.name}` : `Collapse ${lbl.name}`}
+                          >
+                            {isCollapsed ? (
+                              <ChevronRight className="h-3 w-3" />
+                            ) : (
+                              <ChevronDown className="h-3 w-3" />
+                            )}
+                          </button>
+                        ) : (
+                          indent && <span className="w-4 shrink-0" />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveLabelId(lbl.id);
+                            setActiveOrgLabelId("");
+                            setActiveSharedId("");
+                            setSelectedId("");
+                            setDetail(null);
+                            setCheckedIds([]);
+                            setSidebarOpen(false);
+                          }}
+                          style={
+                            active
+                              ? { backgroundColor: "var(--env-nav-active)" }
+                              : undefined
+                          }
+                          className={`${navRowBase} flex-1 min-w-0 ${
+                            active ? "font-semibold" : "hover:bg-[var(--env-sidebar-hover)]"
+                          }`}
+                        >
+                          <span
+                            style={{ backgroundColor: getLabelDotColor(lbl.color) }}
+                            className="h-2 w-2 rounded-full shrink-0 ml-[3px] mr-[4px]"
+                          />
+                          <span className="flex-1 text-left truncate">{displayName}</span>
+                          {showUnread && (
+                            <span className="text-[12px] text-[var(--env-sidebar-muted)] tabular-nums">
+                              {lbl.unreadCount}
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                      {hasChildren && !isCollapsed && (
+                        <div className="space-y-px">
+                          {children.map((child) =>
+                            renderLabelButton(
+                              child,
+                              child.name.slice(lbl.name.length + 1),
+                              true
+                            )
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                };
+
+                return topLevel.map((lbl) => renderLabelButton(lbl, lbl.name, false));
+              })()}
             </div>
+
+            {orgLabels.length > 0 && (
+              <>
+                <div className="mt-5 mb-1 pl-2.5 text-[11px] font-medium text-[var(--env-sidebar-muted)]">
+                  Shared labels
+                </div>
+                <div className="space-y-px">
+                  {orgLabels.map((lbl) => {
+                    const active = activeOrgLabelId === lbl.id;
+                    const showUnread =
+                      sidebarPrefs[lbl.id]?.showUnread !== false &&
+                      (lbl.unreadCount || 0) > 0;
+                    return (
+                      <button
+                        key={lbl.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveOrgLabelId(lbl.id);
+                          setActiveLabelId("");
+                          setActiveSharedId("");
+                          setSelectedId("");
+                          setDetail(null);
+                          setCheckedIds([]);
+                          setSidebarOpen(false);
+                        }}
+                        style={
+                          active
+                            ? { backgroundColor: "var(--env-nav-active)" }
+                            : undefined
+                        }
+                        className={`${navRowBase} ${
+                          active ? "font-semibold" : "hover:bg-[var(--env-sidebar-hover)]"
+                        }`}
+                      >
+                        <span
+                          style={{ backgroundColor: getLabelDotColor(lbl.color) }}
+                          className="h-2 w-2 rounded-full shrink-0 ml-[3px] mr-[4px]"
+                        />
+                        <span className="flex-1 text-left truncate">{lbl.name}</span>
+                        {showUnread && (
+                          <span className="text-[12px] text-[var(--env-sidebar-muted)] tabular-nums">
+                            {lbl.unreadCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
 
             {sharedInboxes.length > 0 && (
               <>
@@ -1838,6 +2110,7 @@ export function WebmailApp({
                         onClick={() => {
                           setActiveSharedId(si.id);
                           setActiveLabelId("");
+                          setActiveOrgLabelId("");
                           setSelectedId("");
                           setDetail(null);
                           setCheckedIds([]);
@@ -1871,10 +2144,16 @@ export function WebmailApp({
               const used = user.storage_used_bytes || 0;
               const quota = user.storage_quota_bytes || 5368709120;
               const pct = Math.min(100, Math.round((used / quota) * 100));
-              const fmt = (b: number) =>
-                b >= 1024 * 1024 * 1024
-                  ? `${(b / (1024 * 1024 * 1024)).toFixed(1)} GB`
-                  : `${Math.max(0, Math.round(b / (1024 * 1024)))} MB`;
+              const fmt = (b: number) => {
+                if (b >= 1024 * 1024 * 1024) {
+                  const gb = (b / (1024 * 1024 * 1024)).toFixed(1).replace(/\.0$/, "");
+                  return `${gb} GB`;
+                }
+                if (b > 0 && b < 1024 * 1024) {
+                  return `${Math.max(1, Math.round(b / 1024))} KB`;
+                }
+                return `${Math.max(0, Math.round(b / (1024 * 1024)))} MB`;
+              };
               return (
                 <div className="space-y-1.5">
                   <div className="text-[12px] text-[var(--env-sidebar-muted)] tabular-nums">
@@ -1987,10 +2266,10 @@ export function WebmailApp({
                     </div>
                   ) : (
                     <>
-                      <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em] truncate">
+                      <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em] whitespace-nowrap shrink-0">
                         {currentTitle}
                       </h1>
-                      <div className="relative">
+                      <div className="relative shrink-0">
                         <button
                           type="button"
                           onClick={() => setFilterMenuOpen((v) => !v)}
@@ -1999,14 +2278,14 @@ export function WebmailApp({
                         >
                           <span>
                             {listFilter === "all"
-                              ? "All mail"
+                              ? "All"
                               : listFilter === "priority"
-                                ? t.priority
+                                ? "Priority"
                                 : listFilter === "unread"
-                                  ? t.unread
+                                  ? "Unread"
                                   : listFilter === "starred"
-                                    ? t.starred
-                                    : t.files}
+                                    ? "Starred"
+                                    : "Has attachments"}
                           </span>
                           <ChevronDown className="h-3.5 w-3.5" />
                         </button>
@@ -2021,16 +2300,16 @@ export function WebmailApp({
                                 backgroundColor: "var(--env-card-bg)",
                                 borderColor: "var(--env-card-border)",
                               }}
-                              className="absolute left-0 top-full mt-1 w-40 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50"
+                              className="absolute left-0 top-full mt-1 w-44 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50"
                               role="menu"
                             >
                               {(
                                 [
-                                  ["all", "All mail"],
-                                  ["priority", t.priority],
-                                  ["unread", t.unread],
-                                  ["starred", t.starred],
-                                  ["attachments", t.files],
+                                  ["all", "All"],
+                                  ["unread", "Unread"],
+                                  ["starred", "Starred"],
+                                  ["attachments", "Has attachments"],
+                                  ["priority", "Priority"],
                                 ] as const
                               ).map(([key, label]) => (
                                 <button
@@ -2216,6 +2495,55 @@ export function WebmailApp({
 
               {/* Rows */}
               <div className="flex-1 overflow-y-auto pb-24 md:pb-0">
+                {folder === "spam" && !activeLabelId && !activeSharedId && quarantineItems.length > 0 && (
+                  <div className="border-b border-[var(--env-card-border)] bg-[#FDF1EB]/60 dark:bg-[#E8693A]/5">
+                    <div className="px-4 py-2 text-[12px] font-semibold text-[var(--env-ink)] flex items-center justify-between">
+                      <span>Quarantined messages ({quarantineItems.length})</span>
+                    </div>
+                    <div className="divide-y divide-[var(--env-card-border)]">
+                      {quarantineItems.map((q) => (
+                        <div key={q.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-[12.5px] font-medium truncate">{q.subject}</div>
+                            <div className="text-[11.5px] text-[var(--env-muted)] truncate">
+                              From {q.sender_email} · {q.reason}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch(`/api/quarantine/${q.id}/release`, { method: "POST" });
+                                if (res.ok) {
+                                  setQuarantineItems((prev) => prev.filter((item) => item.id !== q.id));
+                                  void fetchMessages();
+                                } else {
+                                  const d = await res.json().catch(() => ({}));
+                                  window.alert(d.error || "Could not release message");
+                                }
+                              }}
+                              className="text-[12px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
+                            >
+                              Release
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch(`/api/quarantine/${q.id}`, { method: "DELETE" });
+                                if (res.ok) {
+                                  setQuarantineItems((prev) => prev.filter((item) => item.id !== q.id));
+                                }
+                              }}
+                              className="text-[12px] font-medium text-[#C0262D] hover:underline cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {folder === "scheduled" && !activeLabelId && !activeSharedId ? (
                   scheduledItems.length === 0 ? (
                     <div className="h-full min-h-[260px] flex flex-col items-center justify-center px-6 text-center">
@@ -2318,10 +2646,6 @@ export function WebmailApp({
                       !allToday &&
                       (rowIndex === 0 || dateBucket(listRows[rowIndex - 1].created_at) !== bucket);
                     const showRowAvatar = density !== "compact";
-                    const senderInitial = getInitials(
-                      msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_name,
-                      msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_email
-                    ).slice(0, 1);
                     return (
                       <React.Fragment key={msg.id}>
                       {showBucket && (
@@ -2360,13 +2684,13 @@ export function WebmailApp({
                           aria-label={isChecked ? "Deselect" : "Select"}
                         >
                           {showRowAvatar && (
-                            <span
-                              className={`absolute inset-0 rounded-full flex items-center justify-center text-[12px] font-medium transition-opacity ${avatarClassFor(msg.from_email)} ${
+                            <SenderAvatar
+                              name={msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_name}
+                              email={msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_email}
+                              className={`absolute inset-0 transition-opacity ${
                                 showCheckbox ? "opacity-0" : "group-hover:opacity-0"
                               }`}
-                            >
-                              {senderInitial}
-                            </span>
+                            />
                           )}
                           <span
                             className={`absolute inset-0 flex items-center justify-center transition-opacity ${
@@ -2387,9 +2711,17 @@ export function WebmailApp({
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
+                            {unread && (
+                              <span
+                                className="h-2 w-2 rounded-full bg-[#111827] dark:bg-[#EEF1EA] shrink-0"
+                                aria-label="Unread"
+                              />
+                            )}
                             <span
                               className={`flex-1 text-[14px] leading-5 truncate ${
-                                unread ? "font-semibold" : "font-normal"
+                                unread
+                                  ? "font-semibold text-[var(--env-text)]"
+                                  : "font-normal text-[var(--env-muted)]"
                               }`}
                             >
                               {msg.folder === "sent"
@@ -2405,7 +2737,7 @@ export function WebmailApp({
                               )}
                             </span>
                             <span className="text-[13px] tabular-nums shrink-0 group-hover:hidden text-[var(--env-muted)]">
-                              {formatListDate(msg.created_at)}
+                              {formatListDate(msg.created_at, timeFormat)}
                             </span>
                             <div
                               style={{
@@ -2454,9 +2786,15 @@ export function WebmailApp({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <p className="flex-1 text-[13.5px] leading-5 truncate">
-                              <span className={unread ? "font-semibold" : "font-normal"}>
+                          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                            <p className="flex-1 min-w-0 text-[13.5px] leading-5 truncate">
+                              <span
+                                className={
+                                  unread
+                                    ? "font-semibold text-[var(--env-text)]"
+                                    : "font-normal text-[var(--env-muted)]"
+                                }
+                              >
                                 {msg.subject || "(No subject)"}
                               </span>
                               {msg.snippet && (
@@ -2466,26 +2804,61 @@ export function WebmailApp({
                                 </span>
                               )}
                             </p>
-                            {msg.labels.slice(0, 2).map((l) => {
-                              const c = getMutedLabelColor(l.color, l.name);
-                              return (
-                                <span
-                                  key={l.id}
-                                  style={{
-                                    borderColor: `${c}59`,
-                                    color: c,
-                                  }}
-                                  className="px-1.5 py-0.5 rounded-md border text-[12px] font-medium leading-none shrink-0"
-                                >
-                                  {l.name}
-                                </span>
+                            {(() => {
+                              const visibleChips = msg.labels.filter(
+                                (l) =>
+                                  l.id !== activeLabelId &&
+                                  l.id !== activeOrgLabelId &&
+                                  sidebarPrefs[l.id]?.hideInList !== true
                               );
-                            })}
-                            {msg.labels.length > 2 && (
-                              <span className="text-[12px] text-[var(--env-muted)] tabular-nums shrink-0">
-                                +{msg.labels.length - 2}
-                              </span>
-                            )}
+                              if (visibleChips.length === 0) return null;
+                              return (
+                                <>
+                                  <span className="hidden sm:inline-flex items-center gap-1 max-w-[30%] shrink-0 overflow-hidden">
+                                    {visibleChips.slice(0, 2).map((l) => {
+                                      const chip = getLabelChipColors(l.color, isDarkTheme);
+                                      return (
+                                        <span
+                                          key={l.id}
+                                          style={{
+                                            backgroundColor: chip.bg,
+                                            color: chip.text,
+                                          }}
+                                          title={
+                                            l.isAuto
+                                              ? `${l.name} (auto)`
+                                              : l.name
+                                          }
+                                          className="group/chip inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium leading-none truncate max-w-[110px]"
+                                        >
+                                          <span className="truncate">{l.name}</span>
+                                          {l.isAuto && (
+                                            <span className="hidden group-hover/chip:inline text-[10px] opacity-75">
+                                              auto
+                                            </span>
+                                          )}
+                                        </span>
+                                      );
+                                    })}
+                                    {visibleChips.length > 2 && (
+                                      <span className="text-[12px] text-[var(--env-muted)] tabular-nums shrink-0">
+                                        +{visibleChips.length - 2}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="inline-flex sm:hidden items-center gap-1 shrink-0">
+                                    {visibleChips.slice(0, 3).map((l) => (
+                                      <span
+                                        key={l.id}
+                                        style={{ backgroundColor: getLabelDotColor(l.color) }}
+                                        className="h-2 w-2 rounded-full"
+                                        title={l.name}
+                                      />
+                                    ))}
+                                  </span>
+                                </>
+                              );
+                            })()}
                             {activeSharedId && msg.shared_status && (
                               <span
                                 className={`shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium capitalize ${
@@ -2851,6 +3224,19 @@ export function WebmailApp({
                                 <span>Remind me tomorrow</span>
                               </button>
 
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  setFilterModalMsg(detail.message);
+                                }}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <Filter className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Label messages like this</span>
+                              </button>
+
                               {labels.length > 0 && (
                                 <>
                                   <div className="my-1 border-t border-[var(--env-card-border)]" />
@@ -2873,7 +3259,38 @@ export function WebmailApp({
                                         }
                                         className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                       >
-                                        <span style={{ backgroundColor: getMutedLabelColor(l.color, l.name) }} className="h-2.5 w-2.5 rounded-sm shrink-0" />
+                                        <span style={{ backgroundColor: getLabelDotColor(l.color) }} className="h-2 w-2 rounded-full shrink-0" />
+                                        <span className="flex-1 truncate">{l.name}</span>
+                                        {has && <Check className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />}
+                                      </button>
+                                    );
+                                  })}
+                                </>
+                              )}
+
+                              {orgLabels.length > 0 && (
+                                <>
+                                  <div className="my-1 border-t border-[var(--env-card-border)]" />
+                                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
+                                    Shared labels
+                                  </div>
+                                  {orgLabels.map((l) => {
+                                    const has = detail.message.labels.some((ml) => ml.id === l.id);
+                                    return (
+                                      <button
+                                        key={l.id}
+                                        type="button"
+                                        role="menuitemcheckbox"
+                                        aria-checked={has}
+                                        onClick={() =>
+                                          patchMessage(
+                                            detail.message.id,
+                                            has ? { removeOrgLabelId: l.id } : { addOrgLabelId: l.id }
+                                          )
+                                        }
+                                        className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                      >
+                                        <span style={{ backgroundColor: getLabelDotColor(l.color) }} className="h-2 w-2 rounded-full shrink-0" />
                                         <span className="flex-1 truncate">{l.name}</span>
                                         {has && <Check className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />}
                                       </button>
@@ -2911,14 +3328,35 @@ export function WebmailApp({
                           />
                         </h2>
                         {detail.message.labels.map((l) => {
-                          const c = getMutedLabelColor(l.color, l.name);
+                          const chip = getLabelChipColors(l.color, isDarkTheme);
                           return (
                             <span
                               key={l.id}
-                              style={{ borderColor: `${c}59`, color: c }}
-                              className="px-2 rounded-md border text-[12px] font-medium leading-5"
+                              style={{ backgroundColor: chip.bg, color: chip.text }}
+                              title={l.isAuto ? `${l.name} (auto-suggested)` : l.name}
+                              className="group/chip inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium leading-none"
                             >
-                              {l.name}
+                              <span>{l.name}</span>
+                              {l.isAuto && (
+                                <span className="hidden group-hover/chip:inline text-[10px] opacity-75">
+                                  auto
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void patchMessage(
+                                    detail.message.id,
+                                    l.isOrg
+                                      ? { removeOrgLabelId: l.id }
+                                      : { removeLabelId: l.id }
+                                  )
+                                }
+                                aria-label={`Remove ${l.name}`}
+                                className="opacity-65 hover:opacity-100 cursor-pointer"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
                             </span>
                           );
                         })}
@@ -2975,7 +3413,7 @@ export function WebmailApp({
                               <div className="text-[12px] text-[var(--env-muted)] truncate">{msg.snippet}</div>
                             </div>
                             <time className="text-[13px] text-[var(--env-muted)] shrink-0 tabular-nums">
-                              {formatListDate(msg.created_at)}
+                              {formatListDate(msg.created_at, timeFormat)}
                             </time>
                           </button>
                         ) : (
@@ -3032,6 +3470,11 @@ export function WebmailApp({
                                 To: {msg.to_emails.join(", ")}
                                 {msg.cc_emails?.length ? ` · Cc: ${msg.cc_emails.join(", ")}` : ""}
                               </div>
+                              {msg.sender_meta && msg.sender_meta.sent_by_email !== msg.from_email && (
+                                <div className="text-[12px] text-[var(--env-muted)] mt-0.5">
+                                  Sent by {msg.sender_meta.sent_by_name || msg.sender_meta.sent_by_email} on behalf of {msg.from_name || msg.sender_meta.on_behalf_of}
+                                </div>
+                              )}
                             </div>
                             <time
                               className="text-[12px] text-[var(--env-muted)] shrink-0 tabular-nums text-right"
@@ -3268,6 +3711,21 @@ export function WebmailApp({
           onClose={() => setAiCleanupOpen(false)}
           onCleaned={(msg) => {
             showToast(msg);
+            void fetchMessages();
+          }}
+        />
+      )}
+
+      {filterModalMsg && (
+        <LabelFilterModal
+          initialFrom={filterModalMsg.from_email}
+          initialTo=""
+          initialSubject={filterModalMsg.subject || ""}
+          labels={labels}
+          onClose={() => setFilterModalMsg(null)}
+          onSaved={(summary) => {
+            setFilterModalMsg(null);
+            showToast(summary);
             void fetchMessages();
           }}
         />

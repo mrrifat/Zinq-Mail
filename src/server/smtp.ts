@@ -8,6 +8,7 @@ import { getBlobStorage, normalizeDataRegion } from "../lib/storage/blob";
 import { verifyInboundAuth } from "../lib/mail/inbound-auth";
 import { evaluateSpam } from "../lib/mail/spam";
 import { pingClamd, scanRawMessage } from "../lib/mail/clamav";
+import { holdMessageInQuarantine } from "../lib/mail/quarantine";
 import { checkSmime, saveSmimeResult } from "../lib/mail/smime";
 import {
   addStorageUsage,
@@ -165,15 +166,49 @@ return new SMTPServer({
           }))
         );
         if (!clamRes.clean) {
-          const err = new Error(
-            clamRes.scannerError
-              ? "4.7.1 Virus scanner temporarily unavailable, please retry later"
-              : `5.7.1 ${clamRes.reason || "Malware detected in message"}`
-          ) as Error & { responseCode?: number };
-          err.responseCode = clamRes.scannerError ? 451 : 554;
-          if (!clamRes.scannerError) {
-            console.warn(`[Zinq SMTP] Rejected infected message from ${mailFromAddr || fromEmail}: ${clamRes.signature || clamRes.reason}`);
+          if (clamRes.scannerError) {
+            const err = new Error(
+              "4.7.1 Virus scanner temporarily unavailable, please retry later"
+            ) as Error & { responseCode?: number };
+            err.responseCode = 451;
+            return callback(err);
           }
+
+          // Hold infected messages in quarantine instead of delivering them.
+          const recipients = session.envelope.rcptTo.map((r) =>
+            r.address.toLowerCase()
+          );
+          let heldCount = 0;
+          for (const recipient of recipients) {
+            const plan = resolveLocalRecipient(db, recipient, fromEmail);
+            if (!plan) continue;
+            for (const target of plan.localTargets) {
+              const uOrg = db
+                .prepare("SELECT org_id FROM users WHERE id = ?")
+                .get(target.userId) as { org_id?: string } | undefined;
+              await holdMessageInQuarantine(db, {
+                orgId: uOrg?.org_id || "org-default",
+                userId: target.userId,
+                senderEmail: fromEmail,
+                recipientEmail: recipient,
+                subject,
+                reason: clamRes.signature || clamRes.reason || "Malware detected in message",
+                kind: "virus",
+                rawMessage: rawBuffer,
+              });
+              heldCount += 1;
+            }
+          }
+          if (heldCount > 0) {
+            console.warn(
+              `[Zinq SMTP] Quarantined infected message from ${mailFromAddr || fromEmail}: ${clamRes.signature || clamRes.reason}`
+            );
+            return callback();
+          }
+          const err = new Error(
+            `5.7.1 ${clamRes.reason || "Malware detected in message"}`
+          ) as Error & { responseCode?: number };
+          err.responseCode = 554;
           return callback(err);
         }
 
@@ -204,21 +239,10 @@ return new SMTPServer({
             .map((f) => f.filename || "attachment"),
         });
 
-        // Blatant spam (rspamd "reject", score 15+ by default) is refused, so it
-        // never takes up space and the sender learns it was not delivered.
-        const safeListed = () =>
-          session.envelope.rcptTo.some((r) =>
-            (resolveLocalRecipient(getDb(), r.address.toLowerCase())?.localTargets || []).some(
-              (t) => checkSenderListStatus(getDb(), t.userId, fromEmail) === "safe"
-            )
-          );
-        if (spam.reject && !safeListed()) {
-          console.warn(`[Zinq SMTP] Rejected spam from ${mailFromAddr || fromEmail} (score ${spam.score})`);
-          const err = new Error("5.7.1 Message rejected as spam") as Error & { responseCode?: number };
-          err.responseCode = 550;
-          return callback(err);
-        }
-
+        // High-confidence spam (rspamd "reject" or score >= 15) from non-safe-listed
+        // senders is held in quarantine; normal spam goes to the Spam folder so IMAP,
+        // safe-sender lists, and user filter rules still work.
+        const isHighConfidenceSpam = Boolean(spam.reject || spam.score >= 15);
         const folder = spam.isSpam ? "spam" : "inbox";
         const messageIdHeader =
           parsed.messageId || `<${crypto.randomUUID()}@zinq>`;
@@ -244,6 +268,23 @@ return new SMTPServer({
 
           for (const target of plan.localTargets) {
             const targetUserId = target.userId;
+            const isSafeSender = checkSenderListStatus(db, targetUserId, fromEmail) === "safe";
+            if (isHighConfidenceSpam && !isSafeSender) {
+              const uOrg = db
+                .prepare("SELECT org_id FROM users WHERE id = ?")
+                .get(targetUserId) as { org_id?: string } | undefined;
+              await holdMessageInQuarantine(db, {
+                orgId: uOrg?.org_id || "org-default",
+                userId: targetUserId,
+                senderEmail: fromEmail,
+                recipientEmail: recipient,
+                subject,
+                reason: spam.reasons.join(", ") || "Flagged as high-confidence spam",
+                kind: "spam",
+                rawMessage: rawBuffer,
+              });
+              continue;
+            }
             const cap = hasStorageCapacity(db, targetUserId, rawBuffer.length);
             if (!cap.ok) {
               console.warn(`[Zinq SMTP] Skipping delivery to ${recipient}: ${cap.reason}`);
@@ -288,11 +329,14 @@ return new SMTPServer({
               spamScore: spam.score,
             });
             const targetFolder = ruleOutcome.folder;
+            let autoLabelIds: string[] = [];
             if (targetFolder !== "spam" && targetFolder !== "trash") {
               try {
                 const listUnsub = parsed.headers?.get("list-unsubscribe");
                 const precedence = parsed.headers?.get("precedence");
-                const autoLabelIds = computeAutoLabelIds(db, {
+                const autoSubmitted = parsed.headers?.get("auto-submitted");
+                const listIdHeader = parsed.headers?.get("list-id");
+                autoLabelIds = computeAutoLabelIds(db, {
                   userId: targetUserId,
                   direction: "inbound",
                   fromEmail,
@@ -304,6 +348,8 @@ return new SMTPServer({
                   sizeBytes: rawBuffer.length,
                   listUnsubscribe: typeof listUnsub === "string" ? listUnsub : listUnsub ? JSON.stringify(listUnsub) : "",
                   precedence: typeof precedence === "string" ? precedence : "",
+                  autoSubmitted: typeof autoSubmitted === "string" ? autoSubmitted : "",
+                  listId: typeof listIdHeader === "string" ? listIdHeader : listIdHeader ? JSON.stringify(listIdHeader) : "",
                 });
                 for (const id of autoLabelIds) {
                   if (!ruleOutcome.labelIds.includes(id)) {
@@ -369,10 +415,16 @@ return new SMTPServer({
             } catch (err) {
               console.warn("[Zinq SMTP] could not save unsubscribe meta:", err);
             }
+            const autoLabelSet = new Set(autoLabelIds);
             for (const labelId of ruleOutcome.labelIds) {
               db.prepare(
                 "INSERT OR IGNORE INTO message_labels (message_id, label_id) VALUES (?, ?)"
               ).run(msgId, labelId);
+              if (autoLabelSet.has(labelId)) {
+                db.prepare(
+                  "INSERT OR IGNORE INTO message_label_meta (message_id, label_id, is_auto) VALUES (?, ?, 1)"
+                ).run(msgId, labelId);
+              }
             }
             if (target.sharedAliasId) {
               try {

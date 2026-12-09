@@ -18,7 +18,20 @@ import {
 import {
   applyAutoLabelsForMessage,
   computeAutoLabelIds,
+  recordAutoLabelFeedback,
+  recordManualLabelDomainUsage,
 } from "../src/lib/labels/auto-label";
+import {
+  createOrgLabel,
+  deleteOrgLabel,
+  listOrgLabels,
+  updateOrgLabel,
+} from "../src/lib/labels/org-labels";
+import {
+  LABEL_PALETTE,
+  contrastRatio,
+} from "../src/lib/labels/palette";
+import { cleanSnippet } from "../src/lib/mail/snippet";
 import { saveUserPreferences } from "../src/lib/settings/preferences";
 
 function seedUser(orgId: string, domainName: string): { userId: string } {
@@ -127,98 +140,195 @@ function labelNamesForIds(
   return ids.map((id) => map.get(id)!).filter(Boolean).sort();
 }
 
-test("Auto-label: personal inbound categorizes newsletters, receipts, finance, travel, important, and personal", () => {
+test("Auto-label: off by default for new users, and ignores automated mail when enabled", () => {
   const db = getDb();
-  const { userId } = seedUser(FREE_ORG_ID, "zinqmail.app");
-  createDefaultLabelsForUser(db, userId, { orgId: FREE_ORG_ID });
+  const { userId } = seedUser("org-auto-off", "autooff.example");
+  createDefaultLabelsForUser(db, userId, { orgId: "org-auto-off" });
 
-  const newsletter = computeAutoLabelIds(db, {
+  // Off by default
+  const offResult = computeAutoLabelIds(db, {
     userId,
     direction: "inbound",
-    fromEmail: "digest@substack.com",
-    toEmails: [`${userId}@zinqmail.app`],
-    subject: "Weekly Tech Digest",
-    textBody: "Read the latest issues. Unsubscribe anytime.",
-    listUnsubscribe: "<mailto:unsub@substack.com>",
+    fromEmail: "client@outside.example",
+    toEmails: [`${userId}@autooff.example`],
+    subject: "Please review by EOD?",
+    textBody: "Can you approve this today?",
   });
-  assert.deepEqual(labelNamesForIds(db, userId, newsletter), ["Newsletters"]);
+  assert.deepEqual(offResult, []);
 
-  const receipt = computeAutoLabelIds(db, {
+  // Enable auto-labelling and add Action Required label
+  saveUserPreferences(db, userId, { autoLabelMessages: true });
+  db.prepare("INSERT INTO labels (id, user_id, name, color) VALUES (?, ?, 'Action Required', '#E11D48')").run(
+    "lbl-ar-1",
+    userId
+  );
+
+  // AWS verification email (automated) -> must NOT get Clients or Action Required
+  const aws = computeAutoLabelIds(db, {
     userId,
     direction: "inbound",
-    fromEmail: "orders@shop.example",
-    toEmails: [`${userId}@zinqmail.app`],
-    subject: "Your order confirmation #12345",
-    textBody: "Thank you for your purchase. Tracking number: 1Z999.",
+    fromEmail: "no-reply@amazonaws.com",
+    toEmails: [`${userId}@autooff.example`],
+    subject: "Verify your AWS account - action required",
+    textBody: "Your verification code is 123456. Required to continue.",
+    autoSubmitted: "auto-generated",
   });
-  assert.deepEqual(labelNamesForIds(db, userId, receipt), ["Receipts"]);
+  assert.deepEqual(aws, []);
 
-  const travel = computeAutoLabelIds(db, {
+  // GitHub notification with List-Id -> must NOT get Clients or Action Required
+  const gh = computeAutoLabelIds(db, {
     userId,
     direction: "inbound",
-    fromEmail: "reservations@airline.example",
-    toEmails: [`${userId}@zinqmail.app`],
-    subject: "Flight itinerary & boarding pass",
-    textBody: "Your flight check-in opens in 24 hours.",
+    fromEmail: "notifications@github.com",
+    toEmails: [`${userId}@autooff.example`],
+    subject: "[org/repo] Please review PR #42?",
+    textBody: "Review required before merge.",
+    listId: "<repo.org.github.com>",
   });
-  assert.deepEqual(labelNamesForIds(db, userId, travel), ["Travel"]);
+  assert.deepEqual(gh, []);
 
-  const personal = computeAutoLabelIds(db, {
+  // Stripe automated email -> must NOT get Clients or Action Required
+  const stripe = computeAutoLabelIds(db, {
     userId,
     direction: "inbound",
-    fromEmail: "alex@friend.example",
-    toEmails: [`${userId}@zinqmail.app`],
-    subject: "Weekend dinner?",
-    textBody: "Hey, want to grab dinner on Saturday?",
+    fromEmail: "support@stripe.com",
+    toEmails: [`${userId}@autooff.example`],
+    subject: "Verification required for your payout",
+    textBody: "Please verify your details.",
+    precedence: "bulk",
   });
-  assert.deepEqual(labelNamesForIds(db, userId, personal), ["Personal"]);
+  assert.deepEqual(stripe, []);
+
+  // Real person with direct question -> gets Action Required + Follow up (NOT Clients unless marked/learned)
+  const human = computeAutoLabelIds(db, {
+    userId,
+    direction: "inbound",
+    fromEmail: "alice@partner.example",
+    toEmails: [`${userId}@autooff.example`],
+    subject: "Contract question",
+    textBody: "Could you review section 3 by tomorrow?",
+  });
+  assert.deepEqual(labelNamesForIds(db, userId, human), ["Action Required", "Follow up"]);
 });
 
-test("Auto-label: organization inbound & outbound distinguishes Team vs Clients, Invoices, Projects, Action Required, and Waiting", () => {
+test("Auto-label: Clients applies only to marked contacts or domains labelled twice, and feedback suppresses re-applying", () => {
   const db = getDb();
-  const { userId } = seedUser("org-gamma-test", "gamma.example");
-  createDefaultLabelsForUser(db, userId, { orgId: "org-gamma-test" });
+  const { userId } = seedUser("org-clients-test", "mybiz.example");
+  createDefaultLabelsForUser(db, userId, { orgId: "org-clients-test" });
+  saveUserPreferences(db, userId, { autoLabelMessages: true });
 
-  // Inbound from same-org teammate
-  const teamIn = computeAutoLabelIds(db, {
+  // Unmarked external sender does NOT get Clients
+  const unknown = computeAutoLabelIds(db, {
     userId,
     direction: "inbound",
-    fromEmail: "colleague@gamma.example",
-    toEmails: [`${userId}@gamma.example`],
-    subject: "Sprint milestone update",
-    textBody: "Please review the deliverable by EOD.",
+    fromEmail: "stranger@random.example",
+    toEmails: [`${userId}@mybiz.example`],
+    subject: "Hello",
+    textBody: "Just saying hi.",
   });
-  assert.deepEqual(labelNamesForIds(db, userId, teamIn), [
-    "Action Required",
-    "Projects",
-    "Team",
-  ]);
+  assert.deepEqual(unknown, []);
 
-  // Outbound to external client with question -> Clients + Invoices + Waiting
-  const clientOut = computeAutoLabelIds(db, {
+  // Contact marked as client -> gets Clients
+  db.prepare(
+    "INSERT INTO contacts (id, user_id, email, name, is_client) VALUES (?, ?, 'vip@acme.example', 'VIP', 1)"
+  ).run("cnt-vip", userId);
+  const clientContact = computeAutoLabelIds(db, {
     userId,
-    direction: "outbound",
-    fromEmail: `${userId}@gamma.example`,
-    toEmails: ["buyer@client.example"],
-    subject: "Invoice #402 for Q4 retainer",
-    textBody: "Attached is the invoice. Could you please confirm receipt?",
+    direction: "inbound",
+    fromEmail: "vip@acme.example",
+    toEmails: [`${userId}@mybiz.example`],
+    subject: "Quarterly check-in",
+    textBody: "Looks good.",
   });
-  assert.deepEqual(labelNamesForIds(db, userId, clientOut), [
-    "Clients",
-    "Invoices",
-    "Waiting",
-  ]);
+  assert.deepEqual(labelNamesForIds(db, userId, clientContact), ["Clients"]);
 
-  // Outbound to teammate -> Team
-  const teamOut = computeAutoLabelIds(db, {
+  // Domain manually labelled Clients twice -> third email gets Clients
+  recordManualLabelDomainUsage(db, userId, "lead@studio.example", "Clients");
+  assert.deepEqual(
+    computeAutoLabelIds(db, {
+      userId,
+      direction: "inbound",
+      fromEmail: "lead@studio.example",
+      toEmails: [`${userId}@mybiz.example`],
+      subject: "Draft",
+      textBody: "Attached.",
+    }),
+    []
+  );
+  recordManualLabelDomainUsage(db, userId, "other@studio.example", "Clients");
+  const learned = computeAutoLabelIds(db, {
     userId,
-    direction: "outbound",
-    fromEmail: `${userId}@gamma.example`,
-    toEmails: ["teammate@gamma.example"],
-    subject: "Deployment notes",
-    textBody: "Release went out cleanly.",
+    direction: "inbound",
+    fromEmail: "lead@studio.example",
+    toEmails: [`${userId}@mybiz.example`],
+    subject: "Draft 2",
+    textBody: "Attached.",
   });
-  assert.deepEqual(labelNamesForIds(db, userId, teamOut), ["Projects", "Team"]);
+  assert.deepEqual(labelNamesForIds(db, userId, learned), ["Clients"]);
+
+  // Removing auto-label teaches system not to apply to that sender again
+  recordAutoLabelFeedback(db, userId, "lead@studio.example", "Clients");
+  const suppressed = computeAutoLabelIds(db, {
+    userId,
+    direction: "inbound",
+    fromEmail: "lead@studio.example",
+    toEmails: [`${userId}@mybiz.example`],
+    subject: "Draft 3",
+    textBody: "Attached.",
+  });
+  assert.deepEqual(suppressed, []);
+});
+
+test("Labels: shared org labels are scoped by org and only admins/owners can manage them", () => {
+  const db = getDb();
+  const orgA = seedUser("org-shared-a", "shareda.example");
+  const orgB = seedUser("org-shared-b", "sharedb.example");
+
+  const adminA = { id: orgA.userId, org_id: "org-shared-a", role: "admin" };
+  const memberA = { id: "usr-member-a", org_id: "org-shared-a", role: "member" };
+  const adminB = { id: orgB.userId, org_id: "org-shared-b", role: "admin" };
+
+  // Member cannot create org label
+  const deniedCreate = createOrgLabel(db, memberA, { name: "Escalations", color: "#DC2626" });
+  assert.equal(deniedCreate.ok, false);
+  if (!deniedCreate.ok) assert.equal(deniedCreate.status, 403);
+
+  // Admin A creates org label
+  const created = createOrgLabel(db, adminA, { name: "Support", color: "#2563EB" });
+  assert.equal(created.ok, true);
+  if (!created.ok) return;
+
+  // Member A can list org A labels; Admin B cannot see org A labels
+  assert.equal(listOrgLabels(db, "org-shared-a").length, 1);
+  assert.equal(listOrgLabels(db, "org-shared-b").length, 0);
+
+  // Member A cannot rename or delete
+  const deniedRename = updateOrgLabel(db, memberA, created.label.id, { name: "Hacked" });
+  assert.equal(deniedRename.ok, false);
+  const deniedDelete = deleteOrgLabel(db, memberA, created.label.id);
+  assert.equal(deniedDelete.ok, false);
+
+  // Admin B cannot rename or delete Admin A's org label
+  const crossRename = updateOrgLabel(db, adminB, created.label.id, { name: "Cross" });
+  assert.equal(crossRename.ok, false);
+  if (!crossRename.ok) assert.equal(crossRename.status, 404);
+  const crossDelete = deleteOrgLabel(db, adminB, created.label.id);
+  assert.equal(crossDelete.ok, false);
+  if (!crossDelete.ok) assert.equal(crossDelete.status, 404);
+});
+
+test("Labels: 12-color palette passes WCAG 4.5:1 contrast and snippet cleaner strips junk", () => {
+  assert.equal(LABEL_PALETTE.length, 12);
+  for (const c of LABEL_PALETTE) {
+    assert.ok(contrastRatio(c.light.bg, c.light.text) >= 4.5, `${c.id} light`);
+    assert.ok(contrastRatio(c.dark.bg, c.dark.text) >= 4.5, `${c.id} dark`);
+  }
+
+  const cleaned = cleanSnippet("Hello ---------------\n\n--\nSent from my iPhone");
+  assert.equal(cleaned, "Hello");
+
+  const strippedQuote = cleanSnippet("Sounds good! On Mon, Dec 8, 2026 at 10:00 AM Bob wrote: > old text");
+  assert.equal(strippedQuote, "Sounds good!");
 });
 
 test("Auto-label: respects autoLabelMessages=false preference and applies outbound user rules", () => {
