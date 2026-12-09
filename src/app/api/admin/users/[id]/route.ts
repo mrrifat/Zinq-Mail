@@ -5,6 +5,9 @@ import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { checkUserChange } from "@/lib/roles";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
+import { setMustChangePassword } from "@/lib/admin/invites";
+import { isCloudEdition } from "@/lib/edition";
+import { logSecurityEvent } from "@/lib/security/events";
 
 const patchUserSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -14,6 +17,7 @@ const patchUserSchema = z.object({
   forwardTo: z.string().max(254).optional(),
   resetTotp: z.boolean().optional(),
   revokeSessions: z.boolean().optional(),
+  requirePasswordChange: z.boolean().optional(),
 });
 
 export async function GET(
@@ -194,9 +198,28 @@ export async function PATCH(
       ).run(id);
     }
   }
+  if (parsed.data.resetTotp && target.role === "owner" && actor.role !== "owner") {
+    return NextResponse.json(
+      { error: "Only an owner can reset two-factor authentication for an owner" },
+      { status: 403 }
+    );
+  }
+
   if (parsed.data.quotaMb !== undefined) {
+    const quotaBytes = Math.round(parsed.data.quotaMb * 1024 * 1024);
+    if (isCloudEdition()) {
+      const orgRow = db
+        .prepare("SELECT pooled_quota_bytes FROM organisations WHERE id = ?")
+        .get(target.org_id) as { pooled_quota_bytes: number } | undefined;
+      if (orgRow && orgRow.pooled_quota_bytes > 0 && quotaBytes > orgRow.pooled_quota_bytes) {
+        return NextResponse.json(
+          { error: "Mailbox quota cannot exceed your plan's pooled storage limit" },
+          { status: 400 }
+        );
+      }
+    }
     db.prepare("UPDATE users SET storage_quota_bytes = ? WHERE id = ?").run(
-      Math.round(parsed.data.quotaMb * 1024 * 1024),
+      quotaBytes,
       id
     );
   }
@@ -217,11 +240,44 @@ export async function PATCH(
     db.prepare(
       "UPDATE users SET totp_enabled = 0, totp_secret = '' WHERE id = ?"
     ).run(id);
+    logSecurityEvent(db, {
+      orgId: target.org_id,
+      userId: id,
+      actorEmail: actor.email,
+      type: "2fa.reset_by_admin",
+      ip: getClientIp(req.headers),
+      userAgent: req.headers.get("user-agent") || "",
+      detail: `Reset by ${actor.email}`,
+    });
   }
   if (parsed.data.revokeSessions) {
     db.prepare(
       "UPDATE sessions SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL"
     ).run(id);
+    db.prepare("DELETE FROM app_passwords WHERE user_id = ?").run(id);
+    logSecurityEvent(db, {
+      orgId: target.org_id,
+      userId: id,
+      actorEmail: actor.email,
+      type: "session.revoked_by_admin",
+      ip: getClientIp(req.headers),
+      userAgent: req.headers.get("user-agent") || "",
+      detail: `Signed out everywhere by ${actor.email}`,
+    });
+  }
+  if (parsed.data.requirePasswordChange !== undefined) {
+    setMustChangePassword(db, id, parsed.data.requirePasswordChange);
+    if (parsed.data.requirePasswordChange) {
+      logSecurityEvent(db, {
+        orgId: target.org_id,
+        userId: id,
+        actorEmail: actor.email,
+        type: "password.change_required",
+        ip: getClientIp(req.headers),
+        userAgent: req.headers.get("user-agent") || "",
+        detail: `Required by ${actor.email}`,
+      });
+    }
   }
 
   recordAdminAudit(db, {

@@ -51,7 +51,9 @@
   --env-hero-glow: rgba(201, 74, 30, 0.14);
 }
 
-:root[data-theme="zinq-dark"] {
+:root[data-theme="zinq-dark"],
+:root.dark[data-theme="zinq-light"],
+:root.dark:not([data-theme]) {
   --env-sidebar-bg: #11141A;
   --env-sidebar-border: rgba(255, 255, 255, 0.07);
   --env-sidebar-fg: #ECEEF2;

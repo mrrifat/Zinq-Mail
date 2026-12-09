@@ -63,9 +63,30 @@ interface MemberRow {
   storage_quota_bytes: number;
   storage_used_bytes: number;
   totp_enabled?: number;
+  must_change_password?: number;
   forward_to?: string;
   last_seen_at?: string | null;
   created_at?: string;
+}
+
+interface InviteRow {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  personal_email: string;
+  expires_at: string;
+  created_at: string;
+}
+
+interface QuarantineRow {
+  id: string;
+  sender_email: string;
+  recipient_email: string;
+  subject: string;
+  reason: string;
+  kind: string;
+  created_at: string;
 }
 
 interface UserSessionRow {
@@ -121,7 +142,7 @@ interface Usage {
   trialEndsAt?: string | null;
 }
 
-type Tab = "overview" | "users" | "domains" | "aliases" | "import" | "deliverability" | "logs" | "billing" | "enterprise" | "org";
+type Tab = "overview" | "users" | "domains" | "aliases" | "quarantine" | "import" | "deliverability" | "logs" | "billing" | "enterprise" | "org";
 
 const DEFAULT_ORG_NAME = "Primary Organisation";
 
@@ -161,14 +182,14 @@ function daysUntil(dateText?: string | null): number | null {
 
 /* ---------- small building blocks ---------- */
 
-const card = "rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] shadow-2xs";
+const card = "rounded-xl bg-[var(--env-card-bg)] text-[var(--env-text)] border border-[var(--env-card-border)] shadow-2xs";
 const inputCls =
   "w-full h-9 px-3 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[13px] text-[var(--env-text)] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/20 focus:border-[var(--env-accent)] transition";
 const labelCls = "block text-xs font-medium text-[var(--env-muted)] mb-1.5";
 const btnPrimary =
   "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg btn-zinq-primary text-[13px] font-medium transition cursor-pointer disabled:opacity-50";
 const btnSecondary =
-  "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] hover:bg-[var(--env-row-hover)] text-[13px] font-medium transition cursor-pointer zinq-press";
+  "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[var(--env-text)] hover:bg-[var(--env-row-hover)] text-[13px] font-medium transition cursor-pointer zinq-press";
 const iconBtn =
   "h-8 w-8 inline-grid place-items-center rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] transition cursor-pointer zinq-press";
 
@@ -258,6 +279,9 @@ export function AdminConsole() {
   const [billing, setBilling] = useState<{ state: string; trialDaysLeft: number | null; message: string | null } | null>(null);
   const [totalStorage, setTotalStorage] = useState(0);
   const [users, setUsers] = useState<MemberRow[]>([]);
+  const [invites, setInvites] = useState<InviteRow[]>([]);
+  const [quarantineItems, setQuarantineItems] = useState<QuarantineRow[]>([]);
+  const [appPasswordsCount, setAppPasswordsCount] = useState(0);
   const [domains, setDomains] = useState<DomainRow[]>([]);
   const [aliases, setAliases] = useState<AliasRow[]>([]);
   const [importJobs, setImportJobs] = useState<number>(0);
@@ -269,11 +293,20 @@ export function AdminConsole() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "suspended">("all");
   const [panel, setPanel] = useState<"" | "new" | "csv">("");
+  const [createMode, setCreateMode] = useState<"invite" | "temp_password">("invite");
   const [newName, setNewName] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [newDomainId, setNewDomainId] = useState("");
+  const [newPersonalEmail, setNewPersonalEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<"member" | "admin" | "owner">("member");
+  const [usageSort, setUsageSort] = useState<"default" | "desc" | "asc">("default");
+  const [offboardUser, setOffboardUser] = useState<MemberRow | null>(null);
+  const [offboardMode, setOffboardMode] = useState<"forward" | "shared" | "move" | "delete">("forward");
+  const [offboardForwardTo, setOffboardForwardTo] = useState("");
+  const [offboardTargetUserId, setOffboardTargetUserId] = useState("");
+  const [offboardSharedIds, setOffboardSharedIds] = useState<string[]>([]);
+  const [offboardBusy, setOffboardBusy] = useState(false);
   const [csvText, setCsvText] = useState("name,username,password,role\n");
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [bulkQuotaGb, setBulkQuotaGb] = useState("5");
@@ -313,6 +346,7 @@ export function AdminConsole() {
   const [defaultQuotaMb, setDefaultQuotaMb] = useState(5120);
   const [applyQuotaToAll, setApplyQuotaToAll] = useState(true);
   const [policyDisclaimer, setPolicyDisclaimer] = useState("");
+  const [policyDisclaimerEnabled, setPolicyDisclaimerEnabled] = useState(true);
   const [policyBlockedExts, setPolicyBlockedExts] = useState("");
   const [policyAutoBcc, setPolicyAutoBcc] = useState("");
   const [policyMaxAttMb, setPolicyMaxAttMb] = useState(0);
@@ -337,7 +371,7 @@ export function AdminConsole() {
   async function loadAll() {
     setError("");
     try {
-      const [orgRes, usersRes, domRes, aliasRes, jobsRes, meRes, policyRes, brandRes] = await Promise.all([
+      const [orgRes, usersRes, domRes, aliasRes, jobsRes, meRes, policyRes, brandRes, quarRes] = await Promise.all([
         fetch("/api/admin/org"),
         fetch("/api/admin/users"),
         fetch("/api/domains"),
@@ -346,6 +380,7 @@ export function AdminConsole() {
         fetch("/api/auth/me").catch(() => null),
         fetch("/api/admin/org-mail-policy").catch(() => null),
         fetch("/api/admin/branding").catch(() => null),
+        fetch("/api/admin/quarantine").catch(() => null),
       ]);
       if (orgRes.status === 401) {
         setError("Please sign in to open the Admin Console.");
@@ -365,12 +400,15 @@ export function AdminConsole() {
       const meData = meRes && meRes.ok ? await meRes.json().catch(() => null) : null;
       const policyData = policyRes && policyRes.ok ? await policyRes.json().catch(() => null) : null;
       const brandData = brandRes && brandRes.ok ? await brandRes.json().catch(() => null) : null;
+      const quarData = quarRes && quarRes.ok ? await quarRes.json().catch(() => ({})) : {};
+      setQuarantineItems(Array.isArray(quarData.items) ? quarData.items : []);
       if (brandData) {
         setOrgLogoUrl(brandData.logoDataUrl || "");
         setBimiSvg(brandData.bimiSvg || "");
       }
       if (policyData?.policy) {
         setPolicyDisclaimer(policyData.policy.outboundDisclaimer || "");
+        setPolicyDisclaimerEnabled(policyData.policy.disclaimerEnabled !== false);
         setPolicyBlockedExts((policyData.policy.blockedExtensions || []).join(", "));
         setPolicyAutoBcc(policyData.policy.autoBccCompliance || "");
         setPolicyMaxAttMb(Number(policyData.policy.maxAttachmentMb || 0));
@@ -384,6 +422,7 @@ export function AdminConsole() {
 
       setOrg(orgData.org || null);
       setTotalStorage(Number(orgData.stats?.totalStorageBytes) || 0);
+      setAppPasswordsCount(Number(orgData.stats?.appPasswordsCount) || 0);
       if (orgData.edition) setEdition(orgData.edition);
       setUsage(orgData.usage || null);
       setBilling(orgData.billing || null);
@@ -392,6 +431,7 @@ export function AdminConsole() {
         setDefaultQuotaMb(Math.round((orgData.org.default_quota_bytes || 5368709120) / (1024 * 1024)));
       }
       setUsers(usersData.users || []);
+      setInvites(usersData.invites || []);
       const doms: DomainRow[] = domData.domains || [];
       setDomains(doms);
       if (doms[0]) {
@@ -428,10 +468,44 @@ export function AdminConsole() {
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
+    if (createMode === "invite") {
+      const res = await fetch("/api/admin/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newName,
+          username: newUsername,
+          domainId: newDomainId || domains[0]?.id,
+          personalEmail: newPersonalEmail,
+          role: newRole,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return notify(data.error || "Could not send invitation");
+      setNewName("");
+      setNewUsername("");
+      setNewPersonalEmail("");
+      setPanel("");
+      notify(
+        data.emailSent
+          ? `Invitation sent to ${data.invite.personal_email}`
+          : `Invite created for ${data.invite.email}`
+      );
+      void loadAll();
+      return;
+    }
+
     const res = await fetch("/api/admin/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newName, username: newUsername, domainId: newDomainId || domains[0]?.id, password: newPassword, role: newRole }),
+      body: JSON.stringify({
+        name: newName,
+        username: newUsername,
+        domainId: newDomainId || domains[0]?.id,
+        password: newPassword,
+        role: newRole,
+        temporaryPassword: true,
+      }),
     });
     const data = await res.json();
     if (!res.ok) return notify(data.error || "Could not create the mailbox");
@@ -439,7 +513,78 @@ export function AdminConsole() {
     setNewUsername("");
     setNewPassword("");
     setPanel("");
-    notify(`Created ${data.user.email}`);
+    notify(`Created ${data.user.email} (temporary password)`);
+    void loadAll();
+  }
+
+  async function handleResendInvite(inv: InviteRow) {
+    const res = await fetch(`/api/admin/invites/${inv.id}`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not resend invitation");
+    notify(`Invitation resent to ${inv.personal_email}`);
+    void loadAll();
+  }
+
+  async function handleCancelInvite(inv: InviteRow) {
+    const res = await fetch(`/api/admin/invites/${inv.id}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not cancel invitation");
+    notify(`Cancelled invitation for ${inv.email}`);
+    void loadAll();
+  }
+
+  async function handleOffboardSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!offboardUser) return;
+    setOffboardBusy(true);
+    try {
+      const res = await fetch(`/api/admin/users/${offboardUser.id}/offboard`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: offboardMode,
+          forwardTo: offboardMode === "forward" ? offboardForwardTo.trim() : undefined,
+          targetUserId: offboardMode === "move" ? offboardTargetUserId : undefined,
+          sharedMemberIds: offboardMode === "shared" ? offboardSharedIds : undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return notify(data.error || "Could not remove user");
+      notify(`Removed ${offboardUser.email}`);
+      setOffboardUser(null);
+      setDetailUserId(null);
+      void loadAll();
+    } finally {
+      setOffboardBusy(false);
+    }
+  }
+
+  async function handleRequirePasswordChange(u: MemberRow) {
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requirePasswordChange: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not require password change");
+    notify(`${u.email} will change their password at next sign-in`);
+    void loadAll();
+    void openUserDetail(u);
+  }
+
+  async function handleReleaseQuarantine(id: string) {
+    const res = await fetch(`/api/admin/quarantine/${id}/release`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not release message");
+    notify("Message released to inbox");
+    void loadAll();
+  }
+
+  async function handleDeleteQuarantine(id: string) {
+    const res = await fetch(`/api/admin/quarantine/${id}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(data.error || "Could not delete message");
+    notify("Quarantined message deleted");
     void loadAll();
   }
 
@@ -655,13 +800,17 @@ export function AdminConsole() {
     void loadAll();
   }
 
+  function openOffboard(u: MemberRow) {
+    setOffboardUser(u);
+    setOffboardMode("forward");
+    setOffboardForwardTo("");
+    const other = users.find((x) => x.id !== u.id && x.status === "active");
+    setOffboardTargetUserId(other?.id || "");
+    setOffboardSharedIds(actorId && actorId !== u.id ? [actorId] : other ? [other.id] : []);
+  }
+
   async function handleDeleteUser(u: MemberRow) {
-    if (!window.confirm(`Delete ${u.email} and all of its email? This can't be undone.`)) return;
-    const res = await fetch(`/api/admin/users/${u.id}`, { method: "DELETE" });
-    const data = await res.json();
-    if (!res.ok) return notify(data.error || "Could not delete the mailbox");
-    notify(`Deleted ${u.email}`);
-    void loadAll();
+    openOffboard(u);
   }
 
   async function handleCreateAlias(e: React.FormEvent) {
@@ -832,6 +981,7 @@ export function AdminConsole() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           outboundDisclaimer: policyDisclaimer,
+          disclaimerEnabled: policyDisclaimerEnabled,
           blockedExtensions,
           autoBccCompliance: policyAutoBcc.trim(),
           maxAttachmentMb: Number(policyMaxAttMb) || 0,
@@ -898,12 +1048,19 @@ export function AdminConsole() {
 
   const filteredUsers = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return users.filter(
+    const list = users.filter(
       (u) =>
         (statusFilter === "all" || u.status === statusFilter) &&
         (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
     );
-  }, [users, query, statusFilter]);
+    if (usageSort === "desc") {
+      return [...list].sort((a, b) => (Number(b.storage_used_bytes) || 0) - (Number(a.storage_used_bytes) || 0));
+    }
+    if (usageSort === "asc") {
+      return [...list].sort((a, b) => (Number(a.storage_used_bytes) || 0) - (Number(b.storage_used_bytes) || 0));
+    }
+    return list;
+  }, [users, query, statusFilter, usageSort]);
 
   if (loading) {
     return (
@@ -970,6 +1127,7 @@ export function AdminConsole() {
       label: "Mail",
       items: [
         ["domains", "Domains", Globe, domains.length - verifiedDomains > 0 ? "!" : String(domains.length)],
+        ["quarantine", "Quarantine", AlertTriangle, quarantineItems.length ? String(quarantineItems.length) : undefined],
         ["import", "Import mail", CloudDownload],
         ...(isCloud ? ([["deliverability", "Deliverability", Activity]] as Array<[Tab, string, React.ElementType]>) : []),
         ["logs", "Logs & trace", Search],
@@ -989,42 +1147,40 @@ export function AdminConsole() {
 
   const setupSteps = [
     {
-      done: org?.name !== DEFAULT_ORG_NAME,
-      title: "Name your organisation",
-      text: "Shown to your team and on invoices.",
-      go: () => setTab("org"),
-    },
-    {
-      done: domains.length > 0 && verifiedDomains === domains.length,
-      title: domains.length ? "Finish DNS for your domains" : "Add your domain",
-      text: domains.length
-        ? `${verifiedDomains} of ${domains.length} domains are receiving mail.`
-        : "Use your own address, like you@yourcompany.com.",
+      done: domains.some((d) => d.verified),
+      title: "Verify domain",
+      text: "Add your domain and confirm ownership.",
       go: () => setTab("domains"),
     },
     {
-      done: users.length > 1,
-      title: "Add your team",
-      text: "Create a mailbox for each person. No per-seat price.",
+      done:
+        domains.length > 0 &&
+        verifiedDomains === domains.length &&
+        (!isCloud || domains.every((d) => d.sendingStatus === "active")),
+      title: "Add DNS (MX, SPF, DKIM, DMARC)",
+      text: "Set up receiving and sending records for your domain.",
+      go: () => setTab("domains"),
+    },
+    {
+      done: users.length > 1 || invites.length > 0,
+      title: "Invite users",
+      text: "Send one-time invite links so your team can set their passwords.",
       go: () => {
         setTab("users");
         setPanel("new");
       },
     },
     {
-      done: aliases.length > 0,
-      title: "Create a shared address",
-      text: "Like hello@ or support@, delivered to several people.",
-      go: () => {
-        setTab("aliases");
-        setShowAliasForm(true);
-      },
+      done: appPasswordsCount > 0,
+      title: "Set up phone/desktop apps",
+      text: "Create an app password in Settings to connect Apple Mail, Outlook, or Thunderbird.",
+      go: () => setTab("org"),
     },
     {
-      done: importJobs > 0,
-      title: "Bring your old email",
-      text: "Copy mail from Gmail, Microsoft 365 or any IMAP server.",
-      go: () => setTab("import"),
+      done: !isCloud || billingState === "active",
+      title: "Choose plan",
+      text: "Pick a monthly, yearly, or one-time plan for your organisation.",
+      go: () => setTab(isCloud ? "billing" : "org"),
     },
   ];
   const setupDone = setupSteps.filter((s) => s.done).length;
@@ -1086,17 +1242,17 @@ export function AdminConsole() {
       <div className="px-4 py-3 rounded-lg bg-[var(--env-card-bg)] border border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-3 text-[13.5px] tabular-nums">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#4B5563] dark:text-[#B4BBC4]">
           <button type="button" onClick={() => setTab("users")} className="hover:text-[#111827] dark:hover:text-[#EEF1EA] cursor-pointer">
-            <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{mailboxCount}</span>
+            <span className="font-semibold text-[var(--env-text)]">{mailboxCount}</span>
             {maxMailboxes > 0 ? ` of ${maxMailboxes} mailboxes` : ` mailbox${mailboxCount === 1 ? "" : "es"}`}
           </button>
           <span aria-hidden className="opacity-40">·</span>
           <span>
-            <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{formatBytes(storageUsed)}</span>
+            <span className="font-semibold text-[var(--env-text)]">{formatBytes(storageUsed)}</span>
             {pooledQuota > 0 ? ` of ${formatBytes(pooledQuota)}` : " used"}
           </span>
           <span aria-hidden className="opacity-40">·</span>
-          <button type="button" onClick={() => setTab("domains")} className="hover:text-[#111827] dark:hover:text-[#EEF1EA] cursor-pointer">
-            <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{verifiedDomains}</span>
+          <button type="button" onClick={() => setTab("domains")} className="hover:text-[var(--env-text)] cursor-pointer">
+            <span className="font-semibold text-[var(--env-text)]">{verifiedDomains}</span>
             {` domain${verifiedDomains === 1 ? "" : "s"} receiving mail`}
           </button>
         </div>
@@ -1268,17 +1424,35 @@ export function AdminConsole() {
       )}
 
       {panel === "new" && (
-        <form onSubmit={handleCreateUser} className={`${card} p-5`}>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[15px] font-semibold">New mailbox</h2>
-            <button type="button" className={iconBtn} onClick={() => setPanel("")} aria-label="Close">
-              <X className="h-4 w-4" />
-            </button>
+        <form onSubmit={handleCreateUser} className={`${card} p-5 space-y-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-semibold">
+                {createMode === "invite" ? "Invite person" : "Create mailbox with temporary password"}
+              </h2>
+              <p className="text-[12.5px] text-[var(--env-muted)]">
+                {createMode === "invite"
+                  ? "We email a 7-day single-use link to their personal address so they can set their own password."
+                  : "They will be required to choose a new password at first sign-in."}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="text-[12.5px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
+                onClick={() => setCreateMode(createMode === "invite" ? "temp_password" : "invite")}
+              >
+                {createMode === "invite" ? "Set a temporary password instead" : "Send an invite link instead"}
+              </button>
+              <button type="button" className={iconBtn} onClick={() => setPanel("")} aria-label="Close">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className={labelCls}>Full name</label>
-              <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Sarah Khan" className={inputCls} />
+              <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Full name" className={inputCls} />
             </div>
             <div className="lg:col-span-2">
               <label className={labelCls}>Email address</label>
@@ -1287,7 +1461,7 @@ export function AdminConsole() {
                   required
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value.toLowerCase())}
-                  placeholder="sarah"
+                  placeholder="username"
                   className={`${inputCls} rounded-r-none`}
                 />
                 <ZinqSelect
@@ -1314,24 +1488,104 @@ export function AdminConsole() {
                 options={[
                   { value: "member", label: "Member: uses email" },
                   { value: "admin", label: "Admin: manages people" },
-                  { value: "owner", label: "Owner: full control" },
+                  ...(actorRole === "owner" ? [{ value: "owner", label: "Owner: full control" }] : []),
                 ]}
               />
             </div>
-            <div className="sm:col-span-2">
-              <label className={labelCls}>First password</label>
-              <input type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="At least 8 characters" className={inputCls} />
-            </div>
+            {createMode === "invite" ? (
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Personal email (for the invite link)</label>
+                <input
+                  type="email"
+                  required
+                  value={newPersonalEmail}
+                  onChange={(e) => setNewPersonalEmail(e.target.value)}
+                  placeholder="personal@example.com"
+                  className={inputCls}
+                />
+              </div>
+            ) : (
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Temporary password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  className={inputCls}
+                />
+              </div>
+            )}
             <div className="sm:col-span-2 flex items-end justify-end gap-2">
               <button type="button" className={btnSecondary} onClick={() => setPanel("")}>
                 Cancel
               </button>
               <button type="submit" className={btnPrimary}>
-                Create mailbox
+                {createMode === "invite" ? "Send invite" : "Create mailbox"}
               </button>
             </div>
           </div>
         </form>
+      )}
+
+      {invites.length > 0 && (
+        <div className={card}>
+          <div className="px-4 py-3 border-b border-[var(--env-card-border)] flex items-center justify-between">
+            <h2 className="text-[14px] font-semibold">Pending invites ({invites.length})</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold">Person</th>
+                  <th className="px-3 py-2.5 font-semibold">Mailbox</th>
+                  <th className="px-3 py-2.5 font-semibold">Role</th>
+                  <th className="px-3 py-2.5 font-semibold">Sent to</th>
+                  <th className="px-3 py-2.5 font-semibold">Expires</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+                {invites.map((inv) => {
+                  const expired = new Date(inv.expires_at).getTime() <= Date.now();
+                  return (
+                    <tr key={inv.id} className="hover:bg-[var(--env-row-hover)]">
+                      <td className="px-4 py-2.5 font-medium">{inv.name}</td>
+                      <td className="px-3 py-2.5">{inv.email}</td>
+                      <td className="px-3 py-2.5 capitalize text-[var(--env-muted)]">{inv.role}</td>
+                      <td className="px-3 py-2.5 text-[var(--env-muted)]">{inv.personal_email}</td>
+                      <td className="px-3 py-2.5 text-[12px] text-[var(--env-muted)]">
+                        {expired ? (
+                          <StatusPill tone="warning">Expired</StatusPill>
+                        ) : (
+                          new Date(inv.expires_at).toLocaleDateString()
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleResendInvite(inv)}
+                          className="text-[12.5px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
+                        >
+                          Resend
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCancelInvite(inv)}
+                          className="text-[12.5px] font-medium text-[#C0262D] hover:underline cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
 
       {panel === "csv" && (
@@ -1500,7 +1754,20 @@ export function AdminConsole() {
                   <th className="px-3 py-3 font-semibold">Role</th>
                   <th className="px-3 py-3 font-semibold">Status</th>
                   <th className="px-3 py-3 font-semibold">2FA</th>
-                  <th className="px-3 py-3 font-semibold w-44">Storage</th>
+                  <th className="px-3 py-3 font-semibold">Last sign-in</th>
+                  <th className="px-3 py-3 font-semibold w-44">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setUsageSort((s) =>
+                          s === "default" ? "desc" : s === "desc" ? "asc" : "default"
+                        )
+                      }
+                      className="inline-flex items-center gap-1 hover:text-[#111827] dark:hover:text-[#EEF1EA] cursor-pointer"
+                    >
+                      Usage {usageSort === "desc" ? "↓" : usageSort === "asc" ? "↑" : ""}
+                    </button>
+                  </th>
                   <th className="px-5 py-3" />
                 </tr>
               </thead>
@@ -1572,6 +1839,9 @@ export function AdminConsole() {
                       ) : (
                         <StatusPill tone="neutral">Off</StatusPill>
                       )}
+                    </td>
+                    <td className="px-3 py-3 text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] whitespace-nowrap">
+                      {u.last_seen_at ? relDate(u.last_seen_at) : "Never"}
                     </td>
                     <td className="px-3 py-3">
                       <button
@@ -1693,7 +1963,7 @@ export function AdminConsole() {
                 </form>
 
                 <div className="space-y-3 rounded-[14px] border border-[var(--env-card-border)] p-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="text-[13px] font-semibold">Two-factor authentication</div>
                       <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
@@ -1701,16 +1971,37 @@ export function AdminConsole() {
                       </div>
                     </div>
                     {detailData.user.totp_enabled ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleResetTotp(detailData.user)}
-                        className={btnSecondary}
-                      >
-                        Reset 2FA
-                      </button>
+                      detailData.user.role !== "owner" || actorRole === "owner" ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleResetTotp(detailData.user)}
+                          className={btnSecondary}
+                        >
+                          Reset 2FA
+                        </button>
+                      ) : (
+                        <StatusPill tone="success">On (owner)</StatusPill>
+                      )
                     ) : (
                       <StatusPill tone="neutral">Off</StatusPill>
                     )}
+                  </div>
+                  <div className="pt-2 border-t border-[var(--env-card-border)] flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[13px] font-semibold">Password</div>
+                      <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                        {detailData.user.must_change_password
+                          ? "Change required at next sign-in"
+                          : "Require a new password on next sign-in"}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleRequirePasswordChange(detailData.user)}
+                      className={btnSecondary}
+                    >
+                      Require change
+                    </button>
                   </div>
                 </div>
 
@@ -1719,15 +2010,13 @@ export function AdminConsole() {
                     <div className="text-[13px] font-semibold">
                       Active sessions ({detailData.sessions.length})
                     </div>
-                    {detailData.sessions.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => void handleRevokeUserSessions(detailData.user)}
-                        className={btnSecondary}
-                      >
-                        Sign out all
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleRevokeUserSessions(detailData.user)}
+                      className={btnSecondary}
+                    >
+                      Sign out everywhere
+                    </button>
                   </div>
                   {detailData.sessions.length === 0 ? (
                     <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
@@ -1772,20 +2061,20 @@ export function AdminConsole() {
                   )}
                 </div>
 
-                {detailData.user.id !== actorId && detailData.user.status !== "suspended" && (
+                {detailData.user.id !== actorId && (
                   <div className="rounded-[14px] border border-[#C0262D]/30 bg-[#C0262D]/5 p-4 flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-[13px] font-semibold text-[#C0262D]">Offboard mailbox</div>
+                      <div className="text-[13px] font-semibold text-[#C0262D]">Remove user</div>
                       <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
-                        Suspend login, sign out all devices, and keep forwarding active.
+                        Forward mail, convert to a shared mailbox, move mail, or delete.
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => void handleOffboardUser(detailData.user)}
+                      onClick={() => openOffboard(detailData.user)}
                       className="h-9 px-3 rounded-[10px] text-[12.5px] font-semibold bg-[#C0262D] text-white hover:opacity-90 shrink-0 cursor-pointer"
                     >
-                      Offboard
+                      Remove
                     </button>
                   </div>
                 )}
@@ -2079,34 +2368,63 @@ export function AdminConsole() {
                         <div className="space-y-4 pt-2 border-t border-[#EEF0E9] dark:border-[#262E38]">
                           {Array.from(selectedTargets).length > 0 && (
                             <div>
-                              <div className={labelCls}>Member permissions</div>
+                              <div className={labelCls}>Read &amp; send-as delegation</div>
+                              <p className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE] mb-2">
+                                Choose who may read this shared mailbox and who may send as {a.address}.
+                              </p>
                               <div className="space-y-1.5">
-                                {Array.from(selectedTargets).map((email) => (
-                                  <div
-                                    key={email}
-                                    className="flex items-center justify-between gap-3 rounded-[10px] bg-[#F7F7F4] dark:bg-[#1B222B] px-3 py-2"
-                                  >
-                                    <span className="text-[12.5px] truncate">{email}</span>
-                                    <ZinqSelect
-                                      aria-label={`Role for ${email}`}
-                                      size="sm"
-                                      align="right"
-                                      className="min-w-[140px]"
-                                      value={editMemberRoles[email] || "member"}
-                                      onChange={(val) =>
-                                        setEditMemberRoles((prev) => ({
-                                          ...prev,
-                                          [email]: val as "manager" | "member" | "readonly",
-                                        }))
-                                      }
-                                      options={[
-                                        { value: "member", label: "Can reply" },
-                                        { value: "manager", label: "Manager" },
-                                        { value: "readonly", label: "Read-only" },
-                                      ]}
-                                    />
-                                  </div>
-                                ))}
+                                {Array.from(selectedTargets).map((email) => {
+                                  const role = editMemberRoles[email] || "member";
+                                  const canSendAs = role !== "readonly";
+                                  const isManager = role === "manager";
+                                  return (
+                                    <div
+                                      key={email}
+                                      className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-[#F7F7F4] dark:bg-[#1B222B] px-3 py-2"
+                                    >
+                                      <span className="text-[12.5px] font-medium truncate">{email}</span>
+                                      <div className="flex items-center gap-4 text-[12px]">
+                                        <label className="inline-flex items-center gap-1.5 text-[#5A6370] dark:text-[#9AA3AE] cursor-pointer">
+                                          <input
+                                            type="checkbox"
+                                            checked
+                                            onChange={() => toggleEditTarget(email)}
+                                            className="rounded accent-[#C94A1E]"
+                                          />
+                                          Read
+                                        </label>
+                                        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                          <input
+                                            type="checkbox"
+                                            checked={canSendAs}
+                                            onChange={(e) =>
+                                              setEditMemberRoles((prev) => ({
+                                                ...prev,
+                                                [email]: e.target.checked ? "member" : "readonly",
+                                              }))
+                                            }
+                                            className="rounded accent-[#C94A1E]"
+                                          />
+                                          Send as
+                                        </label>
+                                        <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                          <input
+                                            type="checkbox"
+                                            checked={isManager}
+                                            onChange={(e) =>
+                                              setEditMemberRoles((prev) => ({
+                                                ...prev,
+                                                [email]: e.target.checked ? "manager" : "member",
+                                              }))
+                                            }
+                                            className="rounded accent-[#C94A1E]"
+                                          />
+                                          Manager
+                                        </label>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
                               </div>
                             </div>
                           )}
@@ -2305,19 +2623,39 @@ export function AdminConsole() {
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">Outbound disclaimer</div>
+            <div className="text-[14px] font-semibold">Org-wide signature or footer</div>
             <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
-              Appended automatically to every outgoing email.
+              One HTML block appended to all outgoing mail from your organisation. Users cannot remove it.
             </div>
+            <label className="mt-3 inline-flex items-center gap-2 text-[13px] font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={policyDisclaimerEnabled}
+                onChange={(e) => setPolicyDisclaimerEnabled(e.target.checked)}
+                className="rounded border-[#C9CDC2] text-[#C94A1E] focus:ring-[#C94A1E]"
+              />
+              Enable footer on outgoing mail
+            </label>
           </div>
-          <div className="md:col-span-2">
+          <div className="md:col-span-2 space-y-3">
             <textarea
               rows={3}
               value={policyDisclaimer}
               onChange={(e) => setPolicyDisclaimer(e.target.value)}
-              placeholder="Confidentiality notice: This email is intended only for the named recipient..."
-              className={`${inputCls} !h-auto py-2 max-w-xl`}
+              placeholder="<p>Confidentiality notice: This email is intended only for the named recipient.</p>"
+              className={`${inputCls} !h-auto py-2 max-w-xl font-mono text-[12.5px]`}
             />
+            {policyDisclaimer.trim() && (
+              <div className="max-w-xl rounded-lg border border-[var(--env-card-border)] bg-[#F8F9FB] dark:bg-[#0D0F13] p-3">
+                <div className="text-[11.5px] font-medium text-[var(--env-muted)] mb-1.5">
+                  Preview {policyDisclaimerEnabled ? "(active)" : "(turned off)"}
+                </div>
+                <div
+                  className="text-[12.5px] text-[#4B5563] dark:text-[#B4BBC4] border-t border-[var(--env-card-border)] pt-2"
+                  dangerouslySetInnerHTML={{ __html: policyDisclaimer }}
+                />
+              </div>
+            )}
           </div>
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
@@ -2475,6 +2813,72 @@ export function AdminConsole() {
     </div>
   );
 
+  const quarantinePage = (
+    <div className="space-y-5">
+      <PageHeader
+        title="Spam & virus quarantine"
+        subtitle="Messages held for your organisation. Admins see headers only, never the message body. Released mail is virus-scanned before delivery."
+      />
+      <div className={card}>
+        {quarantineItems.length === 0 ? (
+          <EmptyState
+            icon={ShieldCheck}
+            title="Quarantine is empty"
+            text="No messages are currently held for your organisation."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE] border-b border-[var(--env-card-border)]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Date</th>
+                  <th className="px-3 py-3 font-semibold">Sender</th>
+                  <th className="px-3 py-3 font-semibold">Recipient</th>
+                  <th className="px-3 py-3 font-semibold">Subject</th>
+                  <th className="px-3 py-3 font-semibold">Reason</th>
+                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+                {quarantineItems.map((q) => (
+                  <tr key={q.id} className="hover:bg-[var(--env-row-hover)]">
+                    <td className="px-4 py-3 whitespace-nowrap text-[12.5px] text-[var(--env-muted)]">
+                      {relDate(q.created_at)}
+                    </td>
+                    <td className="px-3 py-3 truncate max-w-[180px]">{q.sender_email}</td>
+                    <td className="px-3 py-3 truncate max-w-[180px]">{q.recipient_email}</td>
+                    <td className="px-3 py-3 font-medium truncate max-w-[220px]">{q.subject}</td>
+                    <td className="px-3 py-3">
+                      <StatusPill tone={q.kind === "virus" ? "danger" : "warning"}>
+                        {q.reason}
+                      </StatusPill>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleReleaseQuarantine(q.id)}
+                        className="text-[12.5px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
+                      >
+                        Release
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteQuarantine(q.id)}
+                        className="text-[12.5px] font-medium text-[#C0262D] hover:underline cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   const pageIntro: Partial<Record<Tab, { title: string; subtitle: string }>> = {
     import: { title: "Import mail", subtitle: "Copy existing email into Zinq from Gmail, Microsoft 365, Zoho or any IMAP server, or upload an .mbox file. Imports resume if they stop." },
     deliverability: { title: "Deliverability & Queue", subtitle: "Outbound delivery health, DNS authentication status, and retry queue for your organisation." },
@@ -2487,8 +2891,8 @@ export function AdminConsole() {
 
   return (
     <div
-      style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="min-h-screen flex text-[#11151B] dark:text-[#EEF1EA]"
+      style={{ backgroundColor: "var(--env-canvas-bg)", color: "var(--env-text)" }}
+      className="min-h-screen flex"
     >
       <aside
         style={{
@@ -2629,6 +3033,7 @@ export function AdminConsole() {
             {tab === "users" && mailboxes}
             {tab === "domains" && domainsPage}
             {tab === "aliases" && aliasesPage}
+            {tab === "quarantine" && quarantinePage}
             {tab === "org" && settingsPage}
             {(tab === "import" || tab === "deliverability" || tab === "logs" || tab === "billing" || tab === "enterprise") && (
               <div className="space-y-5">
@@ -2644,6 +3049,158 @@ export function AdminConsole() {
           </div>
         </main>
       </div>
+
+      {offboardUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setOffboardUser(null)}
+        >
+          <form
+            onSubmit={handleOffboardSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-[16px] font-semibold">Remove {offboardUser.name}</h2>
+                <p className="text-[12.5px] text-[var(--env-muted)]">
+                  {offboardUser.email} will be signed out of all devices and app passwords immediately.
+                </p>
+              </div>
+              <button type="button" className={iconBtn} onClick={() => setOffboardUser(null)} aria-label="Close">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-[13px]">
+              <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-[var(--env-card-border)] cursor-pointer">
+                <input
+                  type="radio"
+                  name="offboardMode"
+                  checked={offboardMode === "forward"}
+                  onChange={() => setOffboardMode("forward")}
+                  className="mt-0.5"
+                />
+                <div className="flex-1">
+                  <div className="font-medium">Forward new mail to someone</div>
+                  <div className="text-[12px] text-[var(--env-muted)]">
+                    Turns {offboardUser.email} into a forwarding address.
+                  </div>
+                </div>
+              </label>
+
+              {offboardMode === "forward" && (
+                <div className="pl-6">
+                  <input
+                    type="email"
+                    required
+                    value={offboardForwardTo}
+                    onChange={(e) => setOffboardForwardTo(e.target.value)}
+                    placeholder="colleague@company.com"
+                    className={inputCls}
+                  />
+                </div>
+              )}
+
+              <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-[var(--env-card-border)] cursor-pointer">
+                <input
+                  type="radio"
+                  name="offboardMode"
+                  checked={offboardMode === "shared"}
+                  onChange={() => setOffboardMode("shared")}
+                  className="mt-0.5"
+                />
+                <div className="flex-1">
+                  <div className="font-medium">Turn into a shared mailbox</div>
+                  <div className="text-[12px] text-[var(--env-muted)]">
+                    Keeps existing mail and lets selected team members read and reply.
+                  </div>
+                </div>
+              </label>
+
+              {offboardMode === "shared" && (
+                <div className="pl-6 space-y-1 max-h-32 overflow-y-auto">
+                  {users
+                    .filter((x) => x.id !== offboardUser.id && x.status === "active")
+                    .map((x) => (
+                      <label key={x.id} className="flex items-center gap-2 text-[12.5px] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={offboardSharedIds.includes(x.id)}
+                          onChange={(e) =>
+                            setOffboardSharedIds((prev) =>
+                              e.target.checked ? [...prev, x.id] : prev.filter((id) => id !== x.id)
+                            )
+                          }
+                        />
+                        {x.name} ({x.email})
+                      </label>
+                    ))}
+                </div>
+              )}
+
+              <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-[var(--env-card-border)] cursor-pointer">
+                <input
+                  type="radio"
+                  name="offboardMode"
+                  checked={offboardMode === "move"}
+                  onChange={() => setOffboardMode("move")}
+                  className="mt-0.5"
+                />
+                <div className="flex-1">
+                  <div className="font-medium">Move mail to another user</div>
+                  <div className="text-[12px] text-[var(--env-muted)]">
+                    Transfers all existing messages to another mailbox.
+                  </div>
+                </div>
+              </label>
+
+              {offboardMode === "move" && (
+                <div className="pl-6">
+                  <ZinqSelect
+                    aria-label="Destination mailbox"
+                    size="sm"
+                    value={offboardTargetUserId}
+                    onChange={setOffboardTargetUserId}
+                    options={users
+                      .filter((x) => x.id !== offboardUser.id && x.status === "active")
+                      .map((x) => ({ value: x.id, label: `${x.name} (${x.email})` }))}
+                  />
+                </div>
+              )}
+
+              <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-[var(--env-card-border)] cursor-pointer">
+                <input
+                  type="radio"
+                  name="offboardMode"
+                  checked={offboardMode === "delete"}
+                  onChange={() => setOffboardMode("delete")}
+                  className="mt-0.5"
+                />
+                <div className="flex-1">
+                  <div className="font-medium text-[#C0262D]">Delete mailbox and mail</div>
+                  <div className="text-[12px] text-[var(--env-muted)]">
+                    Permanently removes this user and their messages.
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" className={btnSecondary} onClick={() => setOffboardUser(null)}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={offboardBusy}
+                className="h-9 px-3.5 rounded-lg bg-[#C0262D] hover:bg-[#A31F25] text-white text-[13px] font-medium transition cursor-pointer disabled:opacity-50"
+              >
+                {offboardBusy ? "Removing..." : "Remove user"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {toast && (
         <div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 h-11 rounded-[12px] bg-[#11151B] text-[#EEF1EA] text-[13px] font-medium shadow-lg">
