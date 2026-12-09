@@ -11,6 +11,7 @@ import {
 import { getOrgUsageSummary, ZINQ_PLANS } from "@/lib/cloud/plans";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 import { cleanAffiliateCode, getOrgReferral, REF_COOKIE } from "@/lib/cloud/affiliate";
+import { getOrgContact } from "@/lib/cloud/signup-verify";
 
 const checkoutSchema = z.object({
   planId: z.enum(["solo", "team", "business", "scale"]),
@@ -74,7 +75,8 @@ export async function POST(req: NextRequest) {
       orgId,
       planId,
       billing,
-      customerEmail: user.email,
+      // Receipts go to the verified contact address: the new mailbox may not receive mail yet.
+      customerEmail: getOrgContact(getDb(), orgId) || user.email,
       successUrl: `${baseUrl}/admin?billing=success`,
       // The affiliate saved at sign-up wins; otherwise a link clicked since.
       affiliateCode: getOrgReferral(orgId) || cleanAffiliateCode(req.cookies.get(REF_COOKIE)?.value),

@@ -1,3 +1,4 @@
+import { signupProof } from "./signup-helper.mjs";
 // Roles (ROLES.md): owner/admin/member limits, last owner, billing owner-only,
 // and a free user starting their own organization and adding a domain.
 // The free part needs free signups open (see README); it is skipped otherwise.
@@ -15,7 +16,7 @@ async function req(cookie, method, path, body) {
 const login = async (email, password) => (await req("", "POST", "/api/auth/login", { email, password })).cookie;
 
 const domain = `roles-${stamp}.test`;
-const signup = await req("", "POST", "/api/cloud/signup", { orgName: "Roles Co", domainName: domain, ownerName: "Olga Owner", username: "owner", password: "Owner-pass-123", planId: "team" });
+const signup = await req("", "POST", "/api/cloud/signup", { verifiedToken: await signupProof(BASE), orgName: "Roles Co", domainName: domain, ownerName: "Olga Owner", username: "owner", password: "Owner-pass-123", planId: "team" });
 check("org signup", signup.status === 201, signup.status);
 const owner = signup.cookie;
 const me = await req(owner, "GET", "/api/auth/me");
