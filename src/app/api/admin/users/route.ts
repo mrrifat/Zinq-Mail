@@ -9,6 +9,11 @@ import { isCloudEdition } from "@/lib/edition";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
+import {
+  ensureInviteTables,
+  listPendingInvites,
+  setMustChangePassword,
+} from "@/lib/admin/invites";
 
 export async function GET() {
   const actor = await getSessionUser();
@@ -20,19 +25,25 @@ export async function GET() {
   }
 
   const db = getDb();
+  const orgId = actor.org_id || "org-default";
+  ensureInviteTables(db);
   const users = db
     .prepare(
       `SELECT u.id, u.email, u.name, u.role, u.status, u.domain_id,
               u.storage_quota_bytes, u.storage_used_bytes, u.forward_to,
               u.totp_enabled, u.created_at,
+              COALESCE(f.must_change_password, 0) as must_change_password,
               (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) as last_seen_at
        FROM users u
+       LEFT JOIN user_security_flags f ON f.user_id = u.id
        WHERE u.org_id = ?
        ORDER BY u.created_at ASC`
     )
-    .all(actor.org_id || "org-default");
+    .all(orgId);
 
-  return NextResponse.json({ users });
+  const invites = listPendingInvites(db, orgId);
+
+  return NextResponse.json({ users, invites });
 }
 
 const createUserSchema = z.object({
@@ -46,6 +57,7 @@ const createUserSchema = z.object({
   password: z.string().min(6).max(128),
   role: z.enum(["owner", "admin", "member"]).default("member"),
   quotaMb: z.number().min(50).max(1_000_000).optional(),
+  temporaryPassword: z.boolean().default(false),
 });
 
 export async function POST(req: NextRequest) {
@@ -130,6 +142,9 @@ export async function POST(req: NextRequest) {
 
   createDefaultLabelsForUser(db, userId, { orgId });
   seedWelcomeMessages(db, userId, email, parsed.data.name.trim(), domain.name, parsed.data.role);
+  if (parsed.data.temporaryPassword) {
+    setMustChangePassword(db, userId, true);
+  }
 
   recordAdminAudit(db, {
     orgId,

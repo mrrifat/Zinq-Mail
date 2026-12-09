@@ -486,11 +486,26 @@ export default function SuperAdminPage() {
       >
         <div className="px-4 pt-4 pb-3 flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={isLightSidebar ? "/zinq-logo.svg" : "/zinq-logo-dark.svg"}
-            alt="Zinq Mail"
-            className="h-[22px] w-auto"
-          />
+          {isLightSidebar ? (
+            <>
+              <img
+                src="/zinq-logo.svg"
+                alt="Zinq Mail"
+                className="h-[22px] w-auto dark:hidden"
+              />
+              <img
+                src="/zinq-logo-dark.svg"
+                alt="Zinq Mail"
+                className="h-[22px] w-auto hidden dark:block"
+              />
+            </>
+          ) : (
+            <img
+              src="/zinq-logo-dark.svg"
+              alt="Zinq Mail"
+              className="h-[22px] w-auto"
+            />
+          )}
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5" aria-label="Platform sections">

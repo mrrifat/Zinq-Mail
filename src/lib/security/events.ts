@@ -15,14 +15,18 @@ export type SecurityEventType =
   | "login.passkey"
   | "login.recovery_code_used"
   | "password.changed"
+  | "password.change_required"
   | "2fa.enabled"
   | "2fa.disabled"
+  | "2fa.reset_by_admin"
   | "2fa.recovery_regenerated"
   | "passkey.added"
   | "passkey.removed"
   | "app_password.created"
   | "app_password.revoked"
   | "session.revoked"
+  | "session.revoked_by_admin"
+  | "user.offboarded"
   | "org.require_2fa"
   | "org.ip_allowlist";
 

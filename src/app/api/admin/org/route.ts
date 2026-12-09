@@ -36,10 +36,22 @@ export async function GET() {
     totalStorageBytes: number;
   };
 
+  const appPasswordsRow = db
+    .prepare(
+      `SELECT COUNT(*) as count
+       FROM app_passwords ap
+       JOIN users u ON u.id = ap.user_id
+       WHERE u.org_id = ?`
+    )
+    .get(orgId) as { count: number } | undefined;
+
   return NextResponse.json({
     edition: getZinqEdition(),
     org,
-    stats,
+    stats: {
+      ...stats,
+      appPasswordsCount: Number(appPasswordsRow?.count || 0),
+    },
     usage: getOrgUsageSummary(db, orgId),
     billing:
       getZinqEdition() === "cloud"
