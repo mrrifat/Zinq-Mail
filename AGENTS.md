@@ -72,7 +72,7 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (128 tests).
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (136 tests).
 - If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27.
 
 ## Git and deploy
