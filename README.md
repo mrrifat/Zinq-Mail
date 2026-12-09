@@ -98,7 +98,7 @@ Many cloud providers block outbound port 25 by default. Mail between domains hos
 
 - [ROADMAP.md](./ROADMAP.md) — completed milestones and upcoming phases
 - [ROLES.md](./ROLES.md) — permission model for superadmin, staff, owner, admin, member, and free/personal users
-- [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md) — contributor and coding-agent rules
+- [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md): rules for contributors
 
 ## Licensing & Trademarks
 
