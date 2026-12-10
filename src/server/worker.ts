@@ -15,6 +15,8 @@ import { scanForAbuseSignals } from "../lib/cloud/abuse";
 import { runUptimeChecks } from "../lib/monitoring/uptime";
 import { captureException } from "../lib/monitoring/sentry";
 import { purgeDueAccountDeletions } from "../lib/account/deletion";
+import { runBillingNoticeSweep } from "../lib/billing/notices";
+import { isCloudEdition } from "../lib/edition";
 
 function registerBuiltinHandlers() {
   registerJobHandler("scheduled_send", async () => {
@@ -45,6 +47,10 @@ function registerBuiltinHandlers() {
 
   registerJobHandler("account_purge", () => {
     return purgeDueAccountDeletions(getDb());
+  });
+
+  registerJobHandler("billing_notices", () => {
+    return runBillingNoticeSweep(getDb());
   });
 }
 
@@ -102,6 +108,10 @@ async function main() {
       // Every ~10 minutes: purge accounts whose grace period is over.
       if (tickCount % 120 === 1) {
         await runStep("account purge", () => purgeDueAccountDeletions(getDb()));
+      }
+      // Every hour: billing emails (each one is sent once, so repeats are safe).
+      if (isCloudEdition() && tickCount % 720 === 1) {
+        await runStep("billing notices", () => runBillingNoticeSweep(getDb()));
       }
     } finally {
       running = false;
