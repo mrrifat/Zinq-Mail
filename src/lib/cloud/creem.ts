@@ -255,7 +255,7 @@ function cycleForProduct(productId: string): BillingCycle | null {
 export function handleCreemWebhookEvent(
   db: DatabaseSync,
   payload: CreemWebhookPayload
-): { handled: boolean; eventType: string; orgId?: string; duplicate?: boolean } {
+): { handled: boolean; eventType: string; orgId?: string; userId?: string; duplicate?: boolean } {
   const eventType = (payload.eventType || payload.type || "").toLowerCase();
   const obj: CreemObject = payload.object || {};
 
@@ -287,7 +287,7 @@ export function handleCreemWebhookEvent(
   const personal = handlePersonalEvent(db, eventType, obj, { subscriptionId, customerId, productId, periodEnd });
   if (personal) {
     markSeen();
-    return { handled: personal.handled, eventType };
+    return { handled: personal.handled, eventType, userId: personal.userId };
   }
 
   const orgId = resolveOrgId(db, obj, subscriptionId, customerId);
@@ -400,7 +400,7 @@ function handlePersonalEvent(
   eventType: string,
   obj: CreemObject,
   ids: { subscriptionId: string; customerId: string; productId: string; periodEnd: string | null }
-): { handled: boolean } | null {
+): { handled: boolean; userId?: string } | null {
   const sub = typeof obj.subscription === "object" ? obj.subscription : null;
   const meta = { ...(sub?.metadata || {}), ...(obj.metadata || {}) } as Record<string, unknown>;
   const personalProduct = getPersonalProductId();
@@ -424,16 +424,20 @@ function handlePersonalEvent(
       periodEnd: ids.periodEnd,
       cancelAtPeriodEnd: scheduled,
     });
-    return { handled: true };
+    return { handled: true, userId };
   }
   if (eventType === "subscription.scheduled_cancel") {
     const row = getPersonalPlan(db, userId);
     savePersonalPlan(db, userId, { status: row?.status === "active" ? "active" : "inactive", periodEnd: ids.periodEnd, cancelAtPeriodEnd: true });
-    return { handled: true };
+    return { handled: true, userId };
   }
   if (["subscription.canceled", "subscription.expired", "subscription.unpaid", "subscription.paused"].includes(eventType)) {
     savePersonalPlan(db, userId, { status: "canceled", periodEnd: ids.periodEnd });
-    return { handled: true };
+    return { handled: true, userId };
+  }
+  if (eventType === "subscription.past_due") {
+    // Access stays until Creem gives up; the person gets a "payment failed" email.
+    return { handled: true, userId };
   }
   return { handled: false };
 }
