@@ -46,6 +46,10 @@ const STEPS = [
 
 const FAQ = [
   {
+    q: "I already use Zinq. Is there something simpler?",
+    a: "Yes. Every Zinq account, free ones too, has its own referral link in Settings, with no sign-up anywhere else. When a team you referred pays, you get a free month of Zinq, up to 12. Join this partner program instead if you would rather earn cash.",
+  },
+  {
     q: "Who can join?",
     a: "Anyone 18 or older with an audience that needs email: agencies, IT consultants, web designers, creators and writers. We review each application.",
   },
