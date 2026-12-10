@@ -144,7 +144,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden text-slate-900 dark:text-zinc-100"
+        className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border shadow-2xl overflow-hidden text-slate-900 dark:text-zinc-100"
       >
         {/* Header */}
         <div
@@ -238,7 +238,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
             className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-copper-50/40 dark:bg-copper-950/20 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-copper-700 dark:text-copper-300">
+              <h3 className="text-[12px] font-medium text-[var(--env-muted)]">
                 {editing.id ? "Edit contact" : "Add new contact"}
               </h3>
               <button

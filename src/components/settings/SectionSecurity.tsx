@@ -25,6 +25,13 @@ interface AppPasswordItem {
   created_at: string;
 }
 
+function formatSessionTime(value: string | null | undefined): string {
+  if (!value) return "unknown";
+  const d = new Date(value.includes("T") ? value : value.replace(" ", "T") + "Z");
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
 export function SectionSecurity({
   initialTotpEnabled,
   prefs,
@@ -39,6 +46,7 @@ export function SectionSecurity({
   );
 
   // Password change
+  const [showAllSessions, setShowAllSessions] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -337,7 +345,7 @@ export function SectionSecurity({
       </SettingCard>
 
       <SettingCard
-        title="Two-factor authentication (TOTP)"
+        title="Two-step sign-in"
         description="Require an authenticator code when signing in."
       >
         <SettingRow
@@ -374,10 +382,10 @@ export function SectionSecurity({
               type="button"
               onClick={start2fa}
               style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
+                backgroundColor: "var(--env-card-bg)",
+                borderColor: "var(--env-card-border)",
               }}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold cursor-pointer"
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border px-3.5 text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
             >
               <Lock className="w-3.5 h-3.5" />
               Enable 2FA
@@ -460,10 +468,10 @@ export function SectionSecurity({
                 <button
                   type="submit"
                   style={{
-                    backgroundColor: "var(--env-accent)",
-                    color: "var(--env-on-accent)",
+                    backgroundColor: "var(--env-card-bg)",
+                    borderColor: "var(--env-card-border)",
                   }}
-                  className="min-h-[34px] rounded-lg px-3 text-xs font-semibold cursor-pointer"
+                  className="min-h-[34px] rounded-lg border hover:bg-[var(--env-row-hover)] px-3 text-xs font-medium cursor-pointer"
                 >
                   Generate 10 new codes
                 </button>
@@ -563,7 +571,8 @@ export function SectionSecurity({
               <button
                 type="submit"
                 disabled={phraseSaving}
-                className="h-9 px-3.5 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+                style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+                className="h-9 px-3.5 rounded-lg border text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50"
               >
                 {phraseSaving
                   ? "Generating..."
@@ -679,10 +688,10 @@ export function SectionSecurity({
             <button
               type="submit"
               style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
+                backgroundColor: "var(--env-card-bg)",
+                borderColor: "var(--env-card-border)",
               }}
-              className="min-h-[44px] sm:min-h-[34px] rounded-lg px-3.5 text-xs font-semibold cursor-pointer"
+              className="min-h-[44px] sm:min-h-[34px] rounded-lg border hover:bg-[var(--env-row-hover)] px-3.5 text-xs font-medium cursor-pointer"
             >
               Generate
             </button>
@@ -728,7 +737,7 @@ export function SectionSecurity({
               </button>
             </div>
           )}
-          {sessions.map((s) => (
+          {(showAllSessions ? sessions : sessions.slice(0, 5)).map((s) => (
             <div
               key={s.id}
               className="py-2.5 flex items-center gap-3 border-t border-[var(--env-card-border)]"
@@ -743,13 +752,22 @@ export function SectionSecurity({
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] font-mono text-[#4B5563] dark:text-[#B4BDC8]">
-                  IP: {s.ip || "Unknown"} · Signed in {s.created_at} · Last seen{" "}
-                  {s.last_seen_at}
+                <div className="text-[12px] text-[var(--env-muted)] tabular-nums truncate">
+                  IP {s.ip || "unknown"} · Signed in {formatSessionTime(s.created_at)} · Last seen{" "}
+                  {formatSessionTime(s.last_seen_at)}
                 </div>
               </div>
             </div>
           ))}
+          {sessions.length > 5 && (
+            <button
+              type="button"
+              onClick={() => setShowAllSessions((v) => !v)}
+              className="mt-1 text-[13px] font-medium text-[var(--env-muted)] hover:text-current cursor-pointer"
+            >
+              {showAllSessions ? "Show fewer" : `Show all ${sessions.length} sessions`}
+            </button>
+          )}
         </div>
       </SettingCard>
 
@@ -845,10 +863,10 @@ function PgpWkdCard() {
               type="submit"
               disabled={!armored.trim()}
               style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
+                backgroundColor: "var(--env-card-bg)",
+                borderColor: "var(--env-card-border)",
               }}
-              className="rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+              className="rounded-lg border hover:bg-[var(--env-row-hover)] px-3.5 py-1.5 text-xs font-medium disabled:opacity-50"
             >
               Save PGP key
             </button>

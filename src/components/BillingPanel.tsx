@@ -134,7 +134,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
   return (
     <div className="space-y-5">
       <div
-        className={`rounded-2xl border p-5 ${
+        className={`rounded-xl border p-5 ${
           alert
             ? "border-red-200 bg-red-50 dark:border-red-900/50 dark:bg-red-950/30"
             : "border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
@@ -142,7 +142,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Current plan</div>
+            <div className="text-[12px] font-medium text-slate-500">Current plan</div>
             <div className="mt-1 text-xl font-bold capitalize">
               {info.currentPlan || "—"}{" "}
               <span className="ml-1 rounded-full bg-slate-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
@@ -184,7 +184,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
       </div>
 
       {access.state === "exempt" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
           <p>
             This is the platform account, so it never pays and has no plans to pick. Customers see
             &quot;Choose a plan&quot; and &quot;Change plan&quot; here.
@@ -200,13 +200,13 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
       )}
 
       {access.state !== "exempt" && info.isOwner === false && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
           Only an organization owner can change the plan or payment details. Ask your owner if something needs to change.
         </div>
       )}
 
       {access.state !== "exempt" && info.isOwner !== false && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold">{info.hasSubscription && access.state === "active" ? "Change plan" : "Choose a plan"}</h2>
             <div className="inline-flex rounded-full border border-slate-200 p-1 text-xs dark:border-zinc-700">

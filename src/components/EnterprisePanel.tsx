@@ -402,7 +402,7 @@ export function EnterprisePanel({
 
       {/* Audit Logs */}
       <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 text-[12px] font-medium text-slate-500">
           Audit Log ({data.auditLogs?.length || 0})
         </div>
         <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-72 overflow-y-auto text-xs">

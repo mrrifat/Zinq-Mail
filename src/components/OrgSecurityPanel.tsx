@@ -178,7 +178,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-[13px]">
             <thead>
-              <tr className="text-[11px] uppercase tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
+              <tr className="text-[12px] tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
                 <th className="py-2 pr-4 font-semibold">When</th>
                 <th className="py-2 pr-4 font-semibold">Person</th>
                 <th className="py-2 pr-4 font-semibold">Event</th>

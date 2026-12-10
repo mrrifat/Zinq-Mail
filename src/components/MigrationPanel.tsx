@@ -398,7 +398,7 @@ export function MigrationPanel({
       {jobs.length > 0 && (
         <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] overflow-hidden">
           <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <h3 className="text-[12px] font-medium text-slate-500">
               Migration Jobs ({jobs.length})
             </h3>
             <button

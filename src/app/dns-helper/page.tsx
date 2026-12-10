@@ -75,7 +75,7 @@ function DnsHelperInner() {
   if (!payload) {
     return (
       <div className="min-h-screen bg-[#F7F8F4] text-[#11151B] flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl bg-white border border-[#E3E6DE] p-6 text-center space-y-2">
+        <div className="max-w-md w-full rounded-xl bg-white border border-[#E3E6DE] p-6 text-center space-y-2">
           <Globe className="h-7 w-7 mx-auto text-[#5A6370]" />
           <h1 className="font-[family-name:var(--font-display)] text-lg font-semibold">
             DNS Helper link is incomplete
@@ -98,7 +98,7 @@ function DnsHelperInner() {
           </span>
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#E3E6DE] p-6 space-y-4">
+        <div className="rounded-xl bg-white border border-[#E3E6DE] p-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em]">

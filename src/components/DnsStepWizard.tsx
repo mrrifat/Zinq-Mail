@@ -106,7 +106,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
   function CopyField({ k, label, value, mono = true }: { k: string; label: string; value: string; mono?: boolean }) {
     return (
       <div className="min-w-0">
-        <div className="text-[10px] uppercase tracking-wide text-slate-400 mb-1">{label}</div>
+        <div className="text-[12px] text-slate-400 mb-1">{label}</div>
         <button
           type="button"
           onClick={() => copy(k, value)}
