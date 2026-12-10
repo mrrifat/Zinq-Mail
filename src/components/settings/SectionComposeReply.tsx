@@ -365,7 +365,61 @@ export function SectionComposeReply({
       </SettingCard>
 
       <TemplatesCard />
+
+      <AiAssistCard
+        checked={prefs.aiAssist}
+        onChange={(val) => onChange({ aiAssist: val })}
+      />
     </div>
+  );
+}
+
+function AiAssistCard({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const [status, setStatus] = useState<{
+    available: boolean;
+    limited: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/ai/status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setStatus({ available: Boolean(d.available), limited: Boolean(d.limited) });
+      })
+      .catch(() => {});
+  }, []);
+
+  if (!status?.available) return null;
+
+  return (
+    <SettingCard
+      title="AI help"
+      description="Inbox summaries and quick reply ideas written by an AI model. When this is off, Zinq Mail uses its built-in versions and no mail leaves our servers for this."
+    >
+      <SettingRow
+        label="Use AI for summaries and quick replies"
+        description="Sends the subject, sender and a short part of the message to our AI provider when you use these features. The provider does not train on it."
+        htmlFor="toggle-ai-assist"
+      >
+        <ToggleSwitch
+          id="toggle-ai-assist"
+          label="Use AI for summaries and quick replies"
+          checked={checked}
+          onChange={onChange}
+        />
+      </SettingRow>
+      {checked && status.limited && (
+        <p className="py-2 text-xs text-[var(--env-muted)]">
+          The daily AI limit is reached. The built-in versions are used until tomorrow.
+        </p>
+      )}
+    </SettingCard>
   );
 }
 
