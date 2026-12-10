@@ -25,6 +25,7 @@ import {
   Reply,
   Forward,
   Languages,
+  Mail,
   MailOpen,
   ArrowLeft,
   Menu,
@@ -2348,9 +2349,9 @@ export function WebmailApp({
                   </button>
 
                   {checkedIds.length > 0 ? (
-                    <div className="flex items-center gap-1 min-w-0">
-                      <span className="px-1 text-[13px] font-semibold tabular-nums">
-                        {checkedIds.length}
+                    <div className="flex items-center gap-1 min-w-0 overflow-hidden">
+                      <span className="px-1 text-[13px] font-semibold tabular-nums whitespace-nowrap">
+                        {checkedIds.length} selected
                       </span>
                       <span className="mx-0.5 h-4 w-px bg-[var(--env-card-border)]" />
                       <button
@@ -2453,6 +2454,17 @@ export function WebmailApp({
                   )}
                 </div>
 
+                {checkedIds.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setCheckedIds([])}
+                    className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer shrink-0"
+                    title="Clear selection"
+                    aria-label="Clear selection"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : (
                 <div className="flex items-center gap-1 shrink-0">
                   <span className="hidden sm:inline text-[12px] text-[var(--env-muted)] tabular-nums mr-1">
                     {searchQuery
@@ -2481,6 +2493,7 @@ export function WebmailApp({
                     </span>
                   </button>
                 </div>
+                )}
               </div>
 
               {activeSharedId && (
@@ -3123,7 +3136,45 @@ export function WebmailApp({
               } flex-1 flex-col min-w-0`}
               aria-label="Reading pane"
             >
-              {!selectedId ? (
+              {!selectedId && checkedIds.length > 1 ? (
+                <div className="flex-1 flex flex-col items-center justify-center gap-5 p-8 text-center">
+                  <MailOpen className="h-8 w-8 text-[var(--env-muted)] opacity-60" strokeWidth={1.5} />
+                  <p className="text-[15px] font-medium text-[var(--env-text)] tabular-nums">
+                    {checkedIds.length} messages selected
+                  </p>
+                  <div className="w-56 flex flex-col gap-1 text-[14px]">
+                    {(
+                      [
+                        [MailOpen, "Mark as read", () => runBulkAction({ isRead: true }, "Marked read")],
+                        [Mail, "Mark as unread", () => runBulkAction({ isRead: false }, "Marked unread")],
+                        [Archive, "Archive", () => runBulkAction({ folder: "archive" }, "Archived")],
+                        [Trash2, "Delete", () => runBulkAction({ folder: "trash" }, "Moved to Trash")],
+                      ] as const
+                    ).map(([Icon, label, run]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => void run()}
+                        className={`h-9 px-3 rounded-lg flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] cursor-pointer ${
+                          label === "Delete" ? "text-red-600 dark:text-red-400" : ""
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {label}
+                      </button>
+                    ))}
+                    <div className="my-1 h-px bg-[var(--env-card-border)]" />
+                    <button
+                      type="button"
+                      onClick={() => setCheckedIds([])}
+                      className="h-9 px-3 rounded-lg flex items-center gap-2.5 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                      Clear selection
+                    </button>
+                  </div>
+                </div>
+              ) : !selectedId ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
                   <MailOpen className="h-8 w-8 text-[var(--env-muted)] opacity-60" strokeWidth={1.5} />
                   <div>
