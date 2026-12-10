@@ -159,8 +159,26 @@ export async function summarizeInbox(userId: string, aiUser?: AiUser): Promise<{
   }
 
   const newsletterCount = scored.filter((m) => m.isNewsletter).length;
-  const topSubjects = highlights.map((h) => `"${h.subject}"`).join(", ");
-  const summary = `You have ${unreadCount} unread message(s) across ${rows.length} recent inbox emails (${urgent.length} high-priority, ${newsletterCount} newsletter/bulk). Key threads: ${topSubjects}.`;
+  const parts: string[] = [];
+  parts.push(
+    unreadCount === 0
+      ? "You're all caught up: nothing unread."
+      : `${unreadCount} unread ${unreadCount === 1 ? "email" : "emails"} in your inbox.`
+  );
+  if (urgent.length > 0) {
+    const first = urgent[0];
+    parts.push(
+      `${urgent.length} ${urgent.length === 1 ? "looks" : "look"} important, starting with "${first.subject}" from ${first.from_name || first.from_email}.`
+    );
+  } else if (highlights.length > 0) {
+    parts.push(`Latest: "${highlights[0].subject}" from ${highlights[0].from}.`);
+  }
+  if (newsletterCount > 0) {
+    parts.push(
+      `${newsletterCount} of the last ${rows.length} ${newsletterCount === 1 ? "is a newsletter or automated email" : "are newsletters or automated emails"}.`
+    );
+  }
+  const summary = parts.join(" ");
 
   return {
     summary,
@@ -377,4 +395,89 @@ export async function unsubscribeAndCleanupSender(
     unsubscribedHttp,
     cleanedCount: Number(res.changes || 0),
   };
+}
+
+export type WriteTone = "friendly" | "professional" | "short";
+export type RewriteAction = "improve" | "shorter" | "formal" | "friendly" | "fix";
+
+const WRITER_RULES =
+  "Write in plain, natural English (or the language the user writes in). Do not invent facts, names, prices or dates: use a placeholder in square brackets such as [date] when something is unknown. No greeting line like 'I hope this email finds you well', no em dashes, no emojis, no signature or sign-off name (the app adds the signature), no subject line inside the body.";
+
+function parseWriterJson(raw: string): { subject: string; body: string } | null {
+  const cleaned = raw.replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+  try {
+    const parsed = JSON.parse(cleaned) as { subject?: unknown; body?: unknown };
+    if (typeof parsed.body === "string" && parsed.body.trim()) {
+      return {
+        subject: typeof parsed.subject === "string" ? parsed.subject.trim() : "",
+        body: parsed.body.trim(),
+      };
+    }
+  } catch {
+    // not JSON: use the text as the body
+  }
+  return cleaned ? { subject: "", body: cleaned } : null;
+}
+
+/** Drafts a new email or a reply from a short note. Null when AI is unavailable. */
+export async function writeEmailDraft(
+  aiUser: AiUser,
+  input: {
+    instruction: string;
+    tone: WriteTone;
+    subject: string;
+    replyContext: string;
+    currentDraft: string;
+  }
+): Promise<{ subject: string; body: string } | null> {
+  const toneText =
+    input.tone === "professional"
+      ? "professional and polite"
+      : input.tone === "short"
+        ? "very short and direct (3 sentences at most)"
+        : "warm and friendly but businesslike";
+  const isReply = input.replyContext.trim().length > 0;
+  const prompt = [
+    `Note from the user about what to say: ${input.instruction.trim()}`,
+    input.subject.trim() ? `Subject: ${input.subject.trim()}` : "",
+    input.currentDraft.trim() ? `Their draft so far:\n${input.currentDraft.trim().slice(0, 1500)}` : "",
+    isReply ? `The email they are replying to:\n${input.replyContext.slice(0, 2000)}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const raw = await callAi({
+    user: aiUser,
+    feature: "write",
+    cacheKey: aiCacheKey("write", [input.tone, prompt]),
+    systemPrompt: `You help a person write ${isReply ? "a reply to an email" : "an email"}. Tone: ${toneText}. ${WRITER_RULES} Return only JSON: {"subject": "${isReply ? "" : "a short subject if the user gave none, else empty"}", "body": "the email body, starting with a short greeting such as Hi [name],"}.`,
+    userPrompt: prompt,
+    maxTokens: 600,
+  });
+  return raw ? parseWriterJson(raw) : null;
+}
+
+/** Rewrites the person's own text. Null when AI is unavailable. */
+export async function rewriteEmailText(
+  aiUser: AiUser,
+  text: string,
+  action: RewriteAction
+): Promise<string | null> {
+  const how: Record<RewriteAction, string> = {
+    improve: "Make it clearer and better written. Keep the meaning, length and tone about the same.",
+    shorter: "Make it about half as long. Keep every important point.",
+    formal: "Make it more formal and professional.",
+    friendly: "Make it warmer and more friendly, still businesslike.",
+    fix: "Only fix spelling, grammar and punctuation. Change nothing else.",
+  };
+  const trimmed = text.trim().slice(0, 3000);
+  const raw = await callAi({
+    user: aiUser,
+    feature: "write",
+    cacheKey: aiCacheKey("write", [action, trimmed]),
+    systemPrompt: `You edit an email the person wrote. ${how[action]} Keep the same language. ${WRITER_RULES} Return only the rewritten email text, nothing else.`,
+    userPrompt: trimmed,
+    maxTokens: Math.min(900, Math.ceil(trimmed.length / 3) + 120),
+  });
+  return raw ? raw.replace(/^```\w*\s*|\s*```$/g, "").trim() || null : null;
 }

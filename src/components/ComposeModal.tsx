@@ -19,7 +19,9 @@ import {
   ChevronDown,
   FileText,
   Plus,
+  PenLine,
 } from "lucide-react";
+import { AiWriterPanel, useAiWriterStatus } from "./AiWriterPanel";
 import { EmailAutocompleteInput } from "./EmailAutocompleteInput";
 import type { EmailTemplateItem } from "@/lib/types";
 
@@ -121,6 +123,8 @@ export function ComposeModal({
   const [minimized, setMinimized] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [showFormatting, setShowFormatting] = useState(false);
+  const [showAiWriter, setShowAiWriter] = useState(false);
+  const [aiStatus, setAiStatus] = useAiWriterStatus();
   const [showCcBcc, setShowCcBcc] = useState(
     Boolean(initial?.cc || initial?.bcc)
   );
@@ -655,6 +659,21 @@ export function ComposeModal({
             </div>
           )}
 
+          {showAiWriter && aiStatus?.available && (
+            <AiWriterPanel
+              status={aiStatus}
+              onStatusChange={setAiStatus}
+              body={body}
+              subject={subject}
+              isReply={Boolean(initial?.inReplyTo)}
+              onApply={(next) => {
+                setBody(next.body);
+                if (next.subject !== undefined) setSubject(next.subject);
+              }}
+              onClose={() => setShowAiWriter(false)}
+            />
+          )}
+
           {/* Footer Toolbar */}
           <div
             style={{ borderColor: "var(--env-card-border)" }}
@@ -770,6 +789,24 @@ export function ComposeModal({
               >
                 Aa
               </button>
+
+              {aiStatus?.available && (
+                <button
+                  type="button"
+                  onClick={() => setShowAiWriter((v) => !v)}
+                  className={`h-8 px-2 inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium transition cursor-pointer ${
+                    showAiWriter
+                      ? "bg-[var(--env-row-hover)] text-current"
+                      : "text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
+                  }`}
+                  title={initial?.inReplyTo ? "Help me reply" : "Help me write"}
+                  aria-label={initial?.inReplyTo ? "Help me reply" : "Help me write"}
+                  aria-pressed={showAiWriter}
+                >
+                  <PenLine className="h-4 w-4" />
+                  <span className="hidden sm:inline">Write with AI</span>
+                </button>
+              )}
 
               <input
                 ref={fileInputRef}
