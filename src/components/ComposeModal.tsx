@@ -124,6 +124,9 @@ export function ComposeModal({
   const [expanded, setExpanded] = useState(false);
   const [showFormatting, setShowFormatting] = useState(false);
   const [showAiWriter, setShowAiWriter] = useState(false);
+  // Kept here, not in the panel, so closing or minimizing never loses them.
+  const [aiNote, setAiNote] = useState("");
+  const [aiUndo, setAiUndo] = useState<{ body: string; subject: string } | null>(null);
   const [aiStatus, setAiStatus] = useAiWriterStatus();
   const [showCcBcc, setShowCcBcc] = useState(
     Boolean(initial?.cc || initial?.bcc)
@@ -696,6 +699,10 @@ export function ComposeModal({
                 if (next.subject !== undefined) setSubject(next.subject);
               }}
               onClose={() => setShowAiWriter(false)}
+              note={aiNote}
+              onNoteChange={setAiNote}
+              undo={aiUndo}
+              onUndoChange={setAiUndo}
             />
           )}
 

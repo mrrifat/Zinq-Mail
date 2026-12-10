@@ -71,7 +71,15 @@ export function AiWriterPanel({
   isReply,
   onApply,
   onClose,
+  note,
+  onNoteChange,
+  undo,
+  onUndoChange,
 }: {
+  note: string;
+  onNoteChange: (v: string) => void;
+  undo: { body: string; subject: string } | null;
+  onUndoChange: (v: { body: string; subject: string } | null) => void;
   status: AiWriterStatus;
   onStatusChange: (s: AiWriterStatus) => void;
   body: string;
@@ -80,11 +88,9 @@ export function AiWriterPanel({
   onApply: (next: { body: string; subject?: string }) => void;
   onClose: () => void;
 }) {
-  const [note, setNote] = useState("");
   const [tone, setTone] = useState<"friendly" | "professional" | "short">("friendly");
   const [busy, setBusy] = useState<string>("");
   const [error, setError] = useState("");
-  const [undo, setUndo] = useState<{ body: string; subject: string } | null>(null);
   const [turningOn, setTurningOn] = useState(false);
 
   const { own, tail } = splitComposeBody(body);
@@ -126,13 +132,12 @@ export function AiWriterPanel({
         setError(data.error || "The writer couldn't answer just now. Please try again.");
         return;
       }
-      setUndo({ body, subject });
+      onUndoChange({ body, subject });
       const nextOwn = data.body.trim();
       onApply({
         body: tail ? `${nextOwn}${tail.startsWith("\n") ? "" : "\n\n"}${tail}` : nextOwn,
         subject: !subject.trim() && data.subject ? data.subject : undefined,
       });
-      setNote("");
     } catch {
       setError("The writer couldn't answer just now. Please try again.");
     } finally {
@@ -187,7 +192,7 @@ export function AiWriterPanel({
           <div className="flex flex-col sm:flex-row gap-2">
             <textarea
               value={note}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => onNoteChange(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && note.trim().length >= 3 && !busy) {
                   e.preventDefault();
@@ -299,7 +304,7 @@ export function AiWriterPanel({
                 type="button"
                 onClick={() => {
                   onApply({ body: undo.body, subject: undo.subject });
-                  setUndo(null);
+                  onUndoChange(null);
                 }}
                 className="text-[12px] font-medium underline underline-offset-2 hover:no-underline cursor-pointer shrink-0"
               >
