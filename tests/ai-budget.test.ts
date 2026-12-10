@@ -18,7 +18,7 @@ process.env.ZINQ_AI_MONTHLY_BUDGET_USD = "1";
 const { getDb } = require("../src/lib/db") as typeof import("../src/lib/db");
 const { saveUserPreferences } =
   require("../src/lib/settings/preferences") as typeof import("../src/lib/settings/preferences");
-const { generateSmartReplies, summarizeInbox, writeEmailDraft, rewriteEmailText } =
+const { generateSmartReplies, summarizeInbox, writeEmailDraft, rewriteEmailText, parseWriterOutput } =
   require("../src/lib/ai/assistant") as typeof import("../src/lib/ai/assistant");
 const { aiBlockReason, getAiSpend, getAiConfig } =
   require("../src/lib/ai/provider") as typeof import("../src/lib/ai/provider");
@@ -153,7 +153,7 @@ test("Writer drafts and rewrites only for opted-in people, signature kept by cli
   });
   assert.ok(draft && draft.body.length > 0);
   assert.equal(calls - before, 1);
-  assert.equal(lastBody.max_tokens, 600);
+  assert.equal(lastBody.max_tokens, 900);
   assert.ok(String((lastBody.messages as Array<{ content: string }>)[0].content).includes("Can you confirm?"));
   const rewritten = await rewriteEmailText(user, "pls send me the invoce asap", "fix");
   assert.ok(rewritten && rewritten.length > 0);
@@ -172,4 +172,17 @@ test("Monthly budget stops all AI calls", async () => {
   const r = await generateSmartReplies(msg("m9", "Lunch on Friday?"), user);
   assert.equal(r.provider, "local");
   assert.equal(calls, before);
+});
+
+test("Writer output parsing never leaves raw JSON in the email", () => {
+  assert.deepEqual(parseWriterOutput("Subject: March invoice\n\nHi Sam,\n\nPlease send it."), {
+    subject: "March invoice",
+    body: "Hi Sam,\n\nPlease send it.",
+  });
+  const cut = parseWriterOutput('{"subject": "Business proposal", "body": "Hi Rifat,\\n\\nThank you for your time. I have attached');
+  assert.equal(cut?.subject, "Business proposal");
+  assert.equal(cut?.body, "Hi Rifat,\n\nThank you for your time. I have attached");
+  const full = parseWriterOutput('```json\n{"subject": "", "body": "Hi,\\nYes."}\n```');
+  assert.equal(full?.body, "Hi,\nYes.");
+  assert.equal(parseWriterOutput("Hi Sam,\nThanks.")?.body, "Hi Sam,\nThanks.");
 });
