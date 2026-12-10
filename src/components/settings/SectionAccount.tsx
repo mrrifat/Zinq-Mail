@@ -4,6 +4,7 @@ import { AVATAR_COLORS } from "@/lib/avatar";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { ReferCard } from "@/components/ReferCard";
 import { ZinqSelect } from "@/components/ZinqSelect";
+import { DeleteAccountCard } from "./DeleteAccountCard";
 import {
   SectionHeader,
   SegmentedControl,
@@ -225,6 +226,8 @@ export function SectionAccount({
       </SettingCard>
 
       <ReferCard compact />
+
+      <DeleteAccountCard email={user.email} />
     </div>
   );
 }

@@ -22,6 +22,7 @@ import {
   type FreeDomain,
 } from "@/lib/free/domains";
 import { generateRecoveryPhrase, setUserRecoveryPhrase } from "@/lib/security/account-recovery";
+import { isAddressRetired } from "@/lib/account/deletion";
 
 const RESERVED_FREE_USERNAMES = new Set([
   "admin", "administrator", "postmaster", "abuse", "support", "security",
@@ -100,7 +101,8 @@ function isNameTaken(username: string): boolean {
     const address = `${username}@${dom}`;
     return Boolean(
       db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(address) ||
-        db.prepare("SELECT 1 FROM aliases WHERE lower(address) = ?").get(address)
+        db.prepare("SELECT 1 FROM aliases WHERE lower(address) = ?").get(address) ||
+        isAddressRetired(db, address)
     );
   });
 }
