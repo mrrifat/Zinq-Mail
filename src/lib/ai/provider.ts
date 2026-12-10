@@ -20,7 +20,7 @@ import { getDb } from "../db";
 import { getUserPreferences } from "../settings/preferences";
 
 export type AiApiStyle = "anthropic" | "openai-chat" | "openai-responses";
-export type AiFeature = "summary" | "smart_reply";
+export type AiFeature = "summary" | "smart_reply" | "write";
 
 const OPENCODE_BASE = "https://opencode.ai/inference";
 
@@ -242,7 +242,7 @@ async function requestProvider(
         body: JSON.stringify({
           model: cfg.model,
           max_tokens: maxTokens,
-          temperature: 0.3,
+          // No temperature: newer Claude models refuse it with a 400.
           system: systemPrompt,
           messages: [{ role: "user", content: userPrompt }],
         }),
