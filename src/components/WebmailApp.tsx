@@ -853,7 +853,11 @@ export function WebmailApp({
 
       if (e.key === "Escape") {
         if (accountMenuOpen) return setAccountMenuOpen(false);
-        if (composeOpen) return setComposeOpen(false);
+        if (composeOpen) {
+          // Let the compose window save what was typed as a draft before it closes.
+          window.dispatchEvent(new Event("zinq:compose-close"));
+          return;
+        }
         if (domainsOpen) return setDomainsOpen(false);
         if (settingsOpen) return setSettingsOpen(false);
         if (selectedId) {

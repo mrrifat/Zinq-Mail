@@ -317,6 +317,31 @@ export function ComposeModal({
     setBody(next);
   }
 
+  // Closing with the X or Escape keeps the work: anything typed is saved to Drafts.
+  const [initialBody] = useState(body);
+  const isDirty =
+    to.trim() !== (initial?.to || "").trim() ||
+    cc.trim() !== (initial?.cc || "").trim() ||
+    bcc.trim() !== (initial?.bcc || "").trim() ||
+    subject.trim() !== (initial?.subject || "").trim() ||
+    body.trim() !== initialBody.trim() ||
+    attachments.length > 0;
+
+  function closeAndSave() {
+    if (sending) return;
+    if (isDirty) void handleSubmit(true);
+    else onClose();
+  }
+  const closeAndSaveRef = useRef(closeAndSave);
+  useEffect(() => {
+    closeAndSaveRef.current = closeAndSave;
+  });
+  useEffect(() => {
+    const onCloseRequest = () => closeAndSaveRef.current();
+    window.addEventListener("zinq:compose-close", onCloseRequest);
+    return () => window.removeEventListener("zinq:compose-close", onCloseRequest);
+  }, []);
+
   async function handleSubmit(isDraft = false, sendAt?: string) {
     setError("");
     const toList = parseEmailList(to);
@@ -461,10 +486,10 @@ export function ComposeModal({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onClose();
+              closeAndSave();
             }}
             className="p-1.5 rounded-md hover:bg-[var(--env-row-hover)] hover:text-[var(--env-fg)] transition cursor-pointer"
-            title="Close"
+            title="Close and save draft"
             aria-label="Close"
           >
             <X className="h-3.5 w-3.5" />
