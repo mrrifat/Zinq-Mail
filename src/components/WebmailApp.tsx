@@ -1188,7 +1188,7 @@ export function WebmailApp({
   ];
 
   const navRowBase =
-    "relative w-full h-8 px-2.5 rounded-lg text-[13px] font-medium flex items-center gap-2.5 transition-colors duration-150 cursor-pointer";
+    "relative w-full h-9 px-3 rounded-lg text-[14px] font-medium flex items-center gap-2.5 transition-colors duration-150 cursor-pointer";
 
   return (
     <div
@@ -2682,7 +2682,7 @@ export function WebmailApp({
                     return (
                       <React.Fragment key={msg.id}>
                       {showBucket && (
-                        <div className="sticky top-0 z-[1] px-4 py-1 text-[12px] font-medium text-[var(--env-muted)] bg-[var(--env-card-bg)]/95 border-b border-[var(--env-border-subtle)]">
+                        <div className="sticky top-0 z-[1] px-4 pt-4 pb-1.5 text-[12px] font-medium text-[var(--env-muted)] bg-[var(--env-card-bg)]">
                           {bucket}
                         </div>
                       )}
@@ -2698,12 +2698,18 @@ export function WebmailApp({
                             ? { backgroundColor: "var(--env-row-selected)" }
                             : undefined
                         }
-                        className={`group relative pl-3.5 pr-3 ${
-                          density === "compact" ? "min-h-[44px] py-1.5" : "min-h-[56px] py-2"
+                        className={`group relative pl-[18px] pr-3 ${
+                          density === "compact" ? "min-h-[44px] py-1.5" : "min-h-[60px] py-2.5"
                         } flex items-center gap-2.5 cursor-pointer border-b border-[var(--env-border-subtle)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
                           isSelected || isChecked ? "" : "hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
+                        {unread && (
+                          <span
+                            className="absolute left-[6px] top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-[var(--env-text)]"
+                            aria-label="Unread"
+                          />
+                        )}
                         {/* Avatar / checkbox swap */}
                         <button
                           type="button"
@@ -2744,17 +2750,11 @@ export function WebmailApp({
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            {unread && (
-                              <span
-                                className="h-2 w-2 rounded-full bg-[#111827] dark:bg-[#EEF1EA] shrink-0"
-                                aria-label="Unread"
-                              />
-                            )}
                             <span
                               className={`flex-1 text-[14px] leading-5 truncate ${
                                 unread
                                   ? "font-semibold text-[var(--env-text)]"
-                                  : "font-normal text-[var(--env-muted)]"
+                                  : "font-normal text-[var(--env-text)] opacity-80"
                               }`}
                             >
                               {msg.folder === "sent"
@@ -2825,15 +2825,14 @@ export function WebmailApp({
                                 className={
                                   unread
                                     ? "font-semibold text-[var(--env-text)]"
-                                    : "font-normal text-[var(--env-muted)]"
+                                    : "font-normal text-[var(--env-text)] opacity-80"
                                 }
                               >
                                 {msg.subject || "(No subject)"}
                               </span>
                               {msg.snippet && (
-                                <span className="text-[var(--env-muted)] font-normal">
-                                  {" "}
-                                  - {msg.snippet}
+                                <span className="ml-2 text-[var(--env-muted)] font-normal">
+                                  {msg.snippet}
                                 </span>
                               )}
                             </p>
@@ -3038,10 +3037,16 @@ export function WebmailApp({
               aria-label="Reading pane"
             >
               {!selectedId ? (
-                <div className="flex-1 flex items-center justify-center p-8">
-                  <p className="text-[14px] text-[var(--env-muted)]">
-                    No message selected
-                  </p>
+                <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
+                  <MailOpen className="h-8 w-8 text-[var(--env-muted)] opacity-60" strokeWidth={1.5} />
+                  <div>
+                    <p className="text-[15px] font-medium text-[var(--env-text)]">
+                      No message selected
+                    </p>
+                    <p className="mt-1 text-[13px] text-[var(--env-muted)]">
+                      Pick a message from the list to read it here.
+                    </p>
+                  </div>
                 </div>
               ) : loadingDetail || !detail ? (
                 <div className="flex-1 p-6 space-y-4 animate-pulse" aria-busy="true">
