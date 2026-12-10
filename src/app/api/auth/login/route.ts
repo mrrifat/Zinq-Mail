@@ -12,6 +12,7 @@ import { completeLogin, requestMeta, signFlowToken } from "@/lib/security/login-
 import { getMustChangePassword } from "@/lib/admin/invites";
 import { checkOrgIpPolicy, getOrgSecurityPolicy } from "@/lib/security/org-policy";
 import { getSsoConfig } from "@ee/sso";
+import { getScheduledDeletion } from "@/lib/account/deletion";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -65,6 +66,19 @@ export async function POST(req: NextRequest) {
     }
 
     if (user.status === "suspended") {
+      // Scheduled for deletion: after the right password, offer to cancel.
+      const pending = getScheduledDeletion(db, user.id);
+      if (pending && (await verifyPassword(parsed.data.password, user.password_hash))) {
+        return NextResponse.json(
+          {
+            error: "This account is scheduled for deletion.",
+            deletionScheduled: true,
+            purgeAfter: pending.purge_after,
+            cancelToken: await signFlowToken("cancel-deletion", { userId: user.id }, 900),
+          },
+          { status: 403 }
+        );
+      }
       return NextResponse.json(
         { error: "This mailbox is suspended. Contact your administrator." },
         { status: 403 }
