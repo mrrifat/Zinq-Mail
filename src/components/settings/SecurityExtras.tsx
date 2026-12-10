@@ -189,8 +189,8 @@ export function SecurityExtras({
               type="button"
               onClick={addPasskey}
               disabled={adding}
-              style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
-              className="min-h-[44px] sm:min-h-[34px] rounded-lg px-3.5 text-xs font-semibold cursor-pointer disabled:opacity-60"
+              style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+              className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-3.5 text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-60"
             >
               {adding ? "Waiting for your device..." : "Add a passkey"}
             </button>

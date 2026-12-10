@@ -230,21 +230,21 @@ export default function DmarcPage() {
 
         {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
             <div className="text-xs text-zinc-500">DMARC Reports</div>
             <div className="text-2xl font-bold mt-1">{summary.totalReports}</div>
           </div>
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
             <div className="text-xs text-zinc-500">Messages Covered</div>
             <div className="text-2xl font-bold mt-1">{summary.totalMessages}</div>
           </div>
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
             <div className="text-xs text-zinc-500">DMARC Pass Rate</div>
             <div className="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">
               {passRate}%
             </div>
           </div>
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
             <div className="text-xs text-zinc-500">Failed Alignment</div>
             <div className="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">
               {summary.failMessages}
@@ -253,7 +253,7 @@ export default function DmarcPage() {
         </div>
 
         {/* Sending IP Reputation Monitor */}
-        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
+        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold flex items-center gap-2">
@@ -364,7 +364,7 @@ export default function DmarcPage() {
 
           {topIps.length > 0 && (
             <div className="pt-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
+              <div className="text-[12px] font-medium text-zinc-500 mb-2">
                 Sending IPs seen in DMARC reports (click to check reputation)
               </div>
               <div className="flex flex-wrap gap-2">
@@ -391,8 +391,8 @@ export default function DmarcPage() {
 
         {/* Reports + Records */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          <section className="lg:col-span-2 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <section className="lg:col-span-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 text-[12px] font-medium text-zinc-500">
               Aggregate Reports
             </div>
             <div className="divide-y divide-zinc-100 dark:divide-zinc-800 max-h-[460px] overflow-y-auto">
@@ -444,8 +444,8 @@ export default function DmarcPage() {
             </div>
           </section>
 
-          <section className="lg:col-span-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+          <section className="lg:col-span-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 text-[12px] font-medium text-zinc-500">
               Source IP Breakdown
             </div>
             <div className="overflow-x-auto">

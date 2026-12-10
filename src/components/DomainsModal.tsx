@@ -102,7 +102,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-3xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-zinc-100"
+        className="w-full max-w-3xl max-h-[88vh] rounded-xl border shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-zinc-100"
       >
         <div
           style={{ borderColor: "var(--env-card-border)" }}
@@ -163,7 +163,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
             domains.map((domain) => (
               <div
                 key={domain.id}
-                className="rounded-2xl border border-slate-200 dark:border-zinc-800 p-4"
+                className="rounded-xl border border-slate-200 dark:border-zinc-800 p-4"
               >
                 <DnsSetupCard
                   domain={domain}
