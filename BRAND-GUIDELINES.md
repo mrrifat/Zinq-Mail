@@ -94,14 +94,14 @@ Two coppers:
 | `copper-ink` | #B4481C | #E8693A | Brand-coloured **text**, links, active icons |
 | `on-copper` | #11151B | #11151B | Lines on the logo tile |
 | `copper-soft` | #FBEEE8 | rgba(232,105,58,0.14) | Selected nav item and selected row background |
-| `ink` | #111827 | #EEF1EA | Main text |
+| `ink` | #111827 | #E6E8EC | Main text |
 | `ink-secondary` | #4B5563 | #B4BBC4 | Secondary text |
-| `ink-muted` | #6B7280 | #9AA3AE | Meta text, timestamps, "mail" in the logo |
-| `surface` | #F8F9FB | #0D0F13 | Page / canvas background |
-| `sidebar` | #F3F4F6 | #11141A | App sidebars |
-| `card` | #FFFFFF | #161920 | Message list, reading pane, dialogs |
-| `line` | #E5E7EB | #262B34 | Borders and dividers |
-| `line-subtle` | #EEF0F4 | #1E222A | Dividers between list rows |
+| `ink-muted` | #6B7280 | #979FAC | Meta text, timestamps, "mail" in the logo |
+| `surface` | #F8F9FB | #17191E | Page / canvas background |
+| `sidebar` | #F3F4F6 | #17191E | App sidebars |
+| `card` | #FFFFFF | #1E2128 | Message list, reading pane, dialogs |
+| `line` | #E5E7EB | rgba(255,255,255,.07) | Borders and dividers |
+| `line-subtle` | #EEF0F4 | rgba(255,255,255,.045) | Dividers between list rows |
 | `surface-deep` | #11151B | #0D0F13 | Rare: footer, dark marketing band (max one per page) |
 
 ### Copper scale (for charts, illustrations, marketing)
@@ -175,7 +175,8 @@ All three fonts are free Google Fonts. Load them with `display=swap`.
 | Marketing H1 (homepage hero) | Space Grotesk | 56 / 60 | 600 | -0.02em |
 | Marketing H2 | Space Grotesk | 32 / 38 | 600 | -0.015em |
 | Marketing body large | Inter | 18 / 28 | 400 | 0 |
-| App page title | Inter | 18 / 24 | 600 | -0.01em |
+| App page title (mail list) | Inter | 18 / 24 | 600 | -0.01em |
+| Settings page title | Inter | 26 / 32 | 600 | -0.015em |
 | Reading-pane subject | Inter | 22 / 28 | 600 | -0.01em |
 | Reading body | Inter | 15 / 24 | 400 | 0 |
 | App body, list rows, buttons | Inter | 14 / 20 | 400–500 | 0 |
@@ -202,7 +203,7 @@ Text size: Small (92%), Default, Large (112%), Larger (125%).
 ## 7. Shape, spacing and layout
 
 - **Radii:** 6 px inputs, buttons and tags; 8 px menus, popovers and sidebar items; 12 px dialogs, the compose window and screenshots on the marketing site. Nothing larger. No `rounded-2xl`/`3xl`/`full` on cards or buttons (pills only for chips and avatars).
-- **Spacing:** 4 px grid, `space-1` (4 px) to `space-12` (48 px). List rows 56 px comfortable, 44 px compact. Sidebar items 32 px.
+- **Spacing:** 4 px grid, `space-1` (4 px) to `space-12` (48 px). List rows 60 px comfortable, 44 px compact. Sidebar items 36 px with 14 px text. Dark themes are soft charcoal, never pure black.
 - **Style is flat.** Separate things with 1 px `line` hairlines or space, not cards. Never a card inside a card. Never a border and a shadow on the same element. One shadow only, for floating things (menus, compose, toasts): `0 8px 24px rgba(17,24,39,.12)`.
 - **Settings and admin pages are not stacks of cards.** Use section headings, rows (label and help left, control right) and hairlines, like Fastmail or Proton settings.
 - **Buttons:** 36 px tall on desktop (44 px on touch), 6 px radius, sentence case, no icon inside primary buttons except Send.
