@@ -37,6 +37,7 @@ import {
   Square,
   Building2,
   Users,
+  Newspaper,
   UserRound,
   LifeBuoy,
   Check,
@@ -395,6 +396,25 @@ export function WebmailApp({
     }
     return true;
   });
+
+  // Inbox tabs (Primary, Updates, Newsletters), on unless turned off in quick settings.
+  const [inboxTabsOn, setInboxTabsOn] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return localStorage.getItem("zinq_inbox_tabs") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const [inboxTab, setInboxTab] = useState<"primary" | "updates" | "newsletters">("primary");
+  function updateInboxTabsOn(next: boolean) {
+    setInboxTabsOn(next);
+    try {
+      localStorage.setItem("zinq_inbox_tabs", next ? "on" : "off");
+    } catch {
+      // private mode: the choice just isn't remembered
+    }
+  }
 
   function updateConversationView(next: boolean) {
     setConversationView(next);
@@ -1084,14 +1104,33 @@ export function WebmailApp({
   const isDarkTheme =
     ZINQ_THEMES.find((t) => t.id === themeId)?.isDark ?? false;
 
+  const showInboxTabs =
+    inboxTabsOn &&
+    folder === "inbox" &&
+    !activeLabelId &&
+    !activeOrgLabelId &&
+    !activeSharedId &&
+    !activeDelegateId &&
+    !searchQuery.trim();
+  const inboxTabUnread = useMemo(() => {
+    const out = { primary: 0, updates: 0, newsletters: 0 };
+    for (const m of messages) {
+      if (m.is_read === 0) out[m.inbox_tab || "primary"] += 1;
+    }
+    return out;
+  }, [messages]);
+
   const filteredMessages = useMemo(() => {
-    if (listFilter === "unread") return messages.filter((m) => m.is_read === 0);
+    const base = showInboxTabs
+      ? messages.filter((m) => (m.inbox_tab || "primary") === inboxTab)
+      : messages;
+    if (listFilter === "unread") return base.filter((m) => m.is_read === 0);
     if (listFilter === "starred")
-      return messages.filter((m) => m.is_starred === 1);
+      return base.filter((m) => m.is_starred === 1);
     if (listFilter === "attachments")
-      return messages.filter((m) => m.attachment_count > 0);
-    return messages;
-  }, [messages, listFilter]);
+      return base.filter((m) => m.attachment_count > 0);
+    return base;
+  }, [messages, listFilter, showInboxTabs, inboxTab]);
 
   // Rows shown in the list. With conversation view on, messages of the same
   // thread collapse into one row (the newest one), which counts as unread or
@@ -1134,6 +1173,11 @@ export function WebmailApp({
     });
     return { listRows: rows, threadMembers: members };
   }, [filteredMessages, groupingActive]);
+
+  // Whether the selection has unread mail: decides Mark as read vs Mark as unread.
+  const checkedHasUnread = listRows.some(
+    (r) => r.is_read === 0 && checkedIds.includes(r.id)
+  );
 
   // The message ids a list row stands for (all of its thread when grouped).
   function rowIds(id: string): string[] {
@@ -1564,6 +1608,28 @@ export function WebmailApp({
                           }`}
                         >
                           {d}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
+                      Inbox tabs
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {([true, false] as const).map((on) => (
+                        <button
+                          key={String(on)}
+                          type="button"
+                          onClick={() => updateInboxTabsOn(on)}
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition ${
+                            inboxTabsOn === on
+                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
+                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
+                          }`}
+                        >
+                          {on ? "On" : "Off"}
                         </button>
                       ))}
                     </div>
@@ -2372,32 +2438,45 @@ export function WebmailApp({
                         {checkedIds.length} selected
                       </span>
                       <span className="mx-0.5 h-4 w-px bg-[var(--env-card-border)]" />
-                      <button
-                        type="button"
-                        onClick={() => runBulkAction({ isRead: true }, "Marked read")}
-                        className="h-7 px-2 rounded-md text-[12.5px] font-medium flex items-center gap-1 hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title="Mark as read"
-                      >
-                        <MailOpen className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Read</span>
-                      </button>
+                      {/* Icon buttons with tooltips: labels don't fit the list at large text sizes. */}
+                      {checkedHasUnread ? (
+                        <button
+                          type="button"
+                          onClick={() => runBulkAction({ isRead: true }, "Marked read")}
+                          className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
+                          title="Mark as read"
+                          aria-label="Mark as read"
+                        >
+                          <MailOpen className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => runBulkAction({ isRead: false }, "Marked unread")}
+                          className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
+                          title="Mark as unread"
+                          aria-label="Mark as unread"
+                        >
+                          <Mail className="h-4 w-4" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => runBulkAction({ folder: "archive" }, "Archived")}
-                        className="h-7 px-2 rounded-md text-[12.5px] font-medium flex items-center gap-1 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
                         title="Archive"
+                        aria-label="Archive"
                       >
-                        <Archive className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Archive</span>
+                        <Archive className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
                         onClick={() => runBulkAction({ folder: "trash" }, "Moved to Trash")}
-                        className="h-7 px-2 rounded-md text-[12.5px] font-medium flex items-center gap-1 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 cursor-pointer"
+                        className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 cursor-pointer"
                         title="Delete"
+                        aria-label="Delete"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Delete</span>
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   ) : (
@@ -2513,6 +2592,54 @@ export function WebmailApp({
                 </div>
                 )}
               </div>
+
+              {showInboxTabs && (
+                <div
+                  role="tablist"
+                  aria-label="Inbox tabs"
+                  style={{ borderColor: "var(--env-card-border)" }}
+                  className="px-2 border-b flex items-stretch gap-1 overflow-x-auto"
+                >
+                  {(
+                    [
+                      ["primary", "Primary", Inbox],
+                      ["updates", "Updates", BellRing],
+                      ["newsletters", "Newsletters", Newspaper],
+                    ] as const
+                  ).map(([key, label, Icon]) => {
+                    const active = inboxTab === key;
+                    const unreadInTab = inboxTabUnread[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setInboxTab(key);
+                          setCheckedIds([]);
+                        }}
+                        className={`relative h-10 px-2.5 flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors ${
+                          active
+                            ? "font-semibold text-[var(--env-text)]"
+                            : "font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {label}
+                        {unreadInTab > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--env-row-hover)] text-[11px] font-semibold tabular-nums flex items-center justify-center">
+                            {unreadInTab}
+                          </span>
+                        )}
+                        {active && (
+                          <span className="absolute left-2 right-2 bottom-0 h-[2px] rounded-full bg-[var(--env-text)]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {activeSharedId && (
                 <div className="px-3 py-2 border-b border-[var(--env-card-border)] flex flex-wrap items-center gap-1.5">
@@ -3169,7 +3296,9 @@ export function WebmailApp({
                   <div className="w-56 flex flex-col gap-1 text-[14px]">
                     {(
                       [
-                        [MailOpen, "Mark as read", () => runBulkAction({ isRead: true }, "Marked read")],
+                        ...(checkedHasUnread
+                          ? ([[MailOpen, "Mark as read", () => runBulkAction({ isRead: true }, "Marked read")]] as const)
+                          : []),
                         [Mail, "Mark as unread", () => runBulkAction({ isRead: false }, "Marked unread")],
                         [Archive, "Archive", () => runBulkAction({ folder: "archive" }, "Archived")],
                         [Trash2, "Delete", () => runBulkAction({ folder: "trash" }, "Moved to Trash")],

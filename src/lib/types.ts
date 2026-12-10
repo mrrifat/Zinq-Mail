@@ -61,6 +61,8 @@ export interface MessageSummary {
   is_starred: number;
   created_at: string;
   attachment_count: number;
+  /** Inbox tab worked out on the server: primary, updates or newsletters. */
+  inbox_tab?: "primary" | "updates" | "newsletters";
   labels: LabelItem[];
   snoozed_until?: string;
   remind_at?: string;

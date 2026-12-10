@@ -372,3 +372,19 @@ test("Auto-label: respects autoLabelMessages=false preference and applies outbou
 
   assert.deepEqual(applied, [customLabelId]);
 });
+
+test("inbox tabs: newsletters, updates and primary", async () => {
+  const { classifyInboxTab, inboxTabSql } = await import("../src/lib/mail/inbox-tabs");
+  assert.equal(classifyInboxTab({ fromEmail: "news@x.com", hasListUnsubscribe: true }), "newsletters");
+  assert.equal(classifyInboxTab({ fromEmail: "no-reply@accounts.google.com" }), "updates");
+  assert.equal(classifyInboxTab({ fromEmail: "notifications@github.com" }), "updates");
+  assert.equal(classifyInboxTab({ fromEmail: "ana@ribeiro.pt" }), "primary");
+  // The SQL runs on SQLite (and avoids INSTR, which Postgres lacks).
+  const db = getDb();
+  db.exec("CREATE TABLE IF NOT EXISTS message_unsubscribe_meta (message_id TEXT PRIMARY KEY, list_unsubscribe TEXT NOT NULL DEFAULT '', list_unsubscribe_post TEXT NOT NULL DEFAULT '')");
+  assert.ok(!/INSTR/i.test(inboxTabSql()));
+  const row = db
+    .prepare(`SELECT ${inboxTabSql()} AS tab FROM (SELECT 'x' AS id, 'noreply@x.com' AS from_email, 0 AS is_newsletter) m`)
+    .get() as { tab: string };
+  assert.equal(row.tab, "updates");
+});
