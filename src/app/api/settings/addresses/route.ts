@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { listSharedWith } from "@/lib/mail/delegation";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { FREE_ORG_ID } from "@/lib/free/constants";
@@ -99,6 +100,15 @@ export async function GET() {
       label: isShared ? "Shared inbox" : "Alias",
       ...(sig ? { signature: sig } : {}),
     });
+  }
+
+  // Mailboxes delegated to this user with "send as" access.
+  for (const d of listSharedWith(db, user.id)) {
+    if (d.access !== "send") continue;
+    const lower = d.owner.email.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    addresses.push({ id: `delegate:${d.owner.id}`, address: d.owner.email, kind: "shared", label: `On behalf of ${d.owner.name || d.owner.email}` });
   }
 
   // Free and personal users may start their own organization (ROLES.md).

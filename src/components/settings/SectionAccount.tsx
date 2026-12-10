@@ -5,6 +5,7 @@ import type { UserPreferences } from "@/lib/settings/preferences";
 import { ReferCard } from "@/components/ReferCard";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import { DeleteAccountCard } from "./DeleteAccountCard";
+import { DelegationCard } from "./DelegationCard";
 import {
   SectionHeader,
   SegmentedControl,
@@ -226,6 +227,8 @@ export function SectionAccount({
       </SettingCard>
 
       <ReferCard compact />
+
+      <DelegationCard />
 
       <DeleteAccountCard email={user.email} />
     </div>

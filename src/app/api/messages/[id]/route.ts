@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ensureDelegationTable } from "@/lib/mail/delegation";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
@@ -31,6 +32,7 @@ export async function GET(
   const { id } = await context.params;
   const db = getDb();
 
+  ensureDelegationTable(db);
   const msg = db
     .prepare(
       `SELECT m.* FROM messages m
@@ -40,17 +42,26 @@ export async function GET(
              SELECT 1 FROM shared_inbox_members sim
              WHERE sim.alias_id = m.shared_alias_id AND sim.user_id = ?
            )
+         ) OR (
+           m.shared_alias_id = '' AND EXISTS (
+             SELECT 1 FROM mailbox_delegations d JOIN users o ON o.id = d.owner_user_id
+             WHERE d.owner_user_id = m.user_id AND d.delegate_user_id = ?
+               AND o.status = 'active' AND o.org_id = d.org_id
+           )
          )
        )`
     )
-    .get(id, user.id, user.id) as Record<string, unknown> | undefined;
+    .get(id, user.id, user.id, user.id) as Record<string, unknown> | undefined;
 
   if (!msg) {
     return NextResponse.json({ error: "Message not found" }, { status: 404 });
   }
+  // A delegate reading someone's mail leaves it unread for the owner.
+  const mailboxUserId = String(msg.user_id || user.id);
+  const isDelegate = mailboxUserId !== user.id && !msg.shared_alias_id;
 
   // Mark as read automatically when opened
-  if (msg.is_read === 0) {
+  if (msg.is_read === 0 && !isDelegate) {
     db.prepare("UPDATE messages SET is_read = 1 WHERE id = ?").run(id);
     msg.is_read = 1;
   }
@@ -109,7 +120,7 @@ export async function GET(
        WHERE thread_id = ? AND user_id = ? AND folder != 'trash'
        ORDER BY created_at ASC`
     )
-    .all(msg.thread_id as string, user.id) as Array<Record<string, unknown>>;
+    .all(msg.thread_id as string, isDelegate ? mailboxUserId : user.id) as Array<Record<string, unknown>>;
 
   // Phishing warning and S/MIME status for every message shown.
   const ownDomains = new Set<string>([(user.email.split("@")[1] || "").toLowerCase()]);

@@ -35,6 +35,7 @@ import {
   Square,
   Building2,
   Users,
+  UserRound,
   Check,
   Copy,
   Columns2,
@@ -205,6 +206,27 @@ export function WebmailApp({
   const [activeLabelId, setActiveLabelId] = useState<string>("");
   const [activeOrgLabelId, setActiveOrgLabelId] = useState<string>("");
   const [activeSharedId, setActiveSharedId] = useState<string>("");
+  // Someone else's mailbox opened through delegation (owner's user id).
+  const [activeDelegateId, setActiveDelegateId] = useState<string>("");
+  const [delegatedMailboxes, setDelegatedMailboxes] = useState<
+    Array<{ id: string; access: "read" | "send"; owner: { id: string; email: string; name: string } }>
+  >([]);
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      fetch("/api/settings/delegation")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (active && d?.sharedWithMe) setDelegatedMailboxes(d.sharedWithMe);
+        })
+        .catch(() => {});
+    load();
+    window.addEventListener("zinq:delegations-changed", load);
+    return () => {
+      active = false;
+      window.removeEventListener("zinq:delegations-changed", load);
+    };
+  }, []);
   const [sharedStatusFilter, setSharedStatusFilter] = useState<
     "all" | "open" | "pending" | "resolved"
   >("all");
@@ -526,14 +548,14 @@ export function WebmailApp({
   const fetchMessages = useCallback(async () => {
     setLoadingList(true);
     try {
-      if (folder === "scheduled" && !activeLabelId && !activeSharedId) {
+      if (folder === "scheduled" && !activeLabelId && !activeSharedId && !activeDelegateId) {
         const res = await fetch("/api/scheduled");
         if (res.ok) {
           const data = await res.json();
           setScheduledItems(data.scheduled || []);
         }
       }
-      if (folder === "spam" && !activeLabelId && !activeSharedId) {
+      if (folder === "spam" && !activeLabelId && !activeSharedId && !activeDelegateId) {
         const qRes = await fetch("/api/quarantine");
         if (qRes.ok) {
           const qData = await qRes.json();
@@ -551,7 +573,10 @@ export function WebmailApp({
         listKeyRef.current = "";
         return;
       }
-      if (activeSharedId) {
+      if (activeDelegateId) {
+        params.set("mailbox", activeDelegateId);
+        params.set("folder", "inbox");
+      } else if (activeSharedId) {
         params.set("sharedAliasId", activeSharedId);
         if (sharedStatusFilter !== "all") {
           params.set("sharedStatus", sharedStatusFilter);
@@ -582,7 +607,7 @@ export function WebmailApp({
         const data = await res.json();
         const firstPage: MessageSummary[] = data.messages || [];
 
-        if (folder === "inbox" && !activeLabelId && !activeOrgLabelId && !activeSharedId) {
+        if (folder === "inbox" && !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId) {
           if (seenInboxIdsRef.current === null) {
             seenInboxIdsRef.current = new Set(firstPage.map((m) => m.id));
           } else {
@@ -694,6 +719,7 @@ export function WebmailApp({
     activeLabelId,
     activeOrgLabelId,
     activeSharedId,
+    activeDelegateId,
     sharedStatusFilter,
     sharedAssigneeFilter,
     searchQuery,
@@ -1144,7 +1170,9 @@ export function WebmailApp({
 
   const isLightSidebar = isThemeSidebarLight(themeId);
 
-  const currentTitle = activeSharedId
+  const currentTitle = activeDelegateId
+    ? delegatedMailboxes.find((d) => d.owner.id === activeDelegateId)?.owner.email || "Shared with me"
+    : activeSharedId
     ? sharedInboxes.find((s) => s.id === activeSharedId)?.address ||
       "Shared inbox"
     : activeOrgLabelId
@@ -1162,6 +1190,7 @@ export function WebmailApp({
     setActiveLabelId("");
     setActiveOrgLabelId("");
     setActiveSharedId("");
+    setActiveDelegateId("");
     setSelectedId("");
     setDetail(null);
     setCheckedIds([]);
@@ -1838,7 +1867,7 @@ export function WebmailApp({
               {FOLDERS.filter(
                 (f) => f.key === "inbox" || f.key === "starred" || sidebarPrefs[f.key]?.hidden !== true
               ).map((f) => {
-                const active = !activeLabelId && !activeOrgLabelId && !activeSharedId && folder === f.key;
+                const active = !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId && folder === f.key;
                 const unread = counts[f.key]?.unread || 0;
                 const showUnreadCount = sidebarPrefs[f.key]?.showUnread !== false;
                 const badge = f.key === "inbox" && showUnreadCount ? unread : 0;
@@ -2031,6 +2060,7 @@ export function WebmailApp({
                             setActiveLabelId(lbl.id);
                             setActiveOrgLabelId("");
                             setActiveSharedId("");
+    setActiveDelegateId("");
                             setSelectedId("");
                             setDetail(null);
                             setCheckedIds([]);
@@ -2095,6 +2125,7 @@ export function WebmailApp({
                           setActiveOrgLabelId(lbl.id);
                           setActiveLabelId("");
                           setActiveSharedId("");
+    setActiveDelegateId("");
                           setSelectedId("");
                           setDetail(null);
                           setCheckedIds([]);
@@ -2140,6 +2171,7 @@ export function WebmailApp({
                         type="button"
                         onClick={() => {
                           setActiveSharedId(si.id);
+                          setActiveDelegateId("");
                           setActiveLabelId("");
                           setActiveOrgLabelId("");
                           setSelectedId("");
@@ -2160,6 +2192,43 @@ export function WebmailApp({
                           className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-sidebar-accent)]" : "opacity-75"}`}
                         />
                         <span className="flex-1 text-left truncate">{si.address}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
+            {delegatedMailboxes.length > 0 && (
+              <>
+                <div className="mt-5 mb-1 pl-2.5 text-[12px] font-medium text-[var(--env-sidebar-muted)]">
+                  Shared with me
+                </div>
+                <div className="space-y-px">
+                  {delegatedMailboxes.map((d) => {
+                    const active = activeDelegateId === d.owner.id;
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        title={d.access === "send" ? "You can read and send as them" : "You can read"}
+                        onClick={() => {
+                          setActiveSharedId("");
+                          setActiveDelegateId(d.owner.id);
+                          setActiveLabelId("");
+                          setActiveOrgLabelId("");
+                          setSelectedId("");
+                          setDetail(null);
+                          setCheckedIds([]);
+                          setSidebarOpen(false);
+                        }}
+                        style={active ? { backgroundColor: "var(--env-nav-active)" } : undefined}
+                        className={`${navRowBase} ${active ? "font-semibold" : "hover:bg-[var(--env-sidebar-hover)]"}`}
+                      >
+                        <UserRound
+                          className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-sidebar-accent)]" : "opacity-75"}`}
+                        />
+                        <span className="flex-1 text-left truncate">{d.owner.name || d.owner.email}</span>
                       </button>
                     );
                   })}
@@ -2528,7 +2597,7 @@ export function WebmailApp({
 
               {/* Rows */}
               <div className="flex-1 overflow-y-auto pb-24 md:pb-0">
-                {folder === "spam" && !activeLabelId && !activeSharedId && quarantineItems.length > 0 && (
+                {folder === "spam" && !activeLabelId && !activeSharedId && !activeDelegateId && quarantineItems.length > 0 && (
                   <div className="border-b border-[var(--env-card-border)] bg-[#FDF1EB]/60 dark:bg-[#E8693A]/5">
                     <div className="px-4 py-2 text-[12px] font-semibold text-[var(--env-ink)] flex items-center justify-between">
                       <span>Quarantined messages ({quarantineItems.length})</span>
@@ -2577,7 +2646,7 @@ export function WebmailApp({
                     </div>
                   </div>
                 )}
-                {folder === "scheduled" && !activeLabelId && !activeSharedId ? (
+                {folder === "scheduled" && !activeLabelId && !activeSharedId && !activeDelegateId ? (
                   scheduledItems.length === 0 ? (
                     <div className="h-full min-h-[260px] flex flex-col items-center justify-center px-6 text-center">
                       <CalendarClock className="h-7 w-7 opacity-40 mb-2" />
@@ -3842,7 +3911,7 @@ export function WebmailApp({
           type="button"
           onClick={() => goToFolder("inbox")}
           className={`flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] ${
-            folder === "inbox" && !activeLabelId && !activeSharedId
+            folder === "inbox" && !activeLabelId && !activeSharedId && !activeDelegateId
               ? "font-semibold text-[var(--env-accent-ink)]"
               : "font-medium"
           }`}
