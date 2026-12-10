@@ -352,6 +352,14 @@ export function WebmailApp({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (!quickSettingsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setQuickSettingsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [quickSettingsOpen]);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [layoutMode, setLayoutMode] = useState<"column" | "row">(() => {
     if (typeof window !== "undefined") {
@@ -1493,16 +1501,19 @@ export function WebmailApp({
                     backgroundColor: "var(--env-card-bg)",
                     borderColor: "var(--env-card-border)",
                   }}
-                  className="zinq-popover origin-top-right absolute right-0 top-full mt-1.5 w-80 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-2xl border shadow-xl p-3 z-50 space-y-3 text-[#11151B] dark:text-[#EEF1EA]"
+                  className="zinq-popover origin-top-right absolute right-0 top-full mt-1.5 w-80 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-xl border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-3 z-50 space-y-3 text-[#11151B] dark:text-[#EEF1EA]"
                 >
-                  <Link
-                    href="/settings"
-                    onClick={() => setQuickSettingsOpen(false)}
-                    className="w-full h-9 rounded-xl btn-zinq-primary text-xs font-semibold flex items-center justify-center gap-2 transition"
-                  >
-                    <Settings className="h-3.5 w-3.5" />
-                    All settings
-                  </Link>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[14px] font-semibold">Quick settings</span>
+                    <Link
+                      href="/settings"
+                      onClick={() => setQuickSettingsOpen(false)}
+                      className="h-8 px-2.5 rounded-md border border-[var(--env-card-border)] text-[12.5px] font-medium flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] transition"
+                    >
+                      <Settings className="h-3.5 w-3.5" />
+                      All settings
+                    </Link>
+                  </div>
 
                   <div className="space-y-1.5 pt-1 border-t border-[var(--env-card-border)]">
                     <div className="text-[11px] font-medium text-[var(--env-muted)]">
@@ -1512,9 +1523,9 @@ export function WebmailApp({
                       <button
                         type="button"
                         onClick={() => updateLayout("column")}
-                        className={`px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                        className={`px-2.5 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
                           layoutMode === "column"
-                            ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                            ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
                             : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
@@ -1524,9 +1535,9 @@ export function WebmailApp({
                       <button
                         type="button"
                         onClick={() => updateLayout("row")}
-                        className={`px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                        className={`px-2.5 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
                           layoutMode === "row"
-                            ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                            ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
                             : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
@@ -1546,9 +1557,9 @@ export function WebmailApp({
                           key={d}
                           type="button"
                           onClick={() => updateDensity(d)}
-                          className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium capitalize cursor-pointer transition ${
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium capitalize cursor-pointer transition ${
                             density === d
-                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
                               : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                           }`}
                         >
@@ -1568,9 +1579,9 @@ export function WebmailApp({
                           key={String(on)}
                           type="button"
                           onClick={() => updateConversationView(on)}
-                          className={`px-2.5 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition ${
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition ${
                             conversationView === on
-                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
                               : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                           }`}
                         >
@@ -1591,9 +1602,9 @@ export function WebmailApp({
                           type="button"
                           onClick={() => onSelectTheme(t.id)}
                           title={t.tagline}
-                          className={`px-2.5 py-2 rounded-xl border text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer transition ${
+                          className={`px-2.5 py-2 rounded-lg border text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer transition ${
                             themeId === t.id
-                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
                               : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                           }`}
                         >
@@ -1619,9 +1630,9 @@ export function WebmailApp({
                           onClick={() => updateReadingFont(f.id)}
                           aria-pressed={readingFont === f.id}
                           style={{ fontFamily: f.stack }}
-                          className={`px-2.5 py-1.5 rounded-xl border text-left cursor-pointer transition ${
+                          className={`px-2.5 py-1.5 rounded-lg border text-left cursor-pointer transition ${
                             readingFont === f.id
-                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
+                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)]"
                               : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
                           }`}
                         >
@@ -1644,9 +1655,9 @@ export function WebmailApp({
                           onClick={() => updateTextSize(sz.id)}
                           aria-pressed={textSize === sz.id}
                           title={sz.label}
-                          className={`h-9 rounded-xl border font-semibold cursor-pointer transition ${
+                          className={`h-9 rounded-lg border font-semibold cursor-pointer transition ${
                             textSize === sz.id
-                              ? "border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
+                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)]"
                               : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                           }`}
                         >
@@ -1661,7 +1672,7 @@ export function WebmailApp({
                     <Link
                       href="/settings?tab=apps"
                       onClick={() => setQuickSettingsOpen(false)}
-                      className="w-full px-2.5 py-2 rounded-xl text-xs font-medium flex items-center gap-2 hover:bg-[var(--env-row-hover)] transition"
+                      className="w-full px-2.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--env-row-hover)] transition"
                     >
                       <Smartphone className="h-3.5 w-3.5" />
                       Connect apps &amp; devices
@@ -1888,7 +1899,14 @@ export function WebmailApp({
                 const active = !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId && folder === f.key;
                 const unread = counts[f.key]?.unread || 0;
                 const showUnreadCount = sidebarPrefs[f.key]?.showUnread !== false;
-                const badge = f.key === "inbox" && showUnreadCount ? unread : 0;
+                // Like Proton: unread for Inbox and Spam, how many are waiting for Drafts and Scheduled.
+                const badge = !showUnreadCount
+                  ? 0
+                  : f.key === "inbox" || f.key === "spam"
+                    ? unread
+                    : f.key === "drafts" || f.key === "scheduled"
+                      ? counts[f.key]?.total || 0
+                      : 0;
                 const Icon = f.icon;
                 return (
                   <button
@@ -2584,7 +2602,7 @@ export function WebmailApp({
               )}
 
               <AnnouncementBanner />
-              <RecoveryEmailNudge />
+              {folder === "inbox" && !activeLabelId && <RecoveryEmailNudge />}
 
               {/* Due Reminders Banner */}
               {dueReminders.length > 0 && (
@@ -2779,6 +2797,8 @@ export function WebmailApp({
                       !allToday &&
                       (rowIndex === 0 || dateBucket(listRows[rowIndex - 1].created_at) !== bucket);
                     const showRowAvatar = density !== "compact";
+                    // Wide list (row layout): one line per message, like Proton: sender | subject | time.
+                    const wide = layoutMode === "row";
                     return (
                       <React.Fragment key={msg.id}>
                       {showBucket && (
@@ -2799,7 +2819,7 @@ export function WebmailApp({
                             : undefined
                         }
                         className={`group relative pl-[18px] pr-3 ${
-                          density === "compact" ? "min-h-[44px] py-1.5" : "min-h-[60px] py-2.5"
+                          density === "compact" ? "min-h-[44px] py-1.5" : wide ? "min-h-[60px] md:min-h-[52px] py-2.5 md:py-2" : "min-h-[60px] py-2.5"
                         } flex items-center gap-2.5 cursor-pointer border-b border-[var(--env-border-subtle)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
                           isSelected || isChecked ? "" : "hover:bg-[var(--env-row-hover)]"
                         }`}
@@ -2848,10 +2868,14 @@ export function WebmailApp({
                           </span>
                         </button>
 
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
+                        <div
+                          className={`flex-1 min-w-0 ${
+                            wide ? "md:grid md:grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto] md:items-center md:gap-x-6" : ""
+                          }`}
+                        >
+                          <div className={`flex items-center gap-2 ${wide ? "md:contents" : ""}`}>
                             <span
-                              className={`flex-1 text-[14px] leading-5 truncate ${
+                              className={`flex-1 text-[14px] leading-5 truncate ${wide ? "md:col-start-1 md:row-start-1" : ""} ${
                                 unread
                                   ? "font-semibold text-[var(--env-text)]"
                                   : "font-normal text-[var(--env-text)] opacity-80"
@@ -2869,7 +2893,7 @@ export function WebmailApp({
                                 </span>
                               )}
                             </span>
-                            <span className="text-[13px] tabular-nums shrink-0 group-hover:hidden text-[var(--env-muted)]">
+                            <span className={`text-[13px] tabular-nums shrink-0 group-hover:hidden text-[var(--env-muted)] ${wide ? "md:col-start-3 md:row-start-1 md:text-right" : ""}`}>
                               {formatListDate(msg.created_at, timeFormat)}
                             </span>
                             <div
@@ -2877,7 +2901,7 @@ export function WebmailApp({
                                 backgroundColor: "var(--env-card-bg)",
                                 borderColor: "var(--env-card-border)",
                               }}
-                              className="hidden group-hover:flex items-center gap-0.5 -my-1 px-0.5 py-0.5 rounded-lg border shadow-xs shrink-0"
+                              className={`hidden group-hover:flex items-center gap-0.5 -my-1 px-0.5 py-0.5 rounded-lg border shadow-xs shrink-0 ${wide ? "md:col-start-3 md:row-start-1 md:justify-self-end" : ""}`}
                             >
                               <button
                                 type="button"
@@ -2919,7 +2943,7 @@ export function WebmailApp({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                          <div className={`flex items-center gap-1.5 mt-0.5 min-w-0 ${wide ? "md:mt-0 md:col-start-2 md:row-start-1" : ""}`}>
                             <p className="flex-1 min-w-0 text-[13.5px] leading-5 truncate">
                               <span
                                 className={
@@ -3174,6 +3198,8 @@ export function WebmailApp({
                     </button>
                   </div>
                 </div>
+              ) : !selectedId && filteredMessages.length === 0 ? (
+                <div className="flex-1" />
               ) : !selectedId ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
                   <MailOpen className="h-8 w-8 text-[var(--env-muted)] opacity-60" strokeWidth={1.5} />
@@ -3748,7 +3774,7 @@ export function WebmailApp({
                       {/* Smart Replies */}
                       {smartReplies.length > 0 && (
                         <div className="mt-4 sm:ml-[52px] flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-medium text-[var(--env-muted)] mr-1">
+                          <span className="basis-full text-[12px] font-medium text-[var(--env-muted)] mb-0.5">
                             {t.smartReplies}
                           </span>
                           {smartReplies.map((sr, idx) => (
@@ -3757,7 +3783,7 @@ export function WebmailApp({
                               type="button"
                               onClick={() => setQuickReply(sr)}
                               style={{ borderColor: "var(--env-card-border)" }}
-                              className="px-2.5 py-1 rounded-lg border text-xs font-medium hover:bg-[var(--env-row-hover)] transition cursor-pointer"
+                              className="h-8 px-3 rounded-lg border text-[13px] font-medium hover:bg-[var(--env-row-hover)] transition cursor-pointer"
                             >
                               {sr}
                             </button>
@@ -3950,14 +3976,14 @@ export function WebmailApp({
       )}
 
       {/* Mobile floating compose (list padding keeps it off the last row) */}
-      {!selectedId && (
+      {!selectedId && !sidebarOpen && (
         <button
           type="button"
           onClick={() => {
             setComposeInitial(undefined);
             setComposeOpen(true);
           }}
-          className="md:hidden fixed right-4 bottom-20 z-30 h-14 pl-4 pr-5 rounded-2xl btn-zinq-primary shadow-lg flex items-center gap-2 font-semibold text-sm cursor-pointer"
+          className="md:hidden fixed right-4 bottom-20 z-30 h-14 pl-4 pr-5 rounded-xl btn-zinq-primary shadow-lg flex items-center gap-2 font-semibold text-sm cursor-pointer"
           aria-label="New message"
         >
           <PenSquare className="h-5 w-5" />
