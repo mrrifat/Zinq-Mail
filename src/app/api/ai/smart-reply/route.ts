@@ -23,10 +23,12 @@ export async function POST(req: NextRequest) {
   const db = getDb();
   const msg = db
     .prepare(
-      "SELECT from_name, from_email, subject, text_body FROM messages WHERE id = ? AND user_id = ?"
+      "SELECT id, from_name, from_email, subject, text_body, html_body FROM messages WHERE id = ? AND user_id = ?"
     )
     .get(parsed.data.messageId, user.id) as
     | {
+        id: string;
+        html_body: string;
         from_name: string;
         from_email: string;
         subject: string;
@@ -38,6 +40,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Message not found" }, { status: 404 });
   }
 
-  const result = await generateSmartReplies(msg);
+  const result = await generateSmartReplies(msg, user);
   return NextResponse.json(result);
 }
