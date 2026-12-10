@@ -34,7 +34,9 @@ export type SecurityEventType =
   | "account.deletion_cancelled"
   | "delegation.granted"
   | "delegation.removed"
-  | "support.action";
+  | "support.action"
+  | "org.deletion_scheduled"
+  | "org.deletion_cancelled";
 
 export interface SecurityEvent {
   id: string;

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { isCloudEdition } from "../edition";
+import { getSendingPause } from "../superadmin/sending-health";
 
 /**
  * What an organisation may do given its billing state.
@@ -74,7 +75,28 @@ export function getOrgBillingAccess(db: DatabaseSync, orgId: string): OrgBilling
     message: null,
   };
   if (!isCloudEdition() || !orgId || orgId === PLATFORM_ORG) return open;
+  const access = billingAccess(db, orgId, open);
+  const orgStatus = db.prepare("SELECT status FROM organisations WHERE id = ?").get(orgId) as { status?: string } | undefined;
+  if (orgStatus?.status === "suspended") {
+    return {
+      ...access,
+      canSend: false,
+      canGrow: false,
+      message: "This organisation is suspended, so sending is off. Incoming mail still arrives.",
+    };
+  }
+  // Platform staff paused sending (bounces, complaints, abuse): nothing goes out.
+  if (getSendingPause(db, orgId)) {
+    return {
+      ...access,
+      canSend: false,
+      message: "Sending is paused for your organisation. Contact support@zinqmail.com.",
+    };
+  }
+  return access;
+}
 
+function billingAccess(db: DatabaseSync, orgId: string, open: OrgBillingAccess): OrgBillingAccess {
   const org = db
     .prepare("SELECT billing_status, trial_ends_at FROM organisations WHERE id = ?")
     .get(orgId) as { billing_status: string | null; trial_ends_at: string | null } | undefined;

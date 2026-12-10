@@ -16,6 +16,7 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { FREE_DOMAINS, FREE_ORG_ID, RESERVED_ALIAS_TYPE } from "./constants";
 import { isAddressRetired } from "../account/deletion";
+import { isReservedFreeName } from "./abuse-controls";
 
 export type IndividualTier = "free" | "personal";
 
@@ -257,6 +258,9 @@ export function addPersonalAlias(
   const name = localPart.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/.test(name)) {
     return { ok: false, error: "Use 3-32 letters, numbers, dots, dashes or underscores.", status: 400 };
+  }
+  if (isReservedFreeName(db, name)) {
+    return { ok: false, error: "That name is reserved.", status: 409 };
   }
   if (listPersonalAliases(db, user.email).length >= TIER_LIMITS.personal.extraAliases) {
     return { ok: false, error: `You can have up to ${TIER_LIMITS.personal.extraAliases} aliases.`, status: 403 };

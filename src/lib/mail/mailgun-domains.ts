@@ -258,3 +258,14 @@ export function resolveMailgunRoute(senderDomain: string): MailgunRoute | null {
   }
   return mailgunStateFor(domain) === "active" ? { key, domain } : null;
 }
+
+/** For the status page: can we reach Mailgun with our account key? */
+export async function pingMailgun(): Promise<"ok" | "off" | string> {
+  if (!accountKey()) return "off";
+  try {
+    const res = await mailgunFetch("/v4/domains?limit=1");
+    return res.ok ? "ok" : `HTTP ${res.status}`;
+  } catch (err) {
+    return err instanceof Error ? err.message : "unreachable";
+  }
+}

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { addSuppression } from "@/lib/mail/suppression";
+import { recordMailEvent } from "@/lib/superadmin/sending-health";
 
 function verifyMailgunSignature(
   signingKey: string,
@@ -31,6 +32,8 @@ export async function POST(req: NextRequest) {
       event?: string;
       severity?: string;
       recipient?: string;
+      envelope?: { sender?: string };
+      message?: { headers?: { from?: string } };
     };
   } | null;
 
@@ -72,6 +75,10 @@ export async function POST(req: NextRequest) {
   ) {
     const db = getDb();
     addSuppression(db, recipient, eventType, "mailgun");
+    // Kept per sending domain for the platform's sending-health view.
+    const sender = (evt?.envelope?.sender || evt?.message?.headers?.from || "").toLowerCase();
+    const senderDomain = (sender.match(/@([a-z0-9.-]+)/) || [])[1] || "";
+    recordMailEvent(db, eventType === "complained" ? "complained" : "bounced", recipient, senderDomain);
   }
 
   return NextResponse.json({ ok: true });

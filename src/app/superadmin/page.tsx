@@ -6,6 +6,11 @@ import { ZinqSelect } from "@/components/ZinqSelect";
 import {
   Activity,
   AlertTriangle,
+  Ban,
+  CircleDollarSign,
+  Gauge,
+  Send,
+  UserSearch,
   ArrowLeft,
   Building2,
   ChevronDown,
@@ -23,6 +28,12 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { UsersPanel } from "@/components/superadmin/UsersPanel";
+import { RevenuePanel } from "@/components/superadmin/RevenuePanel";
+import { SendingHealthPanel } from "@/components/superadmin/SendingHealthPanel";
+import { FreeControlsPanel } from "@/components/superadmin/FreeControlsPanel";
+import { SystemPanel } from "@/components/superadmin/SystemPanel";
+import { OrgDeleteSection } from "@/components/superadmin/OrgDeleteSection";
 import { applyZinqTheme, isThemeSidebarLight, resolveActiveTheme, type ThemeId } from "@/lib/themes";
 
 interface SuperOrgRow {
@@ -117,7 +128,18 @@ interface ConfirmDialogState {
   onConfirm: () => Promise<void>;
 }
 
-type SuperTab = "orgs" | "abuse" | "ips" | "ops" | "staff" | "activity";
+type SuperTab =
+  | "orgs"
+  | "users"
+  | "revenue"
+  | "sending"
+  | "free"
+  | "abuse"
+  | "ips"
+  | "ops"
+  | "system"
+  | "staff"
+  | "activity";
 
 const PLAN_LABELS: Record<string, string> = {
   free: "Free",
@@ -164,6 +186,24 @@ function formatActionLabel(action: string): string {
   if (action === "ip.removed") return "Removed sending IP";
   if (action.startsWith("abuse.")) return `Abuse case: ${action.slice(6).replace(/_/g, " ")}`;
   if (action.startsWith("job.")) return `Job: ${action.slice(4).replace(/_/g, " ")}`;
+  const more: Record<string, string> = {
+    "org.delete_scheduled": "Scheduled organisation deletion",
+    "org.delete_cancelled": "Cancelled organisation deletion",
+    "support.reset_2fa": "Reset a user's 2FA",
+    "support.suspend": "Suspended a user",
+    "support.unsuspend": "Switched a user back on",
+    "support.clear_rate_limits": "Cleared sign-in limits",
+    "support.resend_invite": "Resent an invite",
+    "sending.paused": "Paused sending",
+    "sending.resumed": "Resumed sending",
+    "free.block_added": "Blocked a sign-up source",
+    "free.block_removed": "Removed a sign-up block",
+    "free.name_reserved": "Reserved a free name",
+    "free.name_released": "Released a free name",
+    "announcement.created": "Published a notice",
+    "announcement.ended": "Ended a notice",
+  };
+  if (more[action]) return more[action];
   return action;
 }
 
@@ -428,6 +468,10 @@ export default function SuperAdminPage() {
     allowed: boolean;
   }> = [
     { key: "orgs", label: "Organisations", Icon: Building2, badge: String(orgs.length), allowed: true },
+    { key: "users", label: "Users", Icon: UserSearch, allowed: !me || can("orgs:read") },
+    { key: "revenue", label: "Revenue", Icon: CircleDollarSign, allowed: !me || can("billing:read") },
+    { key: "sending", label: "Sending health", Icon: Send, allowed: !me || can("abuse:read") },
+    { key: "free", label: "Free mail", Icon: Ban, allowed: !me || can("abuse:read") },
     {
       key: "abuse",
       label: "Abuse & billing",
@@ -450,6 +494,7 @@ export default function SuperAdminPage() {
       badge: errors.length > 0 ? String(errors.length) : undefined,
       allowed: !me || can("ops:read"),
     },
+    { key: "system", label: "System", Icon: Gauge, allowed: !me || can("ops:read") },
     {
       key: "staff",
       label: "Platform staff",
@@ -1210,6 +1255,14 @@ export default function SuperAdminPage() {
                 )
               )}
 
+              {tab === "users" && me && (
+                <UsersPanel canWrite={can("orgs:write")} isPlatformOwner={me.staffRole === "owner"} />
+              )}
+              {tab === "revenue" && me && <RevenuePanel />}
+              {tab === "sending" && me && <SendingHealthPanel canWrite={can("abuse:write")} />}
+              {tab === "free" && me && <FreeControlsPanel canWrite={can("abuse:write")} />}
+              {tab === "system" && me && <SystemPanel canWriteAnnouncements={can("ops:write")} />}
+
               {tab === "activity" && (
                 deniedSections.activity ? (
                   <p className="text-[13px] text-[var(--env-muted)]">You don&apos;t have access to this section.</p>
@@ -1472,6 +1525,15 @@ export default function SuperAdminPage() {
                     </a>
                   </div>
                 </div>
+              )}
+
+              {me?.staffRole === "owner" && (
+                <OrgDeleteSection
+                  key={selectedOrg.id}
+                  orgId={selectedOrg.id}
+                  orgName={selectedOrg.name}
+                  onChanged={() => void load()}
+                />
               )}
 
               {auditAllowed && (

@@ -23,7 +23,7 @@ export const ACCOUNT_DELETE_GRACE_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Rows here are records, not user content: the purge keeps them. */
-const KEEP_TABLES = new Set([
+export const KEEP_TABLES = new Set([
   "users",
   "account_deletions",
   "org_deletions",
@@ -195,8 +195,8 @@ function restore(db: DatabaseSync, row: DeletionRow) {
   db.prepare("UPDATE users SET status = ? WHERE id = ?").run(row.prev_status || "active", row.user_id);
 }
 
-/** Every table in the database that has one of these columns. */
-function tablesWithColumn(db: DatabaseSync, column: string): string[] {
+/** Every table in the database that has this column. */
+export function tablesWithColumn(db: DatabaseSync, column: string): string[] {
   if (getDatabaseDriver() === "postgres") {
     const rows = db
       .prepare(
@@ -254,7 +254,8 @@ function userAddresses(db: DatabaseSync, email: string): { addresses: string[]; 
  */
 export async function purgeUserData(
   db: DatabaseSync,
-  userId: string
+  userId: string,
+  opts: { retire?: boolean } = {}
 ): Promise<{ messages: number; blobs: number; addresses: string[] }> {
   ensureDeletionTables(db);
   const user = db.prepare("SELECT id, email, org_id FROM users WHERE id = ?").get(userId) as
@@ -323,7 +324,9 @@ export async function purgeUserData(
     // Table not created on this install yet.
   }
 
-  retireAddresses(db, addresses);
+  // Free addresses are never reused. A business keeps its own domain, so an
+  // organisation's deletion doesn't retire its addresses.
+  if (opts.retire !== false) retireAddresses(db, addresses);
   db.prepare("DELETE FROM users WHERE id = ?").run(userId);
   return { messages: msgIds.length, blobs, addresses };
 }

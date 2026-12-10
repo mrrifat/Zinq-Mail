@@ -15,6 +15,8 @@ import { scanForAbuseSignals } from "../lib/cloud/abuse";
 import { runUptimeChecks } from "../lib/monitoring/uptime";
 import { captureException } from "../lib/monitoring/sentry";
 import { purgeDueAccountDeletions } from "../lib/account/deletion";
+import { purgeDueOrgDeletions } from "../lib/account/org-deletion";
+import { removeMailgunDomain } from "../lib/mail/mailgun-domains";
 import { runBillingNoticeSweep } from "../lib/billing/notices";
 import { isCloudEdition } from "../lib/edition";
 
@@ -47,6 +49,10 @@ function registerBuiltinHandlers() {
 
   registerJobHandler("account_purge", () => {
     return purgeDueAccountDeletions(getDb());
+  });
+
+  registerJobHandler("org_purge", () => {
+    return purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain);
   });
 
   registerJobHandler("billing_notices", () => {
@@ -108,6 +114,7 @@ async function main() {
       // Every ~10 minutes: purge accounts whose grace period is over.
       if (tickCount % 120 === 1) {
         await runStep("account purge", () => purgeDueAccountDeletions(getDb()));
+        await runStep("org purge", () => purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain));
       }
       // Every hour: billing emails (each one is sent once, so repeats are safe).
       if (isCloudEdition() && tickCount % 720 === 1) {

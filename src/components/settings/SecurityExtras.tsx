@@ -40,6 +40,13 @@ const EVENT_LABELS: Record<string, string> = {
   "session.revoked": "Signed out a device",
   "org.require_2fa": "Organisation 2FA requirement changed",
   "org.ip_allowlist": "Organisation IP allowlist changed",
+  "account.deletion_scheduled": "Account deletion requested",
+  "account.deletion_cancelled": "Account deletion cancelled",
+  "delegation.granted": "Mailbox access given",
+  "delegation.removed": "Mailbox access removed",
+  "support.action": "Change made by Zinq Mail support",
+  "org.deletion_scheduled": "Organisation deletion requested",
+  "org.deletion_cancelled": "Organisation deletion cancelled",
 };
 
 export function eventLabel(type: string): string {

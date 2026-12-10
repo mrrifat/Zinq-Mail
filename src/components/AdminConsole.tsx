@@ -43,6 +43,7 @@ import { MigrationPanel } from "./MigrationPanel";
 import { EnterprisePanel } from "./EnterprisePanel";
 import { OrgSecurityPanel } from "./OrgSecurityPanel";
 import { AdminDelegationsPanel } from "./AdminDelegationsPanel";
+import { AdminDeleteOrgCard } from "./AdminDeleteOrgCard";
 import { BillingPanel } from "./BillingPanel";
 import { DeliverabilityPanel } from "./DeliverabilityPanel";
 import { LogsTracePanel } from "./LogsTracePanel";
@@ -2813,6 +2814,7 @@ export function AdminConsole() {
           </div>
         </div>
       </div>
+      {actorRole === "owner" && <AdminDeleteOrgCard />}
     </div>
   );
 

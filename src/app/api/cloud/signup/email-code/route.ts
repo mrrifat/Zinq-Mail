@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { emailRefusal } from "@/lib/free/abuse-controls";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { isCloudEdition } from "@/lib/edition";
@@ -29,6 +30,8 @@ export async function POST(req: NextRequest) {
   if (!(await verifyTurnstileToken(parsed.data.turnstileToken, ip))) {
     return NextResponse.json({ error: "CAPTCHA verification failed" }, { status: 400 });
   }
+  const refused = emailRefusal(getDb(), parsed.data.email);
+  if (refused) return NextResponse.json({ error: refused }, { status: 400 });
   const issued = issueSignupCode(getDb(), parsed.data.email);
   if (!issued.ok) {
     return NextResponse.json({ error: issued.error }, { status: 429 });

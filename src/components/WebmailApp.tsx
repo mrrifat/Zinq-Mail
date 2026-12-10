@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarInviteCard } from "./CalendarInviteCard";
 import { DetectedEventBanner } from "./DetectedEventBanner";
 import { RecoveryEmailNudge } from "./RecoveryEmailNudge";
+import { AnnouncementBanner } from "./AnnouncementBanner";
 import {
   Inbox,
   Star,
@@ -2569,6 +2570,7 @@ export function WebmailApp({
                 </div>
               )}
 
+              <AnnouncementBanner />
               <RecoveryEmailNudge />
 
               {/* Due Reminders Banner */}
