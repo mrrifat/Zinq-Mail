@@ -461,3 +461,11 @@ select {
 :root[data-theme="forest"] { --env-accent-ink: #047857; }
 :root[data-theme="paper"] { --env-accent-ink: #B45309; }
 :root[data-theme="sunset"] { --env-accent-ink: #BE123C; }
+
+/* Print only the open message, not the whole webmail. */
+@media print {
+  body * { visibility: hidden; }
+  .zq-print-area, .zq-print-area * { visibility: visible; }
+  .zq-print-area { position: absolute; inset: 0 auto auto 0; width: 100%; height: auto; overflow: visible !important; }
+  .zq-no-print, .zq-print-area .zq-no-print * { display: none !important; }
+}

@@ -71,8 +71,9 @@ interface Translation {
 }
 
 const bannerStyle: React.CSSProperties = {
-  background: "color-mix(in srgb, var(--env-accent) 6%, var(--env-card-bg))",
-  borderColor: "color-mix(in srgb, var(--env-accent) 24%, var(--env-card-border))",
+  // Quiet, like the rest of the reading pane: copper is kept for Send.
+  background: "var(--env-card-bg)",
+  borderColor: "var(--env-card-border)",
 };
 
 function LanguageMenu({
@@ -123,7 +124,7 @@ function LanguageMenu({
           style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
           className="absolute left-0 top-full z-50 mt-1.5 w-52 max-h-72 overflow-y-auto rounded-xl border p-1.5 shadow-xl"
         >
-          <div className="px-2.5 pb-1 pt-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--env-muted)]">
+          <div className="px-2.5 pb-1 pt-0.5 text-[12px] font-medium text-[var(--env-muted)]">
             Translate to
           </div>
           {languages
@@ -288,10 +289,10 @@ export function TranslatableEmailBody({
     banner = (
       <div
         style={bannerStyle}
-        className="mb-4 flex items-start gap-3 rounded-xl border px-3.5 py-3 text-[13px]"
+        className="mb-4 flex items-start gap-3 rounded-lg border px-3.5 py-3 text-[13px]"
         role="status"
       >
-        <span className="mt-px flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--env-accent-soft)] text-[var(--env-accent)]">
+        <span className="mt-px flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--env-row-hover)] text-[var(--env-muted)]">
           {phase === "loading" ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           ) : (
@@ -313,7 +314,7 @@ export function TranslatableEmailBody({
                 <button
                   type="button"
                   onClick={() => translate(target)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--env-accent)] px-3 text-[12.5px] font-semibold text-[var(--env-on-accent)] shadow-sm transition hover:bg-[var(--env-accent-hover)] cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-[12.5px] font-semibold transition hover:bg-[var(--env-row-hover)] cursor-pointer"
                 >
                   Translate to {nameOf(target)}
                 </button>
