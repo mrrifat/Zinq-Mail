@@ -54,17 +54,20 @@
 :root[data-theme="zinq-dark"],
 :root.dark[data-theme="zinq-light"],
 :root.dark:not([data-theme]) {
-  --env-sidebar-bg: #11141A;
-  --env-sidebar-border: rgba(255, 255, 255, 0.07);
-  --env-sidebar-fg: #ECEEF2;
-  --env-sidebar-muted: #8B93A3;
-  --env-sidebar-hover: rgba(255, 255, 255, 0.055);
+  /* Soft charcoal, not black: three calm layers (sidebar/canvas, card, raised) */
+  --env-sidebar-bg: #17191E;
+  --env-sidebar-border: rgba(255, 255, 255, 0.06);
+  --env-sidebar-fg: #E6E8EC;
+  --env-sidebar-muted: #979FAC;
+  --env-sidebar-hover: rgba(255, 255, 255, 0.05);
   --env-sidebar-is-light: 0;
-  --env-canvas-bg: #0D0F13;
-  --env-card-bg: #161920;
-  --env-card-border: rgba(255, 255, 255, 0.08);
-  --env-border-subtle: rgba(255, 255, 255, 0.05);
-  --env-text: #ECEEF2;
+  --env-canvas-bg: #17191E;
+  --env-card-bg: #1E2128;
+  --env-card-border: rgba(255, 255, 255, 0.07);
+  --env-border-subtle: rgba(255, 255, 255, 0.045);
+  --env-text: #E6E8EC;
+  --env-muted: #979FAC;
+  --env-row-hover: rgba(255, 255, 255, 0.035);
   --env-accent: #C94A1E;
   --env-on-accent: #FFFFFF;
   --env-accent-hover: #B13D16;

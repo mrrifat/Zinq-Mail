@@ -10,11 +10,11 @@ export function SectionHeader({
   description: string;
 }) {
   return (
-    <div className="mb-6">
-      <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em] text-[#111827] dark:text-[#EEF1EA]">
+    <div className="mb-8">
+      <h1 className="text-[26px] leading-8 font-semibold tracking-[-0.015em] text-[var(--env-text)]">
         {title}
       </h1>
-      <p className="mt-1 text-[13px] leading-relaxed text-[var(--env-muted)]">
+      <p className="mt-2 text-[14px] leading-relaxed text-[var(--env-muted)] max-w-[560px]">
         {description}
       </p>
     </div>
@@ -66,13 +66,13 @@ export function SettingCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="pt-8 first:pt-0 border-t first:border-t-0 border-[var(--env-card-border)] space-y-4">
+    <section className="pt-10 first:pt-0 space-y-5">
       <div>
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#111827] dark:text-[#EEF1EA]">
+        <h2 className="text-[16px] leading-6 font-semibold tracking-[-0.01em] text-[var(--env-text)]">
           {title}
         </h2>
         {description && (
-          <p className="mt-0.5 text-[13px] text-[var(--env-muted)] max-w-[480px]">
+          <p className="mt-1 text-[13.5px] text-[var(--env-muted)] max-w-[560px]">
             {description}
           </p>
         )}
@@ -94,7 +94,7 @@ export function SettingRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div className="min-w-0 max-w-[480px]">
         {htmlFor ? (
           <label

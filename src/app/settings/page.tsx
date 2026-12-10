@@ -84,6 +84,14 @@ const SECTION_GROUPS: SectionGroup[] = [
   "Data & Developers",
 ];
 
+/** Sentence-case headings shown above each group in the settings sidebar. */
+const GROUP_HEADINGS: Record<SectionGroup, string> = {
+  General: "General",
+  "Mail & Workflow": "Mail",
+  "Security & Apps": "Security and apps",
+  "Data & Developers": "Data and developers",
+};
+
 const SECTIONS: SectionDef[] = [
   { id: "account", label: "Account", group: "General", keywords: "name avatar timezone language date time plan storage", icon: User },
   { id: "appearance", label: "Appearance", group: "General", keywords: "theme dark mode accent cream", icon: Palette },
@@ -422,12 +430,16 @@ function SettingsPageInner() {
       </header>
 
       {/* Main 2-Column Settings Shell */}
-      <div className="flex-1 max-w-6xl w-full mx-auto flex flex-col md:flex-row gap-6 p-4 md:p-6">
-        {/* Left Navigation Column */}
+      <div className="flex-1 w-full flex flex-col md:flex-row">
+        {/* Left Navigation Column: a full-height sidebar, like the mail sidebar */}
         <aside
+          style={{
+            backgroundColor: "var(--env-sidebar-bg)",
+            borderColor: "var(--env-sidebar-border)",
+          }}
           className={`${
             mobileDrillIn ? "hidden md:block" : "block"
-          } w-full md:w-60 shrink-0 space-y-3`}
+          } w-full md:w-[272px] shrink-0 space-y-5 p-4 md:px-4 md:py-6 md:border-r md:sticky md:top-[52px] md:h-[calc(100dvh-52px)] md:overflow-y-auto`}
         >
           <div className="relative">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--env-muted)]" />
@@ -455,7 +467,7 @@ function SettingsPageInner() {
             )}
           </div>
 
-          <nav aria-label="Settings sections" className="space-y-4">
+          <nav aria-label="Settings sections" className="space-y-5">
             {(searchQuery.trim() ? [null] : SECTION_GROUPS).map((group) => {
               const items = group
                 ? filteredSections.filter((s) => s.group === group)
@@ -463,6 +475,11 @@ function SettingsPageInner() {
               if (items.length === 0) return null;
               return (
                 <div key={group ?? "search"} className="space-y-0.5">
+                  {group && (
+                    <div className="px-3 pb-1.5 text-[12px] font-medium text-[var(--env-muted)]">
+                      {GROUP_HEADINGS[group]}
+                    </div>
+                  )}
                   {items.map((sec) => {
                     const Icon = sec.icon;
                     const active = activeSection === sec.id;
@@ -479,16 +496,16 @@ function SettingsPageInner() {
                             ? { backgroundColor: "var(--env-nav-active)" }
                             : undefined
                         }
-                        className={`relative w-full min-h-[44px] sm:min-h-[32px] px-2.5 rounded-lg text-[13px] font-medium flex items-center justify-between gap-2.5 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
+                        className={`relative w-full min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-[14px] font-medium flex items-center justify-between gap-3 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
                           active
                             ? "text-[var(--env-accent-ink)]"
-                            : "text-[var(--env-muted)] hover:text-[#111827] dark:hover:text-[#EEF1EA] hover:bg-[var(--env-row-hover)]"
+                            : "text-[var(--env-text)] hover:bg-[var(--env-sidebar-hover)]"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <Icon
                             className={`w-[18px] h-[18px] shrink-0 ${
-                              active ? "text-[var(--env-accent-ink)]" : "opacity-80"
+                              active ? "text-[var(--env-accent-ink)]" : "text-[var(--env-muted)]"
                             }`}
                           />
                           <span className="truncate">{sec.label}</span>
@@ -512,8 +529,9 @@ function SettingsPageInner() {
         <main
           className={`${
             mobileDrillIn ? "block" : "hidden md:block"
-          } flex-1 min-w-0 max-w-3xl pb-24`}
+          } flex-1 min-w-0 px-4 pt-4 pb-28 md:px-12 md:pt-10`}
         >
+          <div className="max-w-[760px]">
           <div className="md:hidden mb-4">
             <button
               type="button"
@@ -530,7 +548,7 @@ function SettingsPageInner() {
               role="status"
               className={`mb-4 rounded-lg px-4 py-2.5 text-xs font-medium border ${
                 banner.type === "ok"
-                  ? "bg-[#EFF8D8] border-[#E8693A] text-[#1F3A03]"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-500/10 dark:border-emerald-500/25 dark:text-emerald-300"
                   : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
               }`}
             >
@@ -612,6 +630,7 @@ function SettingsPageInner() {
           {activeSection === "shortcuts" && (
             <SectionShortcuts prefs={draftPrefs} onChange={updateDraftPrefs} />
           )}
+          </div>
 
           {/* Sticky Save / Discard Bar (only appears when dirty) */}
           {isDirty && (
@@ -620,7 +639,7 @@ function SettingsPageInner() {
                 backgroundColor: "var(--env-card-bg)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="zinq-popover origin-bottom fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[calc(100%-22rem)] max-w-3xl rounded-2xl border shadow-xl px-4 py-3 flex items-center justify-between gap-3 z-40"
+              className="zinq-popover origin-bottom fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[calc(100%-22rem)] max-w-3xl rounded-xl border shadow-[0_8px_24px_rgba(17,24,39,0.12)] px-4 py-3 flex items-center justify-between gap-3 z-40"
             >
               <span className="text-xs sm:text-sm font-medium">
                 You have unsaved changes
