@@ -21,6 +21,7 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
    - `node scripts/smoke/free.mjs http://localhost:3005` (Zinq Free: one name on both domains, held address, free users kept apart). Needs free signups open: set `FREE_MAIL_ENABLED = true` in `src/lib/marketing/flags.ts` locally, or run with `ZINQ_EDITION=free`.
    - `node scripts/smoke/personal.mjs http://localhost:3005` (Free limits and the $2 Personal upgrade: footer, 10/25 MB, IMAP, held name, 5 aliases, Creem webhooks). Needs free signups open and `CREEM_PRODUCT_PERSONAL_MONTHLY=prod_personal_m`. Free sign-ups are limited per IP per day in the `rate_limits` table: on a reused test DB, clear `free-signup%` keys first.
    - `node scripts/smoke/security.mjs http://localhost:3005` (security log, new sign-in alerts, require 2FA with setup at sign-in, IP allowlist on web and IMAP, phishing banner, S/MIME check, passkey endpoints). Run after features.mjs.
+   - `node scripts/smoke/recovery.mjs http://localhost:3005` (free sign-up recovery phrase, recovery email only after a code, phrase resets the password). Needs free signups open.
    - `node scripts/smoke/roles.mjs http://localhost:3005` (ROLES.md: admins can't touch owners or billing, last owner kept, a free user starts an organization and adds a domain; the free part needs free signups open)
 
 Business sign-ups in the scripts verify their contact email through `signup-helper.mjs`, which reads the code from `/tmp/fake.log`, so start `fake-services.mjs` before the app.

@@ -58,3 +58,13 @@ test("org contact is stored and replaced per org", () => {
   assert.equal(getOrgContact(getDb(), "org-c1"), "new@example.test");
   assert.equal(getOrgContact(getDb(), "org-none"), null);
 });
+
+test("recovery-email codes are kept apart from sign-up codes and per user", async () => {
+  const { recoveryCodeKey } = await import("../src/lib/cloud/signup-verify");
+  const db = getDb();
+  const email = "backup@example.test";
+  const code = issue(recoveryCodeKey("user-1", email));
+  assert.equal(verifySignupCode(db, email, code), false, "not usable as a sign-up code");
+  assert.equal(verifySignupCode(db, recoveryCodeKey("user-2", email), code), false, "not usable by another user");
+  assert.equal(verifySignupCode(db, recoveryCodeKey("user-1", "BACKUP@example.test"), code), true);
+});

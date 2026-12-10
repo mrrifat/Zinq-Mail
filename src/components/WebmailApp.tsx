@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarInviteCard } from "./CalendarInviteCard";
 import { DetectedEventBanner } from "./DetectedEventBanner";
+import { RecoveryEmailNudge } from "./RecoveryEmailNudge";
 import {
   Inbox,
   Star,
@@ -2482,6 +2483,8 @@ export function WebmailApp({
                   </button>
                 </div>
               )}
+
+              <RecoveryEmailNudge />
 
               {/* Due Reminders Banner */}
               {dueReminders.length > 0 && (
