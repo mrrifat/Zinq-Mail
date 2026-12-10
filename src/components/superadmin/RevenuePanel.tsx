@@ -16,9 +16,9 @@ interface Revenue {
 const usd = (n: number) => `$${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 function SignupChart({ data }: { data: Revenue["signups"] }) {
-  const W = 640;
-  const H = 160;
-  const pad = 24;
+  const W = 1040;
+  const H = 170;
+  const pad = 6;
   const max = Math.max(1, ...data.map((d) => Math.max(d.business, d.free)));
   const x = (i: number) => pad + (i * (W - pad * 2)) / Math.max(1, data.length - 1);
   const y = (v: number) => H - pad - (v * (H - pad * 2)) / max;
@@ -26,22 +26,18 @@ function SignupChart({ data }: { data: Revenue["signups"] }) {
     data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(" ");
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-40" role="img" aria-label="Sign-ups per day for the last 30 days">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Sign-ups per day for the last 30 days">
         <line x1={pad} x2={W - pad} y1={H - pad} y2={H - pad} className="stroke-[var(--env-card-border)]" />
         <line x1={pad} x2={W - pad} y1={pad} y2={pad} className="stroke-[var(--env-card-border)]" strokeDasharray="3 4" />
-        <text x={pad} y={pad - 6} className="fill-[var(--env-muted)] text-[10px]">
-          {max}
-        </text>
         <path d={line("free")} fill="none" strokeWidth={1.75} className="stroke-[#9CA3AF]" />
         <path d={line("business")} fill="none" strokeWidth={2} className="stroke-[#1F2937] dark:stroke-[#E5E7EB]" />
-        <text x={pad} y={H - 6} className="fill-[var(--env-muted)] text-[10px]">
-          {data[0]?.day.slice(5)}
-        </text>
-        <text x={W - pad} y={H - 6} textAnchor="end" className="fill-[var(--env-muted)] text-[10px]">
-          {data[data.length - 1]?.day.slice(5)}
-        </text>
       </svg>
-      <div className="mt-1 flex gap-4 text-[12.5px] text-[var(--env-muted)]">
+      <div className="flex justify-between text-[11.5px] text-[var(--env-muted)] tabular-nums">
+        <span>{data[0]?.day.slice(5)}</span>
+        <span>Highest day: {max}</span>
+        <span>{data[data.length - 1]?.day.slice(5)}</span>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-4 text-[12.5px] text-[var(--env-muted)]">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-0.5 w-4 bg-[#1F2937] dark:bg-[#E5E7EB]" />
           Business organisations

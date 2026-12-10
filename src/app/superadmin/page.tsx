@@ -453,8 +453,8 @@ export default function SuperAdminPage() {
     return auditEntries.filter((e) => e.target === selectedOrg.id).slice(0, 10);
   }, [auditEntries, selectedOrg]);
 
-  const totalSendsToday = orgs.reduce((s, o) => s + (o.sends_today || 0), 0);
-  const totalMailboxes = orgs.reduce((s, o) => s + (o.mailbox_count || 0), 0);
+  const totalSendsToday = orgs.reduce((s, o) => s + Number(o.sends_today || 0), 0);
+  const totalMailboxes = orgs.reduce((s, o) => s + Number(o.mailbox_count || 0), 0);
   const openAbuseCount = cases.filter((c) => c.status === "open").length;
   const activeAlertsCount = alerts.filter((a) => !a.acknowledged).length;
 
