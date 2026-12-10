@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { REF_COOKIE, saveOrgReferral } from "@/lib/cloud/affiliate";
+import { applyPendingRewards } from "@/lib/cloud/referrals";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -98,6 +99,12 @@ export async function POST(req: NextRequest) {
   );
 
   saveOrgReferral(orgId, req.cookies.get(REF_COOKIE)?.value);
+  // Free months earned by referring teams while on a free address lengthen the new trial.
+  try {
+    applyPendingRewards(db, user.id);
+  } catch (err) {
+    console.error("[Zinq Referral] could not apply rewards:", err);
+  }
 
   return NextResponse.json(
     {

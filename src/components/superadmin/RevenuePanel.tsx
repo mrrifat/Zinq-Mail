@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Empty, Section, cardCls, fmtDate } from "./ui";
+import { ReferralRewards } from "./ReferralRewards";
 
 interface Revenue {
   mrrUsd: number;
@@ -151,6 +152,8 @@ export function RevenuePanel() {
           <NameDateList rows={data.cancellations30d.map((c) => ({ id: c.orgId, name: c.name, at: c.at }))} />
         </Section>
       </div>
+
+      <ReferralRewards />
     </div>
   );
 }
