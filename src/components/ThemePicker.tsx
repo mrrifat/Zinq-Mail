@@ -97,13 +97,13 @@ export function ThemePicker({
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className={`zinq-popover absolute z-50 w-72 rounded-2xl border shadow-xl p-3 space-y-1.5 max-h-[80vh] overflow-y-auto text-[#11151B] dark:text-[#EEF1EA] ${
+            className={`zinq-popover absolute z-50 w-72 rounded-xl border shadow-xl p-3 space-y-1.5 max-h-[80vh] overflow-y-auto text-[#11151B] dark:text-[#EEF1EA] ${
               placement === "bottom-left"
                 ? "bottom-full left-0 mb-2 origin-bottom-left"
                 : "top-full right-0 mt-2 origin-top-right"
             }`}
           >
-            <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--env-muted)]">
+            <div className="px-2 py-1 text-[12px] font-medium text-[var(--env-muted)]">
               Zinq Mail Themes
             </div>
 

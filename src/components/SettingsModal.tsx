@@ -306,7 +306,7 @@ export function SettingsModal({
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-2xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-zinc-100"
+        className="w-full max-w-2xl max-h-[88vh] rounded-xl border shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-zinc-100"
         onClick={(e) => e.stopPropagation()}
       >
         <div

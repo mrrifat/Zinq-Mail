@@ -106,7 +106,7 @@ export default function StatusPage() {
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {data && (
           <div
-            className={`rounded-2xl border p-5 flex items-center justify-between gap-4 ${
+            className={`rounded-xl border p-5 flex items-center justify-between gap-4 ${
               data.overallStatus === "operational"
                 ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30"
                 : data.overallStatus === "degraded"
@@ -139,7 +139,7 @@ export default function StatusPage() {
           </div>
         )}
 
-        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 divide-y divide-zinc-100 dark:divide-zinc-800 overflow-hidden">
+        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 divide-y divide-zinc-100 dark:divide-zinc-800 overflow-hidden">
           {!data ? (
             <div className="p-8 text-center text-xs text-zinc-500">
               Checking system health...

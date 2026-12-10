@@ -83,7 +83,7 @@ export function DeliverabilityPanel() {
 
   if (loading && !data) {
     return (
-      <div className="rounded-2xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 text-xs text-zinc-500">
+      <div className="rounded-xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 text-xs text-zinc-500">
         Loading deliverability metrics...
       </div>
     );
@@ -91,7 +91,7 @@ export function DeliverabilityPanel() {
 
   if (error) {
     return (
-      <div className="rounded-2xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 text-xs text-zinc-600 dark:text-zinc-300">
+      <div className="rounded-xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 text-xs text-zinc-600 dark:text-zinc-300">
         {error}
       </div>
     );
@@ -123,7 +123,7 @@ export function DeliverabilityPanel() {
         {cards.map((c) => (
           <div
             key={c.label}
-            className="rounded-2xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4"
+            className="rounded-xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4"
           >
             <div className="text-[11px] font-medium text-zinc-500">{c.label}</div>
             <div className="text-2xl font-bold mt-1">{c.value}</div>
@@ -131,7 +131,7 @@ export function DeliverabilityPanel() {
         ))}
       </div>
 
-      <div className="rounded-2xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+      <div className="rounded-xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
         <div className="px-5 py-3 border-b border-[#E6E8E1] dark:border-zinc-800 text-xs font-semibold">
           Domain Authentication Health
         </div>
@@ -170,7 +170,7 @@ export function DeliverabilityPanel() {
         )}
       </div>
 
-      <div className="rounded-2xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+      <div className="rounded-xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
         <div className="px-5 py-3 border-b border-[#E6E8E1] dark:border-zinc-800 text-xs font-semibold">
           Recent Outbound Queue &amp; Retries ({data.recentQueue.length})
         </div>

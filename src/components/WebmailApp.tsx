@@ -2614,7 +2614,7 @@ export function WebmailApp({
                   role="tablist"
                   aria-label="Inbox tabs"
                   style={{ borderColor: "var(--env-card-border)" }}
-                  className="px-2 border-b flex items-stretch gap-1 overflow-x-auto"
+                  className="@container px-2 border-b flex items-stretch gap-0.5 overflow-x-auto [scrollbar-width:none]"
                 >
                   {(
                     [
@@ -2635,13 +2635,13 @@ export function WebmailApp({
                           setInboxTab(key);
                           setCheckedIds([]);
                         }}
-                        className={`relative h-10 px-2.5 flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors ${
+                        className={`relative h-10 px-2 @sm:px-2.5 shrink-0 flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors ${
                           active
                             ? "font-semibold text-[var(--env-text)]"
                             : "font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]"
                         }`}
                       >
-                        <Icon className="h-4 w-4" />
+                        <Icon className="hidden @sm:block h-4 w-4 shrink-0" />
                         {label}
                         {unreadInTab > 0 && (
                           <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--env-row-hover)] text-[11px] font-semibold tabular-nums flex items-center justify-center">
@@ -3375,9 +3375,9 @@ export function WebmailApp({
                   {/* Reading toolbar */}
                   <div
                     style={{ borderColor: "var(--env-card-border)" }}
-                    className="h-12 px-3 sm:px-4 border-b flex items-center justify-between gap-2 shrink-0"
+                    className="@container h-12 px-3 sm:px-4 border-b flex items-center justify-between gap-2 shrink-0"
                   >
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5 @md:gap-1 min-w-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -3396,11 +3396,11 @@ export function WebmailApp({
                         type="button"
                         onClick={() => openReply(detail.message, false)}
                         style={{ borderColor: "var(--env-card-border)" }}
-                        className="h-8 px-3 rounded-md border text-[13px] font-medium flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        className="h-8 px-3 rounded-md border text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:bg-[var(--env-row-hover)] cursor-pointer"
                         title="Reply"
                       >
                         <Reply className="h-4 w-4" />
-                        <span>Reply</span>
+                        <span className="hidden @xs:inline">Reply</span>
                       </button>
                       {[...detail.message.to_emails, ...(detail.message.cc_emails || [])].filter(
                         (e) => e && e.toLowerCase() !== user.email.toLowerCase()
@@ -3408,43 +3408,43 @@ export function WebmailApp({
                         <button
                           type="button"
                           onClick={() => openReply(detail.message, false, true)}
-                          className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                          className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                           title="Reply all"
                           aria-label="Reply all"
                         >
                           <ReplyAll className="h-4 w-4" />
-                          <span className="hidden lg:inline">Reply all</span>
+                          <span className="hidden @3xl:inline">Reply all</span>
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => openReply(detail.message, true)}
-                        className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                         title="Forward"
                       >
                         <Forward className="h-4 w-4" />
-                        <span className="hidden sm:inline">Forward</span>
+                        <span className="hidden @2xl:inline">Forward</span>
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5 @md:gap-1 min-w-0">
                       <button
                         type="button"
                         onClick={() =>
                           patchMessage(detail.message.id, { folder: "archive" }, "Moved to Archive")
                         }
-                        className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                         title="Archive"
                         aria-label="Archive"
                       >
                         <Archive className="h-4 w-4" />
-                        <span className="hidden md:inline">Archive</span>
+                        <span className="hidden @xl:inline">Archive</span>
                       </button>
                       {detail.message.folder === "trash" ? (
                         <button
                           type="button"
                           onClick={() => deleteForever(detail.message.id)}
-                          className="h-8 px-2.5 rounded-md text-[13px] font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
+                          className="h-8 px-2.5 rounded-md text-[13px] font-medium whitespace-nowrap shrink-0 text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
                         >
                           Delete forever
                         </button>
@@ -3454,12 +3454,12 @@ export function WebmailApp({
                           onClick={() =>
                             patchMessage(detail.message.id, { folder: "trash" }, "Moved to Trash")
                           }
-                          className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
+                          className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
                           title="Delete"
                           aria-label="Delete"
                         >
                           <Trash2 className="h-4 w-4" />
-                          <span className="hidden md:inline">Delete</span>
+                          <span className="hidden @xl:inline">Delete</span>
                         </button>
                       )}
 
@@ -3839,6 +3839,9 @@ export function WebmailApp({
                                 To: {msg.to_emails.join(", ")}
                                 {msg.cc_emails?.length ? ` · Cc: ${msg.cc_emails.join(", ")}` : ""}
                               </div>
+                              <time className="sm:hidden block text-[12px] text-[var(--env-muted)] tabular-nums">
+                                {formatFullDate(msg.created_at)}
+                              </time>
                               {msg.sender_meta && msg.sender_meta.sent_by_email !== msg.from_email && (
                                 <div className="text-[12px] text-[var(--env-muted)] mt-0.5">
                                   Sent by {msg.sender_meta.sent_by_name || msg.sender_meta.sent_by_email} on behalf of {msg.from_name || msg.sender_meta.on_behalf_of}
@@ -3846,7 +3849,7 @@ export function WebmailApp({
                               )}
                             </div>
                             <time
-                              className="text-[12px] text-[var(--env-muted)] shrink-0 tabular-nums text-right"
+                              className="hidden sm:block text-[12px] text-[var(--env-muted)] shrink-0 tabular-nums text-right"
                               title={formatFullDate(msg.created_at)}
                             >
                               {formatFullDate(msg.created_at)}

@@ -187,7 +187,7 @@ export function LogsTracePanel() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[12.5px]">
-                <thead className="text-[11px] uppercase tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
+                <thead className="text-[12px] tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Direction</th>
                     <th className="px-3 py-3 font-semibold">From / To</th>
@@ -275,7 +275,7 @@ export function LogsTracePanel() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[12.5px]">
-                <thead className="text-[11px] uppercase tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
+                <thead className="text-[12px] tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Action</th>
                     <th className="px-3 py-3 font-semibold">Target</th>

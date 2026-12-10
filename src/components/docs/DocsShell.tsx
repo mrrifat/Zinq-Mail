@@ -257,7 +257,7 @@ export function DocsShell({
         if (items.length === 0) return null;
         return (
           <div key={cat}>
-            <div className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="px-3 mb-1.5 text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">
               {cat}
             </div>
             <ul className="space-y-0.5">
@@ -676,7 +676,7 @@ export function DocsShell({
         <aside className="hidden xl:block">
           <div className="sticky top-24 space-y-6">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5A6370] dark:text-[#9AA3AE] mb-2.5">
+              <div className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE] mb-2.5">
                 On this page
               </div>
               <ul className="space-y-1.5 border-l border-[#E3E6DE] dark:border-[#262E38]">

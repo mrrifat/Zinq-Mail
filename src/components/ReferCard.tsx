@@ -14,7 +14,7 @@ const INFO_URL = "https://zinqmail.com/affiliates";
 export function ReferCard({ compact = false }: { compact?: boolean }) {
   const join = AFFILIATE_JOIN_URL || INFO_URL;
   return (
-    <section className="rounded-2xl border border-[#F6C2A8] bg-[#FDF1EB] p-5 dark:border-[#7A3A1E] dark:bg-[#2A1A12]">
+    <section className="rounded-xl border border-[#F6C2A8] bg-[#FDF1EB] p-5 dark:border-[#7A3A1E] dark:bg-[#2A1A12]">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex gap-3">
           <Gift className="mt-0.5 h-5 w-5 shrink-0 text-[#B4481C] dark:text-[#F09F7A]" />

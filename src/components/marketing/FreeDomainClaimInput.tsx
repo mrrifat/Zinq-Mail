@@ -25,7 +25,7 @@ export function FreeDomainClaimInput({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mt-8 flex w-full max-w-xl flex-col gap-2.5 rounded-2xl border border-[#11151B]/12 bg-white p-2 shadow-sm sm:flex-row sm:items-center"
+      className="mt-8 flex w-full max-w-xl flex-col gap-2.5 rounded-xl border border-[#11151B]/12 bg-white p-2 shadow-sm sm:flex-row sm:items-center"
     >
       <div className="flex flex-1 items-center px-3 py-1.5 font-mono text-base sm:text-lg">
         <input

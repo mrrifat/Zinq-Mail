@@ -99,7 +99,7 @@ export default function AffiliatesPage() {
 
         <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(({ icon: Icon, title, body }, i) => (
-            <div key={title} className="rounded-2xl border border-[#E3E6DE] bg-white p-6">
+            <div key={title} className="rounded-xl border border-[#E3E6DE] bg-white p-6">
               <Icon className="h-5 w-5 text-copper-700" />
               <h2 className="mt-3 text-sm font-semibold text-[#11151B]">
                 {i + 1}. {title}
@@ -109,7 +109,7 @@ export default function AffiliatesPage() {
           ))}
         </div>
 
-        <div className="mt-16 rounded-2xl border border-[#E3E6DE] bg-white p-8">
+        <div className="mt-16 rounded-xl border border-[#E3E6DE] bg-white p-8">
           <h2 className="text-xl font-bold text-[#11151B]">What a referral is worth</h2>
           <p className="mt-2 text-sm text-[#5A6370]">
             A team on the $19/month plan, billed yearly, pays $228 a year. You earn $

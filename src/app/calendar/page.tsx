@@ -440,7 +440,7 @@ export default function CalendarPage() {
             type="button"
             onClick={() => setCursorDate(today)}
             style={{ borderColor: "var(--env-card-border)" }}
-            className="h-8 px-2.5 rounded-lg border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+            className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-lg border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
             title="Today (T)"
           >
             Today
@@ -463,7 +463,7 @@ export default function CalendarPage() {
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
-          <h1 className="font-[family-name:var(--font-display)] text-sm sm:text-base font-semibold tracking-[-0.01em] truncate">
+          <h1 className="hidden sm:block text-sm sm:text-base font-semibold tracking-[-0.01em] truncate">
             {periodTitle}
           </h1>
         </div>
@@ -544,7 +544,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="rounded-2xl border p-3"
+            className="rounded-xl border p-3"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold">
@@ -615,7 +615,7 @@ export default function CalendarPage() {
 
           {/* Calendars Toggle */}
           <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--env-muted)] px-1">
+            <div className="text-[12px] font-medium text-[var(--env-muted)] px-1">
               Calendars
             </div>
             <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
@@ -658,7 +658,7 @@ export default function CalendarPage() {
                 backgroundColor: "var(--env-card-bg)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="rounded-2xl border p-3.5 space-y-2.5"
+              className="rounded-xl border p-3.5 space-y-2.5"
             >
               <div className="flex items-center gap-2 text-xs font-semibold">
                 <Users className="w-3.5 h-3.5 text-[var(--env-accent-ink)]" />
@@ -747,7 +747,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="rounded-2xl border p-3.5 space-y-2.5 text-xs"
+            className="rounded-xl border p-3.5 space-y-2.5 text-xs"
           >
             <div className="flex items-center gap-2 font-semibold">
               <Smartphone className="w-3.5 h-3.5 text-[var(--env-accent-ink)]" />
@@ -854,7 +854,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="flex-1 rounded-2xl border overflow-hidden flex flex-col min-h-[540px]"
+            className="flex-1 rounded-xl border overflow-hidden flex flex-col min-h-[540px]"
           >
             {loading && visibleEvents.length === 0 ? (
               <div className="flex-1 flex items-center justify-center text-xs text-[var(--env-muted)]">
@@ -1128,7 +1128,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="zinq-popover w-full max-w-md rounded-2xl border shadow-2xl p-5 space-y-4"
+            className="zinq-popover w-full max-w-md rounded-xl border shadow-2xl p-5 space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -1223,7 +1223,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="zinq-popover w-full max-w-md rounded-2xl border shadow-2xl p-5 space-y-3.5"
+            className="zinq-popover w-full max-w-md rounded-xl border shadow-2xl p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between">
               <h2 className="font-[family-name:var(--font-display)] text-base font-semibold">

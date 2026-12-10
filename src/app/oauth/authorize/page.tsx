@@ -136,7 +136,7 @@ function OAuthAuthorizeInner() {
             backgroundColor: "var(--env-card-bg)",
             borderColor: "var(--env-card-border)",
           }}
-          className="w-full max-w-md rounded-2xl border p-6 space-y-3 text-center"
+          className="w-full max-w-md rounded-xl border p-6 space-y-3 text-center"
         >
           <XCircle className="w-8 h-8 text-red-500 mx-auto" />
           <h1 className="text-base font-semibold">Invalid authorization request</h1>
@@ -170,7 +170,7 @@ function OAuthAuthorizeInner() {
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-md rounded-2xl border p-6 shadow-sm space-y-5"
+        className="w-full max-w-md rounded-xl border p-6 shadow-sm space-y-5"
       >
         <div className="flex items-center gap-3">
           <div
@@ -190,7 +190,7 @@ function OAuthAuthorizeInner() {
         </div>
 
         <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5 space-y-2.5 text-xs">
-          <div className="font-semibold text-[11px] uppercase tracking-wider text-[var(--env-muted)]">
+          <div className="font-medium text-[12px] text-[var(--env-muted)]">
             This app will be able to:
           </div>
           <ul className="space-y-2">
