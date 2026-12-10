@@ -29,6 +29,7 @@ x-zinq-env: &zinq-env
   LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
   # Optional AI help (inbox summary, quick replies). Off when the key is empty.
   ZINQ_AI_API_KEY: ${ZINQ_AI_API_KEY:-}
+  OPENCODE_ZINQ_API: ${OPENCODE_ZINQ_API:-}
   ZINQ_AI_MODEL: ${ZINQ_AI_MODEL:-}
   ZINQ_AI_API_STYLE: ${ZINQ_AI_API_STYLE:-}
   ZINQ_AI_BASE_URL: ${ZINQ_AI_BASE_URL:-}
