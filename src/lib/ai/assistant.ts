@@ -401,22 +401,56 @@ export type WriteTone = "friendly" | "professional" | "short";
 export type RewriteAction = "improve" | "shorter" | "formal" | "friendly" | "fix";
 
 const WRITER_RULES =
-  "Write in plain, natural English (or the language the user writes in). Do not invent facts, names, prices or dates: use a placeholder in square brackets such as [date] when something is unknown. No greeting line like 'I hope this email finds you well', no em dashes, no emojis, no signature or sign-off name (the app adds the signature), no subject line inside the body.";
+  "Write in plain, natural English (or the language the user writes in). Write a complete email the person can send as it is, using only what they told you. Keep it short: under 150 words unless they ask for more. Avoid [placeholders]; use at most one, only for a detail they clearly must fill in, such as a date they did not give. No headings, no bullet templates, no 'I hope this email finds you well', no em dashes, no emojis, no sign-off name or signature (the app adds the signature).";
 
-function parseWriterJson(raw: string): { subject: string; body: string } | null {
-  const cleaned = raw.replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
-  try {
-    const parsed = JSON.parse(cleaned) as { subject?: unknown; body?: unknown };
-    if (typeof parsed.body === "string" && parsed.body.trim()) {
+function unescapeJsonText(s: string): string {
+  return s
+    .replace(/\\n/g, "\n")
+    .replace(/\\t/g, " ")
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, "\\");
+}
+
+/**
+ * Reads the writer's answer. Expected form is "Subject: ...", a blank line,
+ * then the body. Older or stray JSON answers (even cut off) are handled too,
+ * so raw JSON never lands in the email.
+ */
+export function parseWriterOutput(raw: string): { subject: string; body: string } | null {
+  let text = raw.replace(/^```\w*\s*|\s*```$/g, "").trim();
+  if (!text) return null;
+
+  if (text.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(text) as { subject?: unknown; body?: unknown };
+      if (typeof parsed.body === "string" && parsed.body.trim()) {
+        return {
+          subject: typeof parsed.subject === "string" ? parsed.subject.trim() : "",
+          body: parsed.body.trim(),
+        };
+      }
+    } catch {
+      // cut-off JSON: pull the fields out by hand
+    }
+    const subj = text.match(/"subject"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    const bodyStart = text.match(/"body"\s*:\s*"/);
+    if (bodyStart && bodyStart.index !== undefined) {
+      let body = text.slice(bodyStart.index + bodyStart[0].length);
+      const end = body.search(/(?<!\\)"\s*\}?\s*$/);
+      if (end !== -1) body = body.slice(0, end);
       return {
-        subject: typeof parsed.subject === "string" ? parsed.subject.trim() : "",
-        body: parsed.body.trim(),
+        subject: subj ? unescapeJsonText(subj[1]).trim() : "",
+        body: unescapeJsonText(body).trim(),
       };
     }
-  } catch {
-    // not JSON: use the text as the body
+    text = unescapeJsonText(text);
   }
-  return cleaned ? { subject: "", body: cleaned } : null;
+
+  const m = text.match(/^subject:\s*(.*)\n+/i);
+  if (m) {
+    return { subject: m[1].trim(), body: text.slice(m[0].length).trim() };
+  }
+  return { subject: "", body: text };
 }
 
 /** Drafts a new email or a reply from a short note. Null when AI is unavailable. */
@@ -450,11 +484,16 @@ export async function writeEmailDraft(
     user: aiUser,
     feature: "write",
     cacheKey: aiCacheKey("write", [input.tone, prompt]),
-    systemPrompt: `You help a person write ${isReply ? "a reply to an email" : "an email"}. Tone: ${toneText}. ${WRITER_RULES} Return only JSON: {"subject": "${isReply ? "" : "a short subject if the user gave none, else empty"}", "body": "the email body, starting with a short greeting such as Hi [name],"}.`,
+    systemPrompt: `You help a person write ${isReply ? "a reply to an email" : "an email"}. Tone: ${toneText}. ${WRITER_RULES} ${
+      isReply || input.subject.trim()
+        ? "Return only the email body, starting with a short greeting."
+        : "First line: 'Subject: ' and a short subject. Then a blank line, then the email body, starting with a short greeting."
+    } Plain text only, no JSON, no markdown.`,
     userPrompt: prompt,
-    maxTokens: 600,
+    maxTokens: 900,
   });
-  return raw ? parseWriterJson(raw) : null;
+  const out = raw ? parseWriterOutput(raw) : null;
+  return out && out.body ? out : null;
 }
 
 /** Rewrites the person's own text. Null when AI is unavailable. */
