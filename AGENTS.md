@@ -42,6 +42,7 @@ Access guards (`src/lib/page-guards.ts`, `src/proxy.ts`, `src/lib/platform-audit
 - Platform access comes only from `ZINQ_SUPERADMIN_EMAILS` and the `platform_staff` table. With the list empty, production and Zinq Cloud give nobody superadmin (the first-org-owner fallback works only on a local self-hosted install).
 - `src/proxy.ts` refuses state-changing `/api/` requests that carry the session cookie but come from another site (Origin or Sec-Fetch-Site). Endpoints that other servers call on purpose are listed in `CROSS_SITE_API_PREFIXES`; add new webhook or OAuth paths there.
 - Business sign-up (`/signup`, `src/lib/cloud/signup-verify.ts`) first verifies the person's current email with a 6-digit code (`/api/cloud/signup/email-code`, `/verify-email`); `/api/cloud/signup` needs the signed `verifiedToken`. That address becomes the owner's recovery email and the org billing contact (`org_contacts`), which Creem checkout uses.
+- Free sign-up returns a 12-word recovery phrase once (shown on `/welcome`, only a hash is stored). A recovery email is saved only through `/api/settings/recovery-email` after a 6-digit code; the general preferences API ignores `recoveryEmail`. The inbox shows a reminder (`RecoveryEmailNudge`) until one is added.
 - Every write in `/api/superadmin/*` and `/api/admin/jobs` calls `recordPlatformAudit`; owners read it at `GET /api/superadmin/audit`. New staff actions must do the same.
 
 Virus scanning (`src/lib/mail/clamav.ts`) is required when `ZINQ_CLAMAV_HOST` is set: inbound SMTP, sending, IMAP APPEND and imports all scan, and a clamd outage defers inbound mail with 451 instead of letting it in unscanned (`ZINQ_CLAMAV_FAIL_CLOSED=false` turns that off). The mail container logs `[ClamAV] ...` at start-up saying whether scanning works.
@@ -72,8 +73,8 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (136 tests).
-- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27.
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (137 tests).
+- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11.
 
 ## Git and deploy
 

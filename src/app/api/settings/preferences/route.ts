@@ -43,7 +43,11 @@ export async function PUT(req: NextRequest) {
     );
   }
 
+  // The recovery address changes only through /api/settings/recovery-email,
+  // which proves the user can receive mail there.
+  const { recoveryEmail: _ignored, ...patch } = parsed.data;
+  void _ignored;
   const db = getDb();
-  const preferences = saveUserPreferences(db, user.id, parsed.data);
+  const preferences = saveUserPreferences(db, user.id, patch);
   return NextResponse.json({ preferences });
 }

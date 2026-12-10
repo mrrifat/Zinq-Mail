@@ -21,6 +21,7 @@ import {
   isFreeSignupOpen,
   type FreeDomain,
 } from "@/lib/free/domains";
+import { generateRecoveryPhrase, setUserRecoveryPhrase } from "@/lib/security/account-recovery";
 
 const RESERVED_FREE_USERNAMES = new Set([
   "admin", "administrator", "postmaster", "abuse", "support", "security",
@@ -235,6 +236,12 @@ export async function POST(req: NextRequest) {
     );
   });
 
+  // Free accounts have no other address to recover with, so they get a
+  // 12-word recovery phrase now (shown once) and are asked to add a
+  // recovery email later, like Proton.
+  const recoveryPhrase = generateRecoveryPhrase();
+  setUserRecoveryPhrase(userId, recoveryPhrase);
+
   const sessionId = createUserSession(userId, {
     userAgent: req.headers.get("user-agent") || "",
     ip,
@@ -255,6 +262,7 @@ export async function POST(req: NextRequest) {
         heldEmails,
         name: parsed.data.name,
       },
+      recoveryPhrase,
     },
     { status: 201 }
   );

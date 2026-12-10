@@ -28,7 +28,8 @@ export type SecurityEventType =
   | "session.revoked_by_admin"
   | "user.offboarded"
   | "org.require_2fa"
-  | "org.ip_allowlist";
+  | "org.ip_allowlist"
+  | "recovery_email.changed";
 
 export interface SecurityEvent {
   id: string;

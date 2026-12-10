@@ -103,6 +103,11 @@ export function saveOrgContact(db: DatabaseSync, orgId: string, email: string) {
   ).run(orgId, normalizeContactEmail(email), new Date().toISOString());
 }
 
+/** Code key for confirming a recovery address, kept apart from sign-up codes. */
+export function recoveryCodeKey(userId: string, email: string): string {
+  return `recovery:${userId}:${normalizeContactEmail(email)}`;
+}
+
 export function getOrgContact(db: DatabaseSync, orgId: string): string | null {
   ensureSignupVerifyTables(db);
   const row = db.prepare("SELECT contact_email FROM org_contacts WHERE org_id = ?").get(orgId) as
@@ -115,15 +120,24 @@ function escapeHtml(v: string): string {
   return v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-export async function sendSignupCodeEmail(to: string, name: string, code: string): Promise<boolean> {
+export async function sendSignupCodeEmail(
+  to: string,
+  name: string,
+  code: string,
+  purpose: "signup" | "recovery" = "signup"
+): Promise<boolean> {
   const domain = (process.env.ZINQ_SYSTEM_MAIL_DOMAIN || process.env.ZINQ_DEFAULT_DOMAIN || "zinqmail.com").trim();
   const greeting = name.trim() ? `Hi ${name.trim()},` : "Hi,";
-  const textBody = `${greeting}\n\nYour Zinq Mail verification code is ${code}\n\nIt expires in 15 minutes. If you didn't try to sign up for Zinq Mail, you can ignore this email.\n\nZinq Mail`;
+  const ignore =
+    purpose === "recovery"
+      ? "If you didn't add this address to a Zinq Mail account, you can ignore this email."
+      : "If you didn't try to sign up for Zinq Mail, you can ignore this email.";
+  const textBody = `${greeting}\n\nYour Zinq Mail verification code is ${code}\n\nIt expires in 15 minutes. ${ignore}\n\nZinq Mail`;
   const htmlBody = `<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111827;max-width:480px">
 <p>${escapeHtml(greeting)}</p>
 <p>Your Zinq Mail verification code is</p>
 <p style="font-size:24px;font-weight:600;letter-spacing:4px;margin:8px 0 16px">${code}</p>
-<p style="font-size:13px;color:#4B5563">It expires in 15 minutes. If you didn't try to sign up for Zinq Mail, you can ignore this email.</p>
+<p style="font-size:13px;color:#4B5563">It expires in 15 minutes. ${escapeHtml(ignore)}</p>
 </div>`;
   try {
     const { deliverViaTransport } = await import("../mail/outbound-queue");
