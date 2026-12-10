@@ -31,6 +31,7 @@ const EVENT_LABELS: Record<string, string> = {
   "login.blocked_ip": "Sign-in blocked (network not allowed)",
   "password.changed": "Password changed",
   "2fa.enabled": "Two-factor authentication turned on",
+  "recovery_email.changed": "Recovery email changed",
   "2fa.disabled": "Two-factor authentication turned off",
   "passkey.added": "Passkey added",
   "passkey.removed": "Passkey removed",

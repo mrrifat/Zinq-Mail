@@ -5,6 +5,7 @@ import { Check, Copy, Laptop, Lock, Trash2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
 import { SecurityExtras } from "./SecurityExtras";
+import { RecoveryEmailCard } from "./RecoveryEmailCard";
 import { TotpQr } from "./TotpQr";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 
@@ -508,25 +509,7 @@ export function SectionSecurity({
         )}
       </SettingCard>
 
-      <SettingCard
-        title="Recovery email"
-        description="Used for security alerts and account recovery."
-      >
-        <SettingRow label="Recovery address" htmlFor="recovery-email-input">
-          <input
-            id="recovery-email-input"
-            type="email"
-            value={prefs.recoveryEmail}
-            onChange={(e) => onPrefsChange({ recoveryEmail: e.target.value })}
-            placeholder="backup@example.com"
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="w-64 min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 text-xs font-mono"
-          />
-        </SettingRow>
-      </SettingCard>
+      <RecoveryEmailCard />
 
       <SettingCard
         title="12-word recovery phrase"

@@ -118,6 +118,15 @@ function ZinqFreeSignupForm() {
         setTurnstileToken("");
         return;
       }
+      if (data.recoveryPhrase) {
+        try {
+          sessionStorage.setItem("zinq_new_recovery_phrase", data.recoveryPhrase);
+        } catch {
+          /* storage blocked: the phrase can be made again in Settings > Security */
+        }
+        router.push("/welcome");
+        return;
+      }
       router.push("/");
     } finally {
       setLoading(false);
