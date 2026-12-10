@@ -2421,7 +2421,7 @@ export function WebmailApp({
                 style={{ borderColor: "var(--env-card-border)" }}
                 className="px-3.5 py-2.5 border-b flex items-center justify-between gap-2"
               >
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <button
                     type="button"
                     onClick={() =>
@@ -2490,7 +2490,10 @@ export function WebmailApp({
                     </div>
                   ) : (
                     <>
-                      <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em] whitespace-nowrap shrink-0">
+                      <h1
+                        className="text-[18px] leading-6 font-semibold tracking-[-0.01em] whitespace-nowrap truncate min-w-0"
+                        title={typeof currentTitle === "string" ? currentTitle : undefined}
+                      >
                         {currentTitle}
                       </h1>
                       <div className="relative shrink-0">
@@ -2572,7 +2575,7 @@ export function WebmailApp({
                   </button>
                 ) : (
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className="hidden sm:inline text-[12px] text-[var(--env-muted)] tabular-nums mr-1">
+                  <span className="hidden xl:inline whitespace-nowrap text-[12px] text-[var(--env-muted)] tabular-nums mr-1">
                     {searchQuery
                       ? `${filteredMessages.length} results`
                       : `${filteredMessages.length} ${filteredMessages.length === 1 ? "message" : "messages"}`}
