@@ -44,6 +44,16 @@ Access guards (`src/lib/page-guards.ts`, `src/proxy.ts`, `src/lib/platform-audit
 - Business sign-up (`/signup`, `src/lib/cloud/signup-verify.ts`) first verifies the person's current email with a 6-digit code (`/api/cloud/signup/email-code`, `/verify-email`); `/api/cloud/signup` needs the signed `verifiedToken`. That address becomes the owner's recovery email and the org billing contact (`org_contacts`), which Creem checkout uses.
 - Free sign-up returns a 12-word recovery phrase once (shown on `/welcome`, only a hash is stored). A recovery email is saved only through `/api/settings/recovery-email` after a 6-digit code; the general preferences API ignores `recoveryEmail`. The inbox shows a reminder (`RecoveryEmailNudge`) until one is added.
 - Every write in `/api/superadmin/*` and `/api/admin/jobs` calls `recordPlatformAudit`; owners read it at `GET /api/superadmin/audit`. New staff actions must do the same.
+- Support actions on a person (`/api/superadmin/users/actions`: reset 2FA, suspend, unsuspend, clear sign-in limits, resend invite) need a written reason, a 2FA reset also needs how identity was checked, and only platform owners may act on an org owner. Each one also lands in the person's own security log as `support.action`, without the staff member's IP.
+
+## Accounts, organisations and platform tools
+
+- Delete my account (`src/lib/account/deletion.ts`): Free and Personal users only, 14-day grace, then the worker purges. Deleted free addresses are never given out again (`retired_addresses`).
+- Delete organisation (`src/lib/account/org-deletion.ts`): an org owner (Admin > Settings, password + 2FA + typed name) or a platform owner (typed name + reason). Cancels Creem first, suspends the org (no sending, mail still arrives, people can still sign in to export), emails owners, purges after 30 days (users, blobs, domains also removed from Mailgun). An owner can't cancel one that staff started.
+- An org with `organisations.status = 'suspended'` or a row in `org_sending_pauses` can't send (`getOrgBillingAccess`, cloud edition).
+- Free sign-up controls (`src/lib/free/abuse-controls.ts`): email/domain/IP blocks, the reserved-names table (seeded from the old hard-coded list), and the throwaway-domain list (`disposable-domains.ts`), checked on free sign-up, recovery email and business sign-up codes.
+- Superadmin tabs: Users, Revenue (from our billing state; Creem is the record), Sending health (Mailgun bounce/complaint webhooks into `mail_events`), Free mail, System (service checks and the webmail notice banner, `announcements`).
+- Mailbox delegation (`src/lib/mail/delegation.ts`), billing emails (`src/lib/billing/notices.ts`, never a renewal receipt: Creem sends that), Help panel (`/api/support`, to `ZINQ_SUPPORT_EMAIL`).
 
 Virus scanning (`src/lib/mail/clamav.ts`) is required when `ZINQ_CLAMAV_HOST` is set: inbound SMTP, sending, IMAP APPEND and imports all scan, and a clamd outage defers inbound mail with 451 instead of letting it in unscanned (`ZINQ_CLAMAV_FAIL_CLOSED=false` turns that off). The mail container logs `[ClamAV] ...` at start-up saying whether scanning works.
 
@@ -73,8 +83,8 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (137 tests).
-- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 12/12, features 16/16, billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11.
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (146 tests).
+- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 17/17, features 16/16 (its IMAP import step stops on the SSRF guard for 127.0.0.1, a test-script issue), billing 24/24, affiliate 10/10, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11, account-delete 27/27, billing-notices 11/11, delegation 22/22, support 7/7, superadmin-tools 66/66.
 
 ## Git and deploy
 

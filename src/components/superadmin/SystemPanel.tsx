@@ -1,0 +1,225 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Empty, ErrorText, Section, StateText, btnSecondary, cardCls, fmtDate, inputCls, postJson } from "./ui";
+
+interface Check {
+  key: string;
+  label: string;
+  state: "ok" | "warn" | "down" | "off";
+  detail: string;
+}
+
+interface Announcement {
+  id: string;
+  message: string;
+  level: "info" | "maintenance" | "incident";
+  org_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  created_by: string;
+}
+
+const STATE_WORDS: Record<Check["state"], string> = { ok: "Working", warn: "Check soon", down: "Not working", off: "Off" };
+const LEVEL_LABELS: Record<Announcement["level"], string> = {
+  info: "Information",
+  maintenance: "Planned maintenance",
+  incident: "Problem we're fixing",
+};
+
+function localInput(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Superadmin > System: service checks, and the notice banner shown in webmail. */
+export function SystemPanel({ canWriteAnnouncements }: { canWriteAnnouncements: boolean }) {
+  const [checks, setChecks] = useState<Check[] | null>(null);
+  const [checkedAt, setCheckedAt] = useState("");
+  const [now, setNow] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const [items, setItems] = useState<Announcement[]>([]);
+  const [message, setMessage] = useState("");
+  const [level, setLevel] = useState<Announcement["level"]>("maintenance");
+  const [orgId, setOrgId] = useState("");
+  const [startsAt, setStartsAt] = useState(() => localInput(new Date()));
+  const [endsAt, setEndsAt] = useState(() => localInput(new Date(Date.now() + 2 * 3600000)));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const runChecks = useCallback(async () => {
+    setChecking(true);
+    try {
+      const r = await fetch("/api/superadmin/system-health").catch(() => null);
+      if (r?.ok) {
+        const d = await r.json();
+        setChecks(d.checks || []);
+        setCheckedAt(d.checkedAt || "");
+      } else {
+        setChecks([]);
+      }
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  const loadAnnouncements = useCallback(async () => {
+    const r = await fetch("/api/superadmin/announcements").catch(() => null);
+    if (r?.ok) setItems((await r.json()).announcements || []);
+    setNow(Date.now());
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/superadmin/system-health").then((r) => (r.ok ? r.json() : { checks: [] })),
+      fetch("/api/superadmin/announcements").then((r) => (r.ok ? r.json() : { announcements: [] })),
+    ])
+      .then(([h, a]) => {
+        if (!active) return;
+        setChecks(h.checks || []);
+        setCheckedAt(h.checkedAt || "");
+        setItems(a.announcements || []);
+        setNow(Date.now());
+      })
+      .catch(() => active && setChecks([]));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { ok, data } = await postJson("/api/superadmin/announcements", {
+        message,
+        level,
+        orgId: orgId.trim() || null,
+        startsAt: new Date(startsAt).toISOString(),
+        endsAt: new Date(endsAt).toISOString(),
+      });
+      if (!ok) {
+        setError(String(data.error || "Something went wrong."));
+        return;
+      }
+      setMessage("");
+      await loadAnnouncements();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function end(id: string) {
+    setBusy(true);
+    try {
+      await fetch(`/api/superadmin/announcements?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      await loadAnnouncements();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Section
+        title="Services"
+        subtitle={checkedAt ? `Checked ${fmtDate(checkedAt, true)}` : undefined}
+        action={
+          <button type="button" className={btnSecondary} disabled={checking} onClick={runChecks}>
+            {checking ? "Checking..." : "Check again"}
+          </button>
+        }
+      >
+        {!checks ? (
+          <div className={`${cardCls} h-24 animate-pulse`} />
+        ) : checks.length === 0 ? (
+          <Empty>Couldn&apos;t run the checks.</Empty>
+        ) : (
+          <ul className="divide-y divide-[var(--env-card-border)] text-[13px]">
+            {checks.map((c) => (
+              <li key={c.key} className="py-2.5 grid grid-cols-[1fr_auto] sm:grid-cols-[200px_120px_1fr] gap-x-4 gap-y-0.5">
+                <span className="font-medium">{c.label}</span>
+                <StateText state={c.state}>{STATE_WORDS[c.state]}</StateText>
+                <span className="col-span-2 sm:col-span-1 text-[var(--env-muted)] truncate">{c.detail}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section title="Notice banner" subtitle="A short message at the top of webmail, for everyone or one organisation. People can close it.">
+        {canWriteAnnouncements && (
+          <form onSubmit={create} className="space-y-3 mb-5 max-w-2xl">
+            <label className="block">
+              <span className="block text-[12.5px] font-medium mb-1">Message</span>
+              <input
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                maxLength={280}
+                className={`${inputCls} w-full`}
+                placeholder="Webmail will be unavailable for about 10 minutes on Sunday from 02:00 UTC."
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <label className="block">
+                <span className="block text-[12.5px] font-medium mb-1">Type</span>
+                <select value={level} onChange={(e) => setLevel(e.target.value as Announcement["level"])} className={inputCls}>
+                  {(Object.keys(LEVEL_LABELS) as Announcement["level"][]).map((l) => (
+                    <option key={l} value={l}>
+                      {LEVEL_LABELS[l]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="block text-[12.5px] font-medium mb-1">Starts</span>
+                <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={inputCls} />
+              </label>
+              <label className="block">
+                <span className="block text-[12.5px] font-medium mb-1">Ends</span>
+                <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={inputCls} />
+              </label>
+              <label className="block">
+                <span className="block text-[12.5px] font-medium mb-1">Organisation ID (optional)</span>
+                <input value={orgId} onChange={(e) => setOrgId(e.target.value)} className={`${inputCls} w-48`} placeholder="Everyone" />
+              </label>
+            </div>
+            <ErrorText>{error}</ErrorText>
+            <button type="submit" className={btnSecondary} disabled={busy || message.trim().length < 5}>
+              Publish notice
+            </button>
+          </form>
+        )}
+        {items.length === 0 ? (
+          <Empty>No notices yet.</Empty>
+        ) : (
+          <ul className="divide-y divide-[var(--env-card-border)] text-[13px]">
+            {items.map((a) => {
+              const live = Date.parse(a.starts_at) <= now && Date.parse(a.ends_at) > now;
+              const upcoming = Date.parse(a.starts_at) > now;
+              return (
+                <li key={a.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-medium">{a.message}</div>
+                    <div className="text-[12.5px] text-[var(--env-muted)]">
+                      {LEVEL_LABELS[a.level]} · {fmtDate(a.starts_at, true)} to {fmtDate(a.ends_at, true)} ·{" "}
+                      {a.org_id ? `Only ${a.org_id}` : "Everyone"} ·{" "}
+                      {live ? <StateText state="ok">Showing now</StateText> : upcoming ? "Scheduled" : "Ended"}
+                    </div>
+                  </div>
+                  {canWriteAnnouncements && (live || upcoming) && (
+                    <button type="button" className={btnSecondary} disabled={busy} onClick={() => end(a.id)}>
+                      End now
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Section>
+    </div>
+  );
+}

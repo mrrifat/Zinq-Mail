@@ -24,6 +24,14 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
    - `node scripts/smoke/recovery.mjs http://localhost:3005` (free sign-up recovery phrase, recovery email only after a code, phrase resets the password). Needs free signups open.
    - `node scripts/smoke/roles.mjs http://localhost:3005` (ROLES.md: admins can't touch owners or billing, last owner kept, a free user starts an organization and adds a domain; the free part needs free signups open)
 
+   - `node scripts/smoke/account-delete.mjs http://localhost:3005` (delete my account, cancel link, purge after 14 days, address never reused). Needs free signups open.
+   - `node scripts/smoke/billing-notices.mjs http://localhost:3005` (billing emails from webhooks and the hourly sweep, each sent once)
+   - `node scripts/smoke/delegation.mjs http://localhost:3005` (mailbox delegation: read and send-as, other orgs refused, admins remove)
+   - `node scripts/smoke/support.mjs http://localhost:3005` (Help panel search and contact form)
+   - `node scripts/smoke/superadmin-tools.mjs http://localhost:3005` (delete organisation, user lookup and support actions, sending pause, free sign-up controls, notices, revenue, system health, staff role limits). Run after smoke.mjs.
+
+`scripts/smoke/run-job.ts purge|org-purge|billing [days]` runs one worker job as if the clock were that many days ahead.
+
 Business sign-ups in the scripts verify their contact email through `signup-helper.mjs`, which reads the code from `/tmp/fake.log`, so start `fake-services.mjs` before the app.
 
 Set `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com` (the smoke owner) so the platform checks pass, and `ZINQ_DEFAULT_DOMAIN=zinqmail.com` too, or smoke.mjs can't create its first mailbox.

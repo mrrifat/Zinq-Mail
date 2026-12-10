@@ -23,13 +23,12 @@ import {
 } from "@/lib/free/domains";
 import { generateRecoveryPhrase, setUserRecoveryPhrase } from "@/lib/security/account-recovery";
 import { isAddressRetired } from "@/lib/account/deletion";
+import { emailRefusal, isIpBlocked, isReservedFreeName } from "@/lib/free/abuse-controls";
 
-const RESERVED_FREE_USERNAMES = new Set([
-  "admin", "administrator", "postmaster", "abuse", "support", "security",
-  "noreply", "no-reply", "hostmaster", "webmaster", "billing", "help",
-  "root", "paypal", "google", "apple", "microsoft", "amazon", "bank",
-  "zinq", "zinqmail", "mailer-daemon", "info", "sales", "contact", "team",
-]);
+// Reserved names live in a table staff can edit (src/lib/free/abuse-controls.ts).
+function isReserved(username: string): boolean {
+  return isReservedFreeName(getDb(), username);
+}
 
 // New accounts allowed from one IP address per day.
 const SIGNUPS_PER_IP_PER_DAY = 3;
@@ -127,7 +126,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Too many checks. Please wait a minute." }, { status: 429 });
   }
   const available =
-    !RESERVED_FREE_USERNAMES.has(username) && !isNameTaken(username);
+    !isReserved(username) && !isNameTaken(username);
   return NextResponse.json({
     open,
     siteKey,
@@ -136,7 +135,7 @@ export async function GET(req: NextRequest) {
     available,
     reason: available
       ? null
-      : RESERVED_FREE_USERNAMES.has(username)
+      : isReserved(username)
         ? "Reserved username"
         : "Taken",
   });
@@ -168,7 +167,13 @@ export async function POST(req: NextRequest) {
     );
   }
   const { username, primaryDomain } = parsed.data;
-  if (RESERVED_FREE_USERNAMES.has(username)) {
+  if (isIpBlocked(getDb(), ip)) {
+    return NextResponse.json(
+      { error: "New free accounts can't be created from this network. Contact support@zinqmail.com." },
+      { status: 403 }
+    );
+  }
+  if (isReserved(username)) {
     return NextResponse.json(
       { error: "That username is reserved." },
       { status: 400 }
@@ -187,6 +192,9 @@ export async function POST(req: NextRequest) {
   const heldDomains = FREE_DOMAINS.filter((d) => d !== primaryDomain);
   const heldEmails = heldDomains.map((d) => `${username}@${d}`);
 
+  if ([primaryEmail, ...heldEmails].some((a) => emailRefusal(db, a))) {
+    return NextResponse.json({ error: "That username is reserved." }, { status: 400 });
+  }
   if (isNameTaken(username)) {
     return NextResponse.json(
       { error: "That username is already taken." },

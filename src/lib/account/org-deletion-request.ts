@@ -1,0 +1,75 @@
+/**
+ * The part of an organisation deletion that talks to other services:
+ * cancel the Creem subscription first (so nobody is charged again), then
+ * schedule the deletion and email the owners. Used by the owner's own
+ * request and by platform staff.
+ */
+import type { DatabaseSync } from "node:sqlite";
+import { cancelCreemSubscription } from "../cloud/creem";
+import { sendSystemEmail, webmailUrl } from "../mail/system-email";
+import {
+  ORG_DELETE_GRACE_DAYS,
+  getScheduledOrgDeletion,
+  orgDeletionRecipients,
+  scheduleOrgDeletion,
+  type OrgDeletionRow,
+} from "./org-deletion";
+
+export type OrgDeletionResult =
+  | { ok: true; row: OrgDeletionRow; emailed: number }
+  | { ok: false; status: number; error: string };
+
+export async function requestOrgDeletion(
+  db: DatabaseSync,
+  orgId: string,
+  by: { email: string; kind: "owner" | "staff"; reason?: string }
+): Promise<OrgDeletionResult> {
+  const already = getScheduledOrgDeletion(db, orgId);
+  if (already) return { ok: true, row: already, emailed: 0 };
+
+  const org = db.prepare("SELECT name, creem_subscription_id, billing_status FROM organisations WHERE id = ?").get(orgId) as
+    | { name: string; creem_subscription_id: string | null; billing_status: string | null }
+    | undefined;
+  if (!org) return { ok: false, status: 404, error: "Organisation not found" };
+
+  if (org.creem_subscription_id && org.billing_status !== "canceled") {
+    try {
+      await cancelCreemSubscription(org.creem_subscription_id);
+      db.prepare("UPDATE organisations SET billing_status = 'canceled' WHERE id = ?").run(orgId);
+    } catch (err) {
+      console.error("[org-delete] Creem cancel failed", err);
+      return {
+        ok: false,
+        status: 502,
+        error: "We couldn't cancel the subscription, so nothing was deleted. Try again in a few minutes.",
+      };
+    }
+  }
+
+  const row = scheduleOrgDeletion(db, orgId, by);
+  const when = new Date(row.purge_after).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  let emailed = 0;
+  for (const to of orgDeletionRecipients(db, orgId)) {
+    const sent = await sendSystemEmail({
+      to,
+      subject: `${org.name} will be deleted on ${when}`,
+      paragraphs: [
+        by.kind === "owner"
+          ? `${by.email} asked us to delete the organisation ${org.name} on Zinq Mail.`
+          : `Zinq Mail support has scheduled the organisation ${org.name} for deletion.`,
+        `Sending is switched off now. Incoming mail still arrives and everyone can still sign in to export their mail. On ${when} (${ORG_DELETE_GRACE_DAYS} days from now) we'll permanently delete every mailbox, message and domain.`,
+        by.kind === "owner"
+          ? "Changed your mind? An owner can cancel from Admin > Settings before then."
+          : "If you think this is a mistake, reply to support@zinqmail.com before then.",
+      ],
+      action: by.kind === "owner" ? { label: "Open Admin settings", url: `${webmailUrl()}/admin` } : undefined,
+    });
+    if (sent) emailed++;
+  }
+  return { ok: true, row, emailed };
+}
