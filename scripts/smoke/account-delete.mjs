@@ -132,9 +132,9 @@ check("made-up cancel link refused", badToken.status === 400, badToken.status);
 const del2 = await req(c, "POST", "/api/account/delete", { password, confirmEmail: email });
 check("delete again", del2.status === 200, del2.status);
 
-const early = JSON.parse(execFileSync("npx", ["tsx", "scripts/smoke/run-purge.ts", "1"], { encoding: "utf8" }).trim().split("\n").pop());
+const early = JSON.parse(execFileSync("npx", ["tsx", "scripts/smoke/run-job.ts", "purge", "1"], { encoding: "utf8" }).trim().split("\n").pop());
 check("nothing purged before 14 days", early.purged === 0, JSON.stringify(early));
-const purge = JSON.parse(execFileSync("npx", ["tsx", "scripts/smoke/run-purge.ts", "15"], { encoding: "utf8" }).trim().split("\n").pop());
+const purge = JSON.parse(execFileSync("npx", ["tsx", "scripts/smoke/run-job.ts", "purge", "15"], { encoding: "utf8" }).trim().split("\n").pop());
 check("purge runs after 14 days", purge.purged >= 1, JSON.stringify(purge));
 
 const tables = (await db.query("SELECT DISTINCT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'user_id'")).rows.map((r) => r.table_name);
