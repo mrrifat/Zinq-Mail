@@ -32,7 +32,12 @@ function num(name: string, fallback: number): number {
 }
 
 export function getAiConfig() {
-  const apiKey = (process.env.ZINQ_AI_API_KEY || process.env.OPENAI_API_KEY || "").trim();
+  const apiKey = (
+    process.env.ZINQ_AI_API_KEY ||
+    process.env.OPENCODE_ZINQ_API ||
+    process.env.OPENAI_API_KEY ||
+    ""
+  ).trim();
   const model = (process.env.ZINQ_AI_MODEL || "claude-haiku-5-5").trim();
   const styleEnv = (process.env.ZINQ_AI_API_STYLE || "").trim() as AiApiStyle | "";
   const style: AiApiStyle =
