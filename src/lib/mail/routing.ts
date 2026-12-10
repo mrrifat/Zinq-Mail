@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { getGroupPostPermission } from "./org-mail-policy";
+import { isAddressRetired } from "../account/deletion";
 
 export interface ResolvedDeliveryPlan {
   localTargets: Array<{
@@ -35,6 +36,11 @@ export function resolveLocalRecipient(
 
   if (!domain) {
     return null; // External domain
+  }
+
+  // A deleted account's address stays dead forever (account deletion).
+  if (isAddressRetired(db, clean)) {
+    return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox no longer exists" };
   }
 
   const localTargets: ResolvedDeliveryPlan["localTargets"] = [];

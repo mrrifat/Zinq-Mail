@@ -15,6 +15,7 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { FREE_DOMAINS, FREE_ORG_ID, RESERVED_ALIAS_TYPE } from "./constants";
+import { isAddressRetired } from "../account/deletion";
 
 export type IndividualTier = "free" | "personal";
 
@@ -265,7 +266,8 @@ export function addPersonalAlias(
     const addr = `${name}@${d}`;
     if (
       db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(addr) ||
-      db.prepare("SELECT 1 FROM aliases WHERE lower(address) = ?").get(addr)
+      db.prepare("SELECT 1 FROM aliases WHERE lower(address) = ?").get(addr) ||
+      isAddressRetired(db, addr)
     ) {
       return { ok: false, error: "That name is taken.", status: 409 };
     }

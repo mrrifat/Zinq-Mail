@@ -44,6 +44,8 @@ export function AuthView({
   const [domainId, setDomainId] = useState(domains[0]?.id || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [deletion, setDeletion] = useState<{ purgeAfter: string; cancelToken: string } | null>(null);
+  const [notice, setNotice] = useState("");
 
   const isDarkTheme =
     ZINQ_THEMES.find((t) => t.id === themeId)?.isDark ?? false;
@@ -73,12 +75,40 @@ export function AuthView({
           setPasswordChangeToken(data.flowToken);
           return;
         }
+        if (data.deletionScheduled && data.cancelToken) {
+          setDeletion({ purgeAfter: data.purgeAfter, cancelToken: data.cancelToken });
+          return;
+        }
         setError(data.error || "Sign in failed");
         return;
       }
       onSuccess();
     } catch {
       setError("Network error while signing in");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function cancelDeletion() {
+    if (!deletion) return;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/account/delete/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ flowToken: deletion.cancelToken }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Could not cancel the deletion");
+        return;
+      }
+      setDeletion(null);
+      setNotice("Deletion cancelled. Your account is back. Sign in to continue.");
+    } catch {
+      setError("Network error");
     } finally {
       setLoading(false);
     }
@@ -171,7 +201,42 @@ export function AuthView({
             </div>
           )}
 
-          {mode === "login" && setupToken ? (
+          {notice && !error && (
+            <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300">
+              {notice}
+            </div>
+          )}
+
+          {mode === "login" && deletion ? (
+            <div className="space-y-4">
+              <p className="text-sm leading-6">
+                Your account is scheduled for deletion on{" "}
+                <span className="font-medium">
+                  {new Date(deletion.purgeAfter).toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </span>
+                . Until then you can keep it.
+              </p>
+              <button
+                type="button"
+                onClick={cancelDeletion}
+                disabled={loading}
+                className="w-full h-9 rounded-md btn-zinq-primary text-sm font-medium cursor-pointer disabled:opacity-50"
+              >
+                {loading ? "Cancelling..." : "Cancel deletion"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeletion(null)}
+                className="w-full h-9 rounded-md border border-[var(--env-card-border)] text-sm cursor-pointer"
+              >
+                Keep the deletion
+              </button>
+            </div>
+          ) : mode === "login" && setupToken ? (
             <TwoFactorSetupPanel
               setupToken={setupToken}
               onSuccess={onSuccess}

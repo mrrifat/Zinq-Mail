@@ -29,7 +29,12 @@ export type SecurityEventType =
   | "user.offboarded"
   | "org.require_2fa"
   | "org.ip_allowlist"
-  | "recovery_email.changed";
+  | "recovery_email.changed"
+  | "account.deletion_scheduled"
+  | "account.deletion_cancelled"
+  | "delegation.granted"
+  | "delegation.removed"
+  | "support.action";
 
 export interface SecurityEvent {
   id: string;

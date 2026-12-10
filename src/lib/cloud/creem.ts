@@ -498,3 +498,8 @@ export async function upgradeCreemSubscription(subscriptionId: string, productId
     update_behavior: "proration-charge-immediately",
   });
 }
+
+/** Cancel a subscription now, so nothing more is charged (account or org deletion). */
+export async function cancelCreemSubscription(subscriptionId: string): Promise<void> {
+  await creemPost(`/v1/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {});
+}

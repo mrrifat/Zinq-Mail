@@ -14,6 +14,7 @@ import { evaluateOrgUsageAlerts } from "../lib/cloud/billing-alerts";
 import { scanForAbuseSignals } from "../lib/cloud/abuse";
 import { runUptimeChecks } from "../lib/monitoring/uptime";
 import { captureException } from "../lib/monitoring/sentry";
+import { purgeDueAccountDeletions } from "../lib/account/deletion";
 
 function registerBuiltinHandlers() {
   registerJobHandler("scheduled_send", async () => {
@@ -40,6 +41,10 @@ function registerBuiltinHandlers() {
 
   registerJobHandler("uptime_check", () => {
     return runUptimeChecks();
+  });
+
+  registerJobHandler("account_purge", () => {
+    return purgeDueAccountDeletions(getDb());
   });
 }
 
@@ -93,6 +98,10 @@ async function main() {
         await runStep("usage alerts", () => evaluateOrgUsageAlerts());
         await runStep("abuse scan", () => scanForAbuseSignals());
         await runStep("uptime", () => runUptimeChecks());
+      }
+      // Every ~10 minutes: purge accounts whose grace period is over.
+      if (tickCount % 120 === 1) {
+        await runStep("account purge", () => purgeDueAccountDeletions(getDb()));
       }
     } finally {
       running = false;
