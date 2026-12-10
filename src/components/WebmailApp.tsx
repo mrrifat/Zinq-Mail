@@ -36,6 +36,7 @@ import {
   Building2,
   Users,
   UserRound,
+  LifeBuoy,
   Check,
   Copy,
   Columns2,
@@ -89,6 +90,7 @@ import { MessageSecurityNotice } from "./MessageSecurityNotice";
 import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
 import { SharedCollabBar, SharedInternalNotes } from "./SharedCollabPanel";
 import type { SharedThreadCollab } from "@/lib/mail/shared-collab";
+import { HelpPanel } from "./HelpPanel";
 
 interface WebmailAppProps {
   user: UserProfile;
@@ -346,6 +348,7 @@ export function WebmailApp({
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [appsOpen, setAppsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [layoutMode, setLayoutMode] = useState<"column" | "row">(() => {
@@ -1753,6 +1756,17 @@ export function WebmailApp({
                     <Settings className="h-3.5 w-3.5" />
                     Settings
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setHelpOpen(true);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition cursor-pointer text-left"
+                  >
+                    <LifeBuoy className="h-3.5 w-3.5" />
+                    Help
+                  </button>
                   {edition !== "free" &&
                     (user.role === "owner" || user.role === "admin") && (
                     <>
@@ -1795,6 +1809,8 @@ export function WebmailApp({
           </div>
         </div>
       </header>
+
+      {helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}
 
       <div className="flex-1 flex min-h-0">
         {/* Mobile scrim */}

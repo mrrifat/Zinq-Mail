@@ -1,6 +1,7 @@
 x-zinq-env: &zinq-env
   ZINQ_DEFAULT_DOMAIN: ${ZINQ_DEFAULT_DOMAIN:-yourdomain.com}
   ZINQ_MAIL_HOST: ${ZINQ_MAIL_HOST:-}
+  ZINQ_SUPPORT_EMAIL: ${ZINQ_SUPPORT_EMAIL:-}
   ZINQ_DB_PATH: /app/data/zinq.db
   ZINQ_STORAGE_DIR: /app/data/storage
   DATABASE_URL: ${DATABASE_URL:-}

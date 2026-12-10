@@ -28,6 +28,8 @@ export interface DeliveryPayload {
   htmlBody: string;
   messageIdHeader: string;
   inReplyTo?: string;
+  /** Optional Reply-To (support form: replies go to the person who wrote). */
+  replyTo?: string;
   attachments: Array<{
     filename: string;
     content: Buffer;
@@ -197,6 +199,7 @@ export async function deliverViaTransport(
     if (payload.htmlBody) form.append("html", payload.htmlBody);
     form.append("h:Message-Id", payload.messageIdHeader);
     if (payload.inReplyTo) form.append("h:In-Reply-To", payload.inReplyTo);
+    if (payload.replyTo) form.append("h:Reply-To", payload.replyTo);
     if (payload.pool) form.append("o:tag", `pool-${payload.pool}`);
 
     for (const att of payload.attachments) {
@@ -254,6 +257,7 @@ export async function deliverViaTransport(
       html: payload.htmlBody,
       messageId: payload.messageIdHeader,
       inReplyTo: payload.inReplyTo || undefined,
+      replyTo: payload.replyTo || undefined,
       attachments: payload.attachments,
     });
 
@@ -295,6 +299,7 @@ export async function deliverViaTransport(
         html: payload.htmlBody,
         messageId: payload.messageIdHeader,
         inReplyTo: payload.inReplyTo || undefined,
+        replyTo: payload.replyTo || undefined,
         attachments: payload.attachments,
       });
 
