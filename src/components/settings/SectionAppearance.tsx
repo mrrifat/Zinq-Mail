@@ -19,8 +19,6 @@ export function SectionAppearance({
 }) {
   const [showAllThemes, setShowAllThemes] = useState(false);
   const visibleThemes = showAllThemes ? ZINQ_THEMES : ZINQ_THEMES.slice(0, 6);
-  const currentTheme =
-    ZINQ_THEMES.find((t) => t.id === prefs.themeId) || ZINQ_THEMES[0];
 
   function selectTheme(id: ThemeId) {
     onChange({ themeId: id, followSystemDark: false });
@@ -30,7 +28,7 @@ export function SectionAppearance({
     <div className="space-y-5">
       <SectionHeader
         title="Appearance"
-        description="Choose a color theme, system dark-mode sync, and preview accent tokens."
+        description="Choose how Zinq Mail looks on this account, in light and dark."
       />
 
       <SettingCard
@@ -106,28 +104,6 @@ export function SectionAppearance({
         </SettingRow>
       </SettingCard>
 
-      <SettingCard
-        title="Accent preview"
-        description="Live preview of buttons, badges, and active highlights."
-      >
-        <div className="py-2 flex flex-wrap items-center gap-3">
-          <span
-            style={{
-              backgroundColor: "var(--env-accent)",
-              color: "var(--env-on-accent)",
-            }}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold"
-          >
-            Primary button ({currentTheme.name})
-          </span>
-          <span
-            style={{ backgroundColor: "var(--env-accent-soft)" }}
-            className="px-2.5 py-1 rounded-full text-xs font-medium"
-          >
-            Active badge
-          </span>
-        </div>
-      </SettingCard>
     </div>
   );
 }
