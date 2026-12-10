@@ -18,7 +18,7 @@ process.env.ZINQ_AI_MONTHLY_BUDGET_USD = "1";
 const { getDb } = require("../src/lib/db") as typeof import("../src/lib/db");
 const { saveUserPreferences } =
   require("../src/lib/settings/preferences") as typeof import("../src/lib/settings/preferences");
-const { generateSmartReplies, summarizeInbox } =
+const { generateSmartReplies, summarizeInbox, writeEmailDraft, rewriteEmailText } =
   require("../src/lib/ai/assistant") as typeof import("../src/lib/ai/assistant");
 const { aiBlockReason, getAiSpend, getAiConfig } =
   require("../src/lib/ai/provider") as typeof import("../src/lib/ai/provider");
@@ -130,6 +130,34 @@ test("Inbox summary uses AI when opted in and records spend", async () => {
   const s = await summarizeInbox(user.id, user);
   assert.equal(s.provider, "llm");
   assert.ok(getAiSpend().monthCostUsd > 0);
+});
+
+test("Writer drafts and rewrites only for opted-in people, signature kept by client", async () => {
+  const { db, user } = seedUser();
+  const off = await writeEmailDraft(user, {
+    instruction: "ask for the invoice",
+    tone: "friendly",
+    subject: "",
+    replyContext: "",
+    currentDraft: "",
+  });
+  assert.equal(off, null);
+  saveUserPreferences(db, user.id, { aiAssist: true });
+  const before = calls;
+  const draft = await writeEmailDraft(user, {
+    instruction: "ask for the invoice",
+    tone: "professional",
+    subject: "",
+    replyContext: "--- On Monday, Sam wrote:\nCan you confirm?",
+    currentDraft: "",
+  });
+  assert.ok(draft && draft.body.length > 0);
+  assert.equal(calls - before, 1);
+  assert.equal(lastBody.max_tokens, 600);
+  assert.ok(String((lastBody.messages as Array<{ content: string }>)[0].content).includes("Can you confirm?"));
+  const rewritten = await rewriteEmailText(user, "pls send me the invoce asap", "fix");
+  assert.ok(rewritten && rewritten.length > 0);
+  assert.equal(calls - before, 2);
 });
 
 test("Monthly budget stops all AI calls", async () => {
