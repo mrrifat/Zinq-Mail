@@ -55,6 +55,8 @@ import {
   MailX,
   LayoutGrid,
   MoreHorizontal,
+  Printer,
+  ReplyAll,
   ChevronDown,
   ChevronRight,
   Filter,
@@ -125,10 +127,6 @@ const FOLDERS: Array<{
   { key: "trash", label: "Trash", icon: Trash2 },
   { key: "all", label: "All mail", icon: FolderOpen },
 ];
-
-function avatarClassFor(_str: string): string {
-  return "bg-black/[0.06] text-[#4B5563] dark:bg-white/[0.09] dark:text-[#B4BBC4]";
-}
 
 const READING_FONTS = [
   { id: "inter", label: "Inter", hint: "Default", stack: 'var(--font-inter), "Noto Sans", system-ui, sans-serif' },
@@ -1086,9 +1084,20 @@ export function WebmailApp({
     onRefreshSession();
   }
 
-  function openReply(msg: MessageDetail, forward = false) {
+  function openReply(msg: MessageDetail, forward = false, all = false) {
+    const me = user.email.toLowerCase();
+    const others = all
+      ? [...msg.to_emails, ...(msg.cc_emails || [])].filter(
+          (e, i, arr) =>
+            e &&
+            e.toLowerCase() !== me &&
+            e.toLowerCase() !== msg.from_email.toLowerCase() &&
+            arr.findIndex((x) => x.toLowerCase() === e.toLowerCase()) === i
+        )
+      : [];
     setComposeInitial({
       to: forward ? "" : msg.from_email,
+      cc: others.length ? others.join(", ") : undefined,
       subject: forward
         ? `Fwd: ${msg.subject}`
         : msg.subject.startsWith("Re:")
@@ -3386,6 +3395,20 @@ export function WebmailApp({
                         <Reply className="h-4 w-4" />
                         <span>Reply</span>
                       </button>
+                      {[...detail.message.to_emails, ...(detail.message.cc_emails || [])].filter(
+                        (e) => e && e.toLowerCase() !== user.email.toLowerCase()
+                      ).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => openReply(detail.message, false, true)}
+                          className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                          title="Reply all"
+                          aria-label="Reply all"
+                        >
+                          <ReplyAll className="h-4 w-4" />
+                          <span className="hidden lg:inline">Reply all</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => openReply(detail.message, true)}
@@ -3485,6 +3508,18 @@ export function WebmailApp({
                               >
                                 <Languages className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>Translate message</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  setTimeout(() => window.print(), 50);
+                                }}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <Printer className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Print</span>
                               </button>
                               {detail.message.folder !== "spam" ? (
                                 <button
@@ -3649,7 +3684,7 @@ export function WebmailApp({
                     </div>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto">
+                  <div className="zq-print-area flex-1 overflow-y-auto">
                     <div className="max-w-[780px] px-5 sm:px-8 pt-6 pb-24 md:pb-8">
                       <div className="flex flex-wrap items-center gap-2 mb-5">
                         <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.01em] mr-1">
@@ -3734,11 +3769,7 @@ export function WebmailApp({
                             className="w-full mb-2 px-3 py-2.5 rounded-xl border flex items-center gap-3 text-left hover:bg-[var(--env-row-hover)] cursor-pointer"
                             title="Show this message"
                           >
-                            <div
-                              className={`h-8 w-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 ${avatarClassFor(msg.from_email)}`}
-                            >
-                              {getInitials(msg.from_name, msg.from_email)}
-                            </div>
+                            <SenderAvatar name={msg.from_name} email={msg.from_email} className="h-8 w-8 shrink-0" />
                             <div className="min-w-0 flex-1">
                               <div className="text-[13px] font-semibold truncate">{msg.from_name || msg.from_email}</div>
                               <div className="text-[12px] text-[var(--env-muted)] truncate">{msg.snippet}</div>
@@ -3762,18 +3793,18 @@ export function WebmailApp({
                                 className="h-10 w-10 rounded-full object-cover ring-1 ring-black/5 dark:ring-white/10 shrink-0 bg-white"
                               />
                             ) : (
-                              <div
-                                className={`h-10 w-10 rounded-full ring-1 ring-black/5 dark:ring-white/10 flex items-center justify-center text-[13px] font-semibold shrink-0 select-none ${avatarClassFor(msg.from_email)}`}
-                              >
-                                {getInitials(msg.from_name, msg.from_email)}
-                              </div>
+                              <SenderAvatar
+                                name={msg.from_name}
+                                email={msg.from_email}
+                                className="h-10 w-10 text-[13px] ring-1 ring-black/5 dark:ring-white/10 shrink-0"
+                              />
                             )}
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-baseline gap-x-2">
-                                <span className="text-[14px] font-semibold">
+                              <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
+                                <span className="text-[14px] font-semibold truncate max-w-full">
                                   {msg.from_name || msg.from_email}
                                 </span>
-                                <span className="text-[13px] text-[var(--env-muted)] truncate">
+                                <span className="text-[13px] text-[var(--env-muted)] truncate min-w-0 max-w-full">
                                   &lt;{msg.from_email}&gt;
                                 </span>
                                 {(msg.auth_dkim === "pass" || msg.auth_dmarc === "pass") && (
@@ -3867,10 +3898,22 @@ export function WebmailApp({
                                 key={att.id}
                                 href={`/api/attachments/${att.id}`}
                                 style={{ borderColor: "var(--env-card-border)" }}
-                                className="group/att min-w-[210px] max-w-[260px] flex items-center gap-2.5 p-2.5 rounded-xl border hover:bg-[var(--env-row-hover)] transition"
+                                className="group/att min-w-[210px] max-w-[260px] flex items-center gap-2.5 p-2 rounded-lg border hover:bg-[var(--env-row-hover)] transition"
                               >
-                                <span className="h-9 w-9 rounded-lg bg-[var(--env-row-hover)] flex items-center justify-center shrink-0">
-                                  <Paperclip className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span className="h-9 w-9 rounded-lg bg-[var(--env-row-hover)] flex items-center justify-center shrink-0 overflow-hidden">
+                                  {/^image\/(png|jpe?g|gif|webp)$/i.test(att.content_type || "") ? (
+                                    /* eslint-disable-next-line @next/next/no-img-element */
+                                    <img
+                                      src={`/api/attachments/${att.id}`}
+                                      alt=""
+                                      loading="lazy"
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : /pdf|word|document|text/i.test(att.content_type || "") ? (
+                                    <FileText className="h-4 w-4 text-[var(--env-muted)]" />
+                                  ) : (
+                                    <Paperclip className="h-4 w-4 text-[var(--env-muted)]" />
+                                  )}
                                 </span>
                                 <span className="min-w-0 flex-1">
                                   <span className="block text-[12.5px] font-medium truncate">
@@ -3880,7 +3923,7 @@ export function WebmailApp({
                                     {formatSize(att.size)}
                                   </span>
                                 </span>
-                                <Download className="h-4 w-4 text-[var(--env-muted)] group-hover/att:text-[var(--env-accent-ink)] shrink-0 transition" />
+                                <Download className="h-4 w-4 text-[var(--env-muted)] group-hover/att:text-current shrink-0 transition" />
                               </a>
                             ))}
                           </div>
@@ -3902,7 +3945,7 @@ export function WebmailApp({
 
                       {/* Smart Replies */}
                       {smartReplies.length > 0 && (
-                        <div className="mt-4 sm:ml-[52px] flex flex-wrap items-center gap-1.5">
+                        <div className="zq-no-print mt-4 sm:ml-[52px] flex flex-wrap items-center gap-1.5">
                           <span className="basis-full text-[12px] font-medium text-[var(--env-muted)] mb-0.5">
                             {t.smartReplies}
                           </span>
@@ -3927,7 +3970,7 @@ export function WebmailApp({
                           borderColor: "var(--env-card-border)",
                           backgroundColor: "var(--env-card-bg)",
                         }}
-                        className="mt-5 sm:ml-[52px] rounded-xl border shadow-2xs focus-within:border-[var(--env-accent)] focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20 overflow-hidden transition"
+                        className="zq-no-print mt-5 sm:ml-[52px] rounded-xl border shadow-2xs focus-within:border-[var(--env-accent)] focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20 overflow-hidden transition"
                       >
                         <div
                           style={{ borderColor: "var(--env-border-subtle)" }}
