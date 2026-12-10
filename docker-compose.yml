@@ -156,6 +156,9 @@ services:
       <<: *zinq-env
       ZINQ_SERVICE: worker
       ZINQ_WORKER_MAINTENANCE_ONLY: "true"
+    # The image health check calls the web port, which the worker does not serve.
+    healthcheck:
+      disable: true
     volumes:
       - ./data:/app/data
 
