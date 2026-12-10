@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { emailRefusal } from "@/lib/free/abuse-controls";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
@@ -40,6 +41,8 @@ export async function POST(req: NextRequest) {
   if (email === user.email.toLowerCase()) {
     return NextResponse.json({ error: "Use a different address from this mailbox." }, { status: 400 });
   }
+  const refused = emailRefusal(getDb(), email);
+  if (refused) return NextResponse.json({ error: refused }, { status: 400 });
   const issued = issueSignupCode(getDb(), recoveryCodeKey(user.id, email));
   if (!issued.ok) return NextResponse.json({ error: issued.error }, { status: 429 });
   const sent = await sendSignupCodeEmail(email, user.name || "", issued.code, "recovery");
