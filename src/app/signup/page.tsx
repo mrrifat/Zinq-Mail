@@ -30,14 +30,47 @@ export default function CloudSignupPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // A purchase made without a Zinq account (/signup?claim=...): signing up attaches it.
+  const [claim, setClaim] = useState("");
+  const [claimPlan, setClaimPlan] = useState("");
 
   // Already signed in: this is a sign-up form, so send them to their inbox.
+  // With a purchase link, attach the purchase to their team instead.
   useEffect(() => {
     let cancelled = false;
+    const claimToken = new URLSearchParams(window.location.search).get("claim") || "";
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d?.user) router.replace("/");
+      .then(async (d) => {
+        if (cancelled) return;
+        if (!d?.user) {
+          if (!claimToken) return;
+          const info = await fetch(`/api/cloud/billing/claim?token=${encodeURIComponent(claimToken)}`)
+            .then((r) => r.json())
+            .catch(() => null);
+          if (cancelled) return;
+          if (info?.valid) {
+            setClaim(claimToken);
+            setClaimPlan(info.planName || "");
+            if (PLANS.some((p) => p.id === info.planId)) setPlanId(info.planId);
+          } else {
+            setError("This setup link has already been used or is not valid. Contact support@zinqmail.com if you paid.");
+          }
+          return;
+        }
+        if (!claimToken) {
+          router.replace("/");
+          return;
+        }
+        const res = await fetch("/api/cloud/billing/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: claimToken }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (res.ok) router.replace("/admin?billing=success");
+        else setError(data.error || "We couldn't add this purchase to your team.");
       })
       .catch(() => {});
     return () => {
@@ -132,6 +165,7 @@ export default function CloudSignupPage() {
           username,
           password,
           verifiedToken,
+          ...(claim ? { claimToken: claim } : {}),
         }),
       });
       const data = await res.json();
@@ -163,10 +197,12 @@ export default function CloudSignupPage() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
-                Start your 14-day free trial
+                {claim ? "Set up your team" : "Start your 14-day free trial"}
               </h1>
               <p className="text-[13px] text-[#6B7280] mt-1">
-                One flat price per company. No card required during trial.
+                {claim
+                  ? `Your ${claimPlan || "Zinq Mail"} payment is waiting. Create your team and it is added right away.`
+                  : "One flat price per company. No card required during trial."}
               </p>
             </div>
             <span className="text-[13px] text-[#6B7280] tabular-nums shrink-0">

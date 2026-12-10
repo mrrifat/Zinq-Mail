@@ -4,6 +4,8 @@ import { recordAuditEvent } from "../../../ee/src/audit";
 import { ZINQ_PLANS, type PlanId } from "./plans";
 import { ensureBillingTables } from "./billing-access";
 import { FREE_ORG_ID } from "../free/constants";
+import { rewardReferral } from "./referrals";
+import { saveUnclaimedPurchase, takeUnclaimedPurchase } from "./unclaimed";
 import { findPersonalUser, getPersonalPlan, savePersonalPlan } from "../free/personal";
 
 /**
@@ -246,6 +248,83 @@ function cycleForProduct(productId: string): BillingCycle | null {
   return null;
 }
 
+function customerEmail(obj: CreemObject): string {
+  const sub = typeof obj.subscription === "object" ? obj.subscription : null;
+  for (const ref of [obj.customer, (sub as { customer?: Ref } | null)?.customer]) {
+    if (ref && typeof ref === "object" && typeof ref.email === "string") return ref.email;
+  }
+  return "";
+}
+
+/** Switches a team onto a paid plan from a Creem payment. */
+function applyTeamPlan(
+  db: DatabaseSync,
+  orgId: string,
+  p: {
+    planId: PlanId;
+    cycle: string | null;
+    customerId: string;
+    subscriptionId: string;
+    periodEnd: string | null;
+    stillCanceling: boolean;
+    eventType: string;
+  }
+) {
+  const planDef = ZINQ_PLANS[p.planId];
+  db.prepare(
+    `UPDATE organisations
+     SET plan_id = ?, billing_status = 'active',
+         pooled_quota_bytes = ?, max_mailboxes = ?, max_domains = ?,
+         creem_customer_id = CASE WHEN ? != '' THEN ? ELSE creem_customer_id END,
+         creem_subscription_id = CASE WHEN ? != '' THEN ? ELSE creem_subscription_id END
+     WHERE id = ?`
+  ).run(
+    planDef.id,
+    planDef.pooledStorageBytes,
+    planDef.maxMailboxes,
+    planDef.maxDomains,
+    p.customerId,
+    p.customerId,
+    p.subscriptionId,
+    p.subscriptionId,
+    orgId
+  );
+  const once = p.cycle === "once" && !p.subscriptionId;
+  saveOrgBilling(db, orgId, {
+    billingCycle: p.cycle,
+    // A one-time payment has no Creem period: it buys 12 months from today,
+    // or from the end of a one-time year that is still running.
+    periodEnd: once ? oneTimePeriodEnd(db, orgId) : p.periodEnd,
+    cancelAtPeriodEnd: once ? true : p.stillCanceling,
+    eventType: p.eventType,
+  });
+  recordAuditEvent(db, {
+    orgId,
+    action: "billing.creem.activated",
+    target: planDef.id,
+    metadata: { eventType: p.eventType, subscriptionId: p.subscriptionId, customerId: p.customerId },
+  });
+}
+
+/**
+ * Attaches a purchase made without a Zinq account to a team, using the
+ * secret from the "finish setting up" email. Returns the plan, or null.
+ */
+export function claimPurchase(db: DatabaseSync, orgId: string, token: string): PlanId | null {
+  const purchase = takeUnclaimedPurchase(db, token, orgId);
+  if (!purchase) return null;
+  applyTeamPlan(db, orgId, {
+    planId: purchase.plan_id as PlanId,
+    cycle: purchase.cycle,
+    customerId: purchase.customer_id || "",
+    subscriptionId: purchase.subscription_id || "",
+    periodEnd: purchase.period_end,
+    stillCanceling: false,
+    eventType: "claim",
+  });
+  return purchase.plan_id as PlanId;
+}
+
 /**
  * Applies a Creem webhook event. Idempotent on the event id.
  * Access: checkout.completed / subscription.active / .paid / .update grant the
@@ -291,7 +370,26 @@ export function handleCreemWebhookEvent(
   }
 
   const orgId = resolveOrgId(db, obj, subscriptionId, customerId);
-  if (!orgId || orgId === FREE_ORG_ID) {
+  if (!orgId) {
+    // Paid without a Zinq account (e.g. a shared Creem checkout link): keep the
+    // purchase and email the buyer a link to finish setting up.
+    const plan = productId ? resolvePlanFromCreemProduct(productId) : null;
+    if (plan && (eventType === "checkout.completed" || eventType === "subscription.paid")) {
+      const email = customerEmail(obj);
+      saveUnclaimedPurchase(db, {
+        planId: plan,
+        cycle: cycleForProduct(productId),
+        customerId,
+        subscriptionId,
+        customerEmail: email,
+        periodEnd,
+      });
+      markSeen();
+      return { handled: true, eventType };
+    }
+    return { handled: false, eventType };
+  }
+  if (orgId === FREE_ORG_ID) {
     return { handled: false, eventType };
   }
 
@@ -305,46 +403,22 @@ export function handleCreemWebhookEvent(
 
   if (grant.includes(eventType)) {
     const metaPlan = obj.metadata?.planId as PlanId | undefined;
-    const resolvedPlan =
-      (productId ? resolvePlanFromCreemProduct(productId) : null) ||
-      (metaPlan && ZINQ_PLANS[metaPlan] ? metaPlan : null) ||
-      "business";
-    const planDef = ZINQ_PLANS[resolvedPlan];
-
-    db.prepare(
-      `UPDATE organisations
-       SET plan_id = ?, billing_status = 'active',
-           pooled_quota_bytes = ?, max_mailboxes = ?, max_domains = ?,
-           creem_customer_id = CASE WHEN ? != '' THEN ? ELSE creem_customer_id END,
-           creem_subscription_id = CASE WHEN ? != '' THEN ? ELSE creem_subscription_id END
-       WHERE id = ?`
-    ).run(
-      planDef.id,
-      planDef.pooledStorageBytes,
-      planDef.maxMailboxes,
-      planDef.maxDomains,
-      customerId,
+    applyTeamPlan(db, orgId, {
+      planId:
+        (productId ? resolvePlanFromCreemProduct(productId) : null) ||
+        (metaPlan && ZINQ_PLANS[metaPlan] ? metaPlan : null) ||
+        "business",
+      cycle: (productId && cycleForProduct(productId)) || (obj.metadata?.billing as string) || null,
       customerId,
       subscriptionId,
-      subscriptionId,
-      orgId
-    );
-    const stillCanceling = (obj.status || sub?.status || "").toLowerCase() === "scheduled_cancel";
-    const cycle = (productId && cycleForProduct(productId)) || (obj.metadata?.billing as string) || null;
-    saveOrgBilling(db, orgId, {
-      billingCycle: cycle,
-      // A one-time payment has no Creem period: it buys 12 months from today,
-      // or from the end of a one-time year that is still running.
-      periodEnd: cycle === "once" && !subscriptionId ? oneTimePeriodEnd(db, orgId) : periodEnd,
-      cancelAtPeriodEnd: cycle === "once" && !subscriptionId ? true : stillCanceling,
+      periodEnd,
+      stillCanceling: (obj.status || sub?.status || "").toLowerCase() === "scheduled_cancel",
       eventType,
     });
-    recordAuditEvent(db, {
-      orgId,
-      action: "billing.creem.activated",
-      target: planDef.id,
-      metadata: { eventType, subscriptionId, customerId },
-    });
+    // A real payment (not a trial start or plan edit) earns the referrer a free month.
+    if (eventType === "checkout.completed" || eventType === "subscription.paid") {
+      rewardReferral(db, orgId);
+    }
     markSeen();
     return { handled: true, eventType, orgId };
   }

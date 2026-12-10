@@ -11,6 +11,7 @@ import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { REF_COOKIE, saveOrgReferral } from "@/lib/cloud/affiliate";
+import { claimPurchase } from "@/lib/cloud/creem";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
 import { provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -38,6 +39,8 @@ const signupSchema = z.object({
   verifiedToken: z.string().min(1, "Verify your current email address first"),
   dataRegion: z.enum(["us", "eu"]).default("us"),
   turnstileToken: z.string().optional(),
+  // Secret from a "finish setting up" email: attaches a purchase made without an account.
+  claimToken: z.string().max(200).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -160,6 +163,9 @@ export async function POST(req: NextRequest) {
   // Credit the affiliate whose link brought this visitor, if any.
   saveOrgReferral(orgId, req.cookies.get(REF_COOKIE)?.value);
 
+  // Paid before having an account: switch the new team straight onto that plan.
+  const claimedPlan = parsed.data.claimToken ? claimPurchase(db, orgId, parsed.data.claimToken) : null;
+
   const sessionId = createUserSession(userId, {
     userAgent: req.headers.get("user-agent") || "",
     ip,
@@ -174,7 +180,7 @@ export async function POST(req: NextRequest) {
   const res = NextResponse.json(
     {
       ok: true,
-      org: { id: orgId, name: parsed.data.orgName, planId: plan.id, trialEndsAt },
+      org: { id: orgId, name: parsed.data.orgName, planId: claimedPlan || plan.id, trialEndsAt },
       user: { id: userId, email, name: parsed.data.ownerName, role: "owner" },
     },
     { status: 201 }
