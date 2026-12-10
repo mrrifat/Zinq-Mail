@@ -317,6 +317,11 @@ export async function purgeUserData(
     }
   }
   for (const id of aliasIds) db.prepare("DELETE FROM aliases WHERE id = ?").run(id);
+  try {
+    db.prepare("DELETE FROM mailbox_delegations WHERE owner_user_id = ? OR delegate_user_id = ?").run(userId, userId);
+  } catch {
+    // Table not created on this install yet.
+  }
 
   retireAddresses(db, addresses);
   db.prepare("DELETE FROM users WHERE id = ?").run(userId);

@@ -7,6 +7,7 @@ import { getDatabaseDriver, getDb, getDbAdapter } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail/sender";
 import { canSendAs } from "@/lib/mail/mail-auth";
+import { canSendAsDelegate, getDelegation } from "@/lib/mail/delegation";
 import { recordSenderMeta } from "@/lib/mail/sender-meta";
 import { ensureSharedCollabTables } from "@/lib/mail/shared-collab";
 import { canUseCloudFeature } from "@/lib/cloud/feature-gate";
@@ -42,6 +43,7 @@ export async function GET(req: NextRequest) {
   const labelId = searchParams.get("labelId") || "";
   const orgLabelId = searchParams.get("orgLabelId") || "";
   const sharedAliasId = searchParams.get("sharedAliasId") || "";
+  const mailboxParam = searchParams.get("mailbox") || "";
   const sharedStatus = searchParams.get("sharedStatus") || "all";
   const sharedAssignee = searchParams.get("sharedAssignee") || "all";
   const rawQ = (searchParams.get("q") || "").trim();
@@ -99,6 +101,17 @@ export async function GET(req: NextRequest) {
       conditions.push("sts.assignee_user_id = ?");
       params.push(user.id);
     }
+  } else if (mailboxParam && mailboxParam !== user.id) {
+    // A mailbox someone delegated to this user: their inbox, read only here.
+    if (!getDelegation(db, mailboxParam, user.id)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    conditions.push("m.user_id = ?");
+    conditions.push("m.shared_alias_id = ''");
+    params.push(mailboxParam);
+    const delegatedFolder = ["inbox", "sent", "archive"].includes(folder) ? folder : "inbox";
+    conditions.push("m.folder = ?");
+    params.push(delegatedFolder);
   } else {
     conditions.push("m.user_id = ?");
     conditions.push("m.shared_alias_id = ''");
@@ -436,7 +449,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (!canSendAs(db, user.id, user.email, effectiveFrom)) {
+    const asDelegate =
+      !canSendAs(db, user.id, user.email, effectiveFrom) && canSendAsDelegate(db, user.id, effectiveFrom);
+    if (!asDelegate && !canSendAs(db, user.id, user.email, effectiveFrom)) {
       return NextResponse.json(
         { error: `You are not authorized to send as ${effectiveFrom}` },
         { status: 403 }
