@@ -17,6 +17,8 @@ import { buildFtsMatchQuery, parseSearchFilters } from "@/lib/mail/search";
 import { ensureLabelSystemTables } from "@/lib/labels/schema";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { cleanSnippet } from "@/lib/mail/snippet";
+import { inboxTabSql } from "@/lib/mail/inbox-tabs";
+import { ensureUnsubscribeTables } from "@/lib/mail/unsubscribe";
 import {
   ensureBackgroundScheduler,
   processDueScheduledMessages,
@@ -236,6 +238,7 @@ export async function GET(req: NextRequest) {
     : "";
 
   const whereClause = conditions.join(" AND ");
+  ensureUnsubscribeTables(db);
   const messages = await adapter.queryAllAsync<{
     id: string;
     thread_id: string;
@@ -254,6 +257,7 @@ export async function GET(req: NextRequest) {
     reminder_note: string;
     reminder_triggered: number;
     attachment_count: number;
+    inbox_tab: string;
     shared_status?: string;
     shared_assignee_id?: string;
     shared_assignee_name?: string;
@@ -263,7 +267,8 @@ export async function GET(req: NextRequest) {
       m.to_emails, m.cc_emails, m.subject, m.snippet,
       m.is_read, m.is_starred, m.created_at,
       m.snoozed_until, m.remind_at, m.reminder_note, m.reminder_triggered,
-      (SELECT COUNT(*) FROM attachments a WHERE a.message_id = m.id) as attachment_count
+      (SELECT COUNT(*) FROM attachments a WHERE a.message_id = m.id) as attachment_count,
+      ${inboxTabSql()} as inbox_tab
       ${sharedSelect}
      FROM messages m
      ${ftsJoin}
