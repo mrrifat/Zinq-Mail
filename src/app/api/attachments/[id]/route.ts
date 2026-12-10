@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getBlobStorage } from "@/lib/storage/blob";
+import { ensureDelegationTable } from "@/lib/mail/delegation";
 
 export async function GET(
   _req: NextRequest,
@@ -14,15 +15,28 @@ export async function GET(
 
   const { id } = await context.params;
   const db = getDb();
+  ensureDelegationTable(db);
 
   const att = db
     .prepare(
       `SELECT a.filename, a.content_type, a.storage_key, a.content_base64
        FROM attachments a
        JOIN messages m ON m.id = a.message_id
-       WHERE a.id = ? AND m.user_id = ?`
+       WHERE a.id = ? AND (
+         m.user_id = ? OR (
+           m.shared_alias_id != '' AND EXISTS (
+             SELECT 1 FROM shared_inbox_members sim WHERE sim.alias_id = m.shared_alias_id AND sim.user_id = ?
+           )
+         ) OR (
+           m.shared_alias_id = '' AND EXISTS (
+             SELECT 1 FROM mailbox_delegations d JOIN users o ON o.id = d.owner_user_id
+             WHERE d.owner_user_id = m.user_id AND d.delegate_user_id = ?
+               AND o.status = 'active' AND o.org_id = d.org_id
+           )
+         )
+       )`
     )
-    .get(id, user.id) as
+    .get(id, user.id, user.id, user.id) as
     | {
         filename: string;
         content_type: string;
