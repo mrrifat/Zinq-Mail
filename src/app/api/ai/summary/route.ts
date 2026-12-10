@@ -8,6 +8,6 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const result = await summarizeInbox(user.id);
+  const result = await summarizeInbox(user.id, user);
   return NextResponse.json(result);
 }

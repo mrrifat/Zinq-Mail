@@ -1,45 +1,14 @@
 import { getDb } from "../db";
 import { isSafePublicUrl } from "../ssrf";
 import { stripQuotedReplies } from "../mail/event-detector";
+import { aiCacheKey, callAi } from "./provider";
 
-async function callOptionalLlm(
-  systemPrompt: string,
-  userPrompt: string
-): Promise<string | null> {
-  const apiKey = process.env.ZINQ_AI_API_KEY || process.env.OPENAI_API_KEY || "";
-  if (!apiKey) return null;
+type AiUser = { id: string; org_id: string };
 
-  const baseUrl = (
-    process.env.ZINQ_AI_BASE_URL || "https://api.openai.com/v1"
-  ).replace(/\/+$/, "");
-  const model = process.env.ZINQ_AI_MODEL || "gpt-4o-mini";
-
-  try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.3,
-        max_tokens: 400,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    return data.choices?.[0]?.message?.content?.trim() || null;
-  } catch {
-    return null;
-  }
+// Mail longer than this is not sent to the AI at all (built-in result instead).
+function tooBigForAi(text: string): boolean {
+  const limit = Number(process.env.ZINQ_AI_SKIP_OVER_CHARS || 60000);
+  return text.length > (Number.isFinite(limit) && limit > 0 ? limit : 60000);
 }
 
 export function classifyMessageAiSignals(msg: {
@@ -98,7 +67,7 @@ export function classifyMessageAiSignals(msg: {
   };
 }
 
-export async function summarizeInbox(userId: string): Promise<{
+export async function summarizeInbox(userId: string, aiUser?: AiUser): Promise<{
   summary: string;
   highlights: Array<{ id: string; from: string; subject: string; priority: number }>;
   unreadCount: number;
@@ -162,14 +131,22 @@ export async function summarizeInbox(userId: string): Promise<{
     .slice(0, 12)
     .map(
       (m) =>
-        `- [${m.is_read ? "read" : "UNREAD"}] From: ${m.from_email} | Subject: ${m.subject} | ${m.snippet}`
+        `- [${m.is_read ? "read" : "UNREAD"}] From: ${m.from_email} | Subject: ${(m.subject || "").slice(0, 120)} | ${(m.snippet || "").slice(0, 160)}`
     )
     .join("\n");
 
-  const llmSummary = await callOptionalLlm(
-    "You are an executive email assistant. Summarize the user's inbox in 2-3 concise sentences highlighting urgent items and action items.",
-    digestInput
-  );
+  const llmSummary = aiUser
+    ? await callAi({
+        user: aiUser,
+        feature: "summary",
+        // Same inbox state gives the same key, so repeat clicks cost nothing.
+        cacheKey: aiCacheKey("summary", [digestInput]),
+        systemPrompt:
+          "You are an email assistant. Summarize the user's inbox in 2 or 3 short, plain sentences, naming urgent items and things they need to do. No greeting, no lists, no em dashes.",
+        userPrompt: digestInput,
+        maxTokens: 160,
+      })
+    : null;
 
   if (llmSummary) {
     return {
@@ -194,22 +171,49 @@ export async function summarizeInbox(userId: string): Promise<{
   };
 }
 
-export async function generateSmartReplies(msg: {
-  from_name: string;
-  from_email: string;
-  subject: string;
-  text_body: string;
-}): Promise<{ replies: string[]; provider: "llm" | "local" }> {
+export async function generateSmartReplies(
+  msg: {
+    id?: string;
+    from_name: string;
+    from_email: string;
+    subject: string;
+    text_body: string;
+    html_body?: string;
+  },
+  aiUser?: AiUser
+): Promise<{ replies: string[]; provider: "llm" | "local" }> {
   const freshBody = stripQuotedReplies(msg.text_body || "");
 
-  const llm = await callOptionalLlm(
-    'Generate 3 short, natural email reply options (2 to 6 words each, no em dashes or exclamation marks) as a JSON array of 3 strings (e.g. ["Yes, that works for me.", "Let me check on that.", "Got it, thank you."]). Return ONLY valid JSON.',
-    `From: ${msg.from_name || msg.from_email}\nSubject: ${msg.subject}\nBody:\n${freshBody.slice(0, 1200)}`
-  );
+  // Newsletters and bulk mail never need a reply, and huge mail is skipped,
+  // so neither is sent to the AI.
+  const useAi =
+    Boolean(aiUser) &&
+    !tooBigForAi(msg.text_body || "") &&
+    !classifyMessageAiSignals({
+      from_email: msg.from_email,
+      subject: msg.subject,
+      text_body: msg.text_body,
+      html_body: msg.html_body,
+    }).isNewsletter;
+
+  const prompt = `From: ${msg.from_name || msg.from_email}\nSubject: ${msg.subject}\nBody:\n${freshBody.slice(0, 1200)}`;
+  const llm =
+    useAi && aiUser
+      ? await callAi({
+          user: aiUser,
+          feature: "smart_reply",
+          // One answer per message: opening it again uses the saved replies.
+          cacheKey: aiCacheKey("smart_reply", [msg.id || "", prompt]),
+          systemPrompt:
+            'Write 3 short, natural email reply options (2 to 6 words each, no em dashes or exclamation marks) as a JSON array of 3 strings, for example ["Yes, that works for me.", "Let me check on that.", "Got it, thank you."]. Return only valid JSON.',
+          userPrompt: prompt,
+          maxTokens: 80,
+        })
+      : null;
 
   if (llm) {
     try {
-      const parsed = JSON.parse(llm);
+      const parsed = JSON.parse(llm.replace(/^```(?:json)?\s*|\s*```$/g, ""));
       if (Array.isArray(parsed) && parsed.length > 0) {
         return {
           replies: parsed.slice(0, 3).map((s) => String(s)),
