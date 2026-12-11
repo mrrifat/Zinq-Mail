@@ -15,10 +15,6 @@ interface DeliverabilityData {
     id: string;
     domain: string;
     verified: number;
-    spf_ok: number;
-    dkim_ok: number;
-    dmarc_ok: number;
-    mx_ok: number;
   }>;
   recentQueue: Array<{
     id: string;
@@ -256,29 +252,17 @@ function DeliverabilityReport() {
           <div className="divide-y divide-[#E6E8E1] dark:divide-zinc-800">
             {data.domains.map((d) => (
               <div key={d.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-mono font-medium">{d.domain}</span>
-                <div className="flex items-center gap-2">
-                  {(
-                    [
-                      ["SPF", d.spf_ok],
-                      ["DKIM", d.dkim_ok],
-                      ["DMARC", d.dmarc_ok],
-                      ["MX", d.mx_ok],
-                    ] as const
-                  ).map(([label, ok]) => (
-                    <span
-                      key={label}
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                        ok
-                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                          : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                      }`}
-                    >
-                      {ok ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
-                      {label}
-                    </span>
-                  ))}
-                </div>
+                <span className="font-medium">{d.domain}</span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                    d.verified
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                  }`}
+                >
+                  {d.verified ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                  {d.verified ? "DNS verified" : "Needs DNS setup"}
+                </span>
               </div>
             ))}
           </div>
@@ -301,7 +285,7 @@ function DeliverabilityReport() {
                   <span className="font-medium truncate">
                     {q.from_email} → {q.recipient}
                   </span>
-                  <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-mono">
+                  <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px]">
                     {q.status} ({q.attempts}/{q.max_attempts})
                   </span>
                 </div>

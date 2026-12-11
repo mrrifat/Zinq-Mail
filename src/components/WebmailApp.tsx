@@ -3990,7 +3990,7 @@ export function WebmailApp({
                       )}
 
                       {/* Smart Replies */}
-                      {smartReplies.length > 0 && (
+                      {smartReplies.length > 0 && !/^mailer-daemon@/i.test(detail.message.from_email) && (
                         <div className="zq-no-print mt-4 sm:ml-[52px] flex flex-wrap items-center gap-1.5">
                           <span className="basis-full text-[12px] font-medium text-[var(--env-muted)] mb-0.5">
                             {t.smartReplies}
@@ -4010,6 +4010,8 @@ export function WebmailApp({
                       )}
 
                       {/* Inline reply */}
+                      {/* Bounce notices from our mail system get no reply box. */}
+                      {!/^mailer-daemon@/i.test(detail.message.from_email) && (
                       <form
                         onSubmit={handleQuickReplySubmit}
                         style={{
@@ -4055,6 +4057,7 @@ export function WebmailApp({
                           </button>
                         </div>
                       </form>
+                      )}
                     </div>
                   </div>
                 </>

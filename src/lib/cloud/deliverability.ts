@@ -12,10 +12,6 @@ export interface DeliverabilityDomainRow {
   id: string;
   domain: string;
   verified: number;
-  spf_ok: number;
-  dkim_ok: number;
-  dmarc_ok: number;
-  mx_ok: number;
 }
 
 export interface DeliverabilityQueueRow {
@@ -86,10 +82,11 @@ export function getOrgDeliverabilityReport(
 
   const domains = db
     .prepare(
-      `SELECT id, domain, verified, spf_ok, dkim_ok, dmarc_ok, mx_ok
+      // The real table has name + verified; per-record results aren't stored.
+      `SELECT id, name AS domain, verified
        FROM domains
        WHERE org_id = ?
-       ORDER BY domain ASC`
+       ORDER BY name ASC`
     )
     .all(orgId) as unknown as DeliverabilityDomainRow[];
 
