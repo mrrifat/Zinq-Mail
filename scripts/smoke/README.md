@@ -28,6 +28,7 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
    - `node scripts/smoke/billing-notices.mjs http://localhost:3005` (billing emails from webhooks and the hourly sweep, each sent once)
    - `node scripts/smoke/delegation.mjs http://localhost:3005` (mailbox delegation: read and send-as, other orgs refused, admins remove)
    - `node scripts/smoke/support.mjs http://localhost:3005` (Help panel search and contact form)
+   - `node scripts/smoke/bounces.mjs http://localhost:3005` (550 5.1.1 for unknown mailboxes, no open relay, Mailgun failure webhooks turned into one bounce notice in the sender's conversation, per-company do-not-send list that only the owner sees and clears, full mailboxes never blocked). Needs `MAILGUN_WEBHOOK_SIGNING_KEY` set to the same value for the app and the script (default `mg_test`).
    - `node scripts/smoke/superadmin-tools.mjs http://localhost:3005` (delete organisation, user lookup and support actions, sending pause, free sign-up controls, notices, revenue, system health, staff role limits). Run after smoke.mjs.
 
 `scripts/smoke/run-job.ts purge|org-purge|billing [days]` runs one worker job as if the clock were that many days ahead.
