@@ -138,6 +138,24 @@ async function readDomainFromMailgun(domain: string) {
   };
 }
 
+/** Subscribe a domain to our bounce/complaint webhook (Mailgun webhooks are per domain). Never throws. */
+async function subscribeWebhooks(domain: string): Promise<void> {
+  const base = process.env.ZINQ_WEBMAIL_URL || process.env.NEXT_PUBLIC_APP_URL;
+  if (!base) return;
+  const url = `${base.replace(/\/$/, "")}/api/webhooks/mailgun`;
+  for (const id of ["permanent_fail", "temporary_fail", "complained"]) {
+    try {
+      const path = `/v3/domains/${encodeURIComponent(domain)}/webhooks`;
+      const res = await mailgunFetch(path, { method: "POST", body: new URLSearchParams({ id, url }) });
+      if (!res.ok) {
+        await mailgunFetch(`${path}/${id}`, { method: "PUT", body: new URLSearchParams({ url }) });
+      }
+    } catch (err) {
+      console.error(`[Zinq Mailgun] Could not set ${id} webhook for ${domain}:`, err);
+    }
+  }
+}
+
 /** Create the domain in Mailgun (or pick up an existing one). Never throws. */
 export async function provisionMailgunDomain(domain: string): Promise<void> {
   domain = domain.toLowerCase();
@@ -155,12 +173,14 @@ export async function provisionMailgunDomain(domain: string): Promise<void> {
         sending_dns_records?: MailgunDnsRecord[];
       };
       save(domain, data.domain?.state || "unverified", toSuggestions(domain, data.sending_dns_records || []), null);
+      await subscribeWebhooks(domain);
       return;
     }
     // Already in the account (e.g. re-added): read its records instead.
     const existing = await readDomainFromMailgun(domain);
     if (existing) {
       save(domain, existing.state, existing.records, null);
+      await subscribeWebhooks(domain);
       return;
     }
     const text = (await res.text()).slice(0, 300);
