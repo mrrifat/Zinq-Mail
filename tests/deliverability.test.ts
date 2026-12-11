@@ -12,8 +12,7 @@ function setupDb() {
     CREATE TABLE organisations (id TEXT PRIMARY KEY, plan_id TEXT);
     CREATE TABLE users (id TEXT PRIMARY KEY, org_id TEXT, email TEXT);
     CREATE TABLE domains (
-      id TEXT PRIMARY KEY, org_id TEXT, domain TEXT, verified INTEGER,
-      spf_ok INTEGER, dkim_ok INTEGER, dmarc_ok INTEGER, mx_ok INTEGER
+      id TEXT PRIMARY KEY, org_id TEXT, name TEXT, verified INTEGER
     );
     CREATE TABLE messages (id TEXT PRIMARY KEY, user_id TEXT, folder TEXT);
     CREATE TABLE outbound_queue (
@@ -25,7 +24,7 @@ function setupDb() {
   `);
   db.prepare("INSERT INTO organisations VALUES ('org-a', 'team'), ('org-b', 'team')").run();
   db.prepare("INSERT INTO users VALUES ('u1', 'org-a', 'a@a.com'), ('u2', 'org-b', 'b@b.com')").run();
-  db.prepare("INSERT INTO domains VALUES ('d1', 'org-a', 'a.com', 1, 1, 1, 1, 1), ('d2', 'org-b', 'b.com', 1, 1, 0, 0, 1)").run();
+  db.prepare("INSERT INTO domains VALUES ('d1', 'org-a', 'a.com', 1), ('d2', 'org-b', 'b.com', 0)").run();
   db.prepare("INSERT INTO messages VALUES ('m1', 'u1', 'sent'), ('m2', 'u2', 'sent')").run();
   db.prepare(
     "INSERT INTO outbound_queue VALUES ('q1', 'm1', 'u1', 'a@a.com', 'x@ext.com', 'Hi', 'failed', 3, 8, '550 User unknown', 550, '2026-12-08T00:00:00Z', '2026-12-08T00:00:00Z')"

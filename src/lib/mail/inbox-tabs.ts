@@ -6,7 +6,9 @@
  * - Newsletters: the message carried a List-Unsubscribe header
  *   (message_unsubscribe_meta) or the assistant marked it as a newsletter.
  * - Updates: automatic mail from a no-reply / notifications style address.
- * - Primary: everything else, which is mostly mail from people.
+ * - Primary: everything else, which is mostly mail from people. Bounce
+ *   notices (mailer-daemon@) stay in Primary, as in Gmail: they're about
+ *   mail you sent and need your attention.
  */
 export type InboxTab = "primary" | "updates" | "newsletters";
 
@@ -45,6 +47,7 @@ export function inboxTabSql(): string {
     WHEN COALESCE(m.is_newsletter, 0) = 1
       OR EXISTS (SELECT 1 FROM message_unsubscribe_meta umeta WHERE umeta.message_id = m.id)
       THEN 'newsletters'
+    WHEN LOWER(m.from_email) LIKE 'mailer-daemon@%' THEN 'primary'
     WHEN ${updates} THEN 'updates'
     ELSE 'primary'
   END`;
@@ -59,6 +62,7 @@ export function classifyInboxTab(input: {
   if (input.isNewsletter || input.hasListUnsubscribe) return "newsletters";
   const email = (input.fromEmail || "").toLowerCase();
   const local = email.includes("@") ? email.slice(0, email.indexOf("@")) : email;
+  if (local === "mailer-daemon") return "primary";
   const matches = UPDATE_LOCAL_PATTERNS.some((p) => {
     const re = new RegExp(
       "^" + p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*") + "$"
