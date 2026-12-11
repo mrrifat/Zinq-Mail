@@ -3,6 +3,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { cleanAffiliateCode } from "@/lib/cloud/affiliate-config";
 import { ensureBillingTables } from "@/lib/cloud/billing-access";
 import { FREE_ORG_ID } from "@/lib/free/constants";
+import { getOrgContact } from "@/lib/cloud/signup-verify";
+import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
 
 /**
  * Zinq's own refer-a-team program, run entirely on zinqmail.com.
@@ -15,9 +17,9 @@ import { FREE_ORG_ID } from "@/lib/free/constants";
  * A free month is added straight away when the referrer's team is on a trial
  * (the trial gets longer) or on a prepaid year (the year gets longer). A
  * free user's months wait until they start a team, and then lengthen its
- * trial. A team on a Creem subscription can't be paused from here, so its
- * months wait as "pending" and platform staff apply them (refund a month in
- * Creem) from the superadmin Revenue page.
+ * trial. A team on a monthly Creem subscription gets its next renewal
+ * refunded automatically (src/lib/cloud/referral-refunds.ts), one month per
+ * renewal. Nobody has to do anything by hand.
  *
  * Creem affiliate codes (cash partners) use the same ?via link; checkout
  * only sends a code to Creem when it is not one of ours.
@@ -47,6 +49,16 @@ export function ensureReferralTables(db: DatabaseSync) {
       applied_org_id TEXT,
       created_at TEXT NOT NULL,
       applied_at TEXT
+    )`
+  ).run();
+  db.prepare(
+    `CREATE TABLE IF NOT EXISTS referral_refunds (
+      transaction_id TEXT PRIMARY KEY,
+      referred_org_id TEXT NOT NULL,
+      org_id TEXT NOT NULL,
+      status TEXT NOT NULL,
+      detail TEXT,
+      created_at TEXT NOT NULL
     )`
   ).run();
   db.prepare(
@@ -126,14 +138,109 @@ export function rewardReferral(db: DatabaseSync, referredOrgId: string): void {
       .prepare("SELECT COUNT(*) AS n FROM referral_rewards WHERE referrer_user_id = ?")
       .get(referrer) as { n: number | string };
     if (Number(earned.n) >= REFERRAL_MAX_MONTHS) return;
-    db.prepare(
+    const res = db.prepare(
       "INSERT INTO referral_rewards (referred_org_id, referrer_user_id, months, status, created_at) VALUES (?, ?, 1, 'pending', ?) ON CONFLICT (referred_org_id) DO NOTHING"
-    ).run(referredOrgId, referrer, nowText());
-    applyPendingRewards(db, referrer);
+    ).run(referredOrgId, referrer, nowText()) as { changes?: number | bigint };
+    if (Number(res?.changes || 0) === 0) return;
+    const added = applyPendingRewards(db, referrer);
+    tellReferrer(db, referrer, added > 0 ? "added" : rewardPlan(db, user.org_id));
   } catch (err) {
     // A referral reward must never break a payment webhook.
     console.error("[Zinq Referral] reward failed:", err);
   }
+}
+
+type RewardPlan = "added" | "monthly" | "yearly" | "later";
+
+/** How a waiting month will reach this team. */
+function rewardPlan(db: DatabaseSync, orgId: string): RewardPlan {
+  if (!orgId || orgId === FREE_ORG_ID || orgId === PLATFORM_ORG) return "later";
+  ensureBillingTables(db);
+  const bill = db.prepare("SELECT billing_cycle FROM org_billing WHERE org_id = ?").get(orgId) as
+    | { billing_cycle: string | null }
+    | undefined;
+  if (bill?.billing_cycle === "monthly") return "monthly";
+  if (bill?.billing_cycle === "yearly") return "yearly";
+  return "later";
+}
+
+/** Short email to the person who referred the team. Never throws. */
+function tellReferrer(db: DatabaseSync, userId: string, plan: RewardPlan) {
+  try {
+    const user = db.prepare("SELECT email, org_id FROM users WHERE id = ?").get(userId) as
+      | { email: string; org_id: string }
+      | undefined;
+    if (!user) return;
+    const to = (user.org_id && getOrgContact(db, user.org_id)) || user.email;
+    const how: Record<RewardPlan, string> = {
+      added: "We've already added it: your trial or prepaid year now runs 30 days longer.",
+      monthly: "Your next monthly Zinq payment will be refunded in full, automatically. You don't need to do anything.",
+      yearly: `Free months add up on your account. Once you have ${REFERRAL_MAX_MONTHS}, your next yearly payment is refunded in full, automatically.`,
+      later: "It's saved on your account and is added as soon as you start a team on Zinq.",
+    };
+    void sendSystemEmail({
+      to,
+      subject: "You earned a free month of Zinq Mail",
+      paragraphs: ["A team you referred just paid for Zinq Mail, so you've earned one free month.", how[plan]],
+      action: { label: "See my referrals", url: `${webmailUrl()}/settings?tab=account` },
+    }).catch(() => false);
+  } catch (err) {
+    console.error("[Zinq Referral] could not email referrer:", err);
+  }
+}
+
+/**
+ * For a team's renewal: takes `need` waiting months earned by people in this
+ * team (1 for a monthly payment, 12 for a yearly one) and marks them as being
+ * refunded. Returns their ids, or null when the team hasn't earned enough.
+ */
+export function reserveMonthsForRefund(db: DatabaseSync, orgId: string, transactionId: string, need: number): string[] | null {
+  ensureReferralTables(db);
+  const already = db.prepare("SELECT transaction_id FROM referral_refunds WHERE transaction_id = ?").get(transactionId);
+  if (already) return null;
+  const rows = db
+    .prepare(
+      `SELECT r.referred_org_id FROM referral_rewards r
+         JOIN users u ON u.id = r.referrer_user_id
+        WHERE u.org_id = ? AND r.status = 'pending'
+        ORDER BY r.created_at LIMIT ?`
+    )
+    .all(orgId, need) as Array<{ referred_org_id: string }>;
+  if (rows.length < need) return null;
+  const ids: string[] = [];
+  for (const r of rows) {
+    const res = db
+      .prepare("UPDATE referral_rewards SET status = 'refunding', applied_org_id = ? WHERE referred_org_id = ? AND status = 'pending'")
+      .run(orgId, r.referred_org_id) as { changes?: number | bigint };
+    if (Number(res?.changes || 0) > 0) ids.push(r.referred_org_id);
+  }
+  if (ids.length < need) {
+    for (const id of ids) {
+      db.prepare("UPDATE referral_rewards SET status = 'pending' WHERE referred_org_id = ? AND status = 'refunding'").run(id);
+    }
+    return null;
+  }
+  db.prepare(
+    "INSERT INTO referral_refunds (transaction_id, referred_org_id, org_id, status, created_at) VALUES (?, ?, ?, 'requested', ?) ON CONFLICT (transaction_id) DO NOTHING"
+  ).run(transactionId, ids.join(","), orgId, nowText());
+  return ids;
+}
+
+/** Records how the renewal refund went. A failed one goes back to waiting for the next renewal. */
+export function finishRefund(db: DatabaseSync, ids: string[], transactionId: string, ok: boolean, detail: string) {
+  ensureReferralTables(db);
+  for (const id of ids) {
+    if (ok) {
+      db.prepare("UPDATE referral_rewards SET status = 'applied', applied_at = ? WHERE referred_org_id = ? AND status = 'refunding'").run(nowText(), id);
+    } else {
+      db.prepare("UPDATE referral_rewards SET status = 'pending' WHERE referred_org_id = ? AND status = 'refunding'").run(id);
+    }
+  }
+  db.prepare("UPDATE referral_refunds SET status = ?, detail = ? WHERE transaction_id = ?").run(
+    ok ? "refunded" : "failed",
+    detail.slice(0, 300),
+    transactionId
+  );
 }
 
 /**
@@ -184,17 +291,6 @@ export function applyPendingRewards(db: DatabaseSync, userId: string): number {
   return months;
 }
 
-/** Platform staff applied a pending month by hand (e.g. refunded a month in Creem). */
-export function markRewardApplied(db: DatabaseSync, referredOrgId: string): boolean {
-  ensureReferralTables(db);
-  const res = db
-    .prepare(
-      "UPDATE referral_rewards SET status = 'applied', applied_at = ? WHERE referred_org_id = ? AND status = 'pending'"
-    )
-    .run(nowText(), referredOrgId) as { changes?: number | bigint };
-  return Number(res?.changes || 0) > 0;
-}
-
 export interface ReferralStats {
   code: string;
   signups: number;
@@ -231,7 +327,7 @@ export function listPendingRewards(db: DatabaseSync) {
          FROM referral_rewards r
          LEFT JOIN users u ON u.id = r.referrer_user_id
          LEFT JOIN organisations o ON o.id = u.org_id
-        WHERE r.status = 'pending'
+        WHERE r.status IN ('pending', 'refunding')
         ORDER BY r.created_at`
     )
     .all() as Array<{

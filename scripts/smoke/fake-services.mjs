@@ -5,6 +5,7 @@ http.createServer((req,res)=>{ let b=[]; req.on("data",c=>b.push(c)); req.on("en
   // Creem refuses an unknown affiliate code with 400.
   if (u.startsWith("/v1/checkouts") && body.includes('"affiliate_code":"AFFBAD"')) { log(`CREEM checkout refused ${body}`); res.writeHead(400,{"content-type":"application/json"}); return res.end(JSON.stringify({error:"invalid affiliate_code"})); }
   res.writeHead(200,{"content-type":"application/json"});
+  if (u.startsWith("/v1/refunds")) { log(`CREEM refund ${body}`); return res.end(JSON.stringify({status: body.includes("txn_fail") ? "failed" : "succeeded"})); }
   if (u.startsWith("/v1/checkouts")) { log(`CREEM checkout ${body}`); return res.end(JSON.stringify({id:"ch_1",checkout_url:"https://creem.test/checkout/ch_1"})); }
   if (u.startsWith("/v1/customers/billing")) { log(`CREEM portal ${body}`); return res.end(JSON.stringify({customer_portal_link:"https://creem.test/portal"})); }
   if (u.includes("/cancel")) { log(`CREEM cancel ${u}`); return res.end(JSON.stringify({id:"sub_1",status:"canceled"})); }

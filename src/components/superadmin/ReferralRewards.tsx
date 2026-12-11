@@ -13,13 +13,13 @@ interface Pending {
 }
 
 /**
- * Free months a referrer earned that we couldn't add on our own: their team
- * pays through a Creem subscription (refund one month in Creem, then mark it
- * done) or they are still on a free address (it is added when they start a team).
+ * Free months a referrer earned that are waiting: their team's next Creem
+ * renewal is refunded automatically (monthly: one month per renewal; yearly:
+ * once 12 are earned), and free users get theirs when they start a team.
+ * Read-only: nothing here needs staff action.
  */
 export function ReferralRewards() {
   const [rows, setRows] = useState<Pending[] | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(() => {
     fetch("/api/superadmin/referral-rewards")
@@ -29,21 +29,10 @@ export function ReferralRewards() {
   }, []);
   useEffect(load, [load]);
 
-  const done = async (id: string) => {
-    setBusy(id);
-    await fetch("/api/superadmin/referral-rewards", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ referredOrgId: id }),
-    }).catch(() => null);
-    setBusy(null);
-    load();
-  };
-
   return (
     <Section
-      title="Referral months to add"
-      subtitle="For a Creem subscription, refund one month's payment in Creem, then mark it done. Free users get theirs when they start a team."
+      title="Referral months waiting"
+      subtitle="Added automatically: the next monthly renewal is refunded, a yearly renewal once 12 are earned, and free users get theirs when they start a team. Nothing to do here."
     >
       {!rows || rows.length === 0 ? (
         <Empty>None waiting.</Empty>
@@ -59,16 +48,6 @@ export function ReferralRewards() {
                   {fmtDate(r.created_at)}
                 </span>
               </span>
-              {r.referrer_subscription_id && (
-                <button
-                  type="button"
-                  disabled={busy === r.referred_org_id}
-                  onClick={() => done(r.referred_org_id)}
-                  className="shrink-0 rounded-lg border border-[var(--env-card-border)] px-2.5 py-1 text-[12.5px] font-medium hover:bg-[var(--env-hover,transparent)] disabled:opacity-50"
-                >
-                  Mark done
-                </button>
-              )}
             </li>
           ))}
         </ul>
