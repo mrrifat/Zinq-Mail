@@ -16,6 +16,11 @@ export interface ResolvedDeliveryPlan {
   }>;
   externalForwards: string[];
   rejectedReason?: string;
+  /**
+   * SMTP reply for a refused recipient: code plus RFC 3463 enhanced status,
+   * e.g. 550 + "5.1.1" (no such user) or 452 + "4.2.2" (mailbox full, try later).
+   */
+  reject?: { code: number; enhanced: string };
   /** Set when postmaster@ had no mailbox and fell back to the organization's owner. */
   postmasterOrgId?: string;
 }
@@ -40,7 +45,7 @@ export function resolveLocalRecipient(
 
   // A deleted account's address stays dead forever (account deletion).
   if (isAddressRetired(db, clean)) {
-    return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox no longer exists" };
+    return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox no longer exists", reject: { code: 550, enhanced: "5.1.1" } };
   }
 
   const localTargets: ResolvedDeliveryPlan["localTargets"] = [];
@@ -59,11 +64,7 @@ export function resolveLocalRecipient(
     // A name held for a free user on the other free domain receives nothing
     // until a paid upgrade switches it on.
     if (alias.type === "reserved") {
-      return {
-        localTargets: [],
-        externalForwards: [],
-        rejectedReason: "Mailbox does not exist on local domain",
-      };
+      return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox does not exist on local domain", reject: { code: 550, enhanced: "5.1.1" } };
     }
 
     if (alias.type === "shared") {
@@ -78,11 +79,7 @@ export function resolveLocalRecipient(
         .get(alias.id) as { id: string; status: string } | undefined;
 
       if (!firstMember) {
-        return {
-          localTargets: [],
-          externalForwards: [],
-          rejectedReason: "Shared inbox has no active members",
-        };
+        return { localTargets: [], externalForwards: [], rejectedReason: "Shared inbox has no active members", reject: { code: 550, enhanced: "5.2.1" } };
       }
 
       localTargets.push({
@@ -98,16 +95,13 @@ export function resolveLocalRecipient(
         .prepare("SELECT 1 FROM users WHERE lower(email) = ? AND org_id = ? AND status = 'active'")
         .get(cleanSender, alias.org_id);
       if (!orgSender) {
-        return {
-          localTargets: [],
-          externalForwards: [],
-          rejectedReason: "Only organisation members may post to this group",
-        };
+        return { localTargets: [], externalForwards: [], rejectedReason: "Only organisation members may post to this group", reject: { code: 550, enhanced: "5.7.1" } };
       }
     }
 
     // Alias or distribution group -> fan out to targets
     const targetEmails: string[] = JSON.parse(alias.targets || "[]");
+    let fullTargets = 0;
     for (const target of targetEmails) {
       const t = target.trim().toLowerCase();
       if (!t) continue;
@@ -125,17 +119,22 @@ export function resolveLocalRecipient(
         | undefined;
 
       if (u) {
-        if (
-          u.status === "active" &&
-          u.storage_used_bytes < u.storage_quota_bytes
-        ) {
+        if (u.status !== "active") continue;
+        if (u.storage_used_bytes < u.storage_quota_bytes) {
           localTargets.push({ userId: u.id });
+        } else {
+          fullTargets += 1;
         }
       } else {
         externalForwards.push(t);
       }
     }
 
+    // Every member's mailbox is full: ask the sender to try again later
+    // rather than refusing for good.
+    if (!localTargets.length && !externalForwards.length && fullTargets > 0) {
+      return { localTargets, externalForwards, rejectedReason: "Mailbox storage quota exceeded", reject: { code: 452, enhanced: "4.2.2" } };
+    }
     return { localTargets, externalForwards };
   }
 
@@ -163,18 +162,12 @@ export function resolveLocalRecipient(
 
   if (user) {
     if (user.status === "suspended") {
-      return {
-        localTargets: [],
-        externalForwards: [],
-        rejectedReason: "Mailbox is suspended",
-      };
+      return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox is suspended", reject: { code: 550, enhanced: "5.2.1" } };
     }
-    if (user.storage_used_bytes >= user.storage_quota_bytes) {
-      return {
-        localTargets: [],
-        externalForwards: [],
-        rejectedReason: "Mailbox storage quota exceeded",
-      };
+    // Full mailbox is a temporary condition (RFC 3463 4.2.2): the sending
+    // server keeps retrying and bounces only if it stays full for days.
+    if (user.storage_quota_bytes > 0 && user.storage_used_bytes >= user.storage_quota_bytes) {
+      return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox storage quota exceeded", reject: { code: 452, enhanced: "4.2.2" } };
     }
 
     localTargets.push({
@@ -207,6 +200,7 @@ export function resolveLocalRecipient(
   }
 
   // 3. Catch-all fallback
+  let catchAllFull = false;
   if (domain.catch_all_user_id) {
     const catchUser = db
       .prepare(
@@ -228,6 +222,7 @@ export function resolveLocalRecipient(
       localTargets.push({ userId: catchUser.id });
       return { localTargets, externalForwards };
     }
+    catchAllFull = Boolean(catchUser && catchUser.status === "active");
   }
 
   // 4. postmaster@ must always reach a person (RFC 5321), and our DMARC
@@ -251,11 +246,10 @@ export function resolveLocalRecipient(
     }
   }
 
-  return {
-    localTargets: [],
-    externalForwards: [],
-    rejectedReason: "Mailbox does not exist on local domain",
-  };
+  if (catchAllFull) {
+    return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox storage quota exceeded", reject: { code: 452, enhanced: "4.2.2" } };
+  }
+  return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox does not exist on local domain", reject: { code: 550, enhanced: "5.1.1" } };
 }
 
 export function canSendAutoReply(
