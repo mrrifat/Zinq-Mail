@@ -10,7 +10,8 @@ http.createServer((req,res)=>{ let b=[]; req.on("data",c=>b.push(c)); req.on("en
   if (u.startsWith("/v1/customers/billing")) { log(`CREEM portal ${body}`); return res.end(JSON.stringify({customer_portal_link:"https://creem.test/portal"})); }
   if (u.includes("/cancel")) { log(`CREEM cancel ${u}`); return res.end(JSON.stringify({id:"sub_1",status:"canceled"})); }
   if (u.includes("/upgrade")) { log(`CREEM upgrade ${u} ${body}`); return res.end(JSON.stringify({id:"sub_1"})); }
+  if (u.includes("/messages")) fs.writeFileSync("/tmp/fake-mailgun-last.txt", body);
   log(`MAILGUN ${req.method} ${u} to=${(body.match(/name="to"\r\n\r\n([^\r]+)/)||[])[1]||""} subject=${(body.match(/name="subject"\r\n\r\n([^\r]+)/)||[])[1]||""}${(body.match(/\/signup\?claim=[A-Za-z0-9_-]+/)||[""])[0]}`);
-  if (u.startsWith("/v4/domains")) return res.end(JSON.stringify({domain:{state:req.method==="PUT"?"active":"unverified"},sending_dns_records:[{record_type:"CNAME",name:"pdk1._domainkey.acme-test.com",value:"pdk1.x.mgsend.org"}]}));
+  if (u.startsWith("/v4/domains")) return res.end(JSON.stringify({domain:{state:req.method==="PUT"||u.includes("mgactive")?"active":"unverified"},sending_dns_records:[{record_type:"CNAME",name:"pdk1._domainkey.acme-test.com",value:"pdk1.x.mgsend.org"}]}));
   res.end(JSON.stringify({id:"<fake@mg>",message:"Queued."}));
 });}).listen(9999,()=>console.log("fake services 9999"));

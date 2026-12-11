@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Laptop, Lock, Trash2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
-import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
+import { ActionButton, SectionHeader, SettingCard, SettingRow, ToggleSwitch } from "./SettingsUi";
 import { SecurityExtras } from "./SecurityExtras";
 import { RecoveryEmailCard } from "./RecoveryEmailCard";
 import { TotpQr } from "./TotpQr";
@@ -776,126 +776,312 @@ export function SectionSecurity({
   );
 }
 
+function Fingerprint({ value }: { value: string }) {
+  return (
+    <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[12.5px] text-[#11151B] dark:text-[#EEF1EA]">
+      {value.split(" ").map((g, i) => (
+        <span key={i}>{g}</span>
+      ))}
+    </div>
+  );
+}
+
 function PgpWkdCard() {
-  const [keys, setKeys] = useState<
-    Array<{ id: string; fingerprint: string; wkd_published: number; created_at: string }>
-  >([]);
-  const [wkdHash, setWkdHash] = useState("");
-  const [armored, setArmored] = useState("");
-  const [wkdPub, setWkdPub] = useState(true);
+  const [state, setState] = useState<{
+    on: boolean;
+    ownKey: boolean;
+    email: string;
+    fingerprint: string;
+    autoEncrypt: boolean;
+    autocrypt: boolean;
+    publicKey: string;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [showExport, setShowExport] = useState(false);
+  const [password, setPassword] = useState("");
+  const [passphrase, setPassphrase] = useState("");
+  const [confirmOff, setConfirmOff] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [armored, setArmored] = useState("");
 
-  useEffect(() => {
-    fetch("/api/pgp")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d) {
-          setKeys(d.keys || []);
-          setWkdHash(d.wkdHash || "");
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  async function saveKey(e: React.FormEvent) {
+  async function importKey(e: React.FormEvent) {
     e.preventDefault();
     setMsg("");
-    const res = await fetch("/api/pgp", {
+    setBusy(true);
+    const r = await fetch("/api/pgp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        publicKeyArmored: armored,
-        wkdPublished: wkdPub,
-      }),
+      body: JSON.stringify({ action: "import", publicKeyArmored: armored }),
     });
-    const data = await res.json();
-    if (!res.ok) {
-      setMsg(data.error || "Invalid PGP key");
+    setBusy(false);
+    if (!r.ok) {
+      setMsg((await r.json().catch(() => ({}))).error || "Could not save the key.");
       return;
     }
     setArmored("");
-    setMsg("PGP public key saved and published to WKD.");
-    const listRes = await fetch("/api/pgp");
-    if (listRes.ok) {
-      const ld = await listRes.json();
-      setKeys(ld.keys || []);
-    }
+    setShowImport(false);
+    await load();
   }
 
-  async function deleteKey(id: string) {
-    await fetch(`/api/pgp?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    setKeys((prev) => prev.filter((k) => k.id !== id));
+  async function load() {
+    const r = await fetch("/api/pgp").catch(() => null);
+    if (r?.ok) setState(await r.json());
   }
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/pgp")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d) setState(d);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function download(name: string, text: string) {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/pgp-keys" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function turnOn() {
+    setBusy(true);
+    setMsg("");
+    const r = await fetch("/api/pgp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "on" }),
+    });
+    setBusy(false);
+    if (!r.ok) {
+      setMsg((await r.json().catch(() => ({}))).error || "Could not turn on PGP.");
+      return;
+    }
+    await load();
+  }
+
+  async function turnOff() {
+    setBusy(true);
+    await fetch("/api/pgp", { method: "DELETE" });
+    setBusy(false);
+    setConfirmOff(false);
+    await load();
+  }
+
+  async function saveSetting(patch: { autoEncrypt?: boolean; autocrypt?: boolean }) {
+    setState((s) => (s ? { ...s, ...patch } : s));
+    await fetch("/api/pgp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "settings", ...patch }),
+    });
+  }
+
+  async function exportKey(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg("");
+    setBusy(true);
+    const r = await fetch("/api/pgp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "export", password, passphrase }),
+    });
+    setBusy(false);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      setMsg(d.error || "Could not download the key.");
+      return;
+    }
+    download(`${state?.email || "zinq"}-private-key.asc`, d.privateKey);
+    setPassword("");
+    setPassphrase("");
+    setShowExport(false);
+  }
+
+  const fp = (state?.fingerprint || "").replace(/(.{4})/g, "$1 ").trim();
+  const inputCls =
+    "w-full h-9 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] px-3 text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]";
 
   return (
     <SettingCard
-      title="End-to-end encryption (PGP / WKD)"
-      description="Publish your OpenPGP public key via Web Key Directory (/.well-known/openpgpkey) so senders can encrypt mail to you automatically."
+      title="PGP encryption"
+      description="Send and receive encrypted mail with anyone who uses PGP, such as Proton, Thunderbird or Mailvelope users. Zinq makes and looks after the keys for you."
     >
-      <div className="py-3 space-y-3">
-        {wkdHash && (
-          <div className="text-[11px] font-mono opacity-80 break-all">
-            WKD Endpoint: /.well-known/openpgpkey/hu/{wkdHash}
+      {!state ? (
+        <div className="py-4 text-[13px] text-[var(--env-muted)]">Loading...</div>
+      ) : state.ownKey ? (
+        <>
+          <SettingRow label="Your own public key is published" description={`Key for ${state.email}. You hold the private key, so read encrypted mail in your own PGP app.`}>
+            <ActionButton variant="danger" size="sm" onClick={() => void turnOff()} disabled={busy}>
+              Remove key
+            </ActionButton>
+          </SettingRow>
+          <div className="py-4">
+            <div className="text-[13px] text-[var(--env-muted)]">Fingerprint</div>
+            <Fingerprint value={fp} />
           </div>
-        )}
-        <form onSubmit={saveKey} className="space-y-2.5">
-          <textarea
-            rows={4}
-            placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----..."
-            value={armored}
-            onChange={(e) => setArmored(e.target.value)}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="w-full rounded-lg border px-2.5 py-2 text-xs font-mono"
-          />
-          <div className="flex items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-2 text-xs">
-              <input
-                type="checkbox"
-                checked={wkdPub}
-                onChange={(e) => setWkdPub(e.target.checked)}
-              />
-              Publish via WKD
-            </label>
-            <button
-              type="submit"
-              disabled={!armored.trim()}
-              style={{
-                backgroundColor: "var(--env-card-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="rounded-lg border hover:bg-[var(--env-row-hover)] px-3.5 py-1.5 text-xs font-medium disabled:opacity-50"
-            >
-              Save PGP key
-            </button>
-          </div>
-          {msg && <p className="text-xs text-copper-700 dark:text-copper-400">{msg}</p>}
-        </form>
-
-        {keys.length > 0 && (
-          <div className="divide-y divide-black/5 dark:divide-white/5 pt-2">
-            {keys.map((k) => (
-              <div key={k.id} className="py-2 flex items-center justify-between gap-2 text-xs">
-                <div>
-                  <div className="font-mono font-semibold">{k.fingerprint}</div>
-                  <div className="text-[11px] opacity-70">
-                    {k.wkd_published ? "WKD Published" : "Private only"}
-                  </div>
+        </>
+      ) : !state.on ? (
+        <>
+          <SettingRow
+            label="Turn on PGP for this address"
+            description="Creates your key and publishes it, so other people's mail apps can encrypt mail to you."
+          >
+            <ActionButton onClick={() => void turnOn()} disabled={busy}>
+              <Lock className="w-3.5 h-3.5" aria-hidden />
+              {busy ? "Creating key..." : "Turn on PGP"}
+            </ActionButton>
+          </SettingRow>
+          <div className="py-4">
+            {!showImport ? (
+              <button
+                type="button"
+                onClick={() => setShowImport(true)}
+                className="text-left text-[13px] font-medium text-[var(--env-muted)] hover:text-current underline underline-offset-2 cursor-pointer"
+              >
+                I already have a PGP key and want to keep the private key myself
+              </button>
+            ) : (
+              <form onSubmit={importKey} className="space-y-3">
+                <p className="text-[13px] text-[var(--env-muted)]">
+                  Paste your public key. Zinq publishes it so people can encrypt mail to you, and you read that mail in your own PGP app. Zinq can&apos;t open it.
+                </p>
+                <textarea
+                  rows={5}
+                  placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"
+                  value={armored}
+                  onChange={(e) => setArmored(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] px-3 py-2 text-[12px] font-mono text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+                />
+                <div className="flex gap-2">
+                  <ActionButton type="submit" disabled={busy || !armored.trim()}>
+                    Publish my public key
+                  </ActionButton>
+                  <ActionButton variant="ghost" onClick={() => setShowImport(false)}>
+                    Cancel
+                  </ActionButton>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void deleteKey(k.id)}
-                  className="text-red-600 text-xs hover:underline"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
+              </form>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      ) : (
+        <>
+          <SettingRow label="PGP is on" description={`Key for ${state.email}`}>
+            <span className="inline-flex items-center gap-1.5 text-[13px] text-emerald-700 dark:text-emerald-400">
+              <Check className="w-4 h-4" aria-hidden />
+              Active
+            </span>
+          </SettingRow>
+          <div className="py-4">
+            <div className="text-[13px] text-[var(--env-muted)]">Fingerprint</div>
+            <Fingerprint value={fp} />
+          </div>
+          <SettingRow
+            label="Encrypt automatically"
+            description="When every recipient has a PGP key, your message is encrypted and signed before it leaves Zinq."
+            htmlFor="toggle-pgp-auto"
+          >
+            <ToggleSwitch
+              id="toggle-pgp-auto"
+              label="Encrypt automatically"
+              checked={state.autoEncrypt}
+              onChange={(v) => void saveSetting({ autoEncrypt: v })}
+            />
+          </SettingRow>
+          <SettingRow
+            label="Share my key in every email"
+            description="Adds your public key to the message headers (Autocrypt), so people can reply encrypted."
+            htmlFor="toggle-pgp-autocrypt"
+          >
+            <ToggleSwitch
+              id="toggle-pgp-autocrypt"
+              label="Share my key in every email"
+              checked={state.autocrypt}
+              onChange={(v) => void saveSetting({ autocrypt: v })}
+            />
+          </SettingRow>
+          <SettingRow
+            label="Your keys"
+            description="Use the private key to read encrypted mail in a mail app such as Thunderbird."
+          >
+            <div className="flex flex-wrap gap-2">
+              <ActionButton
+                size="sm"
+                onClick={() => download(`${state.email}-public-key.asc`, state.publicKey)}
+              >
+                Public key
+              </ActionButton>
+              <ActionButton size="sm" onClick={() => setShowExport((v) => !v)}>
+                Private key
+              </ActionButton>
+            </div>
+          </SettingRow>
+          {showExport && (
+            <form onSubmit={exportKey} className="py-4 space-y-3 max-w-[420px]">
+              <p className="text-[13px] text-[var(--env-muted)]">
+                Confirm your password, then choose a passphrase to lock the key file. You will need that passphrase when you add the key to a mail app.
+              </p>
+              <input
+                type="password"
+                autoComplete="current-password"
+                placeholder="Your Zinq password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputCls}
+              />
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="Passphrase for the key file (8+ characters)"
+                value={passphrase}
+                onChange={(e) => setPassphrase(e.target.value)}
+                className={inputCls}
+              />
+              <div className="flex gap-2">
+                <ActionButton type="submit" disabled={busy || !password || passphrase.length < 8}>
+                  Download private key
+                </ActionButton>
+                <ActionButton variant="ghost" onClick={() => setShowExport(false)}>
+                  Cancel
+                </ActionButton>
+              </div>
+            </form>
+          )}
+          <SettingRow
+            label="Turn off PGP"
+            description="Deletes your keys. Encrypted mail you receive later can't be opened here."
+          >
+            {confirmOff ? (
+              <div className="flex gap-2">
+                <ActionButton variant="danger" size="sm" onClick={() => void turnOff()} disabled={busy}>
+                  Delete keys
+                </ActionButton>
+                <ActionButton variant="ghost" size="sm" onClick={() => setConfirmOff(false)}>
+                  Keep
+                </ActionButton>
+              </div>
+            ) : (
+              <ActionButton variant="danger" size="sm" onClick={() => setConfirmOff(true)}>
+                Turn off
+              </ActionButton>
+            )}
+          </SettingRow>
+        </>
+      )}
+      {msg && <p className="pt-3 text-[13px] text-red-600 dark:text-red-400">{msg}</p>}
+      {!state?.ownKey && (
+      <p className="pt-4 text-[12.5px] text-[var(--env-muted)] max-w-[560px]">
+        Zinq keeps your private key on our servers so webmail, search and mail apps keep working. That protects your mail on its way between providers, but it is not zero-access encryption.
+      </p>
+      )}
     </SettingCard>
   );
 }
