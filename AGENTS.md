@@ -57,6 +57,8 @@ Access guards (`src/lib/page-guards.ts`, `src/proxy.ts`, `src/lib/platform-audit
 - Superadmin tabs: Users, Revenue (from our billing state; Creem is the record), Sending health (Mailgun bounce/complaint webhooks into `mail_events`), Free mail, System (service checks and the webmail notice banner, `announcements`).
 - Mailbox delegation (`src/lib/mail/delegation.ts`), billing emails (`src/lib/billing/notices.ts`, never a renewal receipt: Creem sends that), Help panel (`/api/support`, to `ZINQ_SUPPORT_EMAIL`).
 
+Easy PGP (`src/lib/crypto/pgp-keys.ts`, `/api/pgp`, Settings > Security): one click makes an OpenPGP key per mailbox; the private key is stored sealed with a key derived from `ZINQ_JWT_SECRET` (rotating that secret makes stored PGP keys unreadable). Published via WKD (host-scoped) and an `Autocrypt` header; `deliverViaTransport` with `pgp: true` encrypts and signs (PGP/MIME, Mailgun `messages.mime`) only when every recipient has a key (Zinq mailbox, saved Autocrypt key, or WKD). Inbound encrypted mail is opened on arrival (stored copy rebuilt so IMAP shows it too) and noted in `message_pgp`. People can instead publish their own public key (Zinq can't decrypt). This is not zero-access encryption; `/security` and `/data-privacy` must keep saying so.
+
 Virus scanning (`src/lib/mail/clamav.ts`) is required when `ZINQ_CLAMAV_HOST` is set: inbound SMTP, sending, IMAP APPEND and imports all scan, and a clamd outage defers inbound mail with 451 instead of letting it in unscanned (`ZINQ_CLAMAV_FAIL_CLOSED=false` turns that off). The mail container logs `[ClamAV] ...` at start-up saying whether scanning works.
 
 ## Roles
@@ -85,8 +87,8 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (156 tests).
-- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 17/17, features 16/16 (its IMAP import step stops on the SSRF guard for 127.0.0.1, a test-script issue), billing 24/24, affiliate 30/30, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11, account-delete 27/27, billing-notices 11/11, delegation 22/22, support 7/7, superadmin-tools 66/66.
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (162 tests).
+- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 17/17, features 16/16 (its IMAP import step stops on the SSRF guard for 127.0.0.1, a test-script issue), billing 24/24, affiliate 30/30, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11, account-delete 27/27, billing-notices 11/11, delegation 22/22, support 7/7, superadmin-tools 66/66, pgp 30/30 (needs fake-services.mjs).
 
 ## Git and deploy
 

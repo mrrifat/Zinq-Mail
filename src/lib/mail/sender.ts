@@ -658,6 +658,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
           dkim: dkimConfig,
           localAddress: selectedIp?.ip_address,
           pool: senderPool,
+          pgp: true,
         });
         for (const r of externalRecipients) {
           outcomes.push({
@@ -689,6 +690,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
             dkim: dkimConfig,
             localAddress: selectedIp?.ip_address,
             pool: senderPool,
+            pgp: true,
           });
           outcomes.push({
             recipient,
