@@ -1,8 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { addSuppression } from "@/lib/mail/suppression";
-import { recordMailEvent } from "@/lib/superadmin/sending-health";
+import { handleMailgunEvent, type MailgunEventData } from "@/lib/mail/mailgun-events";
 
 function verifyMailgunSignature(
   signingKey: string,
@@ -28,13 +27,7 @@ function verifyMailgunSignature(
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as {
     signature?: { timestamp?: string; token?: string; signature?: string };
-    "event-data"?: {
-      event?: string;
-      severity?: string;
-      recipient?: string;
-      envelope?: { sender?: string };
-      message?: { headers?: { from?: string } };
-    };
+    "event-data"?: MailgunEventData;
   } | null;
 
   if (!body) {
@@ -65,20 +58,14 @@ export async function POST(req: NextRequest) {
   }
 
   const evt = body["event-data"];
-  const eventType = (evt?.event || "").toLowerCase();
-  const recipient = (evt?.recipient || "").trim().toLowerCase();
-
-  if (
-    recipient &&
-    (eventType === "complained" ||
-      (eventType === "failed" && evt?.severity === "permanent"))
-  ) {
-    const db = getDb();
-    addSuppression(db, recipient, eventType, "mailgun");
-    // Kept per sending domain for the platform's sending-health view.
-    const sender = (evt?.envelope?.sender || evt?.message?.headers?.from || "").toLowerCase();
-    const senderDomain = (sender.match(/@([a-z0-9.-]+)/) || [])[1] || "";
-    recordMailEvent(db, eventType === "complained" ? "complained" : "bounced", recipient, senderDomain);
+  if (evt) {
+    try {
+      await handleMailgunEvent(getDb(), evt);
+    } catch (err) {
+      // A 5xx makes Mailgun retry the webhook later.
+      console.error("[Mailgun webhook] could not handle event:", err);
+      return NextResponse.json({ error: "Temporary error" }, { status: 500 });
+    }
   }
 
   return NextResponse.json({ ok: true });
