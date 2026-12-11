@@ -5,6 +5,7 @@ import { CalendarInviteCard } from "./CalendarInviteCard";
 import { DetectedEventBanner } from "./DetectedEventBanner";
 import { RecoveryEmailNudge } from "./RecoveryEmailNudge";
 import { AnnouncementBanner } from "./AnnouncementBanner";
+import { SendingPausedBanner } from "./SendingPausedBanner";
 import {
   Inbox,
   Star,
@@ -2829,6 +2830,7 @@ export function WebmailApp({
                 </div>
               )}
 
+              <SendingPausedBanner />
               <AnnouncementBanner />
               {folder === "inbox" && !activeLabelId && <RecoveryEmailNudge />}
 

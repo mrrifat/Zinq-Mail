@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { addSuppression } from "./suppression";
 import { deliverBounceNotice, explainBounce } from "./bounce-notice";
 import { recordMailEvent } from "../superadmin/sending-health";
+import { checkAfterMailEvent } from "./sender-protection";
 
 /** The parts of a Mailgun webhook "event-data" we use. */
 export interface MailgunEventData {
@@ -63,6 +64,15 @@ function findSender(
   return user ? { userId: user.id, fromEmail: senderAddress, subject: "", createdAt: "" } : null;
 }
 
+/** Pause the sender automatically when bounces or complaints cross the line. */
+async function protect(db: DatabaseSync, senderEmail: string, senderDomain: string, now: Date) {
+  try {
+    await checkAfterMailEvent(db, { senderEmail, senderDomain }, now);
+  } catch (err) {
+    console.error("[Mailgun webhook] sender check failed:", err);
+  }
+}
+
 function parseCreatedAt(s: string): number {
   if (!s) return 0;
   const t = Date.parse(s.includes("T") ? s : `${s.replace(" ", "T")}Z`);
@@ -97,7 +107,8 @@ export async function handleMailgunEvent(
 
   if (eventType === "complained") {
     addSuppression(db, recipient, "complaint", senderDomain, "Marked your mail as spam");
-    recordMailEvent(db, "complained", recipient, senderDomain);
+    recordMailEvent(db, "complained", recipient, senderDomain, now, headerFrom || senderAddress);
+    await protect(db, headerFrom || senderAddress, senderDomain, now);
     return;
   }
 
@@ -142,7 +153,12 @@ export async function handleMailgunEvent(
   } else if (reason === "suppress-complaint") {
     addSuppression(db, recipient, "complaint", senderDomain, "Marked your mail as spam");
   }
-  recordMailEvent(db, "bounced", recipient, senderDomain);
+  // Mailgun refusing an address that is already on its list never reached
+  // anyone: it doesn't count against the sender's bounce rate.
+  if (!suppressedByMailgun) {
+    recordMailEvent(db, "bounced", recipient, senderDomain, now, headerFrom || senderAddress);
+    await protect(db, headerFrom || senderAddress, senderDomain, now);
+  }
 
   if (!sender) return;
   await deliverBounceNotice(db, {

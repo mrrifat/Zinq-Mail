@@ -30,6 +30,20 @@ export function ensureSendingTables(db: DatabaseSync) {
       paused_at TEXT NOT NULL
     );
   `);
+  const has = (table: string, col: string) =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).some((c) => c.name === col);
+  // Who sent the bounced mail: free and Personal accounts share one domain,
+  // so they are judged per address, not per domain.
+  if (!has("mail_events", "sender_email")) {
+    db.exec("ALTER TABLE mail_events ADD COLUMN sender_email TEXT NOT NULL DEFAULT ''");
+  }
+  // What caused a pause (manual, bounces, complaints, burst, spam) and the
+  // owner's request for a review.
+  for (const col of ["kind", "appeal_message", "appeal_at", "appeal_by"]) {
+    if (!has("org_sending_pauses", col)) {
+      db.exec(`ALTER TABLE org_sending_pauses ADD COLUMN ${col} TEXT NOT NULL DEFAULT '${col === "kind" ? "manual" : ""}'`);
+    }
+  }
   ensured.add(db);
 }
 
@@ -39,42 +53,169 @@ export function recordMailEvent(
   event: "bounced" | "complained",
   recipient: string,
   senderDomain: string,
-  at = new Date()
+  at = new Date(),
+  senderEmail = ""
 ) {
   ensureSendingTables(db);
-  db.prepare("INSERT INTO mail_events (id, event, recipient, sender_domain, created_at) VALUES (?, ?, ?, ?, ?)").run(
+  db.prepare(
+    "INSERT INTO mail_events (id, event, recipient, sender_domain, sender_email, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+  ).run(
     crypto.randomUUID(),
     event,
     recipient.toLowerCase(),
     senderDomain.toLowerCase(),
+    senderEmail.toLowerCase(),
     at.toISOString()
   );
 }
 
+export type PauseKind = "manual" | "bounces" | "complaints" | "burst" | "spam";
+
 export interface SendingPause {
   reason: string;
+  /** Staff email, or "automatic". */
   pausedBy: string;
   pausedAt: string;
+  kind: PauseKind;
+  appeal: { message: string; at: string; by: string } | null;
 }
 
-export function getSendingPause(db: DatabaseSync, orgId: string): SendingPause | null {
-  ensureSendingTables(db);
-  const r = db.prepare("SELECT reason, paused_by, paused_at FROM org_sending_pauses WHERE org_id = ?").get(orgId) as
-    | { reason: string; paused_by: string; paused_at: string }
-    | undefined;
-  return r ? { reason: r.reason, pausedBy: r.paused_by, pausedAt: r.paused_at } : null;
+interface PauseRow {
+  reason: string;
+  paused_by: string;
+  paused_at: string;
+  kind?: string;
+  appeal_message?: string;
+  appeal_at?: string;
+  appeal_by?: string;
 }
 
-export function setSendingPause(db: DatabaseSync, orgId: string, pause: { reason: string; by: string } | null) {
+const KINDS: PauseKind[] = ["manual", "bounces", "complaints", "burst", "spam"];
+function toPause(r: PauseRow): SendingPause {
+  return {
+    reason: r.reason,
+    pausedBy: r.paused_by,
+    pausedAt: r.paused_at,
+    kind: KINDS.includes(r.kind as PauseKind) ? (r.kind as PauseKind) : "manual",
+    appeal: r.appeal_at ? { message: r.appeal_message || "", at: r.appeal_at, by: r.appeal_by || "" } : null,
+  };
+}
+
+/**
+ * A pause is kept per organisation, or per person for Zinq Free and Personal
+ * accounts (they all share one organisation, so it can never be paused whole).
+ */
+export type PauseScope = { type: "org"; id: string } | { type: "user"; id: string };
+
+const userTableReady = new WeakSet<object>();
+function ensureUserPauses(db: DatabaseSync) {
   ensureSendingTables(db);
+  if (userTableReady.has(db)) return;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS user_sending_pauses (
+      user_id TEXT PRIMARY KEY,
+      reason TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'manual',
+      paused_by TEXT NOT NULL,
+      paused_at TEXT NOT NULL,
+      appeal_message TEXT NOT NULL DEFAULT '',
+      appeal_at TEXT NOT NULL DEFAULT '',
+      appeal_by TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS sending_resumes (
+      scope TEXT PRIMARY KEY,
+      resumed_at TEXT NOT NULL
+    );
+  `);
+  userTableReady.add(db);
+}
+
+function pauseTable(scope: PauseScope): { table: string; key: string } {
+  return scope.type === "org" ? { table: "org_sending_pauses", key: "org_id" } : { table: "user_sending_pauses", key: "user_id" };
+}
+
+export function scopeKey(scope: PauseScope): string {
+  return `${scope.type}:${scope.id}`;
+}
+
+export function getPause(db: DatabaseSync, scope: PauseScope): SendingPause | null {
+  ensureUserPauses(db);
+  const { table, key } = pauseTable(scope);
+  const r = db
+    .prepare(`SELECT reason, paused_by, paused_at, kind, appeal_message, appeal_at, appeal_by FROM ${table} WHERE ${key} = ?`)
+    .get(scope.id) as PauseRow | undefined;
+  return r ? toPause(r) : null;
+}
+
+export function setPause(
+  db: DatabaseSync,
+  scope: PauseScope,
+  pause: { reason: string; by: string; kind?: PauseKind } | null,
+  now = new Date()
+) {
+  ensureUserPauses(db);
+  const { table, key } = pauseTable(scope);
   if (!pause) {
-    db.prepare("DELETE FROM org_sending_pauses WHERE org_id = ?").run(orgId);
+    db.prepare(`DELETE FROM ${table} WHERE ${key} = ?`).run(scope.id);
+    // Judge sending afresh from now on, so old bounces don't pause it again.
+    db.prepare(
+      `INSERT INTO sending_resumes (scope, resumed_at) VALUES (?, ?)
+       ON CONFLICT (scope) DO UPDATE SET resumed_at = EXCLUDED.resumed_at`
+    ).run(scopeKey(scope), now.toISOString());
     return;
   }
   db.prepare(
-    `INSERT INTO org_sending_pauses (org_id, reason, paused_by, paused_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (org_id) DO UPDATE SET reason = EXCLUDED.reason, paused_by = EXCLUDED.paused_by, paused_at = EXCLUDED.paused_at`
-  ).run(orgId, pause.reason, pause.by, new Date().toISOString());
+    `INSERT INTO ${table} (${key}, reason, kind, paused_by, paused_at, appeal_message, appeal_at, appeal_by)
+     VALUES (?, ?, ?, ?, ?, '', '', '')
+     ON CONFLICT (${key}) DO UPDATE SET reason = EXCLUDED.reason, kind = EXCLUDED.kind, paused_by = EXCLUDED.paused_by,
+       paused_at = EXCLUDED.paused_at, appeal_message = '', appeal_at = '', appeal_by = ''`
+  ).run(scope.id, pause.reason, pause.kind || "manual", pause.by, now.toISOString());
+}
+
+export function recordAppeal(db: DatabaseSync, scope: PauseScope, message: string, by: string, now = new Date()) {
+  ensureUserPauses(db);
+  const { table, key } = pauseTable(scope);
+  db.prepare(`UPDATE ${table} SET appeal_message = ?, appeal_at = ?, appeal_by = ? WHERE ${key} = ?`).run(
+    message,
+    now.toISOString(),
+    by,
+    scope.id
+  );
+}
+
+/** When staff last switched sending back on, if ever. */
+export function lastResumedAt(db: DatabaseSync, scope: PauseScope): string | null {
+  ensureUserPauses(db);
+  const r = db.prepare("SELECT resumed_at FROM sending_resumes WHERE scope = ?").get(scopeKey(scope)) as
+    | { resumed_at: string }
+    | undefined;
+  return r?.resumed_at || null;
+}
+
+export function getSendingPause(db: DatabaseSync, orgId: string): SendingPause | null {
+  return getPause(db, { type: "org", id: orgId });
+}
+
+export function setSendingPause(db: DatabaseSync, orgId: string, pause: { reason: string; by: string; kind?: PauseKind } | null) {
+  setPause(db, { type: "org", id: orgId }, pause);
+}
+
+export interface PausedPerson {
+  userId: string;
+  email: string;
+  paused: SendingPause;
+}
+
+/** Zinq Free / Personal accounts whose sending is paused. */
+export function getPausedPeople(db: DatabaseSync): PausedPerson[] {
+  ensureUserPauses(db);
+  const rows = db
+    .prepare(
+      `SELECT p.user_id, u.email, p.reason, p.paused_by, p.paused_at, p.kind, p.appeal_message, p.appeal_at, p.appeal_by
+       FROM user_sending_pauses p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.paused_at DESC`
+    )
+    .all() as Array<PauseRow & { user_id: string; email: string | null }>;
+  return rows.map((r) => ({ userId: r.user_id, email: r.email || r.user_id, paused: toPause(r) }));
 }
 
 export interface OrgSendingHealth {
@@ -107,12 +248,9 @@ export function getSendingHealth(db: DatabaseSync, days = 7, now = Date.now()): 
        JOIN domains d ON d.name = e.sender_domain WHERE e.created_at >= ? GROUP BY d.org_id, e.event`
     )
     .all(sinceIso) as Array<{ org_id: string; event: string; n: number | string }>;
-  const pauses = db.prepare("SELECT org_id, reason, paused_by, paused_at FROM org_sending_pauses").all() as Array<{
-    org_id: string;
-    reason: string;
-    paused_by: string;
-    paused_at: string;
-  }>;
+  const pauses = db
+    .prepare("SELECT org_id, reason, paused_by, paused_at, kind, appeal_message, appeal_at, appeal_by FROM org_sending_pauses")
+    .all() as Array<PauseRow & { org_id: string }>;
 
   const ids = new Set<string>([...sent.map((s) => s.org_id), ...events.map((e) => e.org_id), ...pauses.map((p) => p.org_id)]);
   const names = new Map(
@@ -136,8 +274,8 @@ export function getSendingHealth(db: DatabaseSync, days = 7, now = Date.now()): 
       bounceRate,
       complaintRate,
       flagged: bounceRate > BOUNCE_FLAG_RATE || complaintRate > COMPLAINT_FLAG_RATE,
-      paused: p ? { reason: p.reason, pausedBy: p.paused_by, pausedAt: p.paused_at } : null,
+      paused: p ? toPause(p) : null,
     });
   }
-  return rows.sort((a, b) => Number(b.flagged) - Number(a.flagged) || b.bounceRate - a.bounceRate || b.sent - a.sent);
+  return rows.sort((a, b) => Number(Boolean(b.paused)) - Number(Boolean(a.paused)) || Number(b.flagged) - Number(a.flagged) || b.bounceRate - a.bounceRate || b.sent - a.sent);
 }

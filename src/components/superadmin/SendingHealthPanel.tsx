@@ -12,7 +12,52 @@ interface Row {
   bounceRate: number;
   complaintRate: number;
   flagged: boolean;
-  paused: { reason: string; pausedBy: string; pausedAt: string } | null;
+  paused: Pause | null;
+}
+
+interface Pause {
+  reason: string;
+  pausedBy: string;
+  pausedAt: string;
+  kind: string;
+  appeal: { message: string; at: string; by: string } | null;
+}
+
+interface Person {
+  userId: string;
+  email: string;
+  paused: Pause;
+}
+
+/** Target of the pause / resume form: an organisation or one free account. */
+interface Target {
+  orgId?: string;
+  userId?: string;
+  name: string;
+  paused: Pause | null;
+}
+
+const KIND_LABEL: Record<string, string> = {
+  manual: "Paused by staff",
+  bounces: "Auto: bounces",
+  complaints: "Auto: spam complaints",
+  burst: "Auto: sending burst",
+  spam: "Auto: spam content",
+};
+
+function PauseDetails({ p }: { p: Pause }) {
+  return (
+    <div className="text-[12.5px] text-[var(--env-muted)] space-y-1">
+      <div>
+        {p.pausedBy === "automatic" ? "Paused automatically" : `Paused by ${p.pausedBy}`} on {fmtDate(p.pausedAt)}: {p.reason}
+      </div>
+      {p.appeal && (
+        <div className="text-[var(--env-text)]">
+          Review requested by {p.appeal.by} on {fmtDate(p.appeal.at)}: &ldquo;{p.appeal.message}&rdquo;
+        </div>
+      )}
+    </div>
+  );
 }
 
 const pct = (n: number, digits = 1) => `${(n * 100).toFixed(digits)}%`;
@@ -21,7 +66,8 @@ const pct = (n: number, digits = 1) => `${(n * 100).toFixed(digits)}%`;
 export function SendingHealthPanel({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [limits, setLimits] = useState({ bounce: 0.05, complaint: 0.001 });
-  const [target, setTarget] = useState<Row | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [target, setTarget] = useState<Target | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -34,6 +80,7 @@ export function SendingHealthPanel({ canWrite }: { canWrite: boolean }) {
     }
     const d = await r.json();
     setRows(d.orgs || []);
+    setPeople(d.people || []);
     setLimits({ bounce: d.bounceLimit, complaint: d.complaintLimit });
   }, []);
 
@@ -44,6 +91,7 @@ export function SendingHealthPanel({ canWrite }: { canWrite: boolean }) {
       .then((d) => {
         if (!active) return;
         setRows(d.orgs || []);
+        setPeople(d.people || []);
         if (d.bounceLimit) setLimits({ bounce: d.bounceLimit, complaint: d.complaintLimit });
       })
       .catch(() => active && setRows([]));
@@ -58,7 +106,7 @@ export function SendingHealthPanel({ canWrite }: { canWrite: boolean }) {
     setError("");
     try {
       const { ok, data } = await postJson("/api/superadmin/sending-health", {
-        orgId: target.orgId,
+        ...(target.orgId ? { orgId: target.orgId } : { userId: target.userId }),
         paused: !target.paused,
         reason,
         confirm: true,
@@ -111,7 +159,10 @@ export function SendingHealthPanel({ canWrite }: { canWrite: boolean }) {
                     </td>
                     <td className="py-2.5 pl-4">
                       {r.paused ? (
-                        <StateText state="down">Paused</StateText>
+                        <span title={r.paused.reason}>
+                          <StateText state="down">{KIND_LABEL[r.paused.kind] || "Paused"}</StateText>
+                          {r.paused.appeal && <span className="ml-1.5 text-[12px] text-[var(--env-muted)]">Review asked</span>}
+                        </span>
                       ) : r.flagged ? (
                         <StateText state="warn">Needs a look</StateText>
                       ) : (
@@ -124,7 +175,7 @@ export function SendingHealthPanel({ canWrite }: { canWrite: boolean }) {
                           type="button"
                           className={btnSecondary}
                           onClick={() => {
-                            setTarget(r);
+                            setTarget({ orgId: r.orgId, name: r.name, paused: r.paused });
                             setReason("");
                             setError("");
                           }}
@@ -141,18 +192,49 @@ export function SendingHealthPanel({ canWrite }: { canWrite: boolean }) {
         )}
       </Section>
 
+      {people.length > 0 && (
+        <Section title="Paused free and Personal accounts" subtitle="Judged one person at a time, since they share the free domains.">
+          <ul className="divide-y divide-[var(--env-card-border)]">
+            {people.map((p) => (
+              <li key={p.userId} className="py-2.5 flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="text-[13px] font-medium">
+                    {p.email} <span className="ml-1"><StateText state="down">{KIND_LABEL[p.paused.kind] || "Paused"}</StateText></span>
+                  </div>
+                  <PauseDetails p={p.paused} />
+                </div>
+                {canWrite && (
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    onClick={() => {
+                      setTarget({ userId: p.userId, name: p.email, paused: p.paused });
+                      setReason("");
+                      setError("");
+                    }}
+                  >
+                    Resume sending
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       {target && (
         <Section
           title={target.paused ? `Resume sending for ${target.name}` : `Pause sending for ${target.name}`}
           subtitle={
             target.paused
-              ? `Paused by ${target.paused.pausedBy} on ${fmtDate(target.paused.pausedAt)}: ${target.paused.reason}`
-              : "Stops all outgoing mail for this organisation. Incoming mail still arrives. Owners get an email."
+              ? undefined
+              : "Stops all outgoing mail for this organisation. Incoming mail still arrives. Owners get an email with your note."
           }
         >
           <div className="space-y-3 max-w-xl">
+            {target.paused && <PauseDetails p={target.paused} />}
             <label className="block">
-              <span className="block text-[12.5px] font-medium mb-1">Reason (saved in the audit log)</span>
+              <span className="block text-[12.5px] font-medium mb-1">Note to the owner (emailed to them and saved in the audit log)</span>
               <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className={`${inputCls} w-full h-auto py-2`} />
             </label>
             <ErrorText>{error}</ErrorText>
