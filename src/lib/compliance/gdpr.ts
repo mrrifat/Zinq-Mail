@@ -202,7 +202,7 @@ export async function eraseGdprUserData(
   return { requestId: reqId, deletedMessages: msgRows.length, deletedBlobs };
 }
 
-export function getSoc2ComplianceReport(db: DatabaseSync, orgId: string) {
+export function getComplianceReport(db: DatabaseSync, orgId: string) {
   const org = db
     .prepare(
       "SELECT id, name, data_region, gdpr_dpa_accepted_at FROM organisations WHERE id = ?"
@@ -259,7 +259,7 @@ export function getSoc2ComplianceReport(db: DatabaseSync, orgId: string) {
       retentionDays: retention?.retain_days || 0,
       legalHoldActive: Boolean(retention?.legal_hold_enabled),
     },
-    soc2Controls: {
+    securityControls: {
       auditLoggingEnabled: true,
       auditEventCount: auditCount.cnt,
       twoFactorAdoptionPct:

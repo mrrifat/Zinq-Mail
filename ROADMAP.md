@@ -62,7 +62,7 @@ Tagline: **"Business email without the per-seat tax."**
 - [x] Contacts, scheduled send, undo send, reminders, email templates, search (FTS5 on SQLite; case-insensitive `LIKE` on Postgres), DMARC RUA analytics, and PWA push
 - [x] CalDAV/CardDAV, PGP/WKD, AI assistant/cleanup, multi-language UI, and email translation (Azure AI Translator / LibreTranslate)
 - [x] SCIM 2.0 directory provisioning (`/api/scim/v2/Users`, `/api/scim/v2/Groups`), DLP rules (`src/lib/compliance/dlp.ts`), and ClamAV attachment scanning (`src/lib/mail/clamav.ts`)
-- [x] Backblaze B2 US/EU data residency selection (`/signup` & `/api/ee/compliance`) + GDPR export/erasure & SOC 2 posture reporting (`src/lib/compliance/soc2-gdpr.ts`)
+- [x] Backblaze B2 US/EU data residency selection (`/signup` & `/api/ee/compliance`) + GDPR export/erasure and a security settings report (`src/lib/compliance/gdpr.ts`)
 
 ### Phase 9: Security & Stability Hardening (December 2026)
 - [x] Demo login only in the community edition with `ZINQ_DEMO_MODE=true`, and it creates a plain member (never owner)

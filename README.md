@@ -17,7 +17,7 @@ Business email on your own domain, for the whole team at one flat price instead 
 - **Outbound mail** - DKIM signing, local delivery between hosted domains, retry queue with exponential backoff and bounce NDRs, direct MX delivery, an SMTP relay, or the Mailgun HTTP API.
 - **Security** - TOTP 2FA (with QR code setup and single-use backup recovery codes), passkeys (WebAuthn), organisation security policies (require 2FA, web & IMAP IP allowlists), sign-in alerts, security log, session list with "log out other devices", rate limiting, sandboxed HTML email rendering, HSTS and hardened headers.
 - **Storage & Backups** - PostgreSQL or SQLite for data; local disk or Backblaze B2 (US or EU region with AES-256 encryption) for messages and attachments; nightly SHA-256 verified backups (`npm run backup` / `npm run restore`).
-- **Zinq Cloud & Enterprise (`/ee`)** - Ed25519 offline license keys, SAML 2.0 & OIDC SSO, SCIM 2.0 provisioning, tamper-evident audit logs, retention & legal hold eDiscovery export, DLP rules, GDPR/SOC 2 compliance reporting, plus Cloud-gated auto follow-up nudges, shared team calendars, admin deliverability & queue dashboard, and JMAP fast sync.
+- **Zinq Cloud & Enterprise (`/ee`)** - Ed25519 offline license keys, SAML 2.0 & OIDC SSO, SCIM 2.0 provisioning, tamper-evident audit logs, retention & legal hold eDiscovery export, DLP rules, GDPR export and erasure, plus Cloud-gated auto follow-up nudges, shared team calendars, admin deliverability & queue dashboard, and JMAP fast sync.
 - **Themes** - light and dark Zinq themes plus several alternative palettes. Brand rules are in [BRAND-GUIDELINES.md](./BRAND-GUIDELINES.md).
 
 ## Quick Start (Docker)
