@@ -717,6 +717,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
           dkim: dkimConfig,
           localAddress: selectedIp?.ip_address,
           pool: senderPool,
+          pgp: true,
         });
         for (const r of externalRecipients) {
           outcomes.push({
@@ -748,6 +749,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             dkim: dkimConfig,
             localAddress: selectedIp?.ip_address,
             pool: senderPool,
+            pgp: true,
           });
           outcomes.push({
             recipient,
