@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { SMTPServer } from "smtp-server";
+import { SMTPServer, type SMTPServerSession } from "smtp-server";
 import { simpleParser, AddressObject } from "mailparser";
 import { getDb } from "../lib/db";
 import { getBlobStorage, normalizeDataRegion } from "../lib/storage/blob";
@@ -13,6 +13,7 @@ import { checkSmime, saveSmimeResult } from "../lib/mail/smime";
 import {
   addStorageUsage,
   resolveLocalRecipient,
+  type ResolvedDeliveryPlan,
 } from "../lib/mail/routing";
 import {
   allocateImapUid,
@@ -64,6 +65,33 @@ function loadTlsOptions(): { key: Buffer; cert: Buffer } | null {
   return null;
 }
 
+type SmtpError = Error & { responseCode?: number };
+
+/** An SMTP reply with an RFC 3463 enhanced status code in front of the text. */
+function smtpError(code: number, enhanced: string, text: string): SmtpError {
+  const err = new Error(`${enhanced} ${text}`) as SmtpError;
+  err.responseCode = code;
+  return err;
+}
+
+function rcptRejection(recipient: string, plan: ResolvedDeliveryPlan): SmtpError {
+  const r = plan.reject || { code: 550, enhanced: "5.1.1" };
+  const text: Record<string, string> = {
+    "5.1.1": `The email account ${recipient} does not exist`,
+    "5.2.1": `The mailbox ${recipient} is disabled and not accepting mail`,
+    "4.2.2": `Mailbox full: ${recipient} cannot take more mail right now, try again later`,
+    "5.7.1": plan.rejectedReason || "Delivery not permitted",
+  };
+  return smtpError(r.code, r.enhanced, text[r.enhanced] || plan.rejectedReason || "Mailbox unavailable");
+}
+
+function declaredSize(session: SMTPServerSession): number {
+  const from = session.envelope.mailFrom;
+  if (!from || typeof from === "boolean") return 0;
+  const size = Number((from.args as { SIZE?: string } | undefined)?.SIZE || 0);
+  return Number.isFinite(size) && size > 0 ? size : 0;
+}
+
 const port = Number(process.env.SMTP_PORT || 2525);
 const host = process.env.SMTP_HOST || "0.0.0.0";
 const tls = loadTlsOptions();
@@ -78,39 +106,39 @@ return new SMTPServer({
     : { disabledCommands: ["STARTTLS"] }),
   size: 25 * 1024 * 1024, // 25MB max message size
 
-  onRcptTo(address, _session, callback) {
+  onRcptTo(address, session, callback) {
     try {
       const db = getDb();
       const recipient = address.address.toLowerCase();
       const domainName = recipient.split("@")[1];
       if (!domainName) {
-        return callback(new Error("Invalid recipient address"));
+        return callback(smtpError(501, "5.1.3", "Bad recipient address syntax"));
       }
 
       const plan = resolveLocalRecipient(db, recipient);
       if (!plan) {
-        const err = new Error(
-          `Relay access denied for ${domainName}`
-        ) as Error & {
-          responseCode?: number;
-        };
-        err.responseCode = 550;
-        return callback(err);
+        // Not one of our domains: we are not an open relay.
+        return callback(smtpError(550, "5.7.1", `Relay access denied for ${domainName}`));
       }
 
       if (plan.localTargets.length === 0 && plan.externalForwards.length === 0) {
-        const err = new Error(
-          plan.rejectedReason || `User unknown: ${recipient}`
-        ) as Error & {
-          responseCode?: number;
-        };
-        err.responseCode = 550;
-        return callback(err);
+        return callback(rcptRejection(recipient, plan));
+      }
+
+      // RFC 1870: the sender may announce the size in MAIL FROM. If it would
+      // not fit, say so now instead of accepting and dropping it later.
+      const declared = declaredSize(session);
+      if (declared > 0 && plan.localTargets.length && plan.externalForwards.length === 0) {
+        const fits = plan.localTargets.some((t) => hasStorageCapacity(db, t.userId, declared).ok);
+        if (!fits) {
+          return callback(smtpError(452, "4.2.2", `Mailbox full: ${recipient} cannot take more mail right now, try again later`));
+        }
       }
 
       return callback();
     } catch (err) {
-      return callback(err instanceof Error ? err : new Error("Server error"));
+      console.error("[Zinq SMTP] RCPT check failed:", err);
+      return callback(smtpError(451, "4.3.0", "Temporary server error, please try again later"));
     }
   },
 
@@ -167,11 +195,7 @@ return new SMTPServer({
         );
         if (!clamRes.clean) {
           if (clamRes.scannerError) {
-            const err = new Error(
-              "4.7.1 Virus scanner temporarily unavailable, please retry later"
-            ) as Error & { responseCode?: number };
-            err.responseCode = 451;
-            return callback(err);
+            return callback(smtpError(451, "4.7.1", "Virus scanner temporarily unavailable, please retry later"));
           }
 
           // Hold infected messages in quarantine instead of delivering them.
@@ -251,6 +275,22 @@ return new SMTPServer({
         const recipients = session.envelope.rcptTo.map((r) =>
           r.address.toLowerCase()
         );
+
+        // Never accept mail we then cannot store. If a recipient has no
+        // mailbox with room for this message, ask the sender to retry later
+        // (452 4.2.2) before anything is saved, so no copy is lost or doubled.
+        for (const recipient of recipients) {
+          const plan = resolveLocalRecipient(db, recipient, fromEmail);
+          if (!plan || !plan.localTargets.length || plan.externalForwards.length) continue;
+          if (plan.postmasterOrgId) continue;
+          const roomy = plan.localTargets.some(
+            (t) => hasStorageCapacity(db, t.userId, rawBuffer.length).ok
+          );
+          if (!roomy) {
+            console.warn(`[Zinq SMTP] Deferring message for ${recipient}: mailbox full`);
+            return callback(smtpError(452, "4.2.2", `Mailbox full: ${recipient} cannot take more mail right now, try again later`));
+          }
+        }
 
         for (const recipient of recipients) {
           const plan = resolveLocalRecipient(db, recipient, fromEmail);
@@ -472,9 +512,8 @@ return new SMTPServer({
         callback();
       } catch (err) {
         console.error("[Zinq SMTP] Parse/delivery error:", err);
-        callback(
-          err instanceof Error ? err : new Error("Failed to process email")
-        );
+        // Temporary: the sending server keeps the message and retries.
+        callback(smtpError(451, "4.3.0", "Temporary local problem, please try again later"));
       }
     });
   },
