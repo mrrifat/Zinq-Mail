@@ -27,6 +27,7 @@ import { applySharedInboxDefaultsOnInbound } from "./shared-inbox-settings";
 import { getOrgMailPolicy } from "./org-mail-policy";
 import { isEmailSuppressed } from "./suppression";
 import { deliverBounceNotice } from "./bounce-notice";
+import { checkOutbound, recordHourlySend } from "./sender-protection";
 import {
   classifyDeliveryError,
   deliverViaTransport,
@@ -594,6 +595,26 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
       }
     }
 
+    // Paused sender, outgoing spam check, sudden bursts.
+    const protection = await checkOutbound(db, input.senderUserId, externalRecipients, {
+      fromEmail: input.fromEmail,
+      fromName: input.fromName,
+      to: input.to,
+      cc,
+      subject: input.subject,
+      textBody: input.textBody,
+      htmlBody: input.htmlBody,
+      messageIdHeader,
+      rawMessage: input.rawMessage,
+      attachments: input.attachments,
+    });
+    if (!protection.ok) {
+      for (const r of externalRecipients) {
+        outcomes.push({ recipient: r, status: "failed", detail: protection.detail, bounce: "sending_blocked" });
+      }
+      return { messageId: sentMsgId, threadId, outcomes };
+    }
+
     if (isCloudEdition() || isFreeEdition()) {
       const sendCheck = checkAndRecordOutboundSend(
         db,
@@ -611,6 +632,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
         }
         return { messageId: sentMsgId, threadId, outcomes };
       }
+      recordHourlySend(db, input.senderUserId, externalRecipients.length);
     }
 
     const dkimConfig = senderDomain

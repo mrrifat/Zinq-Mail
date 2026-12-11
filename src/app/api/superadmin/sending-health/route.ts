@@ -6,35 +6,50 @@ import { recordPlatformAudit } from "@/lib/platform-audit";
 import {
   BOUNCE_FLAG_RATE,
   COMPLAINT_FLAG_RATE,
+  getPause,
+  getPausedPeople,
   getSendingHealth,
-  getSendingPause,
-  setSendingPause,
+  setPause,
+  type PauseScope,
 } from "@/lib/superadmin/sending-health";
 import { orgDeletionRecipients } from "@/lib/account/org-deletion";
 import { sendSystemEmail } from "@/lib/mail/system-email";
+import { FREE_ORG_ID } from "@/lib/free/constants";
+import { getUserPreferences } from "@/lib/settings/preferences";
 
 export const dynamic = "force-dynamic";
 
-/** Bounces and complaints per organisation over the last 7 days. */
+/** Bounces and complaints per organisation over the last 7 days, and paused free accounts. */
 export async function GET(req: NextRequest) {
   const { actor, error, status } = await getPlatformActor(req, "abuse:read");
   if (!actor) return NextResponse.json({ error }, { status: status || 403 });
+  const db = getDb();
   return NextResponse.json({
     days: 7,
     bounceLimit: BOUNCE_FLAG_RATE,
     complaintLimit: COMPLAINT_FLAG_RATE,
-    orgs: getSendingHealth(getDb(), 7),
+    orgs: getSendingHealth(db, 7).filter((o) => o.orgId !== FREE_ORG_ID),
+    people: getPausedPeople(db),
   });
 }
 
-const schema = z.object({
-  orgId: z.string().min(1),
-  paused: z.boolean(),
-  reason: z.string().trim().min(5, "Give a reason (at least 5 characters).").max(500),
-  confirm: z.literal(true),
-});
+const schema = z
+  .object({
+    orgId: z.string().min(1).optional(),
+    userId: z.string().min(1).optional(),
+    paused: z.boolean(),
+    reason: z.string().trim().min(5, "Give a reason (at least 5 characters).").max(500),
+    confirm: z.literal(true),
+  })
+  .refine((v) => Boolean(v.orgId) !== Boolean(v.userId), { message: "Choose an organisation or a person." });
 
-/** Pause or resume all sending for one organisation. Owners are emailed. */
+/** A reason shown to people reads as a sentence. */
+function sentence(s: string): string {
+  const t = s.trim();
+  return /[.!?]$/.test(t) ? t : `${t}.`;
+}
+
+/** Pause or resume sending for one organisation or one free/Personal account. Owners are emailed. */
 export async function POST(req: NextRequest) {
   const { actor, error, status } = await getPlatformActor(req, "abuse:write");
   if (!actor) return NextResponse.json({ error }, { status: status || 403 });
@@ -43,27 +58,51 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid request" }, { status: 400 });
   }
   const db = getDb();
-  const org = db.prepare("SELECT name FROM organisations WHERE id = ?").get(parsed.data.orgId) as { name: string } | undefined;
-  if (!org) return NextResponse.json({ error: "Organisation not found" }, { status: 404 });
-  const was = getSendingPause(db, parsed.data.orgId);
+  let scope: PauseScope;
+  let name: string;
+  let to: string[];
+  if (parsed.data.orgId) {
+    if (parsed.data.orgId === FREE_ORG_ID) {
+      return NextResponse.json({ error: "Pause free accounts one at a time." }, { status: 400 });
+    }
+    const org = db.prepare("SELECT name FROM organisations WHERE id = ?").get(parsed.data.orgId) as { name: string } | undefined;
+    if (!org) return NextResponse.json({ error: "Organisation not found" }, { status: 404 });
+    scope = { type: "org", id: parsed.data.orgId };
+    name = org.name;
+    to = orgDeletionRecipients(db, parsed.data.orgId);
+  } else {
+    const user = db.prepare("SELECT email, org_id FROM users WHERE id = ?").get(parsed.data.userId) as
+      | { email: string; org_id: string }
+      | undefined;
+    if (!user || user.org_id !== FREE_ORG_ID) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+    scope = { type: "user", id: parsed.data.userId! };
+    name = user.email;
+    const recovery = (getUserPreferences(db, scope.id).recoveryEmail || "").trim().toLowerCase();
+    to = [...new Set([user.email.toLowerCase(), ...(recovery ? [recovery] : [])])];
+  }
+
+  const was = getPause(db, scope);
   if (parsed.data.paused && was) return NextResponse.json({ error: "Sending is already paused" }, { status: 409 });
   if (!parsed.data.paused && !was) return NextResponse.json({ error: "Sending isn't paused" }, { status: 409 });
 
-  setSendingPause(db, parsed.data.orgId, parsed.data.paused ? { reason: parsed.data.reason, by: actor.user.email } : null);
-  recordPlatformAudit(req, actor, parsed.data.paused ? "sending.paused" : "sending.resumed", parsed.data.orgId, {
-    reason: parsed.data.reason,
+  const reason = sentence(parsed.data.reason);
+  setPause(db, scope, parsed.data.paused ? { reason, by: actor.user.email, kind: "manual" } : null);
+  recordPlatformAudit(req, actor, parsed.data.paused ? "sending.paused" : "sending.resumed", scope.id, {
+    reason,
+    scope: scope.type,
+    ...(was ? { pausedBy: was.pausedBy, kind: was.kind, appealed: Boolean(was.appeal) } : {}),
   });
 
-  for (const to of orgDeletionRecipients(db, parsed.data.orgId)) {
+  for (const addr of to) {
     await sendSystemEmail({
-      to,
-      subject: parsed.data.paused ? `Sending is paused for ${org.name}` : `Sending is back on for ${org.name}`,
+      to: addr,
+      subject: parsed.data.paused ? `Sending is paused for ${name}` : `Sending is back on for ${name}`,
       paragraphs: parsed.data.paused
         ? [
-            `We've paused outgoing mail for ${org.name} because too many messages bounced or were marked as spam. Incoming mail still arrives.`,
-            "Reply to support@zinqmail.com and we'll help you find the cause and switch sending back on.",
+            `We've paused outgoing mail for ${name}. ${reason}`,
+            "Incoming mail still arrives. When you've found the cause, ask for a review from your inbox and we'll take another look.",
           ]
-        : [`Outgoing mail for ${org.name} works again. Thanks for your patience.`],
+        : [`Outgoing mail for ${name} works again. ${reason}`, "Thanks for your patience."],
     });
   }
   return NextResponse.json({ ok: true });

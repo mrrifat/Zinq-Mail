@@ -86,11 +86,12 @@ export function getOrgBillingAccess(db: DatabaseSync, orgId: string): OrgBilling
     };
   }
   // Platform staff paused sending (bounces, complaints, abuse): nothing goes out.
-  if (getSendingPause(db, orgId)) {
+  const pause = getSendingPause(db, orgId);
+  if (pause) {
     return {
       ...access,
       canSend: false,
-      message: "Sending is paused for your organisation. Contact support@zinqmail.com.",
+      message: `Sending is paused for your organisation: ${pause.reason} Incoming mail still arrives.`,
     };
   }
   return access;

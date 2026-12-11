@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { SendingPausedBanner } from "./SendingPausedBanner";
 import Link from "next/link";
 import { getAvatarColor, getInitials } from "@/lib/avatar";
 import { ZinqSelect } from "./ZinqSelect";
@@ -1209,6 +1210,8 @@ export function AdminConsole() {
           </button>
         }
       />
+
+      <SendingPausedBanner variant="card" />
 
       {(billingState === "past_due" || billingState === "canceled") && billing?.message && (
         <div className={`${card} p-4 flex flex-wrap items-center gap-3 justify-between border-[#C0262D]/30`}>
