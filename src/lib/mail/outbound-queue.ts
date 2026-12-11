@@ -6,7 +6,7 @@ import { getDb } from "../db";
 import { isFreeEdition } from "../edition";
 import { resolveMailgunRoute, type MailgunRoute } from "./mailgun-domains";
 import { getBlobStorage } from "../storage/blob";
-import { allocateImapUid, notifyMailboxChange } from "./imap-store";
+import { deliverBounceNotice } from "./bounce-notice";
 
 export interface QueuedAttachmentRef {
   filename: string;
@@ -89,8 +89,18 @@ const BACKOFF_SECONDS = [
   3600, // 1 hour
   7200, // 2 hours
   14400, // 4 hours
-  28800, // 8 hours
+  28800, // 8 hours, then every 8 hours
 ];
+
+/** Keep retrying a temporary failure for up to 5 days (RFC 5321 4.5.4.1). */
+export const QUEUE_LIFETIME_MS = 5 * 24 * 60 * 60 * 1000;
+/** After 4 hours the sender gets one "delivery delayed" notice. */
+export const QUEUE_DELAY_WARNING_MS = 4 * 60 * 60 * 1000;
+
+function sqlTimeMs(s: string): number {
+  const t = Date.parse(`${(s || "").replace(" ", "T")}Z`);
+  return Number.isFinite(t) ? t : 0;
+}
 
 export function formatUtcSqlTimestamp(date: Date): string {
   return date.toISOString().slice(0, 19).replace("T", " ");
@@ -341,7 +351,8 @@ export function enqueueOutboundRetry(
   const id = crypto.randomUUID();
   const now = params.now || new Date();
   const nextAttemptAt = computeNextAttemptAt(1, now);
-  const maxAttempts = params.maxAttempts ?? 8;
+  // Enough attempts to cover the 5-day lifetime at the 8-hour step.
+  const maxAttempts = params.maxAttempts ?? 25;
 
   db.prepare(
     `INSERT INTO outbound_queue (
@@ -375,54 +386,6 @@ export function enqueueOutboundRetry(
   );
 
   return id;
-}
-
-export function recordBounceDsn(
-  db: DatabaseSync,
-  row: {
-    sender_user_id: string;
-    from_email: string;
-    recipient: string;
-    subject: string;
-    message_id_header?: string;
-    attempts: number;
-  },
-  errorDetail: string
-) {
-  const senderDomain = row.from_email.split("@")[1] || "zinq.local";
-  const bounceId = crypto.randomUUID();
-  const uid = allocateImapUid(db, row.sender_user_id, "inbox");
-  const body = [
-    `This is the mail system at ${senderDomain}.`,
-    "",
-    `Your message could not be delivered to ${row.recipient} after ${row.attempts} attempt(s).`,
-    "",
-    `Subject: ${row.subject}`,
-    `Diagnostic: ${errorDetail}`,
-  ].join("\n");
-
-  db.prepare(
-    `INSERT INTO messages (
-      id, user_id, thread_id, folder, from_email, from_name,
-      to_emails, cc_emails, bcc_emails, subject, snippet,
-      text_body, html_body, is_read, is_starred, imap_uid,
-      message_id_header, in_reply_to
-    ) VALUES (?, ?, ?, 'inbox', ?, 'Mail Delivery System', ?, '[]', '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?)`
-  ).run(
-    bounceId,
-    row.sender_user_id,
-    crypto.randomUUID(),
-    `mailer-daemon@${senderDomain}`,
-    JSON.stringify([row.from_email]),
-    `Undelivered Mail Returned to Sender: ${row.subject}`,
-    body.slice(0, 140),
-    body,
-    `<pre>${body.replace(/</g, "&lt;")}</pre>`,
-    uid,
-    `<bounce-${bounceId}@${senderDomain}>`,
-    row.message_id_header || ""
-  );
-  notifyMailboxChange(row.sender_user_id, "inbox");
 }
 
 export async function processOutboundQueue(options?: {
@@ -537,8 +500,10 @@ export async function processOutboundQueue(options?: {
     } catch (err) {
       const classified = classifyDeliveryError(err);
       const nextAttempts = row.attempts + 1;
+      const ageMs = now.getTime() - (sqlTimeMs(row.created_at) || now.getTime());
+      const expired = ageMs >= QUEUE_LIFETIME_MS || nextAttempts >= row.max_attempts;
 
-      if (classified.transient && nextAttempts < row.max_attempts) {
+      if (classified.transient && !expired) {
         const nextAt = computeNextAttemptAt(nextAttempts, now);
         db.prepare(
           `UPDATE outbound_queue
@@ -553,6 +518,25 @@ export async function processOutboundQueue(options?: {
           nowStr,
           row.id
         );
+        if (ageMs >= QUEUE_DELAY_WARNING_MS) {
+          try {
+            await deliverBounceNotice(db, {
+              senderUserId: row.sender_user_id,
+              fromEmail: row.from_email,
+              recipient: row.recipient,
+              subject: row.subject,
+              originalMessageId: row.message_id_header,
+              smtpCode: classified.smtpCode || undefined,
+              diagnostic: classified.message,
+              attempts: nextAttempts,
+              local: "delayed",
+              dedupeKey: `queue-delay:${row.id}`,
+              now,
+            });
+          } catch (noticeErr) {
+            console.error("[Zinq Queue] Failed to store delay notice:", noticeErr);
+          }
+        }
         retried++;
       } else {
         db.prepare(
@@ -568,13 +552,21 @@ export async function processOutboundQueue(options?: {
           row.id
         );
         try {
-          recordBounceDsn(
-            db,
-            { ...row, attempts: nextAttempts },
-            classified.message
-          );
+          await deliverBounceNotice(db, {
+            senderUserId: row.sender_user_id,
+            fromEmail: row.from_email,
+            recipient: row.recipient,
+            subject: row.subject,
+            originalMessageId: row.message_id_header,
+            smtpCode: classified.smtpCode || undefined,
+            diagnostic: classified.message,
+            attempts: nextAttempts,
+            local: classified.transient ? "expired" : undefined,
+            dedupeKey: `queue-fail:${row.id}`,
+            now,
+          });
         } catch (dsnErr) {
-          console.error("[Zinq Queue] Failed to store bounce DSN:", dsnErr);
+          console.error("[Zinq Queue] Failed to store bounce notice:", dsnErr);
         }
         failed++;
       }

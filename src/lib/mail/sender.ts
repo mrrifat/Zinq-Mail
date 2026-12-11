@@ -26,12 +26,12 @@ import { hasStorageCapacity } from "./message-cleanup";
 import { applySharedInboxDefaultsOnInbound } from "./shared-inbox-settings";
 import { getOrgMailPolicy } from "./org-mail-policy";
 import { isEmailSuppressed } from "./suppression";
+import { deliverBounceNotice } from "./bounce-notice";
 import {
   classifyDeliveryError,
   deliverViaTransport,
   pickMailgunRoute,
   enqueueOutboundRetry,
-  recordBounceDsn,
   type QueuedAttachmentRef,
 } from "./outbound-queue";
 
@@ -67,6 +67,10 @@ export interface DeliveryOutcome {
   recipient: string;
   status: "delivered_local" | "relayed" | "mx_sent" | "queued" | "failed";
   detail?: string;
+  /** For failures: why, so the sender gets the right bounce notice. */
+  bounce?: "remote" | "suppressed" | "sending_blocked";
+  smtpCode?: number;
+  enhanced?: string;
 }
 
 function makeSnippet(text: string, html: string): string {
@@ -79,7 +83,46 @@ function makeSnippet(text: string, html: string): string {
   return raw.slice(0, 140);
 }
 
+/**
+ * Send a message. Every recipient that fails also gets a bounce notice in
+ * the sender's inbox, so mail apps (which only see "250 accepted" at
+ * submission) and scheduled sends learn about it too.
+ */
 export async function sendEmail(input: SendMailInput): Promise<{
+  messageId: string;
+  threadId: string;
+  outcomes: DeliveryOutcome[];
+}> {
+  const result = await sendEmailUnnotified(input);
+  const failed = result.outcomes.filter((o) => o.status === "failed");
+  if (failed.length) {
+    const db = getDb();
+    const sent = db
+      .prepare("SELECT message_id_header FROM messages WHERE id = ? AND user_id = ?")
+      .get(result.messageId, input.senderUserId) as { message_id_header?: string } | undefined;
+    for (const o of failed) {
+      try {
+        await deliverBounceNotice(db, {
+          senderUserId: input.senderUserId,
+          fromEmail: input.fromEmail,
+          recipient: o.recipient,
+          subject: input.subject || "(No subject)",
+          originalMessageId: sent?.message_id_header || input.messageIdHeader,
+          smtpCode: o.smtpCode,
+          enhanced: o.enhanced,
+          diagnostic: o.detail,
+          local: o.bounce === "suppressed" ? "suppressed" : o.bounce === "sending_blocked" ? "sending_blocked" : undefined,
+          dedupeKey: `send:${result.messageId}:${o.recipient}`,
+        });
+      } catch (err) {
+        console.error("[Zinq Sender] Failed to store bounce notice:", err);
+      }
+    }
+  }
+  return result;
+}
+
+async function sendEmailUnnotified(input: SendMailInput): Promise<{
   messageId: string;
   threadId: string;
   outcomes: DeliveryOutcome[];
@@ -358,6 +401,9 @@ export async function sendEmail(input: SendMailInput): Promise<{
           recipient,
           status: "failed",
           detail: plan.rejectedReason || "Mailbox unavailable",
+          bounce: "remote",
+          smtpCode: plan.reject?.code || 550,
+          enhanced: plan.reject?.enhanced || "5.1.1",
         });
         continue;
       }
@@ -503,6 +549,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
             recipient: r,
             status: "failed",
             detail: "Bulk sends over 50 recipients are blocked on Free and Solo plans.",
+            bounce: "sending_blocked",
           });
         }
         return { messageId: sentMsgId, threadId, outcomes };
@@ -511,11 +558,12 @@ export async function sendEmail(input: SendMailInput): Promise<{
 
     const activeExternal: string[] = [];
     for (const r of externalRecipients) {
-      if (isEmailSuppressed(db, r)) {
+      if (isEmailSuppressed(db, r, senderDomainName)) {
         outcomes.push({
           recipient: r,
           status: "failed",
           detail: "Recipient suppressed due to prior bounce or complaint",
+          bounce: "suppressed",
         });
       } else {
         activeExternal.push(r);
@@ -539,6 +587,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
             recipient: r,
             status: "failed",
             detail: access.message || "Sending is paused for this account",
+            bounce: "sending_blocked",
           });
         }
         return { messageId: sentMsgId, threadId, outcomes };
@@ -557,6 +606,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
             recipient: r,
             status: "failed",
             detail: sendCheck.reason || "Daily sending limit reached",
+            bounce: "sending_blocked",
           });
         }
         return { messageId: sentMsgId, threadId, outcomes };
@@ -607,26 +657,13 @@ export async function sendEmail(input: SendMailInput): Promise<{
             detail: `Queued for retry: ${classified.message}`,
           });
         } else {
-          try {
-            recordBounceDsn(
-              db,
-              {
-                sender_user_id: input.senderUserId,
-                from_email: input.fromEmail,
-                recipient: r,
-                subject: input.subject || "(No subject)",
-                message_id_header: messageIdHeader,
-                attempts: 1,
-              },
-              classified.message
-            );
-          } catch (dsnErr) {
-            console.error("[Zinq Sender] Failed to store immediate bounce NDR:", dsnErr);
-          }
           outcomes.push({
             recipient: r,
             status: "failed",
             detail: classified.message,
+            bounce: "remote",
+            // A Mailgun API refusal is not an SMTP reply from the recipient.
+            smtpCode: classified.message.startsWith("Mailgun HTTP") ? 554 : classified.smtpCode,
           });
         }
       }

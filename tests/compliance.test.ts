@@ -19,9 +19,11 @@ import { assertPublicHost, isPrivateOrReservedIp } from "../src/lib/ssrf";
 
 test("Compliance: suppression list stores and detects bounced/complained emails", () => {
   const db = getDb();
-  assert.equal(isEmailSuppressed(db, "bounced@outside.test"), false);
-  addSuppression(db, "Bounced@Outside.Test", "permanent_fail", "mailgun");
-  assert.equal(isEmailSuppressed(db, "bounced@outside.test"), true);
+  assert.equal(isEmailSuppressed(db, "bounced@outside.test", "sender.test"), false);
+  addSuppression(db, "Bounced@Outside.Test", "bounce", "Sender.Test");
+  assert.equal(isEmailSuppressed(db, "bounced@outside.test", "sender.test"), true);
+  // Kept per sending domain: another company can still write to them.
+  assert.equal(isEmailSuppressed(db, "bounced@outside.test", "other.test"), false);
 });
 
 test("Compliance: getClientIp uses rightmost TRUSTED_PROXY_COUNT entry", () => {
