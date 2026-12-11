@@ -185,7 +185,7 @@ test("Reliability: outbound_queue retries 4xx and delivers on recovery, and boun
     assert.equal(res3.failed, 1);
     const dsn = db
       .prepare(
-        "SELECT subject FROM messages WHERE user_id = ? AND folder = 'inbox' AND subject LIKE 'Undelivered%'"
+        "SELECT subject FROM messages WHERE user_id = ? AND folder = 'inbox' AND subject LIKE 'Delivery failed%'"
       )
       .get(userId) as { subject: string } | undefined;
     assert.ok(dsn, "Bounce DSN should be delivered to sender inbox");
