@@ -300,6 +300,9 @@ export function MarketingFooter() {
             <Link href="/privacy" className="hover:text-slate-300">
               Privacy
             </Link>
+            <Link href="/data-privacy" className="hover:text-slate-300">
+              Your data
+            </Link>
             <Link href="/refund" className="hover:text-slate-300">
               Refunds
             </Link>
