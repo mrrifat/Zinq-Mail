@@ -10,9 +10,9 @@ import {
   acceptGdprDpa,
   eraseGdprUserData,
   exportGdprUserData,
-  getSoc2ComplianceReport,
+  getComplianceReport,
   setOrgDataRegion,
-} from "@/lib/compliance/soc2-gdpr";
+} from "@/lib/compliance/gdpr";
 import { DATA_REGIONS, normalizeDataRegion } from "@/lib/storage/blob";
 
 const actionSchema = z.discriminatedUnion("action", [
@@ -65,7 +65,7 @@ export async function GET() {
     return NextResponse.json({ error: "Enterprise license required" }, { status: 403 });
   }
   const db = getDb();
-  const report = getSoc2ComplianceReport(db, orgId);
+  const report = getComplianceReport(db, orgId);
   const dlpRules = listDlpRules(db, orgId);
   const scimTokens = db
     .prepare(

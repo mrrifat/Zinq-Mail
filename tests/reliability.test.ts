@@ -44,9 +44,9 @@ import {
   eraseGdprUserData,
   exportGdprUserData,
   getOrgDataRegion,
-  getSoc2ComplianceReport,
+  getComplianceReport,
   setOrgDataRegion,
-} from "../src/lib/compliance/soc2-gdpr";
+} from "../src/lib/compliance/gdpr";
 import {
   DATA_REGIONS,
   resolveS3RegionConfig,
@@ -397,7 +397,7 @@ test("Compliance: SCIM 2.0 provisions, updates, suspends, deletes users & syncs 
   assert.equal(scimListUsers(db, "org-scim").totalResults, 0);
 });
 
-test("Compliance: Backblaze B2 US/EU data regions, GDPR export/erasure, and SOC 2 report", async () => {
+test("Compliance: Backblaze B2 US/EU data regions, GDPR export/erasure, and compliance report", async () => {
   const prevUs = process.env.ZINQ_S3_BUCKET_US;
   const prevEu = process.env.ZINQ_S3_BUCKET_EU;
   process.env.ZINQ_S3_BUCKET_US = "zinq-b2-us";
@@ -433,10 +433,10 @@ test("Compliance: Backblaze B2 US/EU data regions, GDPR export/erasure, and SOC 
     assert.equal(exp.dataRegion, "eu");
     assert.equal(exp.user.email, "hans@eu.dev");
 
-    const report = getSoc2ComplianceReport(db, "org-eu");
+    const report = getComplianceReport(db, "org-eu");
     assert.equal(report.gdpr.euResidencyActive, true);
     assert.ok(report.gdpr.dpaAcceptedAt);
-    assert.equal(report.soc2Controls.auditLoggingEnabled, true);
+    assert.equal(report.securityControls.auditLoggingEnabled, true);
 
     const erased = await eraseGdprUserData(db, "org-eu", "u-eu", {
       email: "admin@eu.dev",
