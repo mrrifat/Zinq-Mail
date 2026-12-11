@@ -220,7 +220,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
             ],
             ["Mailgun", "Outbound email delivery", "Outgoing messages and delivery data"],
             ["Creem", "Payments, tax and invoicing (Merchant of Record)", "Billing data"],
-            ["Cloudflare Turnstile", "Bot protection on signup forms", "IP address, browser signals"],
+            ["Cloudflare", "Protection and delivery for website and webmail traffic; Turnstile bot checks on signup forms", "IP address, browser signals, web traffic"],
+            ["OpenCode (AI provider)", "AI help in webmail, only for people who turn it on", "The text of the emails you use AI help on"],
           ],
         },
       },
@@ -230,7 +231,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     heading: "Where your data is stored",
     blocks: [
-      "Application servers are in the EU (Denmark). Stored mail, attachments and backups are kept in the Backblaze B2 region you chose at signup (US or EU). Mailgun, Creem and Cloudflare may process data in other countries, including the United States. Where data is transferred internationally, we rely on our providers' safeguards, such as the EU Standard Contractual Clauses where they apply.",
+      "Application servers are in the EU (Denmark). Stored message files and attachments are kept in the Backblaze B2 region you chose at signup (US or EU; new organisations start with the EU selected). Mailgun, Creem and Cloudflare may process data in other countries, including the United States. Where data is transferred internationally, we rely on our providers' safeguards, such as the EU Standard Contractual Clauses where they apply.",
     ],
   },
   {

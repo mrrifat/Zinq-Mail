@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
+import { InfoPage, type InfoSection } from "@/components/marketing/InfoPage";
 import { pageMetadata } from "@/lib/marketing/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -17,14 +17,12 @@ const HIGHLIGHTS: { title: string; text: string }[] = [
   { title: "Encrypted in transit", text: "HTTPS with HSTS for the web app. TLS for IMAP, SMTP and calendar sync." },
   { title: "Encrypted at rest", text: "Stored mail, attachments and backups are encrypted with AES-256." },
   { title: "Passkeys and 2FA", text: "Sign in with Face ID or Touch ID, or add authenticator-app codes. Alerts for every new device." },
-  { title: "You pick the region", text: "Keep your stored mail in the US or the EU, chosen when you sign up." },
+  { title: "EU by default", text: "Servers in Denmark. New teams keep stored mail in the EU unless they pick the US." },
   { title: "Phishing warnings", text: "Mail that fails SPF, DKIM or DMARC, or fakes your domain, gets a clear warning." },
   { title: "Nightly backups", text: "Encrypted, off-server database backups every night." },
 ];
 
-type Block = string | { list: string[] };
-
-const SECTIONS: { id: string; heading: string; blocks: Block[] }[] = [
+const SECTIONS: InfoSection[] = [
   {
     id: "encryption",
     heading: "Encryption",
@@ -32,7 +30,7 @@ const SECTIONS: { id: string; heading: string; blocks: Block[] }[] = [
       "In transit: the web app is served only over HTTPS, and browsers are told to always use HTTPS (HSTS). Mail apps connect with TLS: IMAP on port 993, SMTP submission on ports 465 and 587 with STARTTLS. Other mail servers can deliver to us over STARTTLS.",
       "At rest: stored messages, attachments and backups live in Backblaze B2 storage, encrypted with AES-256 server-side encryption.",
       "Passwords are never stored. We keep only a salted bcrypt hash.",
-      "Optional end-to-end encryption: you can add your OpenPGP public key and publish it through Web Key Directory (WKD), so other people's mail apps can find it and encrypt mail to you.",
+      "PGP in one click: turn it on in Settings and Zinq creates your OpenPGP key, publishes it through Web Key Directory (WKD) and Autocrypt, encrypts and signs mail automatically when every recipient has a key, and opens encrypted mail sent to you. Zinq keeps that key on its servers so webmail, search and mail apps keep working, so this protects mail between providers but is not zero-access encryption. If you'd rather hold your private key yourself, you can publish your own public key instead and read encrypted mail in your own mail app.",
     ],
   },
   {
@@ -91,11 +89,11 @@ const SECTIONS: { id: string; heading: string; blocks: Block[] }[] = [
     id: "data-location",
     heading: "Where your data lives",
     blocks: [
-      "When you create an organisation you choose where your stored mail, attachments and backups are kept:",
+      "When you create an organisation you choose where your stored message files and attachments are kept. New organisations start with the EU selected:",
       {
         list: [
-          "United States: Backblaze B2, us-west region.",
           "European Union: Backblaze B2, eu-central region (Amsterdam).",
+          "United States: Backblaze B2, us-west region.",
         ],
       },
       "The application and mail servers run in the EU (Webdock, Denmark). Outgoing mail is delivered through Mailgun's EU region. Our full list of providers and what each one handles is in the [Privacy Policy](/privacy).",
@@ -141,100 +139,24 @@ const SECTIONS: { id: string; heading: string; blocks: Block[] }[] = [
   },
 ];
 
-const LINK_RE = /\[([^\]]+)\]\(([^)]+)\)/g;
-
-function Inline({ text }: { text: string }) {
-  const out: React.ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(LINK_RE)) {
-    const index = m.index ?? 0;
-    if (index > last) out.push(text.slice(last, index));
-    const [, label, href] = m;
-    const cls = "text-copper-700 underline hover:text-copper-800";
-    out.push(
-      href.startsWith("/") && !href.startsWith("/.well-known") ? (
-        <Link key={index} href={href} className={cls}>
-          {label}
-        </Link>
-      ) : (
-        <a key={index} href={href} className={cls}>
-          {label}
-        </a>
-      )
-    );
-    last = index + m[0].length;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return <>{out}</>;
-}
-
 export default function SecurityPage() {
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
-      <MarketingNav />
-      <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-5xl">
-          How Zinq Mail protects your email
-        </h1>
-        <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#4B5563]">
-          Email holds your contracts, invoices and passwords. This page explains, in plain words, how Zinq Mail
-          protects it. We only list what is actually in place today.
-        </p>
-
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {HIGHLIGHTS.map((h) => (
-            <div key={h.title} className="rounded-xl border border-[#E5E7EB] bg-white p-5">
-              <h2 className="font-semibold text-[#111827]">{h.title}</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#4B5563]">{h.text}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-16 grid gap-10 lg:grid-cols-[200px_1fr]">
-          <nav aria-label="On this page" className="hidden lg:block">
-            <ul className="sticky top-24 space-y-2 text-sm">
-              {SECTIONS.map((s) => (
-                <li key={s.id}>
-                  <a href={`#${s.id}`} className="text-[#5A6370] hover:text-copper-700">
-                    {s.heading}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="max-w-3xl">
-            {SECTIONS.map((s) => (
-              <section key={s.id} id={s.id} className="scroll-mt-24 border-b border-[#E3E6DE] py-8 first:pt-0">
-                <h2 className="text-xl font-semibold">{s.heading}</h2>
-                {s.blocks.map((b, i) =>
-                  typeof b === "string" ? (
-                    <p key={i} className="mt-3 text-sm leading-relaxed text-[#5A6370]">
-                      <Inline text={b} />
-                    </p>
-                  ) : (
-                    <ul key={i} className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#5A6370]">
-                      {b.list.map((item, j) => (
-                        <li key={j}>
-                          <Inline text={item} />
-                        </li>
-                      ))}
-                    </ul>
-                  )
-                )}
-              </section>
-            ))}
-            <p className="mt-8 text-sm text-[#5A6370]">
-              Questions about security that aren&apos;t covered here? Email{" "}
-              <a href="mailto:security@zinqmail.com" className="text-copper-700 underline">
-                security@zinqmail.com
-              </a>
-              . See also our <Link href="/privacy" className="text-copper-700 underline">Privacy Policy</Link> and{" "}
-              <Link href="/terms" className="text-copper-700 underline">Terms of Service</Link>.
-            </p>
-          </div>
-        </div>
-      </main>
-      <MarketingFooter />
-    </div>
+    <InfoPage
+      title="How Zinq Mail protects your email"
+      intro="Email holds your contracts, invoices and passwords. This page explains, in plain words, how Zinq Mail protects it. We only list what is actually in place today."
+      highlights={HIGHLIGHTS}
+      sections={SECTIONS}
+      footer={
+        <>
+          Questions about security that aren&apos;t covered here? Email{" "}
+          <a href="mailto:security@zinqmail.com" className="text-copper-700 underline">
+            security@zinqmail.com
+          </a>
+          . See also <Link href="/data-privacy" className="text-copper-700 underline">Your data and privacy</Link>, our{" "}
+          <Link href="/privacy" className="text-copper-700 underline">Privacy Policy</Link> and{" "}
+          <Link href="/terms" className="text-copper-700 underline">Terms of Service</Link>.
+        </>
+      }
+    />
   );
 }

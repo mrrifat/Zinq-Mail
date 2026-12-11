@@ -37,7 +37,7 @@ const signupSchema = z.object({
     .regex(/^[a-z0-9._-]+$/, "Invalid mailbox username"),
   password: z.string().min(10, "Use at least 10 characters for your password").max(128),
   verifiedToken: z.string().min(1, "Verify your current email address first"),
-  dataRegion: z.enum(["us", "eu"]).default("us"),
+  dataRegion: z.enum(["us", "eu"]).default("eu"),
   turnstileToken: z.string().optional(),
   // Secret from a "finish setting up" email: attaches a purchase made without an account.
   claimToken: z.string().max(200).optional(),
