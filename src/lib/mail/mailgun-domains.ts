@@ -269,3 +269,29 @@ export async function pingMailgun(): Promise<"ok" | "off" | string> {
     return err instanceof Error ? err.message : "unreachable";
   }
 }
+
+/**
+ * Take an address off Mailgun's bounce and complaint lists for a sending
+ * domain, so a send after an admin lifts our block isn't dropped by Mailgun.
+ * Best effort: a missing entry (404) is fine.
+ */
+export async function removeMailgunSuppression(domain: string, email: string): Promise<void> {
+  const route = resolveMailgunRoute(domain);
+  const key = accountKey() || route?.key;
+  if (!key) return;
+  const mgDomain = route?.domain || domain;
+  const auth = Buffer.from(`api:${key}`).toString("base64");
+  for (const list of ["bounces", "complaints"]) {
+    try {
+      const res = await fetch(
+        `${apiBase()}/v3/${encodeURIComponent(mgDomain)}/${list}/${encodeURIComponent(email)}`,
+        { method: "DELETE", headers: { Authorization: `Basic ${auth}` }, signal: AbortSignal.timeout(10_000) }
+      );
+      if (!res.ok && res.status !== 404) {
+        console.warn(`[Mailgun] could not remove ${list} entry for ${mgDomain}: HTTP ${res.status}`);
+      }
+    } catch (err) {
+      console.warn(`[Mailgun] could not remove ${list} entry for ${mgDomain}:`, err);
+    }
+  }
+}
