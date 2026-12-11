@@ -74,8 +74,8 @@ export function getOrgDeliverabilityReport(
     const supRow = db
       .prepare(
         `SELECT COUNT(*) AS count
-         FROM suppression_list s
-         JOIN domains d ON LOWER(d.domain) = LOWER(SUBSTR(s.email, INSTR(s.email, '@') + 1))
+         FROM domain_suppressions s
+         JOIN domains d ON LOWER(d.name) = s.sender_domain
          WHERE d.org_id = ?`
       )
       .get(orgId) as { count: number } | undefined;
