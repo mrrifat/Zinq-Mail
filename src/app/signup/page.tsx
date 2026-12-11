@@ -23,7 +23,7 @@ export default function CloudSignupPage() {
   const [orgName, setOrgName] = useState("");
   const [planId, setPlanId] = useState<"solo" | "team" | "business" | "scale">("business");
   const [billingCycle, setBillingCycle] = useState<"yearly" | "monthly">("yearly");
-  const [dataRegion, setDataRegion] = useState<"us" | "eu">("us");
+  const [dataRegion, setDataRegion] = useState<"us" | "eu">("eu");
   const [domainName, setDomainName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [username, setUsername] = useState("");
@@ -443,8 +443,8 @@ export default function CloudSignupPage() {
                 </span>
                 <div className="grid sm:grid-cols-2 gap-2.5">
                   {[
-                    { id: "us" as const, label: "United States" },
                     { id: "eu" as const, label: "European Union (GDPR)" },
+                    { id: "us" as const, label: "United States" },
                   ].map((r) => {
                     const active = dataRegion === r.id;
                     return (

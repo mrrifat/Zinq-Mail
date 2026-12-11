@@ -14,7 +14,7 @@ const schema = z.object({
   orgName: z.string().trim().min(2).max(80),
   planId: z.enum(["solo", "team", "business", "scale"]).default("business"),
   billingCycle: z.enum(["yearly", "monthly"]).default("yearly"),
-  dataRegion: z.enum(["us", "eu"]).default("us"),
+  dataRegion: z.enum(["us", "eu"]).default("eu"),
 });
 
 /**
