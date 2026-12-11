@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
+import { getPauseForUser, pauseMessage } from "@/lib/mail/sender-protection";
 
 import { z } from "zod";
 import { getDatabaseDriver, getDb, getDbAdapter } from "@/lib/db";
@@ -471,6 +472,10 @@ export async function POST(req: NextRequest) {
           { error: access.message || "Sending is paused for this account.", billing: access.state },
           { status: 402 }
         );
+      }
+      const personal = getPauseForUser(db, user.id);
+      if (personal && personal.scope.type === "user") {
+        return NextResponse.json({ error: pauseMessage(personal.pause, personal.scope), paused: true }, { status: 403 });
       }
     }
 
