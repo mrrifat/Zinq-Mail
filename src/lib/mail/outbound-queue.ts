@@ -277,7 +277,20 @@ export async function deliverViaTransport(
   // Direct MX delivery (single recipient per queue item or per-recipient call)
   const recipient = payload.recipients[0];
   const domain = recipient.split("@")[1];
-  const mxRecords = await dns.resolveMx(domain);
+  let mxRecords: Awaited<ReturnType<typeof dns.resolveMx>>;
+  try {
+    mxRecords = await dns.resolveMx(domain);
+  } catch (err) {
+    const code = (err as { code?: string }).code || "";
+    // The domain doesn't exist or has no mail servers: a permanent failure.
+    // Other DNS errors (timeouts, SERVFAIL) stay temporary and are retried.
+    if (code === "ENOTFOUND" || code === "ENODATA") {
+      const nx = new Error(`5.1.2 Domain ${domain} does not exist or accepts no mail`) as Error & { responseCode?: number };
+      nx.responseCode = 550;
+      throw nx;
+    }
+    throw err;
+  }
   mxRecords.sort((a, b) => a.priority - b.priority);
   if (!mxRecords.length) {
     const noMxErr = new Error(`No MX records found for ${domain}`) as Error & {
