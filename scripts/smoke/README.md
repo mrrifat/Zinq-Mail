@@ -32,6 +32,8 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
    - `node scripts/smoke/sender-protection.mjs http://localhost:3005` (automatic pause after too many bounces, banner status, owner-only review request, staff resume, no re-pause from old bounces). Needs `MAILGUN_WEBHOOK_SIGNING_KEY`; run after smoke.mjs.
    - `node scripts/smoke/superadmin-tools.mjs http://localhost:3005` (delete organisation, user lookup and support actions, sending pause, free sign-up controls, notices, revenue, system health, staff role limits). Run after smoke.mjs.
 
+   - `node scripts/smoke/pgp.mjs http://localhost:3005` (one-click PGP: WKD, encrypted mail opened on arrival with signature check, Autocrypt keys saved, replies encrypted through Mailgun's MIME endpoint, no tracking, key download, turn off)
+
 `scripts/smoke/run-job.ts purge|org-purge|billing [days]` runs one worker job as if the clock were that many days ahead.
 
 Business sign-ups in the scripts verify their contact email through `signup-helper.mjs`, which reads the code from `/tmp/fake.log`, so start `fake-services.mjs` before the app.
