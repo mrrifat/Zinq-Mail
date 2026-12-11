@@ -57,6 +57,8 @@ Access guards (`src/lib/page-guards.ts`, `src/proxy.ts`, `src/lib/platform-audit
 - Superadmin tabs: Users, Revenue (from our billing state; Creem is the record), Sending health (Mailgun bounce/complaint webhooks into `mail_events`), Free mail, System (service checks and the webmail notice banner, `announcements`).
 - Mailbox delegation (`src/lib/mail/delegation.ts`), billing emails (`src/lib/billing/notices.ts`, never a renewal receipt: Creem sends that), Help panel (`/api/support`, to `ZINQ_SUPPORT_EMAIL`).
 
+Bounces (`src/lib/mail/bounce-notice.ts`, `mailgun-events.ts`, `suppression.ts`): inbound refuses at RCPT with enhanced codes (550 5.1.1 unknown, 550 5.2.1 disabled, 452 4.2.2 full, checked again before storing; never accept-then-drop). Every failed send, including Mailgun's later failure webhooks and mail-app sends, puts one RFC 3464 bounce notice with a plain reason in the sender's conversation. The do-not-send list is per sending domain (`domain_suppressions`), takes only hard bounces and complaints, and admins clear it in Admin > Deliverability. The Mailgun webhook must be subscribed to permanent failure, temporary failure and complaint events.
+
 Virus scanning (`src/lib/mail/clamav.ts`) is required when `ZINQ_CLAMAV_HOST` is set: inbound SMTP, sending, IMAP APPEND and imports all scan, and a clamd outage defers inbound mail with 451 instead of letting it in unscanned (`ZINQ_CLAMAV_FAIL_CLOSED=false` turns that off). The mail container logs `[ClamAV] ...` at start-up saying whether scanning works.
 
 ## Roles
@@ -85,8 +87,8 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (156 tests).
-- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 17/17, features 16/16 (its IMAP import step stops on the SSRF guard for 127.0.0.1, a test-script issue), billing 24/24, affiliate 30/30, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11, account-delete 27/27, billing-notices 11/11, delegation 22/22, support 7/7, superadmin-tools 66/66.
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (160 tests).
+- If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 17/17, features 16/16 (its IMAP import step stops on the SSRF guard for 127.0.0.1, a test-script issue), billing 24/24, affiliate 30/30, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11, account-delete 27/27, billing-notices 11/11, delegation 22/22, support 7/7, superadmin-tools 66/66, bounces 21/21.
 
 ## Git and deploy
 
