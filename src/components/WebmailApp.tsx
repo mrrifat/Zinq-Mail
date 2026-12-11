@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarInviteCard } from "./CalendarInviteCard";
 import { DetectedEventBanner } from "./DetectedEventBanner";
 import { RecoveryEmailNudge } from "./RecoveryEmailNudge";
@@ -831,6 +831,7 @@ export function WebmailApp({
     const initTimer = setTimeout(() => {
       void fetchMessages();
     }, 0);
+    // Safety net only: new mail normally arrives through the live stream below.
     const timer = setInterval(() => {
       void fetchMessages();
     }, 15000);
@@ -839,6 +840,41 @@ export function WebmailApp({
       clearInterval(timer);
     };
   }, [fetchMessages]);
+
+  // Live updates: the server says "mailbox changed" the moment mail is stored,
+  // and we reload the list. Also reload when the tab becomes visible again,
+  // because browsers slow down timers in background tabs.
+  const fetchMessagesRef = useRef(fetchMessages);
+  useEffect(() => {
+    fetchMessagesRef.current = fetchMessages;
+  }, [fetchMessages]);
+
+  useEffect(() => {
+    let debounce: ReturnType<typeof setTimeout> | null = null;
+    const refreshSoon = () => {
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(() => void fetchMessagesRef.current(), 300);
+    };
+
+    let source: EventSource | null = null;
+    if (typeof EventSource !== "undefined") {
+      source = new EventSource("/api/mailbox/events");
+      source.addEventListener("mailbox", refreshSoon);
+    }
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshSoon();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", refreshSoon);
+
+    return () => {
+      if (debounce) clearTimeout(debounce);
+      source?.close();
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", refreshSoon);
+    };
+  }, []);
 
   // Keyboard shortcuts (c = compose, / = search, r = reply, ? = help, Esc = close)
   useEffect(() => {

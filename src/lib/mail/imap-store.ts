@@ -22,7 +22,8 @@ export const IMAP_FOLDERS: ImapFolderDef[] = [
 ];
 
 export const mailEvents = new EventEmitter();
-mailEvents.setMaxListeners(200);
+// One listener per IMAP IDLE session and per open webmail tab.
+mailEvents.setMaxListeners(5000);
 
 const INSTANCE_ID = crypto.randomUUID();
 const MAILBOX_NOTIFY_CHANNEL = "zinq_mailbox_events";
