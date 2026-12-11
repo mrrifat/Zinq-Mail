@@ -60,8 +60,9 @@ export function seedWelcomeMessages(
     `INSERT INTO messages (
       id, user_id, thread_id, folder, from_email, from_name,
       to_emails, cc_emails, bcc_emails, subject, snippet,
-      text_body, html_body, is_read, is_starred, message_id_header, created_at
-    ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, '[]', '[]', ?, ?, ?, ?, ?, ?, ?, ?)`
+      text_body, html_body, is_read, is_starred, message_id_header, created_at,
+      auth_spf, auth_dkim, auth_dmarc
+    ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, '[]', '[]', ?, ?, ?, ?, ?, ?, ?, ?, 'pass', 'pass', 'pass')`
   );
 
   for (const s of samples) {

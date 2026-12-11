@@ -181,7 +181,14 @@ export async function GET(
       labels,
     },
     sharedCollab,
-    senderBrandLogo: resolveSenderBrandLogo(db, String(msg.from_email || "")),
+    // Shown on the newest message of the thread, and only when that message
+    // passed DMARC, so a forged From can't borrow a team's logo or a person's photo.
+    senderBrandLogo: (() => {
+      const last = threadMessages[threadMessages.length - 1];
+      if (!last) return "";
+      const trusted = last.folder === "sent" || last.auth_dmarc === "pass";
+      return trusted ? resolveSenderBrandLogo(db, String(last.from_email || "")) : "";
+    })(),
     thread: threadMessages.map((t) => ({
       ...t,
       sender_meta: senderMetaMap.get(String(t.id)) || null,

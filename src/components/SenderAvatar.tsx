@@ -28,19 +28,29 @@ function extractDomain(email: string): string {
   return at === -1 ? "" : clean.slice(at + 1);
 }
 
+/**
+ * Round sender picture: the sender domain's logo when we can trust it,
+ * otherwise coloured initials.
+ *
+ * `verified` must be true only when the message passed DMARC (the From domain
+ * is proven by aligned SPF or DKIM), or for mail we sent ourselves. Without
+ * it a look-alike or forged sender would show a real company's logo.
+ */
 export function SenderAvatar({
   name,
   email,
+  verified = false,
   className = "",
 }: {
   name?: string | null;
   email: string;
+  verified?: boolean;
   className?: string;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
   const domain = extractDomain(email);
   const showDomainLogo =
-    Boolean(domain) && !CONSUMER_DOMAINS.has(domain) && !imgFailed;
+    verified && Boolean(domain) && !CONSUMER_DOMAINS.has(domain) && !imgFailed;
   const bg = getAvatarColor(undefined, email || name || "zinq");
   const initials = getInitials(name, email);
 
