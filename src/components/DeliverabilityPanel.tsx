@@ -36,6 +36,121 @@ interface DeliverabilityData {
 }
 
 export function DeliverabilityPanel() {
+  return (
+    <div className="space-y-5">
+      <DeliverabilityReport />
+      <BlockedRecipients />
+    </div>
+  );
+}
+
+interface BlockedEntry {
+  email: string;
+  senderDomain: string;
+  reason: "bounce" | "complaint";
+  detail: string;
+  createdAt: string;
+}
+
+function formatDay(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * Addresses we stopped sending to because mail to them bounced as
+ * non-existent or the person reported it as spam. Admins can lift a block.
+ */
+function BlockedRecipients() {
+  const [items, setItems] = useState<BlockedEntry[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/suppressions")
+      .then(async (res) => (res.ok ? ((await res.json()) as { items: BlockedEntry[] }) : { items: [] }))
+      .then((json) => {
+        if (active) setItems(json.items || []);
+      })
+      .catch(() => {
+        if (active) setItems([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function remove(email: string) {
+    setBusy(email);
+    setNote(null);
+    try {
+      const res = await fetch("/api/admin/suppressions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (res.ok) {
+        setItems((cur) => (cur || []).filter((e) => e.email !== email));
+        setNote(`${email} can receive mail from your team again.`);
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setNote(json.error || "Couldn't remove that address. Try again.");
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="rounded-xl border border-[#E6E8E1] dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+      <div className="px-5 py-4 border-b border-[#E6E8E1] dark:border-zinc-800">
+        <h3 className="text-sm font-semibold text-[#111827] dark:text-zinc-100">Blocked recipients</h3>
+        <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+          We stop sending to an address after mail to it bounces because it doesn&apos;t exist, or after the person marks your
+          mail as spam. This protects your domain&apos;s reputation. Full mailboxes and temporary problems never block an address.
+        </p>
+      </div>
+      {note && (
+        <div role="status" className="px-5 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-800/60 border-b border-[#E6E8E1] dark:border-zinc-800">
+          {note}
+        </div>
+      )}
+      {items === null ? (
+        <div className="px-5 py-4 text-xs text-zinc-500">Loading...</div>
+      ) : items.length === 0 ? (
+        <div className="px-5 py-6 text-xs text-zinc-500 dark:text-zinc-400">No blocked addresses. Everyone your team writes to can receive mail.</div>
+      ) : (
+        <ul className="divide-y divide-[#E6E8E1] dark:divide-zinc-800">
+          {items.map((e) => (
+            <li key={`${e.email}|${e.senderDomain}`} className="px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-medium text-[#111827] dark:text-zinc-100 truncate">{e.email}</div>
+                <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                  {e.reason === "complaint" ? "Marked your mail as spam" : "Address doesn't exist"}
+                  {" · "}from {e.senderDomain}
+                  {formatDay(e.createdAt) ? ` · ${formatDay(e.createdAt)}` : ""}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void remove(e.email)}
+                disabled={busy === e.email}
+                title={`Allow mail to ${e.email} again`}
+                className="self-start sm:self-auto shrink-0 rounded-lg border border-[#E6E8E1] dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-[#111827] dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-60 cursor-pointer"
+              >
+                {busy === e.email ? "Removing..." : "Remove"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function DeliverabilityReport() {
   const [data, setData] = useState<DeliverabilityData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

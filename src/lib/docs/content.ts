@@ -717,14 +717,15 @@ const { preferences } = await res.json();`,
         id: "mailgun-webhooks",
         title: "Bounce & complaint webhooks",
         paragraphs: [
-          "Zinq verifies Mailgun HMAC-SHA256 webhook signatures using MAILGUN_WEBHOOK_SIGNING_KEY and automatically adds bounced or complained recipients to the suppressions table.",
+          "Zinq verifies Mailgun HMAC-SHA256 webhook signatures using MAILGUN_WEBHOOK_SIGNING_KEY. Subscribe the webhook to the Permanent failure, Temporary failure and Spam complaint events.",
+          "A permanent failure puts a bounce notice (a standard delivery status notification with a plain-language reason) in the sender's inbox. A temporary failure sends one 'delivery delayed' notice once the message is 4 hours old. Hard bounces (the address doesn't exist) and spam complaints add the address to that sending domain's do-not-send list, which admins can review and clear under Admin > Deliverability.",
         ],
         endpoints: [
           {
             method: "POST",
             path: "/api/webhooks/mailgun",
             auth: "Webhook HMAC",
-            summary: "Ingests permanent failures and spam complaints to suppress future sends.",
+            summary: "Turns Mailgun failures into bounce notices and blocks hard-bounced or complaining addresses per sending domain.",
           },
         ],
       },
