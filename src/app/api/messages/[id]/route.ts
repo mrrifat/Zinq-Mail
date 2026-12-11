@@ -8,6 +8,7 @@ import { permanentlyDeleteMessage } from "@/lib/mail/message-cleanup";
 import { notifyMailboxChange } from "@/lib/mail/imap-store";
 import { assessMessageRisk } from "@/lib/mail/phishing";
 import { getSmimeResults } from "@/lib/mail/smime";
+import { getMessagePgp } from "@/lib/crypto/pgp-keys";
 import { learnFromMove } from "@/lib/mail/spam-learn";
 import { getMessageUnsubscribeInfo } from "@/lib/mail/unsubscribe";
 import { getSharedThreadCollab } from "@/lib/mail/shared-collab";
@@ -173,6 +174,7 @@ export async function GET(
       sender_meta: msgSenderMeta,
       risk: riskOf(msg),
       smime: smime.get(id) || null,
+      pgp: getMessagePgp(db, id),
       unsubscribe,
       to_emails: JSON.parse((msg.to_emails as string) || "[]"),
       cc_emails: JSON.parse((msg.cc_emails as string) || "[]"),
@@ -187,6 +189,7 @@ export async function GET(
       sender_meta: senderMetaMap.get(String(t.id)) || null,
       risk: riskOf(t),
       smime: smime.get(String(t.id)) || null,
+      pgp: getMessagePgp(db, String(t.id)),
       to_emails: JSON.parse((t.to_emails as string) || "[]"),
       cc_emails: JSON.parse((t.cc_emails as string) || "[]"),
     })),

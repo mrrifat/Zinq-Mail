@@ -11,6 +11,15 @@ import { pingClamd, scanRawMessage } from "../lib/mail/clamav";
 import { holdMessageInQuarantine } from "../lib/mail/quarantine";
 import { checkSmime, saveSmimeResult } from "../lib/mail/smime";
 import {
+  decryptIncoming,
+  findEncryptedPayload,
+  findRecipientKey,
+  getMailboxPgp,
+  saveAutocryptKey,
+  saveMessagePgp,
+  rebuildOpenedRaw,
+} from "../lib/crypto/pgp-keys";
+import {
   addStorageUsage,
   resolveLocalRecipient,
   type ResolvedDeliveryPlan,
@@ -171,6 +180,10 @@ return new SMTPServer({
           sender: mailFromAddr || fromEmail,
         });
         const smime = await checkSmime(rawBuffer);
+        const pgpPayload = findEncryptedPayload(parsed);
+        const autocryptHeader = parsed.headers?.get("autocrypt");
+        const autocryptValue =
+          typeof autocryptHeader === "string" ? autocryptHeader : "";
 
         const toEmails = extractAddresses(parsed.to);
         const ccEmails = extractAddresses(parsed.cc);
@@ -331,6 +344,60 @@ return new SMTPServer({
               continue;
             }
 
+            // Easy PGP: keep the sender's Autocrypt key for encrypted replies,
+            // and open encrypted mail with the mailbox's own key.
+            let tText = textBody;
+            let tHtml = htmlBody;
+            let tSnippet = snippet;
+            let tAttachments = parsed.attachments || [];
+            let tRaw: Buffer = rawBuffer;
+            let pgpStatus: "" | "decrypted" | "decrypted_signed" | "encrypted_no_key" = "";
+            let pgpSigner = "";
+            try {
+              if (autocryptValue && auth.dmarc !== "fail") {
+                await saveAutocryptKey(db, targetUserId, fromEmail, autocryptValue);
+              }
+              if (pgpPayload) {
+                const mine = getMailboxPgp(db, targetUserId);
+                if (mine?.hasPrivateKey) {
+                  const senderKey = await findRecipientKey(db, targetUserId, fromEmail).catch(() => null);
+                  const opened = await decryptIncoming(db, targetUserId, pgpPayload, senderKey?.armored);
+                  if (opened) {
+                    const innerScan = opened.attachments.length
+                      ? await scanRawMessage(
+                          Buffer.alloc(0),
+                          opened.attachments.map((a) => ({
+                            filename: a.filename || "attachment",
+                            content: a.content,
+                          }))
+                        )
+                      : { clean: true };
+                    if (innerScan.clean) {
+                      tText = opened.textBody;
+                      tHtml = opened.htmlBody;
+                      tAttachments = opened.attachments;
+                      tRaw = rebuildOpenedRaw(rawBuffer, opened, pgpPayload.kind);
+                      tSnippet = (
+                        tText.trim() ||
+                        tHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+                      ).slice(0, 140);
+                      pgpStatus = opened.signed ? "decrypted_signed" : "decrypted";
+                      pgpSigner = opened.signerFingerprint;
+                    } else {
+                      console.warn(`[Zinq PGP] decrypted attachment failed the virus scan for ${recipient}; kept encrypted`);
+                      pgpStatus = "encrypted_no_key";
+                    }
+                  } else {
+                    pgpStatus = "encrypted_no_key";
+                  }
+                } else {
+                  pgpStatus = "encrypted_no_key";
+                }
+              }
+            } catch (err) {
+              console.warn("[Zinq PGP] inbound handling failed:", err);
+            }
+
             let threadId: string = crypto.randomUUID();
             if (inReplyTo) {
               const parent = db
@@ -356,7 +423,7 @@ return new SMTPServer({
             const targetBlob = targetOrg?.data_region
               ? getBlobStorage(normalizeDataRegion(targetOrg.data_region))
               : blob;
-            await targetBlob.put(rawKey, rawBuffer, "message/rfc822");
+            await targetBlob.put(rawKey, tRaw, "message/rfc822");
 
             const ruleOutcome = evaluateInboundRulesAndLists(db, targetUserId, {
               fromEmail,
@@ -423,9 +490,9 @@ return new SMTPServer({
               JSON.stringify(toEmails.length ? toEmails : [recipient]),
               JSON.stringify(ccEmails),
               subject,
-              snippet,
-              textBody,
-              htmlBody,
+              tSnippet,
+              tText,
+              tHtml,
               ruleOutcome.isRead,
               ruleOutcome.isStarred,
               imapUid,
@@ -439,6 +506,13 @@ return new SMTPServer({
               spam.score,
               JSON.stringify(spam.reasons)
             );
+            if (pgpStatus) {
+              try {
+                saveMessagePgp(db, msgId, pgpStatus, pgpSigner);
+              } catch (err) {
+                console.warn("[Zinq SMTP] could not save PGP result:", err);
+              }
+            }
             try {
               saveSmimeResult(db, msgId, smime);
             } catch (err) {
@@ -476,12 +550,12 @@ return new SMTPServer({
               notifyMailboxChange(targetUserId, targetFolder);
             }
 
-            if (parsed.attachments?.length) {
+            if (tAttachments.length) {
               const attStmt = db.prepare(
                 `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
                  VALUES (?, ?, ?, ?, ?, '', ?)`
               );
-              for (const att of parsed.attachments) {
+              for (const att of tAttachments) {
                 const attId = crypto.randomUUID();
                 const attKey = `attachments/${msgId}/${attId}`;
                 await targetBlob.put(

@@ -1,109 +1,169 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { getSessionUser, verifyPassword } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { logSecurityEvent } from "@/lib/security/events";
+import { requestMeta } from "@/lib/security/login-flow";
 import {
-  computePgpFingerprint,
-  computeWkdHash,
-  lookupRecipientPgpKey,
-} from "@/lib/crypto/pgp";
+  exportPrivateKey,
+  findRecipientKey,
+  getMailboxPgp,
+  importOwnPublicKey,
+  setPgpSettings,
+  turnOffPgp,
+  turnOnPgp,
+} from "@/lib/crypto/pgp-keys";
 
+/** Easy PGP for the signed-in mailbox: status, on/off, settings, key download. */
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { searchParams } = new URL(req.url);
-  const lookup = searchParams.get("lookup");
-  if (lookup) {
-    const res = await lookupRecipientPgpKey(lookup);
-    return NextResponse.json(res);
-  }
-
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const db = getDb();
-  const keys = db
-    .prepare(
-      `SELECT id, email, fingerprint, public_key_armored, is_primary, wkd_published, created_at
-       FROM pgp_keys
-       WHERE user_id = ?
-       ORDER BY is_primary DESC, created_at DESC`
-    )
-    .all(user.id);
 
-  const localPart = user.email.split("@")[0] || "";
-  const wkdHash = computeWkdHash(localPart);
+  // Compose asks which recipients can get encrypted mail.
+  const lookup = new URL(req.url).searchParams.get("lookup");
+  if (lookup) {
+    const rl = checkRateLimit(`pgp-lookup:${user.id}`, 60, 60_000);
+    if (!rl.allowed) return NextResponse.json({ error: "Too many lookups" }, { status: 429 });
+    const emails = lookup
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+      .slice(0, 50);
+    const results: Record<string, boolean> = {};
+    await Promise.all(
+      emails.map(async (e) => {
+        results[e] = Boolean(await findRecipientKey(db, user.id, e).catch(() => null));
+      })
+    );
+    const mine = getMailboxPgp(db, user.id);
+    return NextResponse.json({
+      on: Boolean(mine?.hasPrivateKey),
+      autoEncrypt: Boolean(mine?.autoEncrypt),
+      recipients: results,
+    });
+  }
 
-  return NextResponse.json({ keys, wkdHash });
+  const mine = getMailboxPgp(db, user.id);
+  return NextResponse.json({
+    on: Boolean(mine?.hasPrivateKey),
+    ownKey: Boolean(mine && !mine.hasPrivateKey),
+    email: user.email,
+    fingerprint: mine?.fingerprint || "",
+    createdAt: mine?.createdAt || "",
+    autoEncrypt: mine ? mine.autoEncrypt : true,
+    autocrypt: mine ? mine.autocrypt : true,
+    publicKey: mine?.publicKeyArmored || "",
+  });
 }
 
-const saveSchema = z.object({
-  publicKeyArmored: z.string().min(40).max(50000),
-  privateKeyEncrypted: z.string().max(50000).optional(),
-  wkdPublished: z.boolean().default(true),
-});
+const bodySchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("on") }),
+  z.object({ action: z.literal("import"), publicKeyArmored: z.string().min(40).max(50000) }),
+  z.object({
+    action: z.literal("settings"),
+    autoEncrypt: z.boolean().optional(),
+    autocrypt: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal("export"),
+    password: z.string().min(1).max(500),
+    passphrase: z.string().min(8, "Use at least 8 characters for the key passphrase.").max(500),
+  }),
+]);
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const body = await req.json().catch(() => null);
-  const parsed = saveSchema.safeParse(body);
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid PGP key" },
+      { error: parsed.error.issues[0]?.message || "Invalid request" },
       { status: 400 }
     );
   }
+  const db = getDb();
+  const body = parsed.data;
 
+  if (body.action === "on") {
+    const rl = checkRateLimit(`pgp-on:${user.id}`, 5, 15 * 60_000);
+    if (!rl.allowed) return NextResponse.json({ error: "Please try again in a few minutes." }, { status: 429 });
+    const mine = await turnOnPgp(db, { id: user.id, email: user.email, name: user.name });
+    logSecurityEvent(db, {
+      orgId: user.org_id || "",
+      userId: user.id,
+      actorEmail: user.email,
+      type: "pgp.enabled",
+      ...requestMeta(req),
+      detail: mine.fingerprint,
+    });
+    return NextResponse.json({ ok: true, fingerprint: mine.fingerprint });
+  }
+
+  if (body.action === "import") {
+    try {
+      const mine = await importOwnPublicKey(db, { id: user.id, email: user.email }, body.publicKeyArmored);
+      logSecurityEvent(db, {
+        orgId: user.org_id || "",
+        userId: user.id,
+        actorEmail: user.email,
+        type: "pgp.enabled",
+        ...requestMeta(req),
+        detail: `own key ${mine.fingerprint}`,
+      });
+      return NextResponse.json({ ok: true, fingerprint: mine.fingerprint });
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Invalid PGP key" },
+        { status: 400 }
+      );
+    }
+  }
+
+  if (body.action === "settings") {
+    if (!getMailboxPgp(db, user.id)) {
+      return NextResponse.json({ error: "Turn on PGP first." }, { status: 400 });
+    }
+    setPgpSettings(db, user.id, { autoEncrypt: body.autoEncrypt, autocrypt: body.autocrypt });
+    return NextResponse.json({ ok: true });
+  }
+
+  // export
+  const rl = checkRateLimit(`pgp-export:${user.id}`, 5, 15 * 60_000);
+  if (!rl.allowed) return NextResponse.json({ error: "Please try again in a few minutes." }, { status: 429 });
+  const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as
+    | { password_hash: string }
+    | undefined;
+  if (!row?.password_hash || !(await verifyPassword(body.password, row.password_hash))) {
+    return NextResponse.json({ error: "Wrong password." }, { status: 401 });
+  }
   try {
-    const { fingerprint } = computePgpFingerprint(parsed.data.publicKeyArmored);
-    const db = getDb();
-    const id = crypto.randomUUID();
-
-    db.prepare(
-      `INSERT OR REPLACE INTO pgp_keys (
-        id, user_id, email, fingerprint, public_key_armored, private_key_encrypted, is_primary, wkd_published
-      ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`
-    ).run(
-      id,
-      user.id,
-      user.email.toLowerCase(),
-      fingerprint,
-      parsed.data.publicKeyArmored.trim(),
-      parsed.data.privateKeyEncrypted || "",
-      parsed.data.wkdPublished ? 1 : 0
-    );
-
-    const key = db.prepare("SELECT * FROM pgp_keys WHERE id = ?").get(id);
-    return NextResponse.json({ key }, { status: 201 });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Invalid PGP public key" },
-      { status: 400 }
-    );
+    const armored = await exportPrivateKey(db, user.id, body.passphrase);
+    logSecurityEvent(db, {
+      orgId: user.org_id || "",
+      userId: user.id,
+      actorEmail: user.email,
+      type: "pgp.key_exported",
+      ...requestMeta(req),
+    });
+    return NextResponse.json({ privateKey: armored });
+  } catch {
+    return NextResponse.json({ error: "No private key to download." }, { status: 400 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { searchParams } = new URL(req.url);
-  const id = searchParams.get("id") || "";
-  if (!id) {
-    return NextResponse.json({ error: "id required" }, { status: 400 });
-  }
-
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const db = getDb();
-  db.prepare("DELETE FROM pgp_keys WHERE id = ? AND user_id = ?").run(
-    id,
-    user.id
-  );
+  turnOffPgp(db, user.id);
+  logSecurityEvent(db, {
+    orgId: user.org_id || "",
+    userId: user.id,
+    actorEmail: user.email,
+    type: "pgp.disabled",
+    ...requestMeta(req),
+  });
   return NextResponse.json({ ok: true });
 }

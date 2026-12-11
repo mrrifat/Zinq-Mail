@@ -161,6 +161,31 @@ export function ComposeModal({
   const lastAppliedSigRef = useRef<string>(initialSig);
 
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
+  const [pgpWillEncrypt, setPgpWillEncrypt] = useState(false);
+
+  // Easy PGP: show a lock when every recipient has a key and the sender has
+  // automatic encryption on (the server makes the final decision at send).
+  useEffect(() => {
+    const emails = `${to},${cc},${bcc}`
+      .split(/[,;\s]+/)
+      .map((e) => e.replace(/^.*</, "").replace(/>.*$/, "").trim().toLowerCase())
+      .filter((e) => e.includes("@"));
+    const timer = setTimeout(() => {
+      if (!emails.length) {
+        setPgpWillEncrypt(false);
+        return;
+      }
+      fetch(`/api/pgp?lookup=${encodeURIComponent(emails.join(","))}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const all =
+            d && d.on && d.autoEncrypt && emails.every((e) => d.recipients?.[e] === true);
+          setPgpWillEncrypt(Boolean(all));
+        })
+        .catch(() => setPgpWillEncrypt(false));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [to, cc, bcc]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -585,6 +610,18 @@ export function ComposeModal({
                 placeholder="Subject"
                 className="flex-1 bg-transparent text-[14px] font-semibold text-slate-900 dark:text-white focus:outline-none"
               />
+              {pgpWillEncrypt && (
+                <span
+                  title="Every recipient has a PGP key, so this message will be encrypted. The subject line is not encrypted."
+                  className="inline-flex items-center gap-1 shrink-0 text-[12px] font-medium text-emerald-700 dark:text-emerald-400"
+                >
+                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <rect x="4" y="11" width="16" height="10" rx="2" />
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                  </svg>
+                  Encrypted
+                </span>
+              )}
             </div>
           </div>
 

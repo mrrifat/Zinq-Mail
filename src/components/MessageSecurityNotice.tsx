@@ -7,12 +7,13 @@ import type { MessageDetail } from "@/lib/types";
  * Warning banner for suspicious mail (failed SPF/DKIM/DMARC, lookalike
  * domains, misleading sender names) and the S/MIME status of the message.
  */
-export function MessageSecurityNotice({ msg }: { msg: Pick<MessageDetail, "risk" | "smime" | "from_email"> }) {
+export function MessageSecurityNotice({ msg }: { msg: Pick<MessageDetail, "risk" | "smime" | "from_email"> & { pgp?: MessageDetail["pgp"] } }) {
   const risk = msg.risk;
   const smime = msg.smime;
   const showRisk = risk && risk.level !== "none" && risk.reasons.length > 0;
   const showSmime = smime && smime.status !== "none";
-  if (!showRisk && !showSmime) return null;
+  const pgp = msg.pgp;
+  if (!showRisk && !showSmime && !pgp) return null;
 
   return (
     <div className="mb-4 space-y-2">
@@ -46,6 +47,25 @@ export function MessageSecurityNotice({ msg }: { msg: Pick<MessageDetail, "risk"
         </div>
       )}
 
+      {pgp && pgp.status !== "encrypted_no_key" && (
+        <div className="flex items-center gap-2 text-[12.5px] text-emerald-700 dark:text-emerald-400">
+          <Lock className="h-4 w-4" aria-hidden />
+          <span>
+            {pgp.status === "decrypted_signed"
+              ? "Sent encrypted with PGP and signed by the sender's key."
+              : "Sent encrypted with PGP."}
+          </span>
+        </div>
+      )}
+      {pgp && pgp.status === "encrypted_no_key" && (
+        <div className="flex items-center gap-2 text-[12.5px] text-[var(--env-muted)]">
+          <Lock className="h-4 w-4" aria-hidden />
+          <span>
+            This email is encrypted with PGP and Zinq doesn&apos;t hold the key to open it. Open it in a mail app that has
+            your private key, or turn on PGP in Settings &gt; Security so future encrypted mail opens here.
+          </span>
+        </div>
+      )}
       {showSmime && smime.status === "signed_trusted" && (
         <div className="flex items-center gap-2 text-[12.5px] text-emerald-700 dark:text-emerald-400">
           <BadgeCheck className="h-4 w-4" aria-hidden />

@@ -99,6 +99,8 @@ export interface MessageDetail extends MessageSummary {
     issuer?: string;
     detail?: string;
   } | null;
+  /** Incoming PGP mail that Zinq opened with the mailbox's key, or couldn't open. */
+  pgp?: { status: "decrypted" | "decrypted_signed" | "encrypted_no_key"; signerFingerprint: string } | null;
   attachments: Array<{
     id: string;
     filename: string;

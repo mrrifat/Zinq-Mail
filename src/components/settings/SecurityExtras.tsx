@@ -47,6 +47,9 @@ const EVENT_LABELS: Record<string, string> = {
   "support.action": "Change made by Zinq Mail support",
   "org.deletion_scheduled": "Organisation deletion requested",
   "org.deletion_cancelled": "Organisation deletion cancelled",
+  "pgp.enabled": "PGP encryption turned on",
+  "pgp.disabled": "PGP encryption turned off",
+  "pgp.key_exported": "PGP private key downloaded",
 };
 
 export function eventLabel(type: string): string {
