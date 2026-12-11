@@ -63,6 +63,8 @@ export interface MessageSummary {
   attachment_count: number;
   /** Inbox tab worked out on the server: primary, updates or newsletters. */
   inbox_tab?: "primary" | "updates" | "newsletters";
+  /** DMARC result of incoming mail; "pass" means the From domain is proven. */
+  auth_dmarc?: string;
   labels: LabelItem[];
   snoozed_until?: string;
   remind_at?: string;
@@ -81,7 +83,6 @@ export interface MessageDetail extends MessageSummary {
   in_reply_to: string;
   auth_spf?: string;
   auth_dkim?: string;
-  auth_dmarc?: string;
   spam_score?: number;
   senderBrandLogo?: string;
   sender_meta?: {

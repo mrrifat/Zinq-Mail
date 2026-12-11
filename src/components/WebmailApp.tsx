@@ -3025,6 +3025,7 @@ export function WebmailApp({
                             <SenderAvatar
                               name={msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_name}
                               email={msg.folder === "sent" ? msg.to_emails[0] || "" : msg.from_email}
+                              verified={msg.folder === "sent" || msg.auth_dmarc === "pass"}
                               className={`absolute inset-0 transition-opacity ${
                                 showCheckbox ? "opacity-0" : "group-hover:opacity-0"
                               }`}
@@ -3812,7 +3813,7 @@ export function WebmailApp({
                             className="w-full mb-2 px-3 py-2.5 rounded-xl border flex items-center gap-3 text-left hover:bg-[var(--env-row-hover)] cursor-pointer"
                             title="Show this message"
                           >
-                            <SenderAvatar name={msg.from_name} email={msg.from_email} className="h-8 w-8 shrink-0" />
+                            <SenderAvatar name={msg.from_name} email={msg.from_email} verified={msg.folder === "sent" || msg.auth_dmarc === "pass"} className="h-8 w-8 shrink-0" />
                             <div className="min-w-0 flex-1">
                               <div className="text-[13px] font-semibold truncate">{msg.from_name || msg.from_email}</div>
                               <div className="text-[12px] text-[var(--env-muted)] truncate">{msg.snippet}</div>
@@ -3839,6 +3840,7 @@ export function WebmailApp({
                               <SenderAvatar
                                 name={msg.from_name}
                                 email={msg.from_email}
+                                verified={msg.folder === "sent" || msg.auth_dmarc === "pass"}
                                 className="h-10 w-10 text-[13px] ring-1 ring-black/5 dark:ring-white/10 shrink-0"
                               />
                             )}
