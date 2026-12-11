@@ -108,7 +108,30 @@ const renew = await webhook({ id: `evt_unclaimed_renew_${stamp}`, eventType: "su
 const fBill2 = await req(fSession, "GET", "/api/cloud/billing");
 check("renewals then find the team", renew.status === 200 && fBill2.data?.access?.state === "active" && String(fBill2.data?.access?.currentPeriodEnd || "").startsWith("2028-01-01"), JSON.stringify(fBill2.data?.access).slice(0, 160));
 
-// 7. Public pages.
+// 7. A referrer on a monthly subscription gets the next renewal refunded automatically.
+const subB = `sub_b_${stamp}`;
+await webhook({ id: `evt_b_${stamp}_buy`, eventType: "checkout.completed", object: { object: "checkout", product: { id: "prod_team_m" }, customer: { id: `cust_b_${stamp}` }, subscription: subB, metadata: { orgId: b.orgId } } });
+const lastRefund = () => fs.readFileSync("/tmp/fake.log", "utf8").trim().split("\n").filter((l) => l.startsWith("CREEM refund")).pop() || "";
+const h = await signup("RefH", `zinq_ref=${mine.data?.code}`);
+await webhook({ id: `evt_h_${stamp}_paid`, eventType: "checkout.completed", object: { metadata: { orgId: h.orgId, planId: "team" } } });
+st = await req(bCookie, "GET", "/api/cloud/referrals");
+check("subscriber's month waits for the next renewal", st.data?.monthsPending === 1, JSON.stringify(st.data).slice(80, 200));
+await webhook({ id: `evt_b_${stamp}_renew1`, eventType: "subscription.paid", object: { object: "subscription", id: subB, status: "active", product: { id: "prod_team_m" }, customer: { id: `cust_b_${stamp}` }, last_transaction_id: `txn_b1_${stamp}`, current_period_end_date: "2027-02-01T00:00:00.000Z" } });
+check("renewal is refunded automatically", lastRefund().includes(`txn_b1_${stamp}`), lastRefund());
+st = await req(bCookie, "GET", "/api/cloud/referrals");
+check("refunded month counts as added", st.data?.monthsPending === 0 && st.data?.monthsApplied === 2, JSON.stringify(st.data).slice(80, 200));
+await webhook({ id: `evt_b_${stamp}_renew2`, eventType: "subscription.paid", object: { object: "subscription", id: subB, status: "active", product: { id: "prod_team_m" }, customer: { id: `cust_b_${stamp}` }, last_transaction_id: `txn_b2_${stamp}` } });
+check("no free month left: next renewal is not refunded", !lastRefund().includes(`txn_b2_${stamp}`), lastRefund());
+const i2 = await signup("RefI", `zinq_ref=${mine.data?.code}`);
+await webhook({ id: `evt_i_${stamp}_paid`, eventType: "checkout.completed", object: { metadata: { orgId: i2.orgId, planId: "team" } } });
+await webhook({ id: `evt_b_${stamp}_renew3`, eventType: "subscription.paid", object: { object: "subscription", id: subB, status: "active", product: { id: "prod_team_m" }, customer: { id: `cust_b_${stamp}` }, last_transaction_id: `txn_fail_${stamp}` } });
+st = await req(bCookie, "GET", "/api/cloud/referrals");
+check("a failed refund keeps the month for the next renewal", st.data?.monthsPending === 1, JSON.stringify(st.data).slice(80, 200));
+await webhook({ id: `evt_b_${stamp}_renew4`, eventType: "subscription.paid", object: { object: "subscription", id: subB, status: "active", product: { id: "prod_team_m" }, customer: { id: `cust_b_${stamp}` }, last_transaction_id: `txn_b4_${stamp}` } });
+st = await req(bCookie, "GET", "/api/cloud/referrals");
+check("it is refunded at the following renewal", lastRefund().includes(`txn_b4_${stamp}`) && st.data?.monthsPending === 0, JSON.stringify(st.data).slice(80, 200));
+
+// 8. Public pages.
 for (const p of ["/affiliates", "/affiliate-terms"]) {
   const r = await req("", "GET", p);
   check(`${p} loads`, r.status === 200, r.status);

@@ -65,7 +65,7 @@ export function ReferCard({ compact = false }: { compact?: boolean }) {
           <p className="mt-1 text-xs leading-relaxed text-[#5A6370] dark:text-[#B4BDC8]">
             Share your link. When a team you referred pays for Zinq, you get one month free, up to{" "}
             {data?.maxMonths ?? 12} months.
-            {!compact && " Free months make your trial or prepaid year longer, or come off your next bill."}
+            {!compact && " It is added on its own: a longer trial or prepaid year, or your next monthly payment refunded."}
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -88,7 +88,7 @@ export function ReferCard({ compact = false }: { compact?: boolean }) {
               {plural(data.signups, "team")} signed up, {data.paying} paying.{" "}
               {earned > 0 &&
                 `You've earned ${plural(earned, "free month")}${
-                  data.monthsPending > 0 ? `, ${data.monthsPending} still to be added` : ""
+                  data.monthsPending > 0 ? `, ${data.monthsPending} added at your next payment` : ""
                 }.`}
             </p>
           )}

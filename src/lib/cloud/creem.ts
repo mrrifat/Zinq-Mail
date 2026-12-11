@@ -544,7 +544,7 @@ export async function createPersonalCheckout(input: {
   return data.checkout_url;
 }
 
-async function creemPost<T>(path: string, body: unknown): Promise<T> {
+export async function creemPost<T>(path: string, body: unknown): Promise<T> {
   const apiKey = process.env.CREEM_API_KEY?.trim();
   if (!apiKey) throw new Error("CREEM_API_KEY is not configured");
   const res = await fetch(`${getCreemApiBase()}${path}`, {
