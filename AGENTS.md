@@ -61,6 +61,8 @@ Bounces (`src/lib/mail/bounce-notice.ts`, `mailgun-events.ts`, `suppression.ts`)
 
 Virus scanning (`src/lib/mail/clamav.ts`) is required when `ZINQ_CLAMAV_HOST` is set: inbound SMTP, sending, IMAP APPEND and imports all scan, and a clamd outage defers inbound mail with 451 instead of letting it in unscanned (`ZINQ_CLAMAV_FAIL_CLOSED=false` turns that off). The mail container logs `[ClamAV] ...` at start-up saying whether scanning works.
 
+Sender logos in webmail (`src/components/SenderAvatar.tsx`, `/api/avatar/domain`, `src/lib/mail/bimi.ts`): a domain logo shows only when the message passed DMARC (`auth_dmarc = 'pass'`) or is in Sent; otherwise initials, so look-alike or forged senders can't borrow a trusted logo. The route prefers the sender's BIMI SVG (only with an enforcing DMARC policy, strict SVG check, no-script CSP), then the site's bitmap icon (never SVG). Mail we create ourselves (welcome messages, local delivery) is stored with auth `pass`.
+
 ## Roles
 
 Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `ROLES.md`; the rules live in `src/lib/roles.ts`. Use `canGrantRole` / `checkUserChange` / `canManageBilling` instead of raw `isAdminRole` when a change touches roles, owners or billing.
