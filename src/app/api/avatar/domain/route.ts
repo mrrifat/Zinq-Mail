@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getOrgBranding } from "@/lib/branding";
+import { isSafePublicUrl, assertPublicHostAsync } from "@/lib/ssrf";
+import { fetchBimiSvg, lookupBimiLogoUrl, organisationalDomain } from "@/lib/mail/bimi";
 
 interface CachedIcon {
   body: Uint8Array | null;
@@ -39,20 +41,39 @@ function setCache(domain: string, entry: CachedIcon) {
   ICON_CACHE.set(domain, entry);
 }
 
+async function safeFetch(url: string, signal: AbortSignal): Promise<Response | null> {
+  // Follow at most one redirect, and only to another public https host.
+  let current = url;
+  for (let hop = 0; hop < 2; hop++) {
+    if (!current.startsWith("https://") || !isSafePublicUrl(current)) return null;
+    await assertPublicHostAsync(current);
+    const res = await fetch(current, {
+      signal,
+      headers: { "User-Agent": "ZinqMail-AvatarCache/1.0" },
+      redirect: "manual",
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      if (!loc) return null;
+      current = new URL(loc, current).toString();
+      continue;
+    }
+    return res;
+  }
+  return null;
+}
+
 async function fetchImageBytes(
   url: string
 ): Promise<{ body: Uint8Array; contentType: string } | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
   try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { "User-Agent": "ZinqMail-AvatarCache/1.0" },
-      redirect: "follow",
-    });
-    if (!res.ok) return null;
+    const res = await safeFetch(url, controller.signal);
+    if (!res || !res.ok) return null;
     const ct = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    if (!ct.startsWith("image/")) return null;
+    // Favicons are bitmaps only; SVG logos come from BIMI after a strict check.
+    if (!ct.startsWith("image/") || ct.includes("svg")) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.byteLength === 0 || buf.byteLength > MAX_ICON_BYTES) return null;
     return { body: buf, contentType: ct };
@@ -62,6 +83,12 @@ async function fetchImageBytes(
     clearTimeout(timer);
   }
 }
+
+const SVG_HEADERS = {
+  "Content-Type": "image/svg+xml; charset=utf-8",
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+  "X-Content-Type-Options": "nosniff",
+};
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
@@ -86,11 +113,7 @@ export async function GET(req: NextRequest) {
     if (branding.bimiSvg) {
       return new NextResponse(branding.bimiSvg, {
         status: 200,
-        headers: {
-          "Content-Type": "image/svg+xml; charset=utf-8",
-          "Cache-Control": "private, max-age=3600",
-          "X-Content-Type-Options": "nosniff",
-        },
+        headers: { ...SVG_HEADERS, "Cache-Control": "private, max-age=3600" },
       });
     }
   }
@@ -100,18 +123,39 @@ export async function GET(req: NextRequest) {
     if (!cached.body) {
       return new NextResponse(null, { status: 404 });
     }
+    const isSvg = cached.contentType === "image/svg+xml";
     return new NextResponse(Buffer.from(cached.body), {
       status: 200,
-      headers: {
-        "Content-Type": cached.contentType,
-        "Cache-Control": "private, max-age=86400",
-        "X-Content-Type-Options": "nosniff",
-      },
+      headers: isSvg
+        ? { ...SVG_HEADERS, "Cache-Control": "private, max-age=86400" }
+        : {
+            "Content-Type": cached.contentType,
+            "Cache-Control": "private, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+          },
     });
   }
 
-  // Try apple-touch-icon / favicon from the domain
-  const rootDomain = rawDomain.split(".").slice(-2).join(".");
+  // The sender's own BIMI logo comes first, when their DMARC policy is enforcing.
+  const bimiUrl = await lookupBimiLogoUrl(rawDomain);
+  if (bimiUrl) {
+    const svg = await fetchBimiSvg(bimiUrl);
+    if (svg) {
+      const body = new TextEncoder().encode(svg);
+      setCache(rawDomain, {
+        body,
+        contentType: "image/svg+xml",
+        expiresAt: Date.now() + HIT_TTL_MS,
+      });
+      return new NextResponse(svg, {
+        status: 200,
+        headers: { ...SVG_HEADERS, "Cache-Control": "private, max-age=86400" },
+      });
+    }
+  }
+
+  // Otherwise the domain's apple-touch-icon / favicon.
+  const rootDomain = organisationalDomain(rawDomain);
   const candidates = [
     `https://${rawDomain}/apple-touch-icon.png`,
     `https://${rawDomain}/favicon.ico`,
