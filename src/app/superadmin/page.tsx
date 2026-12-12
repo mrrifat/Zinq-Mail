@@ -244,6 +244,7 @@ export default function SuperAdminPage() {
   const [auditAllowed, setAuditAllowed] = useState<boolean>(false);
   const [expandedAuditIdx, setExpandedAuditIdx] = useState<number | null>(null);
   const [deniedSections, setDeniedSections] = useState<Record<string, boolean>>({});
+  const [blockedReason, setBlockedReason] = useState<"2fa" | "ip" | null>(null);
 
   const [newIp, setNewIp] = useState("");
   const [newPool, setNewPool] = useState<"free" | "paid">("paid");
@@ -280,7 +281,11 @@ export default function SuperAdminPage() {
         setStaff(staffData.staff || []);
       } else if (staffRes.status === 403) {
         denied.staff = true;
+        const body = (await staffRes.json().catch(() => null)) as { error?: string } | null;
+        const msg = body?.error || "";
+        setBlockedReason(/2FA|passkey/i.test(msg) ? "2fa" : /allow-list/i.test(msg) ? "ip" : null);
       }
+      if (staffRes.ok) setBlockedReason(null);
 
       if (orgsRes.ok) {
         const data = await orgsRes.json();
@@ -686,6 +691,25 @@ export default function SuperAdminPage() {
             <div className="space-y-4 animate-pulse">
               <div className="h-10 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)]" />
               <div className="h-64 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)]" />
+            </div>
+          ) : blockedReason ? (
+            <div className="max-w-xl px-5 py-4 rounded-lg bg-[var(--env-card-bg)] border border-[var(--env-card-border)] space-y-2">
+              <h2 className="text-[15px] font-semibold text-[#111827] dark:text-[#EEF1EA]">
+                {blockedReason === "2fa" ? "Turn on two-step sign-in to open Platform admin" : "Platform admin is closed to this network"}
+              </h2>
+              <p className="text-[13.5px] text-[#4B5563] dark:text-[#B4BBC4]">
+                {blockedReason === "2fa"
+                  ? "Platform admin can see every customer, so it needs an authenticator app or a passkey on your account. Add one, then come back and press Refresh."
+                  : "Platform admin only opens from the IP addresses on its allow-list. Connect from an allowed network, then press Refresh."}
+              </p>
+              {blockedReason === "2fa" && (
+                <Link
+                  href="/settings?tab=security"
+                  className="inline-flex h-9 items-center rounded-md bg-[#C94A1E] px-3.5 text-[13px] font-medium text-white hover:bg-[#B13D16]"
+                >
+                  Open security settings
+                </Link>
+              )}
             </div>
           ) : (
             <>
