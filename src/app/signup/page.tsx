@@ -188,7 +188,7 @@ export default function CloudSignupPage() {
         <div className="flex items-center justify-between">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
-          <Link href="/" className="text-[13px] font-medium text-[#B4481C] hover:underline">
+          <Link href="/login" prefetch={false} className="text-[13px] font-medium text-[#B4481C] hover:underline">
             Already have an account? Sign in
           </Link>
         </div>

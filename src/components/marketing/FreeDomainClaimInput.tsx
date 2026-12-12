@@ -42,7 +42,7 @@ export function FreeDomainClaimInput({
       </div>
       <button
         type="submit"
-        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#E8693A] px-5 text-sm font-semibold text-[#11151B] transition hover:bg-[#D2582B] cursor-pointer"
+        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-[#C94A1E] px-5 text-sm font-medium text-white transition hover:bg-[#B13D16] cursor-pointer"
       >
         Claim free address
         <ArrowRight className="h-4 w-4" />
