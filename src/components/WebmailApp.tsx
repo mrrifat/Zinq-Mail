@@ -100,6 +100,8 @@ import { HelpPanel } from "./HelpPanel";
 interface WebmailAppProps {
   user: UserProfile;
   edition?: "community" | "free" | "cloud";
+  /** Account menu plan name from /api/auth/me (Free plan, Personal plan, Team plan...). */
+  planLabel?: string;
   isPlatformAdmin?: boolean;
   orgLogoUrl?: string;
   userAvatarUrl?: string;
@@ -194,6 +196,7 @@ function formatSize(bytes: number): string {
 export function WebmailApp({
   user,
   edition = "community",
+  planLabel = "",
   isPlatformAdmin = false,
   orgLogoUrl: _orgLogoUrl = "",
   userAvatarUrl: _userAvatarUrl = "",
@@ -1855,8 +1858,8 @@ export function WebmailApp({
                       <div className="text-[12px] text-[var(--env-muted)] truncate">
                         {user.email}
                       </div>
-                      <span className="mt-1.5 inline-block rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[10px] font-medium capitalize">
-                        {edition} plan
+                      <span className="mt-1.5 inline-block rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[10px] font-medium">
+                        {planLabel || (edition === "free" ? "Free plan" : "Business plan")}
                       </span>
                     </div>
                     <button

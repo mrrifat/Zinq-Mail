@@ -12,6 +12,8 @@ import { getOrgBranding, getUserAvatar } from "@/lib/branding";
 import { ensureExistingMailboxesLabelsReset } from "@/lib/labels/schema";
 import { listUserLabelsWithCounts } from "@/app/api/labels/route";
 import { listOrgLabels } from "@/lib/labels/org-labels";
+import { getIndividualTier } from "@/lib/free/personal";
+import { getOrgUsageSummary } from "@/lib/cloud/plans";
 
 export async function GET() {
   const db = getDb();
@@ -84,6 +86,7 @@ export async function GET() {
 
   return NextResponse.json({
     edition,
+    planLabel: planLabelFor(db, user, edition),
     isPlatformAdmin: isPlatformUser(db, user),
     user,
     orgLogoUrl: branding.logoDataUrl,
@@ -96,4 +99,24 @@ export async function GET() {
     sharedInboxes,
     allowSignup,
   });
+}
+
+/** Plan shown in the account menu: Free, Personal, or the business plan's name. */
+function planLabelFor(
+  db: ReturnType<typeof getDb>,
+  user: { id: string; org_id: string | null },
+  edition: string
+): string {
+  const tier = getIndividualTier(db, user);
+  if (tier === "personal") return "Personal plan";
+  if (tier === "free") return "Free plan";
+  if (edition === "cloud" && user.org_id) {
+    try {
+      const name = getOrgUsageSummary(db, user.org_id)?.plan.name;
+      if (name) return `${name} plan`;
+    } catch {
+      // fall through to the edition name
+    }
+  }
+  return edition === "community" ? "Self-hosted" : "Business plan";
 }

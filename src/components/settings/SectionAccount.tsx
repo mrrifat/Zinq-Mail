@@ -36,6 +36,7 @@ function formatBytes(bytes: number): string {
 export function SectionAccount({
   user,
   edition,
+  planLabel = "",
   orgStorage,
   displayName,
   avatarColor,
@@ -51,6 +52,7 @@ export function SectionAccount({
     storage_quota_bytes: number;
   };
   edition: string;
+  planLabel?: string;
   orgStorage: { usedBytes: number; quotaBytes: number };
   displayName: string;
   avatarColor: string;
@@ -200,9 +202,9 @@ export function SectionAccount({
             : "Your personal mailbox storage allocation."
         }
       >
-        <SettingRow label="Edition">
-          <span className="rounded-full bg-[var(--env-accent-soft)] px-2.5 py-1 text-xs font-semibold capitalize">
-            Zinq {edition}
+        <SettingRow label="Plan">
+          <span className="rounded-full bg-[var(--env-accent-soft)] px-2.5 py-1 text-xs font-semibold">
+            {planLabel || `Zinq ${edition}`}
           </span>
         </SettingRow>
         <div className="pt-3 space-y-2">
