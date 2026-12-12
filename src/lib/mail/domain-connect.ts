@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
-import { formatDkimDnsValue } from "./dkim";
+import { domainVerificationToken, formatDkimDnsValue } from "./dkim";
 import { mailgunDnsRecordsFor, type DnsRecordSuggestion } from "./mailgun-domains";
 
 /**
@@ -124,7 +124,11 @@ export function buildTemplateParams(
   mailgunRecords: DnsRecordSuggestion[] = mailgunDnsRecordsFor(domain)
 ): { vars: Record<string, string>; groups: string[] } {
   const zinqKey = formatDkimDnsValue(dkimPublicKey).replace(/^v=DKIM1; k=rsa; p=/, "");
-  const vars: Record<string, string> = { dkimsel: dkimSelector, dkimkey: zinqKey };
+  const vars: Record<string, string> = {
+    dkimsel: dkimSelector,
+    dkimkey: zinqKey,
+    verify: domainVerificationToken(domain, dkimPublicKey),
+  };
   const groups = ["mail"];
 
   const selectorOf = (host: string) => host.replace(/\._domainkey$/i, "");

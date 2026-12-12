@@ -7,11 +7,14 @@ export interface DnsCheckResult {
   dmarc: { ok: boolean; records: string[]; error?: string };
   /** Optional: SRV records that let mail apps set themselves up. Never blocks verification. */
   apps?: { ok: boolean; records: string[]; error?: string };
+  /** The zinq-verification TXT record, when the expected token is known. */
+  ownership?: { ok: boolean; records: string[]; error?: string };
 }
 
 export async function verifyDomainDns(
   domain: string,
-  dkimSelector: string
+  dkimSelector: string,
+  verificationToken?: string
 ): Promise<DnsCheckResult> {
   const result: DnsCheckResult = {
     mx: { ok: false, records: [] },
@@ -37,6 +40,10 @@ export async function verifyDomainDns(
     const spf = flat.filter((t) => t.toLowerCase().startsWith("v=spf1"));
     result.spf.records = spf;
     result.spf.ok = spf.length > 0;
+    if (verificationToken) {
+      const own = flat.filter((t) => t.startsWith("zinq-verification="));
+      result.ownership = { ok: own.includes(`zinq-verification=${verificationToken}`), records: own };
+    }
   } catch (err) {
     result.spf.error = err instanceof Error ? err.message : "SPF lookup failed";
   }
@@ -66,7 +73,7 @@ export async function verifyDomainDns(
 
   try {
     const found: string[] = [];
-    for (const name of ["_autodiscover._tcp", "_imaps._tcp", "_submission._tcp"]) {
+    for (const name of ["_autodiscover._tcp", "_imaps._tcp", "_submission._tcp", "_submissions._tcp"]) {
       const srv = await dns.resolveSrv(`${name}.${domain}`).catch(() => []);
       for (const r of srv) found.push(`${name} ${r.priority} ${r.weight} ${r.port} ${r.name}`);
     }

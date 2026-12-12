@@ -360,3 +360,32 @@ export function ingestDmarcFromMail(
   }
   return false;
 }
+
+/**
+ * Store DMARC aggregate reports sent to the shared Zinq report address.
+ * Each report is filed for the organization that owns the domain it names.
+ * Returns the number of reports stored; anything else is dropped.
+ */
+export function ingestDmarcForOwner(
+  attachments: Array<{ filename?: string; content: Buffer }>
+): number {
+  let stored = 0;
+  for (const a of attachments) {
+    let xml: string;
+    try {
+      xml = extractDmarcXmlFromBuffer(a.content, a.filename || "");
+    } catch {
+      continue;
+    }
+    if (!xml.includes("<feedback")) continue;
+    const domain = parseDmarcRuaXml(xml).domain.toLowerCase();
+    if (!domain) continue;
+    const owner = getDb()
+      .prepare("SELECT org_id FROM domains WHERE lower(name) = ?")
+      .get(domain) as { org_id: string | null } | undefined;
+    if (!owner?.org_id) continue;
+    ingestDmarcReport(owner.org_id, xml);
+    stored++;
+  }
+  return stored;
+}

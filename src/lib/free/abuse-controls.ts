@@ -33,7 +33,7 @@ export const EXTRA_RESERVED_FREE_USERNAMES_V2 = [
   // Mail and network service names
   "mail", "email", "smtp", "imap", "pop", "pop3", "www", "ftp", "dns",
   "ns", "ns1", "ns2", "mx", "webmail", "autoconfig", "autodiscover",
-  "mta-sts", "dmarc", "spf", "dkim", "localhost", "server",
+  "mta-sts", "dmarc", "dmarc-reports", "spf", "dkim", "localhost", "server",
   // Brands people impersonate
   "facebook", "meta", "instagram", "whatsapp", "messenger", "netflix",
   "binance", "coinbase", "kraken", "metamask", "crypto", "bitcoin",

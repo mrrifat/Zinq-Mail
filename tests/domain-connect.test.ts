@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import {
   buildApplyUrl,
   buildTemplateParams,
@@ -51,4 +53,23 @@ test("domain connect: recognises common DNS providers from nameservers", () => {
   assert.equal(identifyDnsHost(["ns51.domaincontrol.com."])?.name, "GoDaddy");
   assert.equal(identifyDnsHost(["ada.ns.cloudflare.com"])?.name, "Cloudflare");
   assert.equal(identifyDnsHost(["ns1.unknown-host.example"]), null);
+});
+
+test("domain connect v2: every template variable is filled, DMARC starts at p=none", () => {
+  const tmpl = JSON.parse(
+    fs.readFileSync(path.join(process.cwd(), "domain-connect/zinqmail.com.mail.json"), "utf8")
+  ) as { version: number; records: Array<Record<string, unknown>> };
+  assert.equal(tmpl.version, 2);
+  const params = buildTemplateParams("acme.test", "zinq", publicKey, [
+    { type: "TXT", host: "smtp._domainkey", value: "k=rsa; p=ABC", priority: null, purpose: "" },
+    { type: "CNAME", host: "pdk1._domainkey", value: "a.example.", priority: null, purpose: "" },
+    { type: "CNAME", host: "pdk2._domainkey", value: "b.example", priority: null, purpose: "" },
+  ]);
+  const used = new Set(
+    JSON.stringify(tmpl.records).match(/%([a-z0-9]+)%/gi)!.map((v) => v.slice(1, -1))
+  );
+  for (const v of used) assert.ok(v in params.vars, `variable ${v} is filled`);
+  assert.match(params.vars.verify, /^[0-9a-f]{32}$/);
+  const dmarc = tmpl.records.find((r) => r.host === "_dmarc")!;
+  assert.match(String(dmarc.data), /p=none; rua=mailto:dmarc-reports@zinqmail\.com/);
 });
