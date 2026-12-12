@@ -15,6 +15,43 @@ export const DEFAULT_RESERVED_FREE_USERNAMES = [
   "zinq", "zinqmail", "mailer-daemon", "info", "sales", "contact", "team",
 ];
 
+/**
+ * Second batch (2026-12-12): role, service, brand and trust words that
+ * people could use to impersonate staff or well-known companies. Added once
+ * to live installs too; names staff remove later stay removed.
+ */
+export const EXTRA_RESERVED_FREE_USERNAMES_V2 = [
+  // Roles and departments
+  "abuse-report", "ceo", "cfo", "cto", "coo", "founder", "hr", "legal", "privacy",
+  "press", "media", "marketing", "jobs", "careers", "office", "accounts",
+  "accounting", "finance", "payments", "payment", "invoice", "invoices",
+  "dev", "developer", "developers", "api", "ssl-admin", "it", "helpdesk",
+  "service", "services", "customer-service", "customerservice", "feedback",
+  "compliance", "dmca", "copyright", "trust", "safety", "report", "reports",
+  "news", "newsletter", "notifications", "notification", "alerts", "alert",
+  "updates", "donotreply", "do-not-reply", "bounce", "bounces", "daemon",
+  // Mail and network service names
+  "mail", "email", "smtp", "imap", "pop", "pop3", "www", "ftp", "dns",
+  "ns", "ns1", "ns2", "mx", "webmail", "autoconfig", "autodiscover",
+  "mta-sts", "dmarc", "spf", "dkim", "localhost", "server",
+  // Brands people impersonate
+  "facebook", "meta", "instagram", "whatsapp", "messenger", "netflix",
+  "binance", "coinbase", "kraken", "metamask", "crypto", "bitcoin",
+  "visa", "mastercard", "amex", "stripe", "dhl", "fedex", "ups", "usps",
+  "irs", "gov", "government", "police", "fbi", "hmrc", "youtube", "gmail",
+  "outlook", "hotmail", "yahoo", "icloud", "proton", "protonmail", "tiktok",
+  "twitter", "x", "linkedin", "telegram", "discord", "steam", "roblox",
+  "ebay", "alibaba", "aliexpress", "shopify", "wise", "revolut", "chase",
+  "wellsfargo", "hsbc", "citibank", "bkash", "nagad", "openai", "chatgpt",
+  "claude", "anthropic", "creem", "mailgun", "cloudflare",
+  // Trust words
+  "official", "verify", "verified", "verification", "secure", "account",
+  "accounts-team", "password", "passwords", "recovery", "reset", "login",
+  "signin", "sign-in", "staff", "moderator", "mod", "owner", "system",
+  "sysadmin", "operator", "team-zinq", "zinq-support", "zinqsupport",
+  "zinq-team", "zinqteam", "zinq-help", "zinq-security", "official-zinq",
+];
+
 export type BlockKind = "email" | "domain" | "ip";
 
 const ensured = new WeakSet<object>();
@@ -35,6 +72,10 @@ export function ensureFreeControlTables(db: DatabaseSync) {
       created_by TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS free_control_seeds (
+      id TEXT PRIMARY KEY,
+      created_at TEXT NOT NULL
+    );
   `);
   const n = db.prepare("SELECT COUNT(*) AS n FROM reserved_free_names").get() as { n: number | string };
   if (Number(n.n) === 0) {
@@ -43,6 +84,17 @@ export function ensureFreeControlTables(db: DatabaseSync) {
     );
     const now = new Date().toISOString();
     for (const name of DEFAULT_RESERVED_FREE_USERNAMES) ins.run(name, now);
+  }
+  // Batches added after launch go in once, so staff removals stick.
+  if (!db.prepare("SELECT 1 FROM free_control_seeds WHERE id = 'reserved-v2'").get()) {
+    const ins = db.prepare(
+      "INSERT INTO reserved_free_names (name, created_by, created_at) VALUES (?, 'built-in', ?) ON CONFLICT (name) DO NOTHING"
+    );
+    const now = new Date().toISOString();
+    for (const name of EXTRA_RESERVED_FREE_USERNAMES_V2) ins.run(name, now);
+    db.prepare(
+      "INSERT INTO free_control_seeds (id, created_at) VALUES ('reserved-v2', ?) ON CONFLICT (id) DO NOTHING"
+    ).run(now);
   }
   ensured.add(db);
 }
