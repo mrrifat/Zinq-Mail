@@ -3,7 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, Minus } from "lucide-react";
 import { FreeDomainClaimInput } from "@/components/marketing/FreeDomainClaimInput";
-import { MarketingFooter } from "@/components/marketing/MarketingNav";
+import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
 import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
 import { PERSONAL_PRICE_MONTHLY_USD, TIER_LIMITS } from "@/lib/free/personal";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
@@ -141,9 +141,6 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
   const other = otherDomain(domain);
   const url = `https://${domain}/`;
   const claim = `${SITE_URL}/free?d=${domain}`;
-  const webmailOrigin =
-    process.env.ZINQ_WEBMAIL_URL?.trim().replace(/\/+$/, "") ||
-    `https://app.${new URL(SITE_URL).hostname}`;
   const list = faqs(domain);
 
   const jsonLd = [
@@ -201,25 +198,10 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
   ];
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-[#11151B]">
+    <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-        <a href={SITE_URL} className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
-          <Image src="/icon-192.png" alt="" width={28} height={28} className="rounded-md" />
-          <span>
-            zin<span className="text-[#E8693A]">q</span>mail
-          </span>
-        </a>
-        <nav aria-label="Main" className="flex items-center gap-5 text-sm">
-          <a href={`${SITE_URL}/pricing`} className="hidden text-[#5A6370] hover:text-[#11151B] sm:inline">
-            Pricing
-          </a>
-          <a href={`${webmailOrigin}/`} className="font-medium text-[#11151B] hover:text-[#B4481C]">
-            Sign in
-          </a>
-        </nav>
-      </header>
+      <MarketingNav base={SITE_URL} />
 
       <main>
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 lg:pb-24 lg:pt-16">
@@ -246,7 +228,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
             )}
             <a
               href={SITE_URL}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-[#11151B]/20 px-5 text-sm font-semibold transition hover:border-[#11151B]"
+              className="inline-flex h-10 items-center gap-2 rounded-md border border-[#E5E7EB] bg-white px-5 text-sm font-medium transition hover:bg-[#F8F9FB]"
             >
               Email for your team&apos;s own domain
             </a>
@@ -322,7 +304,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
               <ul className="mt-6 space-y-2 text-[#D5DAE0]">
                 {["Spam and virus filtering on every message", "Two-factor sign-in and passkeys", "Webmail that works on any phone or computer"].map((t) => (
                   <li key={t} className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-[#E8693A]" />
+                    <Check className="h-4 w-4 text-[#9AA3AE]" />
                     {t}
                   </li>
                 ))}
@@ -373,7 +355,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
                 </div>
                 <a
                   href={claim}
-                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#E8693A] px-6 text-sm font-semibold text-[#11151B] transition hover:bg-[#D2582B]"
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-[#C94A1E] px-5 text-sm font-medium text-white transition hover:bg-[#B13D16]"
                 >
                   Get started free
                   <ArrowRight className="h-4 w-4" />
@@ -384,7 +366,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
         </section>
       </main>
 
-      <MarketingFooter />
+      <MarketingFooter base={SITE_URL} />
     </div>
   );
 }
