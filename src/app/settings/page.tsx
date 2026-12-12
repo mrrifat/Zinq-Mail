@@ -156,6 +156,7 @@ function SettingsPageInner() {
   const [searchQuery, setSearchQuery] = useState("");
   const [user, setUser] = useState<SessionUser | null>(null);
   const [edition, setEdition] = useState("community");
+  const [planLabel, setPlanLabel] = useState("");
   const [orgStorage, setOrgStorage] = useState({ usedBytes: 0, quotaBytes: 0 });
   const [loading, setLoading] = useState(true);
 
@@ -230,6 +231,7 @@ function SettingsPageInner() {
         }
         setUser(me.user);
         setEdition(me.edition || "community");
+        setPlanLabel(typeof me.planLabel === "string" ? me.planLabel : "");
         if (me.orgStorage) setOrgStorage(me.orgStorage);
 
         const p: ProfileFields = {
@@ -560,6 +562,7 @@ function SettingsPageInner() {
             <SectionAccount
               user={user}
               edition={edition}
+              planLabel={planLabel}
               orgStorage={orgStorage}
               displayName={draftProfile.name}
               avatarColor={draftProfile.avatarColor}
