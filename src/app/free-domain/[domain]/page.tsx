@@ -40,7 +40,7 @@ const COPY: Record<FreeDomain, Copy> = {
       "Get a free personal email address like you@zinqmail.app: 1 GB storage, no ads, no tracking, webmail on any device. Your name is also held on zinq.im.",
     eyebrow: "Free personal email",
     headline: "A free email address that says what it is.",
-    sub: "you@zinqmail.app is short, easy to spell out loud and clearly an email address. Free for one person, with no ads and nobody reading your mail.",
+    sub: "you@zinqmail.app is short, easy to spell out loud and clearly an email address. Free for one person. No ads, and we never read your mail to sell anything.",
     why: [
       { h: "Easy to say", p: "zinqmail.app reads exactly as it sounds, so people type it right the first time." },
       { h: "Modern domain", p: "The .app domain is HTTPS-only by design, run by Google Registry." },
@@ -53,7 +53,7 @@ const COPY: Record<FreeDomain, Copy> = {
       "Claim a free short email address like you@zinq.im: one of the shortest addresses you can get. 1 GB storage, no ads, no tracking, and your name held on zinqmail.app too.",
     eyebrow: "Free short email",
     headline: "One of the shortest email addresses you can get.",
-    sub: "you@zinq.im fits on a business card, a profile and a form field. Free for one person, with no ads and nobody reading your mail.",
+    sub: "you@zinq.im fits on a business card, a profile and a form field. Free for one person. No ads, and we never read your mail to sell anything.",
     why: [
       { h: "Seven characters", p: "zinq.im is just seven characters, so your whole email address stays short and memorable." },
       { h: "Fewer typos", p: "A short domain is quicker to type on a phone and harder to get wrong." },
