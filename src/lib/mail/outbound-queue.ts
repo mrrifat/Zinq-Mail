@@ -447,7 +447,18 @@ async function deliverRawMime(
 
   const recipient = payload.recipients[0];
   const domain = recipient.split("@")[1];
-  const mxRecords = await dns.resolveMx(domain);
+  let mxRecords: Awaited<ReturnType<typeof dns.resolveMx>>;
+  try {
+    mxRecords = await dns.resolveMx(domain);
+  } catch (err) {
+    const code = (err as { code?: string }).code || "";
+    if (code === "ENOTFOUND" || code === "ENODATA") {
+      const nx = new Error(`5.1.2 Domain ${domain} does not exist or accepts no mail`) as Error & { responseCode?: number };
+      nx.responseCode = 550;
+      throw nx;
+    }
+    throw err;
+  }
   mxRecords.sort((a, b) => a.priority - b.priority);
   if (!mxRecords.length) {
     const noMxErr = new Error(`No MX records found for ${domain}`) as Error & {
