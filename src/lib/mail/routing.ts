@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { dmarcReportAddress } from "./dmarc-address";
 import { getGroupPostPermission } from "./org-mail-policy";
 import { isAddressRetired } from "../account/deletion";
 
@@ -23,6 +24,8 @@ export interface ResolvedDeliveryPlan {
   reject?: { code: number; enhanced: string };
   /** Set when postmaster@ had no mailbox and fell back to the organization's owner. */
   postmasterOrgId?: string;
+  /** The shared Zinq DMARC report address: reports are filed by their domain, never stored as mail. */
+  dmarcCollector?: boolean;
 }
 
 export function resolveLocalRecipient(
@@ -32,6 +35,12 @@ export function resolveLocalRecipient(
 ): ResolvedDeliveryPlan | null {
   const clean = recipientEmail.trim().toLowerCase();
   const domainName = clean.split("@")[1] || "";
+
+  // Shared DMARC report address (Zinq Cloud): handled before any mailbox.
+  const dmarcAddress = dmarcReportAddress();
+  if (dmarcAddress && clean === dmarcAddress) {
+    return { localTargets: [], externalForwards: [], dmarcCollector: true };
+  }
 
   const domain = db
     .prepare("SELECT id, org_id, catch_all_user_id FROM domains WHERE name = ?")

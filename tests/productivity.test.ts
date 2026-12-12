@@ -31,6 +31,7 @@ const {
   parseDmarcRuaXml,
   extractDmarcXmlFromBuffer,
   ingestDmarcReport,
+  ingestDmarcForOwner,
   checkIpReputation,
 } = require("../src/lib/mail/dmarc-reports") as typeof import("../src/lib/mail/dmarc-reports");
 const { canSendAs } =
@@ -220,6 +221,17 @@ test("DMARC: parseDmarcRuaXml, gzip extraction, ingest & private IP check", asyn
   assert.equal(ingest1.duplicate, false);
   const ingest2 = ingestDmarcReport("org-default", extracted);
   assert.equal(ingest2.duplicate, true);
+
+  // Shared Zinq report address: filed for the org that owns the domain,
+  // dropped for a domain nobody here owns.
+  const db = getDb();
+  db.prepare("INSERT INTO organisations (id, name, slug) VALUES ('o-dmarc', 'D', 'd-dmarc')").run();
+  db.prepare("INSERT INTO domains (id, org_id, name, dkim_public_key, dkim_private_key) VALUES ('d-dmarc', 'o-dmarc', 'owned.test', 'p', 'k')").run();
+  const owned = zlib.gzipSync(Buffer.from(sampleXml.replace(/zinq\.local/g, "owned.test").replace("rep-12345", "rep-owned"), "utf8"));
+  const stranger = zlib.gzipSync(Buffer.from(sampleXml.replace(/zinq\.local/g, "nobody.test").replace("rep-12345", "rep-none"), "utf8"));
+  assert.equal(ingestDmarcForOwner([{ filename: "a.xml.gz", content: owned }, { filename: "b.xml.gz", content: stranger }]), 1);
+  const row = db.prepare("SELECT org_id FROM dmarc_reports WHERE report_id = 'rep-owned'").get() as { org_id: string };
+  assert.equal(row.org_id, "o-dmarc");
 
   const rep = await checkIpReputation("127.0.0.1");
   assert.equal(rep.status, "private");
