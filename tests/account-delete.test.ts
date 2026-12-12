@@ -19,7 +19,10 @@ import {
   purgeDueAccountDeletions,
   scheduleAccountDeletion,
   selfDeleteEligibility,
+  sendDeletionReminders,
+  cleanReason,
 } from "../src/lib/account/deletion";
+import type { SystemEmail } from "../src/lib/mail/system-email";
 
 function setup() {
   const db = getDb();
@@ -114,4 +117,58 @@ test("schedule suspends at once, cancel token restores, purge removes everything
     | { status: string; email_hash: string }
     | undefined;
   assert.ok(rec && rec.email_hash.length === 64, "minimal deletion record kept");
+});
+
+test("reason is kept, reminder goes out once with a working link, and a final email after purge", async () => {
+  const db = getDb();
+  addUser("u-rem", "kim@zinqmail.app", "dom-app", FREE_ORG_ID);
+  assert.equal(cleanReason("not_using: moved  to\nwork mail"), "not_using: moved to work mail");
+  assert.equal(cleanReason("drop table"), "", "unknown reason codes are dropped");
+
+  const sent: SystemEmail[] = [];
+  const notify = async (m: SystemEmail) => {
+    sent.push(m);
+    return true;
+  };
+  const t0 = new Date("2026-03-01T00:00:00Z");
+  const first = scheduleAccountDeletion(db, { id: "u-rem", org_id: FREE_ORG_ID, email: "kim@zinqmail.app" }, t0, {
+    reason: "other_address",
+    notifyEmail: "kim@example.org",
+  });
+  const row = () =>
+    db.prepare("SELECT reason, notify_email, reminder_sent_at FROM account_deletions WHERE user_id = 'u-rem' ORDER BY requested_at DESC").get() as {
+      reason: string;
+      notify_email: string | null;
+      reminder_sent_at: string | null;
+    };
+  assert.equal(row().reason, "other_address");
+
+  assert.equal((await sendDeletionReminders(db, new Date("2026-03-05T00:00:00Z"), notify)).reminded, 0, "too early");
+  assert.equal((await sendDeletionReminders(db, new Date("2026-03-12T01:00:00Z"), notify)).reminded, 1);
+  assert.equal((await sendDeletionReminders(db, new Date("2026-03-13T00:00:00Z"), notify)).reminded, 0, "only once");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, "kim@example.org");
+  const link = sent[0].action?.url || "";
+  const token = new URL(link).searchParams.get("token") || "";
+  assert.ok(token.length > 20, "reminder carries a cancel link");
+
+  // Both the first email's link and the reminder's link cancel.
+  assert.equal(cancelDeletionByToken(db, token), "u-rem");
+  assert.equal(row().notify_email, null, "address forgotten once cancelled");
+  scheduleAccountDeletion(db, { id: "u-rem", org_id: FREE_ORG_ID, email: "kim@zinqmail.app" }, t0, {
+    notifyEmail: "kim@example.org",
+  });
+  assert.equal(cancelDeletionByToken(db, first.cancelToken), null, "old first link is single use");
+
+  sent.length = 0;
+  assert.equal((await purgeDueAccountDeletions(db, new Date("2026-03-15T00:00:01Z"), notify)).purged, 1);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /has been deleted/);
+  assert.equal(
+    (db.prepare("SELECT notify_email FROM account_deletions WHERE user_id = 'u-rem' AND status = 'purged'").get() as {
+      notify_email: string | null;
+    }).notify_email,
+    null,
+    "notify address not kept after purge"
+  );
 });

@@ -5,6 +5,8 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { logSecurityEvent } from "@/lib/security/events";
 import { requestMeta, verifyFlowToken } from "@/lib/security/login-flow";
 import { cancelDeletionByToken, cancelDeletionForUser } from "@/lib/account/deletion";
+import { getUserPreferences } from "@/lib/settings/preferences";
+import { sendSystemEmail } from "@/lib/mail/system-email";
 
 /**
  * Cancel a scheduled account deletion, either with the emailed link's token
@@ -50,6 +52,16 @@ export async function POST(req: NextRequest) {
       type: "account.deletion_cancelled",
       ...requestMeta(req),
     });
+    // Tell the owner, so a cancel they didn't make doesn't go unnoticed.
+    const recovery = (getUserPreferences(db, userId).recoveryEmail || "").trim();
+    if (recovery && recovery.toLowerCase() !== u.email.toLowerCase()) {
+      await sendSystemEmail({
+        to: recovery,
+        subject: "Your Zinq Mail account won't be deleted",
+        paragraphs: [`The deletion of ${u.email} was cancelled. Your mail, contacts and settings are all still there.`],
+        footnote: "If you didn't cancel it, sign in and change your password.",
+      }).catch(() => false);
+    }
   }
   return NextResponse.json({ ok: true });
 }

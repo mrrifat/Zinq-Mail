@@ -12,6 +12,7 @@ import { getPersonalPlan, savePersonalPlan } from "@/lib/free/personal";
 import { cancelCreemSubscription } from "@/lib/cloud/creem";
 import {
   ACCOUNT_DELETE_GRACE_DAYS,
+  DELETE_REASONS,
   scheduleAccountDeletion,
   selfDeleteEligibility,
 } from "@/lib/account/deletion";
@@ -24,6 +25,13 @@ function recoveryEmailOf(userId: string, mailbox: string): string {
   return r && r.toLowerCase() !== mailbox.toLowerCase() ? r : "";
 }
 
+/** "jo•••@gmail.com": enough to recognise, not enough to harvest. */
+function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!domain) return "";
+  return `${local.slice(0, 2)}${"\u2022".repeat(Math.max(1, Math.min(4, local.length - 2)))}@${domain}`;
+}
+
 /** What the Delete account card should show. */
 export async function GET() {
   const user = await getSessionUser();
@@ -31,12 +39,15 @@ export async function GET() {
   const db = getDb();
   const eligibility = selfDeleteEligibility(db, user);
   const plan = getPersonalPlan(db, user.id);
+  const recovery = recoveryEmailOf(user.id, user.email);
   return NextResponse.json({
     ...eligibility,
     graceDays: ACCOUNT_DELETE_GRACE_DAYS,
     has2fa: user.totp_enabled === 1,
-    hasRecoveryEmail: Boolean(recoveryEmailOf(user.id, user.email)),
+    hasRecoveryEmail: Boolean(recovery),
+    recoveryEmail: recovery ? maskEmail(recovery) : "",
     personalActive: plan?.status === "active",
+    reasons: Object.entries(DELETE_REASONS).map(([value, label]) => ({ value, label })),
   });
 }
 
@@ -44,6 +55,8 @@ const schema = z.object({
   password: z.string().min(1),
   totpCode: z.string().optional(),
   confirmEmail: z.string().min(3),
+  reason: z.string().max(40).optional(),
+  feedback: z.string().max(500).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -102,7 +115,13 @@ export async function POST(req: NextRequest) {
   }
 
   const recovery = recoveryEmailOf(user.id, user.email);
-  const { purgeAfter, cancelToken } = scheduleAccountDeletion(db, user);
+  const reason = parsed.data.reason
+    ? `${parsed.data.reason}${parsed.data.feedback?.trim() ? `: ${parsed.data.feedback.trim()}` : ""}`
+    : "";
+  const { purgeAfter, cancelToken } = scheduleAccountDeletion(db, user, new Date(), {
+    reason,
+    notifyEmail: recovery || undefined,
+  });
   logSecurityEvent(db, {
     orgId: user.org_id,
     userId: user.id,
@@ -120,7 +139,7 @@ export async function POST(req: NextRequest) {
       subject: "Your Zinq Mail account will be deleted",
       paragraphs: [
         `You asked us to delete ${user.email}. It's switched off now, and on ${when} we'll permanently delete its mail, contacts and settings.`,
-        "Changed your mind? Cancel before then and everything stays as it was.",
+        "Changed your mind? Cancel before then and everything stays as it was. We'll send you a reminder a few days before.",
       ],
       action: { label: "Cancel deletion", url: `${webmailUrl()}/account/cancel-deletion?token=${cancelToken}` },
       footnote: "If you didn't ask for this, cancel now and change your password.",

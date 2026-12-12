@@ -14,7 +14,7 @@ import { evaluateOrgUsageAlerts } from "../lib/cloud/billing-alerts";
 import { scanForAbuseSignals } from "../lib/cloud/abuse";
 import { runUptimeChecks } from "../lib/monitoring/uptime";
 import { captureException } from "../lib/monitoring/sentry";
-import { purgeDueAccountDeletions } from "../lib/account/deletion";
+import { purgeDueAccountDeletions, sendDeletionReminders } from "../lib/account/deletion";
 import { purgeDueOrgDeletions } from "../lib/account/org-deletion";
 import { removeMailgunDomain } from "../lib/mail/mailgun-domains";
 import { runBillingNoticeSweep } from "../lib/billing/notices";
@@ -47,8 +47,9 @@ function registerBuiltinHandlers() {
     return runUptimeChecks();
   });
 
-  registerJobHandler("account_purge", () => {
-    return purgeDueAccountDeletions(getDb());
+  registerJobHandler("account_purge", async () => {
+    const reminders = await sendDeletionReminders(getDb());
+    return { ...reminders, ...(await purgeDueAccountDeletions(getDb())) };
   });
 
   registerJobHandler("org_purge", () => {
@@ -113,6 +114,7 @@ async function main() {
       }
       // Every ~10 minutes: purge accounts whose grace period is over.
       if (tickCount % 120 === 1) {
+        await runStep("deletion reminders", () => sendDeletionReminders(getDb()));
         await runStep("account purge", () => purgeDueAccountDeletions(getDb()));
         await runStep("org purge", () => purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain));
       }

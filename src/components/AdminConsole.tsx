@@ -268,9 +268,13 @@ function EmptyState({ icon: Icon, title, text, action }: { icon: React.ElementTy
 /* ---------- console ---------- */
 
 export function AdminConsole() {
-  const [tab, setTab] = useState<Tab>(() =>
-    typeof window !== "undefined" && window.location.search.includes("billing=") ? "billing" : "overview"
-  );
+  const [tab, setTab] = useState<Tab>(() => {
+    if (typeof window === "undefined") return "overview";
+    if (window.location.search.includes("billing=")) return "billing";
+    // Settings > Account > Delete account links here for owners.
+    if (new URLSearchParams(window.location.search).get("tab") === "settings") return "org";
+    return "overview";
+  });
   const [org, setOrg] = useState<OrgInfo | null>(null);
   const [edition, setEdition] = useState<string>("community");
   const [actorId, setActorId] = useState<string>("");

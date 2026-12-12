@@ -35,6 +35,10 @@ Read this before changing code. Keep it current: if you learn something the next
 - Zinq Personal ($2/month, Creem `CREEM_PRODUCT_PERSONAL_MONTHLY`) is per user, not per org: state in the `personal_plans` side table, rules and limits in `src/lib/free/personal.ts` (Free: 1 GB, 10 MB attachments, footer, webmail only; Personal: 10 GB, 25 MB, no footer, IMAP/SMTP, held name live, 5 aliases). Creem webhooks for it are handled before the org handler, so they can never touch the shared `org-zinq-free`.
 - Free email (zinqmail.app, zinq.im) is switched **on** (`FREE_MAIL_ENABLED = true` in `src/lib/marketing/flags.ts`).
 
+## Legal pages
+
+Text lives in `src/lib/legal/content.ts` (terms, privacy, refunds, the subprocessor table) and `policies.ts` (cookies, acceptable use, DPA, deleting your account), rendered by `LegalPage`; `/legal` lists them all. Keep them true: a new provider, cookie or retention change means updating these pages (and the cookie table). Housekeeping deletes `mail_events` after 90 days and `security_events`/`audit_logs` after 12 months, as /privacy promises. The only non-essential cookie is `zinq_ref`; `ReferralCookieNotice` lets visitors remove it.
+
 ## Security features
 
 Code in `src/lib/security/` (security log, org policy: require 2FA + IP allowlist, sign-in alerts, passkeys, multi-step login tokens) and `src/lib/mail/phishing.ts`, `src/lib/mail/smime.ts`. Every sign-in path goes through `completeLogin` in `login-flow.ts`. The public page `/security` must only list what is true; update it when these change.
@@ -50,7 +54,7 @@ Access guards (`src/lib/page-guards.ts`, `src/proxy.ts`, `src/lib/platform-audit
 
 ## Accounts, organisations and platform tools
 
-- Delete my account (`src/lib/account/deletion.ts`): Free and Personal users only, 14-day grace, then the worker purges. Deleted free addresses are never given out again (`retired_addresses`).
+- Delete my account (`src/lib/account/deletion.ts`): Free and Personal users only, 14-day grace, then the worker purges. Deleted free addresses are never given out again (`retired_addresses`). The recovery email gets a confirmation, a reminder 3 days before (`sendDeletionReminders`, fresh cancel link) and a "deleted" note; that address (`notify_email`) is cleared once the deletion ends. Settings export (`/api/settings/export`, `?what=contacts`) streams full original messages.
 - Delete organisation (`src/lib/account/org-deletion.ts`): an org owner (Admin > Settings, password + 2FA + typed name) or a platform owner (typed name + reason). Cancels Creem first, suspends the org (no sending, mail still arrives, people can still sign in to export), emails owners, purges after 30 days (users, blobs, domains also removed from Mailgun). An owner can't cancel one that staff started.
 - An org with `organisations.status = 'suspended'` or a row in `org_sending_pauses` can't send (`getOrgBillingAccess`, cloud edition).
 - Free sign-up controls (`src/lib/free/abuse-controls.ts`): email/domain/IP blocks, the reserved-names table (seeded from the old hard-coded list), and the throwaway-domain list (`disposable-domains.ts`), checked on free sign-up, recovery email and business sign-up codes.
@@ -89,7 +93,7 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (160 tests).
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (166 tests).
 - If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 17/17, features 16/16 (its IMAP import step stops on the SSRF guard for 127.0.0.1, a test-script issue), billing 24/24, affiliate 30/30, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11, account-delete 27/27, billing-notices 11/11, delegation 22/22, support 7/7, superadmin-tools 66/66, bounces 21/21.
 
 ## Git and deploy

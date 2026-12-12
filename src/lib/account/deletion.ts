@@ -18,9 +18,24 @@ import type { DatabaseSync } from "node:sqlite";
 import { getDatabaseDriver } from "../db";
 import { FREE_ORG_ID } from "../free/constants";
 import { getBlobStorage, type BlobStorage } from "../storage/blob";
+import type { SystemEmail } from "../mail/system-email";
 
 export const ACCOUNT_DELETE_GRACE_DAYS = 14;
+/** The reminder email goes out this many days before the purge. */
+export const ACCOUNT_DELETE_REMINDER_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Answers to "Why are you leaving?" (optional). */
+export const DELETE_REASONS = {
+  other_address: "I use another email address",
+  not_using: "I don't use it any more",
+  missing_features: "Missing features I need",
+  spam: "Too much spam",
+  hard_to_use: "Hard to use",
+  privacy: "Privacy concerns",
+  other: "Something else",
+} as const;
+export type DeleteReason = keyof typeof DELETE_REASONS;
 
 /** Rows here are records, not user content: the purge keeps them. */
 export const KEEP_TABLES = new Set([
@@ -55,6 +70,20 @@ export function ensureDeletionTables(db: DatabaseSync) {
       retired_at TEXT NOT NULL
     );
   `);
+  // Added after the table first shipped (2026-12-12).
+  const cols = new Set(
+    (db.prepare("PRAGMA table_info(account_deletions)").all() as Array<{ name: string }>).map((c) => c.name)
+  );
+  // reason: optional "why are you leaving" answer. notify_email: where the
+  // reminder and "deleted" emails go; cleared once the deletion is over.
+  for (const [col, def] of [
+    ["reason", "TEXT NOT NULL DEFAULT ''"],
+    ["notify_email", "TEXT"],
+    ["reminder_token_hash", "TEXT"],
+    ["reminder_sent_at", "TEXT"],
+  ] as const) {
+    if (!cols.has(col)) db.exec(`ALTER TABLE account_deletions ADD COLUMN ${col} ${def}`);
+  }
   ensuredDbs.add(db);
 }
 
@@ -115,6 +144,9 @@ export interface DeletionRow {
   requested_at: string;
   purge_after: string;
   completed_at: string | null;
+  reason?: string;
+  notify_email?: string | null;
+  reminder_sent_at?: string | null;
 }
 
 export function getScheduledDeletion(db: DatabaseSync, userId: string): DeletionRow | null {
@@ -135,20 +167,25 @@ export function getScheduledDeletion(db: DatabaseSync, userId: string): Deletion
 export function scheduleAccountDeletion(
   db: DatabaseSync,
   user: { id: string; org_id: string; email: string },
-  now = new Date()
+  now = new Date(),
+  opts: { reason?: string; notifyEmail?: string } = {}
 ): { purgeAfter: string; cancelToken: string } {
   ensureDeletionTables(db);
   const existing = getScheduledDeletion(db, user.id);
   const cancelToken = crypto.randomBytes(32).toString("base64url");
   if (existing) {
-    db.prepare("UPDATE account_deletions SET cancel_token_hash = ? WHERE id = ?").run(sha256(cancelToken), existing.id);
+    db.prepare("UPDATE account_deletions SET cancel_token_hash = ?, notify_email = ? WHERE id = ?").run(
+      sha256(cancelToken),
+      opts.notifyEmail || existing.notify_email || null,
+      existing.id
+    );
     return { purgeAfter: existing.purge_after, cancelToken };
   }
   const prev = db.prepare("SELECT status FROM users WHERE id = ?").get(user.id) as { status: string } | undefined;
   const purgeAfter = new Date(now.getTime() + ACCOUNT_DELETE_GRACE_DAYS * DAY_MS).toISOString();
   db.prepare(
-    `INSERT INTO account_deletions (id, user_id, org_id, email_hash, status, prev_status, cancel_token_hash, requested_at, purge_after)
-     VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?, ?)`
+    `INSERT INTO account_deletions (id, user_id, org_id, email_hash, status, prev_status, cancel_token_hash, requested_at, purge_after, reason, notify_email)
+     VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?, ?)`
   ).run(
     crypto.randomUUID(),
     user.id,
@@ -157,7 +194,9 @@ export function scheduleAccountDeletion(
     prev?.status && prev.status !== "suspended" ? prev.status : "active",
     sha256(cancelToken),
     now.toISOString(),
-    purgeAfter
+    purgeAfter,
+    cleanReason(opts.reason),
+    opts.notifyEmail || null
   );
   db.prepare("UPDATE users SET status = 'suspended' WHERE id = ?").run(user.id);
   db.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(
@@ -168,13 +207,24 @@ export function scheduleAccountDeletion(
   return { purgeAfter, cancelToken };
 }
 
+/** "code" or "code: note", trimmed; unknown codes are dropped. */
+export function cleanReason(raw?: string): string {
+  if (!raw) return "";
+  const [code, ...rest] = raw.split(":");
+  if (!(code in DELETE_REASONS)) return "";
+  const note = rest.join(":").replace(/\s+/g, " ").trim().slice(0, 500);
+  return note ? `${code}: ${note}` : code;
+}
+
 /** Cancel by the emailed token. Returns the user id when it worked. */
 export function cancelDeletionByToken(db: DatabaseSync, token: string): string | null {
   ensureDeletionTables(db);
   if (!token || token.length < 20) return null;
   const row = db
-    .prepare("SELECT * FROM account_deletions WHERE cancel_token_hash = ? AND status = 'scheduled'")
-    .get(sha256(token)) as DeletionRow | undefined;
+    .prepare(
+      "SELECT * FROM account_deletions WHERE (cancel_token_hash = ? OR reminder_token_hash = ?) AND status = 'scheduled'"
+    )
+    .get(sha256(token), sha256(token)) as DeletionRow | undefined;
   if (!row) return null;
   restore(db, row);
   return row.user_id;
@@ -190,7 +240,7 @@ export function cancelDeletionForUser(db: DatabaseSync, userId: string): boolean
 
 function restore(db: DatabaseSync, row: DeletionRow) {
   db.prepare(
-    "UPDATE account_deletions SET status = 'cancelled', cancel_token_hash = NULL, completed_at = ? WHERE id = ?"
+    "UPDATE account_deletions SET status = 'cancelled', cancel_token_hash = NULL, reminder_token_hash = NULL, notify_email = NULL, completed_at = ? WHERE id = ?"
   ).run(new Date().toISOString(), row.id);
   db.prepare("UPDATE users SET status = ? WHERE id = ?").run(row.prev_status || "active", row.user_id);
 }
@@ -331,10 +381,68 @@ export async function purgeUserData(
   return { messages: msgIds.length, blobs, addresses };
 }
 
+type Notifier = (mail: SystemEmail) => Promise<boolean>;
+
+async function defaultNotifier(mail: SystemEmail): Promise<boolean> {
+  const { sendSystemEmail } = await import("../mail/system-email");
+  return sendSystemEmail(mail);
+}
+
+function longDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/**
+ * Worker job: a few days before the purge, remind the person (at the address
+ * they gave when they asked) with a fresh cancel link.
+ */
+export async function sendDeletionReminders(
+  db: DatabaseSync,
+  now = new Date(),
+  notify: Notifier = defaultNotifier
+): Promise<{ reminded: number }> {
+  ensureDeletionTables(db);
+  const soon = new Date(now.getTime() + ACCOUNT_DELETE_REMINDER_DAYS * DAY_MS).toISOString();
+  const rows = db
+    .prepare(
+      `SELECT * FROM account_deletions
+       WHERE status = 'scheduled' AND reminder_sent_at IS NULL AND notify_email IS NOT NULL
+         AND purge_after <= ? AND purge_after > ?
+       ORDER BY purge_after LIMIT 50`
+    )
+    .all(soon, now.toISOString()) as DeletionRow[];
+  let reminded = 0;
+  for (const row of rows) {
+    const user = db.prepare("SELECT email FROM users WHERE id = ?").get(row.user_id) as { email: string } | undefined;
+    const token = crypto.randomBytes(32).toString("base64url");
+    // Mark first, so a slow mail server never means two reminders.
+    db.prepare("UPDATE account_deletions SET reminder_sent_at = ?, reminder_token_hash = ? WHERE id = ?").run(
+      now.toISOString(),
+      sha256(token),
+      row.id
+    );
+    if (!user || !row.notify_email) continue;
+    const { webmailUrl } = await import("../mail/system-email");
+    const ok = await notify({
+      to: row.notify_email,
+      subject: "Your Zinq Mail account will be deleted soon",
+      paragraphs: [
+        `On ${longDate(row.purge_after)} we'll permanently delete ${user.email} with all its mail, contacts and settings.`,
+        "If you want to keep it, cancel now. After that date it can't be undone.",
+      ],
+      action: { label: "Keep my account", url: `${webmailUrl()}/account/cancel-deletion?token=${token}` },
+      footnote: "You're getting this because you asked to delete this account. If that's still what you want, you don't need to do anything.",
+    });
+    if (ok) reminded++;
+  }
+  return { reminded };
+}
+
 /** Worker job: purge every account whose grace period is over. */
 export async function purgeDueAccountDeletions(
   db: DatabaseSync,
-  now = new Date()
+  now = new Date(),
+  notify: Notifier = defaultNotifier
 ): Promise<{ purged: number }> {
   ensureDeletionTables(db);
   const due = db
@@ -343,11 +451,23 @@ export async function purgeDueAccountDeletions(
   let purged = 0;
   for (const row of due) {
     try {
+      const before = db.prepare("SELECT email FROM users WHERE id = ?").get(row.user_id) as { email: string } | undefined;
       await purgeUserData(db, row.user_id);
       db.prepare(
-        "UPDATE account_deletions SET status = 'purged', cancel_token_hash = NULL, completed_at = ? WHERE id = ?"
+        "UPDATE account_deletions SET status = 'purged', cancel_token_hash = NULL, reminder_token_hash = NULL, notify_email = NULL, completed_at = ? WHERE id = ?"
       ).run(new Date().toISOString(), row.id);
       purged++;
+      if (row.notify_email && before) {
+        await notify({
+          to: row.notify_email,
+          subject: "Your Zinq Mail account has been deleted",
+          paragraphs: [
+            `${before.email} and all its mail, contacts and settings have now been permanently deleted. Any copies in our backups will be gone within 30 days.`,
+            "This address won't be given to anyone else. Thanks for trying Zinq Mail.",
+          ],
+          footnote: "This is the last email we'll send about this account. We don't keep this address.",
+        }).catch(() => false);
+      }
     } catch (err) {
       console.error("[account-delete] purge failed for", row.id, err);
     }
