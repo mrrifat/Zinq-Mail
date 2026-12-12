@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getOrgBranding } from "@/lib/branding";
 import { isSafePublicUrl, assertPublicHostAsync } from "@/lib/ssrf";
 import { fetchBimiSvg, lookupBimiLogoUrl, organisationalDomain } from "@/lib/mail/bimi";
+import { isIconSharpEnough } from "@/lib/mail/icon-size";
 
 interface CachedIcon {
   body: Uint8Array | null;
@@ -76,6 +77,8 @@ async function fetchImageBytes(
     if (!ct.startsWith("image/") || ct.includes("svg")) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.byteLength === 0 || buf.byteLength > MAX_ICON_BYTES) return null;
+    // A 16/32 px favicon looks blurry as an avatar; initials look cleaner.
+    if (!isIconSharpEnough(buf)) return null;
     return { body: buf, contentType: ct };
   } catch {
     return null;
@@ -158,6 +161,7 @@ export async function GET(req: NextRequest) {
   const rootDomain = organisationalDomain(rawDomain);
   const candidates = [
     `https://${rawDomain}/apple-touch-icon.png`,
+    `https://${rawDomain}/apple-touch-icon-precomposed.png`,
     `https://${rawDomain}/favicon.ico`,
   ];
   if (rootDomain !== rawDomain) {

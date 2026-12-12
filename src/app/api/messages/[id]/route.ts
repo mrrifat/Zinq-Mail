@@ -13,6 +13,7 @@ import { getMessageUnsubscribeInfo } from "@/lib/mail/unsubscribe";
 import { getSharedThreadCollab } from "@/lib/mail/shared-collab";
 import { resolveSenderBrandLogo } from "@/lib/branding";
 import { getSenderMetaForMessages } from "@/lib/mail/sender-meta";
+import { dedupeThreadMessages } from "@/lib/mail/thread-dedupe";
 import { ensureLabelSystemTables } from "@/lib/labels/schema";
 import {
   recordAutoLabelFeedback,
@@ -113,7 +114,7 @@ export async function GET(
 
   const labels = [...personalLabels, ...orgLabels];
 
-  const threadMessages = db
+  const allThreadMessages = db
     .prepare(
       `SELECT id, from_email, from_name, to_emails, cc_emails, subject, text_body, html_body, created_at, message_id_header, auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons, folder
        FROM messages
@@ -121,6 +122,7 @@ export async function GET(
        ORDER BY created_at ASC`
     )
     .all(msg.thread_id as string, isDelegate ? mailboxUserId : user.id) as Array<Record<string, unknown>>;
+  const threadMessages = dedupeThreadMessages(allThreadMessages, id);
 
   // Phishing warning and S/MIME status for every message shown.
   const ownDomains = new Set<string>([(user.email.split("@")[1] || "").toLowerCase()]);

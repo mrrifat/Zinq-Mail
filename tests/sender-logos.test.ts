@@ -9,6 +9,8 @@ import {
   organisationalDomain,
   parseBimiRecord,
 } from "../src/lib/mail/bimi";
+import { iconPixelSize, isIconSharpEnough } from "../src/lib/mail/icon-size";
+import { dedupeThreadMessages } from "../src/lib/mail/thread-dedupe";
 
 test("BIMI record: reads the https logo URL only", () => {
   assert.equal(
@@ -77,4 +79,40 @@ test("BIMI lookup needs an enforcing DMARC policy, falls back to the parent doma
   } finally {
     (dns.promises as { resolveTxt: unknown }).resolveTxt = original;
   }
+});
+
+test("icon size: tiny favicons are skipped, big icons kept", () => {
+  const png = (w: number, h: number) => {
+    const b = new Uint8Array(24);
+    b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    const dv = new DataView(b.buffer);
+    dv.setUint32(16, w);
+    dv.setUint32(20, h);
+    return b;
+  };
+  assert.deepEqual(iconPixelSize(png(180, 180)), { width: 180, height: 180 });
+  assert.equal(isIconSharpEnough(png(180, 180)), true);
+  assert.equal(isIconSharpEnough(png(32, 32)), false);
+  // ICO with 16 and 32 px entries only
+  const ico = new Uint8Array(6 + 32);
+  ico.set([0, 0, 1, 0, 2, 0], 0);
+  ico[6] = 16; ico[7] = 16; ico[22] = 32; ico[23] = 32;
+  assert.equal(isIconSharpEnough(ico), false);
+  ico[22] = 0; ico[23] = 0; // 0 means 256
+  assert.equal(isIconSharpEnough(ico), true);
+  assert.equal(isIconSharpEnough(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])), false);
+});
+
+test("thread: the same email saved twice shows once", () => {
+  const thread = [
+    { id: "a", message_id_header: "<1@x>", created_at: "2026-12-07 04:36:00", from_email: "p@x", text_body: "Hi" },
+    { id: "b", message_id_header: "<2@y>", created_at: "2026-12-07 13:39:00", from_email: "me@y", text_body: "Thanks" },
+    { id: "c", message_id_header: "<2@Y>", created_at: "2026-12-07 13:39:01", from_email: "me@y", text_body: "Thanks" },
+    { id: "d", message_id_header: "", created_at: "2026-12-07 14:00:10", from_email: "me@y", text_body: "Again" },
+    { id: "e", message_id_header: "", created_at: "2026-12-07 14:00:40", from_email: "me@y", text_body: "Again" },
+    { id: "f", message_id_header: "", created_at: "2026-12-07 15:00:00", from_email: "me@y", text_body: "Different" },
+  ];
+  assert.deepEqual(dedupeThreadMessages(thread).map((m) => m.id), ["a", "b", "d", "f"]);
+  // The copy the person opened is the one kept.
+  assert.deepEqual(dedupeThreadMessages(thread, "c").map((m) => m.id), ["a", "c", "d", "f"]);
 });
