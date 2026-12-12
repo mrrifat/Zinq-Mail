@@ -10,5 +10,5 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default function Page() {
-  return <LegalPage title="Affiliate Program Terms" intro={AFFILIATE_TERMS_INTRO} sections={AFFILIATE_TERMS_SECTIONS} />;
+  return <LegalPage title="Affiliate Program Terms" path="/affiliate-terms" intro={AFFILIATE_TERMS_INTRO} sections={AFFILIATE_TERMS_SECTIONS} />;
 }

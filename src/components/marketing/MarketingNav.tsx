@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import React, { useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
+import { ReferralCookieNotice } from "@/components/marketing/ReferralCookieNotice";
 
 const NAV_LINKS: { href: string; label: string; highlight?: boolean }[] = [
   { href: "/pricing", label: "Pricing" },
@@ -128,6 +129,7 @@ export function MarketingNav() {
 export function MarketingFooter() {
   return (
     <footer className="border-t border-white/10 bg-[#0D1014] text-sm text-slate-400">
+      <ReferralCookieNotice />
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="grid gap-10 md:grid-cols-12">
           {/* Brand Column */}
@@ -294,11 +296,23 @@ export function MarketingFooter() {
             </a>
           </div>
           <div className="flex flex-wrap items-center gap-5">
+            <Link href="/legal" className="hover:text-slate-300">
+              Legal
+            </Link>
             <Link href="/terms" className="hover:text-slate-300">
               Terms
             </Link>
             <Link href="/privacy" className="hover:text-slate-300">
               Privacy
+            </Link>
+            <Link href="/cookies" className="hover:text-slate-300">
+              Cookies
+            </Link>
+            <Link href="/acceptable-use" className="hover:text-slate-300">
+              Acceptable use
+            </Link>
+            <Link href="/dpa" className="hover:text-slate-300">
+              DPA
             </Link>
             <Link href="/refund" className="hover:text-slate-300">
               Refunds

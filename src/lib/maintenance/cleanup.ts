@@ -18,6 +18,10 @@ export const RETENTION_DAYS = {
   errorEvents: 30,
   webhookDeliveries: 30,
   uptimeChecks: 30,
+  // Promised on /privacy: delivery logs 90 days, security and audit logs 12 months.
+  mailEvents: 90,
+  securityEvents: 365,
+  auditLogs: 365,
 } as const;
 
 /** SQLite datetime('now') format: "YYYY-MM-DD HH:MM:SS" (UTC). */
@@ -51,6 +55,10 @@ export function runHousekeeping(
     ],
     ["uptime_checks", "DELETE FROM uptime_checks WHERE checked_at < ?", [ago(RETENTION_DAYS.uptimeChecks)]],
     ["forwarding_verifications", "DELETE FROM forwarding_verifications WHERE expires_at < ?", [now]],
+    // These three store ISO or SQLite timestamps; both sort the same way to the day.
+    ["mail_events", "DELETE FROM mail_events WHERE created_at < ?", [ago(RETENTION_DAYS.mailEvents)]],
+    ["security_events", "DELETE FROM security_events WHERE created_at < ?", [ago(RETENTION_DAYS.securityEvents)]],
+    ["audit_logs", "DELETE FROM audit_logs WHERE created_at < ?", [ago(RETENTION_DAYS.auditLogs)]],
   ];
 
   const removed: Record<string, number> = {};
