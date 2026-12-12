@@ -99,6 +99,10 @@ export async function proxy(req: NextRequest) {
   const res = await route(req);
   // During maintenance tell search engines and AI crawlers to stay away.
   if (isNoIndex()) res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+  // The webmail host (app./mail.) is never meant for search results.
+  else if (/^(mail|app|webmail)\./.test((req.headers.get("host") || "").toLowerCase())) {
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
   rememberAffiliate(req, res);
   return res;
 }
