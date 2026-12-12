@@ -10,8 +10,13 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   // site. Keep it out of search results so Google only indexes zinqmail.com.
   const host = ((await headers()).get("host") || "").split(":")[0].toLowerCase();
   // Maintenance: keep every crawler out.
-  if (isNoIndex() || /^(mail|app|webmail)\./.test(host)) {
+  if (isNoIndex()) {
     return { rules: { userAgent: "*", disallow: "/" } };
+  }
+  // Webmail host: crawlers may fetch pages so they see the X-Robots-Tag
+  // noindex header set in proxy.ts (a page blocked here can't show it).
+  if (/^(mail|app|webmail)\./.test(host)) {
+    return { rules: { userAgent: "*", allow: "/", disallow: "/api/" } };
   }
 
   // Free-address domains only have a home page; until they open, stay out.

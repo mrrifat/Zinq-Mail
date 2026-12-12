@@ -7,6 +7,7 @@ import { SavingsCalculator } from "@/components/marketing/SavingsCalculator";
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
 import { pageMetadata } from "@/lib/marketing/seo";
+import { SITE_URL } from "@/lib/marketing/site";
 
 export const metadata: Metadata = pageMetadata({
   title: "Pricing: Flat-Price Business Email for Teams",
@@ -35,8 +36,35 @@ export default function PricingPage() {
   const primaryBtn =
     "mt-6 block rounded-md bg-[#C94A1E] px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-[#B13D16]";
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Zinq Mail",
+    applicationCategory: "CommunicationApplication",
+    operatingSystem: "Web, iOS, Android, macOS, Windows, Linux",
+    url: `${SITE_URL}/pricing`,
+    offers: cloudPlans.map((plan) => ({
+      "@type": "Offer",
+      name: plan.name,
+      description: `Up to ${plan.maxMailboxes} mailboxes, billed yearly`,
+      price: String(plan.yearlyPriceUsd),
+      priceCurrency: "USD",
+      url: `${SITE_URL}/signup?plan=${plan.id}`,
+      priceSpecification: {
+        "@type": "UnitPriceSpecification",
+        price: String(plan.yearlyPriceUsd),
+        priceCurrency: "USD",
+        unitCode: "MON",
+      },
+    })),
+  };
+
   return (
     <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
       <MarketingNav />
 
       <main className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
@@ -100,7 +128,7 @@ export default function PricingPage() {
                 <li className="flex items-center gap-2"><Check className="h-3.5 w-3.5 text-[#6B7280]" /> Full SMTP, Submission &amp; IMAP</li>
               </ul>
             </div>
-            <Link href="/docs/self-hosting" className={secondaryBtn}>
+            <Link href="/docs/docker-production" className={secondaryBtn}>
               Read self-hosting docs
             </Link>
           </div>
