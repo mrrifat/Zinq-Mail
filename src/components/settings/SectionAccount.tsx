@@ -2,6 +2,7 @@
 
 import { AVATAR_COLORS } from "@/lib/avatar";
 import type { UserPreferences } from "@/lib/settings/preferences";
+import Link from "next/link";
 import { ReferCard } from "@/components/ReferCard";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import { DeleteAccountCard } from "./DeleteAccountCard";
@@ -37,6 +38,7 @@ export function SectionAccount({
   user,
   edition,
   planLabel = "",
+  individualTier = null,
   orgStorage,
   displayName,
   avatarColor,
@@ -53,6 +55,7 @@ export function SectionAccount({
   };
   edition: string;
   planLabel?: string;
+  individualTier?: "free" | "personal" | null;
   orgStorage: { usedBytes: number; quotaBytes: number };
   displayName: string;
   avatarColor: string;
@@ -198,21 +201,37 @@ export function SectionAccount({
         title="Plan & storage"
         description={
           isAdmin
-            ? "Organization-wide pooled storage across all mailboxes."
-            : "Your personal mailbox storage allocation."
+            ? "Your organization's plan and the storage shared by all mailboxes."
+            : "Your plan and how much space you've used."
         }
       >
         <SettingRow label="Plan">
-          <span className="rounded-full bg-[var(--env-accent-soft)] px-2.5 py-1 text-xs font-semibold">
-            {planLabel || `Zinq ${edition}`}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-[var(--env-accent-soft)] px-2.5 py-1 text-xs font-semibold">
+              {planLabel || `Zinq ${edition}`}
+            </span>
+            {individualTier === "free" && (
+              <Link
+                href="/settings?tab=addresses"
+                style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
+                className="min-h-[32px] inline-flex items-center rounded-lg px-3 py-1 text-xs font-semibold"
+              >
+                Upgrade
+              </Link>
+            )}
+          </div>
         </SettingRow>
+        {individualTier === "free" && (
+          <div className="py-3 text-xs text-[#4B5563] dark:text-[#B4BDC8]">
+            Need more space? Personal is $2/month for 10 GB, with no footer and mail apps.
+          </div>
+        )}
         <div className="pt-3 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium">
               {isAdmin ? "Pooled org storage" : "Mailbox storage"}
             </span>
-            <span className="font-mono text-[#4B5563] dark:text-[#B4BDC8]">
+            <span className="tabular-nums text-[#4B5563] dark:text-[#B4BDC8]">
               {formatBytes(used)} of {formatBytes(quota)} ({pct}%)
             </span>
           </div>

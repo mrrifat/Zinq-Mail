@@ -12,6 +12,7 @@ interface Referral {
   monthsPending: number;
   maxMonths: number;
   partnerUrl: string;
+  rewardIsPersonal?: boolean;
 }
 
 const INFO_URL = "https://zinqmail.com/affiliates";
@@ -61,11 +62,14 @@ export function ReferCard({ compact = false }: { compact?: boolean }) {
       <div className="flex gap-3">
         <Gift className="mt-0.5 h-5 w-5 shrink-0 text-[#5A6370] dark:text-[#B4BDC8]" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-[#11151B] dark:text-[#EEF1EA]">Refer a team, get a free month</h2>
+          <h2 className="text-sm font-semibold text-[#11151B] dark:text-[#EEF1EA]">
+            {data?.rewardIsPersonal ? "Refer a team, get a free month of Personal" : "Refer a team, get a free month"}
+          </h2>
           <p className="mt-1 text-xs leading-relaxed text-[#5A6370] dark:text-[#B4BDC8]">
-            Share your link. When a team you referred pays for Zinq, you get one month free, up to{" "}
-            {data?.maxMonths ?? 12} months.
-            {!compact && " It is added on its own: a longer trial or prepaid year, or your next monthly payment refunded."}
+            {data?.rewardIsPersonal
+              ? `Share your link. When a team you referred pays for Zinq, you get a month of Zinq Personal free (10 GB, no footer, mail apps), up to ${data.maxMonths} months. It ends on its own, nothing to pay.`
+              : `Share your link. When a team you referred pays for Zinq, you get one month free, up to ${data?.maxMonths ?? 12} months.`}
+            {!compact && !data?.rewardIsPersonal && " It is added on its own: a longer trial or prepaid year, or your next monthly payment refunded."}
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">

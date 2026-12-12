@@ -286,3 +286,24 @@ export function addPersonalAlias(
   ).run(crypto.randomUUID(), FREE_ORG_ID, dom.id, address, PERSONAL_ALIAS_TYPE, JSON.stringify([user.email]));
   return { ok: true, address };
 }
+
+/**
+ * Personal months given as a referral reward have no Creem subscription, so
+ * no webhook ends them: switch those users back to Free once the date passes.
+ * Returns how many were ended.
+ */
+export function expireUnpaidPersonalPlans(db: DatabaseSync): number {
+  ensurePersonalTable(db);
+  const rows = db
+    .prepare(
+      "SELECT user_id, current_period_end FROM personal_plans WHERE status = 'active' AND creem_subscription_id IS NULL AND current_period_end IS NOT NULL"
+    )
+    .all() as Array<{ user_id: string; current_period_end: string }>;
+  let ended = 0;
+  for (const r of rows) {
+    if (!periodOver(r.current_period_end)) continue;
+    savePersonalPlan(db, r.user_id, { status: "inactive", cancelAtPeriodEnd: false });
+    ended++;
+  }
+  return ended;
+}

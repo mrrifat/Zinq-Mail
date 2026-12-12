@@ -23,6 +23,7 @@ export default function HomePage() {
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [edition, setEdition] = useState<"community" | "free" | "cloud">("community");
   const [planLabel, setPlanLabel] = useState("");
+  const [individualTier, setIndividualTier] = useState<"free" | "personal" | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [orgLogoUrl, setOrgLogoUrl] = useState("");
   const [userAvatarUrl, setUserAvatarUrl] = useState("");
@@ -71,6 +72,7 @@ export default function HomePage() {
         setUserAvatarUrl(data.userAvatarUrl || "");
         if (data.edition) setEdition(data.edition);
         setPlanLabel(typeof data.planLabel === "string" ? data.planLabel : "");
+        setIndividualTier(data.individualTier === "free" || data.individualTier === "personal" ? data.individualTier : null);
       }
     } finally {
       setLoading(false);
@@ -118,6 +120,7 @@ export default function HomePage() {
       user={user}
       edition={edition}
       planLabel={planLabel}
+      individualTier={individualTier}
       isPlatformAdmin={isPlatformAdmin}
       orgLogoUrl={orgLogoUrl}
       userAvatarUrl={userAvatarUrl}

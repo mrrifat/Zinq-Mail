@@ -157,6 +157,7 @@ function SettingsPageInner() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [edition, setEdition] = useState("community");
   const [planLabel, setPlanLabel] = useState("");
+  const [individualTier, setIndividualTier] = useState<"free" | "personal" | null>(null);
   const [orgStorage, setOrgStorage] = useState({ usedBytes: 0, quotaBytes: 0 });
   const [loading, setLoading] = useState(true);
 
@@ -232,6 +233,7 @@ function SettingsPageInner() {
         setUser(me.user);
         setEdition(me.edition || "community");
         setPlanLabel(typeof me.planLabel === "string" ? me.planLabel : "");
+        setIndividualTier(me.individualTier === "free" || me.individualTier === "personal" ? me.individualTier : null);
         if (me.orgStorage) setOrgStorage(me.orgStorage);
 
         const p: ProfileFields = {
@@ -563,6 +565,7 @@ function SettingsPageInner() {
               user={user}
               edition={edition}
               planLabel={planLabel}
+              individualTier={individualTier}
               orgStorage={orgStorage}
               displayName={draftProfile.name}
               avatarColor={draftProfile.avatarColor}
