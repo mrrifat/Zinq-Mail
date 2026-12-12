@@ -22,6 +22,7 @@ export default function HomePage() {
   const [allowSignup, setAllowSignup] = useState(true);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [edition, setEdition] = useState<"community" | "free" | "cloud">("community");
+  const [planLabel, setPlanLabel] = useState("");
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [orgLogoUrl, setOrgLogoUrl] = useState("");
   const [userAvatarUrl, setUserAvatarUrl] = useState("");
@@ -69,6 +70,7 @@ export default function HomePage() {
         setOrgLogoUrl(data.orgLogoUrl || "");
         setUserAvatarUrl(data.userAvatarUrl || "");
         if (data.edition) setEdition(data.edition);
+        setPlanLabel(typeof data.planLabel === "string" ? data.planLabel : "");
       }
     } finally {
       setLoading(false);
@@ -115,6 +117,7 @@ export default function HomePage() {
     <WebmailApp
       user={user}
       edition={edition}
+      planLabel={planLabel}
       isPlatformAdmin={isPlatformAdmin}
       orgLogoUrl={orgLogoUrl}
       userAvatarUrl={userAvatarUrl}
