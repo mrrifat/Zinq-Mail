@@ -61,6 +61,7 @@ import {
   ChevronRight,
   Filter,
   PanelRight,
+  ArrowUpCircle,
 } from "lucide-react";
 import Link from "next/link";
 import type {
@@ -102,6 +103,8 @@ interface WebmailAppProps {
   edition?: "community" | "free" | "cloud";
   /** Account menu plan name from /api/auth/me (Free plan, Personal plan, Team plan...). */
   planLabel?: string;
+  /** "free" / "personal" for zinqmail.app and zinq.im users, null for business users. */
+  individualTier?: "free" | "personal" | null;
   isPlatformAdmin?: boolean;
   orgLogoUrl?: string;
   userAvatarUrl?: string;
@@ -197,6 +200,7 @@ export function WebmailApp({
   user,
   edition = "community",
   planLabel = "",
+  individualTier = null,
   isPlatformAdmin = false,
   orgLogoUrl: _orgLogoUrl = "",
   userAvatarUrl: _userAvatarUrl = "",
@@ -1887,6 +1891,16 @@ export function WebmailApp({
                     <Settings className="h-3.5 w-3.5" />
                     Settings
                   </Link>
+                  {individualTier && (
+                    <Link
+                      href="/settings?tab=addresses"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
+                    >
+                      <ArrowUpCircle className="h-3.5 w-3.5" />
+                      {individualTier === "free" ? "Upgrade plan" : "Use your own domain"}
+                    </Link>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -2423,12 +2437,20 @@ export function WebmailApp({
               );
             })()}
 
-            {edition === "free" && (
+            {individualTier === "free" && (
               <Link
-                href="/signup"
-                className="block p-2 rounded-lg border border-[var(--env-sidebar-border)] text-[11px] text-[var(--env-sidebar-muted)] hover:opacity-90"
+                href="/settings?tab=addresses"
+                className="block p-2 rounded-lg border border-[var(--env-sidebar-border)] text-[11px] text-[var(--env-sidebar-muted)] hover:bg-[var(--env-row-hover)] transition"
               >
-                Use your own domain from <span className="font-semibold text-[var(--env-sidebar-accent)]">$4/mo</span>
+                <span className="font-semibold text-[var(--env-sidebar-fg)]">Upgrade to Personal</span> for $2/mo: 10 GB, no footer, mail apps. Or use your own domain.
+              </Link>
+            )}
+            {individualTier === "personal" && (
+              <Link
+                href="/settings?tab=addresses"
+                className="block p-2 rounded-lg border border-[var(--env-sidebar-border)] text-[11px] text-[var(--env-sidebar-muted)] hover:bg-[var(--env-row-hover)] transition"
+              >
+                Use your own domain for your team. You keep this mailbox.
               </Link>
             )}
           </div>

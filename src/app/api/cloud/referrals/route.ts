@@ -3,6 +3,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getReferralStats, REFERRAL_MAX_MONTHS } from "@/lib/cloud/referrals";
 import { AFFILIATE_JOIN_URL } from "@/lib/cloud/affiliate-config";
+import { FREE_ORG_ID } from "@/lib/free/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export async function GET() {
       ...stats,
       maxMonths: REFERRAL_MAX_MONTHS,
       partnerUrl: AFFILIATE_JOIN_URL,
+      // Free and Personal users get their months as Zinq Personal.
+      rewardIsPersonal: user.org_id === FREE_ORG_ID,
     });
   } catch (err) {
     console.error("[Zinq Referral] stats failed:", err);

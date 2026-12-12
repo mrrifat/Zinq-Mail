@@ -87,6 +87,7 @@ export async function GET() {
   return NextResponse.json({
     edition,
     planLabel: planLabelFor(db, user, edition),
+    individualTier: getIndividualTier(db, user),
     isPlatformAdmin: isPlatformUser(db, user),
     user,
     orgLogoUrl: branding.logoDataUrl,

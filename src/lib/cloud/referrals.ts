@@ -3,6 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { cleanAffiliateCode } from "@/lib/cloud/affiliate-config";
 import { ensureBillingTables } from "@/lib/cloud/billing-access";
 import { FREE_ORG_ID } from "@/lib/free/constants";
+import { getPersonalPlan, savePersonalPlan } from "@/lib/free/personal";
 import { getOrgContact } from "@/lib/cloud/signup-verify";
 import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
 
@@ -143,14 +144,18 @@ export function rewardReferral(db: DatabaseSync, referredOrgId: string): void {
     ).run(referredOrgId, referrer, nowText()) as { changes?: number | bigint };
     if (Number(res?.changes || 0) === 0) return;
     const added = applyPendingRewards(db, referrer);
-    tellReferrer(db, referrer, added > 0 ? "added" : rewardPlan(db, user.org_id));
+    tellReferrer(
+      db,
+      referrer,
+      added > 0 ? (user.org_id === FREE_ORG_ID ? "personal" : "added") : rewardPlan(db, user.org_id)
+    );
   } catch (err) {
     // A referral reward must never break a payment webhook.
     console.error("[Zinq Referral] reward failed:", err);
   }
 }
 
-type RewardPlan = "added" | "monthly" | "yearly" | "later";
+type RewardPlan = "added" | "personal" | "monthly" | "yearly" | "later";
 
 /** How a waiting month will reach this team. */
 function rewardPlan(db: DatabaseSync, orgId: string): RewardPlan {
@@ -174,6 +179,8 @@ function tellReferrer(db: DatabaseSync, userId: string, plan: RewardPlan) {
     const to = (user.org_id && getOrgContact(db, user.org_id)) || user.email;
     const how: Record<RewardPlan, string> = {
       added: "We've already added it: your trial or prepaid year now runs 30 days longer.",
+      personal:
+        "We've already added it: you have Zinq Personal for 30 more days (10 GB, no footer, mail apps). It ends on its own, nothing to pay.",
       monthly: "Your next monthly Zinq payment will be refunded in full, automatically. You don't need to do anything.",
       yearly: `Free months add up on your account. Once you have ${REFERRAL_MAX_MONTHS}, your next yearly payment is refunded in full, automatically.`,
       later: "It's saved on your account and is added as soon as you start a team on Zinq.",
@@ -251,7 +258,8 @@ export function applyPendingRewards(db: DatabaseSync, userId: string): number {
   ensureReferralTables(db);
   const user = db.prepare("SELECT org_id FROM users WHERE id = ?").get(userId) as { org_id: string } | undefined;
   const orgId = user?.org_id;
-  if (!orgId || orgId === FREE_ORG_ID || orgId === PLATFORM_ORG) return 0;
+  if (!orgId || orgId === PLATFORM_ORG) return 0;
+  if (orgId === FREE_ORG_ID) return applyRewardsAsPersonal(db, userId);
   const pending = db
     .prepare("SELECT referred_org_id, months FROM referral_rewards WHERE referrer_user_id = ? AND status = 'pending'")
     .all(userId) as Array<{ referred_org_id: string; months: number | string }>;
@@ -287,6 +295,36 @@ export function applyPendingRewards(db: DatabaseSync, userId: string): number {
     db.prepare(
       "UPDATE referral_rewards SET status = 'applied', applied_org_id = ?, applied_at = ? WHERE referred_org_id = ? AND status = 'pending'"
     ).run(orgId, stamp, r.referred_org_id);
+  }
+  return months;
+}
+
+/**
+ * Free users get their months as Zinq Personal: 30 days each, added at once
+ * and ending on their own (no payment, nothing renews). People who already
+ * pay for Personal through Creem keep their months waiting, for a team later.
+ */
+function applyRewardsAsPersonal(db: DatabaseSync, userId: string): number {
+  const plan = getPersonalPlan(db, userId);
+  const planEnd = parseTime(plan?.current_period_end);
+  const paying = plan?.status === "active" && Boolean(plan.creem_subscription_id) && !plan.cancel_at_period_end;
+  if (paying) return 0;
+  const pending = db
+    .prepare("SELECT referred_org_id, months FROM referral_rewards WHERE referrer_user_id = ? AND status = 'pending'")
+    .all(userId) as Array<{ referred_org_id: string; months: number | string }>;
+  const months = pending.reduce((sum, r) => sum + Number(r.months || 0), 0);
+  if (months <= 0) return 0;
+  const activeEnd = plan?.status === "active" && planEnd && planEnd > Date.now() ? planEnd : Date.now();
+  savePersonalPlan(db, userId, {
+    status: "active",
+    periodEnd: nowText(activeEnd + months * REFERRAL_REWARD_DAYS * DAY),
+    cancelAtPeriodEnd: true,
+  });
+  const stamp = nowText();
+  for (const r of pending) {
+    db.prepare(
+      "UPDATE referral_rewards SET status = 'applied', applied_org_id = ?, applied_at = ? WHERE referred_org_id = ? AND status = 'pending'"
+    ).run(FREE_ORG_ID, stamp, r.referred_org_id);
   }
   return months;
 }
