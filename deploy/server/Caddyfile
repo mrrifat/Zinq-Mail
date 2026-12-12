@@ -6,6 +6,12 @@
 		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
 		client_ip_headers Cf-Connecting-IP
 	}
+	# Certificates for customers' autoconfig.<domain> / autodiscover.<domain>
+	# (CNAME to mail.zinqmail.com, which the mail edge passes to this Caddy on
+	# 443). Issued on first visit, only for names the app allows.
+	on_demand_tls {
+		ask http://web:3000/api/tls/allowed
+	}
 }
 
 # Pass the app exactly one, trusted client IP (rate limits, sign-in alerts,
@@ -45,6 +51,16 @@ app.zinqmail.com, mail.zinqmail.com, mta-sts.zinqmail.com, autoconfig.zinqmail.c
 
 # Free-address domains: home page, redirects handled by the app (src/proxy.ts)
 zinqmail.app, www.zinqmail.app, zinq.im, www.zinq.im {
+	encode gzip
+	import app
+}
+
+# Customer mail-app setup names: autoconfig.<domain>, autodiscover.<domain>.
+# Any other host name gets no certificate (the ask check refuses it).
+https:// {
+	tls {
+		on_demand
+	}
 	encode gzip
 	import app
 }

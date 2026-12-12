@@ -49,6 +49,7 @@ const OPEN_PREFIXES = [
   "/api/mcp", // MCP server (own OAuth 2.1 / Bearer token auth)
   "/api/oauth/", // OAuth 2.1 discovery/DCR/token/revoke endpoints
   "/api/autoconfig",
+  "/api/tls/allowed", // Caddy on-demand cert check (internal only)
   "/.well-known/",
   "/autodiscover",
   "/Autodiscover",
