@@ -84,7 +84,7 @@ export function SavingsCalculator() {
             What you&apos;d save
           </h3>
           <p className="mt-0.5 text-xs text-[#6B7280]">
-            Compare Zinq Cloud pricing against per-seat email providers
+            Compare Zinq Mail pricing against per-seat email providers
           </p>
         </div>
 
