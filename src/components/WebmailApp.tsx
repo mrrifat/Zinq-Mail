@@ -181,14 +181,22 @@ function dateBucket(iso: string): string {
   return "Earlier";
 }
 
-function formatFullDate(iso: string): string {
-  return parseDate(iso).toLocaleString(undefined, {
+/** Reading pane date ("Mon 7 Dec, 4:36 pm"), using the same 12h/24h choice as the list. */
+function formatFullDate(iso: string, timeFormat: "12h" | "24h" = "24h"): string {
+  const date = parseDate(iso);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  const day = date.toLocaleDateString(undefined, {
     weekday: "short",
-    month: "short",
     day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
   });
+  const time = date.toLocaleTimeString(undefined, {
+    hour: timeFormat === "24h" ? "2-digit" : "numeric",
+    minute: "2-digit",
+    hour12: timeFormat !== "24h",
+  });
+  return `${day}, ${time}`;
 }
 
 function formatSize(bytes: number): string {
@@ -288,6 +296,12 @@ export function WebmailApp({
   // Kept per open conversation, so switching emails starts collapsed again.
   const [expandedThread, setExpandedThread] = useState<{ forId: string; ids: string[] }>({ forId: "", ids: [] });
   const openDetailId = detail?.message.id || "";
+  // Each opened email starts at the top (subject first), not at the scroll
+  // position the previous email was left at.
+  const readingScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    readingScrollRef.current?.scrollTo({ top: 0 });
+  }, [openDetailId]);
   const expandedThreadIds = expandedThread.forId === openDetailId ? expandedThread.ids : [];
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -455,6 +469,16 @@ export function WebmailApp({
   }
   const fontStack = READING_FONTS.find((f) => f.id === readingFont)!.stack;
   const textZoom = TEXT_SIZES.find((t) => t.id === textSize)!.zoom;
+  // With a larger text size the screen holds less, so the list and an open
+  // email no longer fit side by side; then the email gets the whole width.
+  const [viewportWidth, setViewportWidth] = useState(1440);
+  useEffect(() => {
+    const update = () => setViewportWidth(window.innerWidth);
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  const splitTooTight = textZoom > 1 && viewportWidth / textZoom < 1100;
 
   function updateDensity(next: "comfortable" | "compact") {
     setDensity(next);
@@ -2470,7 +2494,7 @@ export function WebmailApp({
               style={{ borderColor: "var(--env-card-border)" }}
               className={`${
                 selectedId
-                  ? layoutMode === "row"
+                  ? layoutMode === "row" || splitTooTight
                     ? "hidden"
                     : "hidden md:flex"
                   : "flex"
@@ -3098,6 +3122,61 @@ export function WebmailApp({
                                 </span>
                               )}
                             </span>
+                            {(() => {
+                              const visibleChips = msg.labels.filter(
+                                (l) =>
+                                  l.id !== activeLabelId &&
+                                  l.id !== activeOrgLabelId &&
+                                  sidebarPrefs[l.id]?.hideInList !== true
+                              );
+                              if (visibleChips.length === 0) return null;
+                              return (
+                                <span className={`inline-flex items-center shrink-0 ${wide ? "md:hidden" : ""}`}>
+                                  <span className="hidden sm:inline-flex items-center gap-1 max-w-[160px] shrink-0 overflow-hidden">
+                                    {visibleChips.slice(0, 2).map((l) => {
+                                      const chip = getLabelChipColors(l.color, isDarkTheme);
+                                      return (
+                                        <span
+                                          key={l.id}
+                                          style={{
+                                            backgroundColor: chip.bg,
+                                            color: chip.text,
+                                          }}
+                                          title={
+                                            l.isAuto
+                                              ? `${l.name} (auto)`
+                                              : l.name
+                                          }
+                                          className="group/chip inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium leading-none truncate max-w-[110px]"
+                                        >
+                                          <span className="truncate">{l.name}</span>
+                                          {l.isAuto && (
+                                            <span className="hidden group-hover/chip:inline text-[10px] opacity-75">
+                                              auto
+                                            </span>
+                                          )}
+                                        </span>
+                                      );
+                                    })}
+                                    {visibleChips.length > 2 && (
+                                      <span className="text-[12px] text-[var(--env-muted)] tabular-nums shrink-0">
+                                        +{visibleChips.length - 2}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="inline-flex sm:hidden items-center gap-1 shrink-0">
+                                    {visibleChips.slice(0, 3).map((l) => (
+                                      <span
+                                        key={l.id}
+                                        style={{ backgroundColor: getLabelDotColor(l.color) }}
+                                        className="h-2 w-2 rounded-full"
+                                        title={l.name}
+                                      />
+                                    ))}
+                                  </span>
+                                </span>
+                              );
+                            })()}
                             <span className={`text-[13px] tabular-nums shrink-0 group-hover:hidden text-[var(--env-muted)] ${wide ? "md:col-start-3 md:row-start-1 md:text-right" : ""}`}>
                               {formatListDate(msg.created_at, timeFormat)}
                             </span>
@@ -3174,7 +3253,7 @@ export function WebmailApp({
                               );
                               if (visibleChips.length === 0) return null;
                               return (
-                                <>
+                                <span className={wide ? "hidden md:contents" : "hidden"}>
                                   <span className="hidden sm:inline-flex items-center gap-1 max-w-[30%] shrink-0 overflow-hidden">
                                     {visibleChips.slice(0, 2).map((l) => {
                                       const chip = getLabelChipColors(l.color, isDarkTheme);
@@ -3217,7 +3296,7 @@ export function WebmailApp({
                                       />
                                     ))}
                                   </span>
-                                </>
+                                </span>
                               );
                             })()}
                             {activeSharedId && msg.shared_status && (
@@ -3447,7 +3526,7 @@ export function WebmailApp({
                           setDetail(null);
                         }}
                         className={`${
-                          layoutMode === "row" ? "inline-flex" : "md:hidden inline-flex"
+                          layoutMode === "row" || splitTooTight ? "inline-flex" : "md:hidden inline-flex"
                         } h-8 w-8 items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer`}
                         title="Back to list"
                         aria-label="Back to list"
@@ -3753,7 +3832,7 @@ export function WebmailApp({
                     </div>
                   </div>
 
-                  <div className="zq-print-area flex-1 overflow-y-auto">
+                  <div ref={readingScrollRef} className="zq-print-area flex-1 overflow-y-auto">
                     <div className="max-w-[780px] px-5 sm:px-8 pt-6 pb-24 md:pb-8">
                       <div className="flex flex-wrap items-center gap-2 mb-5">
                         <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.01em] mr-1">
@@ -3903,7 +3982,7 @@ export function WebmailApp({
                                 {msg.cc_emails?.length ? ` · Cc: ${msg.cc_emails.join(", ")}` : ""}
                               </div>
                               <time className="sm:hidden block text-[12px] text-[var(--env-muted)] tabular-nums">
-                                {formatFullDate(msg.created_at)}
+                                {formatFullDate(msg.created_at, timeFormat)}
                               </time>
                               {msg.sender_meta && msg.sender_meta.sent_by_email !== msg.from_email && (
                                 <div className="text-[12px] text-[var(--env-muted)] mt-0.5">
@@ -3913,9 +3992,9 @@ export function WebmailApp({
                             </div>
                             <time
                               className="hidden sm:block text-[12px] text-[var(--env-muted)] shrink-0 tabular-nums text-right"
-                              title={formatFullDate(msg.created_at)}
+                              title={formatFullDate(msg.created_at, timeFormat)}
                             >
-                              {formatFullDate(msg.created_at)}
+                              {formatFullDate(msg.created_at, timeFormat)}
                             </time>
                           </header>
 
