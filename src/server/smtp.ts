@@ -21,7 +21,7 @@ import {
   startMailboxEventListener,
 } from "../lib/mail/imap-store";
 import { hasStorageCapacity } from "../lib/mail/message-cleanup";
-import { ingestDmarcFromMail } from "../lib/mail/dmarc-reports";
+import { ingestDmarcForOwner, ingestDmarcFromMail } from "../lib/mail/dmarc-reports";
 import { clearFollowUpOnReply } from "../lib/mail/followups";
 import { checkSenderListStatus, evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { computeAutoLabelIds } from "../lib/labels/auto-label";
@@ -120,6 +120,8 @@ return new SMTPServer({
         // Not one of our domains: we are not an open relay.
         return callback(smtpError(550, "5.7.1", `Relay access denied for ${domainName}`));
       }
+
+      if (plan.dmarcCollector) return callback();
 
       if (plan.localTargets.length === 0 && plan.externalForwards.length === 0) {
         return callback(rcptRejection(recipient, plan));
@@ -295,6 +297,17 @@ return new SMTPServer({
         for (const recipient of recipients) {
           const plan = resolveLocalRecipient(db, recipient, fromEmail);
           if (!plan) continue;
+
+          // Shared DMARC report address: file each report under the
+          // organization that owns its domain. Never stored as mail.
+          if (plan.dmarcCollector) {
+            try {
+              ingestDmarcForOwner(parsed.attachments || []);
+            } catch (err) {
+              console.warn("[Zinq SMTP] DMARC report to the shared address not readable:", err);
+            }
+            continue;
+          }
 
           // A DMARC aggregate report to postmaster@ goes to the DMARC page,
           // not into the owner's inbox.

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { mailgunDnsRecordsFor } from "./mailgun-domains";
+import { dmarcRuaFor } from "./dmarc-address";
 
 export interface DkimKeyPair {
   selector: string;
@@ -34,6 +35,19 @@ export function formatDkimDnsValue(publicKeyPem: string): string {
     .replace(/-----END PUBLIC KEY-----/g, "")
     .replace(/\s+/g, "");
   return `v=DKIM1; k=rsa; p=${stripped}`;
+}
+
+/**
+ * Value of the zinq-verification TXT record for a domain. Stable per domain
+ * key, so the setup link and the DNS check agree without storing anything.
+ * It only identifies the domain; proof comes from being able to publish it.
+ */
+export function domainVerificationToken(domain: string, publicKeyPem: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(`zinq-verification:${domain.toLowerCase()}:${publicKeyPem.replace(/\s+/g, "")}`)
+    .digest("hex")
+    .slice(0, 32);
 }
 
 export function buildRecommendedDnsRecords(
@@ -82,9 +96,18 @@ export function buildRecommendedDnsRecords(
     {
       type: "TXT",
       host: "_dmarc",
-      value: `v=DMARC1; p=quarantine; rua=mailto:postmaster@${domain}`,
+      // Start at p=none (monitor only): mail keeps arriving while the
+      // reports on the DMARC page show what is passing. Tighten later.
+      value: `v=DMARC1; p=none; rua=mailto:${dmarcRuaFor(domain)}`,
       priority: null,
-      purpose: "Protects your domain from spoofing (DMARC)",
+      purpose: "Reports who sends mail as your domain (DMARC)",
+    },
+    {
+      type: "TXT",
+      host: "@",
+      value: `zinq-verification=${domainVerificationToken(domain, publicKeyPem)}`,
+      priority: null,
+      purpose: "Confirms this domain belongs to your Zinq account",
     },
   ];
   // The A record is only needed when the mail host lives under this domain,
@@ -99,8 +122,21 @@ export function buildRecommendedDnsRecords(
     { host: "_autodiscover._tcp", port: 443, target: webHost, purpose: "Lets Outlook set itself up (optional)" },
     { host: "_imaps._tcp", port: 993, target: mailHost, purpose: "Tells mail apps where to read mail (optional)" },
     { host: "_submission._tcp", port: 587, target: mailHost, purpose: "Tells mail apps where to send mail (optional)" },
+    { host: "_submissions._tcp", port: 465, target: mailHost, purpose: "Tells mail apps where to send mail over TLS (optional)" },
   ].map((r) => ({ type: "SRV", host: r.host, value: `0 1 ${r.port} ${r.target}`, priority: null, purpose: r.purpose }));
-  return [...base, ...mailgunDnsRecordsFor(domain), ...apps];
+  // Thunderbird and many Outlook versions look for autoconfig.<domain> and
+  // autodiscover.<domain> before SRV. Only when the mail host is shared
+  // (not under this domain), point both at it.
+  const appNames = mailHostIsOwn
+    ? []
+    : ["autoconfig", "autodiscover"].map((host) => ({
+        type: "CNAME",
+        host,
+        value: mailHost,
+        priority: null,
+        purpose: `Lets mail apps find their settings (${host}, optional)`,
+      }));
+  return [...base, ...mailgunDnsRecordsFor(domain), ...apps, ...appNames];
 }
 
 /** Host that answers web requests (autodiscover): ZINQ_WEBMAIL_URL's host, else the mail host. */

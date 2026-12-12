@@ -77,8 +77,15 @@ test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS recor
     keys.selector,
     keys.publicKey
   );
-  // MX, SPF, DKIM, DMARC + 3 optional SRV; no A record without ZINQ_SERVER_IP (no placeholders)
-  assert.equal(records.length, 7);
+  // MX, SPF, DKIM, DMARC, zinq-verification + 4 optional SRV; no A record
+  // without ZINQ_SERVER_IP (no placeholders); no autoconfig CNAMEs when the
+  // mail host is under the domain itself
+  assert.equal(records.length, 9);
+  assert.ok(records.some((r) => r.type === "TXT" && r.host === "@" && /^zinq-verification=[0-9a-f]{32}$/.test(r.value)));
+  assert.ok(records.some((r) => r.host === "_dmarc" && /p=none; rua=mailto:postmaster@example\.com/.test(r.value)));
+  const shared = buildRecommendedDnsRecords("example.com", keys.selector, keys.publicKey, "mail.zinqmail.com");
+  assert.ok(shared.some((r) => r.type === "CNAME" && r.host === "autoconfig" && r.value === "mail.zinqmail.com"));
+  assert.ok(shared.some((r) => r.type === "SRV" && r.host === "_submissions._tcp" && r.value === "0 1 465 mail.zinqmail.com"));
   assert.ok(!records.some((r) => /YOUR_|placeholder/i.test(r.value)), "no placeholder values");
   assert.ok(records.some((r) => r.type === "SRV" && r.host === "_imaps._tcp" && r.value === "0 1 993 mail.example.com"));
   const withIp = (() => {
@@ -240,4 +247,18 @@ test("canSendAutoReply enforces 24-hour cooldown and skips noreply", () => {
   assert.equal(canSendAutoReply(db, "u1", "noreply@github.com"), false);
   assert.equal(canSendAutoReply(db, "u1", "client@example.com"), true);
   assert.equal(canSendAutoReply(db, "u1", "client@example.com"), false);
+});
+
+test("shared DMARC report address is accepted on Zinq Cloud only", () => {
+  const db = new DatabaseSync(":memory:");
+  runMigrations(new SqliteAdapter(db));
+  assert.equal(resolveLocalRecipient(db, "dmarc-reports@zinqmail.com"), null, "self-hosted: not ours");
+  process.env.ZINQ_EDITION = "cloud";
+  process.env.ZINQ_DEFAULT_DOMAIN = "zinqmail.com";
+  try {
+    assert.equal(resolveLocalRecipient(db, "DMARC-Reports@zinqmail.com")?.dmarcCollector, true);
+  } finally {
+    delete process.env.ZINQ_EDITION;
+    delete process.env.ZINQ_DEFAULT_DOMAIN;
+  }
 });
