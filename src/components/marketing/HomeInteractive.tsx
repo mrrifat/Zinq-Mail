@@ -213,7 +213,7 @@ export function CostChart() {
   const yMax = MAX * GWS_PER_SEAT;
   const x = (p: number) => PAD.l + ((p - 1) / (MAX - 1)) * (W - PAD.l - PAD.r);
   const y = (v: number) => H - PAD.b - (v / yMax) * (H - PAD.t - PAD.b);
-  const [hover, setHover] = useState(32);
+  const [hover, setHover] = useState(25);
 
   const seatPath = `M${x(1)},${y(GWS_PER_SEAT)} L${x(MAX)},${y(MAX * GWS_PER_SEAT)}`;
   const flatPath = useMemo(() => {
@@ -444,7 +444,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
         ))}
       </div>
 
-      <div className={`mt-6 grid gap-4 ${showFree ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+      <div className={`mt-6 grid gap-4 sm:grid-cols-2 ${showFree ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         {showFree && (
         <div className="flex flex-col rounded-xl border border-[#E5E7EB] bg-white p-6">
           <div className="text-sm font-semibold text-[#111827]">Free</div>
