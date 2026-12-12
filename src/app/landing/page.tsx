@@ -151,11 +151,11 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <h1 className="font-display text-[40px] font-semibold leading-[1.07] tracking-[-0.02em] sm:text-[56px]">
-                Business email that just works.
+                Business email hosting for your whole team, at one flat price.
               </h1>
               <p className="mt-5 text-[18px] leading-[1.55] text-[#4B5563]">
-                Email on your own domain for the whole team, at one flat price.
-                15 people for $19 a month.
+                Your own domain, up to 15 people for $19 a month. No per-user
+                fees, no ads.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-5">
@@ -438,13 +438,13 @@ export default function LandingPage() {
                     <th scope="row" className="px-5 py-3.5 font-medium">Monthly price</th>
                     <td className="bg-[#FBEEE8]/30 px-5 py-3.5 text-base font-semibold tabular-nums">$49</td>
                     <td className="px-5 py-3.5 tabular-nums">$175</td>
-                    <td className="px-5 py-3.5">Per user</td>
+                    <td className="px-5 py-3.5 tabular-nums">$175</td>
                   </tr>
                   <tr>
                     <th scope="row" className="px-5 py-3.5 font-medium">Cost of the 26th hire</th>
                     <td className="bg-[#FBEEE8]/30 px-5 py-3.5 font-semibold tabular-nums">$0</td>
                     <td className="px-5 py-3.5 tabular-nums">+$7/mo</td>
-                    <td className="px-5 py-3.5">+1 licence</td>
+                    <td className="px-5 py-3.5 tabular-nums">+$7/mo</td>
                   </tr>
                   <tr>
                     <th scope="row" className="px-5 py-3.5 font-medium">Shared inboxes</th>
