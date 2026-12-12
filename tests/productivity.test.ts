@@ -233,6 +233,14 @@ test("DMARC: parseDmarcRuaXml, gzip extraction, ingest & private IP check", asyn
   const row = db.prepare("SELECT org_id FROM dmarc_reports WHERE report_id = 'rep-owned'").get() as { org_id: string };
   assert.equal(row.org_id, "o-dmarc");
 
+  // On-demand certificates: only autoconfig./autodiscover. of a Zinq domain.
+  const { onDemandCertAllowed } = require("../src/lib/mail/tls-names") as typeof import("../src/lib/mail/tls-names");
+  assert.equal(onDemandCertAllowed("autoconfig.owned.test"), true);
+  assert.equal(onDemandCertAllowed("AUTODISCOVER.owned.test."), true);
+  assert.equal(onDemandCertAllowed("www.owned.test"), false);
+  assert.equal(onDemandCertAllowed("autoconfig.nobody.test"), false);
+  assert.equal(onDemandCertAllowed("autoconfig.x.owned.test"), false);
+
   const rep = await checkIpReputation("127.0.0.1");
   assert.equal(rep.status, "private");
 });
