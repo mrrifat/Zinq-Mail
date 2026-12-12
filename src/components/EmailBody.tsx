@@ -104,7 +104,11 @@ export function buildEmailSrcDoc(
   }
   body {
     ${bodySurface}
+    /* Holds the children's margins inside the body, so measuring the body gives the real content height. */
+    display: flow-root;
   }
+  body > :first-child { margin-top: 0; }
+  body > :last-child { margin-bottom: 0; }
   ${
     useDarkSurface
       ? `body, div, p, span, li, td, th, h1, h2, h3, h4 { color: ${textColor} !important; }
@@ -140,7 +144,7 @@ export function buildEmailSrcDoc(
 
 export function EmailBody({ htmlBody, textBody, isDark, themeId }: EmailBodyProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(120);
+  const [height, setHeight] = useState(40);
   // Remember which email the reader allowed, so a different email starts blocked.
   const [remoteAllowedFor, setRemoteAllowedFor] = useState<string | null>(null);
   const showRemote = remoteAllowedFor === htmlBody;
@@ -150,8 +154,10 @@ export function EmailBody({ htmlBody, textBody, isDark, themeId }: EmailBodyProp
   const measure = useCallback(() => {
     const doc = frameRef.current?.contentDocument;
     if (!doc?.body) return;
-    const h = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
-    if (h > 0) setHeight(h + 4);
+    // Measure the body, not the page: the page is never shorter than the frame
+    // itself, so a short "Hi" would keep the frame's starting height forever.
+    const h = Math.ceil(doc.body.getBoundingClientRect().height);
+    if (h > 0) setHeight(h + 2);
   }, []);
 
   useEffect(() => {
