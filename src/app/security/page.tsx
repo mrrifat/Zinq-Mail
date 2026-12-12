@@ -30,7 +30,7 @@ const SECTIONS: InfoSection[] = [
       "In transit: the web app is served only over HTTPS, and browsers are told to always use HTTPS (HSTS). Mail apps connect with TLS: IMAP on port 993, SMTP submission on ports 465 and 587 with STARTTLS. Other mail servers can deliver to us over STARTTLS.",
       "At rest: stored messages, attachments and backups live in Backblaze B2 storage, encrypted with AES-256 server-side encryption.",
       "Passwords are never stored. We keep only a salted bcrypt hash.",
-      "Bring your own OpenPGP key: you can add your OpenPGP public key and publish it through Web Key Directory (WKD), so other people's mail apps can find it and encrypt mail to you.",
+      "PGP in one click: turn it on in Settings and Zinq creates your OpenPGP key, publishes it through Web Key Directory (WKD) and Autocrypt, encrypts and signs mail automatically when every recipient has a key, and opens encrypted mail sent to you. Zinq keeps that key on its servers so webmail, search and mail apps keep working, so this protects mail between providers but is not zero-access encryption. If you'd rather hold your private key yourself, you can publish your own public key instead and read encrypted mail in your own mail app.",
     ],
   },
   {
