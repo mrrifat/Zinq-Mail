@@ -166,6 +166,13 @@ async function route(req: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(`${mainSiteOrigin()}${pathname}${req.nextUrl.search}`, 308);
   }
 
+  // autoconfig.<customer> / autodiscover.<customer> (CNAME to the mail host)
+  // only answer mail-app setup lookups; any page goes to webmail.
+  if (/^(autoconfig|autodiscover)\./.test(host) && !isMailHostServicePath(pathname)) {
+    const target = webmailHost() || hostOf(mainSiteOrigin());
+    if (target && target !== host) return NextResponse.redirect(`https://${target}${pathname}${req.nextUrl.search}`, 308);
+  }
+
   // Browser pages on mail.<domain> move to the webmail host when it differs
   // (mail.zinqmail.com -> app.zinqmail.com). Mail-app and API paths stay.
   const webmail = webmailHost();
