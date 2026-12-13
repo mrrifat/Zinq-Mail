@@ -79,7 +79,6 @@ import { getAvatarColor, getInitials } from "@/lib/avatar";
 import type { ThemeId } from "@/lib/themes";
 import {
   ZINQ_THEMES,
-  isThemeSidebarLight,
   applyStarlightAppearance,
   resolveStarlightMode,
   resolveStarlightPalette,
@@ -1380,7 +1379,8 @@ export function WebmailApp({
   }
   const inboxUnread = counts.inbox?.unread || 0;
 
-  const isLightSidebar = isThemeSidebarLight(themeId);
+  // The sidebar now sits on the page canvas in every colour theme, so the logo follows light/dark mode only.
+  const isLightSidebar = true;
 
   const currentTitle = activeDelegateId
     ? delegatedMailboxes.find((d) => d.owner.id === activeDelegateId)?.owner.email || "Shared with me"
