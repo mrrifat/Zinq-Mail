@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { AlertTriangle, Megaphone, Wrench, X } from "lucide-react";
 
 interface Notice {
   id: string;
@@ -60,14 +60,25 @@ export function AnnouncementBanner() {
         <div
           key={n.id}
           role={n.level === "incident" ? "alert" : "status"}
-          className={`px-3 py-2 border-b flex items-start justify-between gap-3 text-[13px] ${
+          className={`mx-2 mt-2 rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] leading-snug ring-1 ring-inset ${
             n.level === "incident"
-              ? "bg-[#FEF3F2] text-[#912018] border-[#FECDCA] dark:bg-[#3A1512] dark:text-[#FDA29B] dark:border-[#5C2620]"
-              : "border-[var(--env-card-border,#E5E7EB)] text-[var(--env-text,#111827)]"
+              ? "bg-[#FEF3F2] text-[#912018] ring-[#FECDCA] dark:bg-[#3A1512] dark:text-[#FDA29B] dark:ring-[#5C2620]"
+              : n.level === "maintenance"
+                ? "bg-[#FFFAEB] text-[#7A4B00] ring-[#FEDF89] dark:bg-[#33270B] dark:text-[#FEC84B] dark:ring-[#5C4410]"
+                : "bg-[var(--env-accent-soft)] text-[var(--env-text)] ring-[color-mix(in_oklab,var(--env-accent)_30%,transparent)]"
           }`}
         >
-          <span>
-            <span className="font-medium">{n.level === "incident" ? "Service problem: " : n.level === "maintenance" ? "Planned maintenance: " : ""}</span>
+          {n.level === "incident" ? (
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          ) : n.level === "maintenance" ? (
+            <Wrench className="mt-0.5 h-4 w-4 shrink-0" />
+          ) : (
+            <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-accent-ink)]" />
+          )}
+          <span className="min-w-0 flex-1 break-words">
+            <span className="font-semibold">
+              {n.level === "incident" ? "Service problem: " : n.level === "maintenance" ? "Planned maintenance: " : "From Zinq Mail: "}
+            </span>
             {n.message}
           </span>
           <button

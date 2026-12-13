@@ -41,6 +41,8 @@ export function SystemPanel({ canWriteAnnouncements }: { canWriteAnnouncements: 
   const [items, setItems] = useState<Announcement[]>([]);
   const [message, setMessage] = useState("");
   const [level, setLevel] = useState<Announcement["level"]>("maintenance");
+  const [mailTo, setMailTo] = useState<"none" | "everyone" | "admins">("none");
+  const [mailNote, setMailNote] = useState("");
   const [orgId, setOrgId] = useState("");
   const [startsAt, setStartsAt] = useState(() => localInput(new Date()));
   const [endsAt, setEndsAt] = useState(() => localInput(new Date(Date.now() + 2 * 3600000)));
@@ -99,12 +101,15 @@ export function SystemPanel({ canWriteAnnouncements }: { canWriteAnnouncements: 
         orgId: orgId.trim() || null,
         startsAt: new Date(startsAt).toISOString(),
         endsAt: new Date(endsAt).toISOString(),
+        mailTo,
       });
       if (!ok) {
         setError(String(data.error || "Something went wrong."));
         return;
       }
       setMessage("");
+      setMailNote(mailTo !== "none" ? `Also placed in ${Number(data.mailed || 0)} inbox${Number(data.mailed || 0) === 1 ? "" : "es"}.` : "");
+      setMailTo("none");
       await loadAnnouncements();
     } finally {
       setBusy(false);
@@ -186,7 +191,19 @@ export function SystemPanel({ canWriteAnnouncements }: { canWriteAnnouncements: 
                 <input value={orgId} onChange={(e) => setOrgId(e.target.value)} className={`${inputCls} w-48`} placeholder="Everyone" />
               </label>
             </div>
+            <label className="block">
+              <span className="block text-[12.5px] font-medium mb-1">Also send it as an email</span>
+              <select value={mailTo} onChange={(e) => setMailTo(e.target.value as "none" | "everyone" | "admins")} className={inputCls}>
+                <option value="none">No, banner only</option>
+                <option value="admins">Yes, to owners and admins</option>
+                <option value="everyone">Yes, to everyone it applies to</option>
+              </select>
+              <span className="mt-1 block text-[12px] text-[var(--env-muted)]">
+                The email goes straight into their Zinq Mail inbox from the Zinq Mail team address, in our own design. Nothing is sent outside.
+              </span>
+            </label>
             <ErrorText>{error}</ErrorText>
+            {mailNote && <p className="text-[12.5px] text-[var(--env-muted)]">{mailNote}</p>}
             <button type="submit" className={btnSecondary} disabled={busy || message.trim().length < 5}>
               Publish notice
             </button>

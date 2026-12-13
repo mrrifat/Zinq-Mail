@@ -325,3 +325,70 @@ test("booking page: paid only, shows only free times, refuses taken or made-up t
   adapter.execute("UPDATE users SET status = 'suspended' WHERE id = 'u1'");
   assert.equal(findPublicBookingPage(db, slug), null);
 });
+
+import { signSessionToken } from "../src/lib/auth";
+import { accountForToken, nextAccountsCookie, parseAccountsCookie, resolveExtraAccounts } from "../src/lib/security/account-switch";
+import { announcementRecipients, announcementSubject, deliverAnnouncementMail } from "../src/lib/superadmin/announcement-mail";
+import { renderSystemEmail } from "../src/lib/mail/system-email";
+
+test("account switching: only live sessions count, and the active account never appears in the list", async () => {
+  process.env.ZINQ_JWT_SECRET = "test-secret-test-secret-test-secret-0123456789";
+  const { db, adapter } = setup();
+  const tokenFor = async (userId: string, sessionId: string) => {
+    adapter.execute("INSERT INTO sessions (id, user_id, user_agent, ip) VALUES (?, ?, '', '')", sessionId, userId);
+    return signSessionToken({ userId, email: `${userId}@acme.test`, role: "member", sessionId });
+  };
+  const maya = await tokenFor("u1", "s1");
+  const all = await tokenFor("u3", "s3");
+  const suspended = await tokenFor("u2", "s2"); // omar is suspended
+
+  assert.equal((await accountForToken(db, maya))?.email, "maya@acme.test");
+  assert.equal(await accountForToken(db, suspended), null);
+  assert.equal(await accountForToken(db, "not-a-token"), null);
+  // A token whose session row doesn't exist is refused, even with a valid signature.
+  assert.equal(await accountForToken(db, await signSessionToken({ userId: "u1", email: "x", role: "owner", sessionId: "ghost" })), null);
+
+  // Maya is active; signing in as "all" keeps Maya for switching.
+  const cookie = await nextAccountsCookie(db, [], maya, "u3");
+  assert.deepEqual(parseAccountsCookie(cookie), [maya]);
+  const list = await resolveExtraAccounts(db, [maya, all, suspended, maya], "u3");
+  assert.deepEqual(list.map((a) => a.userId), ["u1"]);
+
+  // Signing out everywhere (revoked session) removes the account from the switcher.
+  adapter.execute("UPDATE sessions SET revoked_at = datetime('now') WHERE id = 's1'");
+  assert.equal((await resolveExtraAccounts(db, [maya], "u3")).length, 0);
+  assert.deepEqual(parseAccountsCookie("not json"), []);
+});
+
+test("announcement mail: reaches the right people once, in the branded layout", () => {
+  const { db, adapter } = setup();
+  adapter.execute("UPDATE users SET role = 'owner' WHERE id = 'u1'");
+  adapter.execute("INSERT INTO organisations (id, name, slug) VALUES ('o2', 'Other', 'other')");
+  adapter.execute(
+    "INSERT INTO users (id, email, name, password_hash, org_id, domain_id, role, status) VALUES ('x1', 'zoe@other.test', 'Z', 'h', 'o2', 'd1', 'owner', 'active')"
+  );
+  const a = { id: "a1", level: "maintenance" as const, message: "Webmail will be unavailable for 10 minutes on Sunday. Mail still arrives.", org_id: null };
+
+  // Suspended mailboxes get nothing; "admins" means owners and admins only.
+  assert.deepEqual(announcementRecipients(db, a, "everyone").map((r) => r.id).sort(), ["u1", "u3", "x1"]);
+  assert.deepEqual(announcementRecipients(db, a, "admins").map((r) => r.id).sort(), ["u1", "x1"]);
+  // A notice for one organisation stays inside it.
+  assert.deepEqual(announcementRecipients(db, { org_id: "o2" }, "everyone").map((r) => r.id), ["x1"]);
+
+  assert.equal(announcementSubject(a), "Planned maintenance: Webmail will be unavailable for 10 minutes on Sunday.");
+  const people = announcementRecipients(db, a, "everyone");
+  assert.equal(deliverAnnouncementMail(db, a, people), 3);
+  assert.equal(deliverAnnouncementMail(db, a, people), 0); // never twice
+  const row = db.prepare("SELECT from_email, from_name, folder, html_body FROM messages WHERE user_id = 'u1'").get() as {
+    from_email: string; from_name: string; folder: string; html_body: string;
+  };
+  assert.match(row.from_email, /^team@/);
+  assert.equal(row.folder, "inbox");
+  assert.match(row.html_body, /Zinq Mail/);
+
+  // The shared layout escapes what people type and keeps the button copper.
+  const mail = renderSystemEmail({ to: "a@b.c", subject: "s", paragraphs: ["<script>x</script>"], action: { label: "Open", url: "https://x.test/?a=1&b=2" } });
+  assert.ok(!mail.html.includes("<script>"));
+  assert.match(mail.html, /background:#C94A1E/);
+  assert.match(mail.html, /icon-192\.png/);
+});

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
 
@@ -20,6 +20,12 @@ const NAV_LINKS: { href: string; label: string; highlight?: boolean }[] = [
 export function MarketingNav({ base = "" }: { base?: string } = {}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Set by the webmail when someone is signed in (no identity in it): show "Open inbox" instead of "Sign in".
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSignedIn(/(?:^|;\s*)zinq_signed_in=1(?:;|$)/.test(document.cookie));
+  }, []);
 
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 sm:px-6">
@@ -52,6 +58,13 @@ export function MarketingNav({ base = "" }: { base?: string } = {}) {
           </nav>
 
           <div className="hidden items-center gap-1.5 lg:flex">
+            {signedIn ? (
+              <Link href={`${base}/login`} prefetch={false} className="mk-btn-primary inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium">
+                Open inbox
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : (
+              <>
             <Link
               href={`${base}/login`}
               prefetch={false}
@@ -66,6 +79,8 @@ export function MarketingNav({ base = "" }: { base?: string } = {}) {
             >
               Get started
             </Link>
+              </>
+            )}
           </div>
 
           <button
@@ -102,6 +117,13 @@ export function MarketingNav({ base = "" }: { base?: string } = {}) {
                 </Link>
               ))}
             </nav>
+            {signedIn ? (
+              <div className="mt-2 border-t border-[#E5E7EB] pt-3">
+                <Link href={`${base}/login`} prefetch={false} onClick={() => setMobileOpen(false)} className="mk-btn-primary block rounded-full px-4 py-2.5 text-center text-sm font-medium">
+                  Open inbox
+                </Link>
+              </div>
+            ) : (
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#E5E7EB] pt-3">
               <Link
                 href={`${base}/login`}
@@ -120,6 +142,7 @@ export function MarketingNav({ base = "" }: { base?: string } = {}) {
                 Get started
               </Link>
             </div>
+            )}
           </div>
         )}
       </div>

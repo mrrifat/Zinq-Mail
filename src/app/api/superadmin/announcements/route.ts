@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getPlatformActor } from "@/lib/superadmin-auth";
 import { recordPlatformAudit } from "@/lib/platform-audit";
+import { announcementRecipients, sendAnnouncementMail } from "@/lib/superadmin/announcement-mail";
 import { createAnnouncement, endAnnouncement, listAnnouncements } from "@/lib/superadmin/announcements";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ const schema = z
     orgId: z.string().optional().nullable(),
     startsAt: z.string().min(1),
     endsAt: z.string().min(1),
+    /** Also place it in inboxes: everyone it applies to, or only owners and admins. */
+    mailTo: z.enum(["none", "everyone", "admins"]).optional(),
   })
   .refine((d) => !Number.isNaN(Date.parse(d.startsAt)) && !Number.isNaN(Date.parse(d.endsAt)), "Invalid dates")
   .refine((d) => Date.parse(d.endsAt) > Date.parse(d.startsAt), "The end must be after the start");
@@ -43,7 +46,15 @@ export async function POST(req: NextRequest) {
     startsAt: row.starts_at,
     endsAt: row.ends_at,
   });
-  return NextResponse.json({ ok: true, announcement: row });
+  let mailed = 0;
+  const mailTo = parsed.data.mailTo || "none";
+  if (mailTo !== "none") {
+    mailed = announcementRecipients(db, row, mailTo).length;
+    recordPlatformAudit(req, actor, "announcement.mailed", row.id, { audience: mailTo, recipients: mailed });
+    // Delivered in the background, in batches; the notice itself is already live.
+    void sendAnnouncementMail(db, row, mailTo).catch((err) => console.error("[announcement-mail] failed:", err));
+  }
+  return NextResponse.json({ ok: true, announcement: row, mailed });
 }
 
 /** End an announcement now. */

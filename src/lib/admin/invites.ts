@@ -139,7 +139,7 @@ export async function sendInviteEmail(input: {
     process.env.ZINQ_DEFAULT_DOMAIN ||
     "zinqmail.com"
   ).trim();
-  const fromEmail = `noreply@${domain}`;
+  const fromEmail = `no-reply@${domain}`;
   const subject = `You are invited to ${input.orgName} on Zinq Mail`;
   const textBody = [
     `Hi ${input.recipientName},`,
