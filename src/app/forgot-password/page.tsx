@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Mail, ShieldCheck } from "lucide-react";
-import { applyZinqTheme, resolveActiveTheme, ZINQ_THEMES } from "@/lib/themes";
+import { applyZinqTheme, isThemeDark, resolveActiveTheme } from "@/lib/themes";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 
 function ForgotPasswordInner() {
@@ -24,7 +24,7 @@ function ForgotPasswordInner() {
     const active = resolveActiveTheme();
     applyZinqTheme(active);
     const t = setTimeout(() => {
-      setIsDark(ZINQ_THEMES.find((x) => x.id === active)?.isDark ?? false);
+      setIsDark(isThemeDark(active));
     }, 0);
     return () => clearTimeout(t);
   }, []);

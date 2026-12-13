@@ -203,14 +203,34 @@ export function themeIdForPalette(palette: StarlightPalette, isDark: boolean): T
   }
 }
 
+/** Violet, Rose and Forest each have a single saved theme id for both light and dark, so the id alone can't say which one is showing. */
+function paletteHasOneThemeId(palette: StarlightPalette): boolean {
+  return themeIdForPalette(palette, true) === themeIdForPalette(palette, false);
+}
+
+/**
+ * Whether a theme id should show dark. For Copper, Ocean and Graphite the id says it.
+ * For Violet, Rose and Forest the user's Light/Dark/System choice decides (light when none is saved).
+ */
+export function isThemeDark(themeId: ThemeId): boolean {
+  const theme = ZINQ_THEMES.find((t) => t.id === themeId) || ZINQ_THEMES[0];
+  if (!paletteHasOneThemeId(paletteForThemeId(theme.id))) return theme.isDark;
+  if (typeof window === "undefined") return false;
+  const mode = localStorage.getItem("zinq_appearance_mode");
+  if (mode === "dark") return true;
+  if (mode === "system" || (mode === null && localStorage.getItem("zinq_follow_system_dark") === "true")) {
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+  }
+  return false;
+}
+
 export function resolveStarlightMode(): StarlightMode {
   if (typeof window === "undefined") return "light";
   const saved = localStorage.getItem("zinq_appearance_mode");
   if (saved === "light" || saved === "dark" || saved === "system") return saved;
   if (localStorage.getItem("zinq_follow_system_dark") === "true") return "system";
   const themeId = (localStorage.getItem("zinq_theme_id") as ThemeId) || "zinq-light";
-  const theme = ZINQ_THEMES.find((t) => t.id === themeId);
-  return theme?.isDark ? "dark" : "light";
+  return isThemeDark(themeId) ? "dark" : "light";
 }
 
 export function resolveStarlightPalette(): StarlightPalette {
@@ -255,11 +275,18 @@ export function applyZinqTheme(
   const palette = paletteForThemeId(theme.id);
   document.documentElement.setAttribute("data-theme", theme.id);
   document.documentElement.setAttribute("data-palette", palette);
-  document.documentElement.classList.toggle("dark", theme.isDark);
+  document.documentElement.classList.toggle("dark", isThemeDark(theme.id));
   if (persist) {
     localStorage.setItem("zinq_theme_id", theme.id);
     localStorage.setItem("zinq_palette", palette);
   }
+}
+
+/** The theme id to show when following the device: keeps the colour of `themeId`, takes light or dark from the device. */
+export function systemThemeIdFor(themeId: ThemeId): ThemeId {
+  const systemDark =
+    typeof window !== "undefined" && (window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
+  return themeIdForPalette(paletteForThemeId(themeId), systemDark);
 }
 
 /** Resolve active theme, honoring OS dark-mode preference when followSystemDark is enabled. */

@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { applyStarlightAppearance, applyZinqTheme, isThemeDark, resolveActiveTheme } from "../src/lib/themes";
+
+// Minimal browser stand-ins: the theme helpers only touch localStorage, matchMedia and <html>.
+function fakeBrowser(systemDark = false) {
+  const store = new Map<string, string>();
+  const classes = new Set<string>();
+  const attrs = new Map<string, string>();
+  const g = globalThis as Record<string, unknown>;
+  g.localStorage = {
+    getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  };
+  g.window = { matchMedia: () => ({ matches: systemDark }) };
+  g.document = {
+    documentElement: {
+      setAttribute: (k: string, v: string) => void attrs.set(k, v),
+      classList: {
+        toggle: (c: string, on: boolean) => void (on ? classes.add(c) : classes.delete(c)),
+      },
+    },
+  };
+  return { isDark: () => classes.has("dark"), palette: () => attrs.get("data-palette") };
+}
+
+test("every colour theme shows light when Light is chosen and dark when Dark is chosen", () => {
+  for (const palette of ["copper", "ocean", "forest", "violet", "rose", "graphite"] as const) {
+    const page = fakeBrowser();
+    const lightId = applyStarlightAppearance(palette, "light");
+    assert.equal(page.isDark(), false, `${palette} light`);
+    // Pages re-apply the saved theme id on load; that must not flip the mode.
+    applyZinqTheme(resolveActiveTheme());
+    assert.equal(page.isDark(), false, `${palette} light after reload`);
+    assert.equal(isThemeDark(lightId), false, `${palette} light id`);
+    assert.equal(page.palette(), palette);
+
+    const darkId = applyStarlightAppearance(palette, "dark");
+    assert.equal(page.isDark(), true, `${palette} dark`);
+    applyZinqTheme(resolveActiveTheme());
+    assert.equal(page.isDark(), true, `${palette} dark after reload`);
+    assert.equal(isThemeDark(darkId), true, `${palette} dark id`);
+  }
+});
+
+test("System follows the device for every colour theme", () => {
+  for (const palette of ["violet", "rose", "forest", "copper"] as const) {
+    const dark = fakeBrowser(true);
+    applyStarlightAppearance(palette, "system");
+    applyZinqTheme(resolveActiveTheme());
+    assert.equal(dark.isDark(), true, `${palette} on a dark device`);
+
+    const light = fakeBrowser(false);
+    applyStarlightAppearance(palette, "system");
+    applyZinqTheme(resolveActiveTheme());
+    assert.equal(light.isDark(), false, `${palette} on a light device`);
+  }
+});
+
+test("a Violet, Rose or Forest theme saved before the Light/Dark choice existed opens light", () => {
+  for (const id of ["nebula", "sunset", "forest"] as const) {
+    const page = fakeBrowser();
+    applyZinqTheme(id);
+    assert.equal(page.isDark(), false, id);
+  }
+});
