@@ -6,7 +6,7 @@ import { CheckCircle2 } from "lucide-react";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
 import { SavingsCalculator } from "@/components/marketing/SavingsCalculator";
 import { COMPARISONS, getComparisonBySlug } from "@/lib/marketing/comparisons";
-import { pageMetadata } from "@/lib/marketing/seo";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/marketing/seo";
 
 export function generateStaticParams() {
   return COMPARISONS.map((c) => ({ slug: c.slug }));
@@ -22,7 +22,8 @@ export async function generateMetadata({
   if (!data) return { title: "Comparison" };
   return pageMetadata({
     title: data.headline,
-    description: data.subheadline,
+    // The one-line subheadline is too short for a search snippet on its own.
+    description: `${data.headline}: ${data.subheadline} Compare price, mail app support, shared inboxes and self-hosting side by side.`,
     path: `/compare/${data.slug}`,
   });
 }
@@ -38,6 +39,15 @@ export default async function ComparisonDetailPage({
 
   return (
     <div className="min-h-screen bg-[#F7F8F4] text-[#11151B]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: breadcrumbJsonLd([
+            ["Compare", "/compare"],
+            [data.headline, `/compare/${data.slug}`],
+          ]),
+        }}
+      />
       <MarketingNav />
 
       <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
@@ -56,7 +66,7 @@ export default async function ComparisonDetailPage({
           {data.summary}
         </p>
 
-        <div className="mt-10 overflow-hidden rounded-xl border border-[#E3E6DE] bg-white">
+        <div className="mt-10 overflow-hidden rounded-3xl border border-[#E3E6DE] bg-white">
           <table className="w-full text-left text-sm">
             <thead className="bg-[#F7F8F4] text-xs uppercase text-[#5A6370]">
               <tr>
@@ -83,7 +93,7 @@ export default async function ComparisonDetailPage({
           </table>
         </div>
 
-        <div className="mt-10 rounded-xl border border-copper-100 bg-copper-50/50 p-6">
+        <div className="mt-10 rounded-2xl border border-copper-100 bg-copper-50/50 p-6">
           <h2 className="text-base font-semibold text-[#11151B]">
             When Zinq Mail is the better fit
           </h2>

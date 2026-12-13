@@ -80,8 +80,9 @@ Tagline: **"Business email without the per-seat tax."**
 - [x] Remote images, fonts and stylesheets in emails blocked until "Show images" is clicked
 - [x] Conversation view: one row per thread with a count (Quick settings → Group by conversation)
 - [ ] Proper full-text search on Postgres (`tsvector` index) instead of `LIKE`
-- [ ] "Always show images from this sender"
-- [ ] Inline `cid:` images from attachments
+- [x] "Always show images from this sender" (verified senders only, Settings > Blocked & safe senders to remove)
+- [x] Inline `cid:` images from attachments (mailparser embeds them as `data:` URLs)
+- [x] Pin conversations to the top of the inbox
 
 ### Phase 11: Productivity, Security & Cloud Differentiation (December 2026)
 - [x] 2FA single-use backup recovery codes (`totp_recovery_codes`, generate/download/regenerate/consume at login)

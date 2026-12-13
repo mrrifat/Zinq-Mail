@@ -40,6 +40,7 @@ const EVENT_LABELS: Record<string, string> = {
   "session.revoked": "Signed out a device",
   "org.require_2fa": "Organisation 2FA requirement changed",
   "org.ip_allowlist": "Organisation IP allowlist changed",
+  "org.password_policy": "Organisation password rules changed",
   "account.deletion_scheduled": "Account deletion requested",
   "account.deletion_cancelled": "Account deletion cancelled",
   "delegation.granted": "Mailbox access given",

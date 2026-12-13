@@ -22,106 +22,107 @@ export function MarketingNav({ base = "" }: { base?: string } = {}) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/10 bg-[#0D1014]/90 text-white backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-        <Link
-          href={`${base}/`}
-          className="flex items-center gap-2.5 font-semibold text-white"
-        >
-          <img src={`${base}/zinq-logo-dark.svg`} alt="Zinq Mail" className="h-7 w-auto" />
-        </Link>
-
-        <nav className="hidden items-center gap-1 text-sm font-medium lg:flex">
-          {NAV_LINKS.map((item) => {
-            const active =
-              pathname === item.href ||
-              (item.href !== "/" && pathname?.startsWith(item.href));
-            return (
-              <Link
-                key={item.href}
-                href={`${base}${item.href}`}
-                className={`rounded-md px-3 py-1.5 transition ${
-                  active
-                    ? "bg-white/10 text-white"
-                    : "text-slate-300 hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="hidden items-center gap-2.5 lg:flex">
-          <Link
-            href={`${base}/login`}
-            prefetch={false}
-            className="rounded-full px-3.5 py-1.5 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-          >
-            Sign in
+    <header className="sticky top-0 z-50 px-3 pt-3 sm:px-6">
+      <div className="mk-nav mx-auto max-w-6xl rounded-[26px] text-[#111827]">
+        <div className="flex h-14 items-center justify-between pl-5 pr-2.5">
+          <Link href={`${base}/`} className="flex items-center gap-2.5 font-semibold">
+            <img src={`${base}/zinq-logo.svg`} alt="Zinq Mail" className="h-7 w-auto" />
           </Link>
-          <Link
-            href={`${base}/signup`}
-            prefetch={false}
-            className="inline-flex h-9 items-center rounded-md bg-[#C94A1E] px-4 text-sm font-medium text-white transition hover:bg-[#B13D16]"
-          >
-            Get started
-          </Link>
-        </div>
 
-        <button
-          type="button"
-          aria-label="Toggle navigation menu"
-          onClick={() => setMobileOpen((v) => !v)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-slate-200 hover:bg-white/10 lg:hidden"
-        >
-          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-        </button>
-      </div>
-
-      {mobileOpen && (
-        <div className="border-t border-white/10 bg-[#0D1014] px-4 py-4 lg:hidden">
-          <nav className="flex flex-col space-y-1 text-sm font-medium">
-            <Link
-              href={`${base}/`}
-              onClick={() => setMobileOpen(false)}
-              className="rounded-lg px-3 py-2 text-slate-200 hover:bg-white/5"
-            >
-              Overview
-            </Link>
-            {NAV_LINKS.map((item) => (
-              <Link
-                key={item.href}
-                href={`${base}${item.href}`}
-                onClick={() => setMobileOpen(false)}
-                className={`rounded-lg px-3 py-2 hover:bg-white/5 ${
-                  item.highlight ? "text-[#E8693A]" : "text-slate-200"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+          <nav aria-label="Main" className="hidden items-center gap-1 text-sm font-medium lg:flex">
+            {NAV_LINKS.map((item) => {
+              const active =
+                pathname === item.href ||
+                (item.href !== "/" && pathname?.startsWith(item.href));
+              return (
+                <Link
+                  key={item.href}
+                  href={`${base}${item.href}`}
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-full px-3.5 py-1.5 transition ${
+                    active
+                      ? "bg-[#F1F2F4] text-[#111827]"
+                      : "text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
-          <div className="mt-4 flex flex-col gap-2 border-t border-white/10 pt-4">
+
+          <div className="hidden items-center gap-1.5 lg:flex">
             <Link
               href={`${base}/login`}
               prefetch={false}
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md border border-white/15 px-4 py-2 text-center text-sm font-medium text-white hover:bg-white/5"
+              className="rounded-full px-3.5 py-1.5 text-sm font-medium text-[#4B5563] transition hover:bg-[#F3F4F6] hover:text-[#111827]"
             >
               Sign in
             </Link>
             <Link
               href={`${base}/signup`}
               prefetch={false}
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md bg-[#C94A1E] px-4 py-2 text-center text-sm font-medium text-white hover:bg-[#B13D16]"
+              className="mk-btn-primary inline-flex h-9 items-center rounded-full px-4 text-sm font-medium"
             >
               Get started
             </Link>
           </div>
+
+          <button
+            type="button"
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((v) => !v)}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-[#111827] transition hover:bg-[#F3F4F6] lg:hidden"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
-      )}
+
+        {mobileOpen && (
+          <div className="border-t border-[#E5E7EB] px-3 pb-3 pt-2 lg:hidden">
+            <nav aria-label="Main" className="flex flex-col gap-0.5 text-sm font-medium">
+              <Link
+                href={`${base}/`}
+                onClick={() => setMobileOpen(false)}
+                className="rounded-2xl px-3 py-2.5 text-[#111827] hover:bg-[#F3F4F6]"
+              >
+                Overview
+              </Link>
+              {NAV_LINKS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={`${base}${item.href}`}
+                  onClick={() => setMobileOpen(false)}
+                  className={`rounded-2xl px-3 py-2.5 hover:bg-[#F3F4F6] ${
+                    item.highlight ? "text-[#B4481C]" : "text-[#111827]"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#E5E7EB] pt-3">
+              <Link
+                href={`${base}/login`}
+                prefetch={false}
+                onClick={() => setMobileOpen(false)}
+                className="rounded-full border border-[#E5E7EB] px-4 py-2.5 text-center text-sm font-medium text-[#111827] hover:bg-[#F3F4F6]"
+              >
+                Sign in
+              </Link>
+              <Link
+                href={`${base}/signup`}
+                prefetch={false}
+                onClick={() => setMobileOpen(false)}
+                className="mk-btn-primary rounded-full px-4 py-2.5 text-center text-sm font-medium"
+              >
+                Get started
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
     </header>
   );
 }

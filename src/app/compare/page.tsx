@@ -3,10 +3,10 @@ import Link from "next/link";
 import React from "react";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
 import { COMPARISONS } from "@/lib/marketing/comparisons";
-import { pageMetadata } from "@/lib/marketing/seo";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/marketing/seo";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Google Workspace, Microsoft 365, Proton & Fastmail Alternatives",
+  title: "Compare Zinq Mail With Other Email Hosts",
   description:
     "Compare Zinq Mail's flat team pricing and open-source email hosting with per-user providers like Google Workspace, Microsoft 365, Proton Mail and Fastmail.",
   path: "/compare",
@@ -15,6 +15,10 @@ export const metadata: Metadata = pageMetadata({
 export default function CompareIndexPage() {
   return (
     <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd([["Compare", "/compare"]]) }}
+      />
       <MarketingNav />
       <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-[#111827] sm:text-4xl">
@@ -30,7 +34,7 @@ export default function CompareIndexPage() {
             <Link
               key={c.slug}
               href={`/compare/${c.slug}`}
-              className="rounded-xl border border-[#E5E7EB] bg-white p-6 transition hover:border-[#C94A1E]"
+              className="rounded-3xl mk-card bg-white p-6 transition hover:border-[#C94A1E]"
             >
               <h2 className="text-lg font-semibold text-[#111827]">
                 {c.headline}

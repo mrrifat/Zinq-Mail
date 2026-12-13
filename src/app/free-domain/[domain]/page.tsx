@@ -214,7 +214,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
           {FREE_MAIL_ENABLED ? (
             <FreeDomainClaimInput domain={domain} signupOrigin={SITE_URL} />
           ) : (
-            <div className="mt-8 inline-flex items-center rounded-xl border border-[#E5E7EB] bg-white px-5 py-4 text-xl sm:text-2xl">
+            <div className="mt-8 inline-flex items-center rounded-3xl mk-card bg-white px-5 py-4 text-xl sm:text-2xl">
               <span className="text-[#9AA3AE]">yourname</span>
               <span className="font-semibold">@{domain}</span>
             </div>
@@ -228,7 +228,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
             )}
             <a
               href={SITE_URL}
-              className="inline-flex h-10 items-center gap-2 rounded-md border border-[#E5E7EB] bg-white px-5 text-sm font-medium transition hover:bg-[#F8F9FB]"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-5 text-sm font-medium transition hover:bg-[#F8F9FB]"
             >
               Email for your team&apos;s own domain
             </a>
@@ -248,7 +248,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
             </h2>
             <div className="mt-10 grid gap-6 sm:grid-cols-3">
               {c.why.map((w) => (
-                <div key={w.h} className="rounded-xl border border-[#11151B]/10 p-6">
+                <div key={w.h} className="rounded-2xl border border-[#11151B]/10 p-6">
                   <h3 className="font-display text-lg font-semibold">{w.h}</h3>
                   <p className="mt-2 text-[#5A6370]">{w.p}</p>
                 </div>
@@ -265,7 +265,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
             <p className="mt-4 text-lg text-[#5A6370]">
               Start free. Upgrade to Personal any time for more space and your favourite mail app.
             </p>
-            <div className="mt-8 overflow-x-auto rounded-xl border border-[#11151B]/10 bg-white">
+            <div className="mt-8 overflow-x-auto rounded-3xl border border-[#11151B]/10 bg-white">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#11151B]/10">
@@ -312,7 +312,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
             </div>
             <div className="mx-auto w-full max-w-[240px] overflow-hidden rounded-[28px] border-4 border-[#1B222B]">
               <Image
-                src="/screens/webmail-mobile.webp"
+                src="/screens/webmail-mobile-2.webp"
                 alt={`Zinq Mail inbox on a phone for a @${domain} address`}
                 width={780}
                 height={1688}
@@ -328,7 +328,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
             <h2 id="faq-heading" className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[40px]">
               Questions
             </h2>
-            <div className="mt-8 divide-y divide-[#11151B]/10 rounded-xl border border-[#11151B]/10 bg-white">
+            <div className="mt-8 divide-y divide-[#11151B]/10 rounded-3xl border border-[#11151B]/10 bg-white">
               {list.map((f) => (
                 <details key={f.q} className="group p-5">
                   <summary className="cursor-pointer list-none font-medium">{f.q}</summary>
@@ -344,7 +344,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
               .
             </p>
             {FREE_MAIL_ENABLED && (
-              <div className="mt-10 rounded-xl border border-[#11151B]/10 bg-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="mt-10 rounded-3xl border border-[#11151B]/10 bg-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
                   <h3 className="font-display text-xl font-bold tracking-tight">
                     Claim your @{domain} address
@@ -355,7 +355,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
                 </div>
                 <a
                   href={claim}
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-[#C94A1E] px-5 text-sm font-medium text-white transition hover:bg-[#B13D16]"
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full mk-btn-primary px-5 text-sm font-medium text-white transition"
                 >
                   Get started free
                   <ArrowRight className="h-4 w-4" />

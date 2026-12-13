@@ -6,7 +6,7 @@ import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingN
 import { SavingsCalculator } from "@/components/marketing/SavingsCalculator";
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
-import { pageMetadata } from "@/lib/marketing/seo";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/marketing/seo";
 import { SITE_URL } from "@/lib/marketing/site";
 
 export const metadata: Metadata = pageMetadata({
@@ -32,9 +32,9 @@ export default function PricingPage() {
   ];
 
   const secondaryBtn =
-    "mt-6 block rounded-md border border-[#E5E7EB] bg-white px-4 py-2 text-center text-sm font-medium text-[#111827] transition hover:bg-[#F8F9FB]";
+    "mt-6 block rounded-full border border-[#E5E7EB] bg-white px-4 py-2.5 text-center text-sm font-medium text-[#111827] transition hover:bg-[#F8F9FB]";
   const primaryBtn =
-    "mt-6 block rounded-md bg-[#C94A1E] px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-[#B13D16]";
+    "mt-6 block rounded-full mk-btn-primary px-4 py-2 text-center text-sm font-medium text-white transition";
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -65,6 +65,7 @@ export default function PricingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd([["Pricing", "/pricing"]]) }} />
       <MarketingNav />
 
       <main className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
@@ -80,7 +81,7 @@ export default function PricingPage() {
         {/* Plan Cards */}
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {FREE_MAIL_ENABLED && (
-            <div className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-white p-6">
+            <div className="flex flex-col justify-between rounded-3xl mk-card bg-white p-6">
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-[#111827]">
@@ -110,7 +111,7 @@ export default function PricingPage() {
           )}
 
           {/* Self-Hosted */}
-          <div className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-white p-6">
+          <div className="flex flex-col justify-between rounded-3xl mk-card bg-white p-6">
             <div>
               <div className="text-sm font-semibold text-[#111827]">
                 Community (Self-Hosted)
@@ -138,10 +139,10 @@ export default function PricingPage() {
             return (
               <div
                 key={plan.id}
-                className={`flex flex-col justify-between rounded-xl bg-white p-6 ${
+                className={`flex flex-col justify-between rounded-3xl bg-white p-6 ${
                   isTeam
-                    ? "border-[1.5px] border-[#C94A1E]"
-                    : "border border-[#E5E7EB]"
+                    ? "mk-card-featured"
+                    : "mk-card"
                 }`}
               >
                 <div>
@@ -205,7 +206,7 @@ export default function PricingPage() {
         </p>
 
         {/* Billing notes */}
-        <section className="mx-auto mt-12 max-w-3xl rounded-xl border border-[#E5E7EB] bg-white p-6 text-sm text-[#4B5563]">
+        <section className="mx-auto mt-12 max-w-3xl rounded-3xl mk-card bg-white p-6 text-sm text-[#4B5563]">
           <h2 className="text-base font-semibold text-[#111827]">Billing, plainly</h2>
           <ul className="mt-3 list-disc space-y-1.5 pl-5">
             <li>Every new Zinq Mail organization gets a 14-day free trial. No card required.</li>

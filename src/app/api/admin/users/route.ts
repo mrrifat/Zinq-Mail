@@ -1,3 +1,4 @@
+import { orgPasswordError } from "@/lib/security/password-policy";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -122,6 +123,9 @@ export async function POST(req: NextRequest) {
   const quotaBytes = parsed.data.quotaMb
     ? Math.round(parsed.data.quotaMb * 1024 * 1024)
     : (org?.default_quota_bytes ?? 5368709120);
+
+  const policyError = orgPasswordError(db, orgId, parsed.data.password);
+  if (policyError) return NextResponse.json({ error: policyError }, { status: 400 });
 
   const userId = crypto.randomUUID();
   const passwordHash = await hashPassword(parsed.data.password);

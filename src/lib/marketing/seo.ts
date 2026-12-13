@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SITE_URL } from "./site";
 
 const OG_IMAGE = { url: "/og-image.png?v=2", width: 1200, height: 630, alt: "Zinq Mail" };
 
@@ -55,4 +56,30 @@ export function pageMetadata({
     },
     ...(noIndex ? { robots: { index: false, follow: true } } : {}),
   };
+}
+
+/**
+ * Metadata for a signed-in or one-off page (settings, calendar, invite links):
+ * its own tab title and a noindex so it never shows up in search results.
+ */
+export function privatePageMetadata(title: string): Metadata {
+  return { title, robots: { index: false, follow: false } };
+}
+
+/**
+ * BreadcrumbList structured data for a public page. The first item is always
+ * the homepage; pass the rest as [name, path] in order.
+ */
+export function breadcrumbJsonLd(trail: [name: string, path: string][]): string {
+  const items = [["Zinq Mail", "/"] as [string, string], ...trail];
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map(([name, path], i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name,
+      item: `${SITE_URL}${path === "/" ? "" : path}`,
+    })),
+  }).replace(/</g, "\\u003c");
 }

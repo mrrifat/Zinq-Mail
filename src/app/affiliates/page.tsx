@@ -9,7 +9,7 @@ import {
   AFFILIATE_JOIN_URL,
   AFFILIATE_MIN_PAYOUT,
 } from "@/lib/cloud/affiliate-config";
-import { pageMetadata } from "@/lib/marketing/seo";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/marketing/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Affiliate Program: Earn by Recommending Zinq Mail",
@@ -71,6 +71,7 @@ export default function AffiliatesPage() {
   const external = JOIN_HREF.startsWith("http");
   return (
     <div className="min-h-screen bg-[#F7F8F4] text-[#11151B]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd([["Affiliates", "/affiliates"]]) }} />
       <MarketingNav />
       <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
         <div className="text-center">
@@ -88,13 +89,13 @@ export default function AffiliatesPage() {
             <a
               href={JOIN_HREF}
               {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
-              className="rounded-lg bg-copper-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-copper-700"
+              className="rounded-full bg-copper-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-copper-700"
             >
               {AFFILIATE_JOIN_URL ? "Join the program" : "Apply by email"}
             </a>
             <Link
               href="/affiliate-terms"
-              className="rounded-lg border border-[#E3E6DE] px-5 py-2.5 text-sm font-semibold text-[#11151B] hover:bg-white"
+              className="rounded-full border border-[#E3E6DE] px-5 py-2.5 text-sm font-semibold text-[#11151B] hover:bg-white"
             >
               Read the terms
             </Link>
@@ -103,7 +104,7 @@ export default function AffiliatesPage() {
 
         <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(({ icon: Icon, title, body }, i) => (
-            <div key={title} className="rounded-xl border border-[#E3E6DE] bg-white p-6">
+            <div key={title} className="rounded-3xl border border-[#E3E6DE] bg-white p-6">
               <Icon className="h-5 w-5 text-copper-700" />
               <h2 className="mt-3 text-sm font-semibold text-[#11151B]">
                 {i + 1}. {title}
@@ -113,7 +114,7 @@ export default function AffiliatesPage() {
           ))}
         </div>
 
-        <div className="mt-16 rounded-xl border border-[#E3E6DE] bg-white p-8">
+        <div className="mt-16 rounded-3xl border border-[#E3E6DE] bg-white p-8">
           <h2 className="text-xl font-bold text-[#11151B]">What a referral is worth</h2>
           <p className="mt-2 text-sm text-[#5A6370]">
             A team on the $19/month plan, billed yearly, pays $228 a year. You earn $

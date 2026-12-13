@@ -59,7 +59,7 @@ export function InfoPage({
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {highlights.map((h) => (
-            <div key={h.title} className="rounded-xl border border-[#E5E7EB] bg-white p-5">
+            <div key={h.title} className="rounded-3xl mk-card bg-white p-5">
               <h2 className="font-semibold text-[#111827]">{h.title}</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-[#4B5563]">{h.text}</p>
             </div>

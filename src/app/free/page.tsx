@@ -146,7 +146,7 @@ function ZinqFreeSignupForm() {
           </Link>
         </div>
 
-        <div className="rounded-xl bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-5">
+        <div className="rounded-3xl bg-white mk-card p-6 sm:p-8 space-y-5">
           <div>
             <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
               A free, private address. No ads.
@@ -167,7 +167,7 @@ function ZinqFreeSignupForm() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your full name"
-                className="w-full h-9 px-3 rounded-md border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
+                className="w-full h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
               />
             </div>
 
@@ -186,7 +186,7 @@ function ZinqFreeSignupForm() {
                     if (val.trim().length < 3) setAvailability(null);
                   }}
                   placeholder="yourname"
-                  className="flex-1 min-w-0 h-9 px-3 rounded-md border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
+                  className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
                 />
                 <ZinqSelect
                   aria-label="Email domain"
@@ -254,13 +254,13 @@ function ZinqFreeSignupForm() {
             )}
 
             {!signupOpen && (
-              <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800">
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
                 Free addresses aren&apos;t open yet. Check back soon.
               </div>
             )}
 
             {error && (
-              <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
                 {error}
               </div>
             )}
@@ -273,7 +273,7 @@ function ZinqFreeSignupForm() {
                 isAvailable === false ||
                 (Boolean(siteKey) && !turnstileToken)
               }
-              className="w-full h-9 rounded-md btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
+              className="w-full h-9 rounded-xl btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
             >
               {loading ? "Creating address..." : "Create free address"}
             </button>

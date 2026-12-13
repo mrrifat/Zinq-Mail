@@ -158,17 +158,17 @@ export default function LandingPage() {
                 fees, no ads.
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-5">
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link
                   href="/signup?plan=team"
                   prefetch={false}
-                  className="inline-flex h-10 items-center rounded-md bg-[#C94A1E] px-5 text-sm font-medium text-white transition hover:bg-[#B13D16]"
+                  className="inline-flex h-10 items-center rounded-full mk-btn-primary px-5 text-sm font-medium text-white transition"
                 >
                   Start free trial
                 </Link>
                 <Link
                   href="/pricing"
-                  className="text-sm font-medium text-[#B4481C] hover:underline"
+                  className="inline-flex h-10 items-center rounded-full border border-[#E5E7EB] bg-white px-5 text-sm font-medium text-[#111827] transition hover:bg-[#F3F4F6]"
                 >
                   See pricing
                 </Link>
@@ -179,9 +179,9 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <div className="mt-12 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white">
+            <div className="mt-12 overflow-hidden rounded-3xl mk-card bg-white">
               <Image
-                src="/screens/webmail-inbox.webp"
+                src="/screens/webmail-inbox-2.webp"
                 alt="Zinq Mail inbox"
                 width={1920}
                 height={1200}
@@ -272,9 +272,9 @@ export default function LandingPage() {
 
             <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-10">
               <article>
-                <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white">
+                <div className="overflow-hidden rounded-3xl mk-card bg-white">
                   <Image
-                    src="/screens/admin-dns.webp"
+                    src="/screens/admin-dns-2.webp"
                     alt="Domain setup in Zinq Mail with three ways to add DNS records"
                     width={1920}
                     height={1200}
@@ -293,9 +293,9 @@ export default function LandingPage() {
               </article>
 
               <article>
-                <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white">
+                <div className="overflow-hidden rounded-3xl mk-card bg-white">
                   <Image
-                    src="/screens/admin-mailboxes.webp"
+                    src="/screens/admin-mailboxes-2.webp"
                     alt="Zinq Mail admin console with 12 mailboxes and pooled storage"
                     width={1920}
                     height={1200}
@@ -358,9 +358,9 @@ export default function LandingPage() {
               </p>
             </div>
             <HandleClaim />
-            <div className="mx-auto hidden w-full max-w-[220px] overflow-hidden rounded-xl border border-[#262B34] lg:block">
+            <div className="mx-auto hidden w-full max-w-[220px] overflow-hidden rounded-2xl border border-[#262B34] lg:block">
               <Image
-                src="/screens/webmail-mobile.webp"
+                src="/screens/webmail-mobile-2.webp"
                 alt="Zinq Mail inbox on a phone"
                 width={780}
                 height={1688}
@@ -420,7 +420,7 @@ export default function LandingPage() {
               overpaying.
             </p>
 
-            <div className="mt-10 overflow-x-auto rounded-xl border border-[#E5E7EB]">
+            <div className="mt-10 overflow-x-auto rounded-2xl border border-[#E5E7EB]">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <caption className="sr-only">
                   Zinq Mail compared with Google Workspace and Microsoft 365 for a 25-person team
@@ -473,7 +473,7 @@ export default function LandingPage() {
                 <Link
                   key={c.slug}
                   href={`/compare/${c.slug}`}
-                  className="rounded-md border border-[#E5E7EB] px-3.5 py-1.5 text-sm font-medium text-[#4B5563] transition hover:border-[#111827] hover:text-[#111827]"
+                  className="rounded-full border border-[#E5E7EB] px-3.5 py-1.5 text-sm font-medium text-[#4B5563] transition hover:border-[#111827] hover:text-[#111827]"
                 >
                   Zinq vs {c.competitorName}
                 </Link>
@@ -537,7 +537,7 @@ export default function LandingPage() {
                     {f.q}
                     <span
                       aria-hidden
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#E5E7EB] text-sm text-[#6B7280] transition group-open:rotate-45"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] text-sm text-[#6B7280] transition group-open:rotate-45"
                     >
                       +
                     </span>
@@ -564,7 +564,7 @@ export default function LandingPage() {
               <Link
                 href="/signup?plan=team"
                 prefetch={false}
-                className="inline-flex h-10 items-center rounded-md bg-[#C94A1E] px-5 text-sm font-medium text-white transition hover:bg-[#B13D16]"
+                className="inline-flex h-10 items-center rounded-full mk-btn-primary px-5 text-sm font-medium text-white transition"
               >
                 Start free trial
               </Link>

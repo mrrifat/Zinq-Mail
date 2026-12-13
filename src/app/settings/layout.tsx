@@ -1,0 +1,9 @@
+import type { Metadata } from "next";
+import { privatePageMetadata } from "@/lib/marketing/seo";
+
+// Not a public page: keep it out of search results.
+export const metadata: Metadata = privatePageMetadata("Settings");
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return children;
+}

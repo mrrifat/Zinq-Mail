@@ -5,6 +5,7 @@ import { eventLabel, formatEventTime, isWarningEvent } from "./settings/Security
 
 interface OrgSecurityData {
   policy: { require2fa: boolean; ipAllowlist: string[] };
+  passwordPolicy?: { minLength: number; requireMixed: boolean };
   yourIp: string;
   usersWithout2fa: string[];
   events: Array<{
@@ -19,7 +20,7 @@ interface OrgSecurityData {
 
 const card = "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] ";
 const btnPrimary =
-  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-[var(--env-text)] text-[13px] font-semibold transition cursor-pointer disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full sl-btn-primary text-[13px] font-medium cursor-pointer disabled:opacity-50";
 
 /** Owner/admin controls: require 2FA, IP allowlist, and the organisation's security log. */
 export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void }) {
@@ -29,6 +30,8 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("");
+  const [pwMin, setPwMin] = useState("0");
+  const [pwMixed, setPwMixed] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/security");
@@ -39,6 +42,8 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
     }
     setData(json);
     setAllowText((json.policy?.ipAllowlist || []).join("\n"));
+    setPwMin(String(json.passwordPolicy?.minLength || 0));
+    setPwMixed(Boolean(json.passwordPolicy?.requireMixed));
   }, []);
 
   useEffect(() => {
@@ -46,7 +51,11 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
     void load();
   }, [load]);
 
-  async function save(patch: { require2fa?: boolean; ipAllowlist?: string }) {
+  async function save(patch: {
+    require2fa?: boolean;
+    ipAllowlist?: string;
+    passwordPolicy?: { minLength: number; requireMixed: boolean };
+  }) {
     setSaving(true);
     setError("");
     try {
@@ -124,6 +133,51 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
                 data.policy.require2fa ? "left-[22px]" : "left-0.5"
               }`}
             />
+          </button>
+        </div>
+      </div>
+
+      <div className={`${card} p-5`}>
+        <h3 className="text-[15px] font-semibold">Password rules</h3>
+        <p className="mt-1 max-w-2xl text-[13px] text-[var(--env-muted)]">
+          Applied whenever a password is set for a mailbox in your organisation, including ones you create or reset.
+          Passwords people already have keep working until they next change them.
+        </p>
+        <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3">
+          <div>
+            <label htmlFor="org-password-min" className="block text-xs font-medium text-[var(--env-muted)] mb-1.5">
+              Minimum length
+            </label>
+            <select
+              id="org-password-min"
+              value={pwMin}
+              onChange={(e) => setPwMin(e.target.value)}
+              className="h-10 w-48 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-[13px] zinq-input-focus"
+            >
+              <option value="0">No organisation rule</option>
+              {[8, 10, 12, 14, 16, 20].map((n) => (
+                <option key={n} value={n}>
+                  {n} characters
+                </option>
+              ))}
+            </select>
+          </div>
+          <label className="flex h-10 cursor-pointer items-center gap-2.5 text-[13px]">
+            <input
+              type="checkbox"
+              checked={pwMixed}
+              onChange={(e) => setPwMixed(e.target.checked)}
+              className="h-4 w-4 accent-[var(--env-accent)]"
+            />
+            Must include letters and numbers
+          </label>
+          <button
+            type="button"
+            className="inline-flex h-10 items-center justify-center rounded-full px-4 text-[13px] font-medium sl-btn-primary cursor-pointer disabled:opacity-50"
+            disabled={saving}
+            onClick={() => save({ passwordPolicy: { minLength: Number(pwMin) || 0, requireMixed: pwMixed } })}
+          >
+            Save password rules
           </button>
         </div>
       </div>

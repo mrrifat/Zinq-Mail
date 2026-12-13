@@ -67,6 +67,16 @@ Virus scanning (`src/lib/mail/clamav.ts`) is required when `ZINQ_CLAMAV_HOST` is
 
 Sender logos in webmail (`src/components/SenderAvatar.tsx`, `/api/avatar/domain`, `src/lib/mail/bimi.ts`): a domain logo shows only when the message passed DMARC (`auth_dmarc = 'pass'`) or is in Sent; otherwise initials, so look-alike or forged senders can't borrow a trusted logo. The route prefers the sender's BIMI SVG (only with an enforcing DMARC policy, strict SVG check, no-script CSP), then the site's bitmap icon (never SVG). Mail we create ourselves (welcome messages, local delivery) is stored with auth `pass`.
 
+Address requests (`src/lib/mail/address-requests.ts`, `/api/settings/address-requests`, `/api/admin/address-requests`): a member asks for an extra address in Settings > Addresses; an owner or admin approves or declines in Admin > Shared addresses. Approving creates a plain alias to the requester after re-checking that the name is free. Not for Zinq Free. Max 3 waiting per person.
+
+Organisation password rules (`src/lib/security/password-policy.ts`, Admin > Security): minimum length and "letters and numbers". Every route that sets a password for an existing organisation's mailbox calls `orgPasswordError` (own change, forced change, reset link, recovery phrase, invite, admin create, CSV import, admin reset). A new route that sets a password must do the same. The reset-link route checks with `peekPasswordResetTokenUser` first so a refused password doesn't use up the link.
+
+Platform team notes (`src/lib/superadmin/org-notes.ts`, `/api/superadmin/org-notes`): private notes on an organisation in the /superadmin drawer, for anyone with `orgs:read`. The organisation never sees them; adding and removing is in the platform audit.
+
+Webmail extras: pinned conversations (`src/lib/mail/pins.ts`, `/api/messages/pins`, side table `pinned_threads`; pinned rows are moved to the top of the inbox in the browser, so a pinned thread older than the loaded pages shows only after "Load older messages"). "Always show images from this sender" (`src/lib/mail/trusted-images.ts`, preference `imageTrustedSenders`) only applies to messages with `auth_dmarc = 'pass'` and still loads through the image proxy. Inline `cid:` images need no code: mailparser already turns them into `data:` URLs in the stored HTML.
+
+Marketing pages are light-only and use the `mk-*` classes in `globals.css` (`mk-btn-primary`, `mk-card`, `mk-nav`) with fixed copper, not the app's theme tokens. Private pages get `privatePageMetadata` (noindex) in their `layout.tsx`; public ones use `pageMetadata` and, below the homepage, `breadcrumbJsonLd` (`src/lib/marketing/seo.ts`). The sitemap gives a `lastModified` only to blog posts. Product pictures in `public/screens/` are real screenshots at 2880x1800 (phone 1170x2532); retake them when the app's look changes.
+
 ## Roles
 
 Who may do what (superadmin, staff, owner, admin, member, free/personal) is in `ROLES.md`; the rules live in `src/lib/roles.ts`. Use `canGrantRole` / `checkUserChange` / `canManageBilling` instead of raw `isAdminRole` when a change touches roles, owners or billing.
@@ -93,7 +103,7 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (180 tests).
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (197 tests).
 - If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 17/17, features 16/16 (its IMAP import step stops on the SSRF guard for 127.0.0.1, a test-script issue), billing 24/24, affiliate 30/30, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11, account-delete 27/27, billing-notices 11/11, delegation 22/22, support 7/7, superadmin-tools 66/66, bounces 21/21, sender-protection 23/23, pgp 30/30 (needs fake-services.mjs).
 
 ## Git and deploy
