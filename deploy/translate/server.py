@@ -18,6 +18,8 @@ MODEL_ID = os.environ.get("NLLB_MODEL_ID", "facebook/nllb-200-distilled-600M")
 MODEL_DIR = os.environ.get("MODEL_DIR", "/models/nllb-200-distilled-600m-int8")
 CHAR_LIMIT = int(os.environ.get("LT_CHAR_LIMIT", "50000"))
 THREADS = int(os.environ.get("LT_THREADS", "2"))
+BEAM_SIZE = int(os.environ.get("LT_BEAM_SIZE", "1"))
+BATCH_TOKENS = int(os.environ.get("LT_BATCH_TOKENS", "2048"))
 API_KEY = os.environ.get("LT_API_KEY", "").strip()
 
 # ISO 639-1 -> (NLLB Flores-200 code, Display Name, Lingua IsoCode639_1)
@@ -181,6 +183,13 @@ def chunk_text_for_model(text: str, max_chars: int = 700) -> list[str]:
     return chunks or [text]
 
 
+def should_skip_segment(seg: str) -> bool:
+    s = seg.strip()
+    if not s or URL_OR_EMAIL_RE.match(s):
+        return True
+    return not any(ch.isalpha() for ch in s)
+
+
 def translate_segments(segments: list[str], source_code: str, target_code: str) -> list[str]:
     if not segments or source_code == target_code:
         return segments
@@ -190,54 +199,57 @@ def translate_segments(segments: list[str], source_code: str, target_code: str) 
     src_nllb = LANGUAGES[source_code][0]
     tgt_nllb = LANGUAGES[target_code][0]
 
-    # Flatten segments into <=700-char chunks while tracking segment boundaries.
+    # Flatten and deduplicate segments into <=700-char chunks while tracking segment boundaries.
     flat_chunks: list[str] = []
-    counts: list[int] = []
+    chunk_to_idx: dict[str, int] = {}
+    segment_chunk_indices: list[list[int]] = []
     for seg in segments:
-        if not seg.strip() or URL_OR_EMAIL_RE.match(seg.strip()):
-            counts.append(0)
+        if should_skip_segment(seg):
+            segment_chunk_indices.append([])
             continue
         parts = chunk_text_for_model(seg)
-        counts.append(len(parts))
-        flat_chunks.extend(parts)
+        indices: list[int] = []
+        for part in parts:
+            idx = chunk_to_idx.get(part)
+            if idx is None:
+                idx = len(flat_chunks)
+                chunk_to_idx[part] = idx
+                flat_chunks.append(part)
+            indices.append(idx)
+        segment_chunk_indices.append(indices)
 
     if not flat_chunks:
         return segments
 
     with model_lock:
         tokenizer.src_lang = src_nllb
-        tokenized: list[list[str]] = []
-        for chunk in flat_chunks:
-            ids = tokenizer.encode(chunk, truncation=True, max_length=450)
-            tokenized.append(tokenizer.convert_ids_to_tokens(ids))
+        encoded = tokenizer(flat_chunks, truncation=True, max_length=450)
+        tokenized = [tokenizer.convert_ids_to_tokens(ids) for ids in encoded["input_ids"]]
 
         results = translator.translate_batch(
             tokenized,
             target_prefix=[[tgt_nllb]] * len(tokenized),
-            beam_size=2,
-            max_batch_size=32,
+            beam_size=BEAM_SIZE,
+            max_batch_size=BATCH_TOKENS,
             batch_type="tokens",
             max_decoding_length=480,
             no_repeat_ngram_size=3,
         )
 
-        translated_chunks: list[str] = []
+        out_ids: list[list[int]] = []
         for res in results:
             tokens = res.hypotheses[0]
             if tokens and tokens[0] == tgt_nllb:
                 tokens = tokens[1:]
-            ids = tokenizer.convert_tokens_to_ids(tokens)
-            translated_chunks.append(tokenizer.decode(ids, skip_special_tokens=True))
+            out_ids.append(tokenizer.convert_tokens_to_ids(tokens))
+        translated_chunks = tokenizer.batch_decode(out_ids, skip_special_tokens=True)
 
     out: list[str] = []
-    idx = 0
-    for seg, count in zip(segments, counts):
-        if count == 0:
+    for seg, indices in zip(segments, segment_chunk_indices):
+        if not indices:
             out.append(seg)
         else:
-            joined = " ".join(translated_chunks[idx : idx + count])
-            idx += count
-            out.append(joined)
+            out.append(" ".join(translated_chunks[i] for i in indices))
     return out
 
 
@@ -271,7 +283,7 @@ def translate_html(raw_html: str, source_code: str, target_code: str) -> str:
             lead = el.text[: len(el.text) - len(el.text.lstrip())]
             trail = el.text[len(el.text.rstrip()) :]
             core = el.text.strip()
-            if not URL_OR_EMAIL_RE.match(core):
+            if not should_skip_segment(core):
                 slots.append((el, "text", lead, core, trail))
         for child in el:
             walk(child)
@@ -279,7 +291,7 @@ def translate_html(raw_html: str, source_code: str, target_code: str) -> str:
                 lead = child.tail[: len(child.tail) - len(child.tail.lstrip())]
                 trail = child.tail[len(child.tail.rstrip()) :]
                 core = child.tail.strip()
-                if not URL_OR_EMAIL_RE.match(core):
+                if not should_skip_segment(core):
                     slots.append((child, "tail", lead, core, trail))
 
     walk(doc)
