@@ -114,7 +114,7 @@ export default function AcceptInvitePage() {
 
   return (
     <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#0D0F13] text-[#111827] dark:text-[#EEF1EA] flex items-center justify-center p-4">
-      <div className="w-full max-w-[440px] bg-white dark:bg-[#161920] border border-[#E5E7EB] dark:border-[#262B34] rounded-xl p-6 sm:p-7">
+      <div className="w-full max-w-[440px] bg-white dark:bg-[#161920] border border-[#E5E7EB] dark:border-[#262B34] rounded-2xl p-6 sm:p-7">
         <div className="mb-6">
           <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-7 dark:hidden" />
           <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-7 hidden dark:block" />
@@ -130,7 +130,7 @@ export default function AcceptInvitePage() {
             <p className="text-[13.5px] text-[#4B5563] dark:text-[#B4BBC4]">
               Your mailbox is active with two-factor authentication. Keep these single-use backup codes in a safe place.
             </p>
-            <div className="grid grid-cols-2 gap-2 p-3 rounded-lg bg-[#F3F4F6] dark:bg-[#11141A] border border-[#E5E7EB] dark:border-[#262B34] font-mono text-[13px]">
+            <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#F3F4F6] dark:bg-[#11141A] border border-[#E5E7EB] dark:border-[#262B34] font-mono text-[13px]">
               {recoveryCodes.map((c) => (
                 <div key={c}>{c}</div>
               ))}
@@ -138,7 +138,7 @@ export default function AcceptInvitePage() {
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="w-full h-9 rounded-md bg-[#C94A1E] hover:bg-[#B13D16] text-white text-[14px] font-medium transition cursor-pointer"
+              className="w-full h-9 rounded-full bg-[#C94A1E] hover:bg-[#B13D16] text-white text-[14px] font-medium transition cursor-pointer"
             >
               Open inbox
             </button>
@@ -169,7 +169,7 @@ export default function AcceptInvitePage() {
             </div>
 
             {error && (
-              <div className="px-3 py-2 rounded-md bg-[#FEF2F2] dark:bg-[#C0262D]/15 border border-[#FECACA] dark:border-[#C0262D]/40 text-[13px] text-[#C0262D] dark:text-[#FCA5A5]">
+              <div className="px-3 py-2 rounded-lg bg-[#FEF2F2] dark:bg-[#C0262D]/15 border border-[#FECACA] dark:border-[#C0262D]/40 text-[13px] text-[#C0262D] dark:text-[#FCA5A5]">
                 {error}
               </div>
             )}
@@ -186,7 +186,7 @@ export default function AcceptInvitePage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 10 characters"
-                className="w-full h-9 px-3 rounded-md border border-[#E5E7EB] dark:border-[#262B34] bg-[#F8F9FB] dark:bg-[#0D0F13] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#C94A1E]"
+                className="w-full h-9 px-3 rounded-xl border border-[#E5E7EB] dark:border-[#262B34] bg-[#F8F9FB] dark:bg-[#0D0F13] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#C94A1E]"
               />
             </div>
 
@@ -201,7 +201,7 @@ export default function AcceptInvitePage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Repeat your password"
-                className="w-full h-9 px-3 rounded-md border border-[#E5E7EB] dark:border-[#262B34] bg-[#F8F9FB] dark:bg-[#0D0F13] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#C94A1E]"
+                className="w-full h-9 px-3 rounded-xl border border-[#E5E7EB] dark:border-[#262B34] bg-[#F8F9FB] dark:bg-[#0D0F13] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#C94A1E]"
               />
             </div>
 
@@ -217,13 +217,13 @@ export default function AcceptInvitePage() {
               </label>
 
               {enable2fa && totp && (
-                <div className="mt-3 p-3.5 rounded-lg bg-[#F8F9FB] dark:bg-[#0D0F13] border border-[#E5E7EB] dark:border-[#262B34] space-y-3">
+                <div className="mt-3 p-3.5 rounded-xl bg-[#F8F9FB] dark:bg-[#0D0F13] border border-[#E5E7EB] dark:border-[#262B34] space-y-3">
                   <p className="text-[12.5px] text-[#4B5563] dark:text-[#B4BBC4]">
                     Scan this code with your authenticator app, then enter the 6-digit code below.
                   </p>
                   {qrUrl && (
                     <div className="flex justify-center">
-                      <img src={qrUrl} alt="2FA QR code" className="w-36 h-36 rounded-md bg-white p-1.5" />
+                      <img src={qrUrl} alt="2FA QR code" className="w-36 h-36 rounded-lg bg-white p-1.5" />
                     </div>
                   )}
                   <div className="text-[12px] text-[#6B7280] dark:text-[#9AA3AE]">
@@ -239,7 +239,7 @@ export default function AcceptInvitePage() {
                     value={totpCode}
                     onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
                     placeholder="6-digit code"
-                    className="w-full h-9 px-3 rounded-md border border-[#E5E7EB] dark:border-[#262B34] bg-white dark:bg-[#161920] text-[14px] font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#C94A1E]"
+                    className="w-full h-9 px-3 rounded-xl border border-[#E5E7EB] dark:border-[#262B34] bg-white dark:bg-[#161920] text-[14px] font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#C94A1E]"
                   />
                 </div>
               )}
@@ -248,7 +248,7 @@ export default function AcceptInvitePage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full h-9 rounded-md bg-[#C94A1E] hover:bg-[#B13D16] text-white text-[14px] font-medium transition disabled:opacity-50 cursor-pointer"
+              className="w-full h-9 rounded-full bg-[#C94A1E] hover:bg-[#B13D16] text-white text-[14px] font-medium transition disabled:opacity-50 cursor-pointer"
             >
               {submitting ? "Activating..." : "Activate mailbox"}
             </button>

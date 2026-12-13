@@ -185,21 +185,21 @@ function daysUntil(dateText?: string | null): number | null {
 
 /* ---------- small building blocks ---------- */
 
-const card = "rounded-xl bg-[var(--env-card-bg)] text-[var(--env-text)] border border-[var(--env-card-border)] shadow-2xs";
+const card = "rounded-2xl bg-[var(--env-card-bg)] text-[var(--env-text)] border border-[var(--env-card-border)]";
 const inputCls =
-  "w-full h-9 px-3 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[13px] text-[var(--env-text)] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/20 focus:border-[var(--env-accent)] transition";
+  "w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[13px] text-[var(--env-text)] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/20 focus:border-[var(--env-accent)] transition";
 const labelCls = "block text-xs font-medium text-[var(--env-muted)] mb-1.5";
 const btnPrimary =
-  "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg btn-zinq-primary text-[13px] font-medium transition cursor-pointer disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-full sl-btn-primary text-[13px] font-medium transition cursor-pointer disabled:opacity-50";
 const btnSecondary =
-  "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[var(--env-text)] hover:bg-[var(--env-row-hover)] text-[13px] font-medium transition cursor-pointer zinq-press";
+  "inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[var(--env-text)] hover:bg-[var(--env-row-hover)] text-[13px] font-medium transition cursor-pointer zinq-press";
 const iconBtn =
-  "h-8 w-8 inline-grid place-items-center rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] transition cursor-pointer zinq-press";
+  "h-8 w-8 inline-grid place-items-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)] transition cursor-pointer zinq-press";
 
 function Meter({ value, tone = "copper" }: { value: number; tone?: "copper" | "warning" | "danger" }) {
-  const color = tone === "danger" ? "bg-[#C0262D]" : tone === "warning" ? "bg-[#A15C07]" : "bg-[#E8693A]";
+  const color = tone === "danger" ? "bg-[#C0262D]" : tone === "warning" ? "bg-[#A15C07]" : "bg-[var(--env-accent)]";
   return (
-    <div className="h-1.5 w-full rounded-full bg-[#EEF0E9] dark:bg-[#262E38] overflow-hidden">
+    <div className="h-1.5 w-full rounded-full bg-[var(--sl-muted)] overflow-hidden">
       <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${Math.max(value, value > 0 ? 2 : 0)}%` }} />
     </div>
   );
@@ -211,7 +211,7 @@ function StatusPill({ tone, children }: { tone: "success" | "warning" | "danger"
     warning: "bg-[#A15C07]/10 text-[#A15C07] dark:text-[#E9A23B]",
     danger: "bg-[#C0262D]/10 text-[#C0262D] dark:text-[#F0676D]",
     info: "bg-[#2563C9]/10 text-[#2563C9] dark:text-[#7AA7F0]",
-    neutral: "bg-[#EEF0E9] dark:bg-[#1B222B] text-[#5A6370] dark:text-[#9AA3AE]",
+    neutral: "bg-[var(--sl-muted)] text-[var(--env-muted)]",
   } as const;
   const dot = {
     success: "bg-[#1E7F4A] dark:bg-[#4ACB86]",
@@ -221,7 +221,7 @@ function StatusPill({ tone, children }: { tone: "success" | "warning" | "danger"
     neutral: "bg-[#9AA3AE]",
   } as const;
   return (
-    <span className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-md text-[11.5px] font-medium whitespace-nowrap ${map[tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11.5px] font-medium whitespace-nowrap ${map[tone]}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${dot[tone]}`} />
       {children}
     </span>
@@ -256,11 +256,11 @@ function PageHeader({ title, subtitle, action }: { title: string; subtitle?: str
 function EmptyState({ icon: Icon, title, text, action }: { icon: React.ElementType; title: string; text: string; action?: React.ReactNode }) {
   return (
     <div className="px-6 py-12 flex flex-col items-center text-center">
-      <span className="h-11 w-11 rounded-xl bg-[#FDF1EB] dark:bg-[#E8693A]/10 grid place-items-center mb-3">
-        <Icon className="h-5 w-5 text-[#B4481C] dark:text-[#E8693A]" strokeWidth={1.75} />
+      <span className="h-11 w-11 rounded-2xl bg-[var(--env-accent-soft)] grid place-items-center mb-3">
+        <Icon className="h-5 w-5 text-[var(--env-accent-ink)]" strokeWidth={1.75} />
       </span>
       <div className="text-[14px] font-semibold">{title}</div>
-      <p className="mt-1 text-[13px] text-[#5A6370] dark:text-[#9AA3AE] max-w-sm">{text}</p>
+      <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-sm">{text}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -1067,16 +1067,16 @@ export function AdminConsole() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex bg-[#F7F8F4] dark:bg-[#0D1014]">
+      <div className="min-h-screen flex bg-[var(--sl-muted)]">
         <aside className="hidden lg:block w-[260px] bg-[#11151B]" />
         <div className="flex-1 p-8 space-y-4 max-w-6xl">
-          <div className="h-8 w-48 rounded-lg bg-[#E3E6DE] dark:bg-[#1B222B] animate-pulse" />
+          <div className="h-8 w-48 rounded-xl bg-[#E3E6DE] dark:bg-[#1B222B] animate-pulse" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-28 rounded-[14px] bg-[#EEF0E9] dark:bg-[#161B21] animate-pulse" />
+              <div key={i} className="h-28 rounded-2xl bg-[var(--sl-muted)] animate-pulse" />
             ))}
           </div>
-          <div className="h-64 rounded-[14px] bg-[#EEF0E9] dark:bg-[#161B21] animate-pulse" />
+          <div className="h-64 rounded-2xl bg-[var(--sl-muted)] animate-pulse" />
         </div>
       </div>
     );
@@ -1084,8 +1084,8 @@ export function AdminConsole() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F7F8F4] dark:bg-[#0D1014] p-6 text-center gap-4">
-        <ShieldCheck className="h-8 w-8 text-[#5A6370]" strokeWidth={1.75} />
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--sl-muted)] p-6 text-center gap-4">
+        <ShieldCheck className="h-8 w-8 text-[var(--env-muted)]" strokeWidth={1.75} />
         <p className="text-[14px] font-semibold">{error}</p>
         <Link href="/" className={btnPrimary}>
           Back to mail
@@ -1226,14 +1226,14 @@ export function AdminConsole() {
       )}
 
       {trialDays !== null && (
-        <div className={`${card} p-4 flex flex-wrap items-center gap-3 justify-between border-[#F6C2A8] dark:border-[#8C3814] bg-[#FDF1EB] dark:bg-[#E8693A]/10`}>
+        <div className={`${card} p-4 flex flex-wrap items-center gap-3 justify-between border-[#F6C2A8] dark:border-[#8C3814] bg-[var(--env-accent-soft)]`}>
           <div className="flex items-center gap-3">
-            <Clock className="h-5 w-5 text-[#B4481C] dark:text-[#E8693A]" strokeWidth={1.75} />
+            <Clock className="h-5 w-5 text-[var(--env-accent-ink)]" strokeWidth={1.75} />
             <div>
               <div className="text-[14px] font-semibold">
                 {trialDays > 0 ? `Your free trial ends in ${trialDays} day${trialDays === 1 ? "" : "s"}` : "Your free trial has ended"}
               </div>
-              <div className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+              <div className="text-[13px] text-[var(--env-muted)]">
                 Choose a plan to keep sending and receiving. The price stays the same however many people you add.
               </div>
             </div>
@@ -1244,9 +1244,9 @@ export function AdminConsole() {
         </div>
       )}
 
-      <div className="px-4 py-3 rounded-lg bg-[var(--env-card-bg)] border border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-3 text-[13.5px] tabular-nums">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#4B5563] dark:text-[#B4BBC4]">
-          <button type="button" onClick={() => setTab("users")} className="hover:text-[#111827] dark:hover:text-[#EEF1EA] cursor-pointer">
+      <div className="px-4 py-3 rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-3 text-[13.5px] tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--env-muted)]">
+          <button type="button" onClick={() => setTab("users")} className="hover:text-[var(--env-text)] cursor-pointer">
             <span className="font-semibold text-[var(--env-text)]">{mailboxCount}</span>
             {maxMailboxes > 0 ? ` of ${maxMailboxes} mailboxes` : ` mailbox${mailboxCount === 1 ? "" : "es"}`}
           </button>
@@ -1344,7 +1344,7 @@ export function AdminConsole() {
                 <button
                   type="button"
                   onClick={s.go}
-                  className="w-full flex items-start gap-3 p-2 -mx-2 rounded-lg text-left hover:bg-[var(--env-row-hover)] transition cursor-pointer"
+                  className="w-full flex items-start gap-3 p-2 -mx-2 rounded-xl text-left hover:bg-[var(--env-row-hover)] transition cursor-pointer"
                 >
                   {s.done ? (
                     <CheckCircle2 className="h-[18px] w-[18px] mt-0.5 shrink-0 text-[var(--env-muted)]" strokeWidth={1.75} />
@@ -1372,7 +1372,7 @@ export function AdminConsole() {
             View all
           </button>
         </div>
-        <ul className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+        <ul className="divide-y divide-[var(--env-border-subtle)]">
           {[...users]
             .sort((a, b) => (Number(b.storage_used_bytes) || 0) - (Number(a.storage_used_bytes) || 0))
             .slice(0, 5)
@@ -1381,10 +1381,10 @@ export function AdminConsole() {
                 <Avatar name={u.name} email={u.email} avatarColor={u.id === actorId ? actorAvatarColor : undefined} />
                 <div className="min-w-0 flex-1">
                   <div className="text-[13.5px] font-medium truncate">{u.name}</div>
-                  <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">{u.email}</div>
+                  <div className="text-[12.5px] text-[var(--env-muted)] truncate">{u.email}</div>
                 </div>
                 <div className="w-40 hidden sm:block">
-                  <div className="flex justify-between text-[11.5px] text-[#5A6370] dark:text-[#9AA3AE] mb-1">
+                  <div className="flex justify-between text-[11.5px] text-[var(--env-muted)] mb-1">
                     <span>{formatBytes(u.storage_used_bytes)}</span>
                     <span>{formatBytes(u.storage_quota_bytes)}</span>
                   </div>
@@ -1422,7 +1422,7 @@ export function AdminConsole() {
         <div className={`${card} p-4 flex items-center gap-3 text-[13px]`}>
           <AlertTriangle className="h-4 w-4 text-[#A15C07]" />
           You have used {usage.mailboxUsagePct}% of the mailboxes on your plan.
-          <button type="button" className="ml-auto font-semibold text-[#B4481C] dark:text-[#E8693A] hover:underline cursor-pointer" onClick={() => setTab("billing")}>
+          <button type="button" className="ml-auto font-semibold text-[var(--env-accent-ink)] hover:underline cursor-pointer" onClick={() => setTab("billing")}>
             See bigger plans
           </button>
         </div>
@@ -1542,7 +1542,7 @@ export function AdminConsole() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">
+              <thead className="text-[12px] font-medium text-[var(--env-muted)]">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Person</th>
                   <th className="px-3 py-2.5 font-semibold">Mailbox</th>
@@ -1552,7 +1552,7 @@ export function AdminConsole() {
                   <th className="px-4 py-2.5 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+              <tbody className="divide-y divide-[var(--env-border-subtle)]">
                 {invites.map((inv) => {
                   const expired = new Date(inv.expires_at).getTime() <= Date.now();
                   return (
@@ -1598,7 +1598,7 @@ export function AdminConsole() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-[15px] font-semibold">Create many mailboxes at once</h2>
-              <p className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+              <p className="text-[13px] text-[var(--env-muted)]">
                 One person per line: name, username, password, role. They go on the domain you pick.
               </p>
             </div>
@@ -1644,7 +1644,7 @@ export function AdminConsole() {
               </span>
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#E8693A]" />
+                  <span className="h-2 w-2 rounded-full bg-[var(--env-accent)]" />
                   <strong>{owners}</strong> Owner{owners === 1 ? "" : "s"}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -1659,19 +1659,19 @@ export function AdminConsole() {
             </div>
           );
         })()}
-        <div className="p-3 flex flex-wrap items-center gap-2 border-b border-[#EEF0E9] dark:border-[#262E38]">
+        <div className="p-3 flex flex-wrap items-center gap-2 border-b border-[var(--env-border-subtle)]">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AA3AE]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--env-muted)]" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or address" className={`${inputCls} pl-9 h-9`} />
           </div>
-          <div className="inline-flex p-0.5 rounded-[10px] bg-[#F1F2EC] dark:bg-[#0D1014] text-[12.5px]">
+          <div className="inline-flex p-0.5 rounded-full bg-[var(--sl-muted)] text-[12.5px]">
             {(["all", "active", "suspended"] as const).map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setStatusFilter(f)}
-                className={`h-8 px-3 rounded-lg capitalize font-medium transition cursor-pointer ${
-                  statusFilter === f ? "bg-white dark:bg-[#1B222B] shadow-sm" : "text-[#5A6370] dark:text-[#9AA3AE]"
+                className={`h-8 px-3 rounded-full capitalize font-medium transition cursor-pointer ${
+                  statusFilter === f ? "bg-[var(--env-card-bg)] shadow-sm" : "text-[var(--env-muted)] "
                 }`}
               >
                 {f}
@@ -1680,8 +1680,8 @@ export function AdminConsole() {
           </div>
         </div>
         {selectedUserIds.length > 0 && (
-          <div className="px-4 py-2.5 bg-[#FDF1EB] dark:bg-[#E8693A]/10 border-b border-[#E8693A]/30 flex flex-wrap items-center gap-2 text-[12.5px]">
-            <span className="font-semibold text-[#B4481C] dark:text-[#E8693A] mr-1">
+          <div className="px-4 py-2.5 bg-[var(--env-accent-soft)] border-b border-[#E8693A]/30 flex flex-wrap items-center gap-2 text-[12.5px]">
+            <span className="font-semibold text-[var(--env-accent-ink)] mr-1">
               {selectedUserIds.length} selected
             </span>
             <button
@@ -1730,7 +1730,7 @@ export function AdminConsole() {
             <button
               type="button"
               onClick={() => setSelectedUserIds([])}
-              className="ml-auto text-[12px] text-[#5A6370] dark:text-[#9AA3AE] hover:underline cursor-pointer"
+              className="ml-auto text-[12px] text-[var(--env-muted)] hover:underline cursor-pointer"
             >
               Clear
             </button>
@@ -1741,7 +1741,7 @@ export function AdminConsole() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE]">
+              <thead className="text-[12px] font-medium text-[var(--env-muted)]">
                 <tr>
                   <th className="pl-4 pr-1 py-3 w-8">
                     <input
@@ -1752,7 +1752,7 @@ export function AdminConsole() {
                         filteredUsers.every((u) => selectedUserIds.includes(u.id))
                       }
                       onChange={() => toggleSelectAllUsers(filteredUsers.map((u) => u.id))}
-                      className="rounded border-[#C9CDC2] text-[#E8693A] focus:ring-[#E8693A]"
+                      className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[#E8693A]"
                     />
                   </th>
                   <th className="px-4 py-3 font-semibold">Person</th>
@@ -1768,7 +1768,7 @@ export function AdminConsole() {
                           s === "default" ? "desc" : s === "desc" ? "asc" : "default"
                         )
                       }
-                      className="inline-flex items-center gap-1 hover:text-[#111827] dark:hover:text-[#EEF1EA] cursor-pointer"
+                      className="inline-flex items-center gap-1 hover:text-[var(--env-text)] cursor-pointer"
                     >
                       Usage {usageSort === "desc" ? "↓" : usageSort === "asc" ? "↑" : ""}
                     </button>
@@ -1776,16 +1776,16 @@ export function AdminConsole() {
                   <th className="px-5 py-3" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+              <tbody className="divide-y divide-[var(--env-border-subtle)]">
                 {filteredUsers.map((u) => (
-                  <tr key={u.id} className="group hover:bg-[#FAFAF7] dark:hover:bg-[#1B222B]/60">
+                  <tr key={u.id} className="group hover:bg-[var(--env-row-hover)]">
                     <td className="pl-4 pr-1 py-3">
                       <input
                         type="checkbox"
                         aria-label={`Select ${u.email}`}
                         checked={selectedUserIds.includes(u.id)}
                         onChange={() => toggleSelectUser(u.id)}
-                        className="rounded border-[#C9CDC2] text-[#E8693A] focus:ring-[#E8693A]"
+                        className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[#E8693A]"
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -1799,7 +1799,7 @@ export function AdminConsole() {
                           <div className="font-medium truncate group-hover/person:text-[#B4481C] dark:group-hover/person:text-[#E8693A] transition">
                             {u.name}
                           </div>
-                          <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">
+                          <div className="text-[12.5px] text-[var(--env-muted)] truncate">
                             {u.email}
                             {u.last_seen_at ? ` · Active ${relDate(u.last_seen_at)}` : ""}
                           </div>
@@ -1845,7 +1845,7 @@ export function AdminConsole() {
                         <StatusPill tone="neutral">Off</StatusPill>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] whitespace-nowrap">
+                    <td className="px-3 py-3 text-[12.5px] text-[var(--env-muted)] whitespace-nowrap">
                       {u.last_seen_at ? relDate(u.last_seen_at) : "Never"}
                     </td>
                     <td className="px-3 py-3">
@@ -1853,7 +1853,7 @@ export function AdminConsole() {
                         type="button"
                         onClick={() => handleChangeQuota(u)}
                         title="Change storage"
-                        className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE] mb-1 hover:text-[#B4481C] dark:hover:text-[#E8693A] hover:underline cursor-pointer"
+                        className="text-[12px] text-[var(--env-muted)] mb-1 hover:text-[var(--env-accent-ink)] dark:hover:text-[#E8693A] hover:underline cursor-pointer"
                       >
                         {formatBytes(u.storage_used_bytes)} of {formatBytes(u.storage_quota_bytes)}
                       </button>
@@ -1904,7 +1904,7 @@ export function AdminConsole() {
                   <h2 className="text-[16px] font-semibold truncate">
                     {detailData?.user?.name || "Mailbox details"}
                   </h2>
-                  <p className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">
+                  <p className="text-[12.5px] text-[var(--env-muted)] truncate">
                     {detailData?.user?.email}
                   </p>
                 </div>
@@ -1920,10 +1920,10 @@ export function AdminConsole() {
             </div>
 
             {detailLoading && !detailData ? (
-              <div className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">Loading mailbox details...</div>
+              <div className="text-[13px] text-[var(--env-muted)]">Loading mailbox details...</div>
             ) : detailData?.user ? (
               <>
-                <form onSubmit={handleSaveUserDetail} className="space-y-3 rounded-[14px] border border-[var(--env-card-border)] p-4">
+                <form onSubmit={handleSaveUserDetail} className="space-y-3 rounded-2xl border border-[var(--env-card-border)] p-4">
                   <div className="text-[13px] font-semibold">Profile, storage & forwarding</div>
                   <div>
                     <label className={labelCls}>Full name</label>
@@ -1946,7 +1946,7 @@ export function AdminConsole() {
                         className={inputCls}
                       />
                     </div>
-                    <div className="flex flex-col justify-end text-[12px] text-[#5A6370] dark:text-[#9AA3AE] pb-2">
+                    <div className="flex flex-col justify-end text-[12px] text-[var(--env-muted)] pb-2">
                       Used: {formatBytes(detailData.user.storage_used_bytes)}
                     </div>
                   </div>
@@ -1967,11 +1967,11 @@ export function AdminConsole() {
                   </div>
                 </form>
 
-                <div className="space-y-3 rounded-[14px] border border-[var(--env-card-border)] p-4">
+                <div className="space-y-3 rounded-2xl border border-[var(--env-card-border)] p-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="text-[13px] font-semibold">Two-factor authentication</div>
-                      <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                      <div className="text-[12px] text-[var(--env-muted)]">
                         {detailData.user.totp_enabled ? "Authenticator app enabled" : "Not configured"}
                       </div>
                     </div>
@@ -1994,7 +1994,7 @@ export function AdminConsole() {
                   <div className="pt-2 border-t border-[var(--env-card-border)] flex items-center justify-between gap-2">
                     <div>
                       <div className="text-[13px] font-semibold">Password</div>
-                      <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                      <div className="text-[12px] text-[var(--env-muted)]">
                         {detailData.user.must_change_password
                           ? "Change required at next sign-in"
                           : "Require a new password on next sign-in"}
@@ -2010,7 +2010,7 @@ export function AdminConsole() {
                   </div>
                 </div>
 
-                <div className="space-y-3 rounded-[14px] border border-[var(--env-card-border)] p-4">
+                <div className="space-y-3 rounded-2xl border border-[var(--env-card-border)] p-4">
                   <div className="flex items-center justify-between">
                     <div className="text-[13px] font-semibold">
                       Active sessions ({detailData.sessions.length})
@@ -2024,7 +2024,7 @@ export function AdminConsole() {
                     </button>
                   </div>
                   {detailData.sessions.length === 0 ? (
-                    <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                    <div className="text-[12px] text-[var(--env-muted)]">
                       No active web sessions.
                     </div>
                   ) : (
@@ -2032,10 +2032,10 @@ export function AdminConsole() {
                       {detailData.sessions.map((s) => (
                         <li
                           key={s.id}
-                          className="text-[12px] rounded-[10px] bg-[#F7F7F4] dark:bg-[#1B222B] px-3 py-2"
+                          className="text-[12px] rounded-xl bg-[var(--sl-muted)] px-3 py-2"
                         >
                           <div className="truncate font-medium">{s.user_agent || "Unknown device"}</div>
-                          <div className="text-[#5A6370] dark:text-[#9AA3AE]">
+                          <div className="text-[var(--env-muted)]">
                             {s.ip || "Unknown IP"} · Last active {relDate(s.last_seen_at)}
                           </div>
                         </li>
@@ -2044,12 +2044,12 @@ export function AdminConsole() {
                   )}
                 </div>
 
-                <div className="space-y-2 rounded-[14px] border border-[var(--env-card-border)] p-4">
+                <div className="space-y-2 rounded-2xl border border-[var(--env-card-border)] p-4">
                   <div className="text-[13px] font-semibold">
                     Aliases & shared inboxes ({detailData.aliases.length})
                   </div>
                   {detailData.aliases.length === 0 ? (
-                    <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                    <div className="text-[12px] text-[var(--env-muted)]">
                       Not a member of any aliases or shared inboxes.
                     </div>
                   ) : (
@@ -2057,7 +2057,7 @@ export function AdminConsole() {
                       {detailData.aliases.map((al) => (
                         <span
                           key={al.id}
-                          className="px-2.5 py-1 rounded-full text-[12px] bg-[#F1F2EC] dark:bg-[#1B222B]"
+                          className="px-2.5 py-1 rounded-full text-[12px] bg-[var(--sl-muted)] "
                         >
                           {al.address} ({al.type})
                         </span>
@@ -2067,17 +2067,17 @@ export function AdminConsole() {
                 </div>
 
                 {detailData.user.id !== actorId && (
-                  <div className="rounded-[14px] border border-[#C0262D]/30 bg-[#C0262D]/5 p-4 flex items-center justify-between gap-3">
+                  <div className="rounded-2xl border border-[#C0262D]/30 bg-[#C0262D]/5 p-4 flex items-center justify-between gap-3">
                     <div>
                       <div className="text-[13px] font-semibold text-[#C0262D]">Remove user</div>
-                      <div className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE]">
+                      <div className="text-[12px] text-[var(--env-muted)]">
                         Forward mail, convert to a shared mailbox, move mail, or delete.
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => openOffboard(detailData.user)}
-                      className="h-9 px-3 rounded-[10px] text-[12.5px] font-semibold bg-[#C0262D] text-white hover:opacity-90 shrink-0 cursor-pointer"
+                      className="h-9 px-3 rounded-full text-[12.5px] font-semibold bg-[#C0262D] text-white hover:opacity-90 shrink-0 cursor-pointer"
                     >
                       Remove
                     </button>
@@ -2102,7 +2102,7 @@ export function AdminConsole() {
 
       <form onSubmit={handleAddDomain} className={`${card} p-4 flex flex-wrap gap-2`}>
         <div className="relative flex-1 min-w-[220px]">
-          <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AA3AE]" />
+          <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--env-muted)]" />
           <input
             required
             value={newDomainName}
@@ -2130,16 +2130,16 @@ export function AdminConsole() {
                 onClick={() => setOpenDomainId(open ? "" : d.id)}
                 className="w-full px-5 py-4 flex flex-wrap items-center gap-3 text-left cursor-pointer"
               >
-                <span className="h-9 w-9 rounded-[10px] bg-[#F1F2EC] dark:bg-[#1B222B] grid place-items-center">
-                  <Globe className="h-4 w-4 text-[#5A6370] dark:text-[#9AA3AE]" strokeWidth={1.75} />
+                <span className="h-9 w-9 rounded-xl bg-[var(--sl-muted)] grid place-items-center">
+                  <Globe className="h-4 w-4 text-[var(--env-muted)]" strokeWidth={1.75} />
                 </span>
                 <span className="text-[14px] font-medium flex-1 min-w-[140px]">{d.name}</span>
                 {d.verified ? <StatusPill tone="success">Receiving mail</StatusPill> : <StatusPill tone="warning">DNS records needed</StatusPill>}
                 {sendingPill(d)}
-                <ChevronRight className={`h-4 w-4 text-[#9AA3AE] transition ${open ? "rotate-90" : ""}`} />
+                <ChevronRight className={`h-4 w-4 text-[var(--env-muted)] transition ${open ? "rotate-90" : ""}`} />
               </button>
               {open && (
-                <div className="px-5 pb-5 space-y-5 border-t border-[#EEF0E9] dark:border-[#262E38] pt-5">
+                <div className="px-5 pb-5 space-y-5 border-t border-[var(--env-border-subtle)] pt-5">
                   <DnsSetupCard
                     domain={d}
                     verifyResult={verifyResults[d.id]}
@@ -2148,7 +2148,7 @@ export function AdminConsole() {
                     onVerified={loadAll}
                     hideTitle
                   />
-                  <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-[#EEF0E9] dark:border-[#262E38]">
+                  <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--env-border-subtle)]">
                     <div>
                       <label className={labelCls}>Catch-all</label>
                       <ZinqSelect
@@ -2169,7 +2169,7 @@ export function AdminConsole() {
                       <button
                         type="button"
                         onClick={() => handleDeleteDomain(d.id, d.name)}
-                        className="inline-flex items-center gap-1.5 h-10 px-3 rounded-[10px] text-[13px] font-semibold text-[#C0262D] hover:bg-[#C0262D]/10 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-10 px-3 rounded-full text-[13px] font-semibold text-[#C0262D] hover:bg-[#C0262D]/10 transition cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" /> Remove domain
                       </button>
@@ -2216,15 +2216,15 @@ export function AdminConsole() {
                 key={t.id}
                 type="button"
                 onClick={() => setAliasType(t.id)}
-                className={`p-3.5 rounded-[12px] border text-left transition cursor-pointer ${
+                className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
                   aliasType === t.id
-                    ? "border-[#E8693A] bg-[#FDF1EB] dark:bg-[#E8693A]/10"
-                    : "border-[#E3E6DE] dark:border-[#262E38] hover:border-[#C9CDC2]"
+                    ? "border-[var(--env-accent)] bg-[var(--env-accent-soft)] "
+                    : "border-[var(--env-card-border)] hover:border-[var(--env-muted)]"
                 }`}
               >
-                <t.icon className={`h-4 w-4 ${aliasType === t.id ? "text-[#B4481C] dark:text-[#E8693A]" : "text-[#5A6370]"}`} strokeWidth={1.75} />
+                <t.icon className={`h-4 w-4 ${aliasType === t.id ? "text-[var(--env-accent-ink)]" : "text-[var(--env-muted)]"}`} strokeWidth={1.75} />
                 <div className="mt-2 text-[13.5px] font-semibold">{t.title}</div>
-                <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">{t.text}</div>
+                <div className="text-[12.5px] text-[var(--env-muted)]">{t.text}</div>
               </button>
             ))}
           </div>
@@ -2284,7 +2284,7 @@ export function AdminConsole() {
             action={!showAliasForm && <button type="button" className={btnPrimary} onClick={() => setShowAliasForm(true)}><Plus className="h-4 w-4" />New address</button>}
           />
         ) : (
-          <ul className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+          <ul className="divide-y divide-[var(--env-border-subtle)]">
             {aliases.map((a) => {
               const t = aliasTypes.find((x) => x.id === a.type) || aliasTypes[2];
               const isEditing = editingAliasId === a.id;
@@ -2297,21 +2297,21 @@ export function AdminConsole() {
               return (
                 <li key={a.id} className="group px-5 py-3.5">
                   <div className="flex items-center gap-3">
-                    <span className="h-9 w-9 rounded-[10px] bg-[#F1F2EC] dark:bg-[#1B222B] grid place-items-center shrink-0">
-                      <t.icon className="h-4 w-4 text-[#5A6370] dark:text-[#9AA3AE]" strokeWidth={1.75} />
+                    <span className="h-9 w-9 rounded-xl bg-[var(--sl-muted)] grid place-items-center shrink-0">
+                      <t.icon className="h-4 w-4 text-[var(--env-muted)]" strokeWidth={1.75} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[13.5px] font-medium">{a.address}</span>
                         <StatusPill tone="neutral">{t.title}</StatusPill>
                         {a.type === "shared" && a.stats && (
-                          <span className="text-[11.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+                          <span className="text-[11.5px] text-[var(--env-muted)]">
                             {a.stats.openCount} open
                             {a.stats.unassignedCount > 0 ? ` · ${a.stats.unassignedCount} unassigned` : ""}
                           </span>
                         )}
                       </div>
-                      <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE] truncate">
+                      <div className="text-[12.5px] text-[var(--env-muted)] truncate">
                         Delivers to {a.targets.join(", ")}
                       </div>
                     </div>
@@ -2333,7 +2333,7 @@ export function AdminConsole() {
                     <form onSubmit={(e) => handleUpdateAlias(e, a)} className="mt-3 pl-12 space-y-3">
                       {users.length > 0 && (
                         <div>
-                          <div className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE] mb-1.5">
+                          <div className="text-[12px] font-medium text-[var(--env-muted)] mb-1.5">
                             {a.type === "shared" ? "Team members with access" : "Quick-select team members"}
                           </div>
                           <div className="flex flex-wrap gap-1.5">
@@ -2346,8 +2346,8 @@ export function AdminConsole() {
                                   onClick={() => toggleEditTarget(u.email)}
                                   className={`px-2.5 py-1 rounded-full text-[12px] border transition cursor-pointer ${
                                     active
-                                      ? "border-[#E8693A] bg-[#FDF1EB] text-[#B4481C] dark:bg-[#E8693A]/15 dark:text-[#E8693A] font-medium"
-                                      : "border-[#E3E6DE] dark:border-[#262E38] text-[#5A6370] dark:text-[#9AA3AE] hover:border-[#C9CDC2]"
+                                      ? "border-[var(--env-accent)] bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)] dark:bg-[#E8693A]/15 font-medium"
+                                      : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:border-[var(--env-muted)]"
                                   }`}
                                 >
                                   {u.email}
@@ -2372,11 +2372,11 @@ export function AdminConsole() {
                       </div>
 
                       {a.type === "shared" && (
-                        <div className="space-y-4 pt-2 border-t border-[#EEF0E9] dark:border-[#262E38]">
+                        <div className="space-y-4 pt-2 border-t border-[var(--env-border-subtle)]">
                           {Array.from(selectedTargets).length > 0 && (
                             <div>
                               <div className={labelCls}>Read &amp; send-as delegation</div>
-                              <p className="text-[12px] text-[#5A6370] dark:text-[#9AA3AE] mb-2">
+                              <p className="text-[12px] text-[var(--env-muted)] mb-2">
                                 Choose who may read this shared mailbox and who may send as {a.address}.
                               </p>
                               <div className="space-y-1.5">
@@ -2387,16 +2387,16 @@ export function AdminConsole() {
                                   return (
                                     <div
                                       key={email}
-                                      className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-[#F7F7F4] dark:bg-[#1B222B] px-3 py-2"
+                                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--sl-muted)] px-3 py-2"
                                     >
                                       <span className="text-[12.5px] font-medium truncate">{email}</span>
                                       <div className="flex items-center gap-4 text-[12px]">
-                                        <label className="inline-flex items-center gap-1.5 text-[#5A6370] dark:text-[#9AA3AE] cursor-pointer">
+                                        <label className="inline-flex items-center gap-1.5 text-[var(--env-muted)] cursor-pointer">
                                           <input
                                             type="checkbox"
                                             checked
                                             onChange={() => toggleEditTarget(email)}
-                                            className="rounded accent-[#C94A1E]"
+                                            className="rounded accent-[var(--env-accent)]"
                                           />
                                           Read
                                         </label>
@@ -2410,7 +2410,7 @@ export function AdminConsole() {
                                                 [email]: e.target.checked ? "member" : "readonly",
                                               }))
                                             }
-                                            className="rounded accent-[#C94A1E]"
+                                            className="rounded accent-[var(--env-accent)]"
                                           />
                                           Send as
                                         </label>
@@ -2424,7 +2424,7 @@ export function AdminConsole() {
                                                 [email]: e.target.checked ? "manager" : "member",
                                               }))
                                             }
-                                            className="rounded accent-[#C94A1E]"
+                                            className="rounded accent-[var(--env-accent)]"
                                           />
                                           Manager
                                         </label>
@@ -2469,7 +2469,7 @@ export function AdminConsole() {
                                       autoReplyEnabled: e.target.checked,
                                     }))
                                   }
-                                  className="rounded border-[#C9CDC2] text-[#E8693A] focus:ring-[#E8693A]"
+                                  className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[#E8693A]"
                                 />
                                 <span>Auto-acknowledge incoming mail</span>
                               </label>
@@ -2477,7 +2477,7 @@ export function AdminConsole() {
                           </div>
 
                           {editSharedSettings.autoReplyEnabled && (
-                            <div className="space-y-2 rounded-[12px] border border-[#E3E6DE] dark:border-[#262E38] p-3">
+                            <div className="space-y-2 rounded-2xl border border-[var(--env-card-border)] p-3">
                               <div>
                                 <label className={labelCls}>Auto-reply subject</label>
                                 <input
@@ -2529,7 +2529,7 @@ export function AdminConsole() {
                       )}
 
                       {a.type === "group" && (
-                        <div className="pt-2 border-t border-[#EEF0E9] dark:border-[#262E38]">
+                        <div className="pt-2 border-t border-[var(--env-border-subtle)]">
                           <label className={labelCls}>Who can email this group</label>
                           <ZinqSelect
                             aria-label="Who can email this group"
@@ -2567,11 +2567,11 @@ export function AdminConsole() {
   const settingsPage = (
     <div className="space-y-5">
       <PageHeader title="Settings" subtitle="Your organisation's name and the defaults for new mailboxes." />
-      <form onSubmit={handleSaveOrg} className={`${card} divide-y divide-[#EEF0E9] dark:divide-[#262E38]`}>
+      <form onSubmit={handleSaveOrg} className={`${card} divide-y divide-[var(--env-border-subtle)]`}>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
             <div className="text-[14px] font-semibold">Organisation name</div>
-            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">Shown to your team and on invoices.</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">Shown to your team and on invoices.</div>
           </div>
           <div className="md:col-span-2">
             <input required value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder="Your company" className={`${inputCls} max-w-md`} />
@@ -2580,7 +2580,7 @@ export function AdminConsole() {
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
             <div className="text-[14px] font-semibold">Storage per mailbox</div>
-            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="text-[12.5px] text-[var(--env-muted)]">
               New mailboxes get this size. You can change one mailbox on the Mailboxes page.
               {pooledQuota > 0 ? ` Your plan has ${formatBytes(pooledQuota)} to share.` : ""}
             </div>
@@ -2595,7 +2595,7 @@ export function AdminConsole() {
               onChange={(e) => setDefaultQuotaMb(Math.max(1, Number(e.target.value)) * 1024)}
               className={`${inputCls} w-28`}
             />
-            <span className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE] whitespace-nowrap">GB per mailbox</span>
+            <span className="text-[13px] text-[var(--env-muted)] whitespace-nowrap">GB per mailbox</span>
           </div>
           <label className="md:col-start-2 md:col-span-2 flex items-center gap-2 text-[13px] cursor-pointer">
             <input
@@ -2610,28 +2610,28 @@ export function AdminConsole() {
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
             <div className="text-[14px] font-semibold">Webmail address</div>
-            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">Where your team signs in.</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">Where your team signs in.</div>
           </div>
           <div className="md:col-span-2 text-[13px] flex items-center">{typeof window !== "undefined" ? window.location.host : ""}</div>
         </div>
-        <div className="p-4 flex justify-end bg-[#FAFAF7] dark:bg-[#11151B] rounded-b-[14px]">
+        <div className="p-4 flex justify-end bg-[var(--sl-muted)] rounded-b-[14px]">
           <button type="submit" className={btnPrimary}>
             Save changes
           </button>
         </div>
       </form>
 
-      <form onSubmit={handleSaveMailPolicy} className={`${card} divide-y divide-[#EEF0E9] dark:divide-[#262E38]`}>
+      <form onSubmit={handleSaveMailPolicy} className={`${card} divide-y divide-[var(--env-border-subtle)]`}>
         <div className="p-5">
           <div className="text-[15px] font-semibold">Organisation mail policies</div>
-          <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+          <div className="text-[12.5px] text-[var(--env-muted)]">
             Enforced across every mailbox in your organisation.
           </div>
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
             <div className="text-[14px] font-semibold">Org-wide signature or footer</div>
-            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="text-[12.5px] text-[var(--env-muted)]">
               One HTML block appended to all outgoing mail from your organisation. Users cannot remove it.
             </div>
             <label className="mt-3 inline-flex items-center gap-2 text-[13px] font-medium cursor-pointer">
@@ -2639,7 +2639,7 @@ export function AdminConsole() {
                 type="checkbox"
                 checked={policyDisclaimerEnabled}
                 onChange={(e) => setPolicyDisclaimerEnabled(e.target.checked)}
-                className="rounded border-[#C9CDC2] text-[#C94A1E] focus:ring-[#C94A1E]"
+                className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[#C94A1E]"
               />
               Enable footer on outgoing mail
             </label>
@@ -2653,12 +2653,12 @@ export function AdminConsole() {
               className={`${inputCls} !h-auto py-2 max-w-xl font-mono text-[12.5px]`}
             />
             {policyDisclaimer.trim() && (
-              <div className="max-w-xl rounded-lg border border-[var(--env-card-border)] bg-[#F8F9FB] dark:bg-[#0D0F13] p-3">
+              <div className="max-w-xl rounded-xl border border-[var(--env-card-border)] bg-[#F8F9FB] dark:bg-[#0D0F13] p-3">
                 <div className="text-[11.5px] font-medium text-[var(--env-muted)] mb-1.5">
                   Preview {policyDisclaimerEnabled ? "(active)" : "(turned off)"}
                 </div>
                 <div
-                  className="text-[12.5px] text-[#4B5563] dark:text-[#B4BBC4] border-t border-[var(--env-card-border)] pt-2"
+                  className="text-[12.5px] text-[var(--env-muted)] border-t border-[var(--env-card-border)] pt-2"
                   dangerouslySetInnerHTML={{ __html: policyDisclaimer }}
                 />
               </div>
@@ -2668,7 +2668,7 @@ export function AdminConsole() {
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
             <div className="text-[14px] font-semibold">Blocked attachment types</div>
-            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="text-[12.5px] text-[var(--env-muted)]">
               Comma-separated file extensions blocked on outbound mail (in addition to executables).
             </div>
           </div>
@@ -2684,7 +2684,7 @@ export function AdminConsole() {
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
             <div className="text-[14px] font-semibold">Max attachment size (MB)</div>
-            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="text-[12.5px] text-[var(--env-muted)]">
               Set to 0 to use your plan&apos;s default limit.
             </div>
           </div>
@@ -2702,7 +2702,7 @@ export function AdminConsole() {
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
             <div className="text-[14px] font-semibold">Compliance auto-BCC</div>
-            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="text-[12.5px] text-[var(--env-muted)]">
               Silently copy all outgoing mail to an archive mailbox.
             </div>
           </div>
@@ -2716,24 +2716,24 @@ export function AdminConsole() {
             />
           </div>
         </div>
-        <div className="p-4 flex justify-end bg-[#FAFAF7] dark:bg-[#11151B] rounded-b-[14px]">
+        <div className="p-4 flex justify-end bg-[var(--sl-muted)] rounded-b-[14px]">
           <button type="submit" disabled={savingPolicy} className={btnPrimary}>
             {savingPolicy ? "Saving..." : "Save mail policies"}
           </button>
         </div>
       </form>
 
-      <div className={`${card} divide-y divide-[#EEF0E9] dark:divide-[#262E38]`}>
+      <div className={`${card} divide-y divide-[var(--env-border-subtle)]`}>
         <div className="p-5">
           <div className="text-[15px] font-semibold">Workspace logo &amp; BIMI</div>
-          <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+          <div className="text-[12.5px] text-[var(--env-muted)]">
             Show your company logo in Zinq Mail and publish a BIMI record so supported email clients display your brand next to your emails.
           </div>
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4 items-center">
           <div>
             <div className="text-[14px] font-semibold">Organisation logo</div>
-            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="text-[12.5px] text-[var(--env-muted)]">
               PNG, JPEG, WebP, or SVG (max 300 KB).
             </div>
           </div>
@@ -2741,10 +2741,10 @@ export function AdminConsole() {
             {orgLogoUrl ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={orgLogoUrl} alt={orgDisplayName} className="h-11 w-11 rounded-[10px] object-contain border border-[#E3E6DE] dark:border-[#262E38] bg-white p-1" />
+                <img src={orgLogoUrl} alt={orgDisplayName} className="h-11 w-11 rounded-xl object-contain border border-[var(--env-card-border)] bg-white p-1" />
               </>
             ) : (
-              <span className="h-11 w-11 rounded-[10px] bg-[#E8693A] text-[#11151B] grid place-items-center font-bold">
+              <span className="h-11 w-11 rounded-xl bg-[var(--env-accent)] text-[var(--env-text)] grid place-items-center font-bold">
                 {orgDisplayName.slice(0, 1).toUpperCase()}
               </span>
             )}
@@ -2773,7 +2773,7 @@ export function AdminConsole() {
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
             <div className="text-[14px] font-semibold">BIMI SVG logo</div>
-            <div className="text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="text-[12.5px] text-[var(--env-muted)]">
               Gmail and Apple Mail require the strict <strong className="font-semibold">SVG Tiny PS</strong> format (a normal SVG export will often be ignored). Requires DMARC set to <code className="font-mono">p=quarantine</code> or <code className="font-mono">p=reject</code>.
             </div>
           </div>
@@ -2803,12 +2803,12 @@ export function AdminConsole() {
               )}
             </div>
             {bimiSvg && primaryDomain && (
-              <div className="rounded-[10px] bg-[#F7F7F4] dark:bg-[#0D1014] border border-[#E3E6DE] dark:border-[#262E38] p-3 text-[12px] space-y-1">
-                <div className="font-semibold text-[#5A6370] dark:text-[#9AA3AE]">
+              <div className="rounded-xl bg-[var(--sl-muted)] border border-[var(--env-card-border)] p-3 text-[12px] space-y-1">
+                <div className="font-semibold text-[var(--env-muted)]">
                   Add this TXT record to your DNS for {primaryDomain}:
                 </div>
                 <div className="font-mono break-all">
-                  <span className="text-[#B4481C] dark:text-[#E8693A]">default._bimi.{primaryDomain}</span>
+                  <span className="text-[var(--env-accent-ink)]">default._bimi.{primaryDomain}</span>
                   {" → "}
                   {`v=BIMI1; l=${typeof window !== "undefined" ? window.location.origin : "https://app.zinqmail.com"}/api/bimi/logo.svg?domain=${primaryDomain};`}
                 </div>
@@ -2837,7 +2837,7 @@ export function AdminConsole() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
-              <thead className="text-[12px] font-medium text-[#5A6370] dark:text-[#9AA3AE] border-b border-[var(--env-card-border)]">
+              <thead className="text-[12px] font-medium text-[var(--env-muted)] border-b border-[var(--env-card-border)]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Date</th>
                   <th className="px-3 py-3 font-semibold">Sender</th>
@@ -2847,7 +2847,7 @@ export function AdminConsole() {
                   <th className="px-4 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+              <tbody className="divide-y divide-[var(--env-border-subtle)]">
                 {quarantineItems.map((q) => (
                   <tr key={q.id} className="hover:bg-[var(--env-row-hover)]">
                     <td className="px-4 py-3 whitespace-nowrap text-[12.5px] text-[var(--env-muted)]">
@@ -2908,7 +2908,7 @@ export function AdminConsole() {
           color: "var(--env-sidebar-fg)",
           borderColor: "var(--env-sidebar-border)",
         }}
-        className="hidden lg:flex w-[248px] shrink-0 flex-col border-r sticky top-0 h-screen"
+        className="hidden lg:flex w-[236px] shrink-0 flex-col sticky top-0 h-screen"
       >
         <div className="px-4 pt-4 pb-3 flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -2920,19 +2920,19 @@ export function AdminConsole() {
         <div
           style={{
             backgroundColor: "var(--env-card-bg)",
-            borderColor: "var(--env-card-border)",
+            boxShadow: "var(--sl-shadow-soft)",
           }}
-          className="mx-3 mb-3 flex items-center gap-2.5 p-2.5 rounded-lg border"
+          className="mx-3 mb-3 flex items-center gap-2.5 p-2.5 rounded-2xl"
         >
           {orgLogoUrl ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={orgLogoUrl} alt={orgDisplayName} className="w-8 h-8 shrink-0 rounded-md object-contain bg-white p-0.5" />
+              <img src={orgLogoUrl} alt={orgDisplayName} className="w-8 h-8 shrink-0 rounded-lg object-contain bg-white p-0.5" />
             </>
           ) : (
             <span
               style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
-              className="w-8 h-8 shrink-0 rounded-md grid place-items-center font-semibold text-[13px]"
+              className="w-8 h-8 shrink-0 rounded-lg grid place-items-center font-semibold text-[13px]"
             >
               {orgDisplayName.slice(0, 1).toUpperCase()}
             </span>
@@ -2957,9 +2957,9 @@ export function AdminConsole() {
                       key={key}
                       type="button"
                       onClick={() => setTab(key)}
-                      style={active ? { backgroundColor: "var(--env-nav-active)" } : undefined}
-                      className={`relative w-full h-8.5 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] transition cursor-pointer ${
-                        active ? "font-semibold text-[var(--env-sidebar-fg)]" : "text-[var(--env-sidebar-muted)] hover:bg-[var(--env-sidebar-hover)] hover:text-[var(--env-sidebar-fg)]"
+                      style={active ? { backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" } : undefined}
+                      className={`relative w-full h-9 px-3 rounded-full flex items-center gap-2.5 text-[13px] transition-all duration-200 cursor-pointer ${
+                        active ? "font-medium text-[var(--env-accent-ink)]" : "text-[var(--env-sidebar-muted)] hover:bg-[var(--env-sidebar-hover)] hover:text-[var(--env-sidebar-fg)]"
                       }`}
                     >
                       <Icon className={`h-4 w-4 ${active ? "text-[var(--env-accent-ink)]" : "opacity-75"}`} strokeWidth={1.75} />
@@ -2977,15 +2977,15 @@ export function AdminConsole() {
           ))}
         </nav>
 
-        <div className="p-3 space-y-2 border-t border-[var(--env-sidebar-border)]">
+        <div className="p-3 space-y-0.5">
           {isPlatformAdmin && (
-            <Link href="/superadmin" className="h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition">
+            <Link href="/superadmin" className="h-9 px-2.5 rounded-full flex items-center gap-2.5 text-[13px] text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition">
               <ShieldCheck className="h-4 w-4 text-[var(--env-accent-ink)]" strokeWidth={1.75} />
               <span className="flex-1">Platform admin</span>
               <ArrowUpRight className="h-3.5 w-3.5 text-[var(--env-sidebar-muted)]" />
             </Link>
           )}
-          <Link href="/" className="h-9 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition">
+          <Link href="/" className="h-9 px-2.5 rounded-full flex items-center gap-2.5 text-[13px] text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition">
             <Mail className="h-4 w-4 text-[var(--env-sidebar-muted)]" strokeWidth={1.75} />
             <span className="flex-1">Open webmail</span>
             <ArrowUpRight className="h-3.5 w-3.5 text-[var(--env-sidebar-muted)]" />
@@ -2995,15 +2995,12 @@ export function AdminConsole() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <header
-          style={{
-            backgroundColor: "var(--env-card-bg)",
-            borderColor: "var(--env-card-border)",
-          }}
-          className="h-[52px] shrink-0 border-b sticky top-0 z-20 px-5 lg:px-8 flex items-center justify-between gap-4"
+          style={{ backgroundColor: "var(--env-canvas-bg)" }}
+          className="h-14 shrink-0 sticky top-0 z-20 px-4 lg:pl-2 lg:pr-5 flex items-center justify-between gap-4"
         >
           <div className="flex items-center gap-2 text-[13px] min-w-0">
-            <span className="text-[#5A6370] dark:text-[#9AA3AE] truncate">{orgDisplayName}</span>
-            <ChevronRight className="h-3.5 w-3.5 text-[#9AA3AE]" />
+            <span className="text-[var(--env-muted)] truncate">{orgDisplayName}</span>
+            <ChevronRight className="h-3.5 w-3.5 text-[var(--env-muted)]" />
             <span className="font-medium truncate">{activeLabel}</span>
           </div>
           <div className="flex items-center gap-2">
@@ -3012,21 +3009,22 @@ export function AdminConsole() {
                 <StatusPill tone="warning">A domain needs DNS</StatusPill>
               </button>
             )}
-            <Link href="/" className="lg:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] text-[13px] font-medium">
+            <Link href="/" className="lg:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[var(--env-card-border)] text-[13px] font-medium">
               <Send className="h-3.5 w-3.5" /> Mail
             </Link>
           </div>
         </header>
 
-        <div className="lg:hidden border-b border-[#E3E6DE] dark:border-[#262E38] overflow-x-auto">
-          <div className="flex gap-1 px-4 py-2 w-max">
+        <div className="lg:hidden overflow-x-auto">
+          <div className="flex gap-1 px-3 pb-2.5 w-max">
             {allItems.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setTab(key)}
-                className={`h-8 px-3 rounded-lg text-[13px] font-medium whitespace-nowrap cursor-pointer ${
-                  tab === key ? "bg-[#11151B] text-[#EEF1EA] dark:bg-[#EEF1EA] dark:text-[#11151B]" : "text-[#5A6370] dark:text-[#9AA3AE]"
+                style={tab === key ? { backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" } : undefined}
+                className={`h-9 px-3.5 rounded-full text-[13px] font-medium whitespace-nowrap cursor-pointer transition-all duration-200 ${
+                  tab === key ? "text-[var(--env-accent-ink)]" : "text-[var(--env-muted)]"
                 }`}
               >
                 {label}
@@ -3035,7 +3033,10 @@ export function AdminConsole() {
           </div>
         </div>
 
-        <main className="flex-1 px-5 lg:px-8 py-7">
+        <main
+          style={{ backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" }}
+          className="flex-1 mx-2 mb-2 sm:mx-3 sm:mb-3 lg:ml-0 rounded-3xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
+        >
           <div className="max-w-6xl mx-auto">
             {tab === "overview" && overview}
             {tab === "users" && mailboxes}
@@ -3066,7 +3067,7 @@ export function AdminConsole() {
           <form
             onSubmit={handleOffboardSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-6 space-y-4 shadow-xl"
+            className="w-full max-w-md rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-6 space-y-4 shadow-xl"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -3081,7 +3082,7 @@ export function AdminConsole() {
             </div>
 
             <div className="space-y-2.5 text-[13px]">
-              <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-[var(--env-card-border)] cursor-pointer">
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-[var(--env-card-border)] cursor-pointer">
                 <input
                   type="radio"
                   name="offboardMode"
@@ -3110,7 +3111,7 @@ export function AdminConsole() {
                 </div>
               )}
 
-              <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-[var(--env-card-border)] cursor-pointer">
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-[var(--env-card-border)] cursor-pointer">
                 <input
                   type="radio"
                   name="offboardMode"
@@ -3147,7 +3148,7 @@ export function AdminConsole() {
                 </div>
               )}
 
-              <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-[var(--env-card-border)] cursor-pointer">
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-[var(--env-card-border)] cursor-pointer">
                 <input
                   type="radio"
                   name="offboardMode"
@@ -3177,7 +3178,7 @@ export function AdminConsole() {
                 </div>
               )}
 
-              <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-[var(--env-card-border)] cursor-pointer">
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl border border-[var(--env-card-border)] cursor-pointer">
                 <input
                   type="radio"
                   name="offboardMode"
@@ -3201,7 +3202,7 @@ export function AdminConsole() {
               <button
                 type="submit"
                 disabled={offboardBusy}
-                className="h-9 px-3.5 rounded-lg bg-[#C0262D] hover:bg-[#A31F25] text-white text-[13px] font-medium transition cursor-pointer disabled:opacity-50"
+                className="h-9 px-3.5 rounded-full bg-[#C0262D] hover:bg-[#A31F25] text-white text-[13px] font-medium transition cursor-pointer disabled:opacity-50"
               >
                 {offboardBusy ? "Removing..." : "Remove user"}
               </button>
@@ -3211,8 +3212,8 @@ export function AdminConsole() {
       )}
 
       {toast && (
-        <div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 h-11 rounded-[12px] bg-[#11151B] text-[#EEF1EA] text-[13px] font-medium shadow-lg">
-          <CheckCircle2 className="h-4 w-4 text-[#E8693A]" />
+        <div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 h-11 rounded-2xl bg-[#11151B] text-[#EEF1EA] text-[13px] font-medium shadow-lg">
+          <CheckCircle2 className="h-4 w-4 text-[var(--env-accent-ink)]" />
           {toast}
         </div>
       )}

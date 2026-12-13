@@ -180,9 +180,9 @@ export function AuthView({
         <div
           style={{
             backgroundColor: "var(--env-card-bg)",
-            borderColor: "var(--env-card-border)",
+            boxShadow: "var(--sl-shadow-soft)",
           }}
-          className="w-full max-w-[400px] rounded-xl border p-7 sm:p-8"
+          className="w-full max-w-[400px] rounded-3xl p-7 sm:p-8"
         >
           <div className="mb-6">
             <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
@@ -196,13 +196,13 @@ export function AuthView({
           </div>
 
           {error && (
-            <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
+            <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
               {error}
             </div>
           )}
 
           {notice && !error && (
-            <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300">
+            <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300">
               {notice}
             </div>
           )}
@@ -224,14 +224,14 @@ export function AuthView({
                 type="button"
                 onClick={cancelDeletion}
                 disabled={loading}
-                className="w-full h-9 rounded-md btn-zinq-primary text-sm font-medium cursor-pointer disabled:opacity-50"
+                className="w-full h-9 rounded-full sl-btn-primary text-sm font-medium cursor-pointer disabled:opacity-50"
               >
                 {loading ? "Cancelling..." : "Cancel deletion"}
               </button>
               <button
                 type="button"
                 onClick={() => setDeletion(null)}
-                className="w-full h-9 rounded-md border border-[var(--env-card-border)] text-sm cursor-pointer"
+                className="w-full h-9 rounded-full border border-[var(--env-card-border)] text-sm cursor-pointer"
               >
                 Keep the deletion
               </button>
@@ -294,7 +294,7 @@ export function AuthView({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="At least 10 characters"
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-input-bg)] text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-input-bg)] text-sm"
                 />
               </div>
               <div>
@@ -308,13 +308,13 @@ export function AuthView({
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
                   placeholder="Repeat password"
-                  className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-input-bg)] text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-input-bg)] text-sm"
                 />
               </div>
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-lg bg-[#C94A1E] hover:bg-[#B13D16] text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
               >
                 {loading ? "Saving..." : "Set password and sign in"}
               </button>
@@ -332,7 +332,7 @@ export function AuthView({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={`name@${domains[0]?.name || "yourcompany.com"}`}
-                  className="w-full h-9 px-3 rounded-md border border-[var(--env-card-border)] bg-transparent text-sm transition zinq-input-focus"
+                  className="w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-transparent text-sm transition zinq-input-focus"
                 />
               </div>
               <div>
@@ -345,7 +345,7 @@ export function AuthView({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full h-9 px-3 rounded-md border border-[var(--env-card-border)] bg-transparent text-sm transition zinq-input-focus"
+                  className="w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-transparent text-sm transition zinq-input-focus"
                 />
                 <div className="mt-1.5 flex justify-end">
                   <Link
@@ -369,14 +369,14 @@ export function AuthView({
                     onChange={(e) => setTotpCode(e.target.value)}
                     placeholder="123456 or ABCD-EFGH"
                     style={{ borderColor: "var(--env-card-border)" }}
-                    className="w-full h-10 px-3 rounded-lg border bg-transparent text-sm font-mono tracking-widest transition focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20"
+                    className="w-full h-10 px-3 rounded-xl border bg-transparent text-sm font-mono tracking-widest transition focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20"
                   />
                 </div>
               )}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-9 rounded-md btn-zinq-primary text-sm font-medium flex items-center justify-center cursor-pointer"
+                className="w-full h-9 rounded-full sl-btn-primary text-sm font-medium flex items-center justify-center cursor-pointer"
               >
                 {loading ? "Signing in..." : "Sign in"}
               </button>
@@ -396,7 +396,7 @@ export function AuthView({
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your full name"
                   style={{ borderColor: "var(--env-card-border)" }}
-                  className="w-full h-9 px-3 rounded-md border bg-transparent text-sm focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20"
+                  className="w-full h-9 px-3 rounded-xl border bg-transparent text-sm focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20"
                 />
               </div>
               <div>
@@ -405,7 +405,7 @@ export function AuthView({
                 </label>
                 <div
                   style={{ borderColor: "var(--env-card-border)" }}
-                  className="flex rounded-md border bg-transparent overflow-hidden focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20"
+                  className="flex rounded-lg border bg-transparent overflow-hidden focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20"
                 >
                   <input
                     type="text"
@@ -446,7 +446,7 @@ export function AuthView({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-9 rounded-md btn-zinq-primary text-sm font-medium flex items-center justify-center cursor-pointer"
+                className="w-full h-9 rounded-full sl-btn-primary text-sm font-medium flex items-center justify-center cursor-pointer"
               >
                 {loading ? "Creating..." : "Create mailbox"}
               </button>
@@ -473,7 +473,7 @@ export function AuthView({
                 onClick={handleDemo}
                 disabled={loading}
                 style={{ borderColor: "var(--env-card-border)" }}
-                className="w-full h-9 rounded-md border text-xs font-medium hover:bg-[var(--env-row-hover)] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full h-9 rounded-full border text-xs font-medium hover:bg-[var(--env-row-hover)] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Terminal className="h-3.5 w-3.5 text-[var(--env-muted)]" />
                 Open demo inbox

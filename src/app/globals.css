@@ -649,3 +649,27 @@ select {
 .sl-shadow-float {
   box-shadow: var(--sl-shadow-float);
 }
+
+/* Starlight primary button: same-hue sheen, fine top highlight, small tinted shadow */
+.sl-btn-primary {
+  background: var(--sl-gradient-primary);
+  color: var(--sl-primary-fg);
+  box-shadow: var(--sl-shadow-glow);
+  transition: filter 200ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.sl-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.sl-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+  filter: brightness(0.95);
+}
+.sl-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-btn-primary:active:not(:disabled) {
+    transform: none;
+  }
+}

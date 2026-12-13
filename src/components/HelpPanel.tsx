@@ -92,9 +92,9 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
   }
 
   const input =
-    "w-full rounded-md border px-3 text-sm bg-[var(--env-canvas-bg)] border-[var(--env-card-border)] focus:outline-none focus:border-[var(--env-accent)]";
+    "w-full rounded-xl border px-3 text-sm bg-[var(--env-canvas-bg)] border-[var(--env-card-border)] focus:outline-none focus:border-[var(--env-accent)]";
   const secondary =
-    "h-9 px-3 rounded-md border text-sm font-medium border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50";
+    "h-9 px-3 rounded-full border text-sm font-medium border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50";
 
   return (
     <div
@@ -107,14 +107,14 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
         aria-label="Help"
         onClick={(e) => e.stopPropagation()}
         style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
-        className="w-full max-w-lg max-h-[88vh] rounded-xl border shadow-2xl flex flex-col overflow-hidden text-[#111827] dark:text-[#EEF1EA]"
+        className="w-full max-w-lg max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden text-[var(--env-text)] "
       >
         <div className="px-5 py-3.5 border-b border-[var(--env-card-border)] flex items-center gap-2">
           {view === "contact" && (
             <button
               type="button"
               onClick={() => setView("search")}
-              className="p-1.5 -ml-1.5 rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+              className="p-1.5 -ml-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
               aria-label="Back to help"
               title="Back"
             >
@@ -127,7 +127,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
             aria-label="Close help"
             title="Close"
           >
@@ -160,7 +160,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                         href={`/docs/${h.slug}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="block px-1 py-2.5 rounded-md hover:bg-[var(--env-row-hover)]"
+                        className="block px-1 py-2.5 rounded-lg hover:bg-[var(--env-row-hover)]"
                       >
                         <div className="text-[14px] font-medium">{h.title}</div>
                         <div className="text-[13px] text-[var(--env-muted)] line-clamp-2">{h.description}</div>
@@ -237,7 +237,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
               </p>
               {error && <p className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
               <div className="flex gap-2">
-                <button type="submit" disabled={busy} className="h-9 px-4 rounded-md btn-zinq-primary text-sm font-medium cursor-pointer">
+                <button type="submit" disabled={busy} className="h-9 px-4 rounded-full sl-btn-primary text-sm font-medium cursor-pointer">
                   {busy ? "Sending..." : "Send"}
                 </button>
                 <button type="button" className={secondary} onClick={() => setView("search")}>

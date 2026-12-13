@@ -180,7 +180,7 @@ export default function CloudSignupPage() {
   }
 
   const inputClass =
-    "w-full h-9 px-3 rounded-md border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus";
+    "w-full h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus";
 
   return (
     <div className="min-h-screen bg-[#F8F9FB] text-[#111827] py-10 px-4">
@@ -193,7 +193,7 @@ export default function CloudSignupPage() {
           </Link>
         </div>
 
-        <div className="rounded-xl bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-6">
+        <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-6">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
@@ -290,7 +290,7 @@ export default function CloudSignupPage() {
               )}
 
               {error && (
-                <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
                   {error}
                 </div>
               )}
@@ -298,7 +298,7 @@ export default function CloudSignupPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-9 rounded-md btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
+                className="w-full h-9 rounded-full sl-btn-primary font-medium text-sm flex items-center justify-center cursor-pointer"
               >
                 {loading ? "Please wait..." : codeSent ? "Verify email" : "Send code"}
               </button>
@@ -336,11 +336,11 @@ export default function CloudSignupPage() {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-medium text-[#4B5563]">Plan</span>
-                  <div className="inline-flex rounded-md border border-[#E5E7EB] p-0.5 bg-[#F3F4F6] text-[12.5px]">
+                  <div className="inline-flex rounded-lg border border-[#E5E7EB] p-0.5 bg-[#F3F4F6] text-[12.5px]">
                     <button
                       type="button"
                       onClick={() => setBillingCycle("yearly")}
-                      className={`px-2.5 py-1 rounded-[5px] font-medium cursor-pointer transition ${
+                      className={`px-2.5 py-1 rounded-full font-medium cursor-pointer transition ${
                         billingCycle === "yearly"
                           ? "bg-white text-[#111827]"
                           : "text-[#6B7280] hover:text-[#111827]"
@@ -351,7 +351,7 @@ export default function CloudSignupPage() {
                     <button
                       type="button"
                       onClick={() => setBillingCycle("monthly")}
-                      className={`px-2.5 py-1 rounded-[5px] font-medium cursor-pointer transition ${
+                      className={`px-2.5 py-1 rounded-full font-medium cursor-pointer transition ${
                         billingCycle === "monthly"
                           ? "bg-white text-[#111827]"
                           : "text-[#6B7280] hover:text-[#111827]"
@@ -371,7 +371,7 @@ export default function CloudSignupPage() {
                         key={p.id}
                         type="button"
                         onClick={() => setPlanId(p.id)}
-                        className={`w-full px-3.5 py-2.5 rounded-md text-left text-[14px] flex items-center justify-between transition cursor-pointer ${
+                        className={`w-full px-3.5 py-2.5 rounded-lg text-left text-[14px] flex items-center justify-between transition cursor-pointer ${
                           active
                             ? "border-[1.5px] border-[#C94A1E] bg-[#FBEEE8]/40"
                             : "border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB]"
@@ -391,14 +391,14 @@ export default function CloudSignupPage() {
               </div>
 
               {error && (
-                <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
                   {error}
                 </div>
               )}
 
               <button
                 type="submit"
-                className="w-full h-9 rounded-md btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
+                className="w-full h-9 rounded-full sl-btn-primary font-medium text-sm flex items-center justify-center cursor-pointer"
               >
                 Continue
               </button>
@@ -409,7 +409,7 @@ export default function CloudSignupPage() {
                 <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
                   Your new email address
                 </label>
-                <div className="flex items-center rounded-md border border-[#E5E7EB] bg-white zinq-input-focus">
+                <div className="flex items-center rounded-xl border border-[#E5E7EB] bg-white zinq-input-focus">
                   <input
                     required
                     autoFocus
@@ -452,7 +452,7 @@ export default function CloudSignupPage() {
                         key={r.id}
                         type="button"
                         onClick={() => setDataRegion(r.id)}
-                        className={`text-left px-3.5 py-2.5 rounded-md text-[13.5px] font-medium transition cursor-pointer ${
+                        className={`text-left px-3.5 py-2.5 rounded-lg text-[13.5px] font-medium transition cursor-pointer ${
                           active
                             ? "border-[1.5px] border-[#C94A1E] bg-[#FBEEE8]/40 text-[#111827]"
                             : "border border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F8F9FB]"
@@ -466,7 +466,7 @@ export default function CloudSignupPage() {
               </div>
 
               {error && (
-                <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
                   {error}
                 </div>
               )}
@@ -478,14 +478,14 @@ export default function CloudSignupPage() {
                     setError("");
                     setStep(2);
                   }}
-                  className="h-9 px-4 rounded-md border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] cursor-pointer"
+                  className="h-9 px-4 rounded-full border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] cursor-pointer"
                 >
                   Back
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex-1 h-9 rounded-md btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
+                  className="flex-1 h-9 rounded-full sl-btn-primary font-medium text-sm flex items-center justify-center cursor-pointer"
                 >
                   {loading ? "Creating workspace..." : "Start free trial"}
                 </button>

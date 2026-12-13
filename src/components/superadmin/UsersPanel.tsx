@@ -243,7 +243,7 @@ export function UsersPanel({ canWrite, isPlatformOwner }: { canWrite: boolean; i
                 )}
                 {notice && <p className="text-[13px] text-[#15803D] dark:text-[#4ADE80]">{notice}</p>}
                 {pending && (
-                  <div className="rounded-lg border border-[var(--env-card-border)] p-4 space-y-3 max-w-xl">
+                  <div className="rounded-xl border border-[var(--env-card-border)] p-4 space-y-3 max-w-xl">
                     <div className="text-[13.5px] font-semibold">{ACTION_LABELS[pending.action]}</div>
                     <p className="text-[12.5px] text-[var(--env-muted)]">
                       {pending.action === "reset_2fa"

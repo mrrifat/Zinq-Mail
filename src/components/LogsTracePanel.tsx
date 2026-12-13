@@ -114,18 +114,18 @@ export function LogsTracePanel() {
   }, [subTab, traceQuery, traceStatus, auditQuery]);
 
   const card =
-    "rounded-[16px] bg-white dark:bg-[#14191F] border border-[#E3E6DE] dark:border-[#262E38]";
+    "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] ";
   const inputCls =
-    "w-full h-9 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-[#F7F7F4] dark:bg-[#0D1014] px-3 text-[13px] outline-none focus:border-[#E8693A]";
+    "w-full h-9 rounded-xl border border-[var(--env-card-border)] bg-[var(--sl-muted)] px-3 text-[13px] outline-none focus:border-[#E8693A]";
 
   return (
     <div className="space-y-4">
-      <div className="inline-flex p-1 rounded-[12px] bg-[#F1F2EC] dark:bg-[#14191F] border border-[#E3E6DE] dark:border-[#262E38] text-[13px]">
+      <div className="inline-flex p-1 rounded-full bg-[var(--sl-muted)] border border-[var(--env-card-border)] text-[13px]">
         <button
           type="button"
           onClick={() => setSubTab("trace")}
-          className={`h-8 px-3.5 rounded-[9px] font-medium transition cursor-pointer ${
-            subTab === "trace" ? "bg-white dark:bg-[#1B222B] shadow-sm" : "text-[#5A6370] dark:text-[#9AA3AE]"
+          className={`h-8 px-3.5 rounded-full font-medium transition cursor-pointer ${
+            subTab === "trace" ? "bg-[var(--env-card-bg)] shadow-sm" : "text-[var(--env-muted)] "
           }`}
         >
           Message trace
@@ -133,8 +133,8 @@ export function LogsTracePanel() {
         <button
           type="button"
           onClick={() => setSubTab("audit")}
-          className={`h-8 px-3.5 rounded-[9px] font-medium transition cursor-pointer ${
-            subTab === "audit" ? "bg-white dark:bg-[#1B222B] shadow-sm" : "text-[#5A6370] dark:text-[#9AA3AE]"
+          className={`h-8 px-3.5 rounded-full font-medium transition cursor-pointer ${
+            subTab === "audit" ? "bg-[var(--env-card-bg)] shadow-sm" : "text-[var(--env-muted)] "
           }`}
         >
           Admin audit log
@@ -143,9 +143,9 @@ export function LogsTracePanel() {
 
       {subTab === "trace" ? (
         <div className={card}>
-          <div className="p-3 flex flex-wrap items-center gap-2 border-b border-[#EEF0E9] dark:border-[#262E38]">
+          <div className="p-3 flex flex-wrap items-center gap-2 border-b border-[var(--env-border-subtle)]">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AA3AE]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--env-muted)]" />
               <input
                 value={traceQuery}
                 onChange={(e) => setTraceQuery(e.target.value)}
@@ -153,14 +153,14 @@ export function LogsTracePanel() {
                 className={`${inputCls} pl-9`}
               />
             </div>
-            <div className="inline-flex p-0.5 rounded-[10px] bg-[#F1F2EC] dark:bg-[#0D1014] text-[12px]">
+            <div className="inline-flex p-0.5 rounded-full bg-[var(--sl-muted)] text-[12px]">
               {(["all", "sent", "pending", "failed", "received"] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setTraceStatus(st)}
-                  className={`h-8 px-2.5 rounded-lg capitalize font-medium transition cursor-pointer ${
-                    traceStatus === st ? "bg-white dark:bg-[#1B222B] shadow-sm" : "text-[#5A6370] dark:text-[#9AA3AE]"
+                  className={`h-8 px-2.5 rounded-full capitalize font-medium transition cursor-pointer ${
+                    traceStatus === st ? "bg-[var(--env-card-bg)] shadow-sm" : "text-[var(--env-muted)] "
                   }`}
                 >
                   {st}
@@ -170,24 +170,24 @@ export function LogsTracePanel() {
             <button
               type="button"
               onClick={() => void refreshTraces()}
-              className="h-9 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:bg-[#F7F7F4] dark:hover:bg-[#1B222B] cursor-pointer"
+              className="h-9 px-3 rounded-full border border-[var(--env-card-border)] text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingTrace ? "animate-spin" : ""}`} />
               Refresh
             </button>
-            <span className="text-[11.5px] text-[#5A6370] dark:text-[#9AA3AE] px-1">
+            <span className="text-[11.5px] text-[var(--env-muted)] px-1">
               Last {retentionDays} days
             </span>
           </div>
 
           {traces.length === 0 ? (
-            <div className="p-10 text-center text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="p-10 text-center text-[13px] text-[var(--env-muted)]">
               {loadingTrace ? "Searching message logs..." : "No matching message events found."}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[12.5px]">
-                <thead className="text-[12px] tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
+                <thead className="text-[12px] tracking-[0.06em] text-[var(--env-muted)]">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Direction</th>
                     <th className="px-3 py-3 font-semibold">From / To</th>
@@ -196,13 +196,13 @@ export function LogsTracePanel() {
                     <th className="px-4 py-3 font-semibold text-right">Time</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+                <tbody className="divide-y divide-[var(--env-border-subtle)]">
                   {traces.map((t) => (
-                    <tr key={t.id} className="hover:bg-[#FAFAF7] dark:hover:bg-[#1B222B]/60">
+                    <tr key={t.id} className="hover:bg-[var(--env-row-hover)]">
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5 font-medium">
                           {t.direction === "outbound" ? (
-                            <ArrowUpRight className="h-3.5 w-3.5 text-[#E8693A]" />
+                            <ArrowUpRight className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />
                           ) : (
                             <ArrowDownLeft className="h-3.5 w-3.5 text-[#1F7A4C]" />
                           )}
@@ -211,7 +211,7 @@ export function LogsTracePanel() {
                       </td>
                       <td className="px-3 py-3 max-w-[240px]">
                         <div className="truncate font-medium">{t.fromEmail}</div>
-                        <div className="truncate text-[#5A6370] dark:text-[#9AA3AE]">
+                        <div className="truncate text-[var(--env-muted)]">
                           → {t.recipient}
                         </div>
                       </td>
@@ -236,7 +236,7 @@ export function LogsTracePanel() {
                           {t.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap text-[#5A6370] dark:text-[#9AA3AE]">
+                      <td className="px-4 py-3 text-right whitespace-nowrap text-[var(--env-muted)]">
                         {fmtWhen(t.createdAt)}
                       </td>
                     </tr>
@@ -248,9 +248,9 @@ export function LogsTracePanel() {
         </div>
       ) : (
         <div className={card}>
-          <div className="p-3 flex flex-wrap items-center gap-2 border-b border-[#EEF0E9] dark:border-[#262E38]">
+          <div className="p-3 flex flex-wrap items-center gap-2 border-b border-[var(--env-border-subtle)]">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9AA3AE]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--env-muted)]" />
               <input
                 value={auditQuery}
                 onChange={(e) => setAuditQuery(e.target.value)}
@@ -261,7 +261,7 @@ export function LogsTracePanel() {
             <button
               type="button"
               onClick={() => void refreshAudit()}
-              className="h-9 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:bg-[#F7F7F4] dark:hover:bg-[#1B222B] cursor-pointer"
+              className="h-9 px-3 rounded-full border border-[var(--env-card-border)] text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingAudit ? "animate-spin" : ""}`} />
               Refresh
@@ -269,13 +269,13 @@ export function LogsTracePanel() {
           </div>
 
           {logs.length === 0 ? (
-            <div className="p-10 text-center text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <div className="p-10 text-center text-[13px] text-[var(--env-muted)]">
               {loadingAudit ? "Loading audit events..." : "No admin audit events recorded yet."}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[12.5px]">
-                <thead className="text-[12px] tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
+                <thead className="text-[12px] tracking-[0.06em] text-[var(--env-muted)]">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Action</th>
                     <th className="px-3 py-3 font-semibold">Target</th>
@@ -284,18 +284,18 @@ export function LogsTracePanel() {
                     <th className="px-4 py-3 font-semibold text-right">Time</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EEF0E9] dark:divide-[#262E38]">
+                <tbody className="divide-y divide-[var(--env-border-subtle)]">
                   {logs.map((l) => (
-                    <tr key={l.id} className="hover:bg-[#FAFAF7] dark:hover:bg-[#1B222B]/60">
+                    <tr key={l.id} className="hover:bg-[var(--env-row-hover)]">
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-md bg-[#F1F2EC] dark:bg-[#1B222B] font-mono text-[11.5px]">
+                        <span className="px-2 py-0.5 rounded-lg bg-[var(--sl-muted)] font-mono text-[11.5px]">
                           {l.action}
                         </span>
                       </td>
                       <td className="px-3 py-3 font-medium max-w-[240px] truncate">{l.target || "—"}</td>
-                      <td className="px-3 py-3 text-[#5A6370] dark:text-[#9AA3AE]">{l.actorEmail || "System"}</td>
-                      <td className="px-3 py-3 text-[#5A6370] dark:text-[#9AA3AE] font-mono text-[11.5px]">{l.ip || "—"}</td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap text-[#5A6370] dark:text-[#9AA3AE]">
+                      <td className="px-3 py-3 text-[var(--env-muted)]">{l.actorEmail || "System"}</td>
+                      <td className="px-3 py-3 text-[var(--env-muted)] font-mono text-[11.5px]">{l.ip || "—"}</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap text-[var(--env-muted)]">
                         {fmtWhen(l.createdAt)}
                       </td>
                     </tr>

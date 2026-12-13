@@ -202,12 +202,12 @@ export default function DmarcPage() {
               type="button"
               disabled={uploading}
               onClick={() => void handleScanInbox()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[var(--env-card-bg)] dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium disabled:opacity-50"
             >
               <Inbox className="w-3.5 h-3.5" />
               Scan Inbox
             </button>
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-copper-500 hover:bg-copper-600 text-[#11151B] text-xs font-semibold cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-copper-500 hover:bg-copper-600 text-[var(--env-text)] text-xs font-semibold cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
               Upload RUA (.xml / .gz / .zip)
               <input
@@ -223,28 +223,28 @@ export default function DmarcPage() {
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         {uploadMsg && (
-          <div className="rounded-xl border border-copper-200 dark:border-copper-800 bg-copper-50/70 dark:bg-copper-950/30 px-4 py-2.5 text-xs text-copper-800 dark:text-copper-200">
+          <div className="rounded-2xl border border-copper-200 dark:border-copper-800 bg-copper-50/70 dark:bg-copper-950/30 px-4 py-2.5 text-xs text-copper-800 dark:text-copper-200">
             {uploadMsg}
           </div>
         )}
 
         {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-4">
             <div className="text-xs text-zinc-500">DMARC Reports</div>
             <div className="text-2xl font-bold mt-1">{summary.totalReports}</div>
           </div>
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-4">
             <div className="text-xs text-zinc-500">Messages Covered</div>
             <div className="text-2xl font-bold mt-1">{summary.totalMessages}</div>
           </div>
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-4">
             <div className="text-xs text-zinc-500">DMARC Pass Rate</div>
             <div className="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">
               {passRate}%
             </div>
           </div>
-          <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-4">
             <div className="text-xs text-zinc-500">Failed Alignment</div>
             <div className="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">
               {summary.failMessages}
@@ -253,7 +253,7 @@ export default function DmarcPage() {
         </div>
 
         {/* Sending IP Reputation Monitor */}
-        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4">
+        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold flex items-center gap-2">
@@ -277,12 +277,12 @@ export default function DmarcPage() {
                 value={ipInput}
                 onChange={(e) => setIpInput(e.target.value)}
                 placeholder="e.g. 203.0.113.10"
-                className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-xs font-mono w-44"
+                className="px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-xs font-mono w-44"
               />
               <button
                 type="submit"
                 disabled={ipLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold disabled:opacity-50"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${ipLoading ? "animate-spin" : ""}`}
@@ -298,7 +298,7 @@ export default function DmarcPage() {
 
           {ipRep && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-              <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3.5">
+              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3.5">
                 <div className="text-[11px] text-zinc-500">Target IP & PTR</div>
                 <div className="text-sm font-mono font-semibold mt-1">
                   {ipRep.ip}
@@ -309,7 +309,7 @@ export default function DmarcPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3.5">
+              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3.5">
                 <div className="text-[11px] text-zinc-500">Overall Status</div>
                 <div className="mt-1.5 flex items-center gap-2">
                   {ipRep.status === "clean" ? (
@@ -334,7 +334,7 @@ export default function DmarcPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3.5">
+              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3.5">
                 <div className="text-[11px] text-zinc-500 mb-1.5">
                   DNSBL Checks
                 </div>
@@ -376,7 +376,7 @@ export default function DmarcPage() {
                       setIpInput(item.source_ip);
                       void checkIp(item.source_ip);
                     }}
-                    className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-mono hover:bg-copper-50 dark:hover:bg-copper-950/40"
+                    className="px-2.5 py-1 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-mono hover:bg-copper-50 dark:hover:bg-copper-950/40"
                   >
                     {item.source_ip}{" "}
                     <span className="text-zinc-400">
@@ -391,7 +391,7 @@ export default function DmarcPage() {
 
         {/* Reports + Records */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          <section className="lg:col-span-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+          <section className="lg:col-span-2 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 overflow-hidden">
             <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 text-[12px] font-medium text-zinc-500">
               Aggregate Reports
             </div>
@@ -444,7 +444,7 @@ export default function DmarcPage() {
             </div>
           </section>
 
-          <section className="lg:col-span-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+          <section className="lg:col-span-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 overflow-hidden">
             <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 text-[12px] font-medium text-zinc-500">
               Source IP Breakdown
             </div>

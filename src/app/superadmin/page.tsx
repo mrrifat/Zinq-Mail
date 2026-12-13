@@ -516,14 +516,14 @@ export default function SuperAdminPage() {
   ];
 
   const cardCls =
-    "rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]";
+    "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]";
   const inputCls =
-    "h-9 px-3 rounded-md border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs placeholder:text-[var(--env-muted)] zinq-input-focus";
+    "h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs placeholder:text-[var(--env-muted)] zinq-input-focus";
 
   return (
     <div
       style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="min-h-screen flex text-[#111827] dark:text-[#EEF1EA]"
+      className="min-h-screen flex text-[var(--env-text)] "
     >
       {/* Left Sidebar (Desktop) */}
       <aside
@@ -532,7 +532,7 @@ export default function SuperAdminPage() {
           color: "var(--env-sidebar-fg)",
           borderColor: "var(--env-sidebar-border)",
         }}
-        className="hidden lg:flex w-[240px] shrink-0 flex-col border-r sticky top-0 h-screen"
+        className="hidden lg:flex w-[236px] shrink-0 flex-col sticky top-0 h-screen"
       >
         <div className="px-4 pt-4 pb-3 flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -568,8 +568,8 @@ export default function SuperAdminPage() {
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  style={active ? { backgroundColor: "var(--env-nav-active)" } : undefined}
-                  className={`w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] font-medium transition cursor-pointer ${
+                  style={active ? { backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" } : undefined}
+                  className={`w-full h-9 px-3 rounded-full flex items-center gap-2.5 text-[13px] font-medium transition-all duration-200 cursor-pointer ${
                     active
                       ? "text-[var(--env-accent-ink)]"
                       : "text-[var(--env-sidebar-muted)] hover:bg-[var(--env-sidebar-hover)] hover:text-[var(--env-sidebar-fg)]"
@@ -593,26 +593,25 @@ export default function SuperAdminPage() {
         </nav>
 
         <div
-          style={{ borderColor: "var(--env-sidebar-border)" }}
-          className="p-3 border-t space-y-0.5 text-[13px]"
+          className="p-3 space-y-0.5 text-[13px]"
         >
           <Link
             href="/admin"
-            className="h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition"
+            className="h-8 px-2.5 rounded-full flex items-center gap-2.5 text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition"
           >
             <ShieldCheck className="h-[18px] w-[18px] opacity-75" strokeWidth={1.75} />
             <span className="flex-1">Org admin</span>
           </Link>
           <Link
             href="/status"
-            className="h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition"
+            className="h-8 px-2.5 rounded-full flex items-center gap-2.5 text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition"
           >
             <Activity className="h-[18px] w-[18px] opacity-75" strokeWidth={1.75} />
             <span className="flex-1">Status page</span>
           </Link>
           <Link
             href="/"
-            className="h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition"
+            className="h-8 px-2.5 rounded-full flex items-center gap-2.5 text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition"
           >
             <Mail className="h-[18px] w-[18px] opacity-75" strokeWidth={1.75} />
             <span className="flex-1">Open webmail</span>
@@ -623,11 +622,8 @@ export default function SuperAdminPage() {
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header
-          style={{
-            backgroundColor: "var(--env-card-bg)",
-            borderColor: "var(--env-card-border)",
-          }}
-          className="border-b sticky top-0 z-20 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0"
+          style={{ backgroundColor: "var(--env-canvas-bg)" }}
+          className="sticky top-0 z-20 h-14 px-4 lg:pl-2 lg:pr-5 flex items-center justify-between gap-3 shrink-0"
         >
           <div className="min-w-0">
             <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em] truncate">
@@ -644,7 +640,7 @@ export default function SuperAdminPage() {
               type="button"
               onClick={() => void load()}
               style={{ borderColor: "var(--env-card-border)" }}
-              className="h-8 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
+              className="h-9 px-3.5 rounded-full border bg-[var(--env-card-bg)] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer sl-shadow-soft"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">Refresh</span>
@@ -652,7 +648,7 @@ export default function SuperAdminPage() {
             <Link
               href="/"
               style={{ borderColor: "var(--env-card-border)" }}
-              className="lg:hidden h-8 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5"
+              className="lg:hidden h-8 px-2.5 rounded-full border text-xs font-medium inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Mail
@@ -663,8 +659,7 @@ export default function SuperAdminPage() {
         {/* Mobile Tab Strip */}
         {!loading && (
           <div
-            style={{ borderColor: "var(--env-card-border)" }}
-            className="lg:hidden border-b px-4 py-2 flex gap-1.5 overflow-x-auto"
+            className="lg:hidden px-3 pb-2.5 flex gap-1 overflow-x-auto"
           >
             {navItems
               .filter((n) => n.allowed)
@@ -673,11 +668,9 @@ export default function SuperAdminPage() {
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  style={
-                    tab === key ? { backgroundColor: "var(--env-nav-active)" } : undefined
-                  }
-                  className={`h-8 px-3 rounded-lg text-xs whitespace-nowrap cursor-pointer ${
-                    tab === key ? "font-semibold text-[var(--env-accent-ink)]" : "text-[var(--env-muted)]"
+                  style={tab === key ? { backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" } : undefined}
+                  className={`h-9 px-3.5 rounded-full text-[13px] font-medium whitespace-nowrap cursor-pointer transition-all duration-200 ${
+                    tab === key ? "text-[var(--env-accent-ink)]" : "text-[var(--env-muted)]"
                   }`}
                 >
                   {label}
@@ -686,18 +679,22 @@ export default function SuperAdminPage() {
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-5">
+        <main
+          style={{ backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" }}
+          className="flex-1 mx-2 mb-2 sm:mx-3 sm:mb-3 lg:ml-0 rounded-3xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
+        >
+          <div className="max-w-6xl w-full mx-auto space-y-5">
           {loading ? (
             <div className="space-y-4 animate-pulse">
-              <div className="h-10 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)]" />
-              <div className="h-64 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)]" />
+              <div className="h-10 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)]" />
+              <div className="h-64 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)]" />
             </div>
           ) : blockedReason ? (
-            <div className="max-w-xl px-5 py-4 rounded-lg bg-[var(--env-card-bg)] border border-[var(--env-card-border)] space-y-2">
-              <h2 className="text-[15px] font-semibold text-[#111827] dark:text-[#EEF1EA]">
+            <div className="max-w-xl px-5 py-4 rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] space-y-2">
+              <h2 className="text-[15px] font-semibold text-[var(--env-text)]">
                 {blockedReason === "2fa" ? "Turn on two-step sign-in to open Platform admin" : "Platform admin is closed to this network"}
               </h2>
-              <p className="text-[13.5px] text-[#4B5563] dark:text-[#B4BBC4]">
+              <p className="text-[13.5px] text-[var(--env-muted)]">
                 {blockedReason === "2fa"
                   ? "Platform admin can see every customer, so it needs an authenticator app or a passkey on your account. Add one, then come back and press Refresh."
                   : "Platform admin only opens from the IP addresses on its allow-list. Connect from an allowed network, then press Refresh."}
@@ -705,7 +702,7 @@ export default function SuperAdminPage() {
               {blockedReason === "2fa" && (
                 <Link
                   href="/settings?tab=security"
-                  className="inline-flex h-9 items-center rounded-md bg-[#C94A1E] px-3.5 text-[13px] font-medium text-white hover:bg-[#B13D16]"
+                  className="inline-flex h-9 items-center rounded-full bg-[var(--env-accent)] px-3.5 text-[13px] font-medium text-white hover:bg-[var(--env-accent-hover)]"
                 >
                   Open security settings
                 </Link>
@@ -714,19 +711,19 @@ export default function SuperAdminPage() {
           ) : (
             <>
               {/* Summary line */}
-              <div className="px-4 py-3 rounded-lg bg-[var(--env-card-bg)] border border-[var(--env-card-border)] flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] tabular-nums text-[#4B5563] dark:text-[#B4BBC4]">
+              <div className="px-4 py-3 rounded-2xl bg-[var(--sl-muted)] flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] tabular-nums text-[var(--env-muted)]">
                 <span>
-                  <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{orgs.length}</span>{" "}
+                  <span className="font-semibold text-[var(--env-text)]">{orgs.length}</span>{" "}
                   {orgs.length === 1 ? "organisation" : "organisations"}
                 </span>
                 <span aria-hidden className="opacity-40">·</span>
                 <span>
-                  <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{totalMailboxes}</span>{" "}
+                  <span className="font-semibold text-[var(--env-text)]">{totalMailboxes}</span>{" "}
                   {totalMailboxes === 1 ? "mailbox" : "mailboxes"}
                 </span>
                 <span aria-hidden className="opacity-40">·</span>
                 <span>
-                  <span className="font-semibold text-[#111827] dark:text-[#EEF1EA]">{totalSendsToday}</span>{" "}
+                  <span className="font-semibold text-[var(--env-text)]">{totalSendsToday}</span>{" "}
                   {totalSendsToday === 1 ? "send today" : "sends today"}
                 </span>
                 <span aria-hidden className="opacity-40">·</span>
@@ -735,7 +732,7 @@ export default function SuperAdminPage() {
                     className={`font-semibold ${
                       openAbuseCount > 0
                         ? "text-[#C0262D] dark:text-[#F87171]"
-                        : "text-[#111827] dark:text-[#EEF1EA]"
+                        : "text-[var(--env-text)] "
                     }`}
                   >
                     {openAbuseCount}
@@ -748,7 +745,7 @@ export default function SuperAdminPage() {
                     className={`font-semibold ${
                       activeAlertsCount > 0
                         ? "text-[#A15C07] dark:text-[#FBBF24]"
-                        : "text-[#111827] dark:text-[#EEF1EA]"
+                        : "text-[var(--env-text)] "
                     }`}
                   >
                     {activeAlertsCount}
@@ -775,7 +772,7 @@ export default function SuperAdminPage() {
                     </div>
                     <div
                       style={{ borderColor: "var(--env-card-border)" }}
-                      className="inline-flex rounded-md border p-0.5 bg-[var(--env-row-hover)] text-xs"
+                      className="inline-flex rounded-full border p-0.5 bg-[var(--env-row-hover)] text-xs"
                     >
                       {(["all", "active", "suspended", "free", "paid"] as const).map((f) => (
                         <button
@@ -787,9 +784,9 @@ export default function SuperAdminPage() {
                               ? { backgroundColor: "var(--env-card-bg)" }
                               : undefined
                           }
-                          className={`px-2.5 py-1 rounded-[5px] capitalize cursor-pointer transition ${
+                          className={`px-2.5 py-1 rounded-full capitalize cursor-pointer transition ${
                             orgFilter === f
-                              ? "font-medium text-[#111827] dark:text-[#EEF1EA]"
+                              ? "font-medium text-[var(--env-text)] "
                               : "text-[var(--env-muted)] hover:text-current"
                           }`}
                         >
@@ -832,7 +829,7 @@ export default function SuperAdminPage() {
                                 className="hover:bg-[var(--env-row-hover)] transition cursor-pointer"
                               >
                                 <td className="px-4 py-3">
-                                  <div className="font-medium text-[#111827] dark:text-[#EEF1EA]">{o.name}</div>
+                                  <div className="font-medium text-[var(--env-text)]">{o.name}</div>
                                   <div className="text-[12px] text-[var(--env-muted)]">
                                     {o.slug} · {o.domain_count} {o.domain_count === 1 ? "domain" : "domains"}
                                   </div>
@@ -888,7 +885,7 @@ export default function SuperAdminPage() {
                               body: JSON.stringify({ action: "scan" }),
                             }).then(() => load())
                           }
-                          className="h-8 px-3 rounded-md btn-zinq-primary text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                          className="h-8 px-3 rounded-full sl-btn-primary text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
                           Scan signals
@@ -927,14 +924,14 @@ export default function SuperAdminPage() {
                                       onConfirm: () => handleAbuseAction(c.id, "suspend"),
                                     })
                                   }
-                                  className="h-7 px-2.5 rounded-md bg-[#C0262D] text-white text-xs font-medium cursor-pointer"
+                                  className="h-7 px-2.5 rounded-full bg-[#C0262D] text-white text-xs font-medium cursor-pointer"
                                 >
                                   Suspend user
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void handleAbuseAction(c.id, "resolve")}
-                                  className="h-7 px-2.5 rounded-md border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                  className="h-7 px-2.5 rounded-full border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
                                   Resolve
                                 </button>
@@ -1012,13 +1009,13 @@ export default function SuperAdminPage() {
                           type="checkbox"
                           checked={newWarmup}
                           onChange={(e) => setNewWarmup(e.target.checked)}
-                          className="accent-[#C94A1E]"
+                          className="accent-[var(--env-accent)]"
                         />
                         Start 28-day warm-up
                       </label>
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md btn-zinq-primary text-[13px] font-medium cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full sl-btn-primary text-[13px] font-medium cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Add sending IP
@@ -1087,7 +1084,7 @@ export default function SuperAdminPage() {
                                         onConfirm: () => handleDeleteIp(ip.id),
                                       })
                                     }
-                                    className="p-1.5 rounded-md text-[#C0262D] hover:bg-red-500/10 cursor-pointer"
+                                    className="p-1.5 rounded-lg text-[#C0262D] hover:bg-red-500/10 cursor-pointer"
                                     title="Remove sending IP"
                                     aria-label={`Remove ${ip.ip_address}`}
                                   >
@@ -1136,7 +1133,7 @@ export default function SuperAdminPage() {
                               body: JSON.stringify({ action: "process" }),
                             }).then(() => load())
                           }
-                          className="h-8 px-3 rounded-md btn-zinq-primary text-xs font-medium cursor-pointer"
+                          className="h-8 px-3 rounded-full sl-btn-primary text-xs font-medium cursor-pointer"
                         >
                           Process queue now
                         </button>
@@ -1233,7 +1230,7 @@ export default function SuperAdminPage() {
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md btn-zinq-primary text-[13px] font-medium cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full sl-btn-primary text-[13px] font-medium cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Add staff
@@ -1265,7 +1262,7 @@ export default function SuperAdminPage() {
                                 onConfirm: () => handleRemoveStaff(s.id),
                               })
                             }
-                            className="p-1.5 rounded-md text-[#C0262D] hover:bg-red-500/10 cursor-pointer"
+                            className="p-1.5 rounded-lg text-[#C0262D] hover:bg-red-500/10 cursor-pointer"
                             title="Remove staff access"
                             aria-label={`Remove ${s.email}`}
                           >
@@ -1359,6 +1356,7 @@ export default function SuperAdminPage() {
               )}
             </>
           )}
+          </div>
         </main>
       </div>
 
@@ -1384,7 +1382,7 @@ export default function SuperAdminPage() {
               <button
                 type="button"
                 onClick={() => setSelectedOrgId("")}
-                className="p-1.5 rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="p-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
                 aria-label="Close details"
               >
                 <X className="w-4 h-4" />
@@ -1470,7 +1468,7 @@ export default function SuperAdminPage() {
                             onConfirm: () => updateOrg(selectedOrg.id, { planId: draftPlan }),
                           })
                         }
-                        className="h-9 px-3 rounded-md btn-zinq-primary text-xs font-medium cursor-pointer"
+                        className="h-9 px-3 rounded-full sl-btn-primary text-xs font-medium cursor-pointer"
                       >
                         Save
                       </button>
@@ -1505,7 +1503,7 @@ export default function SuperAdminPage() {
                             onConfirm: () => updateOrg(selectedOrg.id, { billingStatus: draftBilling }),
                           })
                         }
-                        className="h-9 px-3 rounded-md border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] disabled:opacity-40 cursor-pointer"
+                        className="h-9 px-3 rounded-full border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] disabled:opacity-40 cursor-pointer"
                       >
                         Save
                       </button>
@@ -1530,7 +1528,7 @@ export default function SuperAdminPage() {
                             }),
                         })
                       }
-                      className={`h-9 px-3.5 rounded-md text-xs font-medium cursor-pointer ${
+                      className={`h-9 px-3.5 rounded-full text-xs font-medium cursor-pointer ${
                         selectedOrg.status === "suspended"
                           ? "border border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
                           : "bg-[#C0262D] text-white hover:bg-[#A31E24]"
@@ -1542,7 +1540,7 @@ export default function SuperAdminPage() {
                       href="https://www.creem.io/dashboard"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-9 px-3.5 rounded-md border border-[var(--env-card-border)] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)]"
+                      className="h-9 px-3.5 rounded-full border border-[var(--env-card-border)] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)]"
                     >
                       Open billing in Creem
                       <ExternalLink className="w-3.5 h-3.5 text-[var(--env-muted)]" />
@@ -1592,7 +1590,7 @@ export default function SuperAdminPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="w-full max-w-sm rounded-xl border p-5 shadow-[0_8px_24px_rgba(17,24,39,0.12)] space-y-4"
+            className="w-full max-w-sm rounded-2xl border p-5 shadow-[0_8px_24px_rgba(17,24,39,0.12)] space-y-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="confirm-dialog-title"
@@ -1610,7 +1608,7 @@ export default function SuperAdminPage() {
                 type="button"
                 disabled={confirmBusy}
                 onClick={() => setConfirmState(null)}
-                className="h-9 px-3.5 rounded-md border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="h-9 px-3.5 rounded-full border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -1626,10 +1624,10 @@ export default function SuperAdminPage() {
                     setConfirmBusy(false);
                   }
                 }}
-                className={`h-9 px-3.5 rounded-md text-xs font-medium cursor-pointer ${
+                className={`h-9 px-3.5 rounded-full text-xs font-medium cursor-pointer ${
                   confirmState.danger
                     ? "bg-[#C0262D] text-white hover:bg-[#A31E24]"
-                    : "btn-zinq-primary"
+                    : "sl-btn-primary"
                 }`}
               >
                 {confirmBusy ? "Saving..." : confirmState.confirmLabel}

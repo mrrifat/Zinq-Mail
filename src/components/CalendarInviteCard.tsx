@@ -84,11 +84,11 @@ export function CalendarInviteCard({ attachmentId }: { attachmentId: string }) {
         borderColor: "var(--env-card-border)",
         backgroundColor: "var(--env-row-hover)",
       }}
-      className="@3xl:ml-[52px] mb-3 rounded-xl border p-3.5 space-y-2.5"
+      className="@3xl:ml-[52px] mb-3 rounded-2xl border p-3.5 space-y-2.5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">
-          <span className="h-8 w-8 rounded-lg bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)] flex items-center justify-center shrink-0">
+          <span className="h-8 w-8 rounded-xl bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)] flex items-center justify-center shrink-0">
             <Calendar className="h-4 w-4" />
           </span>
           <div className="min-w-0">
@@ -135,7 +135,7 @@ export function CalendarInviteCard({ attachmentId }: { attachmentId: string }) {
                       }
                     : { borderColor: "var(--env-card-border)" }
                 }
-                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-medium cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[12px] font-medium cursor-pointer disabled:opacity-60"
               >
                 <Icon className="h-3.5 w-3.5" />
                 {label}

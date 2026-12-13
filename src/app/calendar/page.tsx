@@ -406,15 +406,12 @@ export default function CalendarPage() {
   return (
     <div
       style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="min-h-screen flex flex-col text-[#11151B] dark:text-[#EEF1EA]"
+      className="min-h-screen flex flex-col text-[var(--env-text)] "
     >
       {/* Top Bar */}
       <header
-        style={{
-          backgroundColor: "var(--env-card-bg)",
-          borderColor: "var(--env-card-border)",
-        }}
-        className="h-[52px] border-b px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 sticky top-0 z-30"
+        style={{ backgroundColor: "var(--env-canvas-bg)" }}
+        className="h-14 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 sticky top-0 z-30"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
@@ -423,13 +420,13 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-canvas-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="h-8 inline-flex items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium hover:bg-[var(--env-row-hover)] transition zinq-press shrink-0"
+            className="h-8 inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium hover:bg-[var(--env-row-hover)] transition zinq-press shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Mail</span>
           </Link>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/zinq-mark.svg" alt="" className="h-5 w-5 rounded-md hidden sm:block shrink-0" />
+          <img src="/zinq-mark.svg" alt="" className="h-5 w-5 rounded-lg hidden sm:block shrink-0" />
           <span className="font-[family-name:var(--font-display)] font-semibold text-sm tracking-[-0.01em] hidden md:inline">
             Calendar
           </span>
@@ -440,7 +437,7 @@ export default function CalendarPage() {
             type="button"
             onClick={() => setCursorDate(today)}
             style={{ borderColor: "var(--env-card-border)" }}
-            className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-lg border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+            className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-full border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
             title="Today (T)"
           >
             Today
@@ -449,7 +446,7 @@ export default function CalendarPage() {
             <button
               type="button"
               onClick={() => stepPeriod(-1)}
-              className="h-8 w-8 flex items-center justify-center rounded-lg text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+              className="h-8 w-8 flex items-center justify-center rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
               aria-label="Previous period"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -457,7 +454,7 @@ export default function CalendarPage() {
             <button
               type="button"
               onClick={() => stepPeriod(1)}
-              className="h-8 w-8 flex items-center justify-center rounded-lg text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+              className="h-8 w-8 flex items-center justify-center rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
               aria-label="Next period"
             >
               <ChevronRight className="w-4 h-4" />
@@ -481,7 +478,7 @@ export default function CalendarPage() {
                 backgroundColor: "var(--env-canvas-bg)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="w-full h-8 pl-8 pr-3 rounded-xl border text-xs placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
+              className="w-full h-9 pl-8 pr-3 rounded-full border text-xs placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
             />
           </div>
 
@@ -490,7 +487,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-row-hover)",
               borderColor: "var(--env-card-border)",
             }}
-            className="inline-flex rounded-xl border p-0.5 gap-0.5"
+            className="inline-flex rounded-full border p-0.5 gap-0.5"
             role="tablist"
             aria-label="Calendar view"
           >
@@ -508,7 +505,7 @@ export default function CalendarPage() {
                 aria-selected={view === k}
                 onClick={() => setView(k)}
                 style={view === k ? { backgroundColor: "var(--env-card-bg)" } : undefined}
-                className={`h-7 px-2.5 rounded-lg text-xs cursor-pointer transition ${
+                className={`h-7 px-2.5 rounded-full text-xs cursor-pointer transition ${
                   view === k
                     ? "font-semibold shadow-2xs"
                     : "text-[var(--env-muted)] hover:text-current font-medium"
@@ -522,7 +519,7 @@ export default function CalendarPage() {
           <button
             type="button"
             onClick={() => openCreateModal(cursorDate)}
-            className="h-8 px-3 rounded-xl btn-zinq-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-4 rounded-full sl-btn-primary text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             title="New event (N)"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -535,8 +532,7 @@ export default function CalendarPage() {
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         {/* Left Sidebar */}
         <aside
-          style={{ borderColor: "var(--env-card-border)" }}
-          className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r p-4 space-y-5 overflow-y-auto"
+          className="w-full lg:w-64 shrink-0 px-3 pb-3 lg:pr-0 space-y-4 overflow-y-auto"
         >
           {/* Mini Month Picker */}
           <div
@@ -544,7 +540,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="rounded-xl border p-3"
+            className="rounded-2xl p-3 sl-shadow-soft"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold">
@@ -618,7 +614,7 @@ export default function CalendarPage() {
             <div className="text-[12px] font-medium text-[var(--env-muted)] px-1">
               Calendars
             </div>
-            <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
+            <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
               <input
                 type="checkbox"
                 checked={showMine}
@@ -635,7 +631,7 @@ export default function CalendarPage() {
               </span>
             </label>
             {sharedAllowed && (
-              <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
+              <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
                 <input
                   type="checkbox"
                   checked={showShared}
@@ -658,7 +654,7 @@ export default function CalendarPage() {
                 backgroundColor: "var(--env-card-bg)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="rounded-xl border p-3.5 space-y-2.5"
+              className="rounded-2xl p-3.5 space-y-2.5 sl-shadow-soft"
             >
               <div className="flex items-center gap-2 text-xs font-semibold">
                 <Users className="w-3.5 h-3.5 text-[var(--env-accent-ink)]" />
@@ -691,7 +687,7 @@ export default function CalendarPage() {
                   value={shareEmail}
                   onChange={(e) => setShareEmail(e.target.value)}
                   style={{ borderColor: "var(--env-card-border)" }}
-                  className="w-full px-2.5 py-1.5 rounded-lg border bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
+                  className="w-full px-2.5 py-1.5 rounded-xl border bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
                 />
                 <div className="flex gap-1.5">
                   <ZinqSelect
@@ -707,7 +703,7 @@ export default function CalendarPage() {
                   />
                   <button
                     type="submit"
-                    className="px-3 py-1.5 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer"
+                    className="px-3 py-1.5 rounded-full sl-btn-primary text-xs font-semibold cursor-pointer"
                   >
                     Share
                   </button>
@@ -747,7 +743,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="rounded-xl border p-3.5 space-y-2.5 text-xs"
+            className="rounded-2xl p-3.5 space-y-2.5 text-xs sl-shadow-soft"
           >
             <div className="flex items-center gap-2 font-semibold">
               <Smartphone className="w-3.5 h-3.5 text-[var(--env-accent-ink)]" />
@@ -766,14 +762,14 @@ export default function CalendarPage() {
                     {item.label}
                   </div>
                   <div className="flex items-center gap-1">
-                    <code className="flex-1 px-2 py-1 rounded-lg bg-[var(--env-row-hover)] text-[10.5px] font-mono truncate">
+                    <code className="flex-1 px-2 py-1 rounded-xl bg-[var(--env-row-hover)] text-[10.5px] font-mono truncate">
                       {item.url}
                     </code>
                     <button
                       type="button"
                       onClick={() => copyLink(item.url)}
                       style={{ borderColor: "var(--env-card-border)" }}
-                      className="p-1.5 rounded-lg border hover:bg-[var(--env-row-hover)] cursor-pointer shrink-0"
+                      className="p-1.5 rounded-xl border hover:bg-[var(--env-row-hover)] cursor-pointer shrink-0"
                       title={`Copy ${item.label}`}
                     >
                       {copiedUrl === item.url ? (
@@ -816,7 +812,7 @@ export default function CalendarPage() {
                 type="button"
                 onClick={() => importInputRef.current?.click()}
                 style={{ borderColor: "var(--env-card-border)" }}
-                className="flex-1 h-8 px-2.5 rounded-xl border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+                className="flex-1 h-8 px-2.5 rounded-full border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
               >
                 <Upload className="w-3.5 h-3.5" />
                 Import .ics
@@ -835,7 +831,7 @@ export default function CalendarPage() {
                   URL.revokeObjectURL(url);
                 }}
                 style={{ borderColor: "var(--env-card-border)" }}
-                className="flex-1 h-8 px-2.5 rounded-xl border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-45 zinq-press"
+                className="flex-1 h-8 px-2.5 rounded-full border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-45 zinq-press"
               >
                 <Download className="w-3.5 h-3.5" />
                 Export .ics
@@ -848,13 +844,13 @@ export default function CalendarPage() {
         </aside>
 
         {/* Main Calendar Area */}
-        <main className="flex-1 min-w-0 flex flex-col p-3 sm:p-4">
+        <main className="flex-1 min-w-0 flex flex-col px-3 pb-3">
           <div
             style={{
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="flex-1 rounded-xl border overflow-hidden flex flex-col min-h-[540px]"
+            className="flex-1 rounded-3xl overflow-hidden flex flex-col min-h-[540px] sl-shadow-soft"
           >
             {loading && visibleEvents.length === 0 ? (
               <div className="flex-1 flex items-center justify-center text-xs text-[var(--env-muted)]">
@@ -926,7 +922,7 @@ export default function CalendarPage() {
                                       color: "var(--env-accent-ink)",
                                     }
                               }
-                              className={`w-full text-left px-1.5 py-0.5 rounded-md text-[11px] font-medium truncate cursor-pointer ${
+                              className={`w-full text-left px-1.5 py-0.5 rounded-lg text-[11px] font-medium truncate cursor-pointer ${
                                 ev._shared
                                   ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                   : ""
@@ -1031,7 +1027,7 @@ export default function CalendarPage() {
                                         color: "var(--env-accent-ink)",
                                       }
                                 }
-                                className={`w-full text-left px-1.5 py-1 rounded-md text-[11px] font-medium truncate cursor-pointer ${
+                                className={`w-full text-left px-1.5 py-1 rounded-lg text-[11px] font-medium truncate cursor-pointer ${
                                   ev._shared
                                     ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                     : ""
@@ -1064,7 +1060,7 @@ export default function CalendarPage() {
                       key={ev.id}
                       onClick={() => setSelectedEvent(ev)}
                       style={{ borderColor: "var(--env-card-border)" }}
-                      className="rounded-xl border p-3.5 flex items-start justify-between gap-4 hover:bg-[var(--env-row-hover)] cursor-pointer transition"
+                      className="rounded-2xl border p-3.5 flex items-start justify-between gap-4 hover:bg-[var(--env-row-hover)] cursor-pointer transition"
                     >
                       <div className="flex items-start gap-3 min-w-0">
                         <span
@@ -1102,7 +1098,7 @@ export default function CalendarPage() {
                           e.stopPropagation();
                           downloadEventIcs(ev);
                         }}
-                        className="p-1.5 rounded-lg text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] shrink-0 cursor-pointer"
+                        className="p-1.5 rounded-xl text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] shrink-0 cursor-pointer"
                         title="Download .ics"
                       >
                         <Download className="w-4 h-4" />
@@ -1128,7 +1124,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="zinq-popover w-full max-w-md rounded-xl border shadow-2xl p-5 space-y-4"
+            className="zinq-popover w-full max-w-md rounded-2xl border shadow-2xl p-5 space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -1144,7 +1140,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
-                className="p-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="p-1.5 rounded-xl text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
                 aria-label="Close"
               >
                 <X className="w-4 h-4" />
@@ -1180,7 +1176,7 @@ export default function CalendarPage() {
                 type="button"
                 onClick={() => downloadEventIcs(selectedEvent)}
                 style={{ borderColor: "var(--env-card-border)" }}
-                className="h-8 px-3 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="h-8 px-3 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Export .ics
@@ -1190,7 +1186,7 @@ export default function CalendarPage() {
                   <button
                     type="button"
                     onClick={() => void handleDelete(selectedEvent.id)}
-                    className="h-8 px-3 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-8 px-3 rounded-full text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Delete
@@ -1198,7 +1194,7 @@ export default function CalendarPage() {
                   <button
                     type="button"
                     onClick={() => openEditModal(selectedEvent)}
-                    className="h-8 px-3.5 rounded-xl btn-zinq-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-8 px-3.5 rounded-full sl-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     Edit
@@ -1223,7 +1219,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="zinq-popover w-full max-w-md rounded-xl border shadow-2xl p-5 space-y-3.5"
+            className="zinq-popover w-full max-w-md rounded-2xl border shadow-2xl p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between">
               <h2 className="font-[family-name:var(--font-display)] text-base font-semibold">
@@ -1232,7 +1228,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="p-1.5 rounded-xl text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
                 aria-label="Close"
               >
                 <X className="w-4 h-4" />
@@ -1282,7 +1278,7 @@ export default function CalendarPage() {
                       type="button"
                       onClick={() => applyDurationMinutes(d.mins)}
                       style={{ borderColor: "var(--env-card-border)" }}
-                      className="px-2 py-0.5 rounded-md border text-[11px] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      className="px-2 py-0.5 rounded-lg border text-[11px] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                     >
                       {d.label}
                     </button>
@@ -1345,14 +1341,14 @@ export default function CalendarPage() {
                 type="button"
                 onClick={() => setModalOpen(false)}
                 style={{ borderColor: "var(--env-card-border)" }}
-                className="h-9 px-3.5 rounded-xl border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="h-9 px-3.5 rounded-full border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingEvent}
-                className="h-9 px-4 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="h-9 px-4 rounded-full sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {savingEvent ? "Saving…" : editingId ? "Save changes" : "Create event"}
               </button>
