@@ -111,8 +111,9 @@ export async function POST(
     const parsed = translateSchema.parse(await req.json());
     const targetLang = parsed.targetLang.trim().toLowerCase();
     const provider = getTranslationProvider();
+    const cacheProvider = provider ? `${provider}:v2` : null;
 
-    if (provider) {
+    if (cacheProvider) {
       try {
         ensureCacheTable();
         const cached = getDb()
@@ -122,13 +123,13 @@ export async function POST(
              WHERE message_id = ? AND target_lang = ?`
           )
           .get(id, targetLang) as CachedTranslation | undefined;
-        if (cached && cached.provider === provider) {
+        if (cached && cached.provider === cacheProvider) {
           return NextResponse.json({
             subject: cached.subject,
             textBody: cached.text_body,
             ...(cached.html_body ? { htmlBody: cached.html_body } : {}),
             ...(cached.detected_language ? { detectedLanguage: cached.detected_language } : {}),
-            provider: cached.provider,
+            provider,
             targetLang,
           });
         }
@@ -169,7 +170,7 @@ export async function POST(
           translated.textBody,
           translated.htmlBody ?? null,
           translated.detectedLanguage ?? null,
-          translated.provider
+          `${translated.provider}:v2`
         );
     } catch {
       // Cache write failure should never fail the response.

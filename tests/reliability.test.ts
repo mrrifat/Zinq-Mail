@@ -657,14 +657,14 @@ test("i18n: detectLanguage strips long verification URLs and tokens before sampl
   }
 });
 
-test("i18n: splitProtectedTokens keeps inline URLs and emails untouched", async () => {
+test("i18n: splitProtectedTokens keeps inline and multi-line URLs and emails untouched", async () => {
   const { splitProtectedTokens } = await import("../src/lib/i18n/browser-translate");
   const sample =
-    "LinkedIn (https://www.linkedin.com/company/apolloio/?utm_medium=email&utm_source=cio) or support@zinqmail.com.";
+    "LinkedIn (https://www.linkedin.com/company/apolloio/?\nutm_medium=email&utm_source=cio) or support@zinqmail.com.";
   const parts = splitProtectedTokens(sample);
   const untouched = parts.filter((p) => !p.translate).map((p) => p.value);
-  assert.ok(untouched.includes("https://www.linkedin.com/company/apolloio/?utm_medium=email&utm_source=cio"));
+  assert.ok(untouched.includes("(https://www.linkedin.com/company/apolloio/?\nutm_medium=email&utm_source=cio)"));
   assert.ok(untouched.includes("support@zinqmail.com"));
   const translatedInputs = parts.filter((p) => p.translate).map((p) => p.value.trim());
-  assert.deepEqual(translatedInputs, ["LinkedIn (", ") or"]);
+  assert.deepEqual(translatedInputs, ["LinkedIn", "or"]);
 });

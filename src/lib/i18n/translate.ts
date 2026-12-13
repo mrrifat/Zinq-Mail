@@ -261,7 +261,7 @@ export async function detectLanguage(
 }
 
 /** Largest HTML body we translate with formatting; bigger mails fall back to text. */
-export const MAX_TRANSLATE_HTML_CHARS = 80000;
+export const MAX_TRANSLATE_HTML_CHARS = 250000;
 
 /**
  * Strip non-visible HTML bloat (scripts, styles, head, comments, extra whitespace)

@@ -271,7 +271,7 @@ services:
     cpus: 4
     environment:
       LT_LOAD_ONLY: ${ZINQ_TRANSLATE_LANGS:-en,es,fr,de,pt,it,ar,zh,hi,bn}
-      LT_CHAR_LIMIT: "80000"
+      LT_CHAR_LIMIT: "250000"
       LT_THREADS: "2"
       LT_INTER_THREADS: "2"
     volumes:
