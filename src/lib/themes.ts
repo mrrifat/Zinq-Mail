@@ -279,6 +279,14 @@ export function applyZinqTheme(
   if (persist) {
     localStorage.setItem("zinq_theme_id", theme.id);
     localStorage.setItem("zinq_palette", palette);
+    // A theme picked by id (the older theme list) must stay light or dark after a reload,
+    // unless the person asked to follow their device.
+    const followsDevice =
+      localStorage.getItem("zinq_appearance_mode") === "system" ||
+      localStorage.getItem("zinq_follow_system_dark") === "true";
+    if (!followsDevice && !paletteHasOneThemeId(palette)) {
+      localStorage.setItem("zinq_appearance_mode", theme.isDark ? "dark" : "light");
+    }
   }
 }
 

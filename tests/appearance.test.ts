@@ -66,3 +66,26 @@ test("a Violet, Rose or Forest theme saved before the Light/Dark choice existed 
     assert.equal(page.isDark(), false, id);
   }
 });
+
+test("a dark or light theme picked from the older theme list stays that way after a reload", () => {
+  const page = fakeBrowser();
+  applyStarlightAppearance("copper", "light");
+  applyZinqTheme("zinq-dark");
+  assert.equal(page.isDark(), true);
+  applyZinqTheme(resolveActiveTheme());
+  assert.equal(page.isDark(), true, "still dark after reload");
+  applyZinqTheme("obsidian");
+  applyZinqTheme(resolveActiveTheme());
+  assert.equal(page.isDark(), false, "light blue theme stays light");
+  assert.equal(page.palette(), "ocean");
+});
+
+test("previewing a theme without saving never changes the saved choice", () => {
+  const page = fakeBrowser();
+  applyStarlightAppearance("violet", "dark");
+  applyZinqTheme("zinq-light", { persist: false });
+  assert.equal(page.isDark(), false);
+  applyZinqTheme(resolveActiveTheme());
+  assert.equal(page.isDark(), true);
+  assert.equal(page.palette(), "violet");
+});
