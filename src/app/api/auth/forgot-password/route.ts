@@ -1,5 +1,6 @@
 import { orgPasswordError } from "@/lib/security/password-policy";
 import { NextRequest, NextResponse } from "next/server";
+import { renderSystemEmail } from "@/lib/mail/system-email";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
@@ -14,15 +15,6 @@ import {
   createPasswordResetToken,
   verifyUserRecoveryPhrase,
 } from "@/lib/security/account-recovery";
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 function canonicalResetOrigin(req: NextRequest): string {
   const configured = (
@@ -96,10 +88,16 @@ export async function POST(req: NextRequest) {
         const token = createPasswordResetToken(user.id);
         const resetUrl = `${canonicalResetOrigin(req)}/forgot-password?token=${encodeURIComponent(token)}`;
         const domain = user.email.split("@")[1] || process.env.ZINQ_DEFAULT_DOMAIN || "zinqmail.com";
-        const displayName = escapeHtml(user.name || user.email);
-        const safeEmail = escapeHtml(user.email);
-        const safeUrl = escapeHtml(resetUrl);
-        const textBody = `Hi ${user.name || user.email},\n\nUse this link within 30 minutes to reset the password for ${user.email}:\n\n${resetUrl}\n\nIf you did not request this, you can safely ignore this message.`;
+        const { text: textBody, html: htmlBody } = renderSystemEmail({
+          subject: "Reset your Zinq Mail password",
+          paragraphs: [
+            `Hi ${user.name || user.email},`,
+            `Use the button below within 30 minutes to choose a new password for ${user.email}.`,
+          ],
+          action: { label: "Reset password", url: resetUrl },
+          footnote: "If you did not ask for this, you can safely ignore this email. Your password stays the same.",
+          sentBecause: `You got this email because a password reset was requested for ${user.email}, and this is its recovery address.`,
+        });
         await sendEmail({
           senderUserId: user.id,
           fromEmail: `no-reply@${domain}`,
@@ -107,7 +105,7 @@ export async function POST(req: NextRequest) {
           to: [recoveryEmail],
           subject: "Reset your Zinq Mail password",
           textBody,
-          htmlBody: `<p>Hi ${displayName},</p><p>Use this link within 30 minutes to reset the password for <strong>${safeEmail}</strong>:</p><p><a href="${safeUrl}">${safeUrl}</a></p><p>If you did not request this, you can safely ignore this message.</p>`,
+          htmlBody,
         }).catch(() => {});
       }
     }

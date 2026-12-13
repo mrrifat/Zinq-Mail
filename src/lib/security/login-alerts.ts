@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { renderSystemEmail } from "../mail/system-email";
 import type { DatabaseSync } from "node:sqlite";
 import { allocateImapUid, notifyMailboxChange } from "../mail/imap-store";
 import { getUserPreferences } from "../settings/preferences";
@@ -93,17 +94,21 @@ export function buildLoginAlert(input: { email: string; ip: string; userAgent: s
     "",
     "Zinq Mail Security",
   ].join("\n");
-  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const html = `<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:#11151B">
-<p>Someone just signed in to your Zinq Mail account <b>${esc(input.email)}</b> from a device we haven't seen before.</p>
-<table style="border-collapse:collapse;margin:12px 0">
-<tr><td style="padding:2px 16px 2px 0;color:#5A6370">Device</td><td>${esc(device)}</td></tr>
-<tr><td style="padding:2px 16px 2px 0;color:#5A6370">IP address</td><td>${esc(input.ip || "unknown")}</td></tr>
-<tr><td style="padding:2px 16px 2px 0;color:#5A6370">Time</td><td>${esc(formatWhen(input.when))}</td></tr>
-</table>
-<p>If this was you, you don't need to do anything.</p>
-<p><b>If it wasn't you</b>, change your password now and sign out the other device in Settings → Security. Turning on two-factor authentication stops this happening again.</p>
-<p style="color:#5A6370">Zinq Mail Security</p></div>`;
+  const { html } = renderSystemEmail({
+    subject,
+    paragraphs: [
+      `Someone just signed in to your Zinq Mail account ${input.email} from a device we haven't seen before.`,
+      "If this was you, you don't need to do anything.",
+      "If it wasn't you, change your password now and sign out the other device in Settings > Security. Turning on two-factor authentication stops this happening again.",
+    ],
+    facts: [
+      ["Device", device],
+      ["IP address", input.ip || "unknown"],
+      ["Time", formatWhen(input.when)],
+    ],
+    action: { label: "Review sign-ins", url: `${input.appUrl.replace(/\/+$/, "")}/settings?section=security` },
+    sentBecause: `You got this email because of a new sign-in to ${input.email}. Sent by Zinq Mail Security.`,
+  });
   return { subject, text, html, device };
 }
 

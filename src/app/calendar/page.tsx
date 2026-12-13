@@ -21,8 +21,7 @@ import {
   Trash2,
   Upload,
   Users,
-  X,
-} from "lucide-react";
+  X, PanelLeft } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { BookingPageSettings } from "@/components/BookingPageSettings";
 import { eventsToIcs } from "@/lib/dav/ical";
@@ -136,6 +135,17 @@ export default function CalendarPage() {
 
   const [view, setView] = useState<CalendarView>("month");
   const [bookingOpen, setBookingOpen] = useState(false);
+  // The left panel (mini month, calendar list) can be hidden to give the grid the full width.
+  const [sideHidden, setSideHidden] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (localStorage.getItem("zinq_calendar_side_hidden") === "1") setSideHidden(true);
+  }, []);
+  const toggleSide = () =>
+    setSideHidden((v) => {
+      localStorage.setItem("zinq_calendar_side_hidden", v ? "0" : "1");
+      return !v;
+    });
   const [cursorDate, setCursorDate] = useState<Date>(() => startOfDay(new Date()));
   const [searchQuery, setSearchQuery] = useState("");
   const [showMine, setShowMine] = useState(true);
@@ -434,6 +444,16 @@ export default function CalendarPage() {
             Calendar
           </span>
 
+          <button
+            type="button"
+            onClick={toggleSide}
+            aria-pressed={sideHidden}
+            aria-label={sideHidden ? "Show side panel" : "Hide side panel"}
+            title={sideHidden ? "Show side panel" : "Hide side panel"}
+            className="hidden lg:flex h-8 w-8 items-center justify-center rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
           <div className="h-4 w-px bg-[var(--env-card-border)] hidden md:block" />
 
           <button
@@ -547,7 +567,7 @@ export default function CalendarPage() {
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         {/* Left Sidebar */}
         <aside
-          className="w-full lg:w-64 shrink-0 px-3 pb-3 lg:pr-0 space-y-4 overflow-y-auto"
+          className={`w-full lg:w-64 shrink-0 px-3 pb-3 lg:pr-0 space-y-4 overflow-y-auto ${sideHidden ? "lg:hidden" : ""}`}
         >
           {/* Mini Month Picker */}
           <div
