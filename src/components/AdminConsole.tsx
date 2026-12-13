@@ -43,6 +43,7 @@ import { DnsSetupCard } from "./DnsSetupCard";
 import { MigrationPanel } from "./MigrationPanel";
 import { EnterprisePanel } from "./EnterprisePanel";
 import { OrgSecurityPanel } from "./OrgSecurityPanel";
+import { AdminAddressRequests } from "@/components/AdminAddressRequests";
 import { AdminDelegationsPanel } from "./AdminDelegationsPanel";
 import { AdminDeleteOrgCard } from "./AdminDeleteOrgCard";
 import { BillingPanel } from "./BillingPanel";
@@ -2201,6 +2202,8 @@ export function AdminConsole() {
           </button>
         }
       />
+
+      <AdminAddressRequests onApproved={() => void loadAll()} />
 
       {showAliasForm && (
         <form onSubmit={handleCreateAlias} className={`${card} p-5 space-y-4`}>

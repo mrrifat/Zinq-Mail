@@ -169,6 +169,8 @@ export function TranslatableEmailBody({
   themeId,
   preferredLang,
   detect,
+  autoShowRemote,
+  onAlwaysShowRemote,
 }: {
   messageId: string;
   htmlBody: string;
@@ -178,6 +180,8 @@ export function TranslatableEmailBody({
   preferredLang: string;
   /** Look up the email's language and offer to translate (the open message). */
   detect: boolean;
+  autoShowRemote?: boolean;
+  onAlwaysShowRemote?: () => void;
 }) {
   const [languages, setLanguages] = useState<TranslateLanguage[]>([]);
   const [target, setTarget] = useState("");
@@ -428,6 +432,8 @@ export function TranslatableEmailBody({
           textBody={translatedView ? result.textBody : textBody}
           isDark={isDark}
           themeId={themeId}
+          autoShowRemote={autoShowRemote}
+          onAlwaysShowRemote={onAlwaysShowRemote}
         />
       </div>
     </>

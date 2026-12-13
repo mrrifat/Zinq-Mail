@@ -1,3 +1,4 @@
+import { orgPasswordError } from "@/lib/security/password-policy";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -93,6 +94,11 @@ export async function POST(req: NextRequest) {
       rawRole === "admin" || rawRole === "owner" ? rawRole : "member";
     if (!canGrantRole(actor.role, role)) {
       skipped.push({ line, reason: "Only an owner can create owners and admins" });
+      continue;
+    }
+    const policyError = orgPasswordError(db, orgId, rawPass);
+    if (policyError) {
+      skipped.push({ line, reason: policyError });
       continue;
     }
     const userId = crypto.randomUUID();

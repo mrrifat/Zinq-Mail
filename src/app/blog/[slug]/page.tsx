@@ -106,7 +106,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             {post.author} · <time dateTime={post.date}>{formatPostDate(post.date)}</time> · {post.readMinutes} min read
           </p>
           {toc.length > 2 && (
-            <nav aria-label="On this page" className="mt-8 rounded-xl border border-[#E3E6DE] bg-white p-5">
+            <nav aria-label="On this page" className="mt-8 rounded-3xl border border-[#E3E6DE] bg-white p-5">
               <p className="text-[13px] font-medium text-[#6B7280]">On this page</p>
               <ol className="mt-3 space-y-1.5 text-sm">
                 {toc.map((t) => (
@@ -120,7 +120,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           {post.faq?.length ? (
             <section className="mt-14">
               <h2 id="faq" className="scroll-mt-24 font-display text-2xl font-semibold tracking-tight">Questions and answers</h2>
-              <dl className="mt-6 divide-y divide-[#E3E6DE] rounded-xl border border-[#E3E6DE] bg-white">
+              <dl className="mt-6 divide-y divide-[#E3E6DE] rounded-3xl border border-[#E3E6DE] bg-white">
                 {post.faq.map((f) => (
                   <div key={f.q} className="p-5">
                     <dt className="font-semibold text-[#11151B]">{f.q}</dt>

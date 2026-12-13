@@ -28,6 +28,8 @@ import {
   Languages,
   Mail,
   MailOpen,
+  Pin,
+  PinOff,
   ArrowLeft,
   Menu,
   X,
@@ -103,6 +105,7 @@ import { getTranslations } from "@/lib/i18n/translations";
 import { DomainsModal } from "./DomainsModal";
 import { SettingsModal, type SettingsTab } from "./SettingsModal";
 import { MessageSecurityNotice } from "./MessageSecurityNotice";
+import { addTrustedImageSender, shouldAutoShowImages } from "@/lib/mail/trusted-images";
 import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
 import { SharedCollabBar, SharedInternalNotes } from "./SharedCollabPanel";
 import type { SharedThreadCollab } from "@/lib/mail/shared-collab";
@@ -325,6 +328,8 @@ export function WebmailApp({
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [smartReplies, setSmartReplies] = useState<string[]>([]);
   const [language, setLanguage] = useState<string>("en");
+  const [imageTrustedSenders, setImageTrustedSenders] = useState<string[]>([]);
+  const [pinnedThreadIds, setPinnedThreadIds] = useState<string[]>([]);
   const t = getTranslations(language);
   const [domainsOpen, setDomainsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -836,11 +841,49 @@ export function WebmailApp({
   }, [nextCursor, loadingMore]);
 
   useEffect(() => {
+    fetch("/api/messages/pins")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.threadIds)) setPinnedThreadIds(d.threadIds);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Pin or unpin a conversation; pinned ones sit at the top of the inbox.
+  async function togglePinned(threadId: string) {
+    const pinned = !pinnedThreadIds.includes(threadId);
+    const res = await fetch("/api/messages/pins", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ threadId, pinned }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) {
+      showToast(data?.error || "Could not change the pin");
+      return;
+    }
+    setPinnedThreadIds(Array.isArray(data.threadIds) ? data.threadIds : []);
+    showToast(pinned ? "Pinned to the top of your inbox" : "Unpinned");
+  }
+
+  // "Always show images from this sender": saved with the person's preferences.
+  function trustImageSender(fromEmail: string) {
+    const next = addTrustedImageSender(imageTrustedSenders, fromEmail);
+    setImageTrustedSenders(next);
+    void fetch("/api/settings/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageTrustedSenders: next }),
+    }).catch(() => {});
+  }
+
+  useEffect(() => {
     fetch("/api/settings/preferences")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.preferences) {
           setLanguage(d.preferences.language || "en");
+          setImageTrustedSenders(Array.isArray(d.preferences.imageTrustedSenders) ? d.preferences.imageTrustedSenders : []);
           if (d.preferences.timeFormat === "12h" || d.preferences.timeFormat === "24h") {
             setTimeFormat(d.preferences.timeFormat);
           }
@@ -1242,7 +1285,11 @@ export function WebmailApp({
     listFilter !== "priority" &&
     folder !== "drafts" &&
     folder !== "scheduled";
-  const { listRows, threadMembers } = useMemo(() => {
+  // Pinned conversations lead the inbox (not search results or other folders).
+  const pinningActive = folder === "inbox" && !searchQuery && pinnedThreadIds.length > 0;
+  const isPinnedRow = (m: { thread_id?: string; id: string }) =>
+    pinningActive && pinnedThreadIds.includes(m.thread_id || m.id);
+  const { listRows: unpinnedOrderRows, threadMembers } = useMemo(() => {
     const members = new Map<string, MessageSummary[]>();
     if (!groupingActive) {
       return {
@@ -1275,6 +1322,12 @@ export function WebmailApp({
     });
     return { listRows: rows, threadMembers: members };
   }, [filteredMessages, groupingActive]);
+
+  const listRows = pinningActive
+    ? [...unpinnedOrderRows.filter((r) => isPinnedRow(r)), ...unpinnedOrderRows.filter((r) => !isPinnedRow(r))]
+    : unpinnedOrderRows;
+  const rowBucket = (m: { thread_id?: string; id: string; created_at: string }) =>
+    isPinnedRow(m) ? "Pinned" : dateBucket(m.created_at);
 
   // Whether the selection has unread mail: decides Mark as read vs Mark as unread.
   const checkedHasUnread = listRows.some(
@@ -2999,11 +3052,11 @@ export function WebmailApp({
                     const isChecked = checkedIds.includes(msg.id);
                     const unread = msg.is_read === 0;
                     const showCheckbox = isChecked || checkedIds.length > 0;
-                    const allToday = listRows.every((m) => dateBucket(m.created_at) === "Today");
-                    const bucket = dateBucket(msg.created_at);
+                    const allToday = listRows.every((m) => rowBucket(m) === "Today");
+                    const bucket = rowBucket(msg);
                     const showBucket =
                       !allToday &&
-                      (rowIndex === 0 || dateBucket(listRows[rowIndex - 1].created_at) !== bucket);
+                      (rowIndex === 0 || rowBucket(listRows[rowIndex - 1]) !== bucket);
                     const showRowAvatar = density !== "compact";
                     // Wide list (row layout): one line per message, like Proton: sender | subject | time.
                     const wide = layoutMode === "row";
@@ -3632,6 +3685,28 @@ export function WebmailApp({
                                 <MailOpen className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>Mark as unread</span>
                               </button>
+                              {detail.message.folder === "inbox" && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMoreMenuOpen(false);
+                                    void togglePinned(detail.message.thread_id || detail.message.id);
+                                  }}
+                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                >
+                                  {pinnedThreadIds.includes(detail.message.thread_id || detail.message.id) ? (
+                                    <PinOff className="h-4 w-4 text-[var(--env-muted)]" />
+                                  ) : (
+                                    <Pin className="h-4 w-4 text-[var(--env-muted)]" />
+                                  )}
+                                  <span>
+                                    {pinnedThreadIds.includes(detail.message.thread_id || detail.message.id)
+                                      ? "Unpin conversation"
+                                      : "Pin to top of inbox"}
+                                  </span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 role="menuitem"
@@ -4007,6 +4082,12 @@ export function WebmailApp({
                               themeId={themeId}
                               preferredLang={language}
                               detect={idx === detail.thread.length - 1}
+                              autoShowRemote={shouldAutoShowImages(imageTrustedSenders, msg.from_email, msg.auth_dmarc)}
+                              onAlwaysShowRemote={
+                                msg.auth_dmarc === "pass" && msg.folder !== "spam"
+                                  ? () => trustImageSender(msg.from_email)
+                                  : undefined
+                              }
                             />
                           </div>
                         </article>

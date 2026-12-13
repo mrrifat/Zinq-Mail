@@ -12,6 +12,7 @@ import {
   saveOrgSecurityPolicy,
   SHARED_FREE_ORG_ID,
 } from "@/lib/security/org-policy";
+import { getOrgPasswordPolicy, normalizePasswordPolicy, saveOrgPasswordPolicy } from "@/lib/security/password-policy";
 
 /** Organisation security: require 2FA, IP allowlist, and the org's security log. Owners and admins only. */
 
@@ -39,6 +40,7 @@ export async function GET(req: NextRequest) {
     .all(orgId) as Array<{ email: string }>;
   return NextResponse.json({
     policy,
+    passwordPolicy: getOrgPasswordPolicy(db, orgId),
     yourIp: getClientIp(req.headers),
     usersWithout2fa: without2fa.map((u) => u.email),
     events: listOrgSecurityEvents(db, orgId, 200),
@@ -48,6 +50,7 @@ export async function GET(req: NextRequest) {
 const putSchema = z.object({
   require2fa: z.boolean().optional(),
   ipAllowlist: z.union([z.string(), z.array(z.string())]).optional(),
+  passwordPolicy: z.object({ minLength: z.number().int().min(0).max(128), requireMixed: z.boolean() }).optional(),
 });
 
 export async function PUT(req: NextRequest) {
@@ -112,5 +115,21 @@ export async function PUT(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({ ok: true, policy: next });
+  let passwordPolicy = getOrgPasswordPolicy(db, orgId);
+  if (parsed.data.passwordPolicy !== undefined) {
+    const wanted = normalizePasswordPolicy(parsed.data.passwordPolicy);
+    if (wanted.minLength !== passwordPolicy.minLength || wanted.requireMixed !== passwordPolicy.requireMixed) {
+      saveOrgPasswordPolicy(db, orgId, wanted);
+      passwordPolicy = wanted;
+      logUserEvent(
+        db,
+        actor,
+        "org.password_policy",
+        req.headers,
+        `${wanted.minLength > 0 ? `at least ${wanted.minLength} characters` : "no minimum length"}${wanted.requireMixed ? ", letters and numbers" : ""}`
+      );
+    }
+  }
+
+  return NextResponse.json({ ok: true, policy: next, passwordPolicy });
 }

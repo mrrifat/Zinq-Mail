@@ -1,3 +1,4 @@
+import { orgPasswordError } from "@/lib/security/password-policy";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -133,6 +134,9 @@ export async function POST(req: NextRequest) {
   if (!domain) {
     return NextResponse.json({ error: "Domain no longer exists" }, { status: 404 });
   }
+
+  const policyError = orgPasswordError(db, invite.org_id, parsed.data.password);
+  if (policyError) return NextResponse.json({ error: policyError }, { status: 400 });
 
   const userId = crypto.randomUUID();
   const passwordHash = await hashPassword(parsed.data.password);

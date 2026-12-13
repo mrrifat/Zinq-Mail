@@ -20,6 +20,9 @@ Plain-language rules. The code that enforces them is `src/lib/roles.ts`; the tes
 |---|---|---|---|---|---|---|
 | Read and send own mail, change own settings, 2FA | yes | yes | yes | yes | yes | yes |
 | Add own aliases | yes | – | yes | yes | ask admin | reserved name only (Personal: ~5) |
+| Ask for an extra address (Settings > Addresses), approved in Admin > Shared addresses | – | – | – | – | yes | no |
+| Set password rules for the organisation (Admin > Security) | – | – | yes | yes | no | no |
+| Keep private team notes on an organisation (/superadmin) | yes | yes (author or owner can remove) | no | no | no | no |
 | Create / suspend / delete **members** | – | – | yes | yes | no | no |
 | Make someone **admin**, or remove admin | – | – | yes | no | no | no |
 | Make someone **owner**, or change/delete an owner | – | – | yes | no | no | no |

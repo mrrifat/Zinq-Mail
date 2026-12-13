@@ -1,3 +1,4 @@
+import { orgPasswordError } from "@/lib/security/password-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -9,6 +10,7 @@ import { publicOrigin } from "@/lib/site/gate";
 import { logSecurityEvent } from "@/lib/security/events";
 import {
   consumePasswordResetToken,
+  peekPasswordResetTokenUser,
   createPasswordResetToken,
   verifyUserRecoveryPhrase,
 } from "@/lib/security/account-recovery";
@@ -138,6 +140,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const policyError = orgPasswordError(db, user.org_id, parsed.data.newPassword);
+    if (policyError) return NextResponse.json({ error: policyError }, { status: 400 });
+
     const newHash = await hashPassword(parsed.data.newPassword);
     db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(newHash, user.id);
     db.prepare("UPDATE sessions SET revoked_at = datetime('now') WHERE user_id = ?").run(user.id);
@@ -154,6 +159,14 @@ export async function POST(req: NextRequest) {
   }
 
   // mode === "token"
+  // Check the organisation's password rules before the link is used up.
+  const peekedUserId = peekPasswordResetTokenUser(parsed.data.token);
+  if (peekedUserId) {
+    const peeked = db.prepare("SELECT org_id FROM users WHERE id = ?").get(peekedUserId) as { org_id: string } | undefined;
+    const policyError = orgPasswordError(db, peeked?.org_id, parsed.data.newPassword);
+    if (policyError) return NextResponse.json({ error: policyError }, { status: 400 });
+  }
+
   const userId = consumePasswordResetToken(parsed.data.token);
   if (!userId) {
     return NextResponse.json(

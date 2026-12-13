@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Building2 } from "lucide-react";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import type { UserPreferences } from "@/lib/settings/preferences";
+import { AddressRequestCard } from "./AddressRequestCard";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
 
 interface PersonalInfo {
@@ -273,6 +274,8 @@ export function SectionAddresses({
           </form>
         </SettingCard>
       )}
+
+      {!isAdmin && !canCreateOrg && !loading && <AddressRequestCard />}
 
       {heldAddresses.length > 0 && (
         <SettingCard

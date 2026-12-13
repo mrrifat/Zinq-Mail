@@ -25,7 +25,7 @@ export function FreeDomainClaimInput({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mt-8 flex w-full max-w-xl flex-col gap-2.5 rounded-xl border border-[#11151B]/12 bg-white p-2 shadow-sm sm:flex-row sm:items-center"
+      className="mt-8 flex w-full max-w-xl flex-col gap-2.5 rounded-3xl border border-[#11151B]/12 bg-white p-2 shadow-sm sm:flex-row sm:items-center"
     >
       <div className="flex flex-1 items-center px-3 py-1.5 font-mono text-base sm:text-lg">
         <input
@@ -42,7 +42,7 @@ export function FreeDomainClaimInput({
       </div>
       <button
         type="submit"
-        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-[#C94A1E] px-5 text-sm font-medium text-white transition hover:bg-[#B13D16] cursor-pointer"
+        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full mk-btn-primary px-5 text-sm font-medium text-white transition cursor-pointer"
       >
         Claim free address
         <ArrowRight className="h-4 w-4" />

@@ -10,6 +10,10 @@ interface EmailBodyProps {
   textBody: string;
   isDark: boolean;
   themeId?: ThemeId;
+  /** The reader chose "always show images" for this sender and the message passed DMARC. */
+  autoShowRemote?: boolean;
+  /** When set, offers "Always show from this sender" next to "Show images". */
+  onAlwaysShowRemote?: () => void;
 }
 
 // Remote images, stylesheets and fonts let a sender see when and where an
@@ -390,13 +394,13 @@ export function buildEmailSrcDoc(
 </html>`;
 }
 
-export function EmailBody({ htmlBody, textBody, isDark, themeId }: EmailBodyProps) {
+export function EmailBody({ htmlBody, textBody, isDark, themeId, autoShowRemote = false, onAlwaysShowRemote }: EmailBodyProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const measuringRef = useRef(false);
   const [height, setHeight] = useState(40);
   // Remember which email the reader allowed, so a different email starts blocked.
   const [remoteAllowedFor, setRemoteAllowedFor] = useState<string | null>(null);
-  const showRemote = remoteAllowedFor === htmlBody;
+  const showRemote = autoShowRemote || remoteAllowedFor === htmlBody;
 
   // Size the frame to its content and proportionally scale fixed-width tables/banners
   // that still exceed narrow mobile or split-pane widths so nothing clips on the right.
@@ -535,13 +539,27 @@ export function EmailBody({ htmlBody, textBody, isDark, themeId }: EmailBodyProp
             )}
           </div>
           {remote && !showRemote && (
-            <button
-              type="button"
-              onClick={() => setRemoteAllowedFor(htmlBody)}
-              className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
-            >
-              Show images via proxy
-            </button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <button
+                type="button"
+                onClick={() => setRemoteAllowedFor(htmlBody)}
+                className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
+              >
+                Show images via proxy
+              </button>
+              {onAlwaysShowRemote && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRemoteAllowedFor(htmlBody);
+                    onAlwaysShowRemote();
+                  }}
+                  className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
+                >
+                  Always show from this sender
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

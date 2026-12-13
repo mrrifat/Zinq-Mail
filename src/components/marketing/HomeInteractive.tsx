@@ -86,14 +86,14 @@ export function SeatCounter() {
       />
 
       <dl className="mt-5 grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-[#F7F8F4] p-4">
+        <div className="rounded-2xl bg-[#F7F8F4] p-4">
           <dt className="text-xs text-[#5A6370]">Google Workspace Starter</dt>
           <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-[#5A6370]">
             <s className="decoration-[#11151B]/35 decoration-2">{usd(theirs)}</s>
             <span className="text-sm font-medium">/mo</span>
           </dd>
         </div>
-        <div className="rounded-xl bg-[#11151B] p-4 text-white">
+        <div className="rounded-2xl bg-[#11151B] p-4 text-white">
           <dt className="text-xs text-[#9AA3AE]">Zinq {band.name}</dt>
           <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-[#E8693A]">
             {usd(ours)}
@@ -129,21 +129,21 @@ const TOUR = [
   {
     id: "admin",
     label: "Admin console",
-    src: "/screens/admin-mailboxes.webp",
+    src: "/screens/admin-mailboxes-2.webp",
     alt: "Zinq Mail admin console listing mailboxes on one flat plan",
     note: "Create a mailbox in ten seconds. There is no seat counter to watch.",
   },
   {
     id: "dns",
     label: "Domain setup",
-    src: "/screens/admin-dns.webp",
+    src: "/screens/admin-dns-2.webp",
     alt: "Zinq Mail domain setup screen with a verified domain and three DNS setup options",
     note: "We add the DNS records for you, send a link to your web person, or you copy them.",
   },
   {
     id: "dark",
     label: "Dark mode",
-    src: "/screens/webmail-dark.webp",
+    src: "/screens/webmail-dark-2.webp",
     alt: "Zinq Mail webmail in dark mode",
     note: "Light and dark themes, keyboard shortcuts, and search with from:, has:attachment and dates.",
   },
@@ -167,9 +167,9 @@ export function ProductTour() {
             type="button"
             aria-selected={t.id === active}
             onClick={() => setActive(t.id)}
-            className={`rounded-md px-3.5 py-2 text-sm font-medium transition cursor-pointer ${
+            className={`rounded-full px-4 py-2 text-sm font-medium transition cursor-pointer ${
               t.id === active
-                ? "bg-[#C94A1E] text-white"
+                ? "mk-btn-primary text-white"
                 : "text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
             }`}
           >
@@ -179,7 +179,7 @@ export function ProductTour() {
         <span className="ml-auto hidden text-sm text-[#4B5563] lg:block">{current.note}</span>
       </div>
 
-      <div className="mt-5 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white">
+      <div className="mt-5 overflow-hidden rounded-3xl mk-card bg-white">
         <div className="relative aspect-[16/10] bg-[#F8F9FB]">
           {TOUR.map((t, i) => (
             <Image
@@ -342,13 +342,13 @@ export function HandleClaim() {
     <form
       action="/free"
       method="get"
-      className="min-w-0 rounded-xl bg-white p-5 text-[#111827] sm:p-6"
+      className="min-w-0 rounded-2xl bg-white p-5 text-[#111827] sm:p-6"
     >
       <input type="hidden" name="d" value={domain} />
       <label htmlFor="free-handle" className="text-sm font-medium">
         Pick your name
       </label>
-      <div className="mt-2 flex items-stretch overflow-hidden rounded-md border border-[#E5E7EB] focus-within:border-[#C94A1E] focus-within:ring-[3px] focus-within:ring-[rgba(201,74,30,0.18)]">
+      <div className="mt-2 flex items-stretch overflow-hidden rounded-xl border border-[#E5E7EB] focus-within:border-[#C94A1E] focus-within:ring-[3px] focus-within:ring-[rgba(201,74,30,0.18)]">
         <input
           id="free-handle"
           name="u"
@@ -401,7 +401,7 @@ export function HandleClaim() {
       <button
         type="submit"
         disabled={shown === false}
-        className="mt-5 flex h-10 w-full items-center justify-center rounded-md bg-[#C94A1E] text-sm font-medium text-white transition hover:bg-[#B13D16] disabled:opacity-50 cursor-pointer"
+        className="mt-5 flex h-10 w-full items-center justify-center rounded-full mk-btn-primary text-sm font-medium text-white transition disabled:opacity-50 cursor-pointer"
       >
         Claim your address
       </button>
@@ -428,14 +428,14 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
 
   return (
     <div>
-      <div className="inline-flex rounded-md border border-[#E5E7EB] bg-white p-0.5 text-sm">
+      <div className="inline-flex rounded-full border border-[#E5E7EB] bg-white p-1 text-sm">
         {(["yearly", "monthly"] as const).map((b) => (
           <button
             key={b}
             type="button"
             onClick={() => setBilling(b)}
             aria-pressed={billing === b}
-            className={`rounded-[5px] px-3.5 py-1.5 font-medium transition cursor-pointer ${
+            className={`rounded-full px-3.5 py-1.5 font-medium transition cursor-pointer ${
               billing === b ? "bg-[#F3F4F6] text-[#111827]" : "text-[#6B7280] hover:text-[#111827]"
             }`}
           >
@@ -446,7 +446,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
 
       <div className={`mt-6 grid gap-4 sm:grid-cols-2 ${showFree ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         {showFree && (
-        <div className="flex flex-col rounded-xl border border-[#E5E7EB] bg-white p-6">
+        <div className="flex flex-col rounded-3xl mk-card bg-white p-6">
           <div className="text-sm font-semibold text-[#111827]">Free</div>
           <div className="mt-1 text-xs text-[#6B7280]">For one person</div>
           <div className="mt-5 text-4xl font-semibold tabular-nums text-[#111827]">$0</div>
@@ -462,7 +462,7 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
           <Link
             href="/free"
             prefetch={false}
-            className="mt-6 rounded-md border border-[#E5E7EB] bg-white px-4 py-2 text-center text-sm font-medium text-[#111827] transition hover:bg-[#F8F9FB]"
+            className="mt-6 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-center text-sm font-medium text-[#111827] transition hover:bg-[#F8F9FB]"
           >
             Get a free address
           </Link>
@@ -475,8 +475,8 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
           return (
             <div
               key={p.id}
-              className={`flex flex-col rounded-xl bg-white p-6 ${
-                featured ? "border-[1.5px] border-[#C94A1E]" : "border border-[#E5E7EB]"
+              className={`flex flex-col rounded-3xl bg-white p-6 ${
+                featured ? "mk-card-featured" : "mk-card"
               }`}
             >
               <div className="flex items-center justify-between">
@@ -509,9 +509,9 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
               </ul>
               <Link
                 href={`/signup?plan=${p.id}`}
-                className={`mt-6 rounded-md px-4 py-2 text-center text-sm font-medium transition ${
+                className={`mt-6 rounded-full px-4 py-2.5 text-center text-sm font-medium transition ${
                   featured
-                    ? "bg-[#C94A1E] text-white hover:bg-[#B13D16]"
+                    ? "mk-btn-primary text-white"
                     : "border border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#F8F9FB]"
                 }`}
               >

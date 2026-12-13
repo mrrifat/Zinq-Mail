@@ -1,3 +1,4 @@
+import { orgPasswordError } from "@/lib/security/password-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -46,6 +47,9 @@ export async function POST(
       { status: 403 }
     );
   }
+
+  const policyError = orgPasswordError(db, actor.org_id || "org-default", parsed.data.newPassword);
+  if (policyError) return NextResponse.json({ error: policyError }, { status: 400 });
 
   const hash = await hashPassword(parsed.data.newPassword);
   db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hash, id);

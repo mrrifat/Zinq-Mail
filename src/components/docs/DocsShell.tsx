@@ -39,7 +39,7 @@ function CopyCodeButton({ code }: { code: string }) {
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
-      className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2 py-1 text-[11px] font-medium text-[#EEF1EA] hover:bg-white/10 transition cursor-pointer"
+      className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2 py-1 text-[11px] font-medium text-[#EEF1EA] hover:bg-white/10 transition cursor-pointer"
       aria-label="Copy code"
     >
       {copied ? (
@@ -63,7 +63,7 @@ function TabbedCodeBlock({ block }: { block: DocCodeBlock }) {
   if (!current) return null;
 
   return (
-    <div className="rounded-[10px] border border-[#262E38] bg-[#11151B] overflow-hidden">
+    <div className="rounded-3xl border border-[#262E38] bg-[#11151B] overflow-hidden">
       <div className="px-3.5 py-2 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-1.5">
           {block.filename && (
@@ -106,7 +106,7 @@ const METHOD_STYLES: Record<DocEndpoint["method"], string> = {
 
 function EndpointCard({ endpoint }: { endpoint: DocEndpoint }) {
   return (
-    <div className="rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] overflow-hidden">
+    <div className="rounded-3xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] overflow-hidden">
       <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E3E6DE] dark:border-[#262E38] bg-[#F7F8F4]/70 dark:bg-[#1B222B]/70">
         <div className="flex items-center gap-2.5 min-w-0">
           <span
@@ -157,7 +157,7 @@ function EndpointCard({ endpoint }: { endpoint: DocEndpoint }) {
         )}
 
         {endpoint.responseExample && (
-          <div className="rounded-lg bg-[#11151B] p-3 text-[11px] font-mono text-[#EEF1EA] overflow-x-auto">
+          <div className="rounded-xl bg-[#11151B] p-3 text-[11px] font-mono text-[#EEF1EA] overflow-x-auto">
             <pre>
               <code>{endpoint.responseExample}</code>
             </pre>
@@ -295,7 +295,7 @@ export function DocsShell({
             <button
               type="button"
               onClick={() => setMobileNavOpen((v) => !v)}
-              className="lg:hidden p-2 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38]"
+              className="lg:hidden p-2 rounded-2xl border border-[#E3E6DE] dark:border-[#262E38]"
               aria-label="Toggle docs menu"
             >
               {mobileNavOpen ? (
@@ -308,7 +308,7 @@ export function DocsShell({
               <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-7 w-auto dark:hidden" />
               <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="hidden h-7 w-auto dark:block" />
             </Link>
-            <span className="rounded-md border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] px-2 py-0.5 text-[11px] font-medium text-[#B4481C] dark:text-[#E8693A]">
+            <span className="rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] px-2 py-0.5 text-[11px] font-medium text-[#B4481C] dark:text-[#E8693A]">
               Docs
             </span>
           </div>
@@ -317,7 +317,7 @@ export function DocsShell({
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="h-9 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] text-xs text-[#5A6370] dark:text-[#9AA3AE] flex items-center gap-2.5 hover:border-[#11151B]/30 dark:hover:border-white/25 transition cursor-pointer"
+              className="h-9 px-3 rounded-full border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] text-xs text-[#5A6370] dark:text-[#9AA3AE] flex items-center gap-2.5 hover:border-[#11151B]/30 dark:hover:border-white/25 transition cursor-pointer"
             >
               <Search className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Search docs &amp; API</span>
@@ -330,7 +330,7 @@ export function DocsShell({
               href="https://github.com/mrrifat/Zinq-Mail"
               target="_blank"
               rel="noreferrer"
-              className="hidden sm:inline-flex h-9 px-3 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] text-xs font-medium items-center hover:opacity-85"
+              className="hidden sm:inline-flex h-9 px-3 rounded-2xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] text-xs font-medium items-center hover:opacity-85"
             >
               GitHub
             </a>
@@ -338,7 +338,7 @@ export function DocsShell({
             <button
               type="button"
               onClick={() => setIsDark((d) => !d)}
-              className="h-9 w-9 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] flex items-center justify-center hover:opacity-85 cursor-pointer"
+              className="h-9 w-9 rounded-2xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] flex items-center justify-center hover:opacity-85 cursor-pointer"
               aria-label="Toggle color theme"
             >
               {isDark ? (
@@ -350,7 +350,7 @@ export function DocsShell({
 
             <Link
               href="/"
-              className="h-9 px-3.5 rounded-[10px] bg-[#E8693A] text-[#11151B] text-xs font-semibold inline-flex items-center hover:bg-[#D2582B] transition"
+              className="h-9 px-3.5 rounded-full bg-[#E8693A] text-[#11151B] text-xs font-semibold inline-flex items-center hover:bg-[#D2582B] transition"
             >
               Open Webmail
             </Link>
@@ -375,7 +375,7 @@ export function DocsShell({
         {/* Main Content */}
         <main className="min-w-0 max-w-3xl">
           {isHome && (
-            <div className="mb-8 rounded-xl bg-[#11151B] text-[#EEF1EA] p-6 sm:p-8 border border-[#262E38]">
+            <div className="mb-8 rounded-3xl bg-[#11151B] text-[#EEF1EA] p-6 sm:p-8 border border-[#262E38]">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E8693A]/15 px-3 py-1 text-xs font-medium text-[#E8693A] mb-3">
                 <BookOpen className="w-3.5 h-3.5" />
                 Zinq Mail Developer &amp; Operator Docs
@@ -414,7 +414,7 @@ export function DocsShell({
                   <Link
                     key={card.href}
                     href={card.href}
-                    className="rounded-[10px] border border-white/10 bg-[#1B222B]/85 p-3.5 hover:border-[#E8693A]/60 transition"
+                    className="rounded-3xl border border-white/10 bg-[#1B222B]/85 p-3.5 hover:border-[#E8693A]/60 transition"
                   >
                     <div className="text-xs font-semibold text-[#EEF1EA] flex items-center justify-between">
                       {card.title}
@@ -480,7 +480,7 @@ export function DocsShell({
                     {sec.steps.map((st, idx) => (
                       <li
                         key={idx}
-                        className="rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-4 space-y-2.5"
+                        className="rounded-3xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-4 space-y-2.5"
                       >
                         <div className="flex items-center gap-2.5">
                           <span className="h-6 w-6 rounded-full bg-[#E8693A] text-[#11151B] font-mono text-xs font-bold flex items-center justify-center shrink-0">
@@ -494,7 +494,7 @@ export function DocsShell({
                           {st.body}
                         </p>
                         {st.code && (
-                          <div className="rounded-lg bg-[#11151B] p-3 flex items-center justify-between gap-2">
+                          <div className="rounded-xl bg-[#11151B] p-3 flex items-center justify-between gap-2">
                             <pre className="text-xs font-mono text-[#EEF1EA] overflow-x-auto">
                               <code>{st.code}</code>
                             </pre>
@@ -518,7 +518,7 @@ export function DocsShell({
                 )}
 
                 {sec.table && (
-                  <div className="overflow-x-auto rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21]">
+                  <div className="overflow-x-auto rounded-3xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21]">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-[#E3E6DE] dark:border-[#262E38] bg-[#F7F8F4] dark:bg-[#1B222B]">
@@ -592,7 +592,7 @@ export function DocsShell({
             {prevPage ? (
               <Link
                 href={`/docs/${prevPage.slug}`}
-                className="rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-4 hover:border-[#11151B]/30 dark:hover:border-white/25 transition"
+                className="rounded-3xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-4 hover:border-[#11151B]/30 dark:hover:border-white/25 transition"
               >
                 <div className="text-[11px] text-[#5A6370] dark:text-[#9AA3AE] flex items-center gap-1">
                   <ArrowLeft className="w-3 h-3" />
@@ -606,7 +606,7 @@ export function DocsShell({
             {nextPage && (
               <Link
                 href={`/docs/${nextPage.slug}`}
-                className="rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-4 text-right hover:border-[#11151B]/30 dark:hover:border-white/25 transition"
+                className="rounded-3xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-4 text-right hover:border-[#11151B]/30 dark:hover:border-white/25 transition"
               >
                 <div className="text-[11px] text-[#5A6370] dark:text-[#9AA3AE] inline-flex items-center gap-1">
                   Next
@@ -618,7 +618,7 @@ export function DocsShell({
           </div>
 
           {isHome && (
-            <section className="mt-10 rounded-[14px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-6 space-y-5">
+            <section className="mt-10 rounded-3xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-6 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {[
                   {
@@ -662,7 +662,7 @@ export function DocsShell({
                     href="https://github.com/sponsors/mrrifat"
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded-lg border border-[#E3E6DE] dark:border-[#262E38] px-3 py-1.5 font-medium hover:bg-black/5 dark:hover:bg-white/5"
+                    className="rounded-xl border border-[#E3E6DE] dark:border-[#262E38] px-3 py-1.5 font-medium hover:bg-black/5 dark:hover:bg-white/5"
                   >
                     Sponsor project
                   </a>
@@ -700,7 +700,7 @@ export function DocsShell({
               </ul>
             </div>
 
-            <div className="rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-3.5 space-y-2">
+            <div className="rounded-3xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] p-3.5 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold">
                 <Terminal className="w-3.5 h-3.5 text-[#B4481C] dark:text-[#E8693A]" />
                 Need DNS help?
@@ -726,7 +726,7 @@ export function DocsShell({
           onClick={() => setSearchOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-[16px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-3xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[#E3E6DE] dark:border-[#262E38]">

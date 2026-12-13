@@ -34,6 +34,7 @@ import { SendingHealthPanel } from "@/components/superadmin/SendingHealthPanel";
 import { FreeControlsPanel } from "@/components/superadmin/FreeControlsPanel";
 import { SystemPanel } from "@/components/superadmin/SystemPanel";
 import { OrgDeleteSection } from "@/components/superadmin/OrgDeleteSection";
+import { OrgNotesSection } from "@/components/superadmin/OrgNotesSection";
 import { applyZinqTheme, isThemeSidebarLight, resolveActiveTheme, type ThemeId } from "@/lib/themes";
 
 interface SuperOrgRow {
@@ -1548,6 +1549,8 @@ export default function SuperAdminPage() {
                   </div>
                 </div>
               )}
+
+              <OrgNotesSection key={`notes-${selectedOrg.id}`} orgId={selectedOrg.id} />
 
               {me?.staffRole === "owner" && (
                 <OrgDeleteSection

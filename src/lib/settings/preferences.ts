@@ -58,6 +58,8 @@ export const userPreferencesSchema = z.object({
 
   // 8. Spam sensitivity
   spamSensitivity: z.enum(["standard", "strict"]).default("standard"),
+  // Senders whose remote images load without asking (only when the message passed DMARC).
+  imageTrustedSenders: z.array(z.string().max(254)).max(200).default([]),
 
   // 9. Labels & folders
   autoLabelMessages: z.boolean().default(false),

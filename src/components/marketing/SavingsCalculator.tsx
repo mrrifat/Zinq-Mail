@@ -77,7 +77,7 @@ export function SavingsCalculator() {
   }, [seats, billing, competitorId]);
 
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white p-6 sm:p-10">
+    <div className="rounded-3xl mk-card bg-white p-6 sm:p-10">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E7EB] pb-6">
         <div>
           <h3 className="font-display text-xl font-semibold text-[#111827]">
@@ -88,13 +88,13 @@ export function SavingsCalculator() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-md border border-[#E5E7EB] bg-[#F8F9FB] p-0.5 text-xs font-medium">
+        <div className="inline-flex rounded-full border border-[#E5E7EB] bg-[#F8F9FB] p-1 text-xs font-medium">
           <button
             type="button"
             onClick={() => setBilling("yearly")}
-            className={`rounded-[5px] px-3 py-1.5 transition cursor-pointer ${
+            className={`rounded-full px-3 py-1.5 transition cursor-pointer ${
               billing === "yearly"
-                ? "bg-white text-[#111827]"
+                ? "bg-white text-[#111827] mk-chip"
                 : "text-[#6B7280] hover:text-[#111827]"
             }`}
           >
@@ -103,9 +103,9 @@ export function SavingsCalculator() {
           <button
             type="button"
             onClick={() => setBilling("monthly")}
-            className={`rounded-[5px] px-3 py-1.5 transition cursor-pointer ${
+            className={`rounded-full px-3 py-1.5 transition cursor-pointer ${
               billing === "monthly"
-                ? "bg-white text-[#111827]"
+                ? "bg-white text-[#111827] mk-chip"
                 : "text-[#6B7280] hover:text-[#111827]"
             }`}
           >
@@ -114,8 +114,8 @@ export function SavingsCalculator() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-2 lg:items-center">
-        <div className="space-y-6">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-center">
+        <div className="min-w-0 space-y-6">
           <div>
             <div className="flex items-center justify-between text-sm font-medium text-[#111827]">
               <label htmlFor="seat-slider">Team size (mailboxes)</label>
@@ -161,7 +161,7 @@ export function SavingsCalculator() {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-[#F8F9FB] p-6 sm:p-7">
+        <div className="flex flex-col justify-between rounded-3xl border border-[#E5E7EB] bg-[#F8F9FB] p-6 sm:p-7">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <div className="text-xs text-[#6B7280]">{result.comp.label}</div>
@@ -198,7 +198,7 @@ export function SavingsCalculator() {
             <Link
               href="/signup"
               prefetch={false}
-              className="inline-flex h-9 items-center rounded-md bg-[#C94A1E] px-4 text-sm font-medium text-white transition hover:bg-[#B13D16]"
+              className="inline-flex h-9 items-center rounded-full mk-btn-primary px-4 text-sm font-medium text-white transition"
             >
               Start free trial
             </Link>

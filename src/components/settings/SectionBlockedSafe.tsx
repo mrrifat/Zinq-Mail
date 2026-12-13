@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { removeTrustedImageSender } from "@/lib/mail/trusted-images";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
   SectionHeader,
@@ -238,6 +239,31 @@ export function SectionBlockedSafe({
             </ul>
           )}
         </div>
+      </SettingCard>
+
+      <SettingCard
+        title="Senders whose images always show"
+        description="Images from these senders load without asking, as long as the message is verified as really coming from them. Add a sender with Always show from this sender on one of their emails."
+      >
+        {prefs.imageTrustedSenders.length === 0 ? (
+          <p className="py-3 text-xs text-[var(--env-muted)]">No senders added yet.</p>
+        ) : (
+          <ul className="divide-y divide-[var(--env-card-border)]">
+            {prefs.imageTrustedSenders.map((sender) => (
+              <li key={sender} className="py-2 flex items-center justify-between gap-3">
+                <span className="text-xs font-mono truncate">{sender}</span>
+                <button
+                  type="button"
+                  onClick={() => onChange({ imageTrustedSenders: removeTrustedImageSender(prefs.imageTrustedSenders, sender) })}
+                  aria-label={`Stop always showing images from ${sender}`}
+                  className="p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </SettingCard>
     </div>
   );

@@ -29,6 +29,7 @@ export type SecurityEventType =
   | "user.offboarded"
   | "org.require_2fa"
   | "org.ip_allowlist"
+  | "org.password_policy"
   | "recovery_email.changed"
   | "account.deletion_scheduled"
   | "account.deletion_cancelled"

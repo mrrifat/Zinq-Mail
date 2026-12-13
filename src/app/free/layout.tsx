@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
-import { pageMetadata } from "@/lib/marketing/seo";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/marketing/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Free Private Email Address",
@@ -12,5 +12,10 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd([["Free email", "/free"]]) }} />
+      {children}
+    </>
+  );
 }

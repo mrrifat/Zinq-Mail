@@ -125,6 +125,21 @@ export function createPasswordResetToken(userId: string): string {
   return token;
 }
 
+/**
+ * Who a still-valid reset link belongs to, without using it up. Lets the reset
+ * form refuse a password that breaks the organisation's rules and still let
+ * the person try again with the same link.
+ */
+export function peekPasswordResetTokenUser(token: string): string | null {
+  ensureRecoveryTables();
+  const row = getDb()
+    .prepare("SELECT user_id, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?")
+    .get(sha256Hex(token.trim())) as { user_id: string; expires_at: string; used_at: string | null } | undefined;
+  if (!row || row.used_at) return null;
+  if (new Date(row.expires_at).getTime() < Date.now()) return null;
+  return row.user_id;
+}
+
 export function consumePasswordResetToken(token: string): string | null {
   ensureRecoveryTables();
   const db = getDb();
