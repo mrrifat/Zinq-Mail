@@ -35,7 +35,7 @@ import { FreeControlsPanel } from "@/components/superadmin/FreeControlsPanel";
 import { SystemPanel } from "@/components/superadmin/SystemPanel";
 import { OrgDeleteSection } from "@/components/superadmin/OrgDeleteSection";
 import { OrgNotesSection } from "@/components/superadmin/OrgNotesSection";
-import { applyZinqTheme, isThemeSidebarLight, resolveActiveTheme, type ThemeId } from "@/lib/themes";
+import { applyZinqTheme, resolveActiveTheme, type ThemeId } from "@/lib/themes";
 
 interface SuperOrgRow {
   id: string;
@@ -464,7 +464,8 @@ export default function SuperAdminPage() {
   const openAbuseCount = cases.filter((c) => c.status === "open").length;
   const activeAlertsCount = alerts.filter((a) => !a.acknowledged).length;
 
-  const isLightSidebar = isThemeSidebarLight(themeId);
+  // The sidebar now sits on the page canvas in every colour theme, so the logo follows light/dark mode only.
+  const isLightSidebar = true;
 
   const navItems: Array<{
     key: SuperTab;
