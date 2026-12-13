@@ -40,6 +40,14 @@ export const TIER_LIMITS: Record<
 export const PERSONAL_PRICE_MONTHLY_USD = 2;
 export const PERSONAL_ALIAS_TYPE = "personal";
 
+/** Return from checkout to the Personal welcome in Addresses & aliases. */
+export function personalCheckoutSuccessUrl(origin: string): string {
+  const url = new URL("/settings", origin);
+  url.searchParams.set("tab", "addresses");
+  url.searchParams.set("personal", "success");
+  return url.toString();
+}
+
 export const FREE_FOOTER_TEXT =
   "Sent with Zinq Mail, free email at https://zinqmail.app";
 export const FREE_FOOTER_HTML =

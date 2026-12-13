@@ -9,6 +9,7 @@ import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition } from "@/lib/edition";
+import { seedWelcomeMessages } from "@/lib/seed-demo";
 
 const bulkSchema = z.object({
   domainId: z.string().min(1),
@@ -119,6 +120,7 @@ export async function POST(req: NextRequest) {
     );
 
     createDefaultLabelsForUser(db, userId, { orgId });
+    seedWelcomeMessages(db, userId, email, rawName, domain.name, role);
     created.push(email);
   }
 

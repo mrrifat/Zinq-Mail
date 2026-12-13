@@ -7,6 +7,7 @@ import {
   getIndividualTier,
   getPersonalPlan,
   listPersonalAliases,
+  personalCheckoutSuccessUrl,
   PERSONAL_PRICE_MONTHLY_USD,
   TIER_LIMITS,
 } from "@/lib/free/personal";
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
     const url = await createPersonalCheckout({
       userId: user.id,
       email: user.email,
-      successUrl: `${origin}/settings?section=addresses&personal=1`,
+      successUrl: personalCheckoutSuccessUrl(origin),
       affiliateCode: cleanAffiliateCode(req.cookies.get(REF_COOKIE)?.value),
     });
     return NextResponse.json({ url });

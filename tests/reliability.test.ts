@@ -56,6 +56,7 @@ import {
   handleCreemWebhookEvent,
   verifyCreemWebhookSignature,
 } from "../src/lib/cloud/creem";
+import { FREE_ORG_ID } from "../src/lib/free/constants";
 import {
   cleanHtmlForTranslation,
   detectLanguage,
@@ -475,6 +476,9 @@ test("Billing: Creem webhook signature verification & plan lifecycle", () => {
 
   const res = handleCreemWebhookEvent(db, JSON.parse(body));
   assert.equal(res.handled, true);
+  assert.equal(res.orgActivated, true);
+  assert.equal(res.orgPlanId, "team");
+  assert.equal(handleCreemWebhookEvent(db, JSON.parse(body)).orgActivated, false, "a later event for the same active plan is not another upgrade");
 
   const org = db
     .prepare(
@@ -499,6 +503,34 @@ test("Billing: Creem webhook signature verification & plan lifecycle", () => {
     .prepare("SELECT billing_status FROM organisations WHERE id = 'org-bill'")
     .get() as { billing_status: string };
   assert.equal(canceled.billing_status, "canceled");
+});
+
+test("Billing: Personal activation is welcomed once, not on later payment events", () => {
+  const db = new DatabaseSync(":memory:");
+  runMigrations(new SqliteAdapter(db));
+  db.exec(`CREATE TABLE IF NOT EXISTS personal_plans (
+    user_id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'inactive', creem_customer_id TEXT,
+    creem_subscription_id TEXT, current_period_end TEXT, cancel_at_period_end INTEGER NOT NULL DEFAULT 0, updated_at TEXT
+  )`);
+  db.prepare("INSERT INTO organisations (id, name, slug) VALUES (?, 'Zinq Free', 'zinq-free')").run(FREE_ORG_ID);
+  db.prepare(
+    "INSERT INTO domains (id, org_id, name, dkim_public_key, dkim_private_key, verified) VALUES ('dom-personal', ?, 'zinq.im', 'p', 'k', 1)"
+  ).run(FREE_ORG_ID);
+  db.prepare(
+    "INSERT INTO users (id, email, name, password_hash, org_id, domain_id, role, status) VALUES ('u-personal', 'pat@zinq.im', 'Pat', 'h', ?, 'dom-personal', 'member', 'active')"
+  ).run(FREE_ORG_ID);
+
+  const event = (eventType: string) => ({
+    eventType,
+    object: {
+      id: "sub-personal",
+      customer: { id: "cust-personal" },
+      metadata: { kind: "personal", userId: "u-personal" },
+    },
+  });
+  assert.equal(handleCreemWebhookEvent(db, event("checkout.completed")).personalActivated, true);
+  assert.equal(handleCreemWebhookEvent(db, event("subscription.active")).personalActivated, false);
+  assert.equal(handleCreemWebhookEvent(db, event("subscription.paid")).personalActivated, false, "renewal is not a new upgrade");
 });
 
 test("i18n: translateEmailContent supports Azure Translator and LibreTranslate", async () => {

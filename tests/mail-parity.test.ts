@@ -5,6 +5,7 @@ import { SqliteAdapter } from "../src/lib/storage/db-adapter";
 import { runMigrations } from "../src/lib/migrations";
 import { resolveLocalRecipient, stripPlusTag } from "../src/lib/mail/routing";
 import { folderForDelivery, isThreadMuted, listMutedThreadIds, setThreadMuted } from "../src/lib/mail/mutes";
+import { seedWelcomeMessages } from "../src/lib/seed-demo";
 
 function setup() {
   const db = new DatabaseSync(":memory:");
@@ -39,6 +40,17 @@ function addMessage(adapter: SqliteAdapter, id: string, userId: string, threadId
     folder
   );
 }
+
+test("new mailboxes get one welcome, and admins also get domain setup steps", () => {
+  const { db } = setup();
+  seedWelcomeMessages(db, "u1", "maya@acme.test", "Maya", "acme.test", "owner");
+  seedWelcomeMessages(db, "u1", "maya@acme.test", "Maya", "acme.test", "owner");
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM messages WHERE user_id = 'u1'").get() as { n: number }).n, 2);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM messages WHERE user_id = 'u1' AND subject LIKE 'Welcome to Zinq Mail%'").get() as { n: number }).n, 1);
+
+  seedWelcomeMessages(db, "u3", "all@acme.test", "All", "acme.test", "member");
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM messages WHERE user_id = 'u3'").get() as { n: number }).n, 1, "members get only their welcome");
+});
 
 test("plus addressing: name+tag reaches name, and an exact address still wins", () => {
   const { db, adapter } = setup();
@@ -103,7 +115,7 @@ test("muted conversations skip the inbox for that person only, and unmuting rest
 });
 
 import { FREE_ORG_ID } from "../src/lib/free/constants";
-import { ensurePersonalTable } from "../src/lib/free/personal";
+import { ensurePersonalTable, personalCheckoutSuccessUrl } from "../src/lib/free/personal";
 import {
   MAX_THROWAWAY_ADDRESSES,
   MAX_THROWAWAY_PER_DAY,
@@ -112,6 +124,14 @@ import {
   removeThrowawayAddress,
   updateThrowawayAddress,
 } from "../src/lib/mail/throwaway";
+
+test("Personal checkout returns to the Addresses tab with the success flag", () => {
+  const url = new URL(personalCheckoutSuccessUrl("https://mail.example.test"));
+  assert.equal(url.origin, "https://mail.example.test");
+  assert.equal(url.pathname, "/settings");
+  assert.equal(url.searchParams.get("tab"), "addresses");
+  assert.equal(url.searchParams.get("personal"), "success");
+});
 
 function setupFree() {
   const ctx = setup();

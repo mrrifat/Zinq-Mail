@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { renderSystemEmail, webmailUrl } from "./mail/system-email";
 
+/**
+ * Put a branded welcome directly into a new mailbox. This works even before
+ * the organisation's DNS can receive outside mail. Existing invites and admin
+ * creation use the same path; calling it again never duplicates the messages.
+ */
 export function seedWelcomeMessages(
   db: DatabaseSync,
   userId: string,
@@ -17,24 +23,42 @@ export function seedWelcomeMessages(
 
   if (existing.count > 0) return;
 
-  const brand = `font-family:'Inter',system-ui,-apple-system,sans-serif;line-height:1.6;color:#11151B`;
+  const welcome = renderSystemEmail({
+    to: userEmail,
+    subject: "Welcome to Zinq Mail: your mailbox is ready",
+    paragraphs: [
+      `Hi ${userName},`,
+      "Your mailbox is ready. Send and receive mail, use the calendar and contacts, and connect your phone or desktop mail app.",
+      canManageDomains
+        ? "To finish setting up your organisation, open Domains & DNS and follow the step-by-step checks."
+        : "Your organisation has already set up this address for you. Your mail is waiting in your inbox.",
+    ],
+    facts: [["Mailbox", userEmail]],
+    action: {
+      label: canManageDomains ? "Open your admin console" : "Open your inbox",
+      url: canManageDomains ? `${webmailUrl()}/admin` : webmailUrl(),
+    },
+    sentBecause: "You got this because your new Zinq Mail mailbox was created.",
+  });
+
+  const domainSetup = renderSystemEmail({
+    to: userEmail,
+    subject: `Finish setting up ${domainName}`,
+    paragraphs: [
+      `To receive and send mail as @${domainName}, add a few DNS records at the company that runs your domain.`,
+      'Open Domains & DNS and press "Connect automatically", or follow the steps one by one: MX, SPF, DKIM and DMARC. Each step says what the record does and checks it for you.',
+    ],
+    action: { label: "Open Domains & DNS", url: `${webmailUrl()}/admin` },
+    sentBecause: `You got this because you manage ${domainName} on Zinq Mail.`,
+  });
+
   const allSamples = [
     {
       fromEmail: "hello@zinqmail.com",
       fromName: "Zinq Mail",
       subject: "Welcome to Zinq Mail: your mailbox is ready",
-      textBody: `Hi ${userName},\n\nWelcome to Zinq Mail. Your mailbox (${userEmail}) is ready.\n\nWhat you can do now:\n- Send and receive mail, signed so it lands in the inbox\n${canManageDomains ? "- Add your own domain: Domains & DNS walks you through it step by step\n" : ""}- Use your mail on your phone or desktop app\n\nThe Zinq Mail team`,
-      htmlBody: `<div style="${brand}">
-        <h2 style="margin:0 0 12px">Welcome to Zinq Mail</h2>
-        <p>Hi <strong>${userName}</strong>,</p>
-        <p>Your mailbox (<code>${userEmail}</code>) is ready.</p>
-        <ul>
-          <li><strong>Send and receive</strong> mail, signed so it lands in the inbox</li>
-          ${canManageDomains ? "<li><strong>Add your own domain</strong>: Domains &amp; DNS walks you through it step by step</li>" : ""}
-          <li><strong>Use any device</strong>: webmail, phone and desktop apps</li>
-        </ul>
-        <p style="margin-top:20px;color:#5A6370">The Zinq Mail team</p>
-      </div>`,
+      textBody: welcome.text,
+      htmlBody: welcome.html,
       isRead: 0,
       isStarred: 1,
       minutesAgo: 2,
@@ -43,11 +67,8 @@ export function seedWelcomeMessages(
       fromEmail: "hello@zinqmail.com",
       fromName: "Zinq Mail",
       subject: `Finish setting up ${domainName}`,
-      textBody: `To receive and send mail as @${domainName}, add a few DNS records at the company that runs your domain.\n\nOpen Domains & DNS and press "Connect automatically", or follow the steps one by one: MX, SPF, DKIM and DMARC. Each step says what the record does and checks it for you.`,
-      htmlBody: `<div style="${brand}">
-        <p>To receive and send mail as <strong>@${domainName}</strong>, add a few DNS records at the company that runs your domain.</p>
-        <p>Open <strong>Domains &amp; DNS</strong> and press <strong>Connect automatically</strong>, or follow the steps one by one: MX, SPF, DKIM and DMARC. Each step says what the record does and checks it for you.</p>
-      </div>`,
+      textBody: domainSetup.text,
+      htmlBody: domainSetup.html,
       isRead: 0,
       isStarred: 0,
       minutesAgo: 1,

@@ -24,6 +24,7 @@ import {
 import { generateRecoveryPhrase, setUserRecoveryPhrase } from "@/lib/security/account-recovery";
 import { isAddressRetired } from "@/lib/account/deletion";
 import { emailRefusal, isIpBlocked, isReservedFreeName } from "@/lib/free/abuse-controls";
+import { seedWelcomeMessages } from "@/lib/seed-demo";
 
 // Reserved names live in a table staff can edit (src/lib/free/abuse-controls.ts).
 function isReserved(username: string): boolean {
@@ -228,6 +229,7 @@ export async function POST(req: NextRequest) {
   );
 
   createDefaultLabelsForUser(db, userId, { orgId });
+  seedWelcomeMessages(db, userId, primaryEmail, parsed.data.name, primaryDomain, "member");
 
   // Hold the same name on the other free domain for this user. It receives
   // nothing and can't be sent from until a paid upgrade switches it on.
