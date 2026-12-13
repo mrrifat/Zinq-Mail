@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { renderSystemEmail } from "../mail/system-email";
 import type { DatabaseSync } from "node:sqlite";
 
 const ensuredDbs = new WeakSet<object>();
@@ -118,14 +119,6 @@ export function getMustChangePassword(db: DatabaseSync, userId: string): boolean
   return row?.must_change_password === 1;
 }
 
-function escapeHtml(v: string): string {
-  return v
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 export async function sendInviteEmail(input: {
   personalEmail: string;
   recipientName: string;
@@ -155,17 +148,16 @@ export async function sendInviteEmail(input: {
     "Zinq Mail",
   ].join("\n");
 
-  const htmlBody = `<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111827;max-width:520px">
-<p>Hi ${escapeHtml(input.recipientName)},</p>
-<p><strong>${escapeHtml(input.inviterName)}</strong> invited you to join <strong>${escapeHtml(input.orgName)}</strong> on Zinq Mail.</p>
-<p>Your new email address will be <strong>${escapeHtml(input.mailboxEmail)}</strong>.</p>
-<p style="margin:20px 0">
-  <a href="${escapeHtml(input.inviteUrl)}" style="display:inline-block;background:#C94A1E;color:#FFFFFF;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:6px">Accept invitation</a>
-</p>
-<p style="font-size:13px;color:#4B5563">This one-time link expires in 7 days. If the button does not work, copy and paste this URL into your browser:<br>${escapeHtml(input.inviteUrl)}</p>
-<p style="font-size:12px;color:#6B7280">If you were not expecting this invitation, you can ignore this email.</p>
-</div>`;
-
+  const { html: htmlBody } = renderSystemEmail({
+    subject,
+    paragraphs: [
+      `Hi ${input.recipientName},`,
+      `${input.inviterName} invited you to join ${input.orgName} on Zinq Mail. Your new email address will be ${input.mailboxEmail}.`,
+    ],
+    action: { label: "Accept invitation", url: input.inviteUrl },
+    footnote: `This one-time link works for 7 days. If the button does not work, copy this address into your browser: ${input.inviteUrl}`,
+    sentBecause: `You got this email because ${input.inviterName} invited you. If you were not expecting it, you can ignore it.`,
+  });
   try {
     const { deliverViaTransport } = await import("../mail/outbound-queue");
     const id = crypto.randomUUID();

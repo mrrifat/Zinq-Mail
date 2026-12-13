@@ -23,10 +23,15 @@ export function webmailUrl(): string {
 }
 
 export interface SystemEmail {
-  to: string;
+  /** Not needed when only rendering. */
+  to?: string;
   subject: string;
   /** Paragraphs of plain text. */
   paragraphs: string[];
+  /** A one-time code, shown large after the first paragraph. */
+  code?: string;
+  /** Label and value rows (device, time, address), shown after the first paragraph. */
+  facts?: Array<[string, string]>;
   /** Optional button: label and absolute URL. */
   action?: { label: string; url: string };
   /** Small print under the button. */
@@ -41,14 +46,24 @@ export interface SystemEmail {
 
 export function renderSystemEmail(mail: SystemEmail): { text: string; html: string } {
   const text = [
-    ...mail.paragraphs,
+    ...mail.paragraphs.slice(0, 1),
+    ...(mail.code ? [mail.code] : []),
+    ...(mail.facts?.length ? [mail.facts.map(([k, v]) => `${k}: ${v}`).join("\n")] : []),
+    ...mail.paragraphs.slice(1),
     ...(mail.action ? [`${mail.action.label}: ${mail.action.url}`] : []),
     ...(mail.footnote ? [mail.footnote] : []),
     "Zinq Mail",
   ].join("\n\n");
-  const paras = mail.paragraphs
-    .map((p) => `<p style="margin:0 0 14px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
-    .join("");
+  const paraHtml = mail.paragraphs.map((p) => `<p style="margin:0 0 14px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`);
+  const codeHtml = mail.code
+    ? `<p style="margin:4px 0 18px;font-size:28px;font-weight:600;letter-spacing:6px;color:#11151B">${escapeHtml(mail.code)}</p>`
+    : "";
+  const factsHtml = mail.facts?.length
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:2px 0 16px;font-size:14px">${mail.facts
+        .map(([k, v]) => `<tr><td style="padding:3px 18px 3px 0;color:#5A6370;vertical-align:top">${escapeHtml(k)}</td><td style="padding:3px 0;color:#11151B">${escapeHtml(v)}</td></tr>`)
+        .join("")}</table>`
+    : "";
+  const paras = [paraHtml[0] || "", codeHtml, factsHtml, ...paraHtml.slice(1)].join("");
   const button = mail.action
     ? `<p style="margin:22px 0 8px"><a href="${escapeHtml(mail.action.url)}" style="display:inline-block;background:#C94A1E;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:999px">${escapeHtml(mail.action.label)}</a></p>`
     : "";
@@ -74,7 +89,7 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
 }
 
 export async function sendSystemEmail(mail: SystemEmail): Promise<boolean> {
-  const to = mail.to.trim();
+  const to = (mail.to || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
   const domain = (process.env.ZINQ_SYSTEM_MAIL_DOMAIN || process.env.ZINQ_DEFAULT_DOMAIN || "zinqmail.com").trim();
   const { text, html } = renderSystemEmail(mail);

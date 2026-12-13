@@ -392,3 +392,16 @@ test("announcement mail: reaches the right people once, in the branded layout", 
   assert.match(mail.html, /background:#C94A1E/);
   assert.match(mail.html, /icon-192\.png/);
 });
+
+import { buildLoginAlert } from "../src/lib/security/login-alerts";
+
+test("every email Zinq Mail sends itself uses the branded layout", () => {
+  const alert = buildLoginAlert({ email: "maya@acme.test", ip: "203.0.113.9", userAgent: "<b>agent</b>", when: new Date("2026-12-14T10:00:00Z"), appUrl: "https://app.zinq.test/" });
+  assert.match(alert.html, /icon-192\.png/);
+  assert.match(alert.html, /203\.0\.113\.9/);
+  assert.ok(!alert.html.includes("<b>agent</b>"));
+  const code = renderSystemEmail({ subject: "s", paragraphs: ["Hi, your code is", "It expires in 15 minutes."], code: "482913" });
+  assert.match(code.html, /482913/);
+  assert.match(code.text, /482913/);
+  assert.ok(code.html.indexOf("482913") < code.html.indexOf("It expires"));
+});

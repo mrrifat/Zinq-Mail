@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { renderSystemEmail } from "../mail/system-email";
 import type { DatabaseSync } from "node:sqlite";
 
 /**
@@ -116,10 +117,6 @@ export function getOrgContact(db: DatabaseSync, orgId: string): string | null {
   return row?.contact_email || null;
 }
 
-function escapeHtml(v: string): string {
-  return v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
 export async function sendSignupCodeEmail(
   to: string,
   name: string,
@@ -133,12 +130,13 @@ export async function sendSignupCodeEmail(
       ? "If you didn't add this address to a Zinq Mail account, you can ignore this email."
       : "If you didn't try to sign up for Zinq Mail, you can ignore this email.";
   const textBody = `${greeting}\n\nYour Zinq Mail verification code is ${code}\n\nIt expires in 15 minutes. ${ignore}\n\nZinq Mail`;
-  const htmlBody = `<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111827;max-width:480px">
-<p>${escapeHtml(greeting)}</p>
-<p>Your Zinq Mail verification code is</p>
-<p style="font-size:24px;font-weight:600;letter-spacing:4px;margin:8px 0 16px">${code}</p>
-<p style="font-size:13px;color:#4B5563">It expires in 15 minutes. ${escapeHtml(ignore)}</p>
-</div>`;
+  const { html: htmlBody } = renderSystemEmail({
+    subject: `${code} is your Zinq Mail verification code`,
+    paragraphs: [`${greeting} Your Zinq Mail verification code is`, "It expires in 15 minutes."],
+    code,
+    footnote: ignore,
+    sentBecause: "You got this email because this address was entered on Zinq Mail.",
+  });
   try {
     const { deliverViaTransport } = await import("../mail/outbound-queue");
     await deliverViaTransport({
