@@ -12,7 +12,7 @@ Plain-language rules. The code that enforces them is `src/lib/roles.ts`; the tes
 | **Organization admin** | People the owner trusts to run the mailboxes | Made admin by an owner. |
 | **Organization member** | Everyone else in a business | Mailbox created by an owner or admin. |
 | **Free user** | One address on zinqmail.app or zinq.im | Free sign-up. Lives in the shared Zinq Free space, always as a plain member. |
-| **Personal user ($2/mo)** | A free user who upgraded | Both free addresses in one inbox, 10 GB, 5 extra aliases, no footer, IMAP/SMTP, 25 MB attachments, priority support. Still no admin powers. |
+| **Personal user ($2/mo)** | A free user who upgraded | Both free addresses in one inbox, 10 GB, 5 extra aliases, 20 throwaway addresses, tagged addresses, a booking page, no footer, IMAP/SMTP, 25 MB attachments, priority support. Still no admin powers. |
 
 ## What each role can do
 
@@ -21,6 +21,10 @@ Plain-language rules. The code that enforces them is `src/lib/roles.ts`; the tes
 | Read and send own mail, change own settings, 2FA | yes | yes | yes | yes | yes | yes |
 | Add own aliases | yes | – | yes | yes | ask admin | reserved name only (Personal: ~5) |
 | Ask for an extra address (Settings > Addresses), approved in Admin > Shared addresses | – | – | – | – | yes | no |
+| Throwaway addresses that can be switched off (Settings > Addresses), up to 20 | yes | yes | yes | yes | yes | Personal only, never Free |
+| Tagged addresses (name+word@) | yes | yes | yes | yes | yes | Personal only, never Free |
+| Booking page: a public link to pick a free time (Calendar) | yes | yes | yes | yes | yes | Personal only, never Free |
+| Tasks, and muting a conversation | yes | yes | yes | yes | yes | yes |
 | Set password rules for the organisation (Admin > Security) | – | – | yes | yes | no | no |
 | Keep private team notes on an organisation (/superadmin) | yes | yes (author or owner can remove) | no | no | no | no |
 | Create / suspend / delete **members** | – | – | yes | yes | no | no |

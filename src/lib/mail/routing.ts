@@ -2,6 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { dmarcReportAddress } from "./dmarc-address";
 import { getGroupPostPermission } from "./org-mail-policy";
 import { isAddressRetired } from "../account/deletion";
+import { getIndividualTierById } from "../free/personal";
+import { lookupThrowawayAddress } from "./throwaway";
 
 export interface ResolvedDeliveryPlan {
   localTargets: Array<{
@@ -26,6 +28,19 @@ export interface ResolvedDeliveryPlan {
   postmasterOrgId?: string;
   /** The shared Zinq DMARC report address: reports are filed by their domain, never stored as mail. */
   dmarcCollector?: boolean;
+}
+
+/**
+ * "maya+shop@acme.com" -> "maya@acme.com". Returns "" when the address has
+ * no tag, or when nothing would be left before the plus sign.
+ */
+export function stripPlusTag(email: string): string {
+  const at = email.lastIndexOf("@");
+  if (at < 1) return "";
+  const local = email.slice(0, at);
+  const plus = local.indexOf("+");
+  if (plus < 1) return "";
+  return local.slice(0, plus) + email.slice(at);
 }
 
 export function resolveLocalRecipient(
@@ -206,6 +221,31 @@ export function resolveLocalRecipient(
     }
 
     return { localTargets, externalForwards };
+  }
+
+  // 2a. Throwaway addresses (paid only): deliver to the owner's mailbox, or
+  // refuse when switched off, removed, or the owner is on the Free tier.
+  const throwaway = lookupThrowawayAddress(db, clean);
+  if (throwaway) {
+    if ("refuse" in throwaway) {
+      return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox does not exist on local domain", reject: { code: 550, enhanced: "5.1.1" } };
+    }
+    return resolveLocalRecipient(db, throwaway.deliverTo, senderEmail);
+  }
+
+  // 2b. Plus addressing: name+anything@domain reaches name@domain when no
+  // mailbox or address is set up for the full form. Checked before the
+  // catch-all so tagged mail goes to its owner, not the catch-all mailbox.
+  // Not on the Free tier, where extra addresses would get around abuse limits.
+  const base = stripPlusTag(clean);
+  const baseOwner = base
+    ? (db.prepare("SELECT id FROM users WHERE lower(email) = ?").get(base) as { id: string } | undefined)
+    : undefined;
+  if (base && !(baseOwner && getIndividualTierById(db, baseOwner.id) === "free")) {
+    const basePlan = resolveLocalRecipient(db, base, senderEmail);
+    if (basePlan && (basePlan.localTargets.length || basePlan.externalForwards.length || basePlan.reject)) {
+      return basePlan;
+    }
   }
 
   // 3. Catch-all fallback

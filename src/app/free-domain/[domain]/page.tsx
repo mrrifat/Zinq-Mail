@@ -82,6 +82,10 @@ function faqs(domain: FreeDomain) {
       a: `The free plan works in our webmail in any browser and on phones. Personal ($${PERSONAL_PRICE_MONTHLY_USD}/month) adds IMAP and SMTP, so you can use Apple Mail, Outlook, Thunderbird or any mail app.`,
     },
     {
+      q: "Can I hide my real address when I sign up for things?",
+      a: `On Personal ($${PERSONAL_PRICE_MONTHLY_USD}/month) you can make up to 20 throwaway addresses. Each one delivers to your inbox, and you switch it off the moment it starts getting spam. You can also add a tag to your own address, like you+shop@${domain}. Neither is part of the free plan.`,
+    },
+    {
       q: "Are there any limits on the free plan?",
       a: `Attachments up to ${FREE.attachmentBytes / MB} MB, ${FREE.storageBytes / GB} GB of storage, and a short "Sent with Zinq Mail" line under the emails you send. Sending to outside addresses is capped each day to keep spammers out.`,
     },
@@ -192,6 +196,9 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
     ["Attachments", `${FREE.attachmentBytes / MB} MB`, `${PERSONAL.attachmentBytes / MB} MB`],
     [`Your name on ${other}`, "Held for you", "Works as a second address"],
     ["Extra addresses", <Minus key="a" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, `${PERSONAL.extraAliases}`],
+    ["Throwaway addresses for sign-ups, switched off in one click", <Minus key="t" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, "20"],
+    ["Tagged addresses (you+shop@)", <Minus key="p" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, <Check key="q" className="mx-auto h-4 w-4 text-[#B4481C]" />],
+    ["Booking page: a link where people pick a free time in your calendar", <Minus key="k" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, <Check key="l" className="mx-auto h-4 w-4 text-[#B4481C]" />],
     ["Apple Mail, Outlook, phone apps (IMAP/SMTP)", <Minus key="b" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, <Check key="c" className="mx-auto h-4 w-4 text-[#B4481C]" />],
     ['"Sent with Zinq Mail" line', "Yes", "No"],
     ["Ads", "Never", "Never"],

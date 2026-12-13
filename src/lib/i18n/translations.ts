@@ -16,6 +16,7 @@ export interface TranslationDict {
   allMail: string;
   contacts: string;
   calendar: string;
+  tasks: string;
   dmarcHealth: string;
   platformOps: string;
   settings: string;
@@ -50,6 +51,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
     allMail: "All Mail",
     contacts: "Contacts",
     calendar: "Calendar",
+    tasks: "Tasks",
     dmarcHealth: "DMARC & IP Health",
     platformOps: "Platform Ops",
     settings: "Settings",
@@ -82,6 +84,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
     allMail: "所有邮件",
     contacts: "通讯录",
     calendar: "日历",
+    tasks: "任务",
     dmarcHealth: "DMARC 与 IP 信誉",
     platformOps: "平台运维",
     settings: "设置",
@@ -114,6 +117,7 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
     allMail: "كل البريد",
     contacts: "جهات الاتصال",
     calendar: "التقويم",
+    tasks: "المهام",
     dmarcHealth: "تقارير DMARC وسمعة IP",
     platformOps: "عمليات المنصة",
     settings: "الإعدادات",
