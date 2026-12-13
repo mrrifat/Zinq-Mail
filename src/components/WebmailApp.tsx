@@ -75,7 +75,16 @@ import type {
 } from "@/lib/types";
 import { getAvatarColor, getInitials } from "@/lib/avatar";
 import type { ThemeId } from "@/lib/themes";
-import { ZINQ_THEMES, isThemeSidebarLight } from "@/lib/themes";
+import {
+  ZINQ_THEMES,
+  isThemeSidebarLight,
+  applyStarlightAppearance,
+  resolveStarlightMode,
+  resolveStarlightPalette,
+  type StarlightMode,
+  type StarlightPalette,
+} from "@/lib/themes";
+import { AppearanceControls } from "./AppearanceControls";
 import {
   LABEL_PALETTE,
   getLabelChipColors,
@@ -470,6 +479,18 @@ export function WebmailApp({
   }
   const fontStack = READING_FONTS.find((f) => f.id === readingFont)!.stack;
   const textZoom = TEXT_SIZES.find((t) => t.id === textSize)!.zoom;
+  const [slMode, setSlMode] = useState<StarlightMode>(() => resolveStarlightMode());
+  const [slPalette, setSlPalette] = useState<StarlightPalette>(() => resolveStarlightPalette());
+  function handleChangeSlMode(next: StarlightMode) {
+    setSlMode(next);
+    const nextTheme = applyStarlightAppearance(slPalette, next);
+    onSelectTheme(nextTheme);
+  }
+  function handleChangeSlPalette(next: StarlightPalette) {
+    setSlPalette(next);
+    const nextTheme = applyStarlightAppearance(next, slMode);
+    onSelectTheme(nextTheme);
+  }
   // With a larger text size the screen holds less, so the list and an open
   // email no longer fit side by side; then the email gets the whole width.
   const [viewportWidth, setViewportWidth] = useState(1440);
@@ -1355,7 +1376,7 @@ export function WebmailApp({
   ];
 
   const navRowBase =
-    "relative w-full h-9 px-3 rounded-lg text-[14px] font-medium flex items-center gap-2.5 transition-colors duration-150 cursor-pointer";
+    "relative w-full h-10 px-3 rounded-xl text-sm flex items-center gap-3 transition-all duration-200 cursor-pointer";
 
   return (
     <div
@@ -1373,12 +1394,12 @@ export function WebmailApp({
       className="flex flex-col overflow-hidden transition-colors duration-300"
     >
       {/* ── App bar (full width) ── */}
-      <header className="h-[52px] shrink-0 flex items-center gap-2 pl-2 pr-3 lg:pl-0">
-        <div className="flex items-center gap-1 lg:w-[232px] lg:pl-4 shrink-0">
+      <header className="h-16 shrink-0 flex items-center gap-2 px-4">
+        <div className="flex items-center gap-1 lg:w-55 shrink-0">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="lg:hidden h-9 w-9 flex items-center justify-center rounded-lg hover:bg-[var(--env-sidebar-hover)] zinq-press"
+            className="lg:hidden size-9 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition-all duration-200 active:scale-90 cursor-pointer"
             aria-label="Open folders"
           >
             <Menu className="h-5 w-5" />
@@ -1388,26 +1409,26 @@ export function WebmailApp({
               <img
                 src="/zinq-logo.svg"
                 alt="Zinq Mail"
-                className="h-[25px] w-auto hidden sm:block dark:sm:hidden"
+                className="h-7 w-auto hidden sm:block dark:sm:hidden"
               />
               <img
                 src="/zinq-logo-dark.svg"
                 alt="Zinq Mail"
-                className="h-[25px] w-auto hidden dark:sm:block"
+                className="h-7 w-auto hidden dark:sm:block"
               />
             </>
           ) : (
             <img
               src="/zinq-logo-dark.svg"
               alt="Zinq Mail"
-              className="h-[25px] w-auto hidden sm:block"
+              className="h-7 w-auto hidden sm:block"
             />
           )}
           <div className="relative hidden lg:block ml-auto mr-2">
             <button
               type="button"
               onClick={() => setAppsOpen((v) => !v)}
-              className="h-8 w-8 flex items-center justify-center rounded-lg text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] cursor-pointer zinq-press"
+              className="size-9 flex items-center justify-center rounded-full text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] cursor-pointer transition-all duration-200 active:scale-90"
               title="Zinq apps"
               aria-label="Zinq apps"
               aria-expanded={appsOpen}
@@ -1473,8 +1494,14 @@ export function WebmailApp({
           </div>
         </div>
 
-        <div className="relative flex-1 max-w-[640px]">
-          <Search className="h-3.5 w-3.5 opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div
+          style={{
+            backgroundColor: "color-mix(in oklab, var(--sl-card, var(--env-card-bg)) 82%, transparent)",
+            boxShadow: "var(--sl-shadow-soft)",
+          }}
+          className="relative flex h-11 min-w-0 max-w-2xl flex-1 items-center gap-2.5 rounded-full pl-4 pr-2 text-[var(--env-muted)] backdrop-blur transition-shadow duration-200 focus-within:bg-[var(--env-card-bg)] focus-within:ring-4 focus-within:ring-[var(--env-accent)]/15"
+        >
+          <Search className="h-4 w-4 shrink-0" />
           <input
             ref={searchInputRef}
             type="text"
@@ -1482,13 +1509,9 @@ export function WebmailApp({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search mail"
             aria-label="Search mail"
-            style={{
-              backgroundColor: "var(--env-search-bg)",
-              color: "var(--env-sidebar-fg)",
-            }}
-            className="w-full h-8.5 pl-9 pr-14 rounded-md border border-transparent text-[13px] placeholder:opacity-55 placeholder:text-current focus:outline-none focus:bg-[var(--env-card-bg)] focus:border-[var(--env-card-border)] focus:ring-2 focus:ring-[var(--env-accent)]/20 transition"
+            className="h-full min-w-0 flex-1 bg-transparent text-sm text-[var(--env-text)] outline-none placeholder:text-[var(--env-muted)]"
           />
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div className="flex items-center gap-0.5 shrink-0">
             {(searchQuery || filterFrom || filterHasAttachment || filterAfter || filterBefore) && (
               <button
                 type="button"
@@ -1624,34 +1647,30 @@ export function WebmailApp({
                 <div
                   style={{
                     backgroundColor: "var(--env-card-bg)",
-                    borderColor: "var(--env-card-border)",
+                    boxShadow: "var(--sl-shadow-float)",
                   }}
-                  className="zinq-popover origin-top-right absolute right-0 top-full mt-1.5 w-80 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-xl border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-3 z-50 space-y-3 text-[#11151B] dark:text-[#EEF1EA]"
+                  className="zinq-popover origin-top-right absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1.5rem)] max-h-[calc(100vh-5rem)] overflow-y-auto rounded-3xl p-4 z-50 space-y-4 text-[var(--env-text)]"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[14px] font-semibold">Quick settings</span>
-                    <Link
-                      href="/settings"
-                      onClick={() => setQuickSettingsOpen(false)}
-                      className="h-8 px-2.5 rounded-md border border-[var(--env-card-border)] text-[12.5px] font-medium flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] transition"
-                    >
-                      <Settings className="h-3.5 w-3.5" />
-                      All settings
-                    </Link>
-                  </div>
+                  <AppearanceControls
+                    mode={slMode}
+                    palette={slPalette}
+                    density={density}
+                    textSize={textSize}
+                    onChangeMode={handleChangeSlMode}
+                    onChangePalette={handleChangeSlPalette}
+                    onChangeDensity={updateDensity}
+                    onChangeTextSize={(sz) => updateTextSize(sz)}
+                  />
 
-                  <div className="space-y-1.5 pt-1 border-t border-[var(--env-card-border)]">
-                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
-                      Layout
-                    </div>
+                  <div className="space-y-2 pt-2 border-t border-[var(--env-border-subtle)]">
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => updateLayout("column")}
-                        className={`px-2.5 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                        className={`h-8 px-2.5 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
                           layoutMode === "column"
-                            ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
-                            : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
+                            ? "bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                            : "bg-[var(--sl-muted,var(--env-row-hover))] text-[var(--env-muted)] hover:text-current"
                         }`}
                       >
                         <Columns2 className="h-3.5 w-3.5" />
@@ -1660,171 +1679,49 @@ export function WebmailApp({
                       <button
                         type="button"
                         onClick={() => updateLayout("row")}
-                        className={`px-2.5 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                        className={`h-8 px-2.5 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
                           layoutMode === "row"
-                            ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
-                            : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
+                            ? "bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] font-semibold"
+                            : "bg-[var(--sl-muted,var(--env-row-hover))] text-[var(--env-muted)] hover:text-current"
                         }`}
                       >
                         <Rows3 className="h-3.5 w-3.5" />
                         Row
                       </button>
                     </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
-                      Density
-                    </div>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {(["comfortable", "compact"] as const).map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => updateDensity(d)}
-                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium capitalize cursor-pointer transition ${
-                            density === d
-                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
-                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
-                          }`}
-                        >
-                          {d}
-                        </button>
-                      ))}
+                      <button
+                        type="button"
+                        onClick={() => updateInboxTabsOn(!inboxTabsOn)}
+                        className={`h-8 px-2.5 rounded-full text-xs font-medium cursor-pointer transition ${
+                          inboxTabsOn
+                            ? "bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
+                            : "bg-[var(--sl-muted,var(--env-row-hover))] text-[var(--env-muted)]"
+                        }`}
+                      >
+                        Tabs: {inboxTabsOn ? "On" : "Off"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateConversationView(!conversationView)}
+                        className={`h-8 px-2.5 rounded-full text-xs font-medium cursor-pointer transition ${
+                          conversationView
+                            ? "bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
+                            : "bg-[var(--sl-muted,var(--env-row-hover))] text-[var(--env-muted)]"
+                        }`}
+                      >
+                        Threads: {conversationView ? "On" : "Off"}
+                      </button>
                     </div>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
-                      Inbox tabs
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {([true, false] as const).map((on) => (
-                        <button
-                          key={String(on)}
-                          type="button"
-                          onClick={() => updateInboxTabsOn(on)}
-                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition ${
-                            inboxTabsOn === on
-                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
-                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
-                          }`}
-                        >
-                          {on ? "On" : "Off"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
-                      Group by conversation
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {([true, false] as const).map((on) => (
-                        <button
-                          key={String(on)}
-                          type="button"
-                          onClick={() => updateConversationView(on)}
-                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition ${
-                            conversationView === on
-                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
-                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
-                          }`}
-                        >
-                          {on ? "On" : "Off"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
-                      Theme
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {ZINQ_THEMES.map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => onSelectTheme(t.id)}
-                          title={t.tagline}
-                          className={`px-2.5 py-2 rounded-lg border text-[12px] font-medium flex items-center gap-2 text-left cursor-pointer transition ${
-                            themeId === t.id
-                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)] font-semibold"
-                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
-                          }`}
-                        >
-                          <span aria-hidden className="flex shrink-0 rounded-full overflow-hidden border border-black/15">
-                            <span className="h-3 w-1.5" style={{ backgroundColor: t.swatches[0] }} />
-                            <span className="h-3 w-1.5" style={{ backgroundColor: t.swatches[2] }} />
-                          </span>
-                          <span className="leading-tight">{t.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
-                      Font
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {READING_FONTS.map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => updateReadingFont(f.id)}
-                          aria-pressed={readingFont === f.id}
-                          style={{ fontFamily: f.stack }}
-                          className={`px-2.5 py-1.5 rounded-lg border text-left cursor-pointer transition ${
-                            readingFont === f.id
-                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)]"
-                              : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
-                          }`}
-                        >
-                          <span className="block text-[13px] font-semibold leading-tight">{f.label}</span>
-                          <span className="block text-[10.5px] text-[var(--env-muted)] leading-tight mt-0.5">{f.hint}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-medium text-[var(--env-muted)]">
-                      Text size
-                    </div>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {TEXT_SIZES.map((sz, i) => (
-                        <button
-                          key={sz.id}
-                          type="button"
-                          onClick={() => updateTextSize(sz.id)}
-                          aria-pressed={textSize === sz.id}
-                          title={sz.label}
-                          className={`h-9 rounded-lg border font-semibold cursor-pointer transition ${
-                            textSize === sz.id
-                              ? "border-[var(--env-muted)] bg-[var(--env-row-hover)] text-[var(--env-text)]"
-                              : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
-                          }`}
-                        >
-                          <span style={{ fontSize: `${11 + i * 2}px` }}>Aa</span>
-                          <span className="sr-only">{sz.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-1 border-t border-[var(--env-card-border)]">
-                    <Link
-                      href="/settings?tab=apps"
-                      onClick={() => setQuickSettingsOpen(false)}
-                      className="w-full px-2.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--env-row-hover)] transition"
-                    >
-                      <Smartphone className="h-3.5 w-3.5" />
-                      Connect apps &amp; devices
-                    </Link>
-                  </div>
+                  <Link
+                    href="/settings"
+                    onClick={() => setQuickSettingsOpen(false)}
+                    className="flex h-9 items-center justify-center rounded-full text-sm font-medium text-[var(--sl-ink-secondary,var(--env-muted))] transition-colors duration-200 hover:bg-[var(--env-row-hover)] hover:text-current"
+                  >
+                    All settings
+                  </Link>
                 </div>
               </>
             )}
@@ -1851,17 +1748,14 @@ export function WebmailApp({
                 setQuickSettingsOpen(false);
                 setAccountMenuOpen((v) => !v);
               }}
-              className="h-9 pl-1 lg:pl-2.5 pr-1 flex items-center gap-2 rounded-lg hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer zinq-press"
+              className="flex h-10 items-center gap-2.5 rounded-full pl-3 pr-1 text-sm font-medium transition-colors duration-200 hover:bg-[var(--env-sidebar-hover)] cursor-pointer"
               title={`${user.name} (${user.email})`}
               aria-expanded={accountMenuOpen}
             >
-              <span className="hidden lg:inline text-[13px] font-medium">
+              <span className="hidden md:inline">
                 {user.name}
               </span>
-              <span
-                style={{ backgroundColor: getAvatarColor(user.avatar_color, user.email) }}
-                className="h-7 w-7 rounded-md flex items-center justify-center text-white text-[11.5px] font-semibold"
-              >
+              <span className="sl-bg-brand flex size-8 items-center justify-center rounded-full text-xs font-semibold">
                 {getInitials(user.name, user.email)}
               </span>
             </button>
@@ -1983,10 +1877,89 @@ export function WebmailApp({
       {helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}
 
       <div className="flex-1 flex min-h-0">
+        {/* Starlight left workspace rail (desktop) */}
+        <nav
+          aria-label="Workspace"
+          className="hidden md:flex w-18 shrink-0 flex-col justify-start gap-1 py-4 pl-2 pr-0"
+        >
+          <button
+            type="button"
+            onClick={() => goToFolder("inbox")}
+            className="group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-accent-ink)] transition-colors duration-200 cursor-pointer"
+          >
+            <span
+              style={{
+                backgroundColor: "var(--sl-card, var(--env-card-bg))",
+                boxShadow: "var(--sl-shadow-soft)",
+              }}
+              className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-active:scale-90"
+            >
+              <Mail className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </span>
+            Mail
+          </button>
+          <Link
+            href="/calendar"
+            className="group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] transition-colors duration-200"
+          >
+            <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
+              <Calendar className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </span>
+            Calendar
+          </Link>
+          <button
+            type="button"
+            onClick={() => setContactsOpen(true)}
+            className="group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] transition-colors duration-200 cursor-pointer"
+          >
+            <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
+              <Users className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </span>
+            Contacts
+          </button>
+          {sharedInboxes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSharedId(sharedInboxes[0].id);
+                setActiveDelegateId("");
+                setActiveLabelId("");
+                setActiveOrgLabelId("");
+              }}
+              className={`group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium transition-colors duration-200 cursor-pointer ${
+                activeSharedId
+                  ? "text-[var(--env-accent-ink)]"
+                  : "text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)]"
+              }`}
+            >
+              <span
+                style={
+                  activeSharedId
+                    ? { backgroundColor: "var(--sl-card, var(--env-card-bg))", boxShadow: "var(--sl-shadow-soft)" }
+                    : undefined
+                }
+                className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90"
+              >
+                <Inbox className="h-[18px] w-[18px]" strokeWidth={1.75} />
+              </span>
+              Shared
+            </button>
+          )}
+          <Link
+            href="/settings"
+            className="mt-auto group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] transition-colors duration-200"
+          >
+            <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
+              <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </span>
+            Settings
+          </Link>
+        </nav>
+
         {/* Mobile scrim */}
         {sidebarOpen && (
           <div
-            className="lg:hidden fixed inset-0 z-30 bg-black/40"
+            className="lg:hidden fixed inset-0 z-30 bg-black/40 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
           />
         )}
@@ -1994,12 +1967,12 @@ export function WebmailApp({
         {/* ── Folder pane ── */}
         <aside
           style={{
-            backgroundColor: "var(--env-sidebar-bg)",
+            backgroundColor: sidebarOpen ? "var(--env-sidebar-bg)" : undefined,
             color: "var(--env-sidebar-fg)",
           }}
           className={`${
-            sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-          } fixed lg:static inset-y-0 left-0 z-40 w-[260px] lg:w-[232px] flex flex-col shrink-0 transition-transform duration-200 lg:transition-none`}
+            sidebarOpen ? "translate-x-0 shadow-[var(--sl-shadow-float)]" : "-translate-x-full lg:translate-x-0"
+          } fixed lg:static inset-y-0 left-0 z-40 w-68 lg:w-60 px-4 pb-4 lg:bg-transparent flex flex-col shrink-0 transition-transform duration-300 ease-out lg:transition-none`}
         >
           <div className="lg:hidden h-14 flex items-center justify-between px-4">
             {isLightSidebar ? (
@@ -2032,7 +2005,7 @@ export function WebmailApp({
             </button>
           </div>
 
-          <div className="px-3 pt-1 pb-2.5">
+          <div className="pt-1 pb-4">
             <button
               type="button"
               onClick={() => {
@@ -2040,10 +2013,10 @@ export function WebmailApp({
                 setComposeOpen(true);
                 setSidebarOpen(false);
               }}
-              className="w-full h-9 px-3.5 rounded-lg btn-zinq-primary font-medium text-[13px] inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="sl-bg-brand w-full h-11 rounded-2xl font-semibold text-sm tracking-[-0.01em] inline-flex items-center justify-center gap-2 transition-all duration-200 hover:brightness-110 active:scale-[0.98] active:brightness-95 cursor-pointer"
               title="New message"
             >
-              <PenSquare className="h-4 w-4" />
+              <PenSquare className="h-4 w-4" strokeWidth={1.75} />
               <span>{t.newMessage}</span>
             </button>
           </div>
@@ -2072,14 +2045,17 @@ export function WebmailApp({
                     onClick={() => goToFolder(f.key)}
                     style={
                       active
-                        ? { backgroundColor: "var(--env-nav-active)" }
+                        ? {
+                            backgroundColor: "var(--sl-card, var(--env-card-bg))",
+                            boxShadow: "var(--sl-shadow-soft)",
+                          }
                         : undefined
                     }
                     aria-current={active ? "page" : undefined}
                     className={`${navRowBase} ${
                       active
-                        ? "text-[var(--env-accent-ink)]"
-                        : "hover:bg-[var(--env-sidebar-hover)]"
+                        ? "font-medium text-[var(--env-accent-ink)]"
+                        : "hover:bg-[var(--env-sidebar-hover)] hover:pl-3.5"
                     }`}
                   >
                     <Icon
@@ -2432,7 +2408,7 @@ export function WebmailApp({
           </nav>
 
           {/* Storage meter & Free-tier upgrade */}
-          <div className="px-3.5 py-3 space-y-2 border-t border-[var(--env-sidebar-border)]">
+          <div className="px-2 pt-3 space-y-2">
             {(() => {
               const used = user.storage_used_bytes || 0;
               const quota = user.storage_quota_bytes || 5368709120;
@@ -2448,13 +2424,13 @@ export function WebmailApp({
                 return `${Math.max(0, Math.round(b / (1024 * 1024)))} MB`;
               };
               return (
-                <div className="space-y-1.5">
-                  <div className="text-[12px] text-[var(--env-sidebar-muted)] tabular-nums">
+                <div className="space-y-2">
+                  <div className="text-[13px] text-[var(--env-sidebar-muted)] tabular-nums">
                     {fmt(used)} of {fmt(quota)} used
                   </div>
-                  <div className="h-[2px] rounded-full bg-[var(--env-sidebar-border)] overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-[var(--env-sidebar-border)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[var(--env-sidebar-accent)]"
+                      className="sl-bg-brand h-full min-w-2 rounded-full"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -2481,35 +2457,33 @@ export function WebmailApp({
           </div>
         </aside>
 
-        {/* ── Mail surface: message list + reading pane ── */}
-        <div className="flex-1 min-w-0 flex lg:pb-2.5 lg:pr-1">
+        {/* ── Mail surface: floating message list + reading pane cards ── */}
+        <div className="flex-1 min-w-0 flex gap-3 mx-3 mb-3 lg:ml-0">
           <div
-            style={{
-              backgroundColor: "var(--env-card-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="flex-1 min-w-0 flex overflow-hidden lg:rounded-xl border-t lg:border text-[#111827] dark:text-[#EEF1EA]"
+            className="flex-1 min-w-0 flex gap-3 text-[var(--env-text)]"
           >
             {/* Message list */}
             <section
-              style={{ borderColor: "var(--env-card-border)" }}
+              style={{
+                backgroundColor: "var(--env-card-bg)",
+                boxShadow: "var(--sl-shadow-soft)",
+              }}
               className={`${
                 selectedId
                   ? layoutMode === "row" || splitTooTight
                     ? "hidden"
                     : "hidden md:flex"
                   : "flex"
-              } flex-col min-w-0 ${
+              } flex-col min-w-0 overflow-hidden rounded-3xl ${
                 layoutMode === "row"
                   ? "flex-1 w-full"
-                  : "w-full md:w-[310px] lg:w-[340px] xl:w-[380px] 2xl:w-[420px] md:border-r shrink-0"
+                  : "w-full md:w-80 xl:w-100 shrink-0"
               }`}
               aria-label="Message list"
             >
               {/* List header */}
               <div
-                style={{ borderColor: "var(--env-card-border)" }}
-                className="px-3.5 py-2.5 border-b flex items-center justify-between gap-2"
+                className="h-16 px-4 shrink-0 flex items-center justify-between gap-2"
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <button
@@ -2581,7 +2555,7 @@ export function WebmailApp({
                   ) : (
                     <>
                       <h1
-                        className="text-[18px] leading-6 font-semibold tracking-[-0.01em] whitespace-nowrap truncate min-w-0"
+                        className="text-xl leading-7 font-semibold tracking-[-0.02em] whitespace-nowrap truncate min-w-0"
                         title={typeof currentTitle === "string" ? currentTitle : undefined}
                       >
                         {currentTitle}
@@ -2699,8 +2673,8 @@ export function WebmailApp({
                 <div
                   role="tablist"
                   aria-label="Inbox tabs"
-                  style={{ borderColor: "var(--env-card-border)" }}
-                  className="@container px-2 border-b flex items-stretch gap-0.5 overflow-x-auto [scrollbar-width:none]"
+                  style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
+                  className="mx-4 mb-2 flex shrink-0 gap-1 self-start rounded-full p-1"
                 >
                   {(
                     [
@@ -2708,7 +2682,7 @@ export function WebmailApp({
                       ["updates", "Updates", BellRing],
                       ["newsletters", "Newsletters", Newspaper],
                     ] as const
-                  ).map(([key, label, Icon]) => {
+                  ).map(([key, label]) => {
                     const active = inboxTab === key;
                     const unreadInTab = inboxTabUnread[key];
                     return (
@@ -2721,21 +2695,25 @@ export function WebmailApp({
                           setInboxTab(key);
                           setCheckedIds([]);
                         }}
-                        className={`relative h-10 px-2 @sm:px-2.5 shrink-0 flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors ${
+                        style={
                           active
-                            ? "font-semibold text-[var(--env-text)]"
-                            : "font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]"
+                            ? {
+                                backgroundColor: "var(--env-card-bg)",
+                                boxShadow: "var(--sl-shadow-soft)",
+                              }
+                            : undefined
+                        }
+                        className={`h-7 rounded-full px-3.5 shrink-0 flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer transition-all duration-200 ${
+                          active
+                            ? "font-medium text-[var(--env-text)]"
+                            : "text-[var(--env-muted)] hover:text-[var(--env-text)]"
                         }`}
                       >
-                        <Icon className="hidden @sm:block h-4 w-4 shrink-0" />
                         {label}
                         {unreadInTab > 0 && (
                           <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--env-row-hover)] text-[11px] font-semibold tabular-nums flex items-center justify-center">
                             {unreadInTab}
                           </span>
-                        )}
-                        {active && (
-                          <span className="absolute left-2 right-2 bottom-0 h-[2px] rounded-full bg-[var(--env-text)]" />
                         )}
                       </button>
                     );
@@ -2875,7 +2853,7 @@ export function WebmailApp({
               )}
 
               {/* Rows */}
-              <div className="flex-1 overflow-y-auto pb-24 md:pb-0">
+              <div className="flex-1 overflow-y-auto px-2 pb-24 md:pb-2">
                 {folder === "spam" && !activeLabelId && !activeSharedId && !activeDelegateId && quarantineItems.length > 0 && (
                   <div className="border-b border-[var(--env-card-border)] bg-[#FDF1EB]/60 dark:bg-[#E8693A]/5">
                     <div className="px-4 py-2 text-[12px] font-semibold text-[var(--env-ink)] flex items-center justify-between">
@@ -3032,7 +3010,7 @@ export function WebmailApp({
                     return (
                       <React.Fragment key={msg.id}>
                       {showBucket && (
-                        <div className="sticky top-0 z-[1] px-4 pt-4 pb-1.5 text-[12px] font-medium text-[var(--env-muted)] bg-[var(--env-card-bg)]">
+                        <div className="sticky top-0 z-[1] px-3 pt-3 pb-1 text-[12px] font-medium text-[var(--env-muted)] bg-[var(--env-card-bg)]">
                           {bucket}
                         </div>
                       )}
@@ -3048,18 +3026,12 @@ export function WebmailApp({
                             ? { backgroundColor: "var(--env-row-selected)" }
                             : undefined
                         }
-                        className={`group relative pl-[18px] pr-3 ${
-                          density === "compact" ? "min-h-[44px] py-1.5" : wide ? "min-h-[60px] md:min-h-[52px] py-2.5 md:py-2" : "min-h-[60px] py-2.5"
-                        } flex items-center gap-2.5 cursor-pointer border-b border-[var(--env-border-subtle)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
+                        className={`group relative mb-0.5 rounded-2xl px-3 ${
+                          density === "compact" ? "py-2" : wide ? "py-2" : "py-3"
+                        } flex items-center gap-3 cursor-pointer transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
                           isSelected || isChecked ? "" : "hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
-                        {unread && (
-                          <span
-                            className="absolute left-[6px] top-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-[var(--env-text)]"
-                            aria-label="Unread"
-                          />
-                        )}
                         {/* Avatar / checkbox swap */}
                         <button
                           type="button"
@@ -3179,15 +3151,21 @@ export function WebmailApp({
                                 </span>
                               );
                             })()}
-                            <span className={`text-[13px] tabular-nums shrink-0 group-hover:hidden text-[var(--env-muted)] ${wide ? "md:col-start-3 md:row-start-1 md:text-right" : ""}`}>
+                            <span className={`text-[12px] tabular-nums shrink-0 text-[var(--env-muted)] ${wide ? "md:col-start-3 md:row-start-1 md:text-right" : ""}`}>
                               {formatListDate(msg.created_at, timeFormat)}
                             </span>
+                            {unread && (
+                              <span
+                                className="sl-bg-brand size-2 shrink-0 self-center rounded-full"
+                                aria-label="Unread"
+                              />
+                            )}
                             <div
                               style={{
                                 backgroundColor: "var(--env-card-bg)",
-                                borderColor: "var(--env-card-border)",
+                                boxShadow: "var(--sl-shadow-float)",
                               }}
-                              className={`hidden group-hover:flex items-center gap-0.5 -my-1 px-0.5 py-0.5 rounded-lg border shadow-xs shrink-0 ${wide ? "md:col-start-3 md:row-start-1 md:justify-self-end" : ""}`}
+                              className={`hidden group-hover:flex items-center gap-0.5 absolute right-2 top-1.5 p-0.5 rounded-full z-10 animate-in fade-in zoom-in-95 duration-150 ${wide ? "md:static md:col-start-3 md:row-start-1 md:justify-self-end" : ""}`}
                             >
                               <button
                                 type="button"
@@ -3437,13 +3415,17 @@ export function WebmailApp({
 
             {/* Reading pane */}
             <main
+              style={{
+                backgroundColor: "var(--env-card-bg)",
+                boxShadow: "var(--sl-shadow-soft)",
+              }}
               className={`${
                 selectedId
                   ? "flex"
                   : layoutMode === "row"
                     ? "hidden"
                     : "hidden md:flex"
-              } flex-1 flex-col min-w-0`}
+              } flex-1 flex-col min-w-0 overflow-hidden rounded-3xl`}
               aria-label="Reading pane"
             >
               {!selectedId && checkedIds.length > 1 ? (
@@ -3517,10 +3499,9 @@ export function WebmailApp({
                 <>
                   {/* Reading toolbar */}
                   <div
-                    style={{ borderColor: "var(--env-card-border)" }}
-                    className="@container h-12 px-3 sm:px-4 border-b flex items-center justify-between gap-2 shrink-0"
+                    className="@container h-16 px-4 flex items-center justify-between gap-2 shrink-0"
                   >
-                    <div className="flex items-center gap-0.5 @md:gap-1 min-w-0">
+                    <div className="flex items-center gap-1 min-w-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -3529,7 +3510,7 @@ export function WebmailApp({
                         }}
                         className={`${
                           layoutMode === "row" || splitTooTight ? "inline-flex" : "md:hidden inline-flex"
-                        } h-8 w-8 items-center justify-center rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer`}
+                        } size-9 items-center justify-center rounded-full hover:bg-[var(--env-row-hover)] transition-all duration-200 active:scale-90 cursor-pointer`}
                         title="Back to list"
                         aria-label="Back to list"
                       >
@@ -3538,11 +3519,15 @@ export function WebmailApp({
                       <button
                         type="button"
                         onClick={() => openReply(detail.message, false)}
-                        style={{ borderColor: "var(--env-card-border)" }}
-                        className="h-8 px-3 rounded-md border text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        style={{
+                          backgroundColor: "var(--env-card-bg)",
+                          borderColor: "var(--env-card-border)",
+                          boxShadow: "var(--sl-shadow-soft)",
+                        }}
+                        className="h-9 px-3.5 rounded-full border text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0 hover:bg-[var(--env-row-hover)] transition-all duration-200 active:scale-95 cursor-pointer"
                         title="Reply"
                       >
-                        <Reply className="h-4 w-4" />
+                        <Reply className="h-4 w-4" strokeWidth={1.75} />
                         <span className="hidden @xs:inline">Reply</span>
                       </button>
                       {[...detail.message.to_emails, ...(detail.message.cc_emails || [])].filter(
@@ -3835,9 +3820,9 @@ export function WebmailApp({
                   </div>
 
                   <div ref={readingScrollRef} className="@container zq-print-area flex-1 overflow-y-auto overflow-x-hidden">
-                    <div className="max-w-[860px] px-4 @xl:px-6 @3xl:px-8 pt-5 @xl:pt-6 pb-24 md:pb-8">
+                    <div className="mx-auto max-w-3xl px-5 @2xl:px-10 pt-2 pb-24 md:pb-8">
                       <div className="flex flex-wrap items-center gap-2 mb-5">
-                        <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.01em] mr-1">
+                        <h2 className="text-2xl leading-8 font-semibold tracking-[-0.02em] mr-1">
                           <TranslatedSubject
                             messageId={detail.message.id}
                             subject={detail.message.subject || "(No subject)"}
@@ -3969,9 +3954,13 @@ export function WebmailApp({
                                 {(msg.auth_dkim === "pass" || msg.auth_dmarc === "pass") && (
                                   <span
                                     title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
-                                    className="inline-flex items-center gap-1 px-1.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[11px] font-medium leading-5"
+                                    style={{
+                                      backgroundColor: "var(--sl-success-soft, rgba(16,185,129,0.12))",
+                                      color: "var(--sl-success, #10b981)",
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 rounded-full text-[12px] font-medium leading-5"
                                   >
-                                    <ShieldCheck className="h-3 w-3" />
+                                    <ShieldCheck className="h-3 w-3" strokeWidth={1.75} />
                                     <span>
                                       {[msg.auth_dkim === "pass" && "DKIM", msg.auth_dmarc === "pass" && "DMARC"].filter(Boolean).join(" / ")} verified
                                     </span>
@@ -3980,9 +3969,9 @@ export function WebmailApp({
                                 {(msg.auth_dmarc === "fail" || msg.auth_spf === "fail") && (
                                   <span
                                     title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
-                                    className="inline-flex items-center gap-1 px-1.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[11px] font-semibold leading-5"
+                                    className="inline-flex items-center gap-1 px-2 rounded-full bg-[var(--sl-muted,var(--env-row-hover))] text-red-600 dark:text-red-400 text-[12px] font-medium leading-5"
                                   >
-                                    <AlertOctagon className="h-3 w-3" />
+                                    <AlertOctagon className="h-3 w-3" strokeWidth={1.75} />
                                     Unverified sender
                                   </span>
                                 )}
@@ -4059,10 +4048,16 @@ export function WebmailApp({
                               <a
                                 key={att.id}
                                 href={`/api/attachments/${att.id}`}
-                                style={{ borderColor: "var(--env-card-border)" }}
-                                className="group/att min-w-[210px] max-w-[260px] flex items-center gap-2.5 p-2 rounded-lg border hover:bg-[var(--env-row-hover)] transition"
+                                style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
+                                className="group/att min-w-[210px] max-w-[260px] flex items-center gap-3 py-2 pl-2 pr-4 rounded-2xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--sl-shadow-soft)]"
                               >
-                                <span className="h-9 w-9 rounded-lg bg-[var(--env-row-hover)] flex items-center justify-center shrink-0 overflow-hidden">
+                                <span
+                                  style={{
+                                    backgroundColor: "var(--env-card-bg)",
+                                    boxShadow: "var(--sl-shadow-soft)",
+                                  }}
+                                  className="h-9 w-9 rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
+                                >
                                   {/^image\/(png|jpe?g|gif|webp)$/i.test(att.content_type || "") ? (
                                     /* eslint-disable-next-line @next/next/no-img-element */
                                     <img
@@ -4116,8 +4111,12 @@ export function WebmailApp({
                               key={idx}
                               type="button"
                               onClick={() => setQuickReply(sr)}
-                              style={{ borderColor: "var(--env-card-border)" }}
-                              className="h-8 px-3 rounded-lg border text-[13px] font-medium hover:bg-[var(--env-row-hover)] transition cursor-pointer"
+                              style={{
+                                backgroundColor: "var(--env-card-bg)",
+                                borderColor: "var(--env-card-border)",
+                                boxShadow: "var(--sl-shadow-soft)",
+                              }}
+                              className="px-3.5 py-1.5 rounded-full border text-[13px] transition-all duration-200 hover:-translate-y-0.5 hover:text-[var(--env-accent-ink)] active:translate-y-0 cursor-pointer"
                             >
                               {sr}
                             </button>
@@ -4132,17 +4131,16 @@ export function WebmailApp({
                         onSubmit={handleQuickReplySubmit}
                         style={{
                           borderColor: "var(--env-card-border)",
-                          backgroundColor: "var(--env-card-bg)",
+                          backgroundColor: "var(--sl-bg, var(--env-card-bg))",
                         }}
-                        className="zq-no-print mt-5 @3xl:ml-[52px] rounded-xl border shadow-2xs focus-within:border-[var(--env-accent)] focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20 overflow-hidden transition"
+                        className="zq-no-print mt-6 @3xl:ml-[52px] rounded-3xl border focus-within:bg-[var(--env-card-bg)] focus-within:shadow-[var(--sl-shadow-soft)] focus-within:ring-4 focus-within:ring-[var(--env-accent)]/15 overflow-hidden transition-all duration-200"
                       >
                         <div
-                          style={{ borderColor: "var(--env-border-subtle)" }}
-                          className="px-3.5 py-2 border-b bg-[var(--env-row-hover)]/50 flex items-center gap-2 text-[12px] text-[var(--env-muted)]"
+                          className="px-5 pt-3 flex items-center gap-2 text-[13px] text-[var(--env-muted)]"
                         >
                           <Reply className="h-3.5 w-3.5 shrink-0" />
                           <span>Reply to</span>
-                          <span className="truncate font-medium text-current">
+                          <span className="truncate font-medium text-[var(--sl-ink-secondary,inherit)]">
                             {detail.message.from_email.toLowerCase() === user.email.toLowerCase()
                               ? detail.message.to_emails[0]
                               : detail.message.from_name || detail.message.from_email}
@@ -4153,22 +4151,22 @@ export function WebmailApp({
                           value={quickReply}
                           onChange={(e) => setQuickReply(e.target.value)}
                           placeholder="Write a reply…"
-                          className="w-full px-3.5 py-2.5 bg-transparent text-[13.5px] resize-none focus:outline-none leading-relaxed"
+                          className="w-full px-5 py-3 bg-transparent text-[14px] resize-none focus:outline-none leading-relaxed"
                         />
-                        <div className="px-3.5 pb-2.5 flex items-center justify-between gap-2">
+                        <div className="px-3 pb-2.5 flex items-center justify-between gap-2">
                           <button
                             type="button"
                             onClick={() => openReply(detail.message, false)}
-                            className="h-7 px-2.5 rounded-md text-[12px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+                            className="h-9 px-3.5 rounded-full text-sm font-medium text-[var(--sl-ink-secondary,var(--env-muted))] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer transition"
                           >
                             Open full editor
                           </button>
                           <button
                             type="submit"
                             disabled={sendingQuickReply || !quickReply.trim()}
-                            className="h-7 px-3.5 rounded-md btn-zinq-primary disabled:opacity-40 text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+                            className="sl-bg-brand h-9 px-4 rounded-full disabled:opacity-40 disabled:shadow-none text-sm font-medium flex items-center gap-2 transition-all duration-200 hover:brightness-110 active:scale-95 cursor-pointer"
                           >
-                            <Send className="h-3 w-3" />
+                            <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
                             {sendingQuickReply ? "Sending…" : "Send"}
                           </button>
                         </div>

@@ -469,3 +469,183 @@ select {
   .zq-print-area { position: absolute; inset: 0 auto auto 0; width: 100%; height: auto; overflow: visible !important; }
   .zq-no-print, .zq-print-area .zq-no-print * { display: none !important; }
 }
+
+/* ── Starlight workspace OKLCH design system ── */
+:root {
+  --sl-bg: oklch(0.982 0.003 264.5);
+  --sl-fg: oklch(0.21 0.032 264.7);
+  --sl-card: oklch(1 0 0);
+  --sl-muted: oklch(0.955 0.006 264.5);
+  --sl-muted-fg: oklch(0.551 0.023 264.4);
+  --sl-accent: oklch(0.955 0.006 264.5);
+  --sl-ink-secondary: oklch(0.446 0.026 256.8);
+  --sl-line-subtle: oklch(0.955 0.006 264.5);
+  --sl-border: oklch(0.928 0.006 264.5);
+  --sl-success: oklch(0.529 0.121 154.1);
+  --sl-success-soft: oklch(0.529 0.121 154.1 / 0.1);
+  --sl-star: oklch(0.76 0.15 78);
+  --sl-overlay: oklch(0.194 0.014 258.4 / 0.4);
+  --sl-shadow-color: oklch(0.21 0.032 264.7 / 0.22);
+  --sl-shadow-tint: oklch(0.21 0.032 264.7 / 0.05);
+  --sl-label-1: oklch(0.52 0.13 155);
+  --sl-label-2: oklch(0.52 0.15 255);
+  --sl-label-3: oklch(0.54 0.12 110);
+  --sl-label-4: oklch(0.56 0.14 65);
+  --sl-label-5: oklch(0.55 0.17 15);
+  --sl-label-6: oklch(0.52 0.16 300);
+}
+
+.dark {
+  --sl-bg: oklch(0.214 0.01 268.2);
+  --sl-fg: oklch(0.931 0.006 264.5);
+  --sl-card: oklch(0.248 0.014 267);
+  --sl-muted: oklch(1 0 0 / 0.06);
+  --sl-muted-fg: oklch(0.7 0.021 260.2);
+  --sl-accent: oklch(1 0 0 / 0.05);
+  --sl-ink-secondary: oklch(0.789 0.015 254.6);
+  --sl-line-subtle: oklch(1 0 0 / 0.045);
+  --sl-border: oklch(1 0 0 / 0.07);
+  --sl-success: oklch(0.72 0.13 154);
+  --sl-success-soft: oklch(0.72 0.13 154 / 0.12);
+  --sl-overlay: oklch(0.1 0.01 260 / 0.6);
+  --sl-shadow-color: oklch(0 0 0 / 0.55);
+  --sl-shadow-tint: oklch(0 0 0 / 0.25);
+  --sl-label-1: oklch(0.78 0.12 155);
+  --sl-label-2: oklch(0.76 0.11 255);
+  --sl-label-3: oklch(0.8 0.12 105);
+  --sl-label-4: oklch(0.8 0.12 70);
+  --sl-label-5: oklch(0.76 0.13 15);
+  --sl-label-6: oklch(0.78 0.1 300);
+}
+
+:root,
+[data-palette="copper"] {
+  --sl-accent-l: 0.577;
+  --sl-accent-c: 0.171;
+  --sl-accent-h: 38;
+  --sl-neutral-h: 264.5;
+  --sl-neutral-c: 0.004;
+}
+[data-palette="ocean"] {
+  --sl-accent-l: 0.54;
+  --sl-accent-c: 0.19;
+  --sl-accent-h: 258;
+  --sl-neutral-h: 250;
+  --sl-neutral-c: 0.008;
+}
+[data-palette="forest"] {
+  --sl-accent-l: 0.5;
+  --sl-accent-c: 0.115;
+  --sl-accent-h: 158;
+  --sl-neutral-h: 150;
+  --sl-neutral-c: 0.008;
+}
+[data-palette="violet"] {
+  --sl-accent-l: 0.53;
+  --sl-accent-c: 0.21;
+  --sl-accent-h: 292;
+  --sl-neutral-h: 295;
+  --sl-neutral-c: 0.008;
+}
+[data-palette="rose"] {
+  --sl-accent-l: 0.57;
+  --sl-accent-c: 0.19;
+  --sl-accent-h: 8;
+  --sl-neutral-h: 10;
+  --sl-neutral-c: 0.006;
+}
+[data-palette="graphite"] {
+  --sl-accent-l: 0.27;
+  --sl-accent-c: 0.015;
+  --sl-accent-h: 265;
+  --sl-neutral-h: 265;
+  --sl-neutral-c: 0.002;
+}
+
+:root,
+[data-palette] {
+  --sl-primary: oklch(var(--sl-accent-l) var(--sl-accent-c) var(--sl-accent-h));
+  --sl-primary-hover: oklch(calc(var(--sl-accent-l) - 0.055) var(--sl-accent-c) var(--sl-accent-h));
+  --sl-primary-fg: oklch(1 0 0);
+  --sl-selected: oklch(0.955 calc(var(--sl-accent-c) * 0.12) var(--sl-accent-h));
+  --sl-selected-fg: oklch(calc(var(--sl-accent-l) - 0.04) var(--sl-accent-c) var(--sl-accent-h));
+  --sl-glow: oklch(1 0 0 / 0.26);
+  --sl-glow-edge: oklch(1 0 0 / 0.08);
+  --sl-gradient-primary: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--sl-primary) 86%, oklch(1 0 0)),
+    var(--sl-primary)
+  );
+  --sl-canvas: oklch(0.967 var(--sl-neutral-c) var(--sl-neutral-h));
+  --sl-shadow-soft: 0 1px 2px var(--sl-shadow-tint), 0 10px 30px -18px var(--sl-shadow-color);
+  --sl-shadow-float: 0 12px 40px -8px var(--sl-shadow-color), 0 2px 6px var(--sl-shadow-tint);
+  --sl-shadow-glow:
+    inset 0 1px 0 var(--sl-glow), inset 0 0 0 1px var(--sl-glow-edge), 0 1px 2px var(--sl-shadow-tint),
+    0 8px 16px -10px color-mix(in oklab, var(--sl-primary) 70%, transparent);
+}
+
+[data-palette="graphite"] {
+  --sl-selected: oklch(0.925 0.004 265);
+}
+
+.dark,
+.dark [data-palette] {
+  --sl-primary: oklch(calc(var(--sl-accent-l) + 0.04) var(--sl-accent-c) var(--sl-accent-h));
+  --sl-primary-hover: oklch(calc(var(--sl-accent-l) + 0.1) var(--sl-accent-c) var(--sl-accent-h));
+  --sl-selected: oklch(0.68 var(--sl-accent-c) var(--sl-accent-h) / 0.16);
+  --sl-selected-fg: oklch(0.76 calc(var(--sl-accent-c) * 0.8) var(--sl-accent-h));
+  --sl-glow: oklch(1 0 0 / 0.2);
+  --sl-glow-edge: oklch(1 0 0 / 0.06);
+  --sl-canvas: oklch(0.19 calc(var(--sl-neutral-c) * 2) var(--sl-neutral-h));
+}
+
+.dark[data-palette="graphite"],
+.dark [data-palette="graphite"] {
+  --sl-primary: oklch(0.93 0.005 265);
+  --sl-primary-hover: oklch(1 0 0);
+  --sl-primary-fg: oklch(0.2 0.02 265);
+  --sl-selected: oklch(1 0 0 / 0.1);
+  --sl-selected-fg: oklch(0.96 0.004 265);
+  --sl-glow: oklch(1 0 0 / 0.6);
+}
+
+/* Sync --env-* tokens when Starlight palette is active so modals and subviews match seamlessly */
+:root[data-palette] {
+  --env-canvas-bg: var(--sl-canvas);
+  --env-sidebar-bg: var(--sl-canvas);
+  --env-sidebar-border: var(--sl-border);
+  --env-sidebar-fg: var(--sl-fg);
+  --env-sidebar-muted: var(--sl-muted-fg);
+  --env-sidebar-hover: var(--sl-accent);
+  --env-sidebar-accent: var(--sl-selected-fg);
+  --env-card-bg: var(--sl-card);
+  --env-card-border: var(--sl-border);
+  --env-border-subtle: var(--sl-line-subtle);
+  --env-text: var(--sl-fg);
+  --env-muted: var(--sl-muted-fg);
+  --env-row-hover: var(--sl-accent);
+  --env-row-selected: var(--sl-selected);
+  --env-nav-active: var(--sl-selected);
+  --env-accent: var(--sl-primary);
+  --env-accent-hover: var(--sl-primary-hover);
+  --env-on-accent: var(--sl-primary-fg);
+  --env-accent-ink: var(--sl-selected-fg);
+  --env-accent-soft: var(--sl-selected);
+  --env-search-bg: var(--sl-card);
+}
+
+.sl-bg-brand {
+  background: var(--sl-gradient-primary);
+  color: var(--sl-primary-fg);
+  box-shadow: var(--sl-shadow-glow);
+}
+.sl-card {
+  background-color: var(--sl-card);
+  box-shadow: var(--sl-shadow-soft);
+}
+.sl-shadow-soft {
+  box-shadow: var(--sl-shadow-soft);
+}
+.sl-shadow-float {
+  box-shadow: var(--sl-shadow-float);
+}

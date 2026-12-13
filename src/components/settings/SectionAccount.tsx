@@ -72,8 +72,39 @@ export function SectionAccount({
     <div className="space-y-5">
       <SectionHeader
         title="Account"
-        description="Manage your profile identity, regional formatting, and storage quota."
+        description="Your profile and how Zinq Mail talks to you."
       />
+
+      <div
+        style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
+        className="flex items-center gap-4 rounded-3xl p-4"
+      >
+        <span className="sl-bg-brand flex size-16 shrink-0 items-center justify-center rounded-full text-xl font-semibold">
+          {(displayName || user.name || user.email)
+            .split(" ")
+            .map((p) => p[0] ?? "")
+            .join("")
+            .slice(0, 2)
+            .toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-semibold text-[var(--env-text)]">
+            {displayName || user.name}
+          </p>
+          <p className="truncate text-sm text-[var(--env-muted)]">{user.email}</p>
+        </div>
+        {planLabel && (
+          <span
+            style={{
+              backgroundColor: "var(--env-card-bg)",
+              boxShadow: "var(--sl-shadow-soft)",
+            }}
+            className="hidden sm:inline-flex h-8 items-center rounded-full px-3 text-xs font-medium text-[var(--env-text)]"
+          >
+            {planLabel}
+          </span>
+        )}
+      </div>
 
       <SettingCard
         title="Identity & avatar"

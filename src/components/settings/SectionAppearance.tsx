@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { ZINQ_THEMES, type ThemeId } from "@/lib/themes";
-import type { UserPreferences } from "@/lib/settings/preferences";
 import {
-  SectionHeader,
-  SettingCard,
-  SettingRow,
-  ToggleSwitch,
-} from "./SettingsUi";
+  applyStarlightAppearance,
+  paletteForThemeId,
+  resolveStarlightMode,
+  type StarlightMode,
+  type StarlightPalette,
+  type ThemeId,
+} from "@/lib/themes";
+import type { UserPreferences } from "@/lib/settings/preferences";
+import { AppearanceControls } from "@/components/AppearanceControls";
+import { SectionHeader } from "./SettingsUi";
 
 export function SectionAppearance({
   prefs,
@@ -17,93 +20,54 @@ export function SectionAppearance({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
-  const [showAllThemes, setShowAllThemes] = useState(false);
-  const visibleThemes = showAllThemes ? ZINQ_THEMES : ZINQ_THEMES.slice(0, 6);
+  const [mode, setMode] = useState<StarlightMode>(() =>
+    prefs.followSystemDark ? "system" : resolveStarlightMode()
+  );
+  const [textSize, setTextSize] = useState<"small" | "default" | "large">(() => {
+    if (typeof window === "undefined") return "default";
+    const saved = localStorage.getItem("zinq_text_size");
+    if (saved === "small" || saved === "large") return saved;
+    if (saved === "xlarge") return "large";
+    return "default";
+  });
+  const palette: StarlightPalette = paletteForThemeId(prefs.themeId as ThemeId);
 
-  function selectTheme(id: ThemeId) {
-    onChange({ themeId: id, followSystemDark: false });
+  function handleMode(next: StarlightMode) {
+    setMode(next);
+    const themeId = applyStarlightAppearance(palette, next);
+    onChange({ themeId, followSystemDark: next === "system" });
+  }
+
+  function handlePalette(next: StarlightPalette) {
+    const themeId = applyStarlightAppearance(next, mode);
+    onChange({ themeId, followSystemDark: mode === "system" });
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <SectionHeader
         title="Appearance"
-        description="Choose how Zinq Mail looks on this account, in light and dark."
+        description="Colours, light or dark, and how much fits on screen."
       />
 
-      <SettingCard
-        title="Themes"
-        description="Select your preferred light or dark workspace palette."
-      >
-        <div className="py-2 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {visibleThemes.map((t) => {
-              const active = prefs.themeId === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => selectTheme(t.id)}
-                  style={
-                    active
-                      ? {
-                          borderColor: "var(--env-accent)",
-                          backgroundColor: "var(--env-canvas-bg)",
-                        }
-                      : { borderColor: "var(--env-card-border)" }
-                  }
-                  className={`rounded-xl border-2 p-3 text-left transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)]`}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span
-                      className="h-4 w-4 rounded-full border border-black/15"
-                      style={{ backgroundColor: t.swatches[0] }}
-                    />
-                    <span
-                      className="h-4 w-4 rounded-full border border-black/15"
-                      style={{ backgroundColor: t.swatches[1] }}
-                    />
-                    <span
-                      className="h-4 w-4 rounded-full border border-black/15"
-                      style={{ backgroundColor: t.swatches[2] }}
-                    />
-                  </div>
-                  <div className="text-xs font-semibold">{t.name}</div>
-                  <div className="text-[11px] text-[var(--env-muted)]">
-                    {t.tagline}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {ZINQ_THEMES.length > 6 && (
-            <button
-              type="button"
-              onClick={() => setShowAllThemes((v) => !v)}
-              className="text-xs font-medium underline cursor-pointer"
-            >
-              {showAllThemes
-                ? "Show fewer themes"
-                : `More themes (${ZINQ_THEMES.length - 6} more)`}
-            </button>
-          )}
-        </div>
-
-        <SettingRow
-          label="Follow system dark mode"
-          description="Automatically switch between Studio Copper and Midnight Forge based on OS preference."
-          htmlFor="toggle-system-dark"
-        >
-          <ToggleSwitch
-            id="toggle-system-dark"
-            label="Follow system dark mode"
-            checked={prefs.followSystemDark}
-            onChange={(val) => onChange({ followSystemDark: val })}
-          />
-        </SettingRow>
-      </SettingCard>
-
+      <div className="max-w-md">
+        <AppearanceControls
+          mode={mode}
+          palette={palette}
+          density={prefs.density}
+          textSize={textSize}
+          onChangeMode={handleMode}
+          onChangePalette={handlePalette}
+          onChangeDensity={(density) => {
+            localStorage.setItem("zinq_density", density);
+            onChange({ density });
+          }}
+          onChangeTextSize={(sz) => {
+            localStorage.setItem("zinq_text_size", sz);
+            setTextSize(sz);
+          }}
+        />
+      </div>
     </div>
   );
 }

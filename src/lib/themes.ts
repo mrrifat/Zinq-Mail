@@ -154,26 +154,120 @@ export function isThemeSidebarLight(themeId: ThemeId): boolean {
   return isLightHex(theme.swatches[0]);
 }
 
+export type StarlightPalette = "copper" | "ocean" | "forest" | "violet" | "rose" | "graphite";
+export type StarlightMode = "light" | "dark" | "system";
+
+export const STARLIGHT_PALETTES: Array<{ id: StarlightPalette; label: string }> = [
+  { id: "copper", label: "Copper" },
+  { id: "ocean", label: "Ocean" },
+  { id: "forest", label: "Forest" },
+  { id: "violet", label: "Violet" },
+  { id: "rose", label: "Rose" },
+  { id: "graphite", label: "Graphite" },
+];
+
+export function paletteForThemeId(themeId: ThemeId): StarlightPalette {
+  switch (themeId) {
+    case "nordic":
+    case "obsidian":
+      return "ocean";
+    case "forest":
+      return "forest";
+    case "nebula":
+      return "violet";
+    case "sunset":
+      return "rose";
+    case "carbon":
+    case "high-contrast":
+      return "graphite";
+    default:
+      return "copper";
+  }
+}
+
+export function themeIdForPalette(palette: StarlightPalette, isDark: boolean): ThemeId {
+  switch (palette) {
+    case "ocean":
+      return isDark ? "nordic" : "obsidian";
+    case "forest":
+      return "forest";
+    case "violet":
+      return "nebula";
+    case "rose":
+      return "sunset";
+    case "graphite":
+      return isDark ? "carbon" : "high-contrast";
+    case "copper":
+    default:
+      return isDark ? "zinq-dark" : "zinq-light";
+  }
+}
+
+export function resolveStarlightMode(): StarlightMode {
+  if (typeof window === "undefined") return "light";
+  const saved = localStorage.getItem("zinq_appearance_mode");
+  if (saved === "light" || saved === "dark" || saved === "system") return saved;
+  if (localStorage.getItem("zinq_follow_system_dark") === "true") return "system";
+  const themeId = (localStorage.getItem("zinq_theme_id") as ThemeId) || "zinq-light";
+  const theme = ZINQ_THEMES.find((t) => t.id === themeId);
+  return theme?.isDark ? "dark" : "light";
+}
+
+export function resolveStarlightPalette(): StarlightPalette {
+  if (typeof window === "undefined") return "copper";
+  const saved = localStorage.getItem("zinq_palette") as StarlightPalette | null;
+  if (saved && STARLIGHT_PALETTES.some((p) => p.id === saved)) return saved;
+  const themeId = (localStorage.getItem("zinq_theme_id") as ThemeId) || "zinq-light";
+  return paletteForThemeId(themeId);
+}
+
+export function applyStarlightAppearance(
+  palette: StarlightPalette,
+  mode: StarlightMode,
+  options: { persist?: boolean } = {}
+): ThemeId {
+  const { persist = true } = options;
+  const systemDark =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  const isDark = mode === "dark" || (mode === "system" && systemDark);
+  const themeId = themeIdForPalette(palette, isDark);
+
+  document.documentElement.setAttribute("data-theme", themeId);
+  document.documentElement.setAttribute("data-palette", palette);
+  document.documentElement.classList.toggle("dark", isDark);
+
+  if (persist) {
+    localStorage.setItem("zinq_palette", palette);
+    localStorage.setItem("zinq_appearance_mode", mode);
+    localStorage.setItem("zinq_theme_id", themeId);
+    localStorage.setItem("zinq_follow_system_dark", mode === "system" ? "true" : "false");
+  }
+  return themeId;
+}
+
 export function applyZinqTheme(
   themeId: ThemeId,
   options: { persist?: boolean } = {}
 ) {
   const { persist = true } = options;
   const theme = ZINQ_THEMES.find((t) => t.id === themeId) || ZINQ_THEMES[0];
+  const palette = paletteForThemeId(theme.id);
   document.documentElement.setAttribute("data-theme", theme.id);
+  document.documentElement.setAttribute("data-palette", palette);
   document.documentElement.classList.toggle("dark", theme.isDark);
   if (persist) {
     localStorage.setItem("zinq_theme_id", theme.id);
+    localStorage.setItem("zinq_palette", palette);
   }
 }
 
 /** Resolve active theme, honoring OS dark-mode preference when followSystemDark is enabled. */
 export function resolveActiveTheme(): ThemeId {
   if (typeof window === "undefined") return "zinq-light";
-  if (localStorage.getItem("zinq_follow_system_dark") === "true") {
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches
-      ? "zinq-dark"
-      : "zinq-light";
-  }
-  return (localStorage.getItem("zinq_theme_id") as ThemeId) || "zinq-light";
+  const palette = resolveStarlightPalette();
+  const mode = resolveStarlightMode();
+  const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  const isDark = mode === "dark" || (mode === "system" && systemDark);
+  return themeIdForPalette(palette, isDark);
 }

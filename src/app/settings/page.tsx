@@ -377,16 +377,10 @@ function SettingsPageInner() {
   return (
     <div
       style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="min-h-screen flex flex-col text-[#11151B] dark:text-[#EEF1EA]"
+      className="min-h-screen flex flex-col text-[var(--env-text)]"
     >
       {/* Top Bar */}
-      <header
-        style={{
-          backgroundColor: "var(--env-card-bg)",
-          borderColor: "var(--env-card-border)",
-        }}
-        className="h-[52px] border-b px-4 md:px-6 flex items-center justify-between shrink-0 sticky top-0 z-30"
-      >
+      <header className="h-16 px-4 md:px-6 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           <Link
             href="/"
@@ -400,87 +394,77 @@ function SettingsPageInner() {
                 e.preventDefault();
               }
             }}
-            className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--env-muted)] hover:text-[#111827] dark:hover:text-[#EEF1EA] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] rounded-md px-1"
+            style={{
+              backgroundColor: "var(--env-card-bg)",
+              boxShadow: "var(--sl-shadow-soft)",
+              borderColor: "var(--env-card-border)",
+            }}
+            className="inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-sm font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] transition-all duration-200 active:scale-95"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Inbox
           </Link>
-          <div className="h-4 w-px bg-[var(--env-card-border)]" />
-          <div className="flex items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/zinq-mark.svg" alt="" className="h-5 w-5 rounded-md" />
-            <span className="font-semibold text-sm tracking-[-0.01em]">
-              Settings
-            </span>
-          </div>
+          <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
         </div>
 
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="text-right hidden sm:block min-w-0">
-            <div className="text-[12.5px] font-medium truncate">
+            <div className="text-sm font-medium truncate">
               {draftProfile.name || user.name}
             </div>
-            <div className="text-[12px] text-[var(--env-muted)] truncate">
+            <div className="text-xs text-[var(--env-muted)] truncate">
               {user.email}
             </div>
           </div>
-          <div
-            style={{ backgroundColor: getAvatarColor(draftProfile.avatarColor, user.email) }}
-            className="h-7 w-7 rounded-lg text-white text-[11px] font-semibold flex items-center justify-center shrink-0"
-          >
+          <div className="sl-bg-brand size-8 rounded-full text-xs font-semibold flex items-center justify-center shrink-0">
             {getInitials(draftProfile.name || user.name, user.email)}
           </div>
         </div>
       </header>
 
       {/* Main 2-Column Settings Shell */}
-      <div className="flex-1 w-full flex flex-col md:flex-row">
-        {/* Left Navigation Column: a full-height sidebar, like the mail sidebar */}
+      <div className="flex-1 w-full flex flex-col md:flex-row gap-3 px-3 pb-3 min-h-0">
+        {/* Left Navigation Column */}
         <aside
-          style={{
-            backgroundColor: "var(--env-sidebar-bg)",
-            borderColor: "var(--env-sidebar-border)",
-          }}
           className={`${
-            mobileDrillIn ? "hidden md:block" : "block"
-          } w-full md:w-[272px] shrink-0 space-y-5 p-4 md:px-4 md:py-6 md:border-r md:sticky md:top-[52px] md:h-[calc(100dvh-52px)] md:overflow-y-auto`}
+            mobileDrillIn ? "hidden md:flex" : "flex"
+          } w-full md:w-60 shrink-0 flex-col gap-3 md:sticky md:top-3 md:max-h-[calc(100dvh-5.25rem)] md:overflow-y-auto`}
         >
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--env-muted)]" />
+          <div
+            style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
+            className="relative flex h-10 items-center gap-2 rounded-full px-3.5 text-[var(--env-muted)] focus-within:bg-[var(--env-card-bg)] focus-within:ring-4 focus-within:ring-[var(--env-accent)]/15 transition-shadow duration-200"
+          >
+            <Search className="w-4 h-4 shrink-0" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search settings"
               aria-label="Search settings"
-              style={{
-                backgroundColor: "var(--env-card-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="w-full min-h-[44px] sm:min-h-[36px] pl-9 pr-8 rounded-lg border text-[13px] placeholder:text-[var(--env-muted)] focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20 transition"
+              className="h-full min-w-0 flex-1 bg-transparent text-sm text-[var(--env-text)] outline-none placeholder:text-[var(--env-muted)]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Clear settings search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-[var(--env-muted)] hover:text-current cursor-pointer"
+                className="p-1 rounded-full text-[var(--env-muted)] hover:text-current cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          <nav aria-label="Settings sections" className="space-y-5">
+          <nav aria-label="Settings sections" className="flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible pb-1 md:pb-0">
             {(searchQuery.trim() ? [null] : SECTION_GROUPS).map((group) => {
               const items = group
                 ? filteredSections.filter((s) => s.group === group)
                 : filteredSections;
               if (items.length === 0) return null;
               return (
-                <div key={group ?? "search"} className="space-y-0.5">
+                <div key={group ?? "search"} className="flex md:flex-col gap-0.5 shrink-0">
                   {group && (
-                    <div className="px-3 pb-1.5 text-[12px] font-medium text-[var(--env-muted)]">
+                    <div className="hidden md:block px-3.5 pt-3 pb-1 text-[12px] font-medium text-[var(--env-muted)]">
                       {GROUP_HEADINGS[group]}
                     </div>
                   )}
@@ -497,20 +481,22 @@ function SettingsPageInner() {
                         }}
                         style={
                           active
-                            ? { backgroundColor: "var(--env-nav-active)" }
+                            ? {
+                                backgroundColor: "var(--env-card-bg)",
+                                boxShadow: "var(--sl-shadow-soft)",
+                              }
                             : undefined
                         }
-                        className={`relative w-full min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-[14px] font-medium flex items-center justify-between gap-3 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
+                        className={`flex h-10 shrink-0 items-center justify-between gap-3 whitespace-nowrap rounded-full px-3.5 text-sm transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
                           active
-                            ? "text-[var(--env-accent-ink)]"
-                            : "text-[var(--env-text)] hover:bg-[var(--env-sidebar-hover)]"
+                            ? "font-medium text-[var(--env-accent-ink)]"
+                            : "text-[var(--sl-ink-secondary,var(--env-muted))] hover:bg-[var(--env-sidebar-hover)] hover:text-[var(--env-text)]"
                         }`}
                       >
-                        <span className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex items-center gap-3 min-w-0">
                           <Icon
-                            className={`w-[18px] h-[18px] shrink-0 ${
-                              active ? "text-[var(--env-accent-ink)]" : "text-[var(--env-muted)]"
-                            }`}
+                            className="w-[18px] h-[18px] shrink-0"
+                            strokeWidth={1.75}
                           />
                           <span className="truncate">{sec.label}</span>
                         </span>
@@ -531,11 +517,15 @@ function SettingsPageInner() {
 
         {/* Right Options Column */}
         <main
+          style={{
+            backgroundColor: "var(--env-card-bg)",
+            boxShadow: "var(--sl-shadow-soft)",
+          }}
           className={`${
             mobileDrillIn ? "block" : "hidden md:block"
-          } flex-1 min-w-0 px-4 pt-4 pb-28 md:px-12 md:pt-10`}
+          } flex-1 min-w-0 rounded-3xl overflow-y-auto px-5 py-6 pb-28 md:px-8 md:py-8`}
         >
-          <div className="max-w-[760px]">
+          <div className="mx-auto max-w-3xl">
           <div className="md:hidden mb-4">
             <button
               type="button"
@@ -643,9 +633,9 @@ function SettingsPageInner() {
             <div
               style={{
                 backgroundColor: "var(--env-card-bg)",
-                borderColor: "var(--env-card-border)",
+                boxShadow: "var(--sl-shadow-float)",
               }}
-              className="zinq-popover origin-bottom fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[calc(100%-22rem)] max-w-3xl rounded-xl border shadow-[0_8px_24px_rgba(17,24,39,0.12)] px-4 py-3 flex items-center justify-between gap-3 z-40"
+              className="zinq-popover origin-bottom fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[calc(100%-22rem)] max-w-3xl rounded-full px-5 py-2.5 flex items-center justify-between gap-3 z-40"
             >
               <span className="text-xs sm:text-sm font-medium">
                 You have unsaved changes
