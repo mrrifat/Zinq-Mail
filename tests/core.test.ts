@@ -65,6 +65,29 @@ test("buildEmailSrcDoc preserves readability and button link colors in dark mode
   assert.equal(nebulaPlainDoc.includes(":where(a) { color: #818CF8; text-decoration: underline; }"), true);
 });
 
+test("buildEmailSrcDoc keeps image-only CTA links visible when remote images are hidden and constrains wide tables", () => {
+  const oracleLikeHtml =
+    '<!DOCTYPE html><html><head></head><body style="margin:0;padding:0;background:#faf9f8">' +
+    '<table width="613"><tr><td width="613">' +
+    '<p>Please verify your email address by clicking below.</p>' +
+    '<a href="https://signup.cloud.oracle.com?verify_email=eyJhbGciOiJIUzI1NiJ9.token"><img src="https://signup.cloud.oracle.com/images/verify-email-button.png"></a>' +
+    '<a href="https://example.com/confirm"><img src="https://cdn.example.com/x91f.png" alt="Confirm account"></a>' +
+    '<a href="https://example.com/dash"><img src="https://cdn.example.com/icon.png">Open dashboard</a>' +
+    "</td></tr></table></body></html>";
+
+  const blockedDoc = buildEmailSrcDoc(oracleLikeHtml, false, false);
+  // Derived label from verify-email-button.png when alt is missing
+  assert.match(blockedDoc, /zq-img-cta-fallback[^>]*>Verify email</);
+  // Explicit alt attribute preserved
+  assert.match(blockedDoc, /zq-img-link-fallback[^>]*>Confirm account</);
+  // Link that already has visible text does not get a duplicate fallback span
+  assert.equal((blockedDoc.match(/Open dashboard/g) || []).length, 1);
+  // Wide fixed-width tables are constrained to container width
+  assert.match(blockedDoc, /table\s*\{[^}]*max-width:\s*100%\s*!important/);
+  // Nested <body> tag is unwrapped so it cannot hijack iframe document.body styles
+  assert.equal((blockedDoc.match(/<body\b/gi) || []).length, 1);
+});
+
 test("generateDkimKeyPair and buildRecommendedDnsRecords produce valid DNS records", () => {
   const keys = generateDkimKeyPair("zinq");
   assert.equal(keys.selector, "zinq");

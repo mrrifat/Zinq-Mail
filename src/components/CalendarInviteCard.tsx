@@ -84,7 +84,7 @@ export function CalendarInviteCard({ attachmentId }: { attachmentId: string }) {
         borderColor: "var(--env-card-border)",
         backgroundColor: "var(--env-row-hover)",
       }}
-      className="sm:ml-[52px] mb-3 rounded-xl border p-3.5 space-y-2.5"
+      className="@3xl:ml-[52px] mb-3 rounded-xl border p-3.5 space-y-2.5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">

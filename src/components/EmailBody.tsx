@@ -62,6 +62,207 @@ function contentPolicy(allowRemote: boolean, proxyOnly: boolean): string {
     : "default-src 'none'; img-src * data: blob:; style-src 'unsafe-inline' *; font-src * data:; media-src *";
 }
 
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&nbsp;|&#160;|&#xa0;/gi, " ");
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function readTagAttr(tag: string, attr: string): string {
+  const re = new RegExp(`\\b${attr}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i");
+  const m = tag.match(re);
+  return decodeEntities((m?.[1] ?? m?.[2] ?? m?.[3] ?? "").trim());
+}
+
+function unwrapProxyImgUrl(src: string): string {
+  if (!src.startsWith("/api/images/proxy")) return src;
+  try {
+    const q = src.split("?")[1] || "";
+    const u = new URLSearchParams(q).get("url");
+    return u || src;
+  } catch {
+    return src;
+  }
+}
+
+const GENERIC_IMAGE_BASENAME_RE =
+  /^(?:[0-9a-f-]{8,}|img[_-]?\d*|image[_-]?\d*|icon[_-]?\d*|logo[_-]?\d*|header[_-]?logo|footer[_-]?logo|email[_-]?header|email[_-]?footer|spacer|pixel|blank|banner|bg|background)$/i;
+
+const TRAILING_UI_NOISE_RE = /^(?:button|btn|cta|img|image|icon|en|dark|light|[123]x)$/i;
+
+const CTA_ACTION_RE =
+  /\b(?:verify|confirm|activate|accept|approve|reset|sign[\s_-]*in|log[\s_-]*in|register|join|start|continue|complete|view|open|download|pay|manage|review|unsubscribe|button|btn|cta)\b/i;
+
+function humanizeImageFilename(rawUrl: string): { label: string; hadButtonWord: boolean } | null {
+  if (!rawUrl || rawUrl.startsWith("data:")) return null;
+  let basename = "";
+  try {
+    const u = new URL(rawUrl, "https://zinq.local");
+    const segs = u.pathname.split("/").filter(Boolean);
+    basename = decodeURIComponent(segs[segs.length - 1] || "");
+  } catch {
+    basename = rawUrl.split(/[?#]/)[0]?.split("/").pop() || "";
+  }
+  basename = basename.replace(/\.(?:png|jpe?g|gif|webp|svg|bmp|avif)$/i, "").trim();
+  if (!basename || GENERIC_IMAGE_BASENAME_RE.test(basename)) return null;
+  if (!/[a-zA-Z]{3,}/.test(basename)) return null;
+
+  // Split camelCase and separators like verify-email-button -> ["verify", "email", "button"]
+  const rawTokens = basename
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .split(/[-_.\s+]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0 && !/^\d+$/.test(t));
+  if (rawTokens.length === 0) return null;
+
+  const hadButtonWord = rawTokens.some((t) => /^(?:button|btn|cta)$/i.test(t));
+  const tokens = [...rawTokens];
+  while (tokens.length > 1 && TRAILING_UI_NOISE_RE.test(tokens[tokens.length - 1])) {
+    tokens.pop();
+  }
+  const joined = tokens.join(" ").toLowerCase();
+  if (!joined || GENERIC_IMAGE_BASENAME_RE.test(joined.replace(/\s+/g, "_"))) return null;
+  return {
+    label: joined.charAt(0).toUpperCase() + joined.slice(1),
+    hadButtonWord,
+  };
+}
+
+function deriveActionFromHref(href: string): string {
+  const lower = href.toLowerCase();
+  if (/verify[_-]?email/.test(lower)) return "Verify email";
+  if (/\bverify\b/.test(lower)) return "Verify";
+  if (/\bconfirm/.test(lower)) return "Confirm";
+  if (/\bactivate/.test(lower)) return "Activate account";
+  if (/\breset/.test(lower)) return "Reset password";
+  if (/\bunsubscribe/.test(lower)) return "Unsubscribe";
+  if (/\binvite|\baccept/.test(lower)) return "Accept invitation";
+  return "Open link";
+}
+
+/**
+ * Unwraps nested `<!DOCTYPE>`, `<html>`, `<head>` and `<body>` tags inside full-document
+ * HTML emails so an email's inline `<body style="...">` cannot hijack the iframe's own
+ * `document.body` layout or dark-mode padding.
+ */
+export function unwrapEmailDocument(html: string): string {
+  if (!html || !/<(?:!doctype|html|head|body)\b/i.test(html)) return html;
+
+  const headStyles: string[] = [];
+  let out = html.replace(/<head\b[^>]*>([\s\S]*?)<\/head>/gi, (_m, inner: string) => {
+    const styles = inner.match(/<style\b[^>]*>[\s\S]*?<\/style>/gi);
+    if (styles) headStyles.push(...styles);
+    return "";
+  });
+
+  out = out
+    .replace(/<!doctype[^>]*>/gi, "")
+    .replace(/<\/?html\b[^>]*>/gi, "")
+    .replace(/<body(\b[^>]*)>/gi, (_m, attrs: string) => {
+      const bgColor = readTagAttr(`<body${attrs}>`, "bgcolor");
+      const hasInlineBg = /\bbackground(?:-color)?\s*:/i.test(attrs);
+      if (bgColor && !hasInlineBg) {
+        if (/\bstyle\s*=\s*"/i.test(attrs)) {
+          const withBg = attrs.replace(/\bstyle\s*=\s*"/i, `style="background-color:${bgColor};`);
+          return `<div class="zq-email-doc-body"${withBg}>`;
+        }
+        return `<div class="zq-email-doc-body" style="background-color:${escapeHtml(bgColor)}"${attrs}>`;
+      }
+      return `<div class="zq-email-doc-body"${attrs}>`;
+    })
+    .replace(/<\/body>/gi, "</div>");
+
+  return headStyles.length > 0 ? `${headStyles.join("\n")}\n${out}` : out;
+}
+
+/**
+ * Adds a visible, clickable text/button fallback inside image-only `<a href="...">` links
+ * (such as Oracle Cloud's `<a href="..."><img src=".../verify-email-button.png"></a>`) so
+ * hiding external images or encountering a broken image never hides a primary CTA button.
+ */
+export function ensureLinkedImagesVisible(html: string): string {
+  if (!html || !/<a\b/i.test(html) || !/<img\b/i.test(html)) return html;
+
+  return html.replace(/<a(\b[^>]*)>([\s\S]*?)<\/a>/gi, (full, attrs: string, inner: string) => {
+    if (inner.includes("zq-img-link-fallback") || !/<img\b/i.test(inner)) return full;
+
+    const openTag = `<a${attrs}>`;
+    const href = readTagAttr(openTag, "href");
+    if (!href || href === "#") return full;
+
+    // Leave links that already contain visible text untouched.
+    const visibleText = decodeEntities(
+      inner
+        .replace(/<(?:style|script)\b[\s\S]*?<\/(?:style|script)>/gi, "")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/<[^>]+>/g, "")
+    ).trim();
+    if (visibleText.length > 0) return full;
+
+    const imgTags = inner.match(/<img\b[^>]*>/gi) || [];
+    const remoteImgs = imgTags.filter((img) => {
+      const src = readTagAttr(img, "src");
+      return /^(?:https?:)?\/\//i.test(src) || src.startsWith("/api/images/proxy");
+    });
+    if (remoteImgs.length === 0) return full;
+
+    let label = "";
+    let hadButtonHint = false;
+
+    for (const img of remoteImgs) {
+      const rawAlt = readTagAttr(img, "alt") || readTagAttr(img, "title");
+      const origSrc = unwrapProxyImgUrl(readTagAttr(img, "src"));
+      const fromSrc = humanizeImageFilename(origSrc);
+      if (fromSrc?.hadButtonWord) hadButtonHint = true;
+
+      if (rawAlt) {
+        if (/\.(?:png|jpe?g|gif|webp|svg)$/i.test(rawAlt)) {
+          const fromAlt = humanizeImageFilename(rawAlt);
+          if (fromAlt) {
+            label = fromAlt.label;
+            if (fromAlt.hadButtonWord) hadButtonHint = true;
+            break;
+          }
+        } else {
+          label = rawAlt;
+          break;
+        }
+      }
+      if (!label && fromSrc) {
+        label = fromSrc.label;
+      }
+    }
+
+    if (!label) {
+      label = readTagAttr(openTag, "aria-label") || readTagAttr(openTag, "title");
+    }
+    if (!label) {
+      label = deriveActionFromHref(href);
+    }
+
+    const isCta =
+      hadButtonHint ||
+      CTA_ACTION_RE.test(label) ||
+      CTA_ACTION_RE.test(readTagAttr(openTag, "class")) ||
+      /\b(?:background(?:-color)?|padding)\s*:/i.test(readTagAttr(openTag, "style"));
+
+    const cls = isCta ? "zq-img-link-fallback zq-img-cta-fallback" : "zq-img-link-fallback";
+    return `<a${attrs}>${inner}<span class="${cls}">${escapeHtml(label)}</span></a>`;
+  });
+}
+
 export function buildEmailSrcDoc(
   bodyHtml: string,
   isDark: boolean,
@@ -80,6 +281,10 @@ export function buildEmailSrcDoc(
     isDark && hasOwnBg
       ? "background: #ffffff; border-radius: 10px; padding: 12px;"
       : "background: transparent; padding: 0;";
+  const ctaBg = useDarkSurface ? "#e2e8f0" : "#1f2937";
+  const ctaFg = useDarkSurface ? "#0f172a" : "#ffffff";
+
+  const preparedHtml = ensureLinkedImagesVisible(unwrapEmailDocument(bodyHtml));
 
   return `<!doctype html>
 <html>
@@ -90,7 +295,7 @@ export function buildEmailSrcDoc(
 <style>
   html, body {
     overflow-y: hidden;
-    overflow-x: auto;
+    overflow-x: hidden;
     margin: 0;
     background: transparent;
     color: ${textColor};
@@ -104,16 +309,29 @@ export function buildEmailSrcDoc(
   }
   body {
     ${bodySurface}
-    /* Holds the children's margins inside the body, so measuring the body gives the real content height. */
+    box-sizing: border-box;
+    /* Holds the children's margins inside the body, so measuring gives the real content height. */
     display: flow-root;
   }
-  body > :first-child { margin-top: 0; }
-  body > :last-child { margin-bottom: 0; }
+  #zq-mail-canvas {
+    width: 100%;
+    box-sizing: border-box;
+    display: flow-root;
+  }
+  #zq-mail-canvas > :first-child { margin-top: 0; }
+  #zq-mail-canvas > :last-child { margin-bottom: 0; }
   ${
     useDarkSurface
       ? `body, div, p, span, li, td, th, h1, h2, h3, h4 { color: ${textColor} !important; }
   :where(a) { color: ${linkColor}; text-decoration: underline; }`
       : ""
+  }
+  table {
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+  td, th {
+    box-sizing: border-box;
   }
   code, pre {
     background: ${codeBg};
@@ -121,6 +339,10 @@ export function buildEmailSrcDoc(
     border-radius: 6px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12.5px;
+  }
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   ul, ol { padding-left: 20px; margin: 10px 0; }
   li { margin: 4px 0; }
@@ -130,7 +352,33 @@ export function buildEmailSrcDoc(
     padding-left: 12px;
     color: ${mutedColor} !important;
   }
-  img { max-width: 100%; height: auto; border-radius: 8px; }
+  img { max-width: 100% !important; height: auto !important; border-radius: 8px; }
+  table img { border-radius: 0; }
+  .zq-img-link-fallback {
+    display: ${showRemote ? "none" : "inline"};
+    color: ${linkColor};
+    text-decoration: underline;
+    font-weight: 500;
+  }
+  .zq-img-cta-fallback {
+    display: ${showRemote ? "none" : "inline-block"};
+    margin: 6px 0;
+    padding: 9px 18px;
+    border-radius: 6px;
+    background: ${ctaBg};
+    color: ${ctaFg} !important;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.4;
+    text-decoration: none !important;
+  }
+  a[data-zq-img-error="1"] .zq-img-link-fallback {
+    display: inline !important;
+  }
+  a[data-zq-img-error="1"] .zq-img-cta-fallback {
+    display: inline-block !important;
+  }
   ${
     showRemote
       ? ""
@@ -138,45 +386,115 @@ export function buildEmailSrcDoc(
   }
 </style>
 </head>
-<body>${bodyHtml}</body>
+<body><div id="zq-mail-canvas">${preparedHtml}</div></body>
 </html>`;
 }
 
 export function EmailBody({ htmlBody, textBody, isDark, themeId }: EmailBodyProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const measuringRef = useRef(false);
   const [height, setHeight] = useState(40);
   // Remember which email the reader allowed, so a different email starts blocked.
   const [remoteAllowedFor, setRemoteAllowedFor] = useState<string | null>(null);
   const showRemote = remoteAllowedFor === htmlBody;
 
-  // Size the frame to its content so short emails don't leave a gap.
-  // The frame is same-origin (so we can measure it) but scripts stay disabled.
+  // Size the frame to its content and proportionally scale fixed-width tables/banners
+  // that still exceed narrow mobile or split-pane widths so nothing clips on the right.
   const measure = useCallback(() => {
-    const doc = frameRef.current?.contentDocument;
-    if (!doc?.body) return;
-    // Measure the body, not the page: the page is never shorter than the frame
-    // itself, so a short "Hi" would keep the frame's starting height forever.
-    const h = Math.ceil(doc.body.getBoundingClientRect().height);
-    if (h > 0) setHeight(h + 2);
+    if (measuringRef.current) return;
+    const frame = frameRef.current;
+    const doc = frame?.contentDocument;
+    const win = frame?.contentWindow;
+    if (!doc?.body || !win) return;
+
+    measuringRef.current = true;
+    try {
+      const canvas = (doc.getElementById("zq-mail-canvas") as HTMLElement | null) || doc.body;
+      if (canvas !== doc.body) {
+        canvas.style.transform = "";
+        canvas.style.width = "100%";
+      }
+
+      const bodyStyle = win.getComputedStyle(doc.body);
+      const padX =
+        (parseFloat(bodyStyle.paddingLeft) || 0) +
+        (parseFloat(bodyStyle.paddingRight) || 0);
+      const padY =
+        (parseFloat(bodyStyle.paddingTop) || 0) +
+        (parseFloat(bodyStyle.paddingBottom) || 0);
+      const availWidth = Math.max(0, doc.documentElement.clientWidth - padX);
+      const naturalWidth = Math.ceil(canvas.scrollWidth);
+
+      let scrollbarAllowance = 0;
+      if (canvas !== doc.body && availWidth > 0 && naturalWidth > availWidth + 2) {
+        const scale = Math.max(0.5, availWidth / naturalWidth);
+        canvas.style.width = `${naturalWidth}px`;
+        canvas.style.transformOrigin = "top left";
+        canvas.style.transform = `scale(${scale})`;
+        const stillOverflows = naturalWidth * scale > availWidth + 2;
+        const overflowMode = stillOverflows ? "auto" : "hidden";
+        doc.documentElement.style.overflowX = overflowMode;
+        doc.body.style.overflowX = overflowMode;
+        if (stillOverflows) scrollbarAllowance = 16;
+      } else {
+        doc.documentElement.style.overflowX = "hidden";
+        doc.body.style.overflowX = "hidden";
+      }
+
+      const contentHeight = Math.ceil(canvas.getBoundingClientRect().height + padY + scrollbarAllowance);
+      if (contentHeight > 0) {
+        const nextHeight = contentHeight + 2;
+        setHeight((prev) => (Math.abs(prev - nextHeight) > 1 ? nextHeight : prev));
+      }
+    } finally {
+      measuringRef.current = false;
+    }
   }, []);
 
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
     let observer: ResizeObserver | undefined;
-    const onLoad = () => {
-      measure();
-      const doc = frame.contentDocument;
-      if (doc?.body && typeof ResizeObserver !== "undefined") {
-        observer = new ResizeObserver(measure);
-        observer.observe(doc.body);
-      }
-      doc
-        ?.querySelectorAll("img")
-        .forEach((img) => img.addEventListener("load", measure));
+    let rafId = 0;
+    const scheduleMeasure = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        measure();
+      });
     };
+
+    const onLoad = () => {
+      const doc = frame.contentDocument;
+      const canvas = doc?.getElementById("zq-mail-canvas") || doc?.body;
+      measure();
+
+      if (typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(scheduleMeasure);
+        observer.observe(frame);
+        if (canvas) observer.observe(canvas);
+      }
+
+      doc?.querySelectorAll("img").forEach((img) => {
+        const handleImgError = () => {
+          const anchor = img.closest("a");
+          if (anchor?.querySelector(".zq-img-link-fallback")) {
+            img.style.display = "none";
+            anchor.setAttribute("data-zq-img-error", "1");
+          }
+          scheduleMeasure();
+        };
+        img.addEventListener("load", scheduleMeasure);
+        img.addEventListener("error", handleImgError);
+        if (showRemote && img.complete && img.naturalWidth === 0 && img.getAttribute("src")) {
+          handleImgError();
+        }
+      });
+    };
+
     frame.addEventListener("load", onLoad);
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       frame.removeEventListener("load", onLoad);
       observer?.disconnect();
     };
@@ -184,7 +502,7 @@ export function EmailBody({ htmlBody, textBody, isDark, themeId }: EmailBodyProp
 
   if (!htmlBody) {
     return (
-      <pre className="whitespace-pre-wrap font-sans text-[14px] text-slate-800 dark:text-slate-200 leading-relaxed">
+      <pre className="whitespace-pre-wrap break-words font-sans text-[14px] text-slate-800 dark:text-slate-200 leading-relaxed">
         {textBody}
       </pre>
     );

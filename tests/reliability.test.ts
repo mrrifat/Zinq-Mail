@@ -58,6 +58,7 @@ import {
 } from "../src/lib/cloud/creem";
 import {
   cleanHtmlForTranslation,
+  detectLanguage,
   emailTextForTranslation,
   translateEmailContent,
 } from "../src/lib/i18n/translate";
@@ -611,6 +612,46 @@ test("i18n: cleanHtmlForTranslation strips styles/comments and passes sourceLang
   } finally {
     if (prevAzure === undefined) delete process.env.AZURE_TRANSLATOR_KEY;
     else process.env.AZURE_TRANSLATOR_KEY = prevAzure;
+    if (prevLibre === undefined) delete process.env.LIBRETRANSLATE_URL;
+    else process.env.LIBRETRANSLATE_URL = prevLibre;
+  }
+});
+
+test("i18n: detectLanguage strips long verification URLs and tokens before sampling prose", async () => {
+  const prevLibre = process.env.LIBRETRANSLATE_URL;
+  try {
+    process.env.LIBRETRANSLATE_URL = "http://localhost:5000";
+    let sentSample = "";
+    const jwtNoise = "eyJhbGciOiJIUzI1NiJ9." + "WlZoQmFVOXBTa3RXTVZGcFRFTkth".repeat(35);
+    const oracleBody = [
+      "[https://signup-api.oraclecloud.com/20200828/media/emailHeader]",
+      "Hello Md Rokonuzzaman,",
+      "Thanks for your interest in creating an Oracle Cloud account. To create your account, please verify your email address by clicking below.",
+      `[https://signup.cloud.oracle.com/images/verify-email-button.png]https://signup.cloud.oracle.com?verify_email=${jwtNoise}`,
+      "Thanks, The Oracle Cloud Team",
+    ].join("\n\n");
+
+    const res = await detectLanguage(oracleBody, async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body || "{}")) as { q?: string };
+      sentSample = parsed.q || "";
+      return new Response(JSON.stringify([{ language: "en", confidence: 99 }]), { status: 200 });
+    });
+
+    assert.equal(res?.language, "en");
+    assert.ok(sentSample.includes("Thanks for your interest in creating an Oracle Cloud account"));
+    assert.ok(sentSample.includes("The Oracle Cloud Team"));
+    assert.equal(sentSample.includes("eyJhbGci"), false, "JWT token must not pollute detection sample");
+    assert.equal(sentSample.includes("https://"), false, "URLs must be stripped from detection sample");
+
+    // Link-only / token-only message should return null without calling /detect
+    let called = false;
+    const linkOnly = await detectLanguage(`https://example.com/verify?token=${jwtNoise}`, async () => {
+      called = true;
+      return new Response("[]", { status: 200 });
+    });
+    assert.equal(linkOnly, null);
+    assert.equal(called, false);
+  } finally {
     if (prevLibre === undefined) delete process.env.LIBRETRANSLATE_URL;
     else process.env.LIBRETRANSLATE_URL = prevLibre;
   }
