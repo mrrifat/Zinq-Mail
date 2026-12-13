@@ -15,6 +15,7 @@ import {
   MapPin,
   Pencil,
   Plus,
+  Link2,
   Search,
   Smartphone,
   Trash2,
@@ -23,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
+import { BookingPageSettings } from "@/components/BookingPageSettings";
 import { eventsToIcs } from "@/lib/dav/ical";
 
 interface CalendarEventItem {
@@ -133,6 +135,7 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(true);
 
   const [view, setView] = useState<CalendarView>("month");
+  const [bookingOpen, setBookingOpen] = useState(false);
   const [cursorDate, setCursorDate] = useState<Date>(() => startOfDay(new Date()));
   const [searchQuery, setSearchQuery] = useState("");
   const [showMine, setShowMine] = useState(true);
@@ -515,6 +518,18 @@ export default function CalendarPage() {
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setBookingOpen(true)}
+            style={{ borderColor: "var(--env-card-border)" }}
+            className="h-9 px-3 rounded-full border text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+            title="Booking page"
+            aria-label="Booking page"
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Booking page</span>
+          </button>
 
           <button
             type="button"
@@ -1356,6 +1371,7 @@ export default function CalendarPage() {
           </form>
         </div>
       )}
+      {bookingOpen && <BookingPageSettings onClose={() => setBookingOpen(false)} />}
     </div>
   );
 }

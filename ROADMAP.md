@@ -83,6 +83,11 @@ Tagline: **"Business email without the per-seat tax."**
 - [x] "Always show images from this sender" (verified senders only, Settings > Blocked & safe senders to remove)
 - [x] Inline `cid:` images from attachments (mailparser embeds them as `data:` URLs)
 - [x] Pin conversations to the top of the inbox
+- [x] Mute a conversation: new replies skip the inbox and go to Archive (`src/lib/mail/mutes.ts`)
+- [x] Tagged addresses (`name+word@`) and throwaway addresses that can be switched off (`src/lib/mail/throwaway.ts`); paid only, never the Free tier
+- [x] Tasks (`/tasks`, `src/lib/tasks.ts`), with "Add to tasks" on an email
+- [x] Booking page (`/book/<link>`, `src/lib/calendar/booking.ts`): people pick a free time; paid only, never the Free tier
+- [x] Status page follows the chosen colour theme and light/dark mode and shows the logo
 
 ### Phase 11: Productivity, Security & Cloud Differentiation (December 2026)
 - [x] 2FA single-use backup recovery codes (`totp_recovery_codes`, generate/download/regenerate/consume at login)

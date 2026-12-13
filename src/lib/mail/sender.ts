@@ -1,3 +1,4 @@
+import { folderForDelivery } from "./mutes";
 import crypto from "node:crypto";
 import {
   FREE_FOOTER_HTML,
@@ -416,9 +417,11 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
           inboxRawKey = `raw/${inboxMsgId}.eml`;
           await blob.put(inboxRawKey, input.rawMessage, "message/rfc822");
         }
+        // A muted conversation skips the inbox (shared inboxes are never muted).
+        const inboxFolder = target.sharedAliasId ? "inbox" : folderForDelivery(db, target.userId, threadId, "inbox");
         const inboxUid = target.sharedAliasId
           ? 0
-          : allocateImapUid(db, target.userId, "inbox");
+          : allocateImapUid(db, target.userId, inboxFolder);
 
         db.prepare(
           `INSERT INTO messages (
@@ -426,11 +429,12 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             to_emails, cc_emails, bcc_emails, subject, snippet,
             text_body, html_body, is_read, is_starred, imap_uid, message_id_header,
             in_reply_to, raw_storage_key, shared_alias_id, auth_spf, auth_dkim, auth_dmarc
-          ) VALUES (?, ?, ?, 'inbox', ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, 'pass', 'pass', 'pass')`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, 'pass', 'pass', 'pass')`
         ).run(
           inboxMsgId,
           target.userId,
           threadId,
+          inboxFolder,
           input.fromEmail,
           input.fromName,
           JSON.stringify(input.to),
@@ -452,8 +456,8 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             console.warn("[Zinq Sender] could not apply shared inbox defaults:", err);
           }
         } else {
-          notifyMailboxChange(target.userId, "inbox");
-          void sendWebPushToUser(target.userId, {
+          notifyMailboxChange(target.userId, inboxFolder);
+          if (inboxFolder === "inbox") void sendWebPushToUser(target.userId, {
             title: input.fromName || input.fromEmail,
             body: input.subject || "(No subject)",
             url: "/",

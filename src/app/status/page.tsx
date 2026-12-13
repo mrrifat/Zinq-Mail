@@ -8,8 +8,8 @@ import {
   XCircle,
   RefreshCw,
   Activity,
-  ArrowLeft,
 } from "lucide-react";
+import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 
 interface ComponentStatusItem {
   component: string;
@@ -37,6 +37,11 @@ const LABELS: Record<string, string> = {
 export default function StatusPage() {
   const [data, setData] = useState<StatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Show this page in the colour theme and light/dark mode the visitor chose in the app.
+  useEffect(() => {
+    applyZinqTheme(resolveActiveTheme(), { persist: false });
+  }, []);
 
   async function loadStatus() {
     setLoading(true);
@@ -75,19 +80,18 @@ export default function StatusPage() {
       className="min-h-screen">
       <header>
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Webmail
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/" aria-label="Zinq Mail webmail" className="shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/zinq-logo.svg" alt="Zinq Mail" width={296} height={72} className="h-6 w-auto dark:hidden" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/zinq-logo-dark.svg" alt="Zinq Mail" width={296} height={72} className="hidden h-6 w-auto dark:block" />
             </Link>
-            <div className="h-4 w-px bg-[var(--env-card-border)]" />
-            <div className="flex items-center gap-2">
-              <Activity className="w-5 h-5 text-[var(--env-accent-ink)]" />
-              <h1 className="text-sm sm:text-base font-semibold">
-                Zinq Mail System Status
+            <div className="h-4 w-px shrink-0 bg-[var(--env-card-border)]" />
+            <div className="flex min-w-0 items-center gap-2">
+              <Activity className="hidden w-4 h-4 shrink-0 text-[var(--env-accent-ink)] sm:block" />
+              <h1 className="truncate text-sm sm:text-base font-semibold">
+                System status
               </h1>
             </div>
           </div>
@@ -157,11 +161,11 @@ export default function StatusPage() {
                   </div>
                   <div className="text-xs text-[var(--env-muted)] mt-0.5">{c.detail}</div>
                 </div>
-                <div className="flex items-center gap-4 text-xs">
-                  <span className="text-[var(--env-muted)] font-mono">
+                <div className="flex shrink-0 items-center gap-3 sm:gap-4 text-xs">
+                  <span className="hidden sm:inline text-[var(--env-muted)] font-mono">
                     {c.latencyMs}ms
                   </span>
-                  <span className="text-[var(--env-muted)] tabular-nums">
+                  <span className="text-[var(--env-muted)] tabular-nums whitespace-nowrap">
                     {c.uptime24hPct}% (24h)
                   </span>
                   <span

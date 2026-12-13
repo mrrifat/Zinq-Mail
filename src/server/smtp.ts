@@ -1,3 +1,4 @@
+import { folderForDelivery } from "../lib/mail/mutes";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -448,7 +449,10 @@ return new SMTPServer({
               initialFolder: folder,
               spamScore: spam.score,
             });
-            const targetFolder = ruleOutcome.folder;
+            // A muted conversation skips the inbox (shared inboxes are never muted).
+            const targetFolder = target.sharedAliasId
+              ? ruleOutcome.folder
+              : folderForDelivery(db, targetUserId, threadId, ruleOutcome.folder);
             let autoLabelIds: string[] = [];
             if (targetFolder !== "spam" && targetFolder !== "trash") {
               try {

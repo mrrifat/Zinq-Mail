@@ -1,0 +1,327 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { SqliteAdapter } from "../src/lib/storage/db-adapter";
+import { runMigrations } from "../src/lib/migrations";
+import { resolveLocalRecipient, stripPlusTag } from "../src/lib/mail/routing";
+import { folderForDelivery, isThreadMuted, listMutedThreadIds, setThreadMuted } from "../src/lib/mail/mutes";
+
+function setup() {
+  const db = new DatabaseSync(":memory:");
+  const adapter = new SqliteAdapter(db);
+  runMigrations(adapter);
+  adapter.execute("INSERT INTO organisations (id, name, slug) VALUES ('o1', 'Acme', 'acme')");
+  adapter.execute(
+    "INSERT INTO domains (id, org_id, name, dkim_public_key, dkim_private_key, verified) VALUES ('d1', 'o1', 'acme.test', 'p', 'k', 1)"
+  );
+  for (const [id, email, status] of [
+    ["u1", "maya@acme.test", "active"],
+    ["u2", "omar@acme.test", "suspended"],
+    ["u3", "all@acme.test", "active"],
+  ]) {
+    adapter.execute(
+      "INSERT INTO users (id, email, name, password_hash, org_id, domain_id, role, status) VALUES (?, ?, 'N', 'h', 'o1', 'd1', 'member', ?)",
+      id,
+      email,
+      status
+    );
+  }
+  return { db, adapter };
+}
+
+function addMessage(adapter: SqliteAdapter, id: string, userId: string, threadId: string, folder: string) {
+  adapter.execute(
+    `INSERT INTO messages (id, user_id, thread_id, folder, from_email, from_name, to_emails, cc_emails, bcc_emails, subject, snippet, text_body, html_body)
+     VALUES (?, ?, ?, ?, 'x@example.com', 'X', '[]', '[]', '[]', 'S', '', '', '')`,
+    id,
+    userId,
+    threadId,
+    folder
+  );
+}
+
+test("plus addressing: name+tag reaches name, and an exact address still wins", () => {
+  const { db, adapter } = setup();
+  assert.equal(stripPlusTag("maya+shop@acme.test"), "maya@acme.test");
+  assert.equal(stripPlusTag("maya@acme.test"), "");
+  assert.equal(stripPlusTag("+shop@acme.test"), "");
+
+  assert.equal(resolveLocalRecipient(db, "maya+shop@acme.test")?.localTargets[0]?.userId, "u1");
+  assert.equal(resolveLocalRecipient(db, "MAYA+News.2026@acme.test")?.localTargets[0]?.userId, "u1");
+
+  // A suspended mailbox stays refused through a tag.
+  const suspended = resolveLocalRecipient(db, "omar+x@acme.test");
+  assert.equal(suspended?.localTargets.length, 0);
+  assert.match(suspended?.rejectedReason || "", /suspended/i);
+
+  // Nobody behind the tag: still refused.
+  assert.equal(resolveLocalRecipient(db, "nobody+x@acme.test")?.localTargets.length, 0);
+
+  // An address set up with a plus sign in it is used as written.
+  adapter.execute(
+    "INSERT INTO aliases (id, org_id, domain_id, address, type, targets) VALUES ('al1', 'o1', 'd1', 'maya+billing@acme.test', 'alias', ?)",
+    JSON.stringify(["all@acme.test"])
+  );
+  assert.equal(resolveLocalRecipient(db, "maya+billing@acme.test")?.localTargets[0]?.userId, "u3");
+
+  // With a catch-all, tagged mail still goes to its owner, not the catch-all mailbox.
+  adapter.execute("UPDATE domains SET catch_all_user_id = 'u3' WHERE id = 'd1'");
+  assert.equal(resolveLocalRecipient(db, "maya+shop@acme.test")?.localTargets[0]?.userId, "u1");
+  assert.equal(resolveLocalRecipient(db, "nobody+x@acme.test")?.localTargets[0]?.userId, "u3");
+
+  // Other domains are untouched.
+  assert.equal(resolveLocalRecipient(db, "maya+shop@elsewhere.test"), null);
+});
+
+test("muted conversations skip the inbox for that person only, and unmuting restores delivery", () => {
+  const { db, adapter } = setup();
+  addMessage(adapter, "m1", "u1", "t1", "inbox");
+  addMessage(adapter, "m2", "u1", "t1", "sent");
+  addMessage(adapter, "m3", "u1", "t2", "inbox");
+  addMessage(adapter, "m4", "u3", "t1", "inbox");
+
+  // Someone else's conversation cannot be muted.
+  assert.equal(setThreadMuted(db, "u1", "t-unknown", true), "Conversation not found");
+  assert.equal(folderForDelivery(db, "u1", "t1", "inbox"), "inbox");
+
+  assert.equal(setThreadMuted(db, "u1", "t1", true), null);
+  assert.deepEqual(listMutedThreadIds(db, "u1"), ["t1"]);
+  const folderOf = (id: string) => (db.prepare("SELECT folder FROM messages WHERE id = ?").get(id) as { folder: string }).folder;
+  assert.equal(folderOf("m1"), "archive"); // what was in the inbox moves out
+  assert.equal(folderOf("m2"), "sent"); // sent mail stays put
+  assert.equal(folderOf("m3"), "inbox"); // other conversations untouched
+  assert.equal(folderOf("m4"), "inbox"); // other people's copies untouched
+
+  assert.equal(folderForDelivery(db, "u1", "t1", "inbox"), "archive");
+  assert.equal(folderForDelivery(db, "u1", "t1", "spam"), "spam"); // spam is never rescued
+  assert.equal(folderForDelivery(db, "u1", "t2", "inbox"), "inbox");
+  assert.equal(folderForDelivery(db, "u3", "t1", "inbox"), "inbox");
+
+  assert.equal(setThreadMuted(db, "u1", "t1", false), null);
+  assert.equal(isThreadMuted(db, "u1", "t1"), false);
+  assert.equal(folderForDelivery(db, "u1", "t1", "inbox"), "inbox");
+});
+
+import { FREE_ORG_ID } from "../src/lib/free/constants";
+import { ensurePersonalTable } from "../src/lib/free/personal";
+import {
+  MAX_THROWAWAY_ADDRESSES,
+  MAX_THROWAWAY_PER_DAY,
+  createThrowawayAddress,
+  listThrowawayAddresses,
+  removeThrowawayAddress,
+  updateThrowawayAddress,
+} from "../src/lib/mail/throwaway";
+
+function setupFree() {
+  const ctx = setup();
+  const { db, adapter } = ctx;
+  adapter.execute("INSERT INTO organisations (id, name, slug) VALUES (?, 'Zinq Free', 'zinq-free')", FREE_ORG_ID);
+  adapter.execute(
+    "INSERT INTO domains (id, org_id, name, dkim_public_key, dkim_private_key, verified) VALUES ('df', ?, 'zinq.im', 'p', 'k', 1)",
+    FREE_ORG_ID
+  );
+  for (const [id, email] of [
+    ["f1", "freddy@zinq.im"],
+    ["p1", "paula@zinq.im"],
+  ]) {
+    adapter.execute(
+      "INSERT INTO users (id, email, name, password_hash, org_id, domain_id, role, status) VALUES (?, ?, 'N', 'h', ?, 'df', 'member', 'active')",
+      id,
+      email,
+      FREE_ORG_ID
+    );
+  }
+  ensurePersonalTable(db);
+  // ensurePersonalTable only runs once per process; each test has its own database.
+  db.exec(`CREATE TABLE IF NOT EXISTS personal_plans (
+    user_id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'none', creem_customer_id TEXT, creem_subscription_id TEXT,
+    current_period_end TEXT, cancel_at_period_end INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT ''
+  )`);
+  adapter.execute("INSERT INTO personal_plans (user_id, status, updated_at) VALUES ('p1', 'active', '2026-12-01 00:00:00')");
+  return ctx;
+}
+
+test("throwaway addresses: paid only, never the Free tier", () => {
+  const { db, adapter } = setupFree();
+  const free = { id: "f1", email: "freddy@zinq.im" };
+  const paid = { id: "p1", email: "paula@zinq.im" };
+  const business = { id: "u1", email: "maya@acme.test" };
+
+  const refused = createThrowawayAddress(db, free, "shop");
+  assert.equal(refused.ok, false);
+  assert.equal(!refused.ok && refused.status, 403);
+  assert.equal(listThrowawayAddresses(db, "f1").length, 0);
+
+  // Tagged addresses are also not part of the Free tier, but work on Personal.
+  assert.equal(resolveLocalRecipient(db, "freddy+shop@zinq.im")?.localTargets.length, 0);
+  assert.equal(resolveLocalRecipient(db, "paula+shop@zinq.im")?.localTargets[0]?.userId, "p1");
+
+  const made = createThrowawayAddress(db, paid, "  Shoe shop  ");
+  assert.ok(made.ok);
+  if (!made.ok) return;
+  assert.match(made.address.address, /^[a-z]+\.[a-z]+\.\d{4}@zinq\.im$/);
+  assert.equal(made.address.note, "Shoe shop");
+  assert.equal(resolveLocalRecipient(db, made.address.address)?.localTargets[0]?.userId, "p1");
+
+  // A business mailbox gets one on its own domain.
+  const biz = createThrowawayAddress(db, business, "");
+  assert.ok(biz.ok && biz.address.address.endsWith("@acme.test"));
+
+  // Only the owner can change or remove it.
+  assert.equal(updateThrowawayAddress(db, "u1", made.address.id, { active: false }).ok, false);
+  assert.equal(removeThrowawayAddress(db, "u1", made.address.id), false);
+
+  // Switched off: mail is refused; switched on again: delivered.
+  assert.equal(updateThrowawayAddress(db, "p1", made.address.id, { active: false }).ok, true);
+  const off = resolveLocalRecipient(db, made.address.address);
+  assert.equal(off?.localTargets.length, 0);
+  assert.equal(off?.reject?.code, 550);
+  assert.equal(updateThrowawayAddress(db, "p1", made.address.id, { active: true }).ok, true);
+  assert.equal(resolveLocalRecipient(db, made.address.address)?.localTargets[0]?.userId, "p1");
+
+  // Personal ends: the address stops receiving and can't be switched back on, but stays theirs.
+  adapter.execute("UPDATE personal_plans SET status = 'cancelled' WHERE user_id = 'p1'");
+  assert.equal(resolveLocalRecipient(db, made.address.address)?.localTargets.length, 0);
+  assert.equal(listThrowawayAddresses(db, "p1").length, 1);
+  assert.equal(updateThrowawayAddress(db, "p1", made.address.id, { active: true }).ok, false);
+  assert.equal(createThrowawayAddress(db, paid, "").ok, false);
+
+  // Removed for good: refused, gone from the list, even after upgrading again.
+  adapter.execute("UPDATE personal_plans SET status = 'active' WHERE user_id = 'p1'");
+  assert.equal(removeThrowawayAddress(db, "p1", made.address.id), true);
+  assert.equal(listThrowawayAddresses(db, "p1").length, 0);
+  assert.equal(resolveLocalRecipient(db, made.address.address)?.localTargets.length, 0);
+});
+
+test("throwaway addresses: daily and total limits", () => {
+  const { db, adapter } = setupFree();
+  const paid = { id: "p1", email: "paula@zinq.im" };
+  for (let i = 0; i < MAX_THROWAWAY_PER_DAY; i++) assert.equal(createThrowawayAddress(db, paid, "").ok, true);
+  const daily = createThrowawayAddress(db, paid, "");
+  assert.equal(!daily.ok && daily.status, 429);
+
+  // Older ones don't count towards today's limit, only towards the total.
+  adapter.execute("UPDATE throwaway_addresses SET created_at = '2026-01-01T00:00:00.000Z'");
+  for (let i = 0; i < MAX_THROWAWAY_ADDRESSES - MAX_THROWAWAY_PER_DAY; i++) assert.equal(createThrowawayAddress(db, paid, "").ok, true);
+  adapter.execute("UPDATE throwaway_addresses SET created_at = '2026-01-01T00:00:00.000Z'");
+  const total = createThrowawayAddress(db, paid, "");
+  assert.equal(!total.ok && total.status, 403);
+  assert.equal(listThrowawayAddresses(db, "p1").length, MAX_THROWAWAY_ADDRESSES);
+});
+
+import { createTask, deleteTask, isValidDueDate, listTasks, updateTask } from "../src/lib/tasks";
+
+test("tasks: private to their owner, only own emails can be linked, due dates validated", () => {
+  const { db, adapter } = setup();
+  addMessage(adapter, "m1", "u1", "t1", "inbox");
+  addMessage(adapter, "m9", "u3", "t9", "inbox");
+
+  assert.equal(isValidDueDate("2026-12-31"), true);
+  assert.equal(isValidDueDate("2026-02-30"), false);
+  assert.equal(isValidDueDate("tomorrow"), false);
+
+  assert.equal(createTask(db, "u1", { title: "   " }).ok, false);
+  assert.equal(createTask(db, "u1", { title: "Bad date", dueDate: "2026-13-01" }).ok, false);
+  // Someone else's email cannot be attached to a task.
+  const foreign = createTask(db, "u1", { title: "Peek", messageId: "m9" });
+  assert.equal(!foreign.ok && foreign.status, 404);
+
+  const later = createTask(db, "u1", { title: "Send the quote", dueDate: "2026-12-20", messageId: "m1" });
+  const sooner = createTask(db, "u1", { title: "Call Omar", dueDate: "2026-12-15" });
+  const undated = createTask(db, "u1", { title: "Tidy desk" });
+  assert.ok(later.ok && sooner.ok && undated.ok);
+  if (!later.ok || !sooner.ok) return;
+  assert.equal(later.task.messageSubject, "S");
+  // Adding the same email again keeps one open task.
+  const again = createTask(db, "u1", { title: "Send the quote", messageId: "m1" });
+  assert.ok(again.ok && again.task.id === later.task.id);
+
+  // Soonest due first, undated last; other people see nothing.
+  assert.deepEqual(listTasks(db, "u1").map((t) => t.title), ["Call Omar", "Send the quote", "Tidy desk"]);
+  assert.equal(listTasks(db, "u3").length, 0);
+
+  // Another person can't finish, change or delete it.
+  assert.equal(updateTask(db, "u3", sooner.task.id, { done: true }).ok, false);
+  assert.equal(deleteTask(db, "u3", sooner.task.id), false);
+
+  const finished = updateTask(db, "u1", sooner.task.id, { done: true });
+  assert.ok(finished.ok && finished.task.done && finished.task.completedAt);
+  assert.deepEqual(listTasks(db, "u1").map((t) => t.title), ["Send the quote", "Tidy desk", "Call Omar"]);
+  const reopened = updateTask(db, "u1", sooner.task.id, { done: false });
+  assert.ok(reopened.ok && !reopened.task.done && reopened.task.completedAt === "");
+
+  // Deleting the email keeps the task but drops the link.
+  adapter.execute("DELETE FROM messages WHERE id = 'm1'");
+  assert.equal(listTasks(db, "u1").find((t) => t.title === "Send the quote")?.messageId, "");
+
+  assert.equal(deleteTask(db, "u1", sooner.task.id), true);
+  assert.equal(listTasks(db, "u1").length, 2);
+});
+
+import { bookSlot, findPublicBookingPage, listFreeSlots, saveBookingPage, zonedToUtc } from "../src/lib/calendar/booking";
+
+const BOOKING = { enabled: true, title: "Intro call", durationMin: 30, weekdays: [1, 2, 3, 4, 5], startMin: 540, endMin: 660, timezone: "Europe/Berlin", noticeHours: 4, daysAhead: 7 };
+
+test("booking page: paid only, shows only free times, refuses taken or made-up times", () => {
+  const { db, adapter } = setupFree();
+  // Free tier: no booking page.
+  const free = saveBookingPage(db, "f1", BOOKING);
+  assert.equal(!free.ok && free.status, 403);
+
+  assert.equal(saveBookingPage(db, "u1", { ...BOOKING, weekdays: [] }).ok, false);
+  assert.equal(saveBookingPage(db, "u1", { ...BOOKING, endMin: 550 }).ok, false);
+  assert.equal(saveBookingPage(db, "u1", { ...BOOKING, timezone: "Mars/Olympus" }).ok, false);
+  const saved = saveBookingPage(db, "u1", BOOKING);
+  assert.ok(saved.ok);
+  if (!saved.ok) return;
+  const slug = saved.page.slug;
+  assert.match(slug, /^[a-z0-9]{10,}$/);
+  // Saving again keeps the same link.
+  const again = saveBookingPage(db, "u1", { ...BOOKING, title: "Intro" });
+  assert.ok(again.ok && again.page.slug === slug);
+  assert.equal(findPublicBookingPage(db, "nope12345"), null);
+
+  // Berlin is UTC+1 in December: 09:00 there is 08:00 UTC. In July (UTC+2) it is 07:00 UTC.
+  assert.equal(zonedToUtc(2026, 12, 14, 540, "Europe/Berlin").toISOString(), "2026-12-14T08:00:00.000Z");
+  assert.equal(zonedToUtc(2026, 7, 14, 540, "Europe/Berlin").toISOString(), "2026-07-14T07:00:00.000Z");
+
+  adapter.execute("INSERT INTO calendars (id, user_id, name) VALUES ('c1', 'u1', 'Personal')");
+  // Monday 14 Dec 09:30-10:00 Berlin is busy.
+  adapter.execute(
+    "INSERT INTO calendar_events (id, calendar_id, user_id, uid, summary, start_at, end_at) VALUES ('e1', 'c1', 'u1', 'x', 'Secret meeting', '2026-12-14T08:30:00.000Z', '2026-12-14T09:00:00.000Z')"
+  );
+  const now = new Date("2026-12-13T12:00:00.000Z"); // a Sunday
+  const page = findPublicBookingPage(db, slug)!;
+  const slots = listFreeSlots(db, page, now);
+  assert.deepEqual(slots.slice(0, 4), [
+    "2026-12-14T08:00:00.000Z",
+    "2026-12-14T09:00:00.000Z",
+    "2026-12-14T09:30:00.000Z",
+    "2026-12-15T08:00:00.000Z",
+  ]);
+  assert.ok(!slots.some((s) => s.startsWith("2026-12-19") || s.startsWith("2026-12-13"))); // weekend
+  // Notice: at 06:00 UTC on Monday, the 08:00 slot is under 4 hours away.
+  assert.ok(new Date(listFreeSlots(db, page, new Date("2026-12-14T06:00:00.000Z"))[0]).getTime() >= new Date("2026-12-14T10:00:00.000Z").getTime());
+
+  const guest = { name: "Sam Visitor", email: "sam@example.com", note: "About the quote" };
+  assert.equal(bookSlot(db, page, "c1", { ...guest, startAt: "2026-12-14T08:30:00.000Z" }, now).ok, false); // busy
+  assert.equal(bookSlot(db, page, "c1", { ...guest, startAt: "2026-12-14T08:10:00.000Z" }, now).ok, false); // not offered
+  assert.equal(bookSlot(db, page, "c1", { ...guest, email: "nope", startAt: slots[0] }, now).ok, false);
+  const ok = bookSlot(db, page, "c1", { ...guest, startAt: slots[0] }, now);
+  assert.ok(ok.ok && ok.endAt === "2026-12-14T08:30:00.000Z");
+  // The same time can't be booked twice, and it is gone from the list.
+  const twice = bookSlot(db, page, "c1", { ...guest, startAt: slots[0] }, now);
+  assert.equal(!twice.ok && twice.status, 409);
+  assert.ok(!listFreeSlots(db, page, now).includes(slots[0]));
+  const ev = db.prepare("SELECT summary, user_id FROM calendar_events WHERE id = ?").get(ok.ok ? ok.eventId : "") as { summary: string; user_id: string };
+  assert.equal(ev.summary, "Intro: Sam Visitor");
+  assert.equal(ev.user_id, "u1");
+
+  // Switched off, or a suspended owner: the link stops working.
+  saveBookingPage(db, "u1", { ...BOOKING, enabled: false });
+  assert.equal(findPublicBookingPage(db, slug), null);
+  saveBookingPage(db, "u1", BOOKING);
+  adapter.execute("UPDATE users SET status = 'suspended' WHERE id = 'u1'");
+  assert.equal(findPublicBookingPage(db, slug), null);
+});

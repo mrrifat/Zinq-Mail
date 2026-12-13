@@ -7,6 +7,7 @@ import { Building2 } from "lucide-react";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { AddressRequestCard } from "./AddressRequestCard";
+import { ThrowawayAddressCard } from "./ThrowawayAddressCard";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
 
 interface PersonalInfo {
@@ -165,7 +166,7 @@ export function SectionAddresses({
       {personal?.tier === "free" && (
         <SettingCard
           title={`Zinq Personal, $${personal.priceMonthlyUsd}/month`}
-          description="Both addresses in one inbox, 10 GB storage, up to 5 extra aliases, no footer on your mail, mail apps (IMAP/SMTP), 25 MB attachments and priority support."
+          description="Both addresses in one inbox, 10 GB storage, up to 5 extra aliases, 20 throwaway addresses for sign-ups that you can switch off, a booking page for your calendar, no footer on your mail, mail apps (IMAP/SMTP), 25 MB attachments and priority support."
         >
           <div className="py-3 flex flex-wrap items-center gap-2">
             <button
@@ -312,6 +313,23 @@ export function SectionAddresses({
           />
         </SettingRow>
       </SettingCard>
+
+      <ThrowawayAddressCard />
+
+      {personal?.tier !== "free" && (
+      <SettingCard
+        title="Tagged addresses"
+        description="Add a plus sign and any word before the @ to make an extra address on the spot. Mail sent to it arrives in this inbox, so you can see who shared your address and sort it with a rule."
+      >
+        <p className="py-3 text-xs font-mono text-[#4B5563] dark:text-[#B4BDC8] break-all">
+          {(() => {
+            const base = defaultFrom || addresses[0]?.address || "you@example.com";
+            const at = base.lastIndexOf("@");
+            return at > 0 ? `${base.slice(0, at)}+shopping${base.slice(at)}` : base;
+          })()}
+        </p>
+      </SettingCard>
+      )}
 
       <SettingCard
         title="My addresses & per-address signatures"

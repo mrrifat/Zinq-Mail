@@ -30,6 +30,8 @@ import {
   MailOpen,
   Pin,
   PinOff,
+  BellOff,
+  ListTodo,
   ArrowLeft,
   Menu,
   X,
@@ -329,6 +331,7 @@ export function WebmailApp({
   const [language, setLanguage] = useState<string>("en");
   const [imageTrustedSenders, setImageTrustedSenders] = useState<string[]>([]);
   const [pinnedThreadIds, setPinnedThreadIds] = useState<string[]>([]);
+  const [mutedThreadIds, setMutedThreadIds] = useState<string[]>([]);
   const t = getTranslations(language);
   const [domainsOpen, setDomainsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -854,6 +857,60 @@ export function WebmailApp({
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (Array.isArray(d?.threadIds)) setPinnedThreadIds(d.threadIds);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/messages/mutes")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.threadIds)) setMutedThreadIds(d.threadIds);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Mute or unmute a conversation; new replies to a muted one skip the inbox.
+  async function toggleMuted(threadId: string) {
+    const muted = !mutedThreadIds.includes(threadId);
+    const res = await fetch("/api/messages/mutes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ threadId, muted }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) {
+      showToast(data?.error || "Could not change this conversation");
+      return;
+    }
+    setMutedThreadIds(Array.isArray(data.threadIds) ? data.threadIds : []);
+    if (muted && folder === "inbox") setDetail(null);
+    void fetchMessages();
+    showToast(muted ? "Muted. New replies go to Archive." : "Unmuted. New replies come to your inbox.");
+  }
+
+  // Turn the open email into a task on the Tasks page.
+  async function addTaskFromMessage(messageId: string, subject: string) {
+    const res = await fetch("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: (subject || "(No subject)").slice(0, 200), messageId }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    showToast(res?.ok ? "Added to Tasks" : data?.error || "Could not add the task");
+  }
+
+  // A link from the Tasks page (/?message=<id>) opens that email.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("message");
+    if (!id) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    fetch(`/api/messages/${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.message) return;
+        setSelectedId(d.message.id);
+        setDetail(d);
       })
       .catch(() => {});
   }, []);
@@ -1427,6 +1484,7 @@ export function WebmailApp({
     onClick?: () => void;
   }> = [
     { key: "calendar", label: t.calendar, Icon: Calendar, href: "/calendar" },
+    { key: "tasks", label: t.tasks, Icon: ListTodo, href: "/tasks" },
     { key: "contacts", label: t.contacts, Icon: UserPlus, onClick: () => setContactsOpen(true) },
     { key: "cleanup", label: t.aiCleanup, Icon: MailX, onClick: () => setAiCleanupOpen(true) },
     ...(user.role === "owner" || user.role === "admin" || isPlatformAdmin
@@ -3713,6 +3771,38 @@ export function WebmailApp({
                                     {pinnedThreadIds.includes(detail.message.thread_id || detail.message.id)
                                       ? "Unpin conversation"
                                       : "Pin to top of inbox"}
+                                  </span>
+                                </button>
+                              )}
+                              {!activeSharedId && !activeDelegateId && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMoreMenuOpen(false);
+                                    void addTaskFromMessage(detail.message.id, detail.message.subject);
+                                  }}
+                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                >
+                                  <ListTodo className="h-4 w-4 text-[var(--env-muted)]" />
+                                  <span>Add to tasks</span>
+                                </button>
+                              )}
+                              {!activeSharedId && !activeDelegateId && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMoreMenuOpen(false);
+                                    void toggleMuted(detail.message.thread_id || detail.message.id);
+                                  }}
+                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                >
+                                  <BellOff className="h-4 w-4 text-[var(--env-muted)]" />
+                                  <span>
+                                    {mutedThreadIds.includes(detail.message.thread_id || detail.message.id)
+                                      ? "Unmute conversation"
+                                      : "Mute conversation"}
                                   </span>
                                 </button>
                               )}
