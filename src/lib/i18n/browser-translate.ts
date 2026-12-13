@@ -102,8 +102,8 @@ export async function detectLanguageInBrowser(
   }
 }
 
-// Matches inline URLs (http/https/www) and email addresses so they are never translated.
-const INLINE_TOKEN_RE = /(https?:\/\/[^\s<>"')\]}]+|www\.[^\s<>"')\]}]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi;
+// Matches inline or line-wrapped parenthesized/bracketed URLs and email addresses so they are never translated.
+const INLINE_TOKEN_RE = /(\(\s*https?:\/\/[^)]+\)|\[\s*https?:\/\/[^\]]+\]|https?:\/\/[^\s<>"')\]}]+|www\.[^\s<>"')\]}]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi;
 const HAS_LETTER_RE = /\p{L}/u;
 
 type SegmentPart = { translate: boolean; value: string };
@@ -282,23 +282,29 @@ async function translatePlainTextInBrowser(
   translator: BrowserTranslator
 ): Promise<string> {
   if (!text.trim()) return text;
-  const lines = text.split("\n");
-  const indices: number[] = [];
+  // Split around multi-line URLs/emails before line-splitting so wrapped links stay intact.
+  const parts = splitProtectedTokens(text);
+  const lineRefs: Array<{ partIdx: number; lineIdx: number; lead: string }> = [];
   const cores: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const core = lines[i].trim();
-    if (core && HAS_LETTER_RE.test(core)) {
-      indices.push(i);
-      cores.push(core);
+  const partLines = parts.map((p) => (p.translate ? p.value.split("\n") : [p.value]));
+
+  for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+    if (!parts[pIdx].translate) continue;
+    const lines = partLines[pIdx];
+    for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+      const core = lines[lIdx].trim();
+      if (core && HAS_LETTER_RE.test(core)) {
+        const lead = lines[lIdx].slice(0, lines[lIdx].length - lines[lIdx].trimStart().length);
+        lineRefs.push({ partIdx: pIdx, lineIdx: lIdx, lead });
+        cores.push(core);
+      }
     }
   }
-  if (!indices.length) return text;
+  if (!cores.length) return text;
   const translated = await translateStringsBatch(cores, translator);
-  for (let j = 0; j < indices.length; j++) {
-    const idx = indices[j];
-    const orig = lines[idx];
-    const lead = orig.slice(0, orig.length - orig.trimStart().length);
-    lines[idx] = `${lead}${translated[j]}`;
+  for (let j = 0; j < lineRefs.length; j++) {
+    const { partIdx, lineIdx, lead } = lineRefs[j];
+    partLines[partIdx][lineIdx] = `${lead}${translated[j]}`;
   }
-  return lines.join("\n");
+  return partLines.map((lines) => lines.join("\n")).join("");
 }

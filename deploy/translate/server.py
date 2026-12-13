@@ -50,7 +50,7 @@ LANGUAGES: dict[str, tuple[str, str, IsoCode639_1 | None]] = {
 SKIP_HTML_TAGS = frozenset({"script", "style", "head", "noscript", "svg", "code", "pre", "title"})
 URL_OR_EMAIL_RE = re.compile(r"^(https?://\S+|\S+@\S+\.\S+|[\d\s.,:/+\-()%$€£¥]+)$")
 INLINE_TOKEN_RE = re.compile(
-    r"(https?://[^\s<>\"')\]}]+|www\.[^\s<>\"')\]}]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})",
+    r"(\(\s*https?://[^)]+\)|\[\s*https?://[^\]]+\]|https?://[^\s<>\"')\]}]+|www\.[^\s<>\"')\]}]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})",
     re.IGNORECASE,
 )
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?।。！？])\s+")
@@ -283,16 +283,35 @@ def translate_segments(segments: list[str], source_code: str, target_code: str) 
 
 
 def translate_plain_text(text: str, source_code: str, target_code: str) -> str:
-    lines = text.splitlines()
-    non_empty_idx = [i for i, line in enumerate(lines) if line.strip()]
-    if not non_empty_idx:
+    # Split around multi-line parenthesized/bracketed URLs and emails before line-splitting
+    # so wrapped links (e.g. "(https://...\nutm_content=...)") are never translated.
+    raw_parts = INLINE_TOKEN_RE.split(text)
+    part_lines: list[list[str]] = []
+    segments: list[str] = []
+    line_refs: list[tuple[int, int, str]] = []
+
+    for i, part in enumerate(raw_parts):
+        if not part:
+            continue
+        if i % 2 == 1 or not any(ch.isalpha() for ch in part):
+            part_lines.append([part])
+            continue
+        lines = part.split("\n")
+        p_idx = len(part_lines)
+        part_lines.append(lines)
+        for l_idx, line in enumerate(lines):
+            core = line.strip()
+            if core and any(ch.isalpha() for ch in core):
+                lead = line[: len(line) - len(line.lstrip())]
+                line_refs.append((p_idx, l_idx, lead))
+                segments.append(core)
+
+    if not segments:
         return text
-    segments = [lines[i].strip() for i in non_empty_idx]
     translated = translate_segments(segments, source_code, target_code)
-    for i, tr in zip(non_empty_idx, translated):
-        lead = lines[i][: len(lines[i]) - len(lines[i].lstrip())]
-        lines[i] = f"{lead}{tr}"
-    return "\n".join(lines)
+    for (p_idx, l_idx, lead), tr in zip(line_refs, translated):
+        part_lines[p_idx][l_idx] = f"{lead}{tr}"
+    return "".join("\n".join(lines) for lines in part_lines)
 
 
 def translate_html(raw_html: str, source_code: str, target_code: str) -> str:
