@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Standalone design mockup with its own tooling:
-    "design-preview/**",
   ]),
 ]);
 
