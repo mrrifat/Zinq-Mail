@@ -143,7 +143,7 @@ const TOUR = [
   {
     id: "dark",
     label: "Dark mode",
-    src: "/screens/webmail-dark-2.webp",
+    src: "/screens/webmail-dark-3.webp",
     alt: "Zinq Mail webmail in dark mode",
     note: "Light and dark themes, keyboard shortcuts, and search with from:, has:attachment and dates.",
   },
