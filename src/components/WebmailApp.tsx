@@ -35,6 +35,8 @@ import {
   ArrowLeft,
   Menu,
   X,
+  Maximize2,
+  Minimize2,
   Tag,
   Download,
   ShieldCheck,
@@ -347,6 +349,8 @@ export function WebmailApp({
       if (localStorage.getItem("zinq_left_hidden") === "1") setLeftHidden(true);
     } catch {}
   }, []);
+  // Full-width reading: the open email takes the whole window (list, folders and menu step aside).
+  const [readerWide, setReaderWide] = useState(false);
   function toggleLeftHidden() {
     setLeftHidden((v) => {
       try {
@@ -1075,6 +1079,7 @@ export function WebmailApp({
         }
         if (domainsOpen) return setDomainsOpen(false);
         if (settingsOpen) return setSettingsOpen(false);
+        if (selectedId && readerWide) return setReaderWide(false);
         if (selectedId) {
           setSelectedId("");
           setDetail(null);
@@ -1102,7 +1107,7 @@ export function WebmailApp({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [accountMenuOpen, composeOpen, domainsOpen, settingsOpen, selectedId, detail]);
+  }, [accountMenuOpen, composeOpen, domainsOpen, settingsOpen, selectedId, detail, readerWide]);
 
   function toggleChecked(id: string) {
     const ids = rowIds(id);
@@ -2097,7 +2102,7 @@ export function WebmailApp({
         {/* Starlight left workspace rail (desktop) */}
         <nav
           aria-label="Workspace"
-          className={`hidden ${leftHidden ? "md:flex lg:hidden" : "md:flex"} w-18 shrink-0 flex-col justify-start gap-1 py-4 pl-2 pr-0`}
+          className={`hidden ${readerWide && selectedId ? "" : leftHidden ? "md:flex lg:hidden" : "md:flex"} w-18 shrink-0 flex-col justify-start gap-1 py-4 pl-2 pr-0`}
         >
           <button
             type="button"
@@ -2189,7 +2194,7 @@ export function WebmailApp({
           }}
           className={`${
             sidebarOpen ? "translate-x-0 shadow-[var(--sl-shadow-float)]" : "-translate-x-full lg:translate-x-0"
-          } fixed lg:static inset-y-0 left-0 z-40 w-68 lg:w-60 px-4 pb-4 lg:bg-transparent ${leftHidden ? "flex lg:hidden" : "flex"} flex-col shrink-0 transition-transform duration-300 ease-out lg:transition-none`}
+          } fixed lg:static inset-y-0 left-0 z-40 w-68 lg:w-60 px-4 pb-4 lg:bg-transparent ${readerWide && selectedId ? "flex lg:hidden" : leftHidden ? "flex lg:hidden" : "flex"} flex-col shrink-0 transition-transform duration-300 ease-out lg:transition-none`}
         >
           <div className="lg:hidden h-14 flex items-center justify-between px-4">
             {isLightSidebar ? (
@@ -2687,7 +2692,7 @@ export function WebmailApp({
               }}
               className={`${
                 selectedId
-                  ? layoutMode === "row" || splitTooTight
+                  ? layoutMode === "row" || splitTooTight || readerWide
                     ? "hidden"
                     : "hidden md:flex"
                   : "flex"
@@ -4075,6 +4080,16 @@ export function WebmailApp({
                         )}
                       </div>
 
+                      <button
+                        type="button"
+                        onClick={() => setReaderWide((v) => !v)}
+                        aria-pressed={readerWide}
+                        className="hidden md:flex h-8 w-8 items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title={readerWide ? "Exit full width (Esc)" : "Open in full width"}
+                        aria-label={readerWide ? "Exit full width" : "Open in full width"}
+                      >
+                        {readerWide ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
