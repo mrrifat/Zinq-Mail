@@ -17,9 +17,9 @@ interface OrgSecurityData {
   }>;
 }
 
-const card = "rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38]";
+const card = "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] ";
 const btnPrimary =
-  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#E8693A] hover:bg-[#D2582B] text-[#11151B] text-[13px] font-semibold transition cursor-pointer disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-[var(--env-text)] text-[13px] font-semibold transition cursor-pointer disabled:opacity-50";
 
 /** Owner/admin controls: require 2FA, IP allowlist, and the organisation's security log. */
 export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void }) {
@@ -68,7 +68,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
   }
 
   if (unavailable) return null;
-  if (!data) return <div className={`${card} p-5 text-[13px] text-[#5A6370]`}>Loading security settings...</div>;
+  if (!data) return <div className={`${card} p-5 text-[13px] text-[var(--env-muted)]`}>Loading security settings...</div>;
 
   const events = data.events.filter(
     (e) => !filter || `${e.actor_email} ${e.ip} ${eventLabel(e.type)} ${e.detail}`.toLowerCase().includes(filter.toLowerCase())
@@ -77,7 +77,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
   return (
     <div className="space-y-5">
       {error && (
-        <div className="rounded-[10px] bg-red-50 dark:bg-red-500/10 px-3 py-2 text-[13px] text-red-700 dark:text-red-300">
+        <div className="rounded-xl bg-red-50 dark:bg-red-500/10 px-3 py-2 text-[13px] text-red-700 dark:text-red-300">
           {error}
           {/two-factor/i.test(error) && (
             <>
@@ -94,12 +94,12 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-xl">
             <h3 className="text-[15px] font-semibold">Require two-factor authentication</h3>
-            <p className="mt-1 text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <p className="mt-1 text-[13px] text-[var(--env-muted)]">
               Everyone must use an authenticator app to sign in. People without 2FA are signed out and set it up at
               their next sign-in. Mail apps must use App Passwords.
             </p>
             {data.policy.require2fa ? null : data.usersWithout2fa.length > 0 ? (
-              <p className="mt-2 text-[12.5px] text-[#5A6370] dark:text-[#9AA3AE]">
+              <p className="mt-2 text-[12.5px] text-[var(--env-muted)]">
                 {data.usersWithout2fa.length} {data.usersWithout2fa.length === 1 ? "person hasn't" : "people haven't"} set
                 up 2FA yet: {data.usersWithout2fa.slice(0, 5).join(", ")}
                 {data.usersWithout2fa.length > 5 ? "..." : ""}
@@ -116,7 +116,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
             disabled={saving}
             onClick={() => save({ require2fa: !data.policy.require2fa })}
             className={`relative h-6 w-11 shrink-0 rounded-full transition cursor-pointer disabled:opacity-50 ${
-              data.policy.require2fa ? "bg-[#E8693A]" : "bg-[#C9CDC2] dark:bg-[#3A434F]"
+              data.policy.require2fa ? "bg-[var(--env-accent)]" : "bg-[#C9CDC2] dark:bg-[#3A434F]"
             }`}
           >
             <span
@@ -130,7 +130,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
 
       <div className={`${card} p-5`}>
         <h3 className="text-[15px] font-semibold">Allowed networks (IP allowlist)</h3>
-        <p className="mt-1 max-w-2xl text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+        <p className="mt-1 max-w-2xl text-[13px] text-[var(--env-muted)]">
           Only allow sign-in to webmail, IMAP, SMTP and calendar sync from these IP addresses or ranges, one per line
           (like 203.0.113.7 or 203.0.113.0/24). Leave empty to allow any network. Your current IP is{" "}
           <code className="font-mono">{data.yourIp || "unknown"}</code>.
@@ -141,7 +141,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
           rows={4}
           placeholder={data.yourIp || "203.0.113.0/24"}
           aria-label="Allowed IP addresses"
-          className="mt-3 w-full max-w-md rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] p-3 font-mono text-[13px] focus:outline-none focus:ring-2 focus:ring-[#E8693A]/60"
+          className="mt-3 w-full max-w-md rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-3 font-mono text-[13px] focus:outline-none focus:ring-2 focus:ring-[#E8693A]/60"
         />
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className={btnPrimary} disabled={saving} onClick={() => save({ ipAllowlist: allowText })}>
@@ -150,7 +150,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
           {data.yourIp && !allowText.includes(data.yourIp) && (
             <button
               type="button"
-              className="h-10 px-3 text-[13px] font-semibold text-[#B4481C] dark:text-[#E8693A] hover:underline cursor-pointer"
+              className="h-10 px-3 text-[13px] font-semibold text-[var(--env-accent-ink)] hover:underline cursor-pointer"
               onClick={() => setAllowText((t) => (t.trim() ? `${t.trim()}\n${data.yourIp}` : data.yourIp))}
             >
               Add my current IP
@@ -163,7 +163,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 className="text-[15px] font-semibold">Security log</h3>
-            <p className="mt-1 text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+            <p className="mt-1 text-[13px] text-[var(--env-muted)]">
               Sign-ins, failed attempts and security changes across your organisation.
             </p>
           </div>
@@ -172,13 +172,13 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter by person, IP or event"
             aria-label="Filter security log"
-            className="h-9 w-64 rounded-[10px] border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] px-3 text-[13px]"
+            className="h-9 w-64 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-[13px]"
           />
         </div>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-[13px]">
             <thead>
-              <tr className="text-[12px] tracking-[0.06em] text-[#5A6370] dark:text-[#9AA3AE]">
+              <tr className="text-[12px] tracking-[0.06em] text-[var(--env-muted)]">
                 <th className="py-2 pr-4 font-semibold">When</th>
                 <th className="py-2 pr-4 font-semibold">Person</th>
                 <th className="py-2 pr-4 font-semibold">Event</th>
@@ -188,18 +188,18 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
             <tbody>
               {events.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-4 text-[#5A6370]">
+                  <td colSpan={4} className="py-4 text-[var(--env-muted)]">
                     Nothing recorded yet.
                   </td>
                 </tr>
               )}
               {events.slice(0, 200).map((e) => (
-                <tr key={e.id} className="border-t border-[#E3E6DE] dark:border-[#262E38] align-top">
-                  <td className="py-2 pr-4 whitespace-nowrap text-[#5A6370] dark:text-[#9AA3AE]">{formatEventTime(e.created_at)}</td>
+                <tr key={e.id} className="border-t border-[var(--env-card-border)] align-top">
+                  <td className="py-2 pr-4 whitespace-nowrap text-[var(--env-muted)]">{formatEventTime(e.created_at)}</td>
                   <td className="py-2 pr-4">{e.actor_email}</td>
                   <td className={`py-2 pr-4 ${isWarningEvent(e.type) ? "text-amber-700 dark:text-amber-400" : ""}`}>
                     {eventLabel(e.type)}
-                    {e.detail ? <span className="text-[#5A6370] dark:text-[#9AA3AE]"> · {e.detail}</span> : null}
+                    {e.detail ? <span className="text-[var(--env-muted)]"> · {e.detail}</span> : null}
                   </td>
                   <td className="py-2 pr-4 font-mono text-[12px]">{e.ip}</td>
                 </tr>

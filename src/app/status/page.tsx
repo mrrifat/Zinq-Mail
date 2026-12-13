@@ -71,20 +71,21 @@ export default function StatusPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
-      <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md">
+    <div style={{ backgroundColor: "var(--env-canvas-bg)", color: "var(--env-text)" }}
+      className="min-h-screen">
+      <header>
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]"
             >
               <ArrowLeft className="w-4 h-4" />
               Webmail
             </Link>
-            <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-4 w-px bg-[var(--env-card-border)]" />
             <div className="flex items-center gap-2">
-              <Activity className="w-5 h-5 text-copper-700 dark:text-copper-400" />
+              <Activity className="w-5 h-5 text-[var(--env-accent-ink)]" />
               <h1 className="text-sm sm:text-base font-semibold">
                 Zinq Mail System Status
               </h1>
@@ -95,7 +96,7 @@ export default function StatusPage() {
             type="button"
             onClick={() => void loadStatus()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            className="inline-flex h-9 items-center gap-1.5 px-3.5 rounded-full border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer sl-shadow-soft"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -103,10 +104,10 @@ export default function StatusPage() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-2 pb-8 space-y-4">
         {data && (
           <div
-            className={`rounded-xl border p-5 flex items-center justify-between gap-4 ${
+            className={`rounded-3xl border p-5 flex items-center justify-between gap-4 ${
               data.overallStatus === "operational"
                 ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30"
                 : data.overallStatus === "degraded"
@@ -139,9 +140,9 @@ export default function StatusPage() {
           </div>
         )}
 
-        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 divide-y divide-zinc-100 dark:divide-zinc-800 overflow-hidden">
+        <section className="rounded-3xl bg-[var(--env-card-bg)] divide-y divide-[var(--env-border-subtle)] overflow-hidden sl-shadow-soft">
           {!data ? (
-            <div className="p-8 text-center text-xs text-zinc-500">
+            <div className="p-8 text-center text-xs text-[var(--env-muted)]">
               Checking system health...
             </div>
           ) : (
@@ -154,13 +155,13 @@ export default function StatusPage() {
                   <div className="text-sm font-semibold">
                     {LABELS[c.component] || c.component}
                   </div>
-                  <div className="text-xs text-zinc-500 mt-0.5">{c.detail}</div>
+                  <div className="text-xs text-[var(--env-muted)] mt-0.5">{c.detail}</div>
                 </div>
                 <div className="flex items-center gap-4 text-xs">
-                  <span className="text-zinc-500 font-mono">
+                  <span className="text-[var(--env-muted)] font-mono">
                     {c.latencyMs}ms
                   </span>
-                  <span className="text-zinc-500 tabular-nums">
+                  <span className="text-[var(--env-muted)] tabular-nums">
                     {c.uptime24hPct}% (24h)
                   </span>
                   <span

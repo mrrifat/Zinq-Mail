@@ -71,7 +71,7 @@ export default function WelcomeRecoveryPhrasePage() {
       <div className="max-w-lg mx-auto space-y-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
-        <div className="rounded-xl bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-5">
+        <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-5">
           <div>
             <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">Save your recovery phrase</h1>
             <p className="text-[13px] text-[#6B7280] mt-1">
@@ -83,7 +83,7 @@ export default function WelcomeRecoveryPhrasePage() {
             {words.map((w, i) => (
               <li
                 key={i}
-                className="flex items-baseline gap-2 rounded-md border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-[14px]"
+                className="flex items-baseline gap-2 rounded-lg border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-[14px]"
               >
                 <span className="text-[12px] text-[#6B7280] tabular-nums w-4 text-right">{i + 1}</span>
                 <span className="font-mono text-[#111827]">{w}</span>
@@ -95,7 +95,7 @@ export default function WelcomeRecoveryPhrasePage() {
             <button
               type="button"
               onClick={copy}
-              className="h-9 px-3 rounded-md border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3 rounded-full border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] inline-flex items-center gap-1.5 cursor-pointer"
             >
               {copied ? <Check size={15} /> : <Copy size={15} />}
               {copied ? "Copied" : "Copy"}
@@ -103,7 +103,7 @@ export default function WelcomeRecoveryPhrasePage() {
             <button
               type="button"
               onClick={download}
-              className="h-9 px-3 rounded-md border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3 rounded-full border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download size={15} />
               Download as text file
@@ -124,7 +124,7 @@ export default function WelcomeRecoveryPhrasePage() {
             type="button"
             disabled={!saved}
             onClick={finish}
-            className="w-full h-9 rounded-md btn-zinq-primary font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full h-9 rounded-full sl-btn-primary font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             Go to my inbox
           </button>

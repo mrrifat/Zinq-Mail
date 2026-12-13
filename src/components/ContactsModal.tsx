@@ -144,7 +144,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border shadow-2xl overflow-hidden text-slate-900 dark:text-zinc-100"
+        className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden text-slate-900 dark:text-zinc-100"
       >
         {/* Header */}
         <div
@@ -165,7 +165,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               type="button"
               onClick={exportCsv}
               style={{ borderColor: "var(--env-card-border)" }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border hover:bg-[var(--env-row-hover)] cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border hover:bg-[var(--env-row-hover)] cursor-pointer transition"
             >
               <Download className="w-3.5 h-3.5" />
               Export CSV
@@ -182,7 +182,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                   is_favorite: 0,
                 })
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold btn-zinq-primary cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold sl-btn-primary cursor-pointer transition"
             >
               <Plus className="w-3.5 h-3.5" />
               New contact
@@ -191,7 +191,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Close contacts"
-              className="p-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
+              className="p-1.5 rounded-xl text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
             >
               <X className="w-4 h-4" />
             </button>
@@ -210,13 +210,13 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                 void loadContacts(e.target.value);
               }}
               placeholder="Search name, email, or company..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs text-zinc-900 dark:text-zinc-100"
+              className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[var(--env-card-bg)] dark:bg-zinc-950 text-xs text-zinc-900 dark:text-zinc-100"
             />
           </div>
           <button
             type="button"
             onClick={() => setOnlyFavorites((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition ${
               onlyFavorites
                 ? "border-amber-400 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"
                 : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
@@ -261,7 +261,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                 onChange={(e) =>
                   setEditing({ ...editing, email: e.target.value })
                 }
-                className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                className="px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[var(--env-card-bg)] dark:bg-zinc-950 text-xs"
               />
               <input
                 type="text"
@@ -270,7 +270,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                 onChange={(e) =>
                   setEditing({ ...editing, name: e.target.value })
                 }
-                className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                className="px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[var(--env-card-bg)] dark:bg-zinc-950 text-xs"
               />
               <input
                 type="text"
@@ -279,7 +279,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                 onChange={(e) =>
                   setEditing({ ...editing, company: e.target.value })
                 }
-                className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                className="px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[var(--env-card-bg)] dark:bg-zinc-950 text-xs"
               />
               <input
                 type="text"
@@ -288,7 +288,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                 onChange={(e) =>
                   setEditing({ ...editing, phone: e.target.value })
                 }
-                className="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                className="px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[var(--env-card-bg)] dark:bg-zinc-950 text-xs"
               />
             </div>
             <textarea
@@ -298,7 +298,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               onChange={(e) =>
                 setEditing({ ...editing, notes: e.target.value })
               }
-              className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+              className="w-full px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[var(--env-card-bg)] dark:bg-zinc-950 text-xs"
             />
             <div className="flex items-center justify-between">
               <label className="inline-flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
@@ -317,7 +317,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-1.5 rounded-lg bg-copper-500 hover:bg-copper-600 text-[#11151B] text-xs font-semibold disabled:opacity-50"
+                className="px-4 py-1.5 rounded-xl bg-copper-500 hover:bg-copper-600 text-[var(--env-text)] text-xs font-semibold disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save contact"}
               </button>
@@ -373,7 +373,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                     type="button"
                     onClick={() => void toggleFavorite(c)}
                     title="Toggle favorite"
-                    className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400"
+                    className="p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400"
                   >
                     <Star
                       className={`w-4 h-4 ${
@@ -390,7 +390,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                       onClose();
                     }}
                     title="Compose email"
-                    className="p-1.5 rounded-lg hover:bg-copper-50 dark:hover:bg-copper-950/50 text-copper-700 dark:text-copper-400"
+                    className="p-1.5 rounded-xl hover:bg-copper-50 dark:hover:bg-copper-950/50 text-copper-700 dark:text-copper-400"
                   >
                     <Mail className="w-4 h-4" />
                   </button>
@@ -398,7 +398,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                     type="button"
                     onClick={() => setEditing(c)}
                     title="Edit contact"
-                    className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+                    className="p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
@@ -406,7 +406,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                     type="button"
                     onClick={() => void handleDelete(c.id)}
                     title="Delete contact"
-                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 text-zinc-400 hover:text-red-600"
+                    className="p-1.5 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/40 text-zinc-400 hover:text-red-600"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

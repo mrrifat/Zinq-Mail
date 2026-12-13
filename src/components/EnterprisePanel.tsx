@@ -173,15 +173,15 @@ export function EnterprisePanel({
       ["Security reports", "2FA coverage, risky sign-ins and storage per team."],
     ];
     return (
-      <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38]">
-        <div className="p-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#EEF0E9] dark:border-[#262E38]">
+      <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]">
+        <div className="p-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--env-border-subtle)]">
           <div className="flex items-center gap-3">
-            <span className="h-10 w-10 rounded-[10px] bg-[#F1F2EC] dark:bg-[#1B222B] grid place-items-center">
-              <Lock className="h-5 w-5 text-[#5A6370]" strokeWidth={1.75} />
+            <span className="h-10 w-10 rounded-xl bg-[var(--sl-muted)] grid place-items-center">
+              <Lock className="h-5 w-5 text-[var(--env-muted)]" strokeWidth={1.75} />
             </span>
             <div>
               <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Not included in your plan</h2>
-              <p className="text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">
+              <p className="text-[13px] text-[var(--env-muted)]">
                 {edition === "cloud"
                   ? "These come with the Scale and Enterprise plans."
                   : "Self-hosted servers turn these on with a Zinq Enterprise license key (ZINQ_EE_LICENSE_KEY)."}
@@ -192,7 +192,7 @@ export function EnterprisePanel({
             <button
               type="button"
               onClick={onSeePlans}
-              className="inline-flex items-center h-10 px-4 rounded-[10px] bg-[#E8693A] hover:bg-[#D2582B] text-[#11151B] text-[13px] font-semibold cursor-pointer"
+              className="inline-flex items-center h-10 px-4 rounded-full bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-[var(--env-text)] text-[13px] font-semibold cursor-pointer"
             >
               See plans
             </button>
@@ -200,9 +200,9 @@ export function EnterprisePanel({
         </div>
         <ul className="grid sm:grid-cols-2">
           {features.map(([title, text]) => (
-            <li key={title} className="p-5 border-b sm:odd:border-r border-[#EEF0E9] dark:border-[#262E38]">
+            <li key={title} className="p-5 border-b sm:odd:border-r border-[var(--env-border-subtle)]">
               <div className="text-[14px] font-semibold">{title}</div>
-              <p className="mt-1 text-[13px] text-[#5A6370] dark:text-[#9AA3AE]">{text}</p>
+              <p className="mt-1 text-[13px] text-[var(--env-muted)]">{text}</p>
             </li>
           ))}
         </ul>
@@ -213,9 +213,9 @@ export function EnterprisePanel({
   return (
     <div className="space-y-6">
       {/* License Banner */}
-      <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="h-9 w-9 rounded-xl btn-zinq-primary grid place-items-center">
+          <span className="h-9 w-9 rounded-full sl-btn-primary grid place-items-center">
             <ShieldCheck className="h-4 w-4" />
           </span>
           <div>
@@ -242,7 +242,7 @@ export function EnterprisePanel({
           ].map(([label, val]) => (
             <div
               key={label}
-              className="rounded-xl bg-white dark:bg-zinc-900 border border-[#E3E6DE] dark:border-[#262E38] p-4"
+              className="rounded-2xl bg-[var(--env-card-bg)] dark:bg-zinc-900 border border-[var(--env-card-border)] p-4"
             >
               <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
                 <BarChart3 className="h-3 w-3" />
@@ -259,11 +259,11 @@ export function EnterprisePanel({
       {/* SAML / OIDC SSO */}
       <form
         onSubmit={saveSso}
-        className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-5 space-y-3"
+        className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-5 space-y-3"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-bold">
-            <KeyRound className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
+            <KeyRound className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
             Single Sign-On (OIDC / SAML)
           </div>
           <label className="flex items-center gap-1.5 text-xs">
@@ -302,20 +302,20 @@ export function EnterprisePanel({
                 value={issuerUrl}
                 onChange={(e) => setIssuerUrl(e.target.value)}
                 placeholder="Issuer URL (e.g. https://accounts.google.com)"
-                className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono"
+                className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
               />
               <input
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
                 placeholder="Client ID"
-                className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono"
+                className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
               />
               <input
                 type="password"
                 value={clientSecret}
                 onChange={(e) => setClientSecret(e.target.value)}
                 placeholder="Client Secret"
-                className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono sm:col-span-2"
+                className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono sm:col-span-2"
               />
             </>
           ) : (
@@ -323,14 +323,14 @@ export function EnterprisePanel({
               value={ssoLoginUrl}
               onChange={(e) => setSsoLoginUrl(e.target.value)}
               placeholder="IdP SAML SSO Login URL"
-              className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono sm:col-span-2"
+              className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono sm:col-span-2"
             />
           )}
         </div>
 
         <button
           type="submit"
-          className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
+          className="px-4 py-2 rounded-2xl sl-btn-primary text-xs font-semibold cursor-pointer"
         >
           Save SSO Settings
         </button>
@@ -339,16 +339,16 @@ export function EnterprisePanel({
       {/* Retention & Legal Hold */}
       <form
         onSubmit={saveRetention}
-        className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-5 space-y-3"
+        className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-5 space-y-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold">
-            <FileText className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
+            <FileText className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
             Retention &amp; Legal Hold
           </div>
           <a
             href="/api/ee/retention"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E3E6DE] dark:border-[#262E38] text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold"
           >
             <Download className="h-3.5 w-3.5" />
             Export eDiscovery Archive
@@ -366,7 +366,7 @@ export function EnterprisePanel({
               max={36500}
               value={retainDays}
               onChange={(e) => setRetainDays(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
+              className="w-full px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
             />
           </div>
           <div className="sm:col-span-2">
@@ -377,7 +377,7 @@ export function EnterprisePanel({
               value={legalHoldEmails}
               onChange={(e) => setLegalHoldEmails(e.target.value)}
               placeholder="finance@company.com, ceo@company.com"
-              className="w-full px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
+              className="w-full px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
             />
           </div>
         </div>
@@ -393,7 +393,7 @@ export function EnterprisePanel({
           </label>
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-2xl sl-btn-primary text-xs font-semibold cursor-pointer"
           >
             Save Policy
           </button>
@@ -401,7 +401,7 @@ export function EnterprisePanel({
       </form>
 
       {/* Audit Logs */}
-      <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] overflow-hidden">
+      <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 text-[12px] font-medium text-slate-500">
           Audit Log ({data.auditLogs?.length || 0})
         </div>

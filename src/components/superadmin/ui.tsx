@@ -2,14 +2,14 @@
 
 import type { ReactNode } from "react";
 
-export const cardCls = "rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]";
+export const cardCls = "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]";
 export const inputCls =
-  "h-9 px-3 rounded-md border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[13px] placeholder:text-[var(--env-muted)] zinq-input-focus";
+  "h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[13px] placeholder:text-[var(--env-muted)] zinq-input-focus";
 export const btnSecondary =
-  "h-9 px-3.5 rounded-md border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50 disabled:cursor-default";
-export const btnPrimary = "h-9 px-3.5 rounded-md text-xs font-medium btn-zinq-primary cursor-pointer disabled:opacity-50";
+  "h-9 px-3.5 rounded-full border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50 disabled:cursor-default";
+export const btnPrimary = "h-9 px-3.5 rounded-full text-xs font-medium sl-btn-primary cursor-pointer disabled:opacity-50";
 export const btnDanger =
-  "h-9 px-3.5 rounded-md text-xs font-medium bg-[#C0262D] text-white hover:bg-[#A31E24] cursor-pointer disabled:opacity-50";
+  "h-9 px-3.5 rounded-full text-xs font-medium bg-[#C0262D] text-white hover:bg-[#A31E24] cursor-pointer disabled:opacity-50";
 
 export function Section({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
   return (

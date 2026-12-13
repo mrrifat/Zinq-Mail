@@ -10,13 +10,13 @@ interface Info {
   scheduled: { purgeAfter: string; requestedBy: string; kind: "owner" | "staff" } | null;
 }
 
-const card = "rounded-xl bg-[var(--env-card-bg)] text-[var(--env-text)] border border-[var(--env-card-border)] shadow-2xs";
+const card = "rounded-2xl bg-[var(--env-card-bg)] text-[var(--env-text)] border border-[var(--env-card-border)] shadow-2xs";
 const input =
-  "h-9 w-full sm:w-72 rounded-md border px-3 text-sm bg-[var(--env-canvas-bg)] border-[var(--env-card-border)]";
+  "h-9 w-full sm:w-72 rounded-lg border px-3 text-sm bg-[var(--env-canvas-bg)] border-[var(--env-card-border)]";
 const secondary =
-  "h-9 px-3 rounded-md border text-sm font-medium border-[var(--env-card-border)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50";
+  "h-9 px-3 rounded-full border text-sm font-medium border-[var(--env-card-border)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50";
 const danger =
-  "h-9 px-3 rounded-md text-sm font-medium bg-[#B42318] hover:bg-[#912018] text-white cursor-pointer disabled:opacity-50";
+  "h-9 px-3 rounded-full text-sm font-medium bg-[#B42318] hover:bg-[#912018] text-white cursor-pointer disabled:opacity-50";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });

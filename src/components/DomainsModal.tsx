@@ -102,14 +102,14 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-3xl max-h-[88vh] rounded-xl border shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-zinc-100"
+        className="w-full max-w-3xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-zinc-100"
       >
         <div
           style={{ borderColor: "var(--env-card-border)" }}
           className="px-6 py-4 border-b flex items-center justify-between"
         >
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)]">
+            <div className="p-2 rounded-2xl bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)]">
               <Globe className="h-5 w-5" />
             </div>
             <div>
@@ -123,7 +123,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
+            className="p-2 rounded-xl text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
             aria-label="Close domains"
           >
             <X className="h-4 w-4" />
@@ -142,7 +142,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
             <button
               type="submit"
               disabled={adding || !newDomain.trim()}
-              className="px-4 py-2 rounded-xl btn-zinq-primary disabled:opacity-50 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-2xl sl-btn-primary disabled:opacity-50 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               {adding ? "Adding..." : "Add Domain"}
@@ -150,7 +150,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
           </form>
 
           {error && (
-            <div className="px-3.5 py-2 rounded-xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
+            <div className="px-3.5 py-2 rounded-2xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
               {error}
             </div>
           )}
@@ -163,7 +163,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
             domains.map((domain) => (
               <div
                 key={domain.id}
-                className="rounded-xl border border-slate-200 dark:border-zinc-800 p-4"
+                className="rounded-2xl border border-slate-200 dark:border-zinc-800 p-4"
               >
                 <DnsSetupCard
                   domain={domain}

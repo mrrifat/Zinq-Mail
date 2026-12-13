@@ -136,7 +136,7 @@ function OAuthAuthorizeInner() {
             backgroundColor: "var(--env-card-bg)",
             borderColor: "var(--env-card-border)",
           }}
-          className="w-full max-w-md rounded-xl border p-6 space-y-3 text-center"
+          className="w-full max-w-md rounded-2xl border p-6 space-y-3 text-center"
         >
           <XCircle className="w-8 h-8 text-red-500 mx-auto" />
           <h1 className="text-base font-semibold">Invalid authorization request</h1>
@@ -170,12 +170,12 @@ function OAuthAuthorizeInner() {
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-md rounded-xl border p-6 shadow-sm space-y-5"
+        className="w-full max-w-md rounded-2xl border p-6 shadow-sm space-y-5"
       >
         <div className="flex items-center gap-3">
           <div
             style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
-            className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0"
+            className="h-10 w-10 rounded-2xl flex items-center justify-center shrink-0"
           >
             <ShieldCheck className="w-5 h-5" />
           </div>
@@ -189,7 +189,7 @@ function OAuthAuthorizeInner() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-black/10 dark:border-white/10 p-3.5 space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-black/10 dark:border-white/10 p-3.5 space-y-2.5 text-xs">
           <div className="font-medium text-[12px] text-[var(--env-muted)]">
             This app will be able to:
           </div>
@@ -212,7 +212,7 @@ function OAuthAuthorizeInner() {
             type="button"
             disabled={submitting}
             onClick={() => void decide("deny")}
-            className="flex-1 rounded-xl border border-black/15 dark:border-white/15 px-4 py-2.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50"
+            className="flex-1 rounded-2xl border border-black/15 dark:border-white/15 px-4 py-2.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50"
           >
             Deny
           </button>
@@ -224,7 +224,7 @@ function OAuthAuthorizeInner() {
               backgroundColor: "var(--env-accent)",
               color: "var(--env-on-accent)",
             }}
-            className="flex-1 rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50"
+            className="flex-1 rounded-2xl px-4 py-2.5 text-xs font-semibold disabled:opacity-50"
           >
             {submitting ? "Authorizing..." : "Allow access"}
           </button>

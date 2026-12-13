@@ -180,7 +180,7 @@ export function FreeControlsPanel({ canWrite }: { canWrite: boolean }) {
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {shownNames.map((n) => (
-              <span key={n} className="inline-flex items-center gap-1 h-7 pl-2.5 pr-1.5 rounded-md border border-[var(--env-card-border)] text-[12.5px]">
+              <span key={n} className="inline-flex items-center gap-1 h-7 pl-2.5 pr-1.5 rounded-lg border border-[var(--env-card-border)] text-[12.5px]">
                 {n}
                 {canWrite && (
                   <button

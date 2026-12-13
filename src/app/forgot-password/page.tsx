@@ -101,7 +101,7 @@ function ForgotPasswordInner() {
         <Link
           href="/"
           style={{ borderColor: "var(--env-card-border)" }}
-          className="h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)]"
+          className="h-8 px-3 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to sign in
@@ -112,9 +112,9 @@ function ForgotPasswordInner() {
         <div
           style={{
             backgroundColor: "var(--env-card-bg)",
-            borderColor: "var(--env-card-border)",
+            boxShadow: "var(--sl-shadow-soft)",
           }}
-          className="w-full max-w-[400px] rounded-xl border shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_32px_rgba(15,23,42,0.06)] p-7 sm:p-8 space-y-5"
+          className="w-full max-w-[400px] rounded-3xl p-7 sm:p-8 space-y-5"
         >
           <div>
             <h1 className="text-xl font-semibold tracking-[-0.015em]">
@@ -133,7 +133,7 @@ function ForgotPasswordInner() {
                 backgroundColor: "var(--env-row-hover)",
                 borderColor: "var(--env-card-border)",
               }}
-              className="flex rounded-xl border p-1 gap-1"
+              className="flex rounded-full border p-1 gap-1"
             >
               <button
                 type="button"
@@ -143,7 +143,7 @@ function ForgotPasswordInner() {
                   setDoneMsg("");
                 }}
                 style={method === "email" ? { backgroundColor: "var(--env-card-bg)" } : undefined}
-                className={`flex-1 py-1.5 text-xs rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`flex-1 py-1.5 text-xs rounded-full inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                   method === "email" ? "font-semibold shadow-2xs" : "text-[var(--env-muted)]"
                 }`}
               >
@@ -158,7 +158,7 @@ function ForgotPasswordInner() {
                   setDoneMsg("");
                 }}
                 style={method === "phrase" ? { backgroundColor: "var(--env-card-bg)" } : undefined}
-                className={`flex-1 py-1.5 text-xs rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`flex-1 py-1.5 text-xs rounded-full inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                   method === "phrase" ? "font-semibold shadow-2xs" : "text-[var(--env-muted)]"
                 }`}
               >
@@ -169,20 +169,20 @@ function ForgotPasswordInner() {
           )}
 
           {error && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
+            <div className="px-3.5 py-2.5 rounded-2xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
               {error}
             </div>
           )}
 
           {doneMsg ? (
             <div className="space-y-4">
-              <div className="px-4 py-3 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs flex items-start gap-2">
+              <div className="px-4 py-3 rounded-2xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs flex items-start gap-2">
                 <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>{doneMsg}</span>
               </div>
               <Link
                 href="/"
-                className="w-full h-10 rounded-xl btn-zinq-primary text-sm font-semibold flex items-center justify-center"
+                className="w-full h-10 rounded-full sl-btn-primary text-sm font-semibold flex items-center justify-center"
               >
                 Return to Sign In
               </Link>
@@ -203,7 +203,7 @@ function ForgotPasswordInner() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 rounded-xl btn-zinq-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
+                className="w-full h-10 rounded-full sl-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
                 {loading ? "Updating…" : "Reset Password"}
               </button>
@@ -231,7 +231,7 @@ function ForgotPasswordInner() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 rounded-xl btn-zinq-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
+                className="w-full h-10 rounded-full sl-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
                 {loading ? "Sending…" : "Send Reset Link"}
               </button>
@@ -281,7 +281,7 @@ function ForgotPasswordInner() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 rounded-xl btn-zinq-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
+                className="w-full h-10 rounded-full sl-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
                 {loading ? "Resetting…" : "Reset Password with Phrase"}
               </button>

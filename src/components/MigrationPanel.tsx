@@ -258,10 +258,10 @@ export function MigrationPanel({
       {/* 1. Resumable IMAP Migration Wizard */}
       <form
         onSubmit={(e) => handleStartImap(e)}
-        className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-5 space-y-4"
+        className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-5 space-y-4"
       >
         <div className="flex items-center gap-2">
-          <CloudDownload className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
+          <CloudDownload className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
           <h2 className="text-sm font-bold">
             Resumable IMAP Migration (Google, Microsoft 365, Zoho, cPanel)
           </h2>
@@ -273,10 +273,10 @@ export function MigrationPanel({
               key={p.id}
               type="button"
               onClick={() => selectPreset(p.id)}
-              className={`px-3 py-2 rounded-xl border text-xs font-semibold text-left transition cursor-pointer ${
+              className={`px-3 py-2 rounded-2xl border text-xs font-semibold text-left transition cursor-pointer ${
                 provider === p.id
-                  ? "border-[#11151B] dark:border-[var(--env-accent)] bg-[#F7F8F4] dark:bg-zinc-800"
-                  : "border-[#E3E6DE] dark:border-[#262E38] hover:bg-slate-50 dark:hover:bg-zinc-800/50"
+                  ? "border-[#11151B] dark:border-[var(--env-accent)] bg-[var(--sl-muted)] dark:bg-zinc-800"
+                  : "border-[var(--env-card-border)] hover:bg-slate-50 dark:hover:bg-zinc-800/50"
               }`}
             >
               {p.label}
@@ -302,7 +302,7 @@ export function MigrationPanel({
             value={host}
             onChange={(e) => setHost(e.target.value)}
             placeholder="IMAP Host (e.g. imap.gmail.com)"
-            className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono"
+            className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
           />
           <div className="flex gap-2">
             <input
@@ -310,7 +310,7 @@ export function MigrationPanel({
               type="number"
               value={port}
               onChange={(e) => setPort(Number(e.target.value))}
-              className="w-24 px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs font-mono"
+              className="w-24 px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
             />
             <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-300">
               <input
@@ -326,7 +326,7 @@ export function MigrationPanel({
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="Source email / username"
-            className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
+            className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
           />
           <input
             required
@@ -334,12 +334,12 @@ export function MigrationPanel({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Source password / App Password"
-            className="px-3 py-2 rounded-xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#0D1014] text-xs"
+            className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
           />
           <button
             type="submit"
             disabled={starting || !effectiveTargetUserId}
-            className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-2xl sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             {starting ? "Starting..." : "Start IMAP Import"}
           </button>
@@ -349,10 +349,10 @@ export function MigrationPanel({
       {/* 2. .mbox / .eml Import */}
       <form
         onSubmit={handleUpload}
-        className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-5 space-y-3"
+        className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-5 space-y-3"
       >
         <div className="flex items-center gap-2">
-          <FileUp className="h-4 w-4 text-[#B4481C] dark:text-[var(--env-accent)]" />
+          <FileUp className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
           <h2 className="text-sm font-bold">Import .mbox or .eml Archive</h2>
         </div>
         <div className="grid sm:grid-cols-4 gap-3 items-center">
@@ -387,7 +387,7 @@ export function MigrationPanel({
           <button
             type="submit"
             disabled={uploading || !uploadFile}
-            className="px-4 py-2 rounded-xl btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-2xl sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             {uploading ? "Importing..." : "Import File"}
           </button>
@@ -396,7 +396,7 @@ export function MigrationPanel({
 
       {/* 3. Migration Jobs Progress */}
       {jobs.length > 0 && (
-        <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] overflow-hidden">
+        <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] overflow-hidden">
           <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
             <h3 className="text-[12px] font-medium text-slate-500">
               Migration Jobs ({jobs.length})
@@ -474,7 +474,7 @@ export function MigrationPanel({
                   </div>
                   <div className="h-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
                     <div
-                      className="h-full bg-[#E8693A] transition-all"
+                      className="h-full bg-[var(--env-accent)] transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -489,7 +489,7 @@ export function MigrationPanel({
       )}
 
       {/* 4. DNS Cutover Checklist */}
-      <div className="rounded-[14px] bg-white dark:bg-[#161B21] border border-[#E3E6DE] dark:border-[#262E38] p-5 space-y-4">
+      <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold">DNS Cutover Checklist</h2>
@@ -514,7 +514,7 @@ export function MigrationPanel({
               type="button"
               onClick={checkCutover}
               disabled={checkingCutover || !effectiveCutoverDomainId}
-              className="px-3.5 py-1.5 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-xl sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {checkingCutover ? "Checking..." : "Check Readiness"}
             </button>
@@ -526,7 +526,7 @@ export function MigrationPanel({
             {cutoverData.checklist.map((item) => (
               <div
                 key={item.id}
-                className="p-3 rounded-xl border border-slate-100 dark:border-zinc-800 flex items-start gap-3 text-xs"
+                className="p-3 rounded-2xl border border-slate-100 dark:border-zinc-800 flex items-start gap-3 text-xs"
               >
                 {item.done ? (
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />

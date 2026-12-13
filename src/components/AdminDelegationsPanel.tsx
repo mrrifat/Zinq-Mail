@@ -9,7 +9,7 @@ interface Row {
   delegate: { email: string; name: string };
 }
 
-const card = "rounded-xl bg-[var(--env-card-bg)] text-[var(--env-text)] border border-[var(--env-card-border)] shadow-2xs";
+const card = "rounded-2xl bg-[var(--env-card-bg)] text-[var(--env-text)] border border-[var(--env-card-border)] shadow-2xs";
 
 /** Admin > Mailboxes: who can open whose mailbox. Admins can remove any of them. */
 export function AdminDelegationsPanel() {
@@ -66,7 +66,7 @@ export function AdminDelegationsPanel() {
               type="button"
               disabled={busy === r.id}
               onClick={() => remove(r.id)}
-              className="h-8 px-3 rounded-md border text-[13px] font-medium border-[var(--env-card-border)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
+              className="h-8 px-3 rounded-full border text-[13px] font-medium border-[var(--env-card-border)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
             >
               Remove
             </button>

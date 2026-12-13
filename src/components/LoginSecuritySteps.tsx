@@ -82,12 +82,12 @@ export function TwoFactorSetupPanel({
         </p>
       </div>
       {error && (
-        <div className="px-3 py-2 rounded-xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">{error}</div>
+        <div className="px-3 py-2 rounded-2xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">{error}</div>
       )}
       {qr && (
         <div className="flex flex-col items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qr} alt="Two-factor setup QR code" width={180} height={180} className="rounded-lg bg-white p-1" />
+          <img src={qr} alt="Two-factor setup QR code" width={180} height={180} className="rounded-xl bg-white p-1" />
           <code className="text-[11px] break-all text-slate-500 dark:text-zinc-400">{secret}</code>
         </div>
       )}
@@ -106,7 +106,7 @@ export function TwoFactorSetupPanel({
       <button
         type="submit"
         disabled={loading || !enrollToken}
-        className="w-full py-2.5 rounded-xl btn-zinq-primary text-sm font-semibold cursor-pointer disabled:opacity-60"
+        className="w-full py-2.5 rounded-2xl sl-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-60"
       >
         {loading ? "Checking..." : "Turn on 2FA and sign in"}
       </button>
@@ -161,7 +161,7 @@ export function PasskeySignInButton({ onSuccess, onError }: { onSuccess: () => v
       type="button"
       onClick={signIn}
       disabled={loading}
-      className="w-full py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-60"
+      className="w-full py-2.5 rounded-2xl border border-slate-200 dark:border-zinc-700 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-60"
     >
       <Fingerprint className="h-4 w-4" aria-hidden />
       {loading ? "Waiting for your device..." : "Sign in with a passkey"}

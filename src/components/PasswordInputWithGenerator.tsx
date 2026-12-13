@@ -114,7 +114,7 @@ export function PasswordInputWithGenerator({
               onClick={handleCopy}
               title="Copy password"
               aria-label="Copy password"
-              className="p-1.5 rounded-lg text-[var(--env-muted,#5A6370)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              className="p-1.5 rounded-xl text-[var(--env-muted,#5A6370)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
@@ -124,7 +124,7 @@ export function PasswordInputWithGenerator({
             onClick={() => setVisible((v) => !v)}
             title={visible ? "Hide password" : "Show password"}
             aria-label={visible ? "Hide password" : "Show password"}
-            className="p-1.5 rounded-lg text-[var(--env-muted,#5A6370)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-xl text-[var(--env-muted,#5A6370)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           >
             {visible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
           </button>
@@ -133,7 +133,7 @@ export function PasswordInputWithGenerator({
               type="button"
               onClick={handleGenerate}
               title="Generate strong password"
-              className="ml-0.5 px-2 py-1 rounded-md bg-black/[0.05] dark:bg-white/[0.08] text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.09] dark:hover:bg-white/[0.12] text-[11px] font-medium inline-flex items-center cursor-pointer"
+              className="ml-0.5 px-2 py-1 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.09] dark:hover:bg-white/[0.12] text-[11px] font-medium inline-flex items-center cursor-pointer"
             >
               <span>Generate</span>
             </button>
