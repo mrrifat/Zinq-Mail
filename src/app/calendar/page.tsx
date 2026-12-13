@@ -140,6 +140,7 @@ export default function CalendarPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (localStorage.getItem("zinq_calendar_side_hidden") === "1") setSideHidden(true);
+    if (new URLSearchParams(window.location.search).get("booking") === "1") setBookingOpen(true);
   }, []);
   const toggleSide = () =>
     setSideHidden((v) => {

@@ -19,6 +19,7 @@ import { verifyTurnstileToken } from "@/lib/turnstile";
 import { verifyFlowToken } from "@/lib/security/login-flow";
 import { saveOrgContact } from "@/lib/cloud/signup-verify";
 import { saveUserPreferences } from "@/lib/settings/preferences";
+import { seedWelcomeMessages } from "@/lib/seed-demo";
 
 const signupSchema = z.object({
   orgName: z.string().trim().min(2).max(80),
@@ -154,6 +155,7 @@ export async function POST(req: NextRequest) {
   );
 
   createDefaultLabelsForUser(db, userId, { orgId });
+  seedWelcomeMessages(db, userId, email, parsed.data.ownerName, parsed.data.domainName, "owner");
 
   // The verified address is where password resets, sign-in alerts and
   // billing mail go until the new mailbox can receive mail.

@@ -269,8 +269,12 @@ function applyTeamPlan(
     stillCanceling: boolean;
     eventType: string;
   }
-) {
+): { activated: boolean; planId: PlanId } {
   const planDef = ZINQ_PLANS[p.planId];
+  const before = db.prepare("SELECT plan_id, billing_status FROM organisations WHERE id = ?").get(orgId) as
+    | { plan_id: string; billing_status: string | null }
+    | undefined;
+  const activated = p.eventType !== "subscription.trialing" && (before?.billing_status !== "active" || before.plan_id !== p.planId);
   db.prepare(
     `UPDATE organisations
      SET plan_id = ?, billing_status = 'active',
@@ -304,6 +308,7 @@ function applyTeamPlan(
     target: planDef.id,
     metadata: { eventType: p.eventType, subscriptionId: p.subscriptionId, customerId: p.customerId },
   });
+  return { activated, planId: planDef.id };
 }
 
 /**
@@ -334,7 +339,7 @@ export function claimPurchase(db: DatabaseSync, orgId: string, token: string): P
 export function handleCreemWebhookEvent(
   db: DatabaseSync,
   payload: CreemWebhookPayload
-): { handled: boolean; eventType: string; orgId?: string; userId?: string; duplicate?: boolean } {
+): { handled: boolean; eventType: string; orgId?: string; userId?: string; personalActivated?: boolean; orgActivated?: boolean; orgPlanId?: PlanId; duplicate?: boolean } {
   const eventType = (payload.eventType || payload.type || "").toLowerCase();
   const obj: CreemObject = payload.object || {};
 
@@ -366,7 +371,7 @@ export function handleCreemWebhookEvent(
   const personal = handlePersonalEvent(db, eventType, obj, { subscriptionId, customerId, productId, periodEnd });
   if (personal) {
     markSeen();
-    return { handled: personal.handled, eventType, userId: personal.userId };
+    return { handled: personal.handled, eventType, userId: personal.userId, personalActivated: personal.activated };
   }
 
   const orgId = resolveOrgId(db, obj, subscriptionId, customerId);
@@ -403,7 +408,7 @@ export function handleCreemWebhookEvent(
 
   if (grant.includes(eventType)) {
     const metaPlan = obj.metadata?.planId as PlanId | undefined;
-    applyTeamPlan(db, orgId, {
+    const activation = applyTeamPlan(db, orgId, {
       planId:
         (productId ? resolvePlanFromCreemProduct(productId) : null) ||
         (metaPlan && ZINQ_PLANS[metaPlan] ? metaPlan : null) ||
@@ -420,7 +425,7 @@ export function handleCreemWebhookEvent(
       rewardReferral(db, orgId);
     }
     markSeen();
-    return { handled: true, eventType, orgId };
+    return { handled: true, eventType, orgId, orgActivated: activation.activated, orgPlanId: activation.planId };
   }
 
   if (eventType === "subscription.scheduled_cancel") {
@@ -474,7 +479,7 @@ function handlePersonalEvent(
   eventType: string,
   obj: CreemObject,
   ids: { subscriptionId: string; customerId: string; productId: string; periodEnd: string | null }
-): { handled: boolean; userId?: string } | null {
+): { handled: boolean; userId?: string; activated?: boolean } | null {
   const sub = typeof obj.subscription === "object" ? obj.subscription : null;
   const meta = { ...(sub?.metadata || {}), ...(obj.metadata || {}) } as Record<string, unknown>;
   const personalProduct = getPersonalProductId();
@@ -491,6 +496,7 @@ function handlePersonalEvent(
   const grant = ["checkout.completed", "subscription.active", "subscription.paid", "subscription.update", "subscription.trialing"];
   if (grant.includes(eventType)) {
     const scheduled = (obj.status || sub?.status || "").toLowerCase() === "scheduled_cancel";
+    const firstActivation = getPersonalPlan(db, userId)?.status !== "active";
     savePersonalPlan(db, userId, {
       status: "active",
       customerId: ids.customerId || null,
@@ -498,7 +504,7 @@ function handlePersonalEvent(
       periodEnd: ids.periodEnd,
       cancelAtPeriodEnd: scheduled,
     });
-    return { handled: true, userId };
+    return { handled: true, userId, activated: firstActivation };
   }
   if (eventType === "subscription.scheduled_cancel") {
     const row = getPersonalPlan(db, userId);

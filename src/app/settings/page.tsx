@@ -25,7 +25,7 @@ import {
   Code2,
   X,
 } from "lucide-react";
-import { getAvatarColor, getInitials } from "@/lib/avatar";
+import { getInitials } from "@/lib/avatar";
 import { applyZinqTheme, resolveActiveTheme, systemThemeIdFor, type ThemeId } from "@/lib/themes";
 import {
   DEFAULT_USER_PREFERENCES,
@@ -99,14 +99,14 @@ const SECTIONS: SectionDef[] = [
   { id: "shortcuts", label: "Keyboard shortcuts", group: "General", keywords: "keys hotkeys navigation", icon: Keyboard },
   { id: "layout", label: "Mail layout", group: "Mail & Workflow", keywords: "reading pane density conversation preview avatars mark read delete archive", icon: LayoutPanelLeft },
   { id: "compose", label: "Compose & reply", group: "Mail & Workflow", keywords: "font size rich plain signature reply all undo send later cc bcc attachment", icon: FilePenLine },
-  { id: "addresses", label: "Addresses & aliases", group: "Mail & Workflow", keywords: "alias send as default from per-address", icon: AtSign },
+  { id: "addresses", label: "Addresses & aliases", group: "Mail & Workflow", keywords: "alias aliases send as default from per-address signature personal plan upgrade billing subscription payment invoices card cancel renew renewal storage throwaway disposable tagged plus address booking page domain organisation organization", icon: AtSign },
   { id: "labels", label: "Labels & folders", group: "Mail & Workflow", keywords: "rename color reorder sidebar unread", icon: FolderKanban },
   { id: "autoreply", label: "Automatic replies", group: "Mail & Workflow", keywords: "vacation out of office responder", icon: PlaneTakeoff },
   { id: "forwarding", label: "Forwarding", group: "Mail & Workflow", keywords: "forward copy archive delete verify", icon: Forward },
   { id: "rules", label: "Filters & rules", group: "Mail & Workflow", keywords: "sieve filter condition action folder label star", icon: Filter },
   { id: "blockedsafe", label: "Blocked & safe senders", group: "Mail & Workflow", keywords: "spam block allow safe domain sensitivity", icon: Ban },
   { id: "security", label: "Security", group: "Security & Apps", keywords: "password 2fa totp passkey app passwords sessions activity recovery", icon: Shield },
-  { id: "apps", label: "Email apps", group: "Security & Apps", keywords: "imap smtp autoconfig mobileconfig qr caldav carddav", icon: Smartphone },
+  { id: "apps", label: "Email apps", group: "Security & Apps", keywords: "imap smtp autoconfig mobileconfig qr caldav carddav apple mail thunderbird outlook phone desktop app password personal upgrade", icon: Smartphone },
   { id: "developers", label: "API, MCP & Webhooks", group: "Data & Developers", keywords: "api key rest mcp webhook developer automation", icon: Code2 },
   { id: "importexport", label: "Import & export", group: "Data & Developers", keywords: "gmail microsoft mbox eml migration", icon: Download },
 ];
@@ -348,12 +348,12 @@ function SettingsPageInner() {
   }
 
   const filteredSections = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return SECTIONS;
-    return SECTIONS.filter(
-      (s) =>
-        s.label.toLowerCase().includes(q) || s.keywords.toLowerCase().includes(q)
-    );
+    const words = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return SECTIONS;
+    return SECTIONS.filter((s) => {
+      const haystack = `${s.label} ${s.keywords}`.toLowerCase();
+      return words.every((word) => haystack.includes(word));
+    });
   }, [searchQuery]);
 
   if (loading) {
@@ -434,6 +434,15 @@ function SettingsPageInner() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || filteredSections.length === 0) return;
+                e.preventDefault();
+                const first = filteredSections[0];
+                if (first) {
+                  setActiveSection(first.id);
+                  setMobileDrillIn(true);
+                }
+              }}
               placeholder="Search settings"
               aria-label="Search settings"
               className="h-full min-w-0 flex-1 bg-transparent text-sm text-[var(--env-text)] outline-none placeholder:text-[var(--env-muted)]"

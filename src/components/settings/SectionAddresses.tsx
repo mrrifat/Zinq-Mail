@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Building2 } from "lucide-react";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { AddressRequestCard } from "./AddressRequestCard";
 import { ThrowawayAddressCard } from "./ThrowawayAddressCard";
+import { PersonalUpgradeNotice } from "./PersonalUpgradeNotice";
 import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
 
 interface PersonalInfo {
@@ -49,12 +50,25 @@ export function SectionAddresses({
   const [personalError, setPersonalError] = useState("");
   const [aliasName, setAliasName] = useState("");
   const [aliasDomain, setAliasDomain] = useState("zinqmail.app");
+  const [personalNotice, setPersonalNotice] = useState("");
+  const searchParams = useSearchParams();
+  const upgradeRequested = searchParams.get("personal") === "success";
+  const [upgradeDismissed, setUpgradeDismissed] = useState(false);
+  const [upgradeChecking, setUpgradeChecking] = useState(upgradeRequested);
+  const [upgradeTimedOut, setUpgradeTimedOut] = useState(false);
+  const [upgradeCheck, setUpgradeCheck] = useState(0);
 
-  function loadPersonal() {
-    fetch("/api/free/personal")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setPersonal(d?.tier ? d : null));
-  }
+  const loadPersonal = useCallback(async (): Promise<PersonalInfo | null> => {
+    try {
+      const res = await fetch("/api/free/personal", { cache: "no-store" });
+      const data = res.ok ? await res.json() : null;
+      const next = data?.tier ? (data as PersonalInfo) : null;
+      setPersonal(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }, []);
 
   async function personalAction(action: "checkout" | "portal") {
     setPersonalBusy(true);
@@ -86,7 +100,8 @@ export function SectionAddresses({
     setPersonalBusy(false);
     if (res.ok) {
       setAliasName("");
-      loadPersonal();
+      setPersonalNotice(`${data.address} now delivers to this inbox.`);
+      void loadPersonal();
       return;
     }
     setPersonalError(data?.error || "Could not add the alias.");
@@ -121,13 +136,52 @@ export function SectionAddresses({
         setAddresses(d?.addresses || []);
         setHeldAddresses(d?.heldAddresses || []);
         setCanCreateOrg(Boolean(d?.canCreateOrg));
-        if (d?.canCreateOrg) loadPersonal();
+        if (d?.canCreateOrg) void loadPersonal();
         setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadPersonal]);
+
+  useEffect(() => {
+    if (!upgradeRequested || upgradeDismissed || personal?.tier === "personal") return;
+    let active = true;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      const next = await loadPersonal();
+      if (!active) return;
+      attempts += 1;
+      if (next?.tier === "personal") {
+        setUpgradeChecking(false);
+        setUpgradeTimedOut(false);
+        return;
+      }
+      if (attempts >= 10) {
+        setUpgradeChecking(false);
+        setUpgradeTimedOut(true);
+        return;
+      }
+      timer = setTimeout(() => void check(), 2000);
+    };
+    timer = setTimeout(() => void check(), 1500);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [loadPersonal, personal?.tier, upgradeCheck, upgradeDismissed, upgradeRequested]);
+
+  function dismissUpgrade() {
+    setUpgradeDismissed(true);
+    router.replace("/settings?tab=addresses");
+  }
+
+  function focusAliasForm() {
+    const input = document.getElementById("personal-alias-name");
+    input?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (input instanceof HTMLInputElement) input.focus({ preventScroll: true });
+  }
 
   const defaultFrom = prefs.defaultFromAddress || addresses[0]?.address || "";
 
@@ -137,6 +191,25 @@ export function SectionAddresses({
         title="Addresses & aliases"
         description="View your sending addresses, pick a default From identity, and set per-address signatures."
       />
+
+      {upgradeRequested && !upgradeDismissed && canCreateOrg && (
+        <PersonalUpgradeNotice
+          active={personal?.tier === "personal"}
+          checking={upgradeChecking && personal?.tier !== "personal"}
+          timedOut={upgradeTimedOut}
+          periodEnd={personal?.periodEnd ?? null}
+          onDismiss={dismissUpgrade}
+          onCheck={() => {
+            setUpgradeChecking(true);
+            setUpgradeTimedOut(false);
+            setUpgradeCheck((value) => value + 1);
+          }}
+          onAddAlias={() => {
+            dismissUpgrade();
+            window.setTimeout(focusAliasForm, 50);
+          }}
+        />
+      )}
 
       {isAdmin && (
         <div
@@ -163,7 +236,7 @@ export function SectionAddresses({
         </div>
       )}
 
-      {personal?.tier === "free" && (
+      {personal?.tier === "free" && !upgradeRequested && (
         <SettingCard
           title={`Zinq Personal, $${personal.priceMonthlyUsd}/month`}
           description="Both addresses in one inbox, 10 GB storage, up to 5 extra aliases, 20 throwaway addresses for sign-ups that you can switch off, a booking page for your calendar, no footer on your mail, mail apps (IMAP/SMTP), 25 MB attachments and priority support."
@@ -184,66 +257,87 @@ export function SectionAddresses({
       )}
 
       {personal?.tier === "personal" && (
-        <SettingCard
-          title="Zinq Personal"
-          description={
-            personal.periodEnd
-              ? `${personal.cancelAtPeriodEnd ? "Ends" : "Renews"} on ${personal.periodEnd.slice(0, 10)}. Extra aliases: ${personal.aliases.length} of 5.`
-              : `Extra aliases: ${personal.aliases.length} of 5.`
-          }
-        >
-          {personal.aliases.map((a) => (
-            <div key={a} className="py-2 text-xs font-mono font-semibold">
-              {a}
+        <>
+          <SettingCard
+            title="Your Personal plan"
+            description="$2/month. Your storage, attachment and sending limits are already active."
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div>
+                <span className="inline-flex items-center rounded-full bg-[var(--sl-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--sl-success)]">
+                  Active
+                </span>
+                {personal.periodEnd && (
+                  <p className="mt-2 text-xs text-[var(--env-muted)]">
+                    {personal.cancelAtPeriodEnd ? "Ends" : "Renews"} on {personal.periodEnd.slice(0, 10)}
+                  </p>
+                )}
+              </div>
+              {personal.canManage && (
+                <button
+                  type="button"
+                  onClick={() => void personalAction("portal")}
+                  disabled={personalBusy}
+                  className="min-h-[36px] rounded-full border px-3 text-xs font-semibold"
+                  style={{ borderColor: "var(--env-card-border)" }}
+                >
+                  Invoices, card &amp; cancel
+                </button>
+              )}
             </div>
-          ))}
-          {personal.aliases.length < 5 && (
-            <form onSubmit={addAlias} className="py-3 flex flex-wrap items-center gap-2">
-              <input
-                value={aliasName}
-                onChange={(e) => setAliasName(e.target.value)}
-                placeholder="New alias name"
-                required
-                className="min-h-[36px] flex-1 min-w-[140px] rounded-lg border px-3 text-xs bg-transparent"
-                style={{ borderColor: "var(--env-card-border)" }}
-              />
-              <ZinqSelect
-                aria-label="Alias domain"
-                size="xs"
-                align="right"
-                className="w-36"
-                value={aliasDomain}
-                onChange={setAliasDomain}
-                options={[
-                  { value: "zinqmail.app", label: "@zinqmail.app" },
-                  { value: "zinq.im", label: "@zinq.im" },
-                ]}
-              />
-              <button
-                type="submit"
-                disabled={personalBusy}
-                style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
-                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
-              >
-                Add alias
-              </button>
-            </form>
-          )}
-          <div className="py-3 flex flex-wrap items-center gap-2">
-            {personal.canManage && (
-              <button
-                type="button"
-                onClick={() => void personalAction("portal")}
-                disabled={personalBusy}
-                className="min-h-[36px] rounded-lg border px-3 text-xs font-semibold"
-                style={{ borderColor: "var(--env-card-border)" }}
-              >
-                Invoices, card &amp; cancel
-              </button>
+          </SettingCard>
+
+          <SettingCard
+            title="Extra aliases"
+            description={`${personal.aliases.length} of 5 used. Each alias receives mail here and can be your default From address.`}
+          >
+            {personal.aliases.map((a) => (
+              <div key={a} className="py-2 text-xs font-mono font-semibold">
+                {a}
+              </div>
+            ))}
+            {personal.aliases.length < 5 && (
+              <form onSubmit={addAlias} className="py-3 flex flex-wrap items-center gap-2">
+                <label htmlFor="personal-alias-name" className="sr-only">New alias name</label>
+                <input
+                  id="personal-alias-name"
+                  value={aliasName}
+                  onChange={(e) => {
+                    setAliasName(e.target.value);
+                    setPersonalError("");
+                    setPersonalNotice("");
+                  }}
+                  placeholder="New alias name"
+                  required
+                  className="min-h-[36px] flex-1 min-w-[140px] rounded-lg border px-3 text-xs bg-transparent"
+                  style={{ borderColor: "var(--env-card-border)" }}
+                />
+                <ZinqSelect
+                  aria-label="Alias domain"
+                  size="xs"
+                  align="right"
+                  className="w-36"
+                  value={aliasDomain}
+                  onChange={setAliasDomain}
+                  options={[
+                    { value: "zinqmail.app", label: "@zinqmail.app" },
+                    { value: "zinq.im", label: "@zinq.im" },
+                  ]}
+                />
+                <button
+                  type="submit"
+                  disabled={personalBusy}
+                  style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
+                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+                >
+                  Add alias
+                </button>
+              </form>
             )}
-            {personalError && <div className="w-full text-xs text-red-600">{personalError}</div>}
-          </div>
-        </SettingCard>
+            {personalNotice && <p role="status" className="pb-3 text-xs text-[var(--sl-success)]">{personalNotice}</p>}
+            {personalError && <p role="alert" className="pb-3 text-xs text-red-600 dark:text-red-400">{personalError}</p>}
+          </SettingCard>
+        </>
       )}
 
       {canCreateOrg && (
@@ -278,7 +372,7 @@ export function SectionAddresses({
 
       {!isAdmin && !canCreateOrg && !loading && <AddressRequestCard />}
 
-      {heldAddresses.length > 0 && (
+      {heldAddresses.length > 0 && personal?.tier !== "personal" && (
         <SettingCard
           title="Held for you"
           description="Nobody else can take these addresses. They don't receive mail on the free plan; Zinq Personal switches them on."
@@ -314,7 +408,9 @@ export function SectionAddresses({
         </SettingRow>
       </SettingCard>
 
-      <ThrowawayAddressCard />
+      <div id="throwaway-addresses">
+        <ThrowawayAddressCard />
+      </div>
 
       {personal?.tier !== "free" && (
       <SettingCard

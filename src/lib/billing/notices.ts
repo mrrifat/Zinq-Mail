@@ -1,6 +1,6 @@
 /**
- * Billing emails: trial ending/ended, payment failed, one-time year ending,
- * cancellation confirmed. Each one is sent once per event: `billing_notices`
+ * Billing emails: Personal and organisation plan welcomes, trial ending/ended,
+ * payment failed, one-time year ending, cancellation confirmed. Each is sent once per event: `billing_notices`
  * has one row per (subject, kind, period key), claimed before sending, so
  * webhook retries, worker restarts and repeated sweeps never double-send.
  *
@@ -15,6 +15,7 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { FREE_ORG_ID } from "../free/constants";
 import { getOrgContact } from "../cloud/signup-verify";
+import { ZINQ_PLANS, type PlanId } from "../cloud/plans";
 import { ensureBillingTables } from "../cloud/billing-access";
 import { getUserPreferences } from "../settings/preferences";
 import { sendSystemEmail, webmailUrl, type SystemEmail } from "../mail/system-email";
@@ -25,7 +26,11 @@ export type NoticeKind =
   | "payment_failed"
   | "once_ends_14d"
   | "once_ends_3d"
-  | "canceled";
+  | "canceled"
+  | "personal_activated"
+  | "org_activated";
+
+type OrgNoticeKind = Exclude<NoticeKind, "personal_activated" | "org_activated">;
 
 const DAY = 24 * 60 * 60 * 1000;
 const ensured = new WeakSet<object>();
@@ -98,7 +103,7 @@ function orgName(db: DatabaseSync, orgId: string): string {
 
 const billingUrl = () => `${webmailUrl()}/admin?billing=open`;
 
-function orgEmail(kind: NoticeKind, name: string, dateMs: number | null): Omit<SystemEmail, "to"> {
+function orgEmail(kind: OrgNoticeKind, name: string, dateMs: number | null): Omit<SystemEmail, "to"> {
   const d = dateMs ? niceDate(dateMs) : "";
   switch (kind) {
     case "trial_ends_soon":
@@ -155,8 +160,41 @@ function orgEmail(kind: NoticeKind, name: string, dateMs: number | null): Omit<S
   }
 }
 
-function personalEmail(kind: "payment_failed" | "canceled", dateMs: number | null): Omit<SystemEmail, "to"> {
+function storageLabel(bytes: number): string {
+  return bytes >= 1024 ** 4 ? `${bytes / 1024 ** 4} TB` : `${bytes / 1024 ** 3} GB`;
+}
+
+function orgUpgradeEmail(db: DatabaseSync, orgId: string, planId: PlanId): Omit<SystemEmail, "to"> {
+  const name = orgName(db, orgId);
+  const plan = ZINQ_PLANS[planId];
+  const mailboxes = plan.maxMailboxes < 0 ? "unlimited mailboxes" : `up to ${plan.maxMailboxes} mailboxes`;
+  const domains = plan.maxDomains < 0 ? "unlimited domains" : `${plan.maxDomains} ${plan.maxDomains === 1 ? "domain" : "domains"}`;
+  return {
+    subject: `Your Zinq ${plan.name} plan is active`,
+    paragraphs: [
+      `The ${plan.name} plan for ${name} is now active. Your mailboxes, mail, domains and sign-in details are unchanged.`,
+      `Your organisation now has ${storageLabel(plan.pooledStorageBytes)} of pooled storage, ${mailboxes} and ${domains}.`,
+    ],
+    action: { label: "Open your admin console", url: billingUrl() },
+    footnote: "Your payment receipt comes separately from Creem, our payment partner.",
+    sentBecause: `You got this because the ${plan.name} plan became active for ${name}.`,
+  };
+}
+
+function personalEmail(kind: "personal_activated" | "payment_failed" | "canceled", dateMs: number | null): Omit<SystemEmail, "to"> {
   const url = `${webmailUrl()}/`;
+  if (kind === "personal_activated") {
+    return {
+      subject: "Welcome to Zinq Personal",
+      paragraphs: [
+        "Your $2/month Zinq Personal plan is now active. Your mail, contacts, calendar and password are unchanged.",
+        "You now have 10 GB storage, both free-domain addresses in one inbox, up to 5 extra aliases, 20 throwaway addresses, tagged addresses, a booking page, 25 MB attachments, mail apps (IMAP/SMTP), no Zinq footer and priority support.",
+      ],
+      action: { label: "Explore your new features", url: `${url}settings?tab=addresses&personal=success` },
+      footnote: "Your payment receipt comes separately from Creem, our payment partner.",
+      sentBecause: "You got this because your Zinq Personal plan became active.",
+    };
+  }
   if (kind === "payment_failed") {
     return {
       subject: "Your Zinq Personal payment didn't go through",
@@ -197,7 +235,7 @@ async function deliver(
 export async function sendWebhookBillingNotice(
   db: DatabaseSync,
   eventType: string,
-  ref: { orgId?: string; userId?: string; subscriptionId?: string; periodEnd?: string | null }
+  ref: { orgId?: string; userId?: string; subscriptionId?: string; periodEnd?: string | null; activated?: boolean; planId?: PlanId }
 ): Promise<boolean> {
   const periodMs = parseTime(ref.periodEnd || null);
   const key = ref.subscriptionId || ref.periodEnd || new Date().toISOString().slice(0, 10);
@@ -207,6 +245,7 @@ export async function sendWebhookBillingNotice(
   if (ref.userId) {
     const to = personalRecipient(db, ref.userId);
     if (!to) return false;
+    if (ref.activated) return deliver(db, ref.userId, "personal_activated", key, [to], personalEmail("personal_activated", null));
     if (failed) return deliver(db, ref.userId, "payment_failed", `${key}:${ref.periodEnd || ""}`, [to], personalEmail("payment_failed", periodMs));
     if (cancelled) return deliver(db, ref.userId, "canceled", key, [to], personalEmail("canceled", periodMs));
     return false;
@@ -214,6 +253,7 @@ export async function sendWebhookBillingNotice(
   if (!ref.orgId || ref.orgId === FREE_ORG_ID) return false;
   const name = orgName(db, ref.orgId);
   const to = orgBillingRecipients(db, ref.orgId);
+  if (ref.activated && ref.planId) return deliver(db, ref.orgId, "org_activated", `${key}:${ref.planId}`, to, orgUpgradeEmail(db, ref.orgId, ref.planId));
   if (failed) return deliver(db, ref.orgId, "payment_failed", `${key}:${ref.periodEnd || ""}`, to, orgEmail("payment_failed", name, periodMs));
   if (cancelled) return deliver(db, ref.orgId, "canceled", key, to, orgEmail("canceled", name, periodMs));
   return false;
@@ -234,7 +274,7 @@ export async function runBillingNoticeSweep(db: DatabaseSync, now = Date.now()):
     const end = parseTime(org.trial_ends_at);
     if (end === null) continue;
     const left = end - now;
-    let kind: NoticeKind | null = null;
+    let kind: OrgNoticeKind | null = null;
     if (left > 0 && left <= 3 * DAY) kind = "trial_ends_soon";
     else if (left <= 0 && left > -7 * DAY) kind = "trial_ended";
     if (!kind) continue;
@@ -251,7 +291,7 @@ export async function runBillingNoticeSweep(db: DatabaseSync, now = Date.now()):
     const end = parseTime(org.current_period_end);
     if (end === null) continue;
     const left = end - now;
-    let kind: NoticeKind | null = null;
+    let kind: OrgNoticeKind | null = null;
     if (left > 0 && left <= 3 * DAY) kind = "once_ends_3d";
     else if (left > 3 * DAY && left <= 14 * DAY) kind = "once_ends_14d";
     if (!kind) continue;
