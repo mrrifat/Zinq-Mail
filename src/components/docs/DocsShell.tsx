@@ -26,7 +26,7 @@ import {
   type DocEndpoint,
   type DocPage,
 } from "@/lib/docs/content";
-import { applyZinqTheme } from "@/lib/themes";
+import { applyZinqTheme, isThemeDark, resolveActiveTheme } from "@/lib/themes";
 
 function CopyCodeButton({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
@@ -184,11 +184,15 @@ export function DocsShell({
   );
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
-    return localStorage.getItem("zinq_theme_id") === "zinq-dark";
+    // The help pages keep their own light/dark switch, so reading them never changes
+    // the colour theme someone chose in the mail app on the same site.
+    const own = localStorage.getItem("zinq_docs_dark");
+    if (own === "true" || own === "false") return own === "true";
+    return isThemeDark(resolveActiveTheme());
   });
 
   useEffect(() => {
-    applyZinqTheme(isDark ? "zinq-dark" : "zinq-light");
+    applyZinqTheme(isDark ? "zinq-dark" : "zinq-light", { persist: false });
   }, [isDark]);
 
   useEffect(() => {
@@ -337,7 +341,12 @@ export function DocsShell({
 
             <button
               type="button"
-              onClick={() => setIsDark((d) => !d)}
+              onClick={() =>
+                setIsDark((d) => {
+                  localStorage.setItem("zinq_docs_dark", String(!d));
+                  return !d;
+                })
+              }
               className="h-9 w-9 rounded-2xl border border-[#E3E6DE] dark:border-[#262E38] bg-white dark:bg-[#161B21] flex items-center justify-center hover:opacity-85 cursor-pointer"
               aria-label="Toggle color theme"
             >

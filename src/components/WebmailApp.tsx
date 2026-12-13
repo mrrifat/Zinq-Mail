@@ -1255,8 +1255,7 @@ export function WebmailApp({
     setComposeOpen(true);
   }
 
-  // slMode is read so this re-evaluates when Light/Dark/System changes without the theme id changing.
-  const isDarkTheme = isThemeDark(themeId) && slMode !== "light";
+  const isDarkTheme = isThemeDark(themeId);
 
   const showInboxTabs =
     inboxTabsOn &&
@@ -4373,7 +4372,13 @@ export function WebmailApp({
           density={density}
           onChangeDensity={updateDensity}
           initialTab={settingsTab}
-          onSelectTheme={onSelectTheme}
+          onSelectTheme={(id) => {
+            onSelectTheme(id);
+            // Keep the quick Appearance panel in step with a theme picked from this list.
+            setSlPalette(resolveStarlightPalette());
+            setSlMode(resolveStarlightMode());
+            saveAppearance(id, resolveStarlightMode());
+          }}
           onClose={() => setSettingsOpen(false)}
           onSaved={onRefreshSession}
         />

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -51,6 +52,10 @@ interface IpRep {
 }
 
 export default function DmarcPage() {
+  // Show this page in the same colour theme and light/dark mode as the rest of the app.
+  useEffect(() => {
+    applyZinqTheme(resolveActiveTheme(), { persist: false });
+  }, []);
   const [reports, setReports] = useState<DmarcReportRow[]>([]);
   const [selectedReportId, setSelectedReportId] = useState<string>("");
   const [records, setRecords] = useState<DmarcRecordRow[]>([]);
