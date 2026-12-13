@@ -18,6 +18,7 @@ MODEL_ID = os.environ.get("NLLB_MODEL_ID", "facebook/nllb-200-distilled-600M")
 MODEL_DIR = os.environ.get("MODEL_DIR", "/models/nllb-200-distilled-600m-int8")
 CHAR_LIMIT = int(os.environ.get("LT_CHAR_LIMIT", "50000"))
 THREADS = int(os.environ.get("LT_THREADS", "2"))
+INTER_THREADS = int(os.environ.get("LT_INTER_THREADS", "2"))
 BEAM_SIZE = int(os.environ.get("LT_BEAM_SIZE", "1"))
 BATCH_TOKENS = int(os.environ.get("LT_BATCH_TOKENS", "2048"))
 API_KEY = os.environ.get("LT_API_KEY", "").strip()
@@ -48,6 +49,10 @@ LANGUAGES: dict[str, tuple[str, str, IsoCode639_1 | None]] = {
 
 SKIP_HTML_TAGS = frozenset({"script", "style", "head", "noscript", "svg", "code", "pre", "title"})
 URL_OR_EMAIL_RE = re.compile(r"^(https?://\S+|\S+@\S+\.\S+|[\d\s.,:/+\-()%$€£¥]+)$")
+INLINE_TOKEN_RE = re.compile(
+    r"(https?://[^\s<>\"')\]}]+|www\.[^\s<>\"')\]}]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})",
+    re.IGNORECASE,
+)
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?।。！？])\s+")
 
 
@@ -104,7 +109,7 @@ def init_runtime() -> None:
         MODEL_DIR,
         device="cpu",
         intra_threads=THREADS,
-        inter_threads=1,
+        inter_threads=INTER_THREADS,
     )
     tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR, local_files_only=True)
 
@@ -199,24 +204,40 @@ def translate_segments(segments: list[str], source_code: str, target_code: str) 
     src_nllb = LANGUAGES[source_code][0]
     tgt_nllb = LANGUAGES[target_code][0]
 
-    # Flatten and deduplicate segments into <=700-char chunks while tracking segment boundaries.
+    # Split each segment around inline URLs/emails so links are never translated,
+    # then flatten and deduplicate prose chunks while tracking boundaries.
     flat_chunks: list[str] = []
     chunk_to_idx: dict[str, int] = {}
-    segment_chunk_indices: list[list[int]] = []
+    # Each segment is a list of (is_literal, literal_text_or_None, lead_ws, chunk_indices, trail_ws)
+    segment_plans: list[list[tuple[bool, str, str, list[int], str]]] = []
+
     for seg in segments:
         if should_skip_segment(seg):
-            segment_chunk_indices.append([])
+            segment_plans.append([(True, seg, "", [], "")])
             continue
-        parts = chunk_text_for_model(seg)
-        indices: list[int] = []
-        for part in parts:
-            idx = chunk_to_idx.get(part)
-            if idx is None:
-                idx = len(flat_chunks)
-                chunk_to_idx[part] = idx
-                flat_chunks.append(part)
-            indices.append(idx)
-        segment_chunk_indices.append(indices)
+        raw_parts = INLINE_TOKEN_RE.split(seg)
+        plan: list[tuple[bool, str, str, list[int], str]] = []
+        for i, part in enumerate(raw_parts):
+            if not part:
+                continue
+            # Odd indices are matched URLs/emails; even indices without letters are punctuation/spaces.
+            if i % 2 == 1 or not any(ch.isalpha() for ch in part):
+                plan.append((True, part, "", [], ""))
+                continue
+            lead = part[: len(part) - len(part.lstrip())]
+            trail = part[len(part.rstrip()) :]
+            core = part.strip()
+            chunks = chunk_text_for_model(core)
+            indices: list[int] = []
+            for ch in chunks:
+                idx = chunk_to_idx.get(ch)
+                if idx is None:
+                    idx = len(flat_chunks)
+                    chunk_to_idx[ch] = idx
+                    flat_chunks.append(ch)
+                indices.append(idx)
+            plan.append((False, "", lead, indices, trail))
+        segment_plans.append(plan)
 
     if not flat_chunks:
         return segments
@@ -226,16 +247,20 @@ def translate_segments(segments: list[str], source_code: str, target_code: str) 
         encoded = tokenizer(flat_chunks, truncation=True, max_length=450)
         tokenized = [tokenizer.convert_ids_to_tokens(ids) for ids in encoded["input_ids"]]
 
-        results = translator.translate_batch(
-            tokenized,
-            target_prefix=[[tgt_nllb]] * len(tokenized),
-            beam_size=BEAM_SIZE,
-            max_batch_size=BATCH_TOKENS,
-            batch_type="tokens",
-            max_decoding_length=480,
-            no_repeat_ngram_size=3,
-        )
+    max_inp_len = max((len(t) for t in tokenized), default=16)
+    max_dec_len = min(480, max(32, max_inp_len * 2 + 16))
 
+    results = translator.translate_batch(
+        tokenized,
+        target_prefix=[[tgt_nllb]] * len(tokenized),
+        beam_size=BEAM_SIZE,
+        max_batch_size=BATCH_TOKENS,
+        batch_type="tokens",
+        max_decoding_length=max_dec_len,
+        no_repeat_ngram_size=3,
+    )
+
+    with model_lock:
         out_ids: list[list[int]] = []
         for res in results:
             tokens = res.hypotheses[0]
@@ -245,11 +270,15 @@ def translate_segments(segments: list[str], source_code: str, target_code: str) 
         translated_chunks = tokenizer.batch_decode(out_ids, skip_special_tokens=True)
 
     out: list[str] = []
-    for seg, indices in zip(segments, segment_chunk_indices):
-        if not indices:
-            out.append(seg)
-        else:
-            out.append(" ".join(translated_chunks[i] for i in indices))
+    for plan in segment_plans:
+        rebuilt: list[str] = []
+        for is_lit, lit, lead, indices, trail in plan:
+            if is_lit:
+                rebuilt.append(lit)
+            else:
+                joined = " ".join(translated_chunks[i] for i in indices)
+                rebuilt.append(f"{lead}{joined}{trail}")
+        out.append("".join(rebuilt))
     return out
 
 

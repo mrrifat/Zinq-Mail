@@ -4085,6 +4085,7 @@ export function WebmailApp({
                             <MessageSecurityNotice msg={msg} />
                             <TranslatableEmailBody
                               messageId={msg.id}
+                              subject={msg.subject}
                               htmlBody={msg.html_body}
                               textBody={msg.text_body}
                               isDark={isDarkTheme}

@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Languages, Loader2, RotateCcw, X } from "lucide-react";
-import type { TranslateLanguage } from "@/lib/i18n/translate";
+import { emailTextForTranslation, type TranslateLanguage } from "@/lib/i18n/translate";
+import { detectLanguageInBrowser, translateEmailInBrowser } from "@/lib/i18n/browser-translate";
 import { EmailBody } from "./EmailBody";
 import type { ThemeId } from "@/lib/themes";
 
@@ -27,6 +28,8 @@ export function TranslatedSubject({ messageId, subject }: { messageId: string; s
 
 // One request per page load for the language list, shared by every message.
 let languagesPromise: Promise<TranslateLanguage[]> | null = null;
+// In-memory translation cache for instant switching/re-opening within the session.
+const clientTranslationCache = new Map<string, Translation>();
 function loadLanguages(): Promise<TranslateLanguage[]> {
   if (!languagesPromise) {
     languagesPromise = fetch("/api/translate")
@@ -163,6 +166,7 @@ function LanguageMenu({
  */
 export function TranslatableEmailBody({
   messageId,
+  subject,
   htmlBody,
   textBody,
   isDark,
@@ -173,6 +177,7 @@ export function TranslatableEmailBody({
   onAlwaysShowRemote,
 }: {
   messageId: string;
+  subject?: string;
   htmlBody: string;
   textBody: string;
   isDark: boolean;
@@ -201,10 +206,43 @@ export function TranslatableEmailBody({
     async (lang: string, sourceOverride?: string) => {
       setTarget(lang);
       window.localStorage.setItem(TARGET_KEY, lang);
-      setPhase("loading");
       setShowOriginal(false);
+      const cacheKey = `${messageId}:${lang}`;
+      const cached = clientTranslationCache.get(cacheKey);
+      if (cached) {
+        setResult(cached);
+        if (cached.detectedLanguage && cached.detectedLanguage !== "auto") {
+          sourceRef.current = cached.detectedLanguage;
+          setSource(cached.detectedLanguage);
+        }
+        setPhase("done");
+        return;
+      }
+
+      setPhase("loading");
       const src = sourceOverride || sourceRef.current;
       try {
+        // 1. Try on-device browser Translator API first (zero server load, sub-second).
+        const browserResult = await translateEmailInBrowser({
+          subject: subject || "",
+          textBody: emailTextForTranslation(textBody, htmlBody),
+          htmlBody: htmlBody?.trim() ? htmlBody : undefined,
+          sourceLang: src || undefined,
+          targetLang: lang,
+        }).catch(() => null);
+
+        if (browserResult) {
+          clientTranslationCache.set(cacheKey, browserResult);
+          setResult(browserResult);
+          if (browserResult.detectedLanguage && browserResult.detectedLanguage !== "auto") {
+            sourceRef.current = browserResult.detectedLanguage;
+            setSource(browserResult.detectedLanguage);
+          }
+          setPhase("done");
+          return;
+        }
+
+        // 2. Fall back to Zinq's self-hosted translation server.
         const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -216,6 +254,7 @@ export function TranslatableEmailBody({
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Translation failed");
         const t = data as Translation;
+        clientTranslationCache.set(cacheKey, t);
         setResult(t);
         if (t.detectedLanguage && t.detectedLanguage !== "auto") {
           sourceRef.current = t.detectedLanguage;
@@ -226,10 +265,10 @@ export function TranslatableEmailBody({
         setPhase("error");
       }
     },
-    [messageId]
+    [messageId, subject, textBody, htmlBody]
   );
 
-  // Load languages, then ask the server which language this email is in.
+  // Load languages, then detect language locally (or via server fallback).
   useEffect(() => {
     let alive = true;
     sourceRef.current = "";
@@ -242,9 +281,13 @@ export function TranslatableEmailBody({
       setAlways(alwaysList);
       if (!detect) return;
       try {
-        const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`);
-        const data = (await res.json()) as { detected?: { language: string; confidence: number } | null };
-        const d = data.detected;
+        const sample = `${subject || ""}\n${emailTextForTranslation(textBody, htmlBody)}`;
+        let d = await detectLanguageInBrowser(sample);
+        if (!d) {
+          const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`);
+          const data = (await res.json()) as { detected?: { language: string; confidence: number } | null };
+          d = data.detected ?? null;
+        }
         if (!alive || !d || d.confidence < 60 || d.language === tgt) return;
         if (!list.some((l) => l.code === d.language)) return;
         const uiLang = preferredLang?.split("-")[0]?.toLowerCase();
@@ -263,7 +306,7 @@ export function TranslatableEmailBody({
     return () => {
       alive = false;
     };
-  }, [messageId, preferredLang, detect, translate]);
+  }, [messageId, subject, textBody, htmlBody, preferredLang, detect, translate]);
 
   // Toolbar "Translate" button.
   useEffect(() => {
