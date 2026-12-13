@@ -3,6 +3,7 @@ import re
 import shutil
 import subprocess
 import threading
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -70,6 +71,112 @@ translator: ctranslate2.Translator | None = None
 tokenizer: Any = None
 detector: Any = None
 model_lock = threading.Lock()
+
+# Fast bilingual Opus-MT models (~70M params, ~75 MB int8) for 8-10x faster CPU inference.
+OPUS_MODELS: dict[tuple[str, str], str] = {
+    ("en", "es"): "Helsinki-NLP/opus-mt-en-es",
+    ("es", "en"): "Helsinki-NLP/opus-mt-es-en",
+    ("en", "fr"): "Helsinki-NLP/opus-mt-en-fr",
+    ("fr", "en"): "Helsinki-NLP/opus-mt-fr-en",
+    ("en", "de"): "Helsinki-NLP/opus-mt-en-de",
+    ("de", "en"): "Helsinki-NLP/opus-mt-de-en",
+    ("en", "it"): "Helsinki-NLP/opus-mt-en-it",
+    ("it", "en"): "Helsinki-NLP/opus-mt-it-en",
+    ("en", "pt"): "Helsinki-NLP/opus-mt-tc-big-en-pt",
+    ("pt", "en"): "Helsinki-NLP/opus-mt-ROMANCE-en",
+    ("en", "ar"): "Helsinki-NLP/opus-mt-en-ar",
+    ("ar", "en"): "Helsinki-NLP/opus-mt-ar-en",
+    ("en", "zh"): "Helsinki-NLP/opus-mt-en-zh",
+    ("zh", "en"): "Helsinki-NLP/opus-mt-zh-en",
+    ("en", "hi"): "Helsinki-NLP/opus-mt-en-hi",
+    ("hi", "en"): "Helsinki-NLP/opus-mt-hi-en",
+    ("en", "bn"): "shhossain/opus-mt-en-to-bn",
+    ("bn", "en"): "Helsinki-NLP/opus-mt-bn-en",
+}
+OPUS_CACHE_MAX = 4
+opus_cache: OrderedDict[tuple[str, str], tuple[ctranslate2.Translator, Any, threading.Lock]] = OrderedDict()
+opus_cache_lock = threading.Lock()
+opus_preparing: set[tuple[str, str]] = set()
+opus_failed: set[tuple[str, str]] = set()
+
+
+def _opus_dir(src: str, tgt: str) -> str:
+    base = os.path.dirname(MODEL_DIR.rstrip("/")) or "/models"
+    return os.path.join(base, f"opus-{src}-{tgt}-int8")
+
+
+def _prepare_opus_bg(pair: tuple[str, str], model_id: str) -> None:
+    out_dir = _opus_dir(*pair)
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        print(f"[translate] Preparing fast Opus-MT {pair[0]}->{pair[1]} ({model_id})...", flush=True)
+        subprocess.run(
+            [
+                "ct2-transformers-converter",
+                "--model",
+                model_id,
+                "--output_dir",
+                out_dir,
+                "--quantization",
+                "int8",
+                "--force",
+            ],
+            check=True,
+        )
+        tok = AutoTokenizer.from_pretrained(model_id)
+        tok.save_pretrained(out_dir)
+        print(f"[translate] Fast Opus-MT {pair[0]}->{pair[1]} ready.", flush=True)
+    except Exception as exc:
+        print(f"[translate] Opus-MT {pair[0]}->{pair[1]} prep failed: {exc}", flush=True)
+        shutil.rmtree(out_dir, ignore_errors=True)
+        with opus_cache_lock:
+            opus_failed.add(pair)
+    finally:
+        with opus_cache_lock:
+            opus_preparing.discard(pair)
+
+
+def get_opus_pair(src: str, tgt: str) -> tuple[ctranslate2.Translator, Any, threading.Lock] | None:
+    pair = (src, tgt)
+    model_id = OPUS_MODELS.get(pair)
+    if not model_id:
+        return None
+    with opus_cache_lock:
+        if pair in opus_failed:
+            return None
+        cached = opus_cache.get(pair)
+        if cached is not None:
+            opus_cache.move_to_end(pair)
+            return cached
+
+    out_dir = _opus_dir(src, tgt)
+    if os.path.exists(os.path.join(out_dir, "model.bin")):
+        try:
+            tr = ctranslate2.Translator(
+                out_dir,
+                device="cpu",
+                intra_threads=THREADS,
+                inter_threads=INTER_THREADS,
+            )
+            tok = AutoTokenizer.from_pretrained(out_dir, local_files_only=True)
+            entry = (tr, tok, threading.Lock())
+            with opus_cache_lock:
+                opus_cache[pair] = entry
+                opus_cache.move_to_end(pair)
+                while len(opus_cache) > OPUS_CACHE_MAX:
+                    opus_cache.popitem(last=False)
+            return entry
+        except Exception as exc:
+            print(f"[translate] Failed loading Opus-MT {src}->{tgt}: {exc}", flush=True)
+            with opus_cache_lock:
+                opus_failed.add(pair)
+            return None
+
+    with opus_cache_lock:
+        if pair not in opus_preparing:
+            opus_preparing.add(pair)
+            threading.Thread(target=_prepare_opus_bg, args=(pair, model_id), daemon=True).start()
+    return None
 
 
 def ensure_model() -> None:
@@ -242,32 +349,57 @@ def translate_segments(segments: list[str], source_code: str, target_code: str) 
     if not flat_chunks:
         return segments
 
-    with model_lock:
-        tokenizer.src_lang = src_nllb
-        encoded = tokenizer(flat_chunks, truncation=True, max_length=450)
-        tokenized = [tokenizer.convert_ids_to_tokens(ids) for ids in encoded["input_ids"]]
+    opus = get_opus_pair(source_code, target_code)
+    if opus is not None:
+        try:
+            op_tr, op_tok, op_lock = opus
+            with op_lock:
+                encoded = op_tok(flat_chunks, truncation=True, max_length=450)
+                tokenized = [op_tok.convert_ids_to_tokens(ids) for ids in encoded["input_ids"]]
+            max_inp_len = max((len(t) for t in tokenized), default=16)
+            max_dec_len = min(480, max(32, max_inp_len * 2 + 16))
+            results = op_tr.translate_batch(
+                tokenized,
+                beam_size=BEAM_SIZE,
+                max_batch_size=BATCH_TOKENS,
+                batch_type="tokens",
+                max_decoding_length=max_dec_len,
+                no_repeat_ngram_size=3,
+            )
+            with op_lock:
+                out_ids = [op_tok.convert_tokens_to_ids(res.hypotheses[0]) for res in results]
+                translated_chunks = op_tok.batch_decode(out_ids, skip_special_tokens=True)
+        except Exception as exc:
+            print(f"[translate] Opus-MT {source_code}->{target_code} fallback to NLLB: {exc}", flush=True)
+            opus = None
 
-    max_inp_len = max((len(t) for t in tokenized), default=16)
-    max_dec_len = min(480, max(32, max_inp_len * 2 + 16))
+    if opus is None:
+        with model_lock:
+            tokenizer.src_lang = src_nllb
+            encoded = tokenizer(flat_chunks, truncation=True, max_length=450)
+            tokenized = [tokenizer.convert_ids_to_tokens(ids) for ids in encoded["input_ids"]]
 
-    results = translator.translate_batch(
-        tokenized,
-        target_prefix=[[tgt_nllb]] * len(tokenized),
-        beam_size=BEAM_SIZE,
-        max_batch_size=BATCH_TOKENS,
-        batch_type="tokens",
-        max_decoding_length=max_dec_len,
-        no_repeat_ngram_size=3,
-    )
+        max_inp_len = max((len(t) for t in tokenized), default=16)
+        max_dec_len = min(480, max(32, max_inp_len * 2 + 16))
 
-    with model_lock:
-        out_ids: list[list[int]] = []
-        for res in results:
-            tokens = res.hypotheses[0]
-            if tokens and tokens[0] == tgt_nllb:
-                tokens = tokens[1:]
-            out_ids.append(tokenizer.convert_tokens_to_ids(tokens))
-        translated_chunks = tokenizer.batch_decode(out_ids, skip_special_tokens=True)
+        results = translator.translate_batch(
+            tokenized,
+            target_prefix=[[tgt_nllb]] * len(tokenized),
+            beam_size=BEAM_SIZE,
+            max_batch_size=BATCH_TOKENS,
+            batch_type="tokens",
+            max_decoding_length=max_dec_len,
+            no_repeat_ngram_size=3,
+        )
+
+        with model_lock:
+            out_ids: list[list[int]] = []
+            for res in results:
+                tokens = res.hypotheses[0]
+                if tokens and tokens[0] == tgt_nllb:
+                    tokens = tokens[1:]
+                out_ids.append(tokenizer.convert_tokens_to_ids(tokens))
+            translated_chunks = tokenizer.batch_decode(out_ids, skip_special_tokens=True)
 
     out: list[str] = []
     for plan in segment_plans:
