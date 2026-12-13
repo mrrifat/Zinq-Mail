@@ -78,8 +78,8 @@ import type {
 import { getAvatarColor, getInitials } from "@/lib/avatar";
 import type { ThemeId } from "@/lib/themes";
 import {
-  ZINQ_THEMES,
   applyStarlightAppearance,
+  isThemeDark,
   resolveStarlightMode,
   resolveStarlightPalette,
   type StarlightMode,
@@ -485,15 +485,25 @@ export function WebmailApp({
   const textZoom = TEXT_SIZES.find((t) => t.id === textSize)!.zoom;
   const [slMode, setSlMode] = useState<StarlightMode>(() => resolveStarlightMode());
   const [slPalette, setSlPalette] = useState<StarlightPalette>(() => resolveStarlightPalette());
+  // Save the choice with the account too, so Settings and other pages show the same look.
+  function saveAppearance(themeId: ThemeId, mode: StarlightMode) {
+    void fetch("/api/settings/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ themeId, followSystemDark: mode === "system" }),
+    }).catch(() => {});
+  }
   function handleChangeSlMode(next: StarlightMode) {
     setSlMode(next);
     const nextTheme = applyStarlightAppearance(slPalette, next);
     onSelectTheme(nextTheme);
+    saveAppearance(nextTheme, next);
   }
   function handleChangeSlPalette(next: StarlightPalette) {
     setSlPalette(next);
     const nextTheme = applyStarlightAppearance(next, slMode);
     onSelectTheme(nextTheme);
+    saveAppearance(nextTheme, slMode);
   }
   // With a larger text size the screen holds less, so the list and an open
   // email no longer fit side by side; then the email gets the whole width.
@@ -1245,8 +1255,8 @@ export function WebmailApp({
     setComposeOpen(true);
   }
 
-  const isDarkTheme =
-    ZINQ_THEMES.find((t) => t.id === themeId)?.isDark ?? false;
+  // slMode is read so this re-evaluates when Light/Dark/System changes without the theme id changing.
+  const isDarkTheme = isThemeDark(themeId) && slMode !== "light";
 
   const showInboxTabs =
     inboxTabsOn &&

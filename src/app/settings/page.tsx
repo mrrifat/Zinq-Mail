@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { getAvatarColor, getInitials } from "@/lib/avatar";
-import { applyZinqTheme, resolveActiveTheme, type ThemeId } from "@/lib/themes";
+import { applyZinqTheme, resolveActiveTheme, systemThemeIdFor, type ThemeId } from "@/lib/themes";
 import {
   DEFAULT_USER_PREFERENCES,
   type UserPreferences,
@@ -197,9 +197,7 @@ function SettingsPageInner() {
   useEffect(() => {
     if (loading) return;
     const previewId: ThemeId = draftPrefs.followSystemDark
-      ? window.matchMedia?.("(prefers-color-scheme: dark)").matches
-        ? "zinq-dark"
-        : "zinq-light"
+      ? systemThemeIdFor(draftPrefs.themeId as ThemeId)
       : (draftPrefs.themeId as ThemeId);
     applyZinqTheme(previewId, { persist: false });
   }, [loading, draftPrefs.themeId, draftPrefs.followSystemDark]);
@@ -208,9 +206,7 @@ function SettingsPageInner() {
     return () => {
       const p = savedPrefsRef.current;
       const savedId: ThemeId = p.followSystemDark
-        ? window.matchMedia?.("(prefers-color-scheme: dark)").matches
-          ? "zinq-dark"
-          : "zinq-light"
+        ? systemThemeIdFor(p.themeId as ThemeId)
         : (p.themeId as ThemeId);
       applyZinqTheme(savedId, { persist: false });
     };
@@ -332,8 +328,7 @@ function SettingsPageInner() {
           String(Boolean(data.preferences.followSystemDark))
         );
         if (data.preferences.followSystemDark) {
-          const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-          applyZinqTheme(prefersDark ? "zinq-dark" : "zinq-light");
+          applyZinqTheme(systemThemeIdFor(data.preferences.themeId));
         } else if (data.preferences.themeId) {
           applyZinqTheme(data.preferences.themeId);
         }

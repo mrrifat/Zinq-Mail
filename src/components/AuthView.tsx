@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Terminal } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { ZinqSelect } from "@/components/ZinqSelect";
-import { ZINQ_THEMES, type ThemeId } from "@/lib/themes";
+import { isThemeDark, type ThemeId } from "@/lib/themes";
 import { PasskeySignInButton, TwoFactorSetupPanel } from "./LoginSecuritySteps";
 import { PasswordInputWithGenerator } from "./PasswordInputWithGenerator";
 import Link from "next/link";
@@ -47,8 +47,7 @@ export function AuthView({
   const [deletion, setDeletion] = useState<{ purgeAfter: string; cancelToken: string } | null>(null);
   const [notice, setNotice] = useState("");
 
-  const isDarkTheme =
-    ZINQ_THEMES.find((t) => t.id === themeId)?.isDark ?? false;
+  const isDarkTheme = isThemeDark(themeId);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
