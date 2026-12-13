@@ -2502,7 +2502,7 @@ export function WebmailApp({
               } flex-col min-w-0 ${
                 layoutMode === "row"
                   ? "flex-1 w-full"
-                  : "w-full md:w-[350px] lg:w-[390px] xl:w-[420px] md:border-r shrink-0"
+                  : "w-full md:w-[310px] lg:w-[340px] xl:w-[380px] 2xl:w-[420px] md:border-r shrink-0"
               }`}
               aria-label="Message list"
             >
@@ -3834,8 +3834,8 @@ export function WebmailApp({
                     </div>
                   </div>
 
-                  <div ref={readingScrollRef} className="zq-print-area flex-1 overflow-y-auto">
-                    <div className="max-w-[780px] px-5 sm:px-8 pt-6 pb-24 md:pb-8">
+                  <div ref={readingScrollRef} className="@container zq-print-area flex-1 overflow-y-auto overflow-x-hidden">
+                    <div className="max-w-[860px] px-4 @xl:px-6 @3xl:px-8 pt-5 @xl:pt-6 pb-24 md:pb-8">
                       <div className="flex flex-wrap items-center gap-2 mb-5">
                         <h2 className="text-[22px] leading-7 font-semibold tracking-[-0.01em] mr-1">
                           <TranslatedSubject
@@ -3951,13 +3951,21 @@ export function WebmailApp({
                               />
                             )}
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-baseline gap-x-2 min-w-0">
+                              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
                                 <span className="text-[14px] font-semibold truncate max-w-full">
                                   {msg.from_name || msg.from_email}
                                 </span>
-                                <span className="text-[13px] text-[var(--env-muted)] truncate min-w-0 max-w-full">
-                                  &lt;{msg.from_email}&gt;
-                                </span>
+                                {msg.from_name &&
+                                  msg.from_name.trim().toLowerCase() !== msg.from_email.trim().toLowerCase() && (
+                                    <span
+                                      className="inline-flex items-baseline min-w-0 max-w-full text-[13px] text-[var(--env-muted)]"
+                                      title={msg.from_email}
+                                    >
+                                      <span aria-hidden>&lt;</span>
+                                      <span className="truncate">{msg.from_email}</span>
+                                      <span aria-hidden>&gt;</span>
+                                    </span>
+                                  )}
                                 {(msg.auth_dkim === "pass" || msg.auth_dmarc === "pass") && (
                                   <span
                                     title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
@@ -3983,7 +3991,7 @@ export function WebmailApp({
                                 To: {msg.to_emails.join(", ")}
                                 {msg.cc_emails?.length ? ` · Cc: ${msg.cc_emails.join(", ")}` : ""}
                               </div>
-                              <time className="sm:hidden block text-[12px] text-[var(--env-muted)] tabular-nums">
+                              <time className="@md:hidden block text-[12px] text-[var(--env-muted)] tabular-nums">
                                 {formatFullDate(msg.created_at, timeFormat)}
                               </time>
                               {msg.sender_meta && msg.sender_meta.sent_by_email !== msg.from_email && (
@@ -3993,14 +4001,14 @@ export function WebmailApp({
                               )}
                             </div>
                             <time
-                              className="hidden sm:block text-[12px] text-[var(--env-muted)] shrink-0 tabular-nums text-right"
+                              className="hidden @md:block text-[12px] text-[var(--env-muted)] shrink-0 tabular-nums text-right"
                               title={formatFullDate(msg.created_at, timeFormat)}
                             >
                               {formatFullDate(msg.created_at, timeFormat)}
                             </time>
                           </header>
 
-                          <div className="sm:pl-[52px]">
+                          <div className="@3xl:pl-[52px]">
                             <MessageSecurityNotice msg={msg} />
                             <TranslatableEmailBody
                               messageId={msg.id}
@@ -4041,7 +4049,7 @@ export function WebmailApp({
                       )}
 
                       {detail.message.attachments.length > 0 && (
-                        <div className="sm:pl-[52px] pb-2">
+                        <div className="@3xl:pl-[52px] pb-2">
                           <div className="text-[12px] font-medium text-[var(--env-muted)] mb-2">
                             {detail.message.attachments.length}{" "}
                             {detail.message.attachments.length === 1 ? "attachment" : "attachments"}
@@ -4099,7 +4107,7 @@ export function WebmailApp({
 
                       {/* Smart Replies */}
                       {smartReplies.length > 0 && !/^mailer-daemon@/i.test(detail.message.from_email) && (
-                        <div className="zq-no-print mt-4 sm:ml-[52px] flex flex-wrap items-center gap-1.5">
+                        <div className="zq-no-print mt-4 @3xl:ml-[52px] flex flex-wrap items-center gap-1.5">
                           <span className="basis-full text-[12px] font-medium text-[var(--env-muted)] mb-0.5">
                             {t.smartReplies}
                           </span>
@@ -4126,7 +4134,7 @@ export function WebmailApp({
                           borderColor: "var(--env-card-border)",
                           backgroundColor: "var(--env-card-bg)",
                         }}
-                        className="zq-no-print mt-5 sm:ml-[52px] rounded-xl border shadow-2xs focus-within:border-[var(--env-accent)] focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20 overflow-hidden transition"
+                        className="zq-no-print mt-5 @3xl:ml-[52px] rounded-xl border shadow-2xs focus-within:border-[var(--env-accent)] focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20 overflow-hidden transition"
                       >
                         <div
                           style={{ borderColor: "var(--env-border-subtle)" }}

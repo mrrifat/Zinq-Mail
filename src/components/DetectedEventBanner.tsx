@@ -59,7 +59,7 @@ export function DetectedEventBanner({
         borderColor: "var(--env-card-border)",
         backgroundColor: "var(--env-row-hover)",
       }}
-      className="sm:ml-[52px] mb-3 rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+      className="@3xl:ml-[52px] mb-3 rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <span className="h-7 w-7 rounded-lg bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)] flex items-center justify-center shrink-0">

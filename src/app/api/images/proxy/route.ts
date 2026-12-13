@@ -21,7 +21,9 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const upstream = await fetch(targetUrl, {
+    // Follow up to 3 safe redirects manually so multi-hop CDN URLs work without SSRF bypass.
+    let currentUrl = targetUrl;
+    let finalRes = await fetch(currentUrl, {
       method: "GET",
       headers: {
         "User-Agent": "ZinqMail-ImageProxy/1.0",
@@ -31,18 +33,17 @@ export async function GET(req: NextRequest) {
       signal: AbortSignal.timeout(8000),
     });
 
-    // Follow at most one safe redirect manually so redirects cannot bypass SSRF checks.
-    let finalRes = upstream;
-    if (upstream.status >= 300 && upstream.status < 400) {
-      const loc = upstream.headers.get("location");
+    for (let hop = 0; hop < 3 && finalRes.status >= 300 && finalRes.status < 400; hop++) {
+      const loc = finalRes.headers.get("location");
       if (!loc) {
         return NextResponse.json({ error: "Redirect without location" }, { status: 502 });
       }
-      const nextUrl = new URL(loc, targetUrl).toString();
+      const nextUrl = new URL(loc, currentUrl).toString();
       if (!(await isSafePublicUrl(nextUrl))) {
         return NextResponse.json({ error: "Blocked redirect URL" }, { status: 403 });
       }
-      finalRes = await fetch(nextUrl, {
+      currentUrl = nextUrl;
+      finalRes = await fetch(currentUrl, {
         method: "GET",
         headers: {
           "User-Agent": "ZinqMail-ImageProxy/1.0",

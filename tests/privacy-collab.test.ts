@@ -145,6 +145,17 @@ test("Tracker & Image Proxy: strips 1x1 pixels and known trackers, proxies exter
   assert.ok(res.html.includes('src="data:image/png;base64,AAAA"'));
   assert.ok(!res.html.includes("mailtrack.io"));
   assert.ok(!res.html.includes("pixel.gif"));
+
+  const withEntities = rewriteEmailHtmlForPrivacy(
+    '<img src="https://cdn.example.com/banner.png?w=600&amp;token=abc123" />',
+    { blockTrackers: true, proxyImages: true }
+  );
+  assert.ok(
+    withEntities.html.includes(
+      `/api/images/proxy?url=${encodeURIComponent("https://cdn.example.com/banner.png?w=600&token=abc123")}`
+    ),
+    "HTML &amp; in img src should be decoded before proxy URL encoding"
+  );
 });
 
 test("Shared Inbox Collaboration: status, assignment, membership guard, and internal notes", () => {

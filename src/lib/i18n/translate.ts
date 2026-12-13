@@ -219,14 +219,30 @@ export function emailTextForTranslation(textBody: string, htmlBody: string): str
   return text.length > MAX_TRANSLATE_CHARS ? text.slice(0, MAX_TRANSLATE_CHARS) : text;
 }
 
+/**
+ * Strip URLs, bracketed image/link targets, email addresses, and long opaque
+ * tokens (JWTs, base64, tracking IDs) so language detection sees only natural prose.
+ */
+export function cleanTextForLanguageDetection(text: string): string {
+  return (text || "")
+    .replace(/\[https?:\/\/[^\]]*\]/gi, " ")
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/\bwww\.\S+/gi, " ")
+    .replace(/\S+@\S+\.\S+/g, " ")
+    .replace(/\b\S{30,}\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** Guess an email's language (LibreTranslate only). Null when unknown. */
 export async function detectLanguage(
   text: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<{ language: string; confidence: number } | null> {
   const libreUrl = process.env.LIBRETRANSLATE_URL?.trim();
-  const sample = text.replace(/\s+/g, " ").trim().slice(0, 800);
-  if (!libreUrl || sample.length < 12) return null;
+  const sample = cleanTextForLanguageDetection(text).slice(0, 800);
+  const letterCount = (sample.match(/\p{L}/gu) || []).length;
+  if (!libreUrl || sample.length < 12 || letterCount < 12) return null;
   try {
     const apiKey = process.env.LIBRETRANSLATE_API_KEY?.trim();
     const res = await fetchImpl(`${libreUrl.replace(/\/+$/, "")}/detect`, {

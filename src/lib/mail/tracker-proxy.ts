@@ -45,6 +45,15 @@ function isTrackingPixelTag(tag: string, src: string): boolean {
   return false;
 }
 
+function decodeHtmlAttrEntities(value: string): string {
+  return value
+    .replace(/&amp;/gi, "&")
+    .replace(/&#38;/g, "&")
+    .replace(/&#x26;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'");
+}
+
 /**
  * Strips known email tracking pixels and rewrites external `<img src>` URLs
  * through `/api/images/proxy` so senders cannot capture the reader's IP or
@@ -61,7 +70,9 @@ export function rewriteEmailHtmlForPrivacy(
 
   const rewritten = html.replace(/<img\b[^>]*>/gi, (tag) => {
     const srcMatch = tag.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-    const rawSrc = (srcMatch?.[1] || srcMatch?.[2] || srcMatch?.[3] || "").trim();
+    const rawSrc = decodeHtmlAttrEntities(
+      (srcMatch?.[1] || srcMatch?.[2] || srcMatch?.[3] || "").trim()
+    );
     if (!rawSrc) return tag;
 
     if (options.blockTrackers && isTrackingPixelTag(tag, rawSrc)) {
@@ -69,13 +80,15 @@ export function rewriteEmailHtmlForPrivacy(
       return "";
     }
 
+    const normalizedSrc = rawSrc.startsWith("//") ? `https:${rawSrc}` : rawSrc;
+
     if (
       options.proxyImages &&
-      /^https?:\/\//i.test(rawSrc) &&
-      !rawSrc.startsWith("/api/images/proxy")
+      /^https?:\/\//i.test(normalizedSrc) &&
+      !normalizedSrc.startsWith("/api/images/proxy")
     ) {
       proxiedImages += 1;
-      const proxiedUrl = `/api/images/proxy?url=${encodeURIComponent(rawSrc)}`;
+      const proxiedUrl = `/api/images/proxy?url=${encodeURIComponent(normalizedSrc)}`;
       return tag.replace(
         /\bsrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i,
         `src="${proxiedUrl}"`
