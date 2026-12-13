@@ -1,0 +1,186 @@
+"use client";
+
+import React from "react";
+import {
+  STARLIGHT_PALETTES,
+  type StarlightMode,
+  type StarlightPalette,
+} from "@/lib/themes";
+
+export const STARLIGHT_MODES: Array<{ id: StarlightMode; label: string }> = [
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+  { id: "system", label: "System" },
+];
+
+export const STARLIGHT_DENSITIES = [
+  { id: "comfortable", label: "Comfortable" },
+  { id: "compact", label: "Compact" },
+] as const;
+
+export const STARLIGHT_TEXT_SIZES = [
+  { id: "small", label: "Small" },
+  { id: "default", label: "Default" },
+  { id: "large", label: "Large" },
+] as const;
+
+export function StarlightSegmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  showLabel = true,
+}: {
+  label: string;
+  value: T;
+  options: ReadonlyArray<{ id: T; label: string }>;
+  onChange: (next: T) => void;
+  showLabel?: boolean;
+}) {
+  return (
+    <div className="min-w-0">
+      {showLabel && (
+        <p className="mb-2 text-[13px] font-medium text-[var(--sl-muted-fg)]">
+          {label}
+        </p>
+      )}
+      <div
+        role="radiogroup"
+        aria-label={label}
+        style={{ backgroundColor: "var(--sl-muted)" }}
+        className="flex rounded-full p-1"
+      >
+        {options.map((option) => {
+          const active = option.id === value;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(option.id)}
+              style={
+                active
+                  ? {
+                      backgroundColor: "var(--sl-card)",
+                      color: "var(--sl-fg)",
+                      boxShadow: "var(--sl-shadow-soft)",
+                    }
+                  : { color: "var(--sl-muted-fg)" }
+              }
+              className="h-8 min-w-0 flex-auto truncate rounded-full px-2.5 text-[13px] font-medium transition-all duration-200 cursor-pointer hover:text-[var(--sl-fg)]"
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function AppearanceControls({
+  mode,
+  palette,
+  density,
+  textSize,
+  onChangeMode,
+  onChangePalette,
+  onChangeDensity,
+  onChangeTextSize,
+}: {
+  mode: StarlightMode;
+  palette: StarlightPalette;
+  density: "comfortable" | "compact";
+  textSize: "small" | "default" | "large" | "larger" | "xlarge";
+  onChangeMode: (mode: StarlightMode) => void;
+  onChangePalette: (palette: StarlightPalette) => void;
+  onChangeDensity: (density: "comfortable" | "compact") => void;
+  onChangeTextSize: (size: "small" | "default" | "large") => void;
+}) {
+  const normalizedSize = textSize === "larger" || textSize === "xlarge" ? "large" : textSize;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <StarlightSegmented
+        label="Appearance"
+        value={mode}
+        options={STARLIGHT_MODES}
+        onChange={onChangeMode}
+      />
+
+      <div>
+        <p className="mb-2 text-[13px] font-medium text-[var(--sl-muted-fg)]">
+          Theme
+        </p>
+        <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">
+          {STARLIGHT_PALETTES.map((item) => {
+            const active = item.id === palette;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                data-palette={item.id}
+                onClick={() => onChangePalette(item.id)}
+                style={
+                  active
+                    ? {
+                        backgroundColor: "var(--sl-selected)",
+                        boxShadow: "0 0 0 2px var(--sl-primary)",
+                      }
+                    : undefined
+                }
+                className="group flex flex-col gap-1.5 rounded-2xl p-1.5 text-left transition-all duration-200 hover:bg-[var(--sl-accent)] active:scale-95 cursor-pointer"
+              >
+                <span
+                  style={{
+                    backgroundColor: "var(--sl-canvas)",
+                    borderColor: "var(--sl-border)",
+                  }}
+                  className="flex h-12 items-end gap-1.5 overflow-hidden rounded-xl border p-1.5"
+                >
+                  <span
+                    style={{
+                      backgroundColor: "var(--sl-card)",
+                      boxShadow: "var(--sl-shadow-soft)",
+                    }}
+                    className="flex h-full flex-1 flex-col justify-center gap-1 rounded-md px-1.5"
+                  >
+                    <span
+                      style={{ backgroundColor: "var(--sl-muted)" }}
+                      className="h-1 w-full rounded-full"
+                    />
+                    <span
+                      style={{ backgroundColor: "var(--sl-selected)" }}
+                      className="h-1 w-2/3 rounded-full"
+                    />
+                  </span>
+                  <span className="sl-bg-brand size-4 shrink-0 rounded-full transition-transform duration-200 group-hover:scale-110" />
+                </span>
+                <span className="px-1 text-[13px] font-medium text-[var(--sl-fg)]">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <StarlightSegmented
+        label="Density"
+        value={density}
+        options={STARLIGHT_DENSITIES}
+        onChange={onChangeDensity}
+      />
+
+      <StarlightSegmented
+        label="Text size"
+        value={normalizedSize}
+        options={STARLIGHT_TEXT_SIZES}
+        onChange={onChangeTextSize}
+      />
+    </div>
+  );
+}

@@ -10,11 +10,11 @@ export function SectionHeader({
   description: string;
 }) {
   return (
-    <div className="mb-8">
-      <h1 className="text-[26px] leading-8 font-semibold tracking-[-0.015em] text-[var(--env-text)]">
+    <div className="mb-6">
+      <h2 className="text-2xl font-semibold tracking-tight text-[var(--env-text)]">
         {title}
-      </h1>
-      <p className="mt-2 text-[14px] leading-relaxed text-[var(--env-muted)] max-w-[560px]">
+      </h2>
+      <p className="mt-1 text-sm text-[var(--sl-ink-secondary,var(--env-muted))] max-w-[560px]">
         {description}
       </p>
     </div>
@@ -33,17 +33,17 @@ export function ActionButton({
 }) {
   const sizeCls =
     size === "sm"
-      ? "min-h-[36px] sm:min-h-0 h-8 px-2.5 text-xs rounded-lg gap-1.5"
-      : "min-h-[42px] sm:min-h-0 h-9 px-3.5 text-[13px] rounded-lg gap-1.5";
+      ? "min-h-[36px] sm:min-h-0 h-8 px-3 text-xs rounded-full gap-1.5"
+      : "min-h-[42px] sm:min-h-0 h-9 px-3.5 text-sm rounded-full gap-2";
 
   const variantCls =
     variant === "primary"
-      ? "btn-zinq-primary font-semibold shadow-2xs shadow-black/10 [box-shadow:inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(0,0,0,0.06)]"
+      ? "sl-bg-brand font-semibold transition-all duration-200 hover:brightness-110 active:scale-95 active:brightness-95"
       : variant === "secondary"
-      ? "border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[#11151B] dark:text-[#EEF1EA] font-medium shadow-2xs hover:bg-[var(--env-row-hover)] zinq-press"
+      ? "bg-[var(--env-card-bg)] text-[var(--env-text)] font-medium ring-1 ring-[var(--env-card-border)] shadow-[var(--sl-shadow-soft)] hover:bg-[var(--env-row-hover)] transition-all duration-200 active:scale-95"
       : variant === "danger"
-      ? "border border-transparent text-red-600 dark:text-red-400 font-medium hover:bg-red-500/10 hover:border-red-500/20 zinq-press"
-      : "text-[var(--env-muted)] hover:text-[#11151B] dark:hover:text-[#EEF1EA] hover:bg-[var(--env-row-hover)] font-medium zinq-press";
+      ? "border border-transparent text-red-600 dark:text-red-400 font-medium hover:bg-red-500/10 hover:border-red-500/20 transition-all duration-200 active:scale-95"
+      : "text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] font-medium transition-all duration-200 active:scale-95";
 
   return (
     <button
@@ -66,18 +66,18 @@ export function SettingCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="pt-10 first:pt-0 space-y-5">
+    <section className="pt-8 first:pt-0 space-y-3">
       <div>
-        <h2 className="text-[16px] leading-6 font-semibold tracking-[-0.01em] text-[var(--env-text)]">
+        <h3 className="text-sm font-semibold text-[var(--env-text)]">
           {title}
-        </h2>
+        </h3>
         {description && (
-          <p className="mt-1 text-[13.5px] text-[var(--env-muted)] max-w-[560px]">
+          <p className="mt-0.5 text-[13px] text-[var(--env-muted)] max-w-[560px]">
             {description}
           </p>
         )}
       </div>
-      <div className="divide-y divide-[var(--env-card-border)]">{children}</div>
+      <div className="divide-y divide-[var(--env-border-subtle)]">{children}</div>
     </section>
   );
 }
