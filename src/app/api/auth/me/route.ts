@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { setSignedInHint } from "@/lib/security/signed-in-hint";
+import { setSignedInHint, siteHintStart } from "@/lib/security/signed-in-hint";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import {
@@ -90,6 +90,8 @@ export async function GET(req: NextRequest) {
   const userAvatarUrl = getUserAvatar(db, user.id);
 
   const res = NextResponse.json({
+    // Round trip that tells zinq.im and zinqmail.app someone is signed in (once per browser).
+    siteHintUrl: siteHintStart(hintHost, hintSecure, true),
     edition,
     planLabel: planLabelFor(db, user, edition),
     individualTier: getIndividualTier(db, user),

@@ -405,3 +405,31 @@ test("every email Zinq Mail sends itself uses the branded layout", () => {
   assert.match(code.text, /482913/);
   assert.ok(code.html.indexOf("482913") < code.html.indexOf("It expires"));
 });
+
+import { siteHintNext, siteHintStart } from "../src/lib/security/signed-in-hint";
+import { FREE_DOMAINS } from "../src/lib/free/constants";
+
+test("signed-in marker round trip: only our own sites, in order, ending at the webmail", () => {
+  const start = siteHintStart("app.zinqmail.com", true, true);
+  assert.equal(start, `https://${FREE_DOMAINS[0]}/api/site-hint?s=1&i=0&back=app.zinqmail.com`);
+  // Self-hosted installs and plain http never start it.
+  assert.equal(siteHintStart("mail.acme.test", true, true), null);
+  assert.equal(siteHintStart("app.zinqmail.com", false, true), null);
+
+  let url = start!;
+  const visited: string[] = [];
+  for (let guard = 0; guard < 10 && url.includes("/api/site-hint"); guard++) {
+    const u = new URL(url);
+    visited.push(u.hostname);
+    url = siteHintNext({ host: u.hostname, index: Number(u.searchParams.get("i")), signedIn: true, back: u.searchParams.get("back") || "" })!;
+  }
+  assert.deepEqual(visited, [...FREE_DOMAINS]);
+  assert.equal(url, "https://app.zinqmail.com/");
+
+  // Never an open redirect: a return address that is not ours is refused, as is the wrong host.
+  assert.equal(siteHintNext({ host: FREE_DOMAINS[0], index: 0, signedIn: true, back: "evil.example" }), null);
+  assert.equal(siteHintNext({ host: FREE_DOMAINS[0], index: 0, signedIn: true, back: "zinqmail.com.evil.example" }), null);
+  assert.equal(siteHintNext({ host: FREE_DOMAINS[0], index: 0, signedIn: true, back: "app.zinqmail.com/@evil.example" }), null);
+  assert.equal(siteHintNext({ host: "evil.example", index: 0, signedIn: true, back: "app.zinqmail.com" }), null);
+  assert.equal(siteHintNext({ host: FREE_DOMAINS[0], index: 99, signedIn: true, back: "app.zinqmail.com" }), null);
+});
