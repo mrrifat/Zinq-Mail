@@ -31,6 +31,12 @@ export interface SystemEmail {
   action?: { label: string; url: string };
   /** Small print under the button. */
   footnote?: string;
+  /** Why the reader got this, shown under the card. */
+  sentBecause?: string;
+  /** Replies go here instead of the no-reply address. */
+  replyTo?: string;
+  /** Sender name shown in the inbox; "Zinq Mail" when not set. */
+  fromName?: string;
 }
 
 export function renderSystemEmail(mail: SystemEmail): { text: string; html: string } {
@@ -40,14 +46,30 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
     ...(mail.footnote ? [mail.footnote] : []),
     "Zinq Mail",
   ].join("\n\n");
-  const paras = mail.paragraphs.map((p) => `<p style="margin:0 0 12px">${escapeHtml(p)}</p>`).join("");
+  const paras = mail.paragraphs
+    .map((p) => `<p style="margin:0 0 14px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .join("");
   const button = mail.action
-    ? `<p style="margin:16px 0"><a href="${escapeHtml(mail.action.url)}" style="display:inline-block;background:#C94A1E;color:#ffffff;text-decoration:none;font-weight:500;padding:9px 16px;border-radius:6px">${escapeHtml(mail.action.label)}</a></p>`
+    ? `<p style="margin:22px 0 8px"><a href="${escapeHtml(mail.action.url)}" style="display:inline-block;background:#C94A1E;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:999px">${escapeHtml(mail.action.label)}</a></p>`
     : "";
   const foot = mail.footnote
-    ? `<p style="margin:12px 0 0;font-size:13px;color:#4B5563">${escapeHtml(mail.footnote)}</p>`
+    ? `<p style="margin:16px 0 0;font-size:13px;line-height:1.55;color:#5A6370">${escapeHtml(mail.footnote)}</p>`
     : "";
-  const html = `<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111827;max-width:480px">${paras}${button}${foot}</div>`;
+  // One branded layout for every email Zinq Mail sends itself: logo, a
+  // white card on a soft grey page, copper button, quiet footer. Tables and
+  // inline styles only, so it looks the same in every mail app.
+  const site = webmailUrl();
+  const html = `<div style="margin:0;padding:24px 12px;background:#F2F4F7;font-family:Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto">
+<tr><td style="padding:0 4px 14px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td><img src="${escapeHtml(site)}/icon-192.png" width="28" height="28" alt="" style="display:block;border-radius:7px"></td>
+<td style="padding-left:9px;font-size:16px;font-weight:600;letter-spacing:-0.01em;color:#11151B">Zinq Mail</td>
+</tr></table>
+</td></tr>
+<tr><td style="background:#ffffff;border-radius:18px;padding:26px 26px 22px;font-size:15px;line-height:1.6;color:#11151B">${paras}${button}${foot}</td></tr>
+<tr><td style="padding:14px 6px 0;font-size:12px;line-height:1.5;color:#7A828E">${escapeHtml(mail.sentBecause || "You got this email because of something that happened in a Zinq Mail account.")}<br>Zinq Mail. Business email that just works.</td></tr>
+</table></div>`;
   return { text, html };
 }
 
@@ -60,7 +82,8 @@ export async function sendSystemEmail(mail: SystemEmail): Promise<boolean> {
     const { deliverViaTransport } = await import("./outbound-queue");
     await deliverViaTransport({
       fromEmail: `no-reply@${domain}`,
-      fromName: "Zinq Mail",
+      fromName: (mail.fromName || "Zinq Mail").replace(/[\r\n"<>]/g, " ").slice(0, 80),
+      replyTo: mail.replyTo,
       to: [to],
       cc: [],
       bcc: [],

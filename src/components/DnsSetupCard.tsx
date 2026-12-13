@@ -57,6 +57,8 @@ export function DnsSetupCard({
   const [webEmail, setWebEmail] = useState("");
   const [webNote, setWebNote] = useState("");
   const [helperCopied, setHelperCopied] = useState(false);
+  const [helperSending, setHelperSending] = useState(false);
+  const [helperStatus, setHelperStatus] = useState("");
 
   const [plan, setPlan] = useState<ConnectPlan | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
@@ -155,6 +157,20 @@ export function DnsSetupCard({
       )
     );
     return `${window.location.origin}/dns-helper?data=${encodeURIComponent(payload)}`;
+  }
+
+  // Email the helper link to the web person from Zinq Mail; replies go to this admin.
+  async function sendHelperEmail() {
+    setHelperSending(true);
+    setHelperStatus("");
+    const res = await fetch(`/api/domains/${domain.id}/helper-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to: webEmail.trim(), note: webNote.trim(), url: buildHelperUrl() }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    setHelperSending(false);
+    setHelperStatus(res?.ok ? `Sent to ${webEmail.trim()}. Their reply comes to your inbox.` : data?.error || "The email could not be sent.");
   }
 
   async function pushToCloudflare(e: React.FormEvent) {
@@ -422,7 +438,7 @@ export function DnsSetupCard({
               type="email"
               value={webEmail}
               onChange={(e) => setWebEmail(e.target.value)}
-              placeholder="webmaster@agency.com (optional)"
+              placeholder="Their email address"
               className="px-3 py-2 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] dark:bg-zinc-900 text-xs"
             />
             <input
@@ -455,6 +471,16 @@ export function DnsSetupCard({
               {helperCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {helperCopied ? "Copied helper link" : "Copy DNS helper link & note"}
             </button>
+            <button
+              type="button"
+              disabled={helperSending || !webEmail.trim()}
+              onClick={sendHelperEmail}
+              title={webEmail.trim() ? "Email the link to this person" : "Enter their email address first"}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {helperSending ? "Sending" : "Email it to them"}
+            </button>
             <a
               href={buildHelperUrl()}
               target="_blank"
@@ -464,6 +490,11 @@ export function DnsSetupCard({
               Preview helper page
             </a>
           </div>
+          {helperStatus && (
+            <p role="status" className="text-xs text-[var(--env-muted)]">
+              {helperStatus}
+            </p>
+          )}
         </div>
       )}
 

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { setSignedInHint } from "@/lib/security/signed-in-hint";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import {
@@ -15,7 +16,9 @@ import { listOrgLabels } from "@/lib/labels/org-labels";
 import { getIndividualTier } from "@/lib/free/personal";
 import { getOrgUsageSummary } from "@/lib/cloud/plans";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const hintHost = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
+  const hintSecure = (req.headers.get("x-forwarded-proto") || req.nextUrl.protocol).startsWith("https");
   const db = getDb();
   const edition = getZinqEdition();
 
@@ -36,7 +39,7 @@ export async function GET() {
           .prepare("SELECT id, name, verified FROM domains ORDER BY created_at ASC")
           .all() as { id: string; name: string; verified: number }[]);
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       edition,
       user: null,
       hasUsers: userCount > 0,
@@ -44,6 +47,8 @@ export async function GET() {
       allowSignup,
       demoEnabled: isDemoModeEnabled(),
     });
+    setSignedInHint(res, hintHost, hintSecure, false);
+    return res;
   }
 
   const domains = db
@@ -84,7 +89,7 @@ export async function GET() {
   const branding = getOrgBranding(db, user.org_id || "org-default");
   const userAvatarUrl = getUserAvatar(db, user.id);
 
-  return NextResponse.json({
+  const res = NextResponse.json({
     edition,
     planLabel: planLabelFor(db, user, edition),
     individualTier: getIndividualTier(db, user),
@@ -100,6 +105,8 @@ export async function GET() {
     sharedInboxes,
     allowSignup,
   });
+  setSignedInHint(res, hintHost, hintSecure, true);
+  return res;
 }
 
 /** Plan shown in the account menu: Free, Personal, or the business plan's name. */

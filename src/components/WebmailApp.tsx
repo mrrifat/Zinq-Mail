@@ -66,6 +66,7 @@ import {
   ChevronRight,
   Filter,
   PanelRight,
+  PanelLeft,
   ArrowUpCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -338,6 +339,22 @@ export function WebmailApp({
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [rightRailOpen, setRightRailOpen] = useState(false);
+  // Desktop: hide the left menu (Mail, Calendar, Contacts...) and the folder list for more reading room.
+  const [leftHidden, setLeftHidden] = useState(false);
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem("zinq_left_hidden") === "1") setLeftHidden(true);
+    } catch {}
+  }, []);
+  function toggleLeftHidden() {
+    setLeftHidden((v) => {
+      try {
+        localStorage.setItem("zinq_left_hidden", v ? "0" : "1");
+      } catch {}
+      return !v;
+    });
+  }
 
   // Search filters
   const [searchFiltersOpen, setSearchFiltersOpen] = useState(false);
@@ -1282,8 +1299,36 @@ export function WebmailApp({
   }
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    onRefreshSession();
+    const res = await fetch("/api/auth/logout", { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    // Another account was signed in here too: reload straight into it.
+    if (data?.switchedTo) window.location.assign("/");
+    else onRefreshSession();
+  }
+
+  // Other accounts signed in on this browser (account switching).
+  const [otherAccounts, setOtherAccounts] = useState<Array<{ userId: string; email: string; name: string; avatarColor: string }>>([]);
+  useEffect(() => {
+    fetch("/api/auth/accounts")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.accounts)) setOtherAccounts(d.accounts);
+      })
+      .catch(() => {});
+  }, []);
+  async function switchAccount(userId: string) {
+    const res = await fetch("/api/auth/accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId }),
+    }).catch(() => null);
+    if (res?.ok) {
+      window.location.assign("/");
+      return;
+    }
+    const data = res ? await res.json().catch(() => ({})) : {};
+    showToast(data?.error || "Could not switch account");
+    setOtherAccounts((prev) => prev.filter((a) => a.userId !== userId));
   }
 
   function openReply(msg: MessageDetail, forward = false, all = false) {
@@ -1524,6 +1569,30 @@ export function WebmailApp({
           >
             <Menu className="h-5 w-5" />
           </button>
+          <button
+            type="button"
+            onClick={toggleLeftHidden}
+            className="hidden lg:flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition-all duration-200 active:scale-90 cursor-pointer"
+            title={leftHidden ? "Show menu and folders" : "Hide menu and folders"}
+            aria-label={leftHidden ? "Show menu and folders" : "Hide menu and folders"}
+            aria-pressed={leftHidden}
+          >
+            <PanelLeft className="h-[17px] w-[17px]" />
+          </button>
+          {leftHidden && (
+            <button
+              type="button"
+              onClick={() => {
+                setComposeInitial(undefined);
+                setComposeOpen(true);
+              }}
+              className="hidden lg:flex size-9 shrink-0 items-center justify-center rounded-full sl-bg-brand cursor-pointer"
+              title="New message"
+              aria-label="New message"
+            >
+              <PenSquare className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          )}
           {isLightSidebar ? (
             <>
               <img
@@ -1976,6 +2045,34 @@ export function WebmailApp({
                     </>
                   )}
                   <div className="border-t border-[var(--env-card-border)] my-1" />
+                  {otherAccounts.map((a) => (
+                    <button
+                      key={a.userId}
+                      type="button"
+                      onClick={() => void switchAccount(a.userId)}
+                      title={`Switch to ${a.email}`}
+                      className="w-full px-3 py-2 rounded-xl text-xs flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition cursor-pointer text-left"
+                    >
+                      <span
+                        style={{ backgroundColor: a.avatarColor || "var(--env-muted)" }}
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white"
+                      >
+                        {(a.name || a.email).slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{a.name}</span>
+                        <span className="block truncate text-[11px] text-[var(--env-muted)]">{a.email}</span>
+                      </span>
+                    </button>
+                  ))}
+                  <a
+                    href="/login?add=1"
+                    className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    {otherAccounts.length ? "Add another account" : "Switch account"}
+                  </a>
+                  <div className="border-t border-[var(--env-card-border)] my-1" />
                   <button
                     type="button"
                     onClick={() => {
@@ -2000,7 +2097,7 @@ export function WebmailApp({
         {/* Starlight left workspace rail (desktop) */}
         <nav
           aria-label="Workspace"
-          className="hidden md:flex w-18 shrink-0 flex-col justify-start gap-1 py-4 pl-2 pr-0"
+          className={`hidden ${leftHidden ? "md:flex lg:hidden" : "md:flex"} w-18 shrink-0 flex-col justify-start gap-1 py-4 pl-2 pr-0`}
         >
           <button
             type="button"
@@ -2092,7 +2189,7 @@ export function WebmailApp({
           }}
           className={`${
             sidebarOpen ? "translate-x-0 shadow-[var(--sl-shadow-float)]" : "-translate-x-full lg:translate-x-0"
-          } fixed lg:static inset-y-0 left-0 z-40 w-68 lg:w-60 px-4 pb-4 lg:bg-transparent flex flex-col shrink-0 transition-transform duration-300 ease-out lg:transition-none`}
+          } fixed lg:static inset-y-0 left-0 z-40 w-68 lg:w-60 px-4 pb-4 lg:bg-transparent ${leftHidden ? "flex lg:hidden" : "flex"} flex-col shrink-0 transition-transform duration-300 ease-out lg:transition-none`}
         >
           <div className="lg:hidden h-14 flex items-center justify-between px-4">
             {isLightSidebar ? (

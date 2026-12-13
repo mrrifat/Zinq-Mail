@@ -8,6 +8,7 @@ import { getClientIp } from "../rate-limit";
 import { recordEeAuditIfActive } from "../ee-guard";
 import { logSecurityEvent, type SecurityEventType } from "./events";
 import { maybeSendLoginAlert } from "./login-alerts";
+import { ACCOUNTS_COOKIE, nextAccountsCookie, parseAccountsCookie } from "./account-switch";
 
 /** What every sign-in path (password, 2FA setup, passkey) needs about the user. */
 export interface LoginUser {
@@ -51,6 +52,18 @@ export async function completeLogin(
     maxAge: 60 * 60 * 24 * 14,
     secure: isHttps(req),
   });
+  // Signing in while another account is open keeps that one for switching.
+  const previous = req.cookies.get(SESSION_COOKIE)?.value;
+  const others = parseAccountsCookie(req.cookies.get(ACCOUNTS_COOKIE)?.value);
+  if (previous || others.length) {
+    res.cookies.set(ACCOUNTS_COOKIE, await nextAccountsCookie(db, others, previous, user.id), {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 14,
+      secure: isHttps(req),
+    });
+  }
   return res;
 }
 

@@ -28,6 +28,12 @@ export default function HomePage() {
   const [orgLogoUrl, setOrgLogoUrl] = useState("");
   const [userAvatarUrl, setUserAvatarUrl] = useState("");
   const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
+  // /login?add=1: sign in to another account while keeping this one (account switching).
+  const [addingAccount, setAddingAccount] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).get("add") === "1") setAddingAccount(true);
+  }, []);
 
   useEffect(() => {
     const saved = resolveActiveTheme();
@@ -101,7 +107,7 @@ export default function HomePage() {
     );
   }
 
-  if (!user) {
+  if (!user || addingAccount) {
     return (
       <AuthView
         domains={domains}
@@ -110,7 +116,13 @@ export default function HomePage() {
         demoEnabled={demoEnabled}
         themeId={themeId}
         onSelectTheme={handleSelectTheme}
-        onSuccess={loadSession}
+        onSuccess={() => {
+          if (addingAccount) {
+            window.history.replaceState(null, "", "/");
+            setAddingAccount(false);
+          }
+          void loadSession();
+        }}
       />
     );
   }
