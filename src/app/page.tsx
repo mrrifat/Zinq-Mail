@@ -65,6 +65,16 @@ export default function HomePage() {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
+        // Once per browser, pass through the other Zinq sites so their menus know someone is signed in.
+        if (data.user && typeof data.siteHintUrl === "string") {
+          try {
+            if (localStorage.getItem("zinq_sites_told") !== "1") {
+              localStorage.setItem("zinq_sites_told", "1");
+              window.location.assign(data.siteHintUrl);
+              return;
+            }
+          } catch {}
+        }
         setUser(data.user || null);
         setDomains(data.domains || []);
         setLabels(data.labels || []);

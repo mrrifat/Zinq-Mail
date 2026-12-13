@@ -159,7 +159,9 @@ async function route(req: NextRequest): Promise<NextResponse> {
       pathname.startsWith("/.well-known/") ||
       // The maintenance gate must work on this host, or its cookie lands on zinqmail.com.
       pathname === "/gate" ||
-      pathname.startsWith("/api/gate")
+      pathname.startsWith("/api/gate") ||
+      // Sign-in round trip stop: sets this site's "signed in" marker (signed-in-hint.ts).
+      pathname === "/api/site-hint"
     ) {
       return NextResponse.next();
     }

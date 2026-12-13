@@ -1307,8 +1307,14 @@ export function WebmailApp({
     const res = await fetch("/api/auth/logout", { method: "POST" });
     const data = await res.json().catch(() => ({}));
     // Another account was signed in here too: reload straight into it.
-    if (data?.switchedTo) window.location.assign("/");
-    else onRefreshSession();
+    if (data?.switchedTo) return window.location.assign("/");
+    try {
+      if (typeof data?.siteHintUrl === "string" && localStorage.getItem("zinq_sites_told") === "1") {
+        localStorage.removeItem("zinq_sites_told");
+        return window.location.assign(data.siteHintUrl);
+      }
+    } catch {}
+    onRefreshSession();
   }
 
   // Other accounts signed in on this browser (account switching).
