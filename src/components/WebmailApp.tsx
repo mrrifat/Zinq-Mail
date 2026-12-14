@@ -1,6 +1,8 @@
 "use client";
 
 import { buildForwardBody, buildReplyBody } from "@/lib/mail/quote";
+import { ConversationSummary } from "./ConversationSummary";
+import type { SignatureDesign } from "@/lib/mail/signature-design";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarInviteCard } from "./CalendarInviteCard";
 import { DetectedEventBanner } from "./DetectedEventBanner";
@@ -71,6 +73,7 @@ import {
   PanelRight,
   PanelLeft,
   ArrowUpCircle,
+  ListChecks,
 } from "lucide-react";
 import Link from "next/link";
 import type {
@@ -331,6 +334,8 @@ export function WebmailApp({
   const [contactsOpen, setContactsOpen] = useState(false);
   const [aiCleanupOpen, setAiCleanupOpen] = useState(false);
   const [aiSummary, setAiSummary] = useState<string>("");
+  // Message id of the conversation whose AI summary is open, or "".
+  const [threadSummaryFor, setThreadSummaryFor] = useState("");
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [smartReplies, setSmartReplies] = useState<string[]>([]);
   const [language, setLanguage] = useState<string>("en");
@@ -402,7 +407,23 @@ export function WebmailApp({
     perAddressSignatures: Record<string, string>;
     defaultFromAddress: string;
     undoSendSeconds: number;
+    signatures: Array<{ id: string; content: string; design?: SignatureDesign }>;
+    defaultNewSignatureId: string;
+    defaultReplySignatureId: string;
+    signatureOnReply: boolean;
+    alwaysShowCcBcc: boolean;
+    askNoSubject: boolean;
+    askMissingAttachment: boolean;
+    defaultReplyMode: "reply" | "reply_all";
   }>({
+    alwaysShowCcBcc: false,
+    askNoSubject: true,
+    askMissingAttachment: true,
+    defaultReplyMode: "reply",
+    signatures: [],
+    defaultNewSignatureId: "",
+    defaultReplySignatureId: "",
+    signatureOnReply: true,
     perAddressSignatures: {},
     defaultFromAddress: "",
     undoSendSeconds: 5,
@@ -991,6 +1012,14 @@ export function WebmailApp({
             perAddressSignatures: d.preferences.perAddressSignatures || {},
             defaultFromAddress: d.preferences.defaultFromAddress || "",
             undoSendSeconds: d.preferences.undoSendSeconds ?? 5,
+            signatures: Array.isArray(d.preferences.signatures) ? d.preferences.signatures : [],
+            defaultNewSignatureId: d.preferences.defaultNewSignatureId || "",
+            defaultReplySignatureId: d.preferences.defaultReplySignatureId || "",
+            signatureOnReply: d.preferences.signatureOnReply !== false,
+            alwaysShowCcBcc: Boolean(d.preferences.alwaysShowCcBcc),
+            askNoSubject: d.preferences.askNoSubject !== false,
+            askMissingAttachment: d.preferences.askMissingAttachment !== false,
+            defaultReplyMode: d.preferences.defaultReplyMode === "reply_all" ? "reply_all" : "reply",
           });
         }
       })
@@ -1106,7 +1135,7 @@ export function WebmailApp({
         setSettingsOpen(true);
       } else if (e.key === "r" && detail?.message) {
         e.preventDefault();
-        openReply(detail.message, false);
+        openReply(detail.message, false, composePrefs.defaultReplyMode === "reply_all");
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -1374,7 +1403,7 @@ export function WebmailApp({
         : msg.subject.startsWith("Re:")
           ? msg.subject
           : `Re: ${msg.subject}`,
-      textBody: (forward ? buildForwardBody : buildReplyBody)(quoteSource),
+      quotedText: (forward ? buildForwardBody : buildReplyBody)(quoteSource),
       inReplyTo: forward ? undefined : msg.message_id_header,
       threadId: forward ? undefined : msg.thread_id,
     });
@@ -3773,7 +3802,7 @@ export function WebmailApp({
                       </button>
                       <button
                         type="button"
-                        onClick={() => openReply(detail.message, false)}
+                        onClick={() => openReply(detail.message, false, composePrefs.defaultReplyMode === "reply_all")}
                         style={{
                           backgroundColor: "var(--env-card-bg)",
                           borderColor: "var(--env-card-border)",
@@ -3808,6 +3837,21 @@ export function WebmailApp({
                         <Forward className="h-4 w-4" />
                         <span className="hidden @2xl:inline">Forward</span>
                       </button>
+                      {!detail.sharedCollab && !activeSharedId && !activeDelegateId && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setThreadSummaryFor((cur) => (cur === detail.message.id ? "" : detail.message.id))
+                          }
+                          aria-pressed={threadSummaryFor === detail.message.id}
+                          className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                          title="Summarize this conversation"
+                          aria-label="Summarize this conversation"
+                        >
+                          <ListChecks className="h-4 w-4" />
+                          <span className="hidden @3xl:inline">Summarize</span>
+                        </button>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-0.5 @md:gap-1 min-w-0">
@@ -4211,6 +4255,13 @@ export function WebmailApp({
                         />
                       )}
 
+                      {threadSummaryFor === detail.message.id && (
+                        <ConversationSummary
+                          messageId={detail.message.id}
+                          onClose={() => setThreadSummaryFor("")}
+                        />
+                      )}
+
                       {detail.thread.map((msg, idx) =>
                         idx < detail.thread.length - 1 &&
                         msg.is_read !== 0 &&
@@ -4482,7 +4533,7 @@ export function WebmailApp({
                         <div className="px-3 pb-2.5 flex items-center justify-between gap-2">
                           <button
                             type="button"
-                            onClick={() => openReply(detail.message, false)}
+                            onClick={() => openReply(detail.message, false, composePrefs.defaultReplyMode === "reply_all")}
                             className="h-9 px-3.5 rounded-full text-sm font-medium text-[var(--sl-ink-secondary,var(--env-muted))] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer transition"
                           >
                             Open full editor
@@ -4542,6 +4593,13 @@ export function WebmailApp({
           fromName={user.name}
           fromEmail={user.email}
           signature={user.signature}
+          signatures={composePrefs.signatures}
+          defaultNewSignatureId={composePrefs.defaultNewSignatureId}
+          defaultReplySignatureId={composePrefs.defaultReplySignatureId}
+          signatureOnReply={composePrefs.signatureOnReply}
+          alwaysShowCcBcc={composePrefs.alwaysShowCcBcc}
+          askNoSubject={composePrefs.askNoSubject}
+          askMissingAttachment={composePrefs.askMissingAttachment}
           perAddressSignatures={composePrefs.perAddressSignatures}
           defaultFromAddress={composePrefs.defaultFromAddress}
           undoSendSeconds={composePrefs.undoSendSeconds}

@@ -3,6 +3,8 @@
 import { use, useEffect, useMemo, useState } from "react";
 import { CalendarCheck, Clock } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
+import { bookingIcs, googleCalendarUrl } from "@/lib/calendar/booking-links";
+import { SITE_URL } from "@/lib/marketing/site";
 
 interface PageInfo {
   title: string;
@@ -29,6 +31,7 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [booked, setBooked] = useState("");
+  const [bookedEnd, setBookedEnd] = useState("");
 
   useEffect(() => {
     applyZinqTheme(resolveActiveTheme(), { persist: false });
@@ -84,7 +87,22 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
       }
       return;
     }
+    setBookedEnd(data.endAt || "");
     setBooked(data.startAt);
+  }
+
+  const meetingTitle = info ? `${info.title} with ${info.ownerName}` : "";
+  const meetingEnd = bookedEnd || (booked && info ? new Date(new Date(booked).getTime() + info.durationMin * 60_000).toISOString() : "");
+  function downloadIcs() {
+    const blob = new Blob([bookingIcs(meetingTitle, booked, meetingEnd, "Booked with Zinq Mail")], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "meeting.ics";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const fieldCls =
@@ -94,10 +112,12 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
   return (
     <div style={{ backgroundColor: "var(--env-canvas-bg)", color: "var(--env-text)" }} className="min-h-screen">
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-8 sm:py-12">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/zinq-logo.svg" alt="Zinq Mail" width={296} height={72} className="h-6 w-auto dark:hidden" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/zinq-logo-dark.svg" alt="Zinq Mail" width={296} height={72} className="hidden h-6 w-auto dark:block" />
+        <a href={SITE_URL} className="inline-block rounded-md" aria-label="Zinq Mail home">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/zinq-logo.svg" alt="Zinq Mail" width={296} height={72} className="h-6 w-auto dark:hidden" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/zinq-logo-dark.svg" alt="Zinq Mail" width={296} height={72} className="hidden h-6 w-auto dark:block" />
+        </a>
 
         {missing ? (
           <div className={card}>
@@ -111,8 +131,26 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
             <CalendarCheck className="h-7 w-7 text-[var(--env-accent-ink)]" />
             <h1 className="mt-3 text-xl font-semibold tracking-tight">You&apos;re booked</h1>
             <p className="mt-1 text-sm text-[var(--env-muted)]">
-              {info.title} with {info.ownerName}, {fmtLong(booked)} ({myZone}). {info.ownerName} has it in their calendar.
+              {info.title} with {info.ownerName}, {fmtLong(booked)} ({myZone}). {info.ownerName} has it in their calendar,
+              and we&apos;ve emailed you the details.
             </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a
+                href={googleCalendarUrl(meetingTitle, booked, meetingEnd, "Booked with Zinq Mail")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-10 items-center rounded-full px-5 text-sm font-semibold sl-btn-primary"
+              >
+                Add to Google Calendar
+              </a>
+              <button
+                type="button"
+                onClick={downloadIcs}
+                className="inline-flex h-10 items-center rounded-full border border-[var(--env-card-border)] px-5 text-sm font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
+              >
+                Download calendar file
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -220,6 +258,14 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
             {!slot && error && <p className="px-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
           </>
         )}
+
+        <p className="px-1 pt-2 text-center text-xs text-[var(--env-muted)]">
+          Scheduling by{" "}
+          <a href={SITE_URL} className="font-medium text-[var(--env-text)] underline-offset-2 hover:underline">
+            Zinq Mail
+          </a>
+          , private email with a calendar and your own booking page.
+        </p>
       </main>
     </div>
   );

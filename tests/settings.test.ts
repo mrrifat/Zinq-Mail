@@ -213,3 +213,23 @@ test("motion is saved per account, defaults to device preference, and rejects in
   assert.throws(() => saveUserPreferences(first.db, first.userId, { motion: "invalid" as "off" }));
   assert.equal(getUserPreferences(first.db, first.userId).motion, "subtle");
 });
+
+test("preferences: saving one setting never resets the others", async () => {
+  const { parsePreferencesPatch, DEFAULT_USER_PREFERENCES } = await import("../src/lib/settings/preferences");
+  const patch = parsePreferencesPatch({ aiAssist: true });
+  assert.ok(patch.success);
+  assert.deepEqual(patch.success && patch.data, { aiAssist: true }, "only what was sent comes back");
+  const merged = {
+    ...DEFAULT_USER_PREFERENCES,
+    signatures: [{ id: "s1", name: "Work", content: "Rifat" }],
+    defaultNewSignatureId: "s1",
+    signatureOnReply: false,
+    ...(patch.success ? patch.data : {}),
+  };
+  assert.equal(merged.signatures.length, 1);
+  assert.equal(merged.defaultNewSignatureId, "s1");
+  assert.equal(merged.signatureOnReply, false);
+  assert.equal(merged.aiAssist, true);
+  assert.equal(parsePreferencesPatch({ density: "nope" }).success, false, "bad values are still refused");
+  assert.equal(DEFAULT_USER_PREFERENCES.signatureOnReply, true);
+});

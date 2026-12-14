@@ -1,4 +1,4 @@
-import { ZINQ_PLANS } from "@/lib/cloud/plans";
+import { TRIAL_DAILY_SEND_PER_MAILBOX, TRIAL_DAILY_SEND_PER_ORG, ZINQ_PLANS } from "@/lib/cloud/plans";
 import { ACCOUNT_DELETE_GRACE_DAYS } from "@/lib/account/deletion";
 import { ORG_DELETE_GRACE_DAYS } from "@/lib/account/org-deletion";
 import { PERSONAL_PRICE_MONTHLY_USD, TIER_LIMITS } from "@/lib/free/personal";
@@ -31,7 +31,7 @@ const GB = 1024 * 1024 * 1024;
 const personalGb = TIER_LIMITS.personal.storageBytes / GB;
 const freeGb = TIER_LIMITS.free.storageBytes / GB;
 const SITES = "zinqmail.com, app.zinqmail.com, mail.zinqmail.com, zinqmail.app and zinq.im";
-const sendLimits = `Fair-use sending limits apply per mailbox per day (external recipients): Zinq Free ${P.free.dailySendLimitPerMailbox} (${P.free.firstWeekSendLimitPerMailbox} during the first 7 days), Solo, Team and Business ${P.business.dailySendLimitPerMailbox}, Scale ${P.scale.dailySendLimitPerMailbox}, Enterprise ${P.enterprise.dailySendLimitPerMailbox}.`;
+const sendLimits = `Fair-use sending limits apply per mailbox per day (external recipients): Zinq Free ${P.free.dailySendLimitPerMailbox} (${P.free.firstWeekSendLimitPerMailbox} during the first 7 days), Solo, Team and Business ${P.business.dailySendLimitPerMailbox}, Scale ${P.scale.dailySendLimitPerMailbox}, Enterprise ${P.enterprise.dailySendLimitPerMailbox}. While an organisation is on its free trial, each mailbox can email ${TRIAL_DAILY_SEND_PER_MAILBOX} outside recipients a day and the organisation ${TRIAL_DAILY_SEND_PER_ORG} in total.`;
 
 /* ------------------------------------------------------------------ */
 /* Terms of Service                                                    */
@@ -119,7 +119,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     blocks: [
       {
         list: [
-          "New Zinq Cloud organisations get a 14-day free trial. No card is needed during the trial. To keep using a paid plan after it, choose a plan and pay. Zinq Personal has no trial, because Zinq Free is free to use for as long as you like.",
+          "New Zinq Cloud organisations get a 14-day free trial. No card is needed during the trial. To keep using a paid plan after it, choose a plan and pay. During the trial, mail sent from webmail carries a short \"Sent with Zinq Mail\" line, which goes away once you pay. Zinq Personal has no trial, because Zinq Free is free to use for as long as you like.",
           "Payments are handled by our reseller and Merchant of Record, Creem (creem.io). Creem's checkout terms also apply to your purchase, and your receipt and invoice come from Creem.",
           "Plans are billed monthly or yearly, in advance, and renew automatically until you cancel. You can cancel any time. Cancelling stops future charges, and you keep access until the end of the period you paid for.",
           "Where we offer a one-time payment for one year, it does not renew by itself. Access to the paid plan ends when that year is over unless you pay again.",

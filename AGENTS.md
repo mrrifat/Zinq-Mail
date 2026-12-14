@@ -136,3 +136,11 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 - Keep motion brief and scoped to menus or section changes; preserve existing URLs, env-driven names and authorization in visual refinements.
 
 Log retention (`src/lib/maintenance/cleanup.ts`, `RETENTION_DAYS`): housekeeping deletes `security_events`, `audit_logs` and `mail_events` older than 90 days; an organisation with `retention_policies.legal_hold_enabled = 1` keeps its security and audit logs. `platform_audit_log` (staff actions) is never pruned. The Privacy Policy ("How long we keep it", `src/lib/legal/content.ts`) reads these numbers from the same constants: change the period there, never in the text. A new log table that holds personal data gets a housekeeping step and a line in the policy.
+
+## Compose, signatures and AI summaries
+- Build reply and forward quotes, the signature placement and the HTML that is sent in `src/lib/mail/quote.ts`, and designed signatures in `src/lib/mail/signature-design.ts`; both stay free of React and server-only imports so compose, Settings and tests share one implementation.
+- A signature's `content` is always its plain-text version; a designed signature is sent as HTML only while that text is untouched in the body, so hand edits are never overwritten.
+- Every preference in `preferences.ts` must be read by the feature it describes; a setting that changes nothing is a bug, not a placeholder.
+- Conversation summaries go through `callAi` like every AI feature (opt-in, budget, cache) and read only the person's own mailbox, never shared inboxes or delegated mailboxes, because AI opt-in is personal.
+- Refunds: no money-back guarantee on any plan; pages and billing screens must say the same.
+- Free-trial organisations get lower daily sending limits and a "Sent with Zinq Mail" footer (`src/lib/cloud/plans.ts`); both end when `billing_status` leaves `trialing`.

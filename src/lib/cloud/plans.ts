@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { getOrgBillingAccess } from "./billing-access";
+import { SITE_URL } from "../marketing/site";
 
 export type PlanId =
   | "free"
@@ -223,8 +224,36 @@ export function canAddDomainInOrg(
 }
 
 /**
+ * While an organisation is on its free trial nobody has paid yet, so a trial is
+ * the cheapest way to try to send spam. Trial mailboxes get a low daily limit,
+ * and the whole organisation shares one too. Both lift when a plan is paid.
+ */
+export const TRIAL_DAILY_SEND_PER_MAILBOX = 50;
+export const TRIAL_DAILY_SEND_PER_ORG = 150;
+
+/** Added to mail sent from an organisation on its free trial; gone once a plan is paid. */
+export const TRIAL_FOOTER_TEXT = `Sent with Zinq Mail, business email at one flat price: ${SITE_URL}`;
+export const TRIAL_FOOTER_HTML = `<p style="margin-top:16px;color:#6b7280;font-size:12px">Sent with <a href="${SITE_URL}" style="color:#6b7280">Zinq Mail</a>, business email at one flat price</p>`;
+
+/** The shared Free organisation and the platform's own organisation are never "on trial". */
+function isTrialOrg(orgId?: string | null, planId?: string | null, billingStatus?: string | null): boolean {
+  return Boolean(orgId) && orgId !== "org-default" && planId !== "free" && (billingStatus || "").toLowerCase() === "trialing";
+}
+
+/** True while the person's organisation has not paid for a plan yet. */
+export function senderOnTrial(db: DatabaseSync, userId: string): boolean {
+  const row = db
+    .prepare(
+      "SELECT u.org_id, o.plan_id, o.billing_status FROM users u JOIN organisations o ON o.id = u.org_id WHERE u.id = ?"
+    )
+    .get(userId) as { org_id: string; plan_id: string | null; billing_status: string | null } | undefined;
+  return row ? isTrialOrg(row.org_id, row.plan_id, row.billing_status) : false;
+}
+
+/**
  * Enforces per-mailbox daily fair-use sending limits (e.g. 500/day on paid Cloud,
- * 50/day on Zinq Free, 10/day during the first 7 days of a Free account).
+ * 50/day on Zinq Free, 10/day during the first 7 days of a Free account), and
+ * the lower limits of an organisation that is still on its free trial.
  */
 export function checkAndRecordOutboundSend(
   db: DatabaseSync,
@@ -235,12 +264,12 @@ export function checkAndRecordOutboundSend(
 
   const user = db
     .prepare(
-      `SELECT u.created_at, o.plan_id
+      `SELECT u.created_at, u.org_id, o.plan_id, o.billing_status
        FROM users u
        LEFT JOIN organisations o ON o.id = u.org_id
        WHERE u.id = ?`
     )
-    .get(userId) as { created_at: string; plan_id?: string } | undefined;
+    .get(userId) as { created_at: string; org_id?: string; plan_id?: string; billing_status?: string | null } | undefined;
 
   const plan =
     ZINQ_PLANS[((user?.plan_id || "business") as PlanId)] || ZINQ_PLANS.business;
@@ -263,6 +292,35 @@ export function checkAndRecordOutboundSend(
     )
     .get(userId, today) as { count: number } | undefined;
   const used = row?.count || 0;
+
+  const onTrial = isTrialOrg(user?.org_id, user?.plan_id, user?.billing_status);
+  if (onTrial) {
+    limit = Math.min(limit, TRIAL_DAILY_SEND_PER_MAILBOX);
+    const org = db
+      .prepare(
+        `SELECT COALESCE(SUM(osl.count), 0) AS n FROM outbound_send_log osl
+         JOIN users u ON u.id = osl.user_id
+         WHERE u.org_id = ? AND osl.sent_date = ?`
+      )
+      .get(user!.org_id!, today) as { n: number | string };
+    const orgUsed = Number(org?.n || 0);
+    if (orgUsed + recipientCount > TRIAL_DAILY_SEND_PER_ORG) {
+      return {
+        allowed: false,
+        limit: TRIAL_DAILY_SEND_PER_ORG,
+        used: orgUsed,
+        reason: `Your organisation is on its free trial, which can email up to ${TRIAL_DAILY_SEND_PER_ORG} outside recipients a day (${orgUsed} sent today). Choose a plan to lift this limit.`,
+      };
+    }
+    if (used + recipientCount > limit) {
+      return {
+        allowed: false,
+        limit,
+        used,
+        reason: `During the free trial each mailbox can email up to ${limit} outside recipients a day (${used} sent today). Choose a plan to lift this limit.`,
+      };
+    }
+  }
 
   if (used + recipientCount > limit) {
     return {

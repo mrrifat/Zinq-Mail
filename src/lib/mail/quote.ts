@@ -99,6 +99,10 @@ export function buildForwardBody(source: QuoteSource): string {
   return `\n\n${head}\n\n${cleanQuotedText(source)}`;
 }
 
+function sigBlock(sig: string): string {
+  return sig ? `\n\n--\n${sig}` : "";
+}
+
 const REPLY_HEADER = /(^|\n)On [^\n]{1,300} wrote:\n/;
 
 /** Where the quoted earlier email starts in a compose body, or -1. Also knows the older "--- On" style. */
@@ -148,8 +152,26 @@ function inlineHtml(line: string, format: boolean): string {
 
 const QUOTE_STYLE = "margin:8px 0 0;padding:0 0 0 12px;border-left:2px solid #d1d5db;color:#4b5563";
 
-/** HTML for sending: typed text keeps bold, italic and links; lines starting with ">" become a quote block. */
-export function composeTextToHtml(body: string): string {
+/**
+ * HTML for sending: typed text keeps bold, italic and links; lines starting
+ * with ">" become a quote block. When the body still holds the designed
+ * signature's plain text untouched, that part is sent as the designed HTML.
+ */
+export function composeTextToHtml(body: string, designed?: { text: string; html: string }): string {
+  if (designed?.text && designed.html) {
+    const marker = sigBlock(designed.text);
+    const at = body.indexOf(marker);
+    const q = quoteStart(body);
+    const after = at === -1 ? "" : body.slice(at + marker.length);
+    if (at !== -1 && (q === -1 || at < q) && (after === "" || after.startsWith("\n\n"))) {
+      const rest = after.replace(/^\n\n/, "");
+      return `${plainToHtml(body.slice(0, at))}${designed.html}${rest ? `<br/>${plainToHtml(rest)}` : ""}`;
+    }
+  }
+  return plainToHtml(body);
+}
+
+function plainToHtml(body: string): string {
   const lines = body.replace(/\r\n?/g, "\n").split("\n");
   const parts: string[] = [];
   let quote: string[] | null = null;
@@ -191,4 +213,52 @@ function composeQuoteHtml(lines: string[]): string {
   }
   flush();
   return parts.join("");
+}
+
+
+/** First compose body: the signature, then the quoted earlier email when replying or forwarding. */
+export function initialComposeBody(signature: string, quotedText?: string): string {
+  return `${sigBlock(signature)}${quotedText || ""}`;
+}
+
+/**
+ * Replaces the signature the compose window put in with another one (or none),
+ * leaving what the person typed and the quoted email alone. A signature sits
+ * at the end of a new email and above the quote in a reply.
+ */
+export function swapSignature(body: string, prev: string, next: string): string {
+  const q = quoteStart(body);
+  if (prev) {
+    const marker = sigBlock(prev);
+    const i = body.indexOf(marker);
+    if (i === -1 || (q !== -1 && i > q)) return body;
+    const after = body.slice(i + marker.length);
+    if (after !== "" && !after.startsWith("\n\n")) return body;
+    return body.slice(0, i) + sigBlock(next) + after;
+  }
+  if (!next || body.includes("\n--\n")) return body;
+  if (q === -1) return body + sigBlock(next);
+  let cut = q;
+  while (cut > 0 && body[cut - 1] === "\n") cut--;
+  return `${body.slice(0, cut)}${sigBlock(next)}\n\n${body.slice(q)}`;
+}
+
+export type SignatureChoice = {
+  /** Signatures saved in Settings. */
+  signatures: Array<{ id: string; content: string }>;
+  defaultNewSignatureId: string;
+  defaultReplySignatureId: string;
+  /** The "add my signature when I reply or forward" setting. */
+  signatureOnReply: boolean;
+  /** The single signature from before Settings had a list. */
+  legacySignature: string;
+};
+
+/** The person's own signature for a new email or a reply, before per-address and shared-inbox ones. */
+export function pickSignature(choice: SignatureChoice, isReply: boolean): string {
+  if (isReply && !choice.signatureOnReply) return "";
+  const byId = (id: string) => choice.signatures.find((s) => s.id === id)?.content.trim() || "";
+  if (choice.signatures.length === 0) return choice.legacySignature.trim();
+  if (isReply && choice.defaultReplySignatureId) return byId(choice.defaultReplySignatureId);
+  return byId(choice.defaultNewSignatureId);
 }

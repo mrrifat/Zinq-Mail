@@ -21,8 +21,9 @@ import {
   Plus,
   PenLine,
 } from "lucide-react";
-import { composeTextToHtml } from "@/lib/mail/quote";
-import { AiWriterPanel, useAiWriterStatus } from "./AiWriterPanel";
+import { composeTextToHtml, initialComposeBody, pickSignature, quoteStart, swapSignature } from "@/lib/mail/quote";
+import { signatureHtml, type SignatureDesign } from "@/lib/mail/signature-design";
+import { AiWriterPanel, splitComposeBody, useAiWriterStatus } from "./AiWriterPanel";
 import { EmailAutocompleteInput } from "./EmailAutocompleteInput";
 import type { EmailTemplateItem } from "@/lib/types";
 
@@ -33,6 +34,8 @@ export interface ComposeInitialData {
   fromEmail?: string;
   subject?: string;
   textBody?: string;
+  /** Quoted earlier email of a reply or forward; the signature goes above it. */
+  quotedText?: string;
   inReplyTo?: string;
   threadId?: string;
   draftId?: string;
@@ -64,6 +67,13 @@ interface ComposeModalProps {
   fromName?: string;
   fromEmail: string;
   signature: string;
+  signatures?: Array<{ id: string; content: string; design?: SignatureDesign }>;
+  defaultNewSignatureId?: string;
+  defaultReplySignatureId?: string;
+  signatureOnReply?: boolean;
+  alwaysShowCcBcc?: boolean;
+  askNoSubject?: boolean;
+  askMissingAttachment?: boolean;
   perAddressSignatures?: Record<string, string>;
   defaultFromAddress?: string;
   undoSendSeconds?: number;
@@ -113,6 +123,13 @@ export function ComposeModal({
   fromName,
   fromEmail,
   signature,
+  signatures = [],
+  defaultNewSignatureId = "",
+  defaultReplySignatureId = "",
+  signatureOnReply = true,
+  alwaysShowCcBcc = false,
+  askNoSubject = true,
+  askMissingAttachment = true,
   perAddressSignatures = {},
   defaultFromAddress,
   undoSendSeconds = 5,
@@ -130,8 +147,10 @@ export function ComposeModal({
   const [aiUndo, setAiUndo] = useState<{ body: string; subject: string } | null>(null);
   const [aiStatus, setAiStatus] = useAiWriterStatus();
   const [showCcBcc, setShowCcBcc] = useState(
-    Boolean(initial?.cc || initial?.bcc)
+    alwaysShowCcBcc || Boolean(initial?.cc || initial?.bcc)
   );
+  // A question to answer before sending (no subject, forgotten attachment).
+  const [sendCheck, setSendCheck] = useState<{ message: string; sendAt?: string } | null>(null);
 
   const initialFrom =
     initial?.fromEmail || defaultFromAddress || fromEmail;
@@ -140,14 +159,20 @@ export function ComposeModal({
     { id: "primary", address: fromEmail, kind: "primary", label: "Primary" },
   ]);
 
+  const isReplyLike = initial?.quotedText !== undefined;
   const resolveSignature = (addr: string, list: AddressOption[] = addresses) => {
+    // The reply setting switches every signature off for replies and forwards.
+    if (isReplyLike && !signatureOnReply) return "";
     const override = perAddressSignatures[addr];
     if (override !== undefined && override.trim() !== "") return override;
     const sharedSig = list.find(
       (a) => a.address.toLowerCase() === addr.toLowerCase() && a.kind === "shared"
     )?.signature;
     if (sharedSig && sharedSig.trim() !== "") return sharedSig;
-    return signature;
+    return pickSignature(
+      { signatures, defaultNewSignatureId, defaultReplySignatureId, signatureOnReply, legacySignature: signature },
+      isReplyLike
+    );
   };
 
   const initialSig = resolveSignature(initialFrom);
@@ -157,7 +182,7 @@ export function ComposeModal({
   const [bcc, setBcc] = useState(initial?.bcc || "");
   const [subject, setSubject] = useState(initial?.subject || "");
   const [body, setBody] = useState(
-    initial?.textBody ?? (initialSig ? `\n\n--\n${initialSig}` : "")
+    initial?.textBody ?? initialComposeBody(initialSig, initial?.quotedText)
   );
   const lastAppliedSigRef = useRef<string>(initialSig);
 
@@ -217,7 +242,8 @@ export function ComposeModal({
           setAddresses(d.addresses);
           const resolved = resolveSignature(initialFrom, d.addresses);
           if (!initial?.textBody && resolved && resolved !== lastAppliedSigRef.current) {
-            setBody(`\n\n--\n${resolved}`);
+            const prev = lastAppliedSigRef.current;
+            setBody((current) => swapSignature(current, prev, resolved));
             lastAppliedSigRef.current = resolved;
           }
         }
@@ -261,17 +287,7 @@ export function ComposeModal({
     const prevSig = lastAppliedSigRef.current;
     const nextSig = resolveSignature(nextFrom);
     if (prevSig !== nextSig) {
-      const prevMarker = prevSig ? `\n\n--\n${prevSig}` : "";
-      const nextMarker = nextSig ? `\n\n--\n${nextSig}` : "";
-      setBody((current) => {
-        if (prevMarker && current.endsWith(prevMarker)) {
-          return current.slice(0, current.length - prevMarker.length) + nextMarker;
-        }
-        if (!prevMarker && nextMarker && !current.includes("\n--\n")) {
-          return current + nextMarker;
-        }
-        return current;
-      });
+      setBody((current) => swapSignature(current, prevSig, nextSig));
       lastAppliedSigRef.current = nextSig;
     }
   }
@@ -280,10 +296,14 @@ export function ComposeModal({
     if (!subject.trim() && tpl.subject) {
       setSubject(tpl.subject);
     }
-    const sig = resolveSignature(selectedFrom);
-    const sigMarker = sig ? `\n\n--\n${sig}` : "";
-    setBody(`${tpl.body}${sigMarker}`);
+    setBody(`${tpl.body}${keptTail()}`);
     setShowTemplatesMenu(false);
+  }
+
+  /** Signature and quoted email that stay when a template replaces what was typed. */
+  function keptTail(): string {
+    const q = quoteStart(body);
+    return initialComposeBody(resolveSignature(selectedFrom), q === -1 ? "" : `\n\n${body.slice(q)}`);
   }
 
   async function handleSaveAsTemplate() {
@@ -371,18 +391,36 @@ export function ComposeModal({
     return () => window.removeEventListener("zinq:compose-close", onCloseRequest);
   }, []);
 
-  async function handleSubmit(isDraft = false, sendAt?: string) {
+  async function handleSubmit(isDraft = false, sendAt?: string, skipChecks = false) {
     setError("");
+    setSendCheck(null);
     const toList = parseEmailList(to);
     if (!isDraft && toList.length === 0) {
       setError("Please enter at least one valid recipient email");
       return;
     }
+    if (!isDraft && !skipChecks) {
+      const typed = splitComposeBody(body).own;
+      const problems = [
+        askNoSubject && !subject.trim() ? "it has no subject" : "",
+        askMissingAttachment && attachments.length === 0 && /\battach(ed|ment|ments|ing)?\b/i.test(typed)
+          ? "you mention an attachment but nothing is attached"
+          : "",
+      ].filter(Boolean);
+      if (problems.length) {
+        setSendCheck({ message: `Before this goes: ${problems.join(", and ")}.`, sendAt });
+        return;
+      }
+    }
 
     setSending(true);
     setShowScheduleMenu(false);
     try {
-      const htmlBody = composeTextToHtml(body);
+      // A designed signature goes out as its HTML when its text is still in the body untouched.
+      const sigText = lastAppliedSigRef.current;
+      const designedSig = signatures.find((s) => s.design && s.design.style !== "plain" && s.content.trim() === sigText);
+      const designedHtml = signatureHtml(designedSig?.design);
+      const htmlBody = composeTextToHtml(body, designedHtml ? { text: sigText, html: designedHtml } : undefined);
 
       const useUndo = !isDraft && !sendAt && undoSendSeconds > 0 && Boolean(onUndoPending);
 
@@ -619,6 +657,27 @@ export function ComposeModal({
           {error && (
             <div className="mx-4 mt-2 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
               {error}
+            </div>
+          )}
+
+          {sendCheck && (
+            <div
+              role="alert"
+              className="mx-4 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+            >
+              <span>{sendCheck.message}</span>
+              <span className="flex items-center gap-3">
+                <button type="button" onClick={() => setSendCheck(null)} className="font-medium underline cursor-pointer">
+                  Go back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSubmit(false, sendCheck.sendAt, true)}
+                  className="font-semibold underline cursor-pointer"
+                >
+                  Send anyway
+                </button>
+              </span>
             </div>
           )}
 
@@ -934,9 +993,7 @@ export function ComposeModal({
                                 key={tpl.id}
                                 type="button"
                                 onClick={() => {
-                                  const sig = resolveSignature(selectedFrom);
-                                  const sigMarker = sig ? `\n\n--\n${sig}` : "";
-                                  setBody(`${tpl.body}${sigMarker}`);
+                                  setBody(`${tpl.body}${keptTail()}`);
                                   setShowTemplatesMenu(false);
                                 }}
                                 className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] truncate"
