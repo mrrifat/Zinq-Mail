@@ -82,7 +82,7 @@ const ALL_FAQS = [
   },
   {
     q: "Can I cancel or get a refund?",
-    a: "Every paid plan starts with a 14-day free trial. You can cancel any time from the admin console and keep access until the end of the period you paid for. See the refund policy for details.",
+    a: "Team plans start with a 14-day free trial with no card, so you can decide before you pay anything. Once you pay, you can cancel any time from the admin console and keep access until the end of the period you paid for. If you change your mind within 14 days of your first payment, you get a full refund. See the refund policy for details.",
   },
 ];
 
@@ -176,7 +176,7 @@ export default function LandingPage() {
               </div>
 
               <p className="mt-5 text-[13px] text-[#6B7280]">
-                14-day free trial · No card required · 14-day money-back guarantee · Open source
+                14-day free trial · No card required · Open source
               </p>
               {FREE_MAIL_ENABLED && (
                 <p className="mt-2 text-[13px] text-[#6B7280]">
@@ -445,7 +445,7 @@ export default function LandingPage() {
                   Pricing
                 </h2>
                 <p className="mt-3 text-[16px] text-[#4B5563]">
-                  Prices are in USD for the whole team. Every paid plan includes
+                  Prices are in USD for the whole team. Every team plan starts with
                   a 14-day free trial.
                 </p>
               </div>
@@ -617,8 +617,8 @@ export default function LandingPage() {
               <div className="border-t border-[#E5E7EB] pt-5">
                 <dt className="text-[15px] font-semibold text-[#111827]">Try it without risk</dt>
                 <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
-                  14 days free with no card. If you pay and change your mind
-                  within 14 days, you get a full refund.{" "}
+                  14 days free with no card. If you then pay and change your mind
+                  within 14 days of that first payment, you get a full refund.{" "}
                   <Link href="/refund" className="font-medium text-[#B4481C] hover:underline">
                     Refund policy
                   </Link>
@@ -691,7 +691,7 @@ export default function LandingPage() {
               Try Zinq free for 14 days
             </h2>
             <p className="mt-3 text-[16px] text-[#4B5563]">
-              Set up your domain in minutes. Cancel any time during the trial.
+              Set up your domain in minutes. No card needed, and nothing is charged unless you choose a plan.
             </p>
             <div className="mt-6 flex items-center justify-center gap-4">
               <Link
