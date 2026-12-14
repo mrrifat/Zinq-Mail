@@ -134,3 +134,5 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 - Settings previews must not persist motion before Save; Discard and navigation away restore the saved choice to avoid silent preference changes.
 - Follow device preference is the default; Off suppresses decorative animation, transitions and smooth scroll, but never removes loading/status content or transforms that position controls.
 - Keep motion brief and scoped to menus or section changes; preserve existing URLs, env-driven names and authorization in visual refinements.
+
+Log retention (`src/lib/maintenance/cleanup.ts`, `RETENTION_DAYS`): housekeeping deletes `security_events`, `audit_logs` and `mail_events` older than 90 days; an organisation with `retention_policies.legal_hold_enabled = 1` keeps its security and audit logs. `platform_audit_log` (staff actions) is never pruned. The Privacy Policy ("How long we keep it", `src/lib/legal/content.ts`) reads these numbers from the same constants: change the period there, never in the text. A new log table that holds personal data gets a housekeeping step and a line in the policy.
