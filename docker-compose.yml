@@ -102,7 +102,10 @@ services:
     command: ["node", "server.js"]
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      # Loopback only: Caddy reaches the app over the Docker network (web:3000).
+      # Publishing 3000 on all interfaces would let anyone skip Cloudflare/Caddy
+      # and the IP-based limits that trust the proxy headers.
+      - "127.0.0.1:3000:3000"
     environment:
       <<: *zinq-env
       ZINQ_SERVICE: web
