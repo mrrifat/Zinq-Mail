@@ -74,7 +74,7 @@ export default function PricingPage() {
             Business email pricing: one flat price per team.
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-[#4B5563]">
-            One price for your whole team. Every paid plan starts with a 14-day free trial.
+            One price for your whole team. Every team plan starts with a 14-day free trial.
           </p>
         </div>
 
@@ -209,12 +209,12 @@ export default function PricingPage() {
         <section className="mx-auto mt-12 max-w-3xl rounded-3xl mk-card bg-white p-6 text-sm text-[#4B5563]">
           <h2 className="text-base font-semibold text-[#111827]">Billing, plainly</h2>
           <ul className="mt-3 list-disc space-y-1.5 pl-5">
-            <li>Every new Zinq Mail organization gets a 14-day free trial. No card required.</li>
+            <li>Every new Zinq Mail organization gets a 14-day free trial. No card required, and nothing is charged unless you choose a plan.</li>
             <li>Prices are in US dollars. Taxes may be added at checkout depending on where you live.</li>
             <li>Payments are processed by our reseller and Merchant of Record, Creem. Your receipt and invoice come from Creem.</li>
             <li>Plans renew automatically. Cancel any time and keep access until the end of the period you paid for.</li>
             <li>
-              14-day money-back guarantee on your first payment. See our{" "}
+              If you pay and change your mind, you get a full refund of your first payment within 14 days. See our{" "}
               <Link href="/refund" className="text-[#B4481C] hover:underline">Refund Policy</Link>,{" "}
               <Link href="/terms" className="text-[#B4481C] hover:underline">Terms</Link> and{" "}
               <Link href="/privacy" className="text-[#B4481C] hover:underline">Privacy Policy</Link>.

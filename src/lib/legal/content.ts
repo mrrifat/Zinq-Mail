@@ -359,7 +359,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
 
 export const REFUND_INTRO: LegalBlock[] = [
   `This policy covers paid Zinq Cloud subscriptions and Zinq Personal, bought at zinqmail.com or in the app. Zinq Mail is operated by ${LEGAL_OPERATOR}, Dhaka, Bangladesh. Payments are processed by our reseller and Merchant of Record, Creem, which issues all refunds.`,
-  "Every new Zinq Cloud organisation starts with a 14-day free trial with no card required, so you can test Zinq Mail before you pay anything.",
+  "Every new Zinq Cloud organisation starts with a 14-day free trial with no card required, so you can test Zinq Mail before you pay anything. Nothing is charged when the trial ends unless you choose a plan. The refund rules below start from your first payment, after the trial. Zinq Personal has no trial, because Zinq Free is free for as long as you like, so the refund rules are its safety net.",
 ];
 
 export const REFUND_SECTIONS: LegalSection[] = [
@@ -367,6 +367,7 @@ export const REFUND_SECTIONS: LegalSection[] = [
     heading: "14-day money-back guarantee",
     blocks: [
       "If you're not happy, you can get a full refund of your first payment on a new paid subscription if you ask within 14 days of that payment. This applies to monthly and yearly plans, one-time payments for a year, and Zinq Personal. You don't need to give a reason.",
+      "The guarantee can be used once for each organisation or personal account. It does not start again if you subscribe a second time.",
     ],
   },
   {
