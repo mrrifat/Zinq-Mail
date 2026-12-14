@@ -214,7 +214,7 @@ export default function PricingPage() {
             <li>Payments are processed by our reseller and Merchant of Record, Creem. Your receipt and invoice come from Creem.</li>
             <li>Plans renew automatically. Cancel any time and keep access until the end of the period you paid for.</li>
             <li>
-              If you pay and change your mind, you get a full refund of your first payment within 14 days. See our{" "}
+              Because you can try everything free first, payments are not refunded. See our{" "}
               <Link href="/refund" className="text-[#B4481C] hover:underline">Refund Policy</Link>,{" "}
               <Link href="/terms" className="text-[#B4481C] hover:underline">Terms</Link> and{" "}
               <Link href="/privacy" className="text-[#B4481C] hover:underline">Privacy Policy</Link>.

@@ -292,7 +292,9 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
             Payments are handled by Creem, who also charge any sales tax or VAT.{" "}
             {cycle === "once"
               ? "Pay once by card or Alipay (where available) for 12 months. It doesn't renew, so pay again before it ends."
-              : "Switching plans charges or credits the difference right away."}
+              : "Switching plans charges or credits the difference right away."}{" "}
+            Payments are not refunded, and you can cancel any time.{" "}
+            <a href="/refund" target="_blank" rel="noopener noreferrer" className="underline">Refund Policy</a>
           </p>
         </div>
       )}

@@ -359,32 +359,25 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
 
 export const REFUND_INTRO: LegalBlock[] = [
   `This policy covers paid Zinq Cloud subscriptions and Zinq Personal, bought at zinqmail.com or in the app. Zinq Mail is operated by ${LEGAL_OPERATOR}, Dhaka, Bangladesh. Payments are processed by our reseller and Merchant of Record, Creem, which issues all refunds.`,
-  "Every new Zinq Cloud organisation starts with a 14-day free trial with no card required, so you can test Zinq Mail before you pay anything. Nothing is charged when the trial ends unless you choose a plan. The refund rules below start from your first payment, after the trial. Zinq Personal has no trial, because Zinq Free is free for as long as you like, so the refund rules are its safety net.",
+  "Every new Zinq Cloud organisation starts with a 14-day free trial with no card required, so you can test Zinq Mail before you pay anything. Nothing is charged when the trial ends unless you choose a plan. Zinq Personal has no trial, because Zinq Free is free for as long as you like and lets you try Zinq Mail first.",
+  "Because you can try Zinq Mail for free before paying, payments are not refundable, except in the cases listed below.",
 ];
 
 export const REFUND_SECTIONS: LegalSection[] = [
   {
-    heading: "14-day money-back guarantee",
-    blocks: [
-      "If you're not happy, you can get a full refund of your first payment on a new paid subscription if you ask within 14 days of that payment. This applies to monthly and yearly plans, one-time payments for a year, and Zinq Personal. You don't need to give a reason.",
-      "The guarantee can be used once for each organisation or personal account. It does not start again if you subscribe a second time.",
-    ],
-  },
-  {
-    heading: "After 14 days",
+    heading: "No refunds after you pay",
     blocks: [
       {
         list: [
-          "Monthly plans: we don't give refunds or partial refunds for the current month. Cancel any time and you won't be charged again. You keep access until the end of the month you paid for.",
-          "Yearly plans: if you cancel after the first 14 days, you won't be charged at renewal. The unused part of the year is not refunded, except as described below.",
-          "Yearly renewals: if you ask within 7 days of a yearly renewal charge and haven't used the Service since that renewal date, we will refund it.",
-          "Upgrades: the extra amount charged for an upgrade is refundable if you ask within 14 days of the upgrade.",
+          "Zinq Cloud: once the free trial is over and you choose a plan, your payment is not refundable. This applies to monthly and yearly plans, one-time payments for a year, renewals and upgrades.",
+          "Zinq Personal: payments are not refundable. You can use Zinq Free for as long as you like before you decide to upgrade.",
+          "You can cancel any time. You won't be charged again, and you keep access until the end of the period you paid for. We don't refund the unused part of a month or year.",
         ],
       },
     ],
   },
   {
-    heading: "When we always refund",
+    heading: "When we do refund",
     blocks: [
       {
         list: [
@@ -392,6 +385,7 @@ export const REFUND_SECTIONS: LegalSection[] = [
           "We closed your paid account without cause, or a problem on our side stopped the Service from working for more than 72 hours in a row. In those cases we refund the unused part of your current period.",
         ],
       },
+      "Free months earned by referring other teams are separate from this policy. They are applied automatically, sometimes by returning a renewal payment to your card.",
     ],
   },
   {
@@ -400,7 +394,7 @@ export const REFUND_SECTIONS: LegalSection[] = [
       {
         list: [
           "The account was suspended or closed for breaking our [Terms of Service](/terms), for example for spam or phishing.",
-          "The request is made outside the time limits above.",
+          "You changed your mind, stopped using the Service, or forgot to cancel before a renewal.",
         ],
       },
     ],

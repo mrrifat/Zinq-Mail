@@ -27,7 +27,7 @@ export function GET() {
     plan(p.business),
     plan(p.scale),
     `- Enterprise: more than ${p.scale.maxMailboxes} mailboxes, from $${p.enterprise.yearlyPriceUsd}/month`,
-    "- Every team plan starts with a 14-day free trial, no card required. The first payment is refundable in full within 14 days.",
+    "- Every team plan starts with a 14-day free trial, no card required. Payments are not refunded after the trial; plans can be cancelled any time.",
     ...(FREE_MAIL_ENABLED
       ? ["- Zinq Free: one free personal address on @zinqmail.app or @zinq.im. Zinq Personal ($2/month) adds more storage and IMAP/SMTP."]
       : []),
