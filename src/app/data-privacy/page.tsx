@@ -20,7 +20,7 @@ const HIGHLIGHTS: { title: string; text: string }[] = [
   { title: "Servers in the EU", text: "Zinq Mail runs on servers in Denmark. Outgoing mail goes through Mailgun's EU region." },
   { title: "EU storage by default", text: "New teams keep their message files and attachments in the EU unless they choose the US." },
   { title: "PGP in one click", text: "Turn on encryption for your address and Zinq handles the keys." },
-  { title: "Leave any time", text: "Export everything over IMAP, and delete your account when you want to." },
+  { title: "Leave any time", text: "Download your whole mailbox from Settings, and delete your account when you want to." },
 ];
 
 const SECTIONS: InfoSection[] = [
@@ -113,7 +113,7 @@ const SECTIONS: InfoSection[] = [
     blocks: [
       {
         list: [
-          "Export: connect any mail app over IMAP and copy all of your mail, at any time, on every plan.",
+          "Export: download your whole mailbox as a standard .mbox file from Settings at any time, on every plan. On paid plans you can also copy it out with any mail app over IMAP.",
           "Delete: free and personal accounts can delete themselves in Settings and are erased after 14 days. Organisation owners can delete the whole organisation, which is erased after 30 days. Until then you can change your mind. Copies in backups disappear as backups rotate.",
           "Access and correction: you can see and change your account details in Settings, and ask us for anything else.",
         ],
