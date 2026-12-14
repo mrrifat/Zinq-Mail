@@ -1,4 +1,5 @@
 import test from "node:test";
+import { applyMotion, motionDisabled, normalizeMotion, readMotion } from "../src/lib/motion";
 import assert from "node:assert/strict";
 
 import { applyStarlightAppearance, applyZinqTheme, isThemeDark, resolveActiveTheme } from "../src/lib/themes";
@@ -14,7 +15,7 @@ function fakeBrowser(systemDark = false) {
     setItem: (k: string, v: string) => void store.set(k, v),
     removeItem: (k: string) => void store.delete(k),
   };
-  g.window = { matchMedia: () => ({ matches: systemDark }) };
+  g.window = { matchMedia: () => ({ matches: systemDark }), dispatchEvent: () => true };
   g.document = {
     documentElement: {
       setAttribute: (k: string, v: string) => void attrs.set(k, v),
@@ -23,7 +24,7 @@ function fakeBrowser(systemDark = false) {
       },
     },
   };
-  return { isDark: () => classes.has("dark"), palette: () => attrs.get("data-palette") };
+  return { isDark: () => classes.has("dark"), palette: () => attrs.get("data-palette"), motion: () => attrs.get("data-motion") };
 }
 
 test("every colour theme shows light when Light is chosen and dark when Dark is chosen", () => {
@@ -88,4 +89,30 @@ test("previewing a theme without saving never changes the saved choice", () => {
   applyZinqTheme(resolveActiveTheme());
   assert.equal(page.isDark(), true);
   assert.equal(page.palette(), "violet");
+});
+
+
+test("motion follows the device by default", () => {
+  assert.equal(normalizeMotion(undefined), "system");
+  assert.equal(normalizeMotion("invalid"), "system");
+  assert.equal(motionDisabled("system", true), true);
+  assert.equal(motionDisabled("system", false), false);
+});
+test("Off always disables decorative motion", () => {
+  assert.equal(motionDisabled("off", false), true);
+  assert.equal(motionDisabled("off", true), true);
+});
+test("Subtle is an explicit override of the device preference", () => {
+  assert.equal(motionDisabled("subtle", false), false);
+  assert.equal(motionDisabled("subtle", true), false);
+});
+test("a preview does not save motion and Discard restores the saved choice", () => {
+  const page = fakeBrowser();
+  applyMotion("off");
+  assert.equal(readMotion(), "off");
+  applyMotion("subtle", false);
+  assert.equal(page.motion(), "subtle");
+  assert.equal(readMotion(), "off");
+  applyMotion(readMotion(), false);
+  assert.equal(page.motion(), "off");
 });

@@ -91,6 +91,7 @@ import {
   type StarlightPalette,
 } from "@/lib/themes";
 import { AppearanceControls } from "./AppearanceControls";
+import { applyMotion, type MotionPreference } from "@/lib/motion";
 import {
   LABEL_PALETTE,
   getLabelChipColors,
@@ -507,6 +508,7 @@ export function WebmailApp({
   }
   const fontStack = READING_FONTS.find((f) => f.id === readingFont)!.stack;
   const textZoom = TEXT_SIZES.find((t) => t.id === textSize)!.zoom;
+  const [motion, setMotion] = useState<MotionPreference>("system");
   const [slMode, setSlMode] = useState<StarlightMode>(() => resolveStarlightMode());
   const [slPalette, setSlPalette] = useState<StarlightPalette>(() => resolveStarlightPalette());
   // Save the choice with the account too, so Settings and other pages show the same look.
@@ -969,6 +971,7 @@ export function WebmailApp({
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.preferences) {
+          setMotion(applyMotion(d.preferences.motion));
           setLanguage(d.preferences.language || "en");
           setImageTrustedSenders(Array.isArray(d.preferences.imageTrustedSenders) ? d.preferences.imageTrustedSenders : []);
           if (d.preferences.timeFormat === "12h" || d.preferences.timeFormat === "24h") {
@@ -1852,6 +1855,20 @@ export function WebmailApp({
                   className="zinq-popover origin-top-right absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1.5rem)] max-h-[calc(100vh-5rem)] overflow-y-auto rounded-3xl p-4 z-50 space-y-4 text-[var(--env-text)]"
                 >
                   <AppearanceControls
+                    motion={motion}
+                    onChangeMotion={async (next) => {
+                      const previous = motion;
+                      setMotion(applyMotion(next));
+                      try {
+                        const response = await fetch("/api/settings/preferences", {
+                          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motion: next }),
+                        });
+                        if (!response.ok) throw new Error("Motion preference was not saved");
+                      } catch {
+                        setMotion(applyMotion(previous));
+                        showToast("Could not save motion preference. Please try again.");
+                      }
+                    }}
                     mode={slMode}
                     palette={slPalette}
                     density={density}
@@ -3727,7 +3744,7 @@ export function WebmailApp({
                 <>
                   {/* Reading toolbar */}
                   <div
-                    className="@container h-16 px-4 flex items-center justify-between gap-2 shrink-0"
+                    className="@container min-h-14 px-3 py-2 flex items-center justify-between gap-2 shrink-0 border-b border-[var(--env-border-subtle)]"
                   >
                     <div className="flex items-center gap-1 min-w-0">
                       <button
@@ -4112,7 +4129,7 @@ export function WebmailApp({
                   </div>
 
                   <div ref={readingScrollRef} className="@container zq-print-area flex-1 overflow-y-auto overflow-x-hidden">
-                    <div className="mx-auto max-w-3xl px-5 @2xl:px-10 pt-2 pb-24 md:pb-8">
+                    <div className="mx-auto max-w-3xl px-4 @2xl:px-7 pt-2 pb-24 md:pb-8">
                       <div className="flex flex-wrap items-center gap-2 mb-5">
                         <h2 className="text-2xl leading-8 font-semibold tracking-[-0.02em] mr-1">
                           <TranslatedSubject
@@ -4348,7 +4365,7 @@ export function WebmailApp({
                                 key={att.id}
                                 href={`/api/attachments/${att.id}`}
                                 style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
-                                className="group/att min-w-[210px] max-w-[260px] flex items-center gap-3 py-2 pl-2 pr-4 rounded-2xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--sl-shadow-soft)]"
+                                className="group/att min-w-[210px] max-w-[260px] flex items-center gap-3 py-2 pl-2 pr-4 rounded-2xl transition-all duration-200 hover:bg-[var(--env-row-hover)]"
                               >
                                 <span
                                   style={{

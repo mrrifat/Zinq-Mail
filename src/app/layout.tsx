@@ -3,6 +3,7 @@ import { Atkinson_Hyperlegible, Inter, JetBrains_Mono, Source_Serif_4, Space_Gro
 import "./globals.css";
 import { SITE_URL } from "@/lib/marketing/site";
 import { PwaManager } from "@/components/PwaManager";
+import { MotionProvider } from "@/components/MotionProvider";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -108,10 +109,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-motion="off"
       className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} ${atkinson.variable} ${sourceSerif.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col font-sans bg-[#F7F8F4] text-[#11151B] dark:bg-[#0D1014] dark:text-[#EEF1EA]">
+        <MotionProvider />
         <PwaManager />
         {children}
       </body>

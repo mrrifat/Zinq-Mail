@@ -275,11 +275,11 @@
 @keyframes zinqPopoverIn {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.97);
+    transform: translateY(-3px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -288,11 +288,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zinq-popover {
+  :root:not([data-motion="subtle"]) .zinq-popover {
     animation: none;
   }
-  .btn-zinq-primary:active:not(:disabled),
-  .zinq-press:active:not(:disabled) {
+  :root:not([data-motion="subtle"]) .btn-zinq-primary:active:not(:disabled),
+  :root:not([data-motion="subtle"]) .zinq-press:active:not(:disabled) {
     transform: none;
   }
 }
@@ -669,7 +669,7 @@ select {
   cursor: not-allowed;
 }
 @media (prefers-reduced-motion: reduce) {
-  .sl-btn-primary:active:not(:disabled) {
+  :root:not([data-motion="subtle"]) .sl-btn-primary:active:not(:disabled) {
     transform: none;
   }
 }
@@ -708,7 +708,28 @@ select {
   box-shadow: 0 0 0 1px rgba(17, 21, 27, 0.06), 0 1px 2px rgba(17, 21, 27, 0.04), 0 12px 32px -18px rgba(17, 21, 27, 0.22);
 }
 @media (prefers-reduced-motion: reduce) {
-  .mk-btn-primary:active:not(:disabled) {
+  :root:not([data-motion="subtle"]) .mk-btn-primary:active:not(:disabled) {
     transform: none;
   }
+}
+
+/* Quiet motion: preference is on html so floating menus follow it too. */
+:root { --zinq-motion-fast: 120ms; --zinq-motion-enter: 160ms; --zinq-motion-ease: cubic-bezier(.2, .8, .2, 1); }
+@keyframes zinqSurfaceIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+.zinq-surface-enter { animation: zinqSurfaceIn var(--zinq-motion-enter) var(--zinq-motion-ease); }
+.zinq-console table th { font-weight: 500; color: var(--env-muted); }
+.zinq-console table tbody tr { transition: background-color var(--zinq-motion-fast) ease; }
+.zinq-console table tbody tr:hover { background-color: var(--env-row-hover); }
+.zinq-console table td { vertical-align: middle; }
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+:root[data-motion="off"] :is(.sl-btn-primary, .mk-btn-primary, .btn-zinq-primary, .zinq-press):active,
+:root[data-motion="off"] [class*="scale-"]:is(:hover, :active) { transform: none !important; scale: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="subtle"]) *, :root:not([data-motion="subtle"]) *::before, :root:not([data-motion="subtle"]) *::after {
+    animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  }
+  :root:not([data-motion="subtle"]) :is(.sl-btn-primary, .mk-btn-primary, .btn-zinq-primary, .zinq-press):active,
+  :root:not([data-motion="subtle"]) [class*="scale-"]:is(:hover, :active) { transform: none !important; scale: none !important; }
 }

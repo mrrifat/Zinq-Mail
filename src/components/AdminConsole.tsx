@@ -3040,9 +3040,9 @@ export function AdminConsole() {
 
         <main
           style={{ backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" }}
-          className="flex-1 mx-2 mb-2 sm:mx-3 sm:mb-3 lg:ml-0 rounded-3xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
+          className="flex-1 mx-2 mb-2 sm:mx-3 sm:mb-3 lg:ml-0 min-w-0 rounded-3xl px-4 py-5 sm:px-5 lg:px-6 lg:py-6"
         >
-          <div className="max-w-6xl mx-auto">
+          <div className="zinq-console zinq-surface-enter max-w-6xl mx-auto" key={tab}>
             {tab === "overview" && overview}
             {tab === "users" && mailboxes}
             {tab === "domains" && domainsPage}

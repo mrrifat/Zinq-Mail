@@ -13,8 +13,8 @@ export const btnDanger =
 
 export function Section({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className={`${cardCls} p-5`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className={`${cardCls} p-4 sm:p-5`}>
+      <div className="flex flex-wrap items-start justify-between gap-3 [&>div]:flex-1">
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold">{title}</h2>
           {subtitle && <p className="mt-0.5 text-[13px] text-[var(--env-muted)]">{subtitle}</p>}
