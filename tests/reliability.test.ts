@@ -62,6 +62,7 @@ import {
   detectLanguage,
   emailTextForTranslation,
   translateEmailContent,
+  translationCacheProvider,
 } from "../src/lib/i18n/translate";
 
 test("Reliability: classifyDeliveryError distinguishes 4xx transient vs 5xx permanent", () => {
@@ -699,4 +700,14 @@ test("i18n: splitProtectedTokens keeps inline and multi-line URLs and emails unt
   assert.ok(untouched.includes("support@zinqmail.com"));
   const translatedInputs = parts.filter((p) => p.translate).map((p) => p.value.trim());
   assert.deepEqual(translatedInputs, ["LinkedIn", "or"]);
+});
+
+
+test("translation cache: OPUS-MT never reuses retired model output", () => {
+  assert.equal(translationCacheProvider("libretranslate"), "libretranslate:opus-mt-v1");
+  assert.notEqual(translationCacheProvider("libretranslate"), "libretranslate:v2");
+});
+
+test("translation cache: Azure output keeps its existing version", () => {
+  assert.equal(translationCacheProvider("azure"), "azure:v2");
 });

@@ -1,4 +1,7 @@
 import os
+import json
+import tempfile
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -14,9 +17,9 @@ from lingua import IsoCode639_1, LanguageDetectorBuilder
 from lxml import html as lxml_html
 from pydantic import BaseModel
 from transformers import AutoTokenizer
+from huggingface_hub import snapshot_download
 
-MODEL_ID = os.environ.get("NLLB_MODEL_ID", "facebook/nllb-200-distilled-600M")
-MODEL_DIR = os.environ.get("MODEL_DIR", "/models/nllb-200-distilled-600m-int8")
+MODEL_DIR = os.environ.get("MODEL_DIR", "/models")
 CHAR_LIMIT = int(os.environ.get("LT_CHAR_LIMIT", "50000"))
 THREADS = int(os.environ.get("LT_THREADS", "2"))
 INTER_THREADS = int(os.environ.get("LT_INTER_THREADS", "2"))
@@ -24,28 +27,28 @@ BEAM_SIZE = int(os.environ.get("LT_BEAM_SIZE", "1"))
 BATCH_TOKENS = int(os.environ.get("LT_BATCH_TOKENS", "2048"))
 API_KEY = os.environ.get("LT_API_KEY", "").strip()
 
-# ISO 639-1 -> (NLLB Flores-200 code, Display Name, Lingua IsoCode639_1)
-LANGUAGES: dict[str, tuple[str, str, IsoCode639_1 | None]] = {
-    "en": ("eng_Latn", "English", IsoCode639_1.EN),
-    "es": ("spa_Latn", "Spanish", IsoCode639_1.ES),
-    "fr": ("fra_Latn", "French", IsoCode639_1.FR),
-    "de": ("deu_Latn", "German", IsoCode639_1.DE),
-    "pt": ("por_Latn", "Portuguese", IsoCode639_1.PT),
-    "it": ("ita_Latn", "Italian", IsoCode639_1.IT),
-    "ar": ("arb_Arab", "Arabic", IsoCode639_1.AR),
-    "zh": ("zho_Hans", "Chinese", IsoCode639_1.ZH),
-    "hi": ("hin_Deva", "Hindi", IsoCode639_1.HI),
-    "bn": ("ben_Beng", "Bengali", IsoCode639_1.BN),
-    "ja": ("jpn_Jpan", "Japanese", IsoCode639_1.JA),
-    "ko": ("kor_Hang", "Korean", IsoCode639_1.KO),
-    "ru": ("rus_Cyrl", "Russian", IsoCode639_1.RU),
-    "nl": ("nld_Latn", "Dutch", IsoCode639_1.NL),
-    "pl": ("pol_Latn", "Polish", IsoCode639_1.PL),
-    "tr": ("tur_Latn", "Turkish", IsoCode639_1.TR),
-    "vi": ("vie_Latn", "Vietnamese", IsoCode639_1.VI),
-    "id": ("ind_Latn", "Indonesian", IsoCode639_1.ID),
-    "th": ("tha_Thai", "Thai", IsoCode639_1.TH),
-    "uk": ("ukr_Cyrl", "Ukrainian", IsoCode639_1.UK),
+# ISO 639-1 -> (Display Name, Lingua IsoCode639_1)
+LANGUAGES: dict[str, tuple[str, IsoCode639_1 | None]] = {
+    "en": ("English", IsoCode639_1.EN),
+    "es": ("Spanish", IsoCode639_1.ES),
+    "fr": ("French", IsoCode639_1.FR),
+    "de": ("German", IsoCode639_1.DE),
+    "pt": ("Portuguese", IsoCode639_1.PT),
+    "it": ("Italian", IsoCode639_1.IT),
+    "ar": ("Arabic", IsoCode639_1.AR),
+    "zh": ("Chinese", IsoCode639_1.ZH),
+    "hi": ("Hindi", IsoCode639_1.HI),
+    "bn": ("Bengali", IsoCode639_1.BN),
+    "ja": ("Japanese", IsoCode639_1.JA),
+    "ko": ("Korean", IsoCode639_1.KO),
+    "ru": ("Russian", IsoCode639_1.RU),
+    "nl": ("Dutch", IsoCode639_1.NL),
+    "pl": ("Polish", IsoCode639_1.PL),
+    "tr": ("Turkish", IsoCode639_1.TR),
+    "vi": ("Vietnamese", IsoCode639_1.VI),
+    "id": ("Indonesian", IsoCode639_1.ID),
+    "th": ("Thai", IsoCode639_1.TH),
+    "uk": ("Ukrainian", IsoCode639_1.UK),
 }
 
 SKIP_HTML_TAGS = frozenset({"script", "style", "head", "noscript", "svg", "code", "pre", "title"})
@@ -61,18 +64,17 @@ def parse_enabled_langs() -> list[str]:
     raw = os.environ.get("LT_LOAD_ONLY", "en,es,fr,de,pt,it,ar,zh,hi,bn").strip()
     if not raw:
         return list(LANGUAGES.keys())
-    codes = [c.strip().lower() for c in raw.split(",") if c.strip().lower() in LANGUAGES]
+    codes = list(dict.fromkeys(c.strip().lower() for c in raw.split(",") if c.strip().lower() in LANGUAGES))
+    # English is the bridge, not an extra target when explicitly disabled.
     return codes or ["en", "es", "fr", "de"]
 
 
-ENABLED_LANGS = parse_enabled_langs()
+CONFIGURED_LANGS = parse_enabled_langs()
 
-translator: ctranslate2.Translator | None = None
-tokenizer: Any = None
 detector: Any = None
-model_lock = threading.Lock()
 
-# Fast bilingual Opus-MT models (~70M params, ~75 MB int8) for 8-10x faster CPU inference.
+# Commercially permitted OPUS-MT models. Exact revisions and licences are reviewed
+# in models.json; there is deliberately no general-purpose model fallback.
 OPUS_MODELS: dict[tuple[str, str], str] = {
     ("en", "es"): "Helsinki-NLP/opus-mt-en-es",
     ("es", "en"): "Helsinki-NLP/opus-mt-es-en",
@@ -93,45 +95,77 @@ OPUS_MODELS: dict[tuple[str, str], str] = {
     ("en", "bn"): "shhossain/opus-mt-en-to-bn",
     ("bn", "en"): "Helsinki-NLP/opus-mt-bn-en",
 }
-OPUS_CACHE_MAX = 4
+ENABLED_LANGS = [c for c in CONFIGURED_LANGS if c == "en" or ((c, "en") in OPUS_MODELS and ("en", c) in OPUS_MODELS)]
+MODEL_MANIFEST = json.loads(Path(__file__).with_name("models.json").read_text())
+OPUS_CACHE_MAX = 2
 opus_cache: OrderedDict[tuple[str, str], tuple[ctranslate2.Translator, Any, threading.Lock]] = OrderedDict()
 opus_cache_lock = threading.Lock()
 opus_preparing: set[tuple[str, str]] = set()
 opus_failed: set[tuple[str, str]] = set()
+# Conversion may temporarily load full-precision weights: prepare one at a time.
+opus_prepare_lock = threading.Lock()
+opus_load_lock = threading.Lock()
+
+
+def translation_route(src: str, tgt: str) -> list[tuple[str, str]]:
+    if src not in ENABLED_LANGS or tgt not in ENABLED_LANGS:
+        raise HTTPException(status_code=400, detail="Unsupported language pair")
+    if src == tgt:
+        return []
+    if (src, tgt) in OPUS_MODELS:
+        return [(src, tgt)]
+    route = [(src, "en"), ("en", tgt)]
+    if all(pair in OPUS_MODELS for pair in route):
+        return route
+    raise HTTPException(status_code=400, detail="Unsupported language pair")
 
 
 def _opus_dir(src: str, tgt: str) -> str:
-    base = os.path.dirname(MODEL_DIR.rstrip("/")) or "/models"
-    return os.path.join(base, f"opus-{src}-{tgt}-int8")
+    revision = MODEL_MANIFEST[OPUS_MODELS[(src, tgt)]]["revision"]
+    return os.path.join(MODEL_DIR, f"opus-{src}-{tgt}-{revision[:12]}-int8")
 
 
 def _prepare_opus_bg(pair: tuple[str, str], model_id: str) -> None:
     out_dir = _opus_dir(*pair)
+    temporary = None
     try:
-        os.makedirs(out_dir, exist_ok=True)
-        print(f"[translate] Preparing fast Opus-MT {pair[0]}->{pair[1]} ({model_id})...", flush=True)
-        subprocess.run(
-            [
-                "ct2-transformers-converter",
-                "--model",
-                model_id,
-                "--output_dir",
-                out_dir,
-                "--quantization",
-                "int8",
-                "--force",
-            ],
-            check=True,
-        )
-        tok = AutoTokenizer.from_pretrained(model_id)
-        tok.save_pretrained(out_dir)
-        print(f"[translate] Fast Opus-MT {pair[0]}->{pair[1]} ready.", flush=True)
+        spec = MODEL_MANIFEST[model_id]
+        if spec["license"] not in {"apache-2.0", "cc-by-4.0"}:
+            raise ValueError("Unreviewed model licence")
+        with opus_prepare_lock:
+            os.makedirs(MODEL_DIR, exist_ok=True)
+            temporary = tempfile.mkdtemp(prefix=".opus-", dir=MODEL_DIR)
+            print(f"[translate] Preparing OPUS-MT {pair[0]}->{pair[1]}", flush=True)
+            snapshot = snapshot_download(
+                repo_id=model_id, revision=spec["revision"],
+                allow_patterns=["*.json", "*.spm", "*.model", "*.safetensors",
+                                "pytorch_model.bin", "README.md", "LICENSE*", "NOTICE*"],
+            )
+            subprocess.run(
+                ["ct2-transformers-converter", "--model", snapshot,
+                 "--output_dir", temporary, "--quantization", "int8", "--force"],
+                check=True,
+            )
+            tok = AutoTokenizer.from_pretrained(snapshot, local_files_only=True, trust_remote_code=False)
+            tok.save_pretrained(temporary)
+            # Keep the upstream card/licence beside the converted weights.
+            for name in os.listdir(snapshot):
+                if name == "README.md" or name.startswith(("LICENSE", "NOTICE")):
+                    shutil.copy2(os.path.join(snapshot, name), temporary)
+            licence_name = "Apache-2.0.txt" if spec["license"] == "apache-2.0" else "CC-BY-4.0.txt"
+            shutil.copy2(Path(__file__).with_name("licenses") / licence_name, Path(temporary, "MODEL-LICENSE.txt"))
+            shutil.copy2(Path(__file__).with_name("NOTICE.md"), Path(temporary, "ZINQ-MODEL-NOTICE.md"))
+            Path(temporary, "ready.json").write_text(json.dumps(spec))
+            os.replace(temporary, out_dir)
+            temporary = None
+            print(f"[translate] OPUS-MT {pair[0]}->{pair[1]} ready", flush=True)
     except Exception as exc:
-        print(f"[translate] Opus-MT {pair[0]}->{pair[1]} prep failed: {exc}", flush=True)
-        shutil.rmtree(out_dir, ignore_errors=True)
+        print(f"[translate] OPUS-MT preparation failed: {type(exc).__name__}", flush=True)
         with opus_cache_lock:
             opus_failed.add(pair)
     finally:
+        if temporary:
+            shutil.rmtree(temporary, ignore_errors=True)
         with opus_cache_lock:
             opus_preparing.discard(pair)
 
@@ -141,91 +175,50 @@ def get_opus_pair(src: str, tgt: str) -> tuple[ctranslate2.Translator, Any, thre
     model_id = OPUS_MODELS.get(pair)
     if not model_id:
         return None
-    with opus_cache_lock:
-        if pair in opus_failed:
-            return None
-        cached = opus_cache.get(pair)
-        if cached is not None:
-            opus_cache.move_to_end(pair)
-            return cached
-
-    out_dir = _opus_dir(src, tgt)
-    if os.path.exists(os.path.join(out_dir, "model.bin")):
-        try:
-            tr = ctranslate2.Translator(
-                out_dir,
-                device="cpu",
-                intra_threads=THREADS,
-                inter_threads=INTER_THREADS,
-            )
-            tok = AutoTokenizer.from_pretrained(out_dir, local_files_only=True)
-            entry = (tr, tok, threading.Lock())
-            with opus_cache_lock:
-                opus_cache[pair] = entry
+    # Serialize cold loads so concurrent subject/body requests cannot load duplicate models.
+    with opus_load_lock:
+        with opus_cache_lock:
+            if pair in opus_failed:
+                raise HTTPException(status_code=503, detail="Translation model unavailable; contact the administrator")
+            cached = opus_cache.get(pair)
+            if cached is not None:
                 opus_cache.move_to_end(pair)
-                while len(opus_cache) > OPUS_CACHE_MAX:
-                    opus_cache.popitem(last=False)
-            return entry
-        except Exception as exc:
-            print(f"[translate] Failed loading Opus-MT {src}->{tgt}: {exc}", flush=True)
-            with opus_cache_lock:
-                opus_failed.add(pair)
-            return None
-
-    with opus_cache_lock:
-        if pair not in opus_preparing:
-            opus_preparing.add(pair)
-            threading.Thread(target=_prepare_opus_bg, args=(pair, model_id), daemon=True).start()
-    return None
-
-
-def ensure_model() -> None:
-    model_bin = os.path.join(MODEL_DIR, "model.bin")
-    tok_json = os.path.join(MODEL_DIR, "tokenizer.json")
-    if os.path.exists(model_bin) and os.path.exists(tok_json):
-        return
-
-    os.makedirs(MODEL_DIR, exist_ok=True)
-    print(f"[translate] Converting {MODEL_ID} to CTranslate2 int8 at {MODEL_DIR}...", flush=True)
-    subprocess.run(
-        [
-            "ct2-transformers-converter",
-            "--model",
-            MODEL_ID,
-            "--output_dir",
-            MODEL_DIR,
-            "--quantization",
-            "int8",
-            "--force",
-        ],
-        check=True,
-    )
-    tok = AutoTokenizer.from_pretrained(MODEL_ID)
-    tok.save_pretrained(MODEL_DIR)
-
-    hf_cache = os.environ.get("HF_HOME", "/tmp/hf_cache")
-    if os.path.exists(hf_cache):
-        shutil.rmtree(hf_cache, ignore_errors=True)
-    print("[translate] Model ready.", flush=True)
+                return cached
+        out_dir = _opus_dir(src, tgt)
+        ready = Path(out_dir, "ready.json")
+        if ready.exists() and json.loads(ready.read_text()) == MODEL_MANIFEST[model_id]:
+            try:
+                with opus_cache_lock:
+                    while len(opus_cache) >= OPUS_CACHE_MAX:
+                        opus_cache.popitem(last=False)
+                tr = ctranslate2.Translator(out_dir, device="cpu", intra_threads=THREADS, inter_threads=INTER_THREADS)
+                tok = AutoTokenizer.from_pretrained(out_dir, local_files_only=True, trust_remote_code=False)
+                entry = (tr, tok, threading.Lock())
+                with opus_cache_lock:
+                    opus_cache[pair] = entry
+                return entry
+            except Exception as exc:
+                print(f"[translate] OPUS-MT loading failed: {type(exc).__name__}", flush=True)
+                with opus_cache_lock:
+                    opus_failed.add(pair)
+                raise HTTPException(status_code=503, detail="Translation model unavailable") from exc
+        with opus_cache_lock:
+            if pair not in opus_preparing:
+                opus_preparing.add(pair)
+                threading.Thread(target=_prepare_opus_bg, args=(pair, model_id), daemon=True).start()
+        return None
 
 
 def init_runtime() -> None:
-    global translator, tokenizer, detector
-    ensure_model()
-    translator = ctranslate2.Translator(
-        MODEL_DIR,
-        device="cpu",
-        intra_threads=THREADS,
-        inter_threads=INTER_THREADS,
-    )
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR, local_files_only=True)
-
-    iso_codes = [LANGUAGES[c][2] for c in ENABLED_LANGS if LANGUAGES[c][2] is not None]
-    if len(iso_codes) >= 2:
-        detector = LanguageDetectorBuilder.from_iso_codes_639_1(*iso_codes).build()
-    else:
-        detector = LanguageDetectorBuilder.from_all_languages().build()
-    print(f"[translate] Loaded NLLB-200 int8 ({THREADS} threads), langs={ENABLED_LANGS}", flush=True)
+    global detector
+    for model_id in OPUS_MODELS.values():
+        spec = MODEL_MANIFEST[model_id]
+        if spec["license"] not in {"apache-2.0", "cc-by-4.0"} or not re.fullmatch(r"[a-f0-9]{40}", spec["revision"]):
+            raise RuntimeError("Unreviewed OPUS-MT model")
+    iso_codes = [LANGUAGES[c][1] for c in ENABLED_LANGS]
+    detector = (LanguageDetectorBuilder.from_iso_codes_639_1(*iso_codes).build()
+                if len(iso_codes) >= 2 else LanguageDetectorBuilder.from_all_languages().build())
+    print(f"[translate] OPUS-MT ready ({THREADS} threads), langs={ENABLED_LANGS}", flush=True)
 
 
 @asynccontextmanager
@@ -270,7 +263,7 @@ def detect_lang_sync(text: str) -> tuple[str, float] | None:
 
 
 def chunk_text_for_model(text: str, max_chars: int = 700) -> list[str]:
-    """Split long paragraphs on sentence boundaries so NLLB's 512-token window doesn't truncate."""
+    """Split long paragraphs into short prose chunks for bilingual models."""
     if len(text) <= max_chars:
         return [text]
     sentences = SENTENCE_SPLIT_RE.split(text)
@@ -308,8 +301,7 @@ def translate_segments(segments: list[str], source_code: str, target_code: str) 
     if source_code not in LANGUAGES or target_code not in LANGUAGES:
         raise HTTPException(status_code=400, detail=f"Unsupported language pair: {source_code} -> {target_code}")
 
-    src_nllb = LANGUAGES[source_code][0]
-    tgt_nllb = LANGUAGES[target_code][0]
+    route = translation_route(source_code, target_code)
 
     # Split each segment around inline URLs/emails so links are never translated,
     # then flatten and deduplicate prose chunks while tracking boundaries.
@@ -349,57 +341,34 @@ def translate_segments(segments: list[str], source_code: str, target_code: str) 
     if not flat_chunks:
         return segments
 
-    opus = get_opus_pair(source_code, target_code)
-    if opus is not None:
+    # Start preparation of both bridge legs before reporting a temporary failure.
+    entries = [get_opus_pair(src, tgt) for src, tgt in route]
+    if any(entry is None for entry in entries):
+        raise HTTPException(status_code=503, detail="Translation model is preparing; try again shortly", headers={"Retry-After": "15"})
+    translated_chunks = flat_chunks
+    for (src, tgt), opus in zip(route, entries):
         try:
             op_tr, op_tok, op_lock = opus
             with op_lock:
-                encoded = op_tok(flat_chunks, truncation=True, max_length=450)
+                # The Bengali fine-tune inherits a multilingual target vocabulary.
+                inputs = [f">>ben<< {text}" for text in translated_chunks] if (src, tgt) == ("en", "bn") else translated_chunks
+                encoded = op_tok(inputs, truncation=False)
+                if any(len(ids) > 450 for ids in encoded["input_ids"]):
+                    raise HTTPException(status_code=400, detail="Text segment is too long for translation")
                 tokenized = [op_tok.convert_ids_to_tokens(ids) for ids in encoded["input_ids"]]
-            max_inp_len = max((len(t) for t in tokenized), default=16)
-            max_dec_len = min(480, max(32, max_inp_len * 2 + 16))
-            results = op_tr.translate_batch(
-                tokenized,
-                beam_size=BEAM_SIZE,
-                max_batch_size=BATCH_TOKENS,
-                batch_type="tokens",
-                max_decoding_length=max_dec_len,
-                no_repeat_ngram_size=3,
-            )
-            with op_lock:
+                max_inp_len = max((len(t) for t in tokenized), default=16)
+                results = op_tr.translate_batch(
+                    tokenized, beam_size=BEAM_SIZE, max_batch_size=BATCH_TOKENS,
+                    batch_type="tokens", max_decoding_length=min(480, max(32, max_inp_len * 2 + 16)),
+                    no_repeat_ngram_size=3,
+                )
                 out_ids = [op_tok.convert_tokens_to_ids(res.hypotheses[0]) for res in results]
                 translated_chunks = op_tok.batch_decode(out_ids, skip_special_tokens=True)
+        except HTTPException:
+            raise
         except Exception as exc:
-            print(f"[translate] Opus-MT {source_code}->{target_code} fallback to NLLB: {exc}", flush=True)
-            opus = None
-
-    if opus is None:
-        with model_lock:
-            tokenizer.src_lang = src_nllb
-            encoded = tokenizer(flat_chunks, truncation=True, max_length=450)
-            tokenized = [tokenizer.convert_ids_to_tokens(ids) for ids in encoded["input_ids"]]
-
-        max_inp_len = max((len(t) for t in tokenized), default=16)
-        max_dec_len = min(480, max(32, max_inp_len * 2 + 16))
-
-        results = translator.translate_batch(
-            tokenized,
-            target_prefix=[[tgt_nllb]] * len(tokenized),
-            beam_size=BEAM_SIZE,
-            max_batch_size=BATCH_TOKENS,
-            batch_type="tokens",
-            max_decoding_length=max_dec_len,
-            no_repeat_ngram_size=3,
-        )
-
-        with model_lock:
-            out_ids: list[list[int]] = []
-            for res in results:
-                tokens = res.hypotheses[0]
-                if tokens and tokens[0] == tgt_nllb:
-                    tokens = tokens[1:]
-                out_ids.append(tokenizer.convert_tokens_to_ids(tokens))
-            translated_chunks = tokenizer.batch_decode(out_ids, skip_special_tokens=True)
+            print(f"[translate] OPUS-MT inference failed: {type(exc).__name__}", flush=True)
+            raise HTTPException(status_code=503, detail="Translation is unavailable right now") from exc
 
     out: list[str] = []
     for plan in segment_plans:
@@ -488,7 +457,7 @@ def translate_html(raw_html: str, source_code: str, target_code: str) -> str:
 @app.get("/languages")
 def get_languages() -> list[dict[str, str]]:
     return [
-        {"code": code, "name": LANGUAGES[code][1]}
+        {"code": code, "name": LANGUAGES[code][0]}
         for code in ENABLED_LANGS
         if code in LANGUAGES
     ]
@@ -510,7 +479,7 @@ def translate(req: TranslateRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=f"Text exceeds {CHAR_LIMIT} character limit")
 
     target = req.target.strip().lower()
-    if target not in LANGUAGES:
+    if target not in ENABLED_LANGS:
         raise HTTPException(status_code=400, detail=f"Unsupported target language: {target}")
 
     source = req.source.strip().lower()
@@ -522,10 +491,10 @@ def translate(req: TranslateRequest) -> dict[str, Any]:
             source = det[0]
             detected = {"language": det[0], "confidence": det[1]}
         else:
-            source = "en"
+            raise HTTPException(status_code=400, detail="Could not detect the source language; choose it explicitly")
 
-    if source not in LANGUAGES:
-        source = "en"
+    if source not in ENABLED_LANGS:
+        raise HTTPException(status_code=400, detail="Unsupported source language")
 
     if source == target:
         same_resp: dict[str, Any] = {"translatedText": req.q}
