@@ -21,6 +21,7 @@ import {
   recordManualLabelDomainUsage,
 } from "@/lib/labels/auto-label";
 import { FREE_ORG_ID } from "@/lib/free/constants";
+import { findWritableMessage } from "@/lib/mail/message-access";
 
 export async function GET(
   _req: NextRequest,
@@ -238,13 +239,14 @@ export async function PATCH(
   }
 
   const db = getDb();
-  const existing = db
-    .prepare("SELECT id, folder, raw_storage_key, from_email FROM messages WHERE id = ? AND user_id = ?")
-    .get(id, user.id) as { id: string; folder: string; raw_storage_key: string | null; from_email: string } | undefined;
-
-  if (!existing) {
-    return NextResponse.json({ error: "Message not found" }, { status: 404 });
+  // Shared-inbox mail: current non-read-only members only, never just the
+  // mailbox it happens to be stored under (see message-access.ts).
+  const access = findWritableMessage(db, id, user.id);
+  if (!access.ok) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
+  const existing = access.msg;
+  const storageUserId = existing.user_id;
 
   const {
     isRead,
@@ -377,9 +379,9 @@ export async function PATCH(
   const after = db
     .prepare("SELECT folder FROM messages WHERE id = ?")
     .get(id) as { folder: string } | undefined;
-  notifyMailboxChange(user.id, existing.folder);
+  notifyMailboxChange(storageUserId, existing.folder);
   if (after && after.folder !== existing.folder) {
-    notifyMailboxChange(user.id, after.folder);
+    notifyMailboxChange(storageUserId, after.folder);
   }
 
   return NextResponse.json({ ok: true });
@@ -401,7 +403,12 @@ export async function DELETE(
   if (!result.deleted) {
     return NextResponse.json(
       { error: result.reason || "Cannot delete message" },
-      { status: result.reason?.includes("Legal Hold") ? 403 : 404 }
+      {
+        status:
+          result.reason?.includes("Legal Hold") || result.reason?.includes("read-only")
+            ? 403
+            : 404,
+      }
     );
   }
   return NextResponse.json({ ok: true });

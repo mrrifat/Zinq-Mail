@@ -490,7 +490,7 @@ export async function POST(req: NextRequest) {
         db.prepare(
           `UPDATE messages
            SET from_email = ?, to_emails = ?, cc_emails = ?, bcc_emails = ?, subject = ?, snippet = ?, text_body = ?, html_body = ?
-           WHERE id = ? AND user_id = ? AND folder = 'drafts'`
+           WHERE id = ? AND user_id = ? AND folder = 'drafts' AND COALESCE(shared_alias_id, '') = ''`
         ).run(
           effectiveFrom,
           JSON.stringify(data.to),
@@ -539,7 +539,7 @@ export async function POST(req: NextRequest) {
     // If sending from an existing draft, remove the draft
     if (data.draftId) {
       db.prepare(
-        "DELETE FROM messages WHERE id = ? AND user_id = ? AND folder = 'drafts'"
+        "DELETE FROM messages WHERE id = ? AND user_id = ? AND folder = 'drafts' AND COALESCE(shared_alias_id, '') = ''"
       ).run(data.draftId, user.id);
     }
 

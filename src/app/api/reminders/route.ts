@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
+import { findWritableMessage } from "@/lib/mail/message-access";
 import { getSessionUser } from "@/lib/auth";
 import { canUseCloudFeature } from "@/lib/cloud/feature-gate";
 import {
@@ -59,10 +60,14 @@ export async function POST(req: NextRequest) {
   }
 
   const db = getDb();
+  const access = findWritableMessage(db, parsed.data.messageId, user.id);
+  if (!access.ok) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
+  }
   if (parsed.data.action === "dismiss") {
     db.prepare(
-      "UPDATE messages SET reminder_triggered = 1, remind_at = '', reminder_note = '' WHERE id = ? AND user_id = ?"
-    ).run(parsed.data.messageId, user.id);
+      "UPDATE messages SET reminder_triggered = 1, remind_at = '', reminder_note = '' WHERE id = ?"
+    ).run(parsed.data.messageId);
     db.prepare(
       "UPDATE follow_up_nudges SET status = 'dismissed' WHERE message_id = ? AND user_id = ? AND status IN ('pending', 'due')"
     ).run(parsed.data.messageId, user.id);
@@ -78,8 +83,8 @@ export async function POST(req: NextRequest) {
   }
 
   db.prepare(
-    "UPDATE messages SET remind_at = ?, reminder_triggered = 0 WHERE id = ? AND user_id = ?"
-  ).run(dt.toISOString(), parsed.data.messageId, user.id);
+    "UPDATE messages SET remind_at = ?, reminder_triggered = 0 WHERE id = ?"
+  ).run(dt.toISOString(), parsed.data.messageId);
 
   return NextResponse.json({ ok: true, remindAt: dt.toISOString() });
 }

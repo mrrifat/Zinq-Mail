@@ -13,6 +13,8 @@ import { isUnprovenForeignDomain, resolveLocalRecipient } from "../src/lib/mail/
 import { sanitizeEmailHtml } from "../src/lib/sanitize-html";
 import { isPrivateOrReservedIp, isSafePublicUrl } from "../src/lib/ssrf";
 import { resolvePlatformRole } from "../src/lib/superadmin-auth";
+import { findWritableMessage } from "../src/lib/mail/message-access";
+import { setSharedInboxMemberRoles } from "../src/lib/mail/shared-inbox-settings";
 
 function seedOrg(verified = 1) {
   const db = getDb();
@@ -106,4 +108,39 @@ test("HTML clean-up: event handlers are removed however they are attached", () =
     assert.equal(/on[a-z]+\s*=|<script|<iframe/i.test(out), false, out);
   }
   assert.equal(sanitizeEmailHtml("<p>Confidential</p>"), "<p>Confidential</p>");
+});
+
+test("Shared inbox: leaving the inbox ends the right to change or delete its mail", () => {
+  const { db, org, owner, member } = seedOrg();
+  const alias = `sa-${org}`;
+  db.prepare("INSERT INTO aliases (id, org_id, domain_id, address, type, targets) VALUES (?, ?, ?, ?, 'shared', '[]')")
+    .run(alias, org, `d-${org}`, `support@${org}.test`);
+  db.prepare("INSERT INTO shared_inbox_members (alias_id, user_id) VALUES (?, ?)").run(alias, member.id);
+  db.prepare("INSERT INTO shared_inbox_members (alias_id, user_id) VALUES (?, ?)").run(alias, owner.id);
+  // Stored under `member`, the member it happened to be delivered to.
+  db.prepare(
+    `INSERT INTO messages (id, user_id, thread_id, folder, from_email, subject, shared_alias_id)
+     VALUES (?, ?, 't1', 'inbox', 'x@example.com', 'hi', ?)`
+  ).run(`m-${org}`, member.id, alias);
+  db.prepare(
+    `INSERT INTO messages (id, user_id, thread_id, folder, from_email, subject)
+     VALUES (?, ?, 't2', 'inbox', 'x@example.com', 'mine')`
+  ).run(`p-${org}`, member.id);
+
+  assert.equal(findWritableMessage(db, `m-${org}`, member.id).ok, true);
+  assert.equal(findWritableMessage(db, `m-${org}`, owner.id).ok, true);
+
+  db.prepare("DELETE FROM shared_inbox_members WHERE alias_id = ? AND user_id = ?").run(alias, member.id);
+  const left = findWritableMessage(db, `m-${org}`, member.id);
+  assert.equal(left.ok, false);
+  assert.equal(findWritableMessage(db, `m-${org}`, owner.id).ok, true);
+
+  setSharedInboxMemberRoles(db, alias, { [owner.id]: "readonly" });
+  const ro = findWritableMessage(db, `m-${org}`, owner.id);
+  assert.equal(ro.ok, false);
+  if (!ro.ok) assert.equal(ro.status, 403);
+
+  // Personal mail: only its own mailbox.
+  assert.equal(findWritableMessage(db, `p-${org}`, member.id).ok, true);
+  assert.equal(findWritableMessage(db, `p-${org}`, owner.id).ok, false);
 });
