@@ -44,6 +44,7 @@ import { SectionNotifications } from "@/components/settings/SectionNotifications
 import { SectionSecurity } from "@/components/settings/SectionSecurity";
 import { SectionEmailApps } from "@/components/settings/SectionEmailApps";
 import { SectionImportExport } from "@/components/settings/SectionImportExport";
+import { applyMotion } from "@/lib/motion";
 import { SectionAppearance } from "@/components/settings/SectionAppearance";
 import { SectionShortcuts } from "@/components/settings/SectionShortcuts";
 import { SectionDevelopers } from "@/components/settings/SectionDevelopers";
@@ -94,7 +95,7 @@ const GROUP_HEADINGS: Record<SectionGroup, string> = {
 
 const SECTIONS: SectionDef[] = [
   { id: "account", label: "Account", group: "General", keywords: "name avatar timezone language date time plan storage", icon: User },
-  { id: "appearance", label: "Appearance", group: "General", keywords: "theme dark mode accent cream", icon: Palette },
+  { id: "appearance", label: "Appearance", group: "General", keywords: "theme dark mode accent cream motion animation reduced movement", icon: Palette },
   { id: "notifications", label: "Notifications", group: "General", keywords: "desktop sound digest important", icon: Bell },
   { id: "shortcuts", label: "Keyboard shortcuts", group: "General", keywords: "keys hotkeys navigation", icon: Keyboard },
   { id: "layout", label: "Mail layout", group: "Mail & Workflow", keywords: "reading pane density conversation preview avatars mark read delete archive", icon: LayoutPanelLeft },
@@ -189,6 +190,10 @@ function SettingsPageInner() {
     applyZinqTheme(resolveActiveTheme(), { persist: false });
   }, []);
 
+  useEffect(() => {
+    if (!loading) applyMotion(draftPrefs.motion, false);
+  }, [loading, draftPrefs.motion]);
+
   const savedPrefsRef = useRef(savedPrefs);
   useEffect(() => {
     savedPrefsRef.current = savedPrefs;
@@ -205,6 +210,7 @@ function SettingsPageInner() {
   useEffect(() => {
     return () => {
       const p = savedPrefsRef.current;
+      applyMotion(p.motion);
       const savedId: ThemeId = p.followSystemDark
         ? systemThemeIdFor(p.themeId as ThemeId)
         : (p.themeId as ThemeId);
@@ -308,6 +314,7 @@ function SettingsPageInner() {
           setBanner({ type: "err", text: data.error || "Could not save settings" });
           return;
         }
+        applyMotion(data.preferences.motion);
         setSavedPrefs(data.preferences);
         setDraftPrefs(data.preferences);
         localStorage.setItem("zinq_density", data.preferences.density);
@@ -336,6 +343,8 @@ function SettingsPageInner() {
 
       setBanner({ type: "ok", text: "Settings saved" });
       setTimeout(() => setBanner(null), 3500);
+    } catch {
+      setBanner({ type: "err", text: "Could not save settings. Your changes are still here. Please try again." });
     } finally {
       setSaving(false);
     }
@@ -527,9 +536,9 @@ function SettingsPageInner() {
           }}
           className={`${
             mobileDrillIn ? "block" : "hidden md:block"
-          } flex-1 min-w-0 rounded-3xl overflow-y-auto px-5 py-6 pb-28 md:px-8 md:py-8`}
+          } flex-1 min-w-0 rounded-3xl overflow-y-auto px-4 py-5 pb-28 md:px-6 md:py-6`}
         >
-          <div className="mx-auto max-w-3xl">
+          <div className="zinq-surface-enter mx-auto max-w-3xl" key={activeSection}>
           <div className="md:hidden mb-4">
             <button
               type="button"
@@ -639,7 +648,7 @@ function SettingsPageInner() {
                 backgroundColor: "var(--env-card-bg)",
                 boxShadow: "var(--sl-shadow-float)",
               }}
-              className="zinq-popover origin-bottom fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[calc(100%-22rem)] max-w-3xl rounded-full px-5 py-2.5 flex items-center justify-between gap-3 z-40"
+              className="zinq-popover origin-bottom fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[calc(100%-22rem)] max-w-3xl rounded-2xl sm:rounded-full px-4 py-3 sm:px-5 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 z-40"
             >
               <span className="text-xs sm:text-sm font-medium">
                 You have unsaved changes

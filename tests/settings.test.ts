@@ -199,3 +199,17 @@ test("Settings: forwarding only starts after the emailed code is confirmed", () 
   assert.equal(confirmForwardingCode(userId, "x@example.org", code2), false);
   assert.equal(fwd(), "backup@example.org");
 });
+
+
+test("motion is saved per account, defaults to device preference, and rejects invalid choices", () => {
+  const first = seedTestUser();
+  const second = seedTestUser();
+  assert.equal(getUserPreferences(first.db, first.userId).motion, "system");
+  saveUserPreferences(first.db, first.userId, { motion: "off" });
+  assert.equal(getUserPreferences(first.db, first.userId).motion, "off");
+  assert.equal(getUserPreferences(second.db, second.userId).motion, "system");
+  saveUserPreferences(first.db, first.userId, { motion: "subtle" });
+  assert.equal(getUserPreferences(first.db, first.userId).motion, "subtle");
+  assert.throws(() => saveUserPreferences(first.db, first.userId, { motion: "invalid" as "off" }));
+  assert.equal(getUserPreferences(first.db, first.userId).motion, "subtle");
+});

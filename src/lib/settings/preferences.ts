@@ -93,6 +93,7 @@ export const userPreferencesSchema = z.object({
   // 14. Appearance
   themeId: z.string().max(40).default("zinq-light"),
   followSystemDark: z.boolean().default(false),
+  motion: z.enum(["system", "subtle", "off"]).default("system"),
 
   // 15. Keyboard shortcuts
   shortcutsEnabled: z.boolean().default(true),

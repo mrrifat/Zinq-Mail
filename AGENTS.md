@@ -128,3 +128,9 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 - Shared inbox mail is reachable only through current membership, never through the `user_id` it happens to be stored under; read-only members can't change status, assignment or notes.
 - Never put admin- or user-written HTML into the app page with `dangerouslySetInnerHTML`; preview it in an `<iframe sandbox="">`.
 - The public status response carries no raw errors, queue counts or backend names.
+
+## UI motion and shared polish
+- Store motion in the existing account preferences; use src/lib/motion.ts and MotionProvider for the html-level override so portal menus and all workspace areas follow it.
+- Settings previews must not persist motion before Save; Discard and navigation away restore the saved choice to avoid silent preference changes.
+- Follow device preference is the default; Off suppresses decorative animation, transitions and smooth scroll, but never removes loading/status content or transforms that position controls.
+- Keep motion brief and scoped to menus or section changes; preserve existing URLs, env-driven names and authorization in visual refinements.

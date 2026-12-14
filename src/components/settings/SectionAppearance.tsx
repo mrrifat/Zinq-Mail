@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   applyStarlightAppearance,
   paletteForThemeId,
-  resolveStarlightMode,
+  isThemeDark,
   type StarlightMode,
   type StarlightPalette,
   type ThemeId,
@@ -20,9 +20,7 @@ export function SectionAppearance({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
-  const [mode, setMode] = useState<StarlightMode>(() =>
-    prefs.followSystemDark ? "system" : resolveStarlightMode()
-  );
+  const mode: StarlightMode = prefs.followSystemDark ? "system" : isThemeDark(prefs.themeId as ThemeId) ? "dark" : "light";
   const [textSize, setTextSize] = useState<"small" | "default" | "large">(() => {
     if (typeof window === "undefined") return "default";
     const saved = localStorage.getItem("zinq_text_size");
@@ -33,7 +31,6 @@ export function SectionAppearance({
   const palette: StarlightPalette = paletteForThemeId(prefs.themeId as ThemeId);
 
   function handleMode(next: StarlightMode) {
-    setMode(next);
     const themeId = applyStarlightAppearance(palette, next);
     onChange({ themeId, followSystemDark: next === "system" });
   }
@@ -52,6 +49,8 @@ export function SectionAppearance({
 
       <div className="max-w-md">
         <AppearanceControls
+          motion={prefs.motion}
+          onChangeMotion={(motion) => onChange({ motion })}
           mode={mode}
           palette={palette}
           density={prefs.density}

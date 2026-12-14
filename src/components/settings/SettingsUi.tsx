@@ -10,7 +10,7 @@ export function SectionHeader({
   description: string;
 }) {
   return (
-    <div className="mb-6">
+    <div className="mb-5">
       <h2 className="text-2xl font-semibold tracking-tight text-[var(--env-text)]">
         {title}
       </h2>
@@ -66,7 +66,7 @@ export function SettingCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="pt-8 first:pt-0 space-y-3">
+    <section className="pt-6 first:pt-0 space-y-3">
       <div>
         <h3 className="text-sm font-semibold text-[var(--env-text)]">
           {title}
@@ -94,17 +94,17 @@ export function SettingRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div className="min-w-0 max-w-[480px]">
         {htmlFor ? (
           <label
             htmlFor={htmlFor}
-            className="block text-[14px] font-medium text-[#111827] dark:text-[#EEF1EA]"
+            className="block text-[14px] font-medium text-[var(--env-text)]"
           >
             {label}
           </label>
         ) : (
-          <div className="text-[14px] font-medium text-[#111827] dark:text-[#EEF1EA]">
+          <div className="text-[14px] font-medium text-[var(--env-text)]">
             {label}
           </div>
         )}

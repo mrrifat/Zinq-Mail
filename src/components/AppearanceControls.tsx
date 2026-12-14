@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import type { MotionPreference } from "@/lib/motion";
 import {
   STARLIGHT_PALETTES,
   type StarlightMode,
@@ -58,6 +59,16 @@ export function StarlightSegmented<T extends string>({
               type="button"
               role="radio"
               aria-checked={active}
+              tabIndex={active ? 0 : -1}
+              onKeyDown={(event) => {
+                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const index = options.findIndex((item) => item.id === value);
+                const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : (index + (["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 1) + options.length) % options.length;
+                onChange(options[next].id);
+                const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button");
+                buttons?.[next]?.focus();
+              }}
               onClick={() => onChange(option.id)}
               style={
                 active
@@ -88,7 +99,11 @@ export function AppearanceControls({
   onChangePalette,
   onChangeDensity,
   onChangeTextSize,
+  motion,
+  onChangeMotion,
 }: {
+  motion: MotionPreference;
+  onChangeMotion: (motion: MotionPreference) => void;
   mode: StarlightMode;
   palette: StarlightPalette;
   density: "comfortable" | "compact";
@@ -181,6 +196,17 @@ export function AppearanceControls({
         options={STARLIGHT_TEXT_SIZES}
         onChange={onChangeTextSize}
       />
+
+      <div>
+        <label htmlFor="zinq-motion" className="mb-2 block text-[13px] font-medium text-[var(--sl-muted-fg)]">Motion</label>
+        <select id="zinq-motion" value={motion} onChange={(event) => onChangeMotion(event.target.value as MotionPreference)}
+          className="h-10 w-full rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-sm text-[var(--env-text)] zinq-input-focus">
+          <option value="system">Follow device preference</option>
+          <option value="subtle">Subtle</option>
+          <option value="off">Off</option>
+        </select>
+        <p className="mt-2 text-xs leading-5 text-[var(--sl-muted-fg)]">{motion === "off" ? "No sliding, scaling or decorative animation. Status indicators remain visible." : motion === "subtle" ? "Brief, gentle transitions. No bouncing or animated backgrounds." : "Respects your device’s reduced-motion setting."}</p>
+      </div>
     </div>
   );
 }
