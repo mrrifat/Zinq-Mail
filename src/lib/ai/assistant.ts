@@ -1,5 +1,5 @@
 import { getDb } from "../db";
-import { isSafePublicUrl } from "../ssrf";
+import { fetchPublic, isSafePublicUrl } from "../ssrf";
 import { stripQuotedReplies } from "../mail/event-detector";
 import { aiCacheKey, callAi } from "./provider";
 
@@ -371,7 +371,7 @@ export async function unsubscribeAndCleanupSender(
   let unsubscribedHttp = false;
   if (unsubscribeUrl && (await isSafePublicUrl(unsubscribeUrl))) {
     try {
-      const res = await fetch(unsubscribeUrl, {
+      const res = await fetchPublic(unsubscribeUrl, {
         method: "POST",
         headers: { "List-Unsubscribe": "One-Click" },
         signal: AbortSignal.timeout(4000),

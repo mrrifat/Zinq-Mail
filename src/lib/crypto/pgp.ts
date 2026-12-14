@@ -153,7 +153,7 @@ export async function lookupRecipientPgpKey(email: string): Promise<{
 
   if (await isSafePublicUrl(wkdUrl)) {
     try {
-      const res = await fetch(wkdUrl, { signal: AbortSignal.timeout(3000) });
+      const res = await fetch(wkdUrl, { signal: AbortSignal.timeout(3000), redirect: "error" });
       if (res.ok) {
         const buf = Buffer.from(await res.arrayBuffer());
         const b64 = buf.toString("base64").match(/.{1,64}/g)?.join("\n") || "";

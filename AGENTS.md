@@ -103,7 +103,7 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 
 ## Before you push
 
-- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (218 tests).
+- `npx tsc --noEmit -p .`, `npx eslint <changed files>`, `npm test` (225 tests).
 - Light or dark: never read `isDark` from `ZINQ_THEMES` and never pick the logo by old theme id. Use `isThemeDark()` from `src/lib/themes.ts` (Violet, Rose and Forest have one theme id for both modes) and the `dark:` class pair for `/zinq-logo.svg` / `/zinq-logo-dark.svg`, or the logo vanishes on some colours. `tests/appearance.test.ts` covers every colour in both modes.
 - If you touched SQL, sending, billing, auth or storage, run the Postgres smoke suites in `scripts/smoke/` (see its README). Expected today: smoke 108/108 (with `ZINQ_SUPERADMIN_EMAILS=rokon@zinqmail.com`; 106/108 without), mail-apps 6/6, leak 17/17, features 16/16 (its IMAP import step stops on the SSRF guard for 127.0.0.1, a test-script issue), billing 24/24, affiliate 30/30, onetime 10/10, eu 3/3, free 23/23, roles 25/25, personal 25/25, security 27/27, recovery 11/11, account-delete 27/27, billing-notices 11/11, delegation 22/22, support 7/7, superadmin-tools 66/66, bounces 21/21, sender-protection 23/23, pgp 30/30 (needs fake-services.mjs).
 
@@ -115,3 +115,12 @@ Every page (website, webmail, admin, settings, sign-in) should feel as polished 
 - Account switching: extra signed-in accounts live as their own session tokens in the HttpOnly `zinq_accounts` cookie (`src/lib/security/account-switch.ts`, max 4). Every token is re-checked against `sessions` on each use; never trust an id from that cookie without `resolveExtraAccounts`. `zinq_signed_in` is only a "show Open inbox" hint for the marketing nav and must never be used for access.
 - Every email Zinq Mail sends itself goes through `renderSystemEmail`/`sendSystemEmail` (one branded layout). Announcement mail comes from `team@` so it lands in the Primary tab; `updates@`/`no-reply@` would be sorted into Updates.
 - The "signed in" marker reaches zinq.im and zinqmail.app through a redirect round trip (`siteHintStart`/`siteHintNext`, `/api/site-hint`), once per browser at sign-in and at full sign-out. It carries no session; the return address must stay limited to our own webmail host.
+
+## Security rules (14 Dec review)
+- Fetch any address that comes from a user or an email with `fetchPublic()` / `await isSafePublicUrl()` from `src/lib/ssrf.ts` (looks the host up, re-checks every redirect). Never plain `fetch()`.
+- A domain row is not proof of ownership. Mail from another organisation is delivered in-house only to verified domains (`isUnprovenForeignDomain`), and platform access by email needs a mailbox on a verified domain (`isProvenMailbox`).
+- Group and alias addresses must be on the organisation's own domain and must not collide with any mailbox (see `scimSyncGroup`). Directory sync never suspends or removes owners/admins.
+- Only an owner changes single sign-on settings. Passkeys require user verification. Every sign-in path (password, passkey, invite) applies enforced SSO and required 2FA.
+- Shared inbox mail is reachable only through current membership, never through the `user_id` it happens to be stored under; read-only members can't change status, assignment or notes.
+- Never put admin- or user-written HTML into the app page with `dangerouslySetInnerHTML`; preview it in an `<iframe sandbox="">`.
+- The public status response carries no raw errors, queue counts or backend names.

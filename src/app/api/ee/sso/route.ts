@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
 import { getClientIp } from "@/lib/rate-limit";
@@ -35,7 +35,9 @@ const ssoSchema = z.object({
 
 export async function PUT(req: NextRequest) {
   const user = await getSessionUser();
-  if (!user || !isAdminRole(user.role)) {
+  // Whoever controls the identity provider can sign in as anyone in the
+  // organisation, the owner included, so only an owner may change it.
+  if (!user || user.role !== "owner") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

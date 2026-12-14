@@ -46,7 +46,7 @@ async function safeFetch(url: string, signal: AbortSignal): Promise<Response | n
   // Follow at most one redirect, and only to another public https host.
   let current = url;
   for (let hop = 0; hop < 2; hop++) {
-    if (!current.startsWith("https://") || !isSafePublicUrl(current)) return null;
+    if (!current.startsWith("https://") || !(await isSafePublicUrl(current))) return null;
     await assertPublicHostAsync(current);
     const res = await fetch(current, {
       signal,

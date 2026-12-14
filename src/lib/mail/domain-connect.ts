@@ -1,3 +1,4 @@
+import { isSafePublicUrl } from "../ssrf";
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
 import { domainVerificationToken, formatDkimDnsValue } from "./dkim";
@@ -79,6 +80,7 @@ export async function discoverDomainConnect(domain: string): Promise<DomainConne
   }
   if (!host) return null;
   try {
+    if (!(await isSafePublicUrl(`https://${host}/`))) return null;
     const res = await fetch(`https://${host}/v2/${encodeURIComponent(domain)}/settings`, {
       signal: AbortSignal.timeout(8_000),
       redirect: "error",
@@ -100,6 +102,7 @@ export async function discoverDomainConnect(domain: string): Promise<DomainConne
 /** True when the provider has our template (HTTP 200), false on 404 or any error. */
 export async function templateSupported(settings: DomainConnectSettings): Promise<boolean> {
   try {
+    if (!(await isSafePublicUrl(settings.urlAPI))) return false;
     const res = await fetch(
       `${settings.urlAPI}/v2/domainTemplates/providers/${DC_PROVIDER_ID}/services/${DC_SERVICE_ID}`,
       { signal: AbortSignal.timeout(8_000), redirect: "error" }

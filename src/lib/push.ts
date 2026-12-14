@@ -1,3 +1,4 @@
+import { isSafePublicUrl } from "./ssrf";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -197,7 +198,14 @@ export async function sendWebPushToUser(
       const encrypted = encryptWebPushPayload(sub.p256dh, sub.auth, bodyJson);
       const authHeader = createVapidAuthHeader(sub.endpoint, subject);
 
+      // Push services are public HTTPS hosts; never call anything else, and never follow a redirect.
+      if (!sub.endpoint.startsWith("https://") || !(await isSafePublicUrl(sub.endpoint))) {
+        failed++;
+        continue;
+      }
       const res = await fetch(sub.endpoint, {
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
         method: "POST",
         headers: {
           Authorization: authHeader,

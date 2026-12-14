@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
 }
 
 const subSchema = z.object({
-  endpoint: z.string().url(),
+  endpoint: z.string().url().max(2000).startsWith("https://"),
   keys: z.object({
     p256dh: z.string().min(10),
     auth: z.string().min(8),

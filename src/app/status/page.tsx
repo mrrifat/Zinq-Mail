@@ -23,7 +23,6 @@ interface ComponentStatusItem {
 interface StatusPayload {
   overallStatus: "operational" | "degraded" | "down";
   components: ComponentStatusItem[];
-  driver: string;
   checkedAt: string;
 }
 
@@ -136,7 +135,7 @@ export default function StatusPage() {
                       : "Service Disruption Detected"}
                 </h2>
                 <p className="text-xs opacity-75 mt-0.5">
-                  Database driver: <span className="font-mono">{data.driver}</span> · Last checked{" "}
+                  Last checked{" "}
                   {new Date(data.checkedAt).toLocaleTimeString()}
                 </p>
               </div>

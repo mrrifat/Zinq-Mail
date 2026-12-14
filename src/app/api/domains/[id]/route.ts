@@ -28,6 +28,14 @@ export async function PATCH(
   }
 
   const db = getDb();
+  if (parsed.data.catchAllUserId) {
+    const target = db
+      .prepare("SELECT 1 AS x FROM users WHERE id = ? AND org_id = ?")
+      .get(parsed.data.catchAllUserId, actor.org_id || "org-default");
+    if (!target) {
+      return NextResponse.json({ error: "Choose a mailbox in your organisation." }, { status: 400 });
+    }
+  }
   db.prepare(
     "UPDATE domains SET catch_all_user_id = ? WHERE id = ? AND org_id = ?"
   ).run(parsed.data.catchAllUserId, id, actor.org_id || "org-default");

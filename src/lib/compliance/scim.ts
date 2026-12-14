@@ -236,6 +236,17 @@ export function scimCreateUser(
   return toScimUserResource(created);
 }
 
+/** Raised when directory sync tries to suspend or remove an owner or admin. */
+export class ScimProtectedError extends Error {
+  constructor() {
+    super("Owners and admins can only be suspended or removed in the admin console.");
+  }
+}
+
+function isProtectedRole(role: string): boolean {
+  return role === "owner" || role === "admin";
+}
+
 export function scimUpdateUser(
   db: DatabaseSync,
   orgId: string,
@@ -244,11 +255,12 @@ export function scimUpdateUser(
 ) {
   const existing = db
     .prepare(
-      "SELECT id, email, name, status, scim_external_id, created_at FROM users WHERE id = ? AND org_id = ?"
+      "SELECT id, email, name, status, role, scim_external_id, created_at FROM users WHERE id = ? AND org_id = ?"
     )
     .get(userId, orgId) as
     | {
         id: string;
+        role: string;
         email: string;
         name: string;
         status: string;
@@ -283,6 +295,12 @@ export function scimUpdateUser(
   }
 
   const nextStatus = nextActive ? "active" : "suspended";
+  // Directory sync must not lock out the people who run the organisation:
+  // owners and admins are suspended or removed in the admin console only,
+  // where the owner/admin rules (ROLES.md) are checked.
+  if (nextStatus === "suspended" && existing.status !== "suspended" && isProtectedRole(existing.role)) {
+    throw new ScimProtectedError();
+  }
   db.prepare(
     `UPDATE users SET name = ?, status = ?, scim_external_id = ?
      WHERE id = ? AND org_id = ?`
@@ -322,9 +340,10 @@ export function scimDeleteUser(
   userId: string
 ): boolean {
   const existing = db
-    .prepare("SELECT email FROM users WHERE id = ? AND org_id = ?")
-    .get(userId, orgId) as { email: string } | undefined;
+    .prepare("SELECT email, role FROM users WHERE id = ? AND org_id = ?")
+    .get(userId, orgId) as { email: string; role: string } | undefined;
   if (!existing) return false;
+  if (isProtectedRole(existing.role)) throw new ScimProtectedError();
 
   db.prepare("DELETE FROM users WHERE id = ? AND org_id = ?").run(userId, orgId);
   recordAuditEvent(db, {
@@ -360,6 +379,26 @@ export function scimSyncGroup(
     ? rawName
     : `${rawName.replace(/[^a-z0-9._-]/g, "-")}@${domain.name}`;
 
+  // The group address must be on one of this organisation's own domains and
+  // must not be anyone's mailbox or another organisation's address, or the
+  // group would receive mail meant for someone else.
+  if (!/^[a-z0-9._+-]{1,64}@[a-z0-9.-]{1,255}$/.test(address)) {
+    throw new Error("Group address is not valid");
+  }
+  const addressDomain = address.slice(address.lastIndexOf("@") + 1);
+  const ownDomain = db
+    .prepare("SELECT id FROM domains WHERE lower(name) = ? AND org_id = ?")
+    .get(addressDomain, orgId) as { id: string } | undefined;
+  if (!ownDomain) {
+    throw new Error("Group address must use one of your organisation's domains");
+  }
+  if (db.prepare("SELECT 1 AS x FROM users WHERE lower(email) = ?").get(address)) {
+    throw new Error("That address is already a mailbox");
+  }
+  if (db.prepare("SELECT 1 AS x FROM aliases WHERE lower(address) = ? AND org_id != ?").get(address, orgId)) {
+    throw new Error("That address is already in use");
+  }
+
   const memberIds = (payload.members || []).map((m) => m.value).filter(Boolean);
   const targetEmails: string[] = [];
   for (const idOrEmail of memberIds) {
@@ -387,7 +426,7 @@ export function scimSyncGroup(
     db.prepare(
       `INSERT INTO aliases (id, org_id, domain_id, address, type, targets)
        VALUES (?, ?, ?, ?, 'group', ?)`
-    ).run(groupId, orgId, domain.id, address, JSON.stringify(targetEmails));
+    ).run(groupId, orgId, ownDomain.id, address, JSON.stringify(targetEmails));
   }
 
   recordAuditEvent(db, {

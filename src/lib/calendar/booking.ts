@@ -240,6 +240,8 @@ export function bookSlot(
   const email = req.email.trim().toLowerCase().slice(0, 200);
   const note = req.note.trim().slice(0, 500);
   if (!name) return { ok: false, error: "Please enter your name.", status: 400 };
+  // The name is repeated in emails we send, so it must not carry a link or line breaks.
+  if (/[\r\n<>]|:\/\/|www\./i.test(name)) return { ok: false, error: "Please enter just your name, without links.", status: 400 };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Please enter a valid email address.", status: 400 };
   const startMs = new Date(req.startAt).getTime();
   const startIso = Number.isFinite(startMs) ? new Date(startMs).toISOString() : "";

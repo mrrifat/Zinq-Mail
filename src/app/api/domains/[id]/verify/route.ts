@@ -36,8 +36,13 @@ export async function POST(
   );
   // Receiving needs MX. Ownership is shown by SPF + DKIM, or by the
   // zinq-verification record that one-click setup adds.
+  // The DKIM record only proves ownership when it holds the key we made for
+  // this organisation: someone else's old "zinq" record must not count.
+  const ourKey = domain.dkim_public_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const dkimIsOurs =
+    ourKey.length > 0 && checks.dkim.records.some((r) => r.replace(/[\s"]/g, "").includes(ourKey));
   const allCriticalOk =
-    checks.mx.ok && ((checks.spf.ok && checks.dkim.ok) || Boolean(checks.ownership?.ok));
+    checks.mx.ok && ((checks.spf.ok && checks.dkim.ok && dkimIsOurs) || Boolean(checks.ownership?.ok));
 
   if (allCriticalOk) {
     db.prepare("UPDATE domains SET verified = 1 WHERE id = ?").run(domain.id);
