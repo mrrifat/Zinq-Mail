@@ -59,7 +59,7 @@ const FAQ = [
   },
   {
     q: "What do my customers get?",
-    a: "Flat-price business email for the whole team, a 14-day free trial with no card, and a 14-day money-back guarantee.",
+    a: "Flat-price business email for the whole team, and a 14-day free trial with no card.",
   },
   {
     q: "When do I get paid?",

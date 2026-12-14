@@ -82,7 +82,7 @@ const ALL_FAQS = [
   },
   {
     q: "Can I cancel or get a refund?",
-    a: "Team plans start with a 14-day free trial with no card, so you can decide before you pay anything. Once you pay, you can cancel any time from the admin console and keep access until the end of the period you paid for. If you change your mind within 14 days of your first payment, you get a full refund. See the refund policy for details.",
+    a: "Team plans start with a 14-day free trial with no card, so you can decide before you pay anything. Once you pay, you can cancel any time from the admin console and keep access until the end of the period you paid for. Because you can try everything free first, payments are not refunded. See the refund policy for details.",
   },
 ];
 
@@ -615,10 +615,10 @@ export default function LandingPage() {
                 </dd>
               </div>
               <div className="border-t border-[#E5E7EB] pt-5">
-                <dt className="text-[15px] font-semibold text-[#111827]">Try it without risk</dt>
+                <dt className="text-[15px] font-semibold text-[#111827]">Try before you pay</dt>
                 <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
-                  14 days free with no card. If you then pay and change your mind
-                  within 14 days of that first payment, you get a full refund.{" "}
+                  14 days free with no card. Nothing is charged unless you
+                  choose a plan, and you can cancel any time after that.{" "}
                   <Link href="/refund" className="font-medium text-[#B4481C] hover:underline">
                     Refund policy
                   </Link>

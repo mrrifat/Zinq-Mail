@@ -1,0 +1,194 @@
+/**
+ * Quoted text for replies and forwards, and the HTML made from the plain-text
+ * compose body. Kept free of React so it can be tested.
+ */
+
+export type QuoteSource = {
+  fromName?: string | null;
+  fromEmail: string;
+  toEmails?: string[];
+  subject?: string;
+  textBody?: string | null;
+  htmlBody?: string | null;
+  /** Date already formatted for the reader. */
+  dateText: string;
+};
+
+export const FORWARD_MARKER = "---------- Forwarded message ----------";
+const TRACKING_PARAM = /^(utm_[a-z_]+|mc_[a-z]+|fbclid|gclid|msclkid|_hsenc|_hsmi|mkt_tok|ck_subscriber_id)$/i;
+const MAX_QUOTE_CHARS = 20000;
+
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n) || 32))
+    .replace(/&amp;/gi, "&");
+}
+
+function htmlToPlain(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1>/gi, "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|tr|h[1-6]|blockquote|table)>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+  );
+}
+
+/** Drops tracking parameters so quoted links stay short and readable. */
+export function stripTrackingParams(url: string): string {
+  const hashAt = url.indexOf("#");
+  const hash = hashAt === -1 ? "" : url.slice(hashAt);
+  const main = hashAt === -1 ? url : url.slice(0, hashAt);
+  const qAt = main.indexOf("?");
+  if (qAt === -1) return url;
+  const kept = main
+    .slice(qAt + 1)
+    .split("&")
+    .filter((p) => p && !TRACKING_PARAM.test(p.split("=")[0]));
+  return main.slice(0, qAt) + (kept.length ? `?${kept.join("&")}` : "") + hash;
+}
+
+/** The earlier email as tidy plain text: no invisible padding, short links, no long gaps. */
+export function cleanQuotedText(source: Pick<QuoteSource, "textBody" | "htmlBody">): string {
+  let text = (source.textBody || "").trim() ? source.textBody || "" : htmlToPlain(source.htmlBody || "");
+  text = text
+    .replace(/\r\n?/g, "\n")
+    // Invisible characters newsletters use to pad the preview line.
+    .replace(/[\u200B-\u200F\u2060\uFEFF\u00AD\u034F\u061C]/g, "")
+    .replace(/\u00A0/g, " ")
+    .replace(/https?:\/\/[^\s<>()]+/g, (u) => stripTrackingParams(u))
+    // "Label\n( https://link )" becomes "Label (https://link)".
+    .replace(/\n?[ \t]*\([ \t]*(https?:\/\/[^\s()]+)[ \t]*\)/g, " ($1)")
+    .split("\n")
+    .map((l) => l.replace(/[ \t]+$/g, ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (text.length > MAX_QUOTE_CHARS) text = `${text.slice(0, MAX_QUOTE_CHARS).trimEnd()}\n[...]`;
+  return text;
+}
+
+function sender(source: QuoteSource): string {
+  const name = (source.fromName || "").trim();
+  return name && name.toLowerCase() !== source.fromEmail.toLowerCase() ? `${name} <${source.fromEmail}>` : source.fromEmail;
+}
+
+/** Body for a reply: room to type, then "On <date>, <sender> wrote:" and the email with "> " on each line. */
+export function buildReplyBody(source: QuoteSource): string {
+  const quoted = cleanQuotedText(source)
+    .split("\n")
+    .map((l) => (l ? (l.startsWith(">") ? `>${l}` : `> ${l}`) : ">"))
+    .join("\n");
+  return `\n\nOn ${source.dateText}, ${sender(source)} wrote:\n${quoted}`;
+}
+
+/** Body for a forward: room to type, then the original email under a header block. */
+export function buildForwardBody(source: QuoteSource): string {
+  const head = [
+    FORWARD_MARKER,
+    `From: ${sender(source)}`,
+    `Date: ${source.dateText}`,
+    `Subject: ${source.subject || "(No subject)"}`,
+    ...(source.toEmails?.length ? [`To: ${source.toEmails.join(", ")}`] : []),
+  ].join("\n");
+  return `\n\n${head}\n\n${cleanQuotedText(source)}`;
+}
+
+const REPLY_HEADER = /(^|\n)On [^\n]{1,300} wrote:\n/;
+
+/** Where the quoted earlier email starts in a compose body, or -1. Also knows the older "--- On" style. */
+export function quoteStart(body: string): number {
+  const found = [body.indexOf(FORWARD_MARKER), body.indexOf("--- On ")];
+  const m = REPLY_HEADER.exec(body);
+  if (m) found.push(m.index + m[1].length);
+  const hits = found.filter((i) => i !== -1);
+  return hits.length ? Math.min(...hits) : -1;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>]+)/g;
+
+function anchor(url: string, label: string): string {
+  return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+}
+
+function emphasis(s: string): string {
+  return escapeHtml(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,!?:;])/g, "$1<em>$2</em>");
+}
+
+/** One line of compose text as HTML. Links are made first so underscores inside them are never read as italics. */
+function inlineHtml(line: string, format: boolean): string {
+  const text = (s: string) => (format ? emphasis(s) : escapeHtml(s));
+  let out = "";
+  let last = 0;
+  for (const m of line.matchAll(LINK)) {
+    const at = m.index ?? 0;
+    out += text(line.slice(last, at));
+    if (m[2]) {
+      out += anchor(m[2], text(m[1]));
+    } else {
+      const trail = /[.,!?;:)\]]+$/.exec(m[3])?.[0] || "";
+      const url = trail ? m[3].slice(0, -trail.length) : m[3];
+      out += anchor(url, escapeHtml(url)) + escapeHtml(trail);
+    }
+    last = at + m[0].length;
+  }
+  return out + text(line.slice(last));
+}
+
+const QUOTE_STYLE = "margin:8px 0 0;padding:0 0 0 12px;border-left:2px solid #d1d5db;color:#4b5563";
+
+/** HTML for sending: typed text keeps bold, italic and links; lines starting with ">" become a quote block. */
+export function composeTextToHtml(body: string): string {
+  const lines = body.replace(/\r\n?/g, "\n").split("\n");
+  const parts: string[] = [];
+  let quote: string[] | null = null;
+  const flush = () => {
+    if (quote) parts.push(`<blockquote style="${QUOTE_STYLE}">${composeQuoteHtml(quote)}</blockquote>`);
+    quote = null;
+  };
+  for (const line of lines) {
+    if (line.startsWith(">")) {
+      (quote ||= []).push(line.replace(/^> ?/, ""));
+    } else {
+      const wasQuote = quote !== null;
+      flush();
+      // The quote block already ends its own line.
+      if (parts.length && !wasQuote) parts.push("<br/>");
+      parts.push(inlineHtml(line, true));
+    }
+  }
+  flush();
+  return parts.join("");
+}
+
+function composeQuoteHtml(lines: string[]): string {
+  const parts: string[] = [];
+  let nested: string[] | null = null;
+  const flush = () => {
+    if (nested) parts.push(`<blockquote style="${QUOTE_STYLE}">${composeQuoteHtml(nested)}</blockquote>`);
+    nested = null;
+  };
+  for (const line of lines) {
+    if (line.startsWith(">")) {
+      (nested ||= []).push(line.replace(/^> ?/, ""));
+    } else {
+      const wasNested = nested !== null;
+      flush();
+      if (parts.length && !wasNested) parts.push("<br/>");
+      parts.push(inlineHtml(line, false));
+    }
+  }
+  flush();
+  return parts.join("");
+}

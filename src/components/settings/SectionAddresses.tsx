@@ -252,6 +252,9 @@ export function SectionAddresses({
               {personalBusy ? "Opening…" : personal.checkoutReady ? "Upgrade to Personal" : "Coming soon"}
             </button>
             {personalError && <div className="w-full text-xs text-red-600">{personalError}</div>}
+            <div className="w-full text-xs text-slate-500 dark:text-zinc-400">
+              Payments are not refunded. You can cancel any time and keep Personal until the end of the month you paid for.
+            </div>
           </div>
         </SettingCard>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { buildForwardBody, buildReplyBody } from "@/lib/mail/quote";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarInviteCard } from "./CalendarInviteCard";
 import { DetectedEventBanner } from "./DetectedEventBanner";
@@ -1356,6 +1357,15 @@ export function WebmailApp({
             arr.findIndex((x) => x.toLowerCase() === e.toLowerCase()) === i
         )
       : [];
+    const quoteSource = {
+      fromName: msg.from_name,
+      fromEmail: msg.from_email,
+      toEmails: msg.to_emails,
+      subject: msg.subject,
+      textBody: msg.text_body,
+      htmlBody: msg.html_body,
+      dateText: formatFullDate(msg.created_at, timeFormat),
+    };
     setComposeInitial({
       to: forward ? "" : msg.from_email,
       cc: others.length ? others.join(", ") : undefined,
@@ -1364,7 +1374,7 @@ export function WebmailApp({
         : msg.subject.startsWith("Re:")
           ? msg.subject
           : `Re: ${msg.subject}`,
-      textBody: `\n\n--- On ${msg.created_at}, ${msg.from_name || msg.from_email} wrote:\n${msg.text_body}`,
+      textBody: (forward ? buildForwardBody : buildReplyBody)(quoteSource),
       inReplyTo: forward ? undefined : msg.message_id_header,
       threadId: forward ? undefined : msg.thread_id,
     });

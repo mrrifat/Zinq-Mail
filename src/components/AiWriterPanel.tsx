@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { PenLine, X } from "lucide-react";
+import { quoteStart } from "@/lib/mail/quote";
 
 /**
  * "Help me write" panel inside the compose window. Writes a new email or a
@@ -14,19 +15,19 @@ export type AiWriterStatus = { available: boolean; enabled: boolean; limited: bo
 
 /** Splits the compose body into what the person wrote and the rest (signature, quote). */
 export function splitComposeBody(body: string): { own: string; tail: string } {
-  const markers = ["\n\n--\n", "\n\n--- On "];
   let cut = -1;
-  for (const m of markers) {
-    const i = body.indexOf(m);
+  const sig = body.startsWith("--\n") ? 0 : body.indexOf("\n\n--\n");
+  for (const i of [sig, quoteStart(body)]) {
     if (i !== -1 && (cut === -1 || i < cut)) cut = i;
   }
-  if (body.startsWith("--\n") || body.startsWith("--- On ")) cut = 0;
   if (cut === -1) return { own: body, tail: "" };
+  // Keep the blank lines before the signature or quote with the tail.
+  while (cut > 0 && body[cut - 1] === "\n") cut--;
   return { own: body.slice(0, cut), tail: body.slice(cut) };
 }
 
 function quotedPart(tail: string): string {
-  const i = tail.indexOf("--- On ");
+  const i = quoteStart(tail);
   return i === -1 ? "" : tail.slice(i);
 }
 

@@ -21,6 +21,7 @@ import {
   Plus,
   PenLine,
 } from "lucide-react";
+import { composeTextToHtml } from "@/lib/mail/quote";
 import { AiWriterPanel, useAiWriterStatus } from "./AiWriterPanel";
 import { EmailAutocompleteInput } from "./EmailAutocompleteInput";
 import type { EmailTemplateItem } from "@/lib/types";
@@ -381,17 +382,7 @@ export function ComposeModal({
     setSending(true);
     setShowScheduleMenu(false);
     try {
-      const htmlBody = body
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-        .replace(/_(.*?)_/g, "<em>$1</em>")
-        .replace(
-          /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-          '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
-        )
-        .replace(/\n/g, "<br/>");
+      const htmlBody = composeTextToHtml(body);
 
       const useUndo = !isDraft && !sendAt && undoSendSeconds > 0 && Boolean(onUndoPending);
 
