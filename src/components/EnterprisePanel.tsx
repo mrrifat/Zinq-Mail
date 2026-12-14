@@ -72,6 +72,10 @@ export function EnterprisePanel({
   const [retainDays, setRetainDays] = useState(365);
   const [legalHoldEnabled, setLegalHoldEnabled] = useState(false);
   const [legalHoldEmails, setLegalHoldEmails] = useState("");
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportEmail, setExportEmail] = useState("");
+  const [exportReason, setExportReason] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   const [ssoProvider, setSsoProvider] = useState<"oidc" | "saml">("oidc");
   const [issuerUrl, setIssuerUrl] = useState("");
@@ -132,6 +136,35 @@ export function EnterprisePanel({
       return;
     }
     onNotify("Retention & legal hold policy saved");
+  }
+
+  async function exportMailbox() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const res = await fetch("/api/ee/retention", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: exportEmail, reason: exportReason }),
+      });
+      if (!res.ok) {
+        const out = await res.json().catch(() => ({}));
+        onNotify(out.error || "Export failed");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `zinq-legal-hold-${exportEmail.trim().toLowerCase()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setExportOpen(false);
+      setExportReason("");
+      onNotify("Export downloaded. It is recorded in the audit log and the person's security log.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function saveSso(e: React.FormEvent) {
@@ -346,14 +379,53 @@ export function EnterprisePanel({
             <FileText className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
             Retention &amp; Legal Hold
           </div>
-          <a
-            href="/api/ee/retention"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold"
+<button
+            type="button"
+            onClick={() => setExportOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            Export eDiscovery Archive
-          </a>
+            Export a mailbox
+          </button>
         </div>
+
+        {exportOpen && (
+          <div className="rounded-xl border border-[var(--env-card-border)] p-3 space-y-2">
+            <p className="text-[11px] text-slate-500">
+              Owners only. Legal hold must be on and cover this mailbox. Shared inbox mail is
+              not included. The export and your reason are saved in the audit log, and the
+              person sees it in their security log.
+            </p>
+            <div className="grid sm:grid-cols-2 gap-2">
+              <input
+                type="email"
+                value={exportEmail}
+                onChange={(e) => setExportEmail(e.target.value)}
+                placeholder="Mailbox address"
+                aria-label="Mailbox address"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
+              />
+              <input
+                value={exportReason}
+                onChange={(e) => setExportReason(e.target.value)}
+                placeholder="Reason, for example a court request reference"
+                aria-label="Reason"
+                maxLength={500}
+                className="w-full px-3 py-2 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={exportMailbox}
+                disabled={exporting || !exportEmail.trim() || exportReason.trim().length < 10}
+                className="px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {exporting ? "Exporting..." : "Download export"}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="grid sm:grid-cols-3 gap-3 items-center">
           <div>

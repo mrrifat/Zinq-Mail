@@ -40,7 +40,8 @@ export type SecurityEventType =
   | "org.deletion_cancelled"
   | "pgp.enabled"
   | "pgp.disabled"
-  | "pgp.key_exported";
+  | "pgp.key_exported"
+  | "mail.legal_export";
 
 export interface SecurityEvent {
   id: string;

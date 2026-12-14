@@ -51,6 +51,7 @@ const EVENT_LABELS: Record<string, string> = {
   "pgp.enabled": "PGP encryption turned on",
   "pgp.disabled": "PGP encryption turned off",
   "pgp.key_exported": "PGP private key downloaded",
+  "mail.legal_export": "Mailbox copied by an owner for a legal hold",
 };
 
 export function eventLabel(type: string): string {
