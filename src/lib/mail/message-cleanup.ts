@@ -4,6 +4,7 @@ import type { BlobStorage } from "../storage/blob";
 import { getEnterpriseStatus } from "@ee/index";
 import { getRetentionPolicy } from "@ee/retention";
 import { isCloudEdition } from "../edition";
+import { findWritableMessage } from "./message-access";
 
 export function isMailboxUnderLegalHold(
   db: DatabaseSync,
@@ -32,8 +33,14 @@ export async function permanentlyDeleteMessage(
   db: DatabaseSync,
   blob: BlobStorage,
   messageId: string,
-  userId: string
+  actorUserId: string
 ): Promise<{ deleted: boolean; reason?: string }> {
+  // Shared-inbox mail is deletable only by current members (not by whoever it
+  // is stored under); personal mail only by its own mailbox.
+  const access = findWritableMessage(db, messageId, actorUserId);
+  if (!access.ok) return { deleted: false, reason: access.error };
+  const userId = access.msg.user_id;
+
   if (isMailboxUnderLegalHold(db, userId)) {
     return {
       deleted: false,
