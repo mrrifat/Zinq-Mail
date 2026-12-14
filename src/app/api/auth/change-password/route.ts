@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { completeLogin, verifyFlowToken } from "@/lib/security/login-flow";
-import { setMustChangePassword } from "@/lib/admin/invites";
+import { getMustChangePassword, setMustChangePassword } from "@/lib/admin/invites";
 import { logSecurityEvent } from "@/lib/security/events";
 
 const changeSchema = z.object({
@@ -59,6 +59,11 @@ export async function POST(req: NextRequest) {
 
   if (!user || user.status === "suspended") {
     return NextResponse.json({ error: "Account not available" }, { status: 403 });
+  }
+
+  // The link works once: only while the account is still waiting for its new password.
+  if (!getMustChangePassword(db, user.id)) {
+    return NextResponse.json({ error: "This password change link expired. Sign in again." }, { status: 401 });
   }
 
   const policyError = orgPasswordError(db, user.org_id, parsed.data.newPassword);

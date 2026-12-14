@@ -1,3 +1,4 @@
+import { FREE_ORG_ID } from "../free/constants";
 import type { DatabaseSync } from "node:sqlite";
 import { dmarcReportAddress } from "./dmarc-address";
 import { getGroupPostPermission } from "./org-mail-policy";
@@ -43,6 +44,28 @@ export function stripPlusTag(email: string): string {
   return local.slice(0, plus) + email.slice(at);
 }
 
+/**
+ * True when mail from one of our users must NOT be delivered in-house to this
+ * recipient: the recipient's domain was added by another organisation that has
+ * not yet proved it owns it. Such mail goes out through the domain's real mail
+ * servers instead, so adding someone else's domain can't capture mail that
+ * other customers send to it. An organisation's own unverified domain still
+ * works in-house, so a new team can try things before DNS is done.
+ */
+export function isUnprovenForeignDomain(db: DatabaseSync, recipientEmail: string, senderEmail: string): boolean {
+  const domainOf = (email: string) => email.trim().toLowerCase().split("@")[1] || "";
+  const row = (name: string) =>
+    db.prepare("SELECT org_id, verified FROM domains WHERE name = ?").get(name) as
+      | { org_id: string | null; verified: number | null }
+      | undefined;
+  const target = row(domainOf(recipientEmail));
+  if (!target || Number(target.verified) === 1) return false;
+  // The install's own organisations (first organisation, free addresses) are run by the platform itself.
+  if (!target.org_id || target.org_id === "org-default" || target.org_id === FREE_ORG_ID) return false;
+  const sender = row(domainOf(senderEmail));
+  return !sender || sender.org_id !== target.org_id;
+}
+
 export function resolveLocalRecipient(
   db: DatabaseSync,
   recipientEmail: string,
@@ -84,7 +107,12 @@ export function resolveLocalRecipient(
     | { id: string; org_id: string; type: string; targets: string }
     | undefined;
 
-  if (alias) {
+  // An alias never takes mail from a mailbox that belongs to another organisation.
+  const hijack = alias
+    ? (db.prepare("SELECT 1 AS x FROM users WHERE lower(email) = ? AND org_id != ?").get(clean, alias.org_id) as { x: number } | undefined)
+    : undefined;
+
+  if (alias && !hijack) {
     // A name held for a free user on the other free domain receives nothing
     // until a paid upgrade switches it on.
     if (alias.type === "reserved") {

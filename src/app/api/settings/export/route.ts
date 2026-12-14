@@ -14,7 +14,7 @@ export async function GET() {
       `SELECT id, folder, from_email, from_name, to_emails, subject,
               text_body, message_id_header, created_at
        FROM messages
-       WHERE user_id = ? AND folder != 'trash'
+       WHERE user_id = ? AND folder != 'trash' AND COALESCE(shared_alias_id, '') = ''
        ORDER BY created_at ASC`
     )
     .all(user.id) as Array<{

@@ -1,3 +1,6 @@
+import { getSsoConfig } from "@ee/sso";
+import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
+import { getOrgSecurityPolicy } from "@/lib/security/org-policy";
 import { orgPasswordError } from "@/lib/security/password-policy";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -111,6 +114,14 @@ export async function POST(req: NextRequest) {
     totpSecret = flow.secret;
   }
 
+  // The organisation's sign-in rules apply from the first minute.
+  if (totpEnabled !== 1 && getOrgSecurityPolicy(db, invite.org_id).require2fa) {
+    return NextResponse.json(
+      { error: "Your organisation requires two-factor authentication. Turn it on to finish setting up your mailbox." },
+      { status: 400 }
+    );
+  }
+
   const existing = db
     .prepare("SELECT id FROM users WHERE lower(email) = ?")
     .get(invite.email.toLowerCase());
@@ -179,6 +190,15 @@ export async function POST(req: NextRequest) {
       ip,
       userAgent: req.headers.get("user-agent") || "",
     });
+  }
+
+  // With enforced single sign-on the mailbox is created, but signing in goes through the identity provider.
+  const ee = getOrgEnterpriseStatus(invite.org_id);
+  if (ee.active && ee.features.samlSso) {
+    const sso = getSsoConfig(db, invite.org_id);
+    if (sso.enabled && sso.enforce_sso) {
+      return NextResponse.json({ ok: true, enforceSso: true, ...(recoveryCodes ? { recoveryCodes } : {}) }, { status: 201 });
+    }
   }
 
   return completeLogin(

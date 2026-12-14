@@ -34,6 +34,21 @@ function withEnv(vars: Record<string, string | undefined>, fn: () => void) {
   }
 }
 
+/** Platform access needs a real mailbox on a verified domain, so the test accounts get one. */
+function seedMailbox(email: string, orgId: string) {
+  const db = getDb();
+  const domain = email.split("@")[1];
+  db.prepare("INSERT OR IGNORE INTO organisations (id, name, slug) VALUES (?, ?, ?)").run(orgId, orgId, orgId);
+  db.prepare(
+    `INSERT OR IGNORE INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified, org_id)
+     VALUES (?, ?, 'zinq', 'pub', 'priv', 1, ?)`
+  ).run(`d-${domain}`, domain, orgId);
+  db.prepare(
+    `INSERT OR IGNORE INTO users (id, email, name, password_hash, org_id, domain_id, role, status)
+     VALUES (?, ?, 'T', 'x', ?, ?, 'member', 'active')`
+  ).run(`u-${email}`, email, orgId, `d-${domain}`);
+}
+
 const defaultOwner = { email: "boss@example.test", org_id: "org-default", role: "owner" };
 
 test("platform role: first-org owner fallback works only on a local install", () => {
@@ -52,8 +67,9 @@ test("platform role: first-org owner fallback works only on a local install", ()
 
 test("platform role: configured owner list wins, other org owners get nothing", () => {
   const db = getDb();
-  withEnv({ ZINQ_SUPERADMIN_EMAILS: "Root@Example.test", NODE_ENV: "development", ZINQ_EDITION: "community" }, () => {
-    assert.equal(resolvePlatformRole(db, { email: "root@example.test", org_id: "org-x", role: "member" }), "owner");
+  seedMailbox("root@staff.test", "org-x");
+  withEnv({ ZINQ_SUPERADMIN_EMAILS: "Root@Staff.test", NODE_ENV: "development", ZINQ_EDITION: "community" }, () => {
+    assert.equal(resolvePlatformRole(db, { email: "root@staff.test", org_id: "org-x", role: "member" }), "owner");
     assert.equal(resolvePlatformRole(db, defaultOwner), null);
     assert.equal(resolvePlatformRole(db, { email: "admin@other.test", org_id: "org-y", role: "owner" }), null);
   });
@@ -63,11 +79,12 @@ test("platform role: staff table rows give their own role", () => {
   const db = getDb();
   db.prepare("INSERT INTO platform_staff (id, user_id, email, staff_role, added_by) VALUES (?, '', ?, ?, 'test')").run(
     "ps-1",
-    "helper@example.test",
+    "helper@staff.test",
     "support"
   );
+  seedMailbox("helper@staff.test", "org-x");
   withEnv({ ZINQ_SUPERADMIN_EMAILS: "root@example.test", NODE_ENV: "production" }, () => {
-    assert.equal(resolvePlatformRole(db, { email: "Helper@example.test", org_id: "org-z", role: "member" }), "support");
+    assert.equal(resolvePlatformRole(db, { email: "Helper@staff.test", org_id: "org-z", role: "member" }), "support");
   });
 });
 

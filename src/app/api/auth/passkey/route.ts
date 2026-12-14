@@ -1,3 +1,5 @@
+import { getSsoConfig } from "@ee/sso";
+import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
@@ -19,7 +21,7 @@ export async function POST(req: NextRequest) {
   const rp = relyingParty(req);
 
   if (body?.step === "options") {
-    const options = await generateAuthenticationOptions({ rpID: rp.rpID, userVerification: "preferred" });
+    const options = await generateAuthenticationOptions({ rpID: rp.rpID, userVerification: "required" });
     const flowToken = await signFlowToken("passkey-login", { challenge: options.challenge }, 300);
     return NextResponse.json({ options, flowToken });
   }
@@ -47,6 +49,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "This mailbox is suspended. Contact your administrator." }, { status: 403 });
   }
   const orgId = user.org_id || "org-default";
+  // An organisation that enforces single sign-on allows no other way in.
+  const ee = getOrgEnterpriseStatus(orgId);
+  if (ee.active && ee.features.samlSso) {
+    const sso = getSsoConfig(db, orgId);
+    if (sso.enabled && sso.enforce_sso) {
+      return NextResponse.json({ error: "Single Sign-On (SSO) is enforced for your organisation.", enforceSso: true }, { status: 403 });
+    }
+  }
   const meta = requestMeta(req);
   const blocked = checkOrgIpPolicy(db, orgId, ip);
   if (blocked) {
@@ -66,7 +76,7 @@ export async function POST(req: NextRequest) {
         counter: Number(passkey.counter) || 0,
         transports: JSON.parse(passkey.transports || "[]"),
       },
-      requireUserVerification: false,
+      requireUserVerification: true,
     });
     if (!result.verified) throw new Error("not verified");
     touchPasskey(db, passkey.id, result.authenticationInfo.newCounter);

@@ -23,7 +23,7 @@ export async function GET(
        FROM attachments a
        JOIN messages m ON m.id = a.message_id
        WHERE a.id = ? AND (
-         m.user_id = ? OR (
+         (m.user_id = ? AND COALESCE(m.shared_alias_id, '') = '') OR (
            m.shared_alias_id != '' AND EXISTS (
              SELECT 1 FROM shared_inbox_members sim WHERE sim.alias_id = m.shared_alias_id AND sim.user_id = ?
            )

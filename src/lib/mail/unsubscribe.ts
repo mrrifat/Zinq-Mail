@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { isSafePublicUrl } from "../ssrf";
+import { fetchPublic, isSafePublicUrl } from "../ssrf";
 
 let tablesEnsured = false;
 
@@ -171,7 +171,7 @@ export async function performMessageUnsubscribe(
       return { ok: false, method: "one_click_post", error: "Blocked unsafe URL" };
     }
     try {
-      const res = await fetch(info.url, {
+      const res = await fetchPublic(info.url, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: "List-Unsubscribe=One-Click",

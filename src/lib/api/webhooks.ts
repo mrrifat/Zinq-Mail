@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getDb } from "../db";
-import { isSafePublicUrl } from "../ssrf";
+import { fetchPublic, isSafePublicUrl } from "../ssrf";
 
 export async function dispatchWebhookEvent(
   userId: string,
@@ -56,7 +56,7 @@ export async function dispatchWebhookEvent(
     let statusCode = 0;
     let respText = "";
     try {
-      const res = await fetch(ep.url, {
+      const res = await fetchPublic(ep.url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

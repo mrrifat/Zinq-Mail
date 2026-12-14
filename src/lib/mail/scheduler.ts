@@ -1,3 +1,5 @@
+import { canSendAsDelegate } from "./delegation";
+import { canSendAs } from "./mail-auth";
 import crypto from "node:crypto";
 import { getDb } from "../db";
 import { sendEmail } from "./sender";
@@ -150,6 +152,19 @@ export async function processDueScheduledMessages(limit = 20): Promise<number> {
           size: number;
           contentBase64: string;
         }>;
+
+        // Permission to send as this address may have been taken away since it was scheduled.
+        const sender = db
+          .prepare("SELECT id, email, status FROM users WHERE id = ?")
+          .get(row.user_id as string) as { id: string; email: string; status: string } | undefined;
+        const fromNow = String(row.from_email || "");
+        if (
+          !sender ||
+          sender.status !== "active" ||
+          !(canSendAs(db, sender.id, sender.email, fromNow) || canSendAsDelegate(db, sender.id, fromNow))
+        ) {
+          throw new Error("Not sent: this mailbox may no longer send from that address.");
+        }
 
         await sendEmail({
           senderUserId: row.user_id as string,

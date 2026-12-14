@@ -2660,9 +2660,11 @@ export function AdminConsole() {
                 <div className="text-[11.5px] font-medium text-[var(--env-muted)] mb-1.5">
                   Preview {policyDisclaimerEnabled ? "(active)" : "(turned off)"}
                 </div>
-                <div
-                  className="text-[12.5px] text-[var(--env-muted)] border-t border-[var(--env-card-border)] pt-2"
-                  dangerouslySetInnerHTML={{ __html: policyDisclaimer }}
+                <iframe
+                  title="Disclaimer preview"
+                  sandbox=""
+                  srcDoc={`<body style="margin:0;font:12.5px system-ui,sans-serif;color:#5A6370">${policyDisclaimer}</body>`}
+                  className="h-24 w-full border-0 border-t border-[var(--env-card-border)] bg-white pt-2"
                 />
               </div>
             )}

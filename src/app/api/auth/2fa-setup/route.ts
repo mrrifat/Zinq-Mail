@@ -46,6 +46,10 @@ export async function POST(req: NextRequest) {
   if (!user || user.status === "suspended") {
     return NextResponse.json({ error: "Account not available" }, { status: 403 });
   }
+  // Setup at sign-in is only for accounts without 2FA; it can never replace an existing one.
+  if (Number(user.totp_enabled) === 1) {
+    return NextResponse.json({ error: "Two-factor authentication is already on. Sign in again." }, { status: 401 });
+  }
   const secret = generateTotpSecret();
   const enrollToken = await signFlowToken("2fa-enroll", { userId: user.id, secret });
   return NextResponse.json({ secret, uri: buildTotpUri(user.email, secret), enrollToken });
@@ -73,6 +77,10 @@ export async function PUT(req: NextRequest) {
   const user = loadUser(flow.userId);
   if (!user || user.status === "suspended") {
     return NextResponse.json({ error: "Account not available" }, { status: 403 });
+  }
+  // Setup at sign-in is only for accounts without 2FA; it can never replace an existing one.
+  if (Number(user.totp_enabled) === 1) {
+    return NextResponse.json({ error: "Two-factor authentication is already on. Sign in again." }, { status: 401 });
   }
   const db = getDb();
   const orgId = user.org_id || "org-default";

@@ -13,7 +13,7 @@ import { evaluateOutboundDlp } from "../compliance/dlp";
 import {
   addStorageUsage,
   canSendAutoReply,
-  resolveLocalRecipient,
+  isUnprovenForeignDomain, resolveLocalRecipient,
 } from "./routing";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { applyAutoLabelsForMessage } from "../labels/auto-label";
@@ -395,7 +395,9 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
   const externalRecipients: string[] = [];
 
   for (const recipient of allRecipients) {
-    const plan = resolveLocalRecipient(db, recipient, input.fromEmail);
+    const plan = isUnprovenForeignDomain(db, recipient, input.fromEmail)
+      ? null
+      : resolveLocalRecipient(db, recipient, input.fromEmail);
 
     if (plan) {
       if (plan.localTargets.length === 0 && plan.externalForwards.length === 0) {

@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
       userID: new TextEncoder().encode(user.id),
       attestationType: "none",
       excludeCredentials: existing.map((p) => ({ id: p.id, transports: JSON.parse(p.transports || "[]") })),
-      authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
     });
     const flowToken = await signFlowToken("passkey-register", { userId: user.id, challenge: options.challenge }, 300);
     return NextResponse.json({ options, flowToken });
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
         expectedChallenge: flow.challenge,
         expectedOrigin: rp.origin,
         expectedRPID: rp.rpID,
-        requireUserVerification: false,
+        requireUserVerification: true,
       });
       if (!result.verified) {
         return NextResponse.json({ error: "The passkey could not be verified." }, { status: 400 });

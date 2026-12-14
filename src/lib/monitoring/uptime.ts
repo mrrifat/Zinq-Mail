@@ -140,7 +140,6 @@ export function getPublicStatusSummary(): {
       uptime24hPct: number;
     }
   >;
-  driver: "sqlite" | "postgres";
   checkedAt: string;
 } {
   const latest = runUptimeChecks();
@@ -162,8 +161,11 @@ export function getPublicStatusSummary(): {
     const uptime24hPct =
       total > 0 ? Math.round((okCount / total) * 10000) / 100 : 100;
 
+    // Public page: say how each part is doing, never raw errors, queue sizes or what we run on.
     return {
       ...item,
+      detail:
+        item.status === "operational" ? "Working normally" : item.status === "degraded" ? "Slower than usual" : "Not available right now",
       uptime24hPct,
     };
   });
@@ -178,7 +180,6 @@ export function getPublicStatusSummary(): {
   return {
     overallStatus,
     components,
-    driver: getDatabaseDriver(),
     checkedAt: new Date().toISOString(),
   };
 }

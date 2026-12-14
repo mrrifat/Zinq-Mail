@@ -1,3 +1,4 @@
+import { getSharedInboxMemberRole } from "@/lib/mail/shared-inbox-settings";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -11,7 +12,7 @@ import {
 } from "@/lib/mail/shared-collab";
 import { touchSharedThreadPresence } from "@/lib/mail/shared-presence";
 
-function loadAuthorizedMessage(messageId: string, userId: string) {
+function loadAuthorizedMessage(messageId: string, userId: string, write = false) {
   const db = getDb();
   const msg = db
     .prepare(
@@ -26,6 +27,9 @@ function loadAuthorizedMessage(messageId: string, userId: string) {
   if (!msg) return { db, msg: null, error: "Shared message not found", status: 404 as const };
   if (!isSharedInboxMember(db, msg.shared_alias_id, userId)) {
     return { db, msg: null, error: "Forbidden", status: 403 as const };
+  }
+  if (write && getSharedInboxMemberRole(db, msg.shared_alias_id, userId) === "readonly") {
+    return { db, msg: null, error: "You have read-only access to this shared inbox.", status: 403 as const };
   }
   return { db, msg, error: null, status: 200 as const };
 }
@@ -76,7 +80,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
-  const auth = loadAuthorizedMessage(id, user.id);
+  const auth = loadAuthorizedMessage(id, user.id, true);
   if (!auth.msg) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -114,7 +118,7 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
-  const auth = loadAuthorizedMessage(id, user.id);
+  const auth = loadAuthorizedMessage(id, user.id, true);
   if (!auth.msg) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -145,7 +149,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { id } = await context.params;
-  const auth = loadAuthorizedMessage(id, user.id);
+  const auth = loadAuthorizedMessage(id, user.id, true);
   if (!auth.msg) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }

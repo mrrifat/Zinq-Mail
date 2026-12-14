@@ -1,3 +1,4 @@
+import { isPlatformUser } from "@/lib/superadmin-auth";
 import { hasPasskey } from "@/lib/security/passkeys";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -66,9 +67,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (user.status === "suspended") {
+      // Only someone who knows the password learns that the mailbox is suspended.
+      if (!(await verifyPassword(parsed.data.password, user.password_hash))) {
+        return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
+      }
       // Scheduled for deletion: after the right password, offer to cancel.
       const pending = getScheduledDeletion(db, user.id);
-      if (pending && (await verifyPassword(parsed.data.password, user.password_hash))) {
+      if (pending) {
         return NextResponse.json(
           {
             error: "This account is scheduled for deletion.",
@@ -139,12 +144,12 @@ export async function POST(req: NextRequest) {
       if (isRecovery) {
         logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.recovery_code_used", ...meta });
       }
-    } else if (getOrgSecurityPolicy(db, orgId).require2fa && hasPasskey(db, user.id)) {
+    } else if ((getOrgSecurityPolicy(db, orgId).require2fa || isPlatformUser(db, user)) && hasPasskey(db, user.id)) {
       // Their second factor is a passkey: a password alone isn't enough.
       return NextResponse.json(
         {
           requiresPasskey: true,
-          error: "Your organisation requires two-factor sign-in. Use \"Sign in with a passkey\" instead.",
+          error: "This account needs two-factor sign-in. Use \"Sign in with a passkey\" instead.",
         },
         { status: 401 }
       );

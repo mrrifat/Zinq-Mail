@@ -1,3 +1,5 @@
+import { getClientIp } from "../rate-limit";
+import { checkOrgIpPolicy } from "../security/org-policy";
 import crypto from "node:crypto";
 import type { NextRequest } from "next/server";
 import { getDb } from "@/lib/db";
@@ -533,6 +535,9 @@ export function authenticateOAuthToken(
 
   if (!row || row.revoked_at || row.status === "suspended") return null;
   if (new Date(row.access_expires_at).getTime() <= Date.now()) return null;
+  // The organisation's approved-networks rule covers keys and connected apps too.
+  const owner = db.prepare("SELECT org_id FROM users WHERE id = ?").get(row.user_id) as { org_id: string | null } | undefined;
+  if (checkOrgIpPolicy(db, owner?.org_id, getClientIp(req.headers))) return null;
 
   const scopes = row.scope.split(/\s+/).filter(Boolean);
   if (requiredScope && !scopes.includes(requiredScope)) return null;

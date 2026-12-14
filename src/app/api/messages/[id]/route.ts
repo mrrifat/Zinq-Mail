@@ -39,7 +39,7 @@ export async function GET(
     .prepare(
       `SELECT m.* FROM messages m
        WHERE m.id = ? AND (
-         m.user_id = ? OR (
+         (m.user_id = ? AND COALESCE(m.shared_alias_id, '') = '') OR (
            m.shared_alias_id != '' AND EXISTS (
              SELECT 1 FROM shared_inbox_members sim
              WHERE sim.alias_id = m.shared_alias_id AND sim.user_id = ?

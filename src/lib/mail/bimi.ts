@@ -132,7 +132,7 @@ export async function lookupBimiLogoUrl(domain: string): Promise<string> {
 
 /** Downloads and checks a BIMI SVG. Never follows redirects. */
 export async function fetchBimiSvg(url: string): Promise<string | null> {
-  if (!url.startsWith("https://") || !isSafePublicUrl(url)) return null;
+  if (!url.startsWith("https://") || !(await isSafePublicUrl(url))) return null;
   try {
     await assertPublicHostAsync(url);
     const res = await fetch(url, {

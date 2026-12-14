@@ -8,8 +8,18 @@ export function isPrivateOrReservedIp(ip: string): boolean {
     return true;
   }
   if (clean.startsWith("::ffff:")) {
-    return isPrivateOrReservedIp(clean.slice(7));
+    const rest = clean.slice(7);
+    // The URL parser writes [::ffff:127.0.0.1] as [::ffff:7f00:1]: turn the hex form back into dotted IPv4.
+    const hex = rest.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (hex) {
+      const hi = parseInt(hex[1], 16);
+      const lo = parseInt(hex[2], 16);
+      return isPrivateOrReservedIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
+    return isPrivateOrReservedIp(rest);
   }
+  // Link-local is fe80::/10 (fe80 to febf); NAT64 and other embedded-IPv4 forms are refused outright.
+  if (/^fe[89ab]/.test(clean) || clean.startsWith("64:ff9b:") || clean.startsWith("::ffff:0:")) return true;
   if (net.isIPv4(clean)) {
     const [a, b] = clean.split(".").map(Number);
     if (a === 10 || a === 127 || a === 0) return true;
@@ -17,6 +27,9 @@ export function isPrivateOrReservedIp(ip: string): boolean {
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
     if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a === 192 && b === 0) return true;
+    if (a >= 224) return true;
   }
   return false;
 }
@@ -68,15 +81,44 @@ export async function assertPublicHostAsync(hostOrUrl: string): Promise<void> {
   }
 }
 
-export function isSafePublicUrl(rawUrl: string): boolean {
+/**
+ * True when the URL is http(s) and its host is a public address. The host
+ * name is looked up, so a public-looking name that points at this server or
+ * a private network is refused too.
+ */
+export async function isSafePublicUrl(rawUrl: string): Promise<boolean> {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return false;
     }
-    assertPublicHost(rawUrl);
+    if (parsed.username || parsed.password) return false;
+    await assertPublicHostAsync(rawUrl);
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * fetch() for addresses that come from users or from email. Every stop,
+ * including each redirect, must be a public address; anything else throws.
+ * Use this instead of fetch() whenever the URL is not one of our own.
+ */
+export async function fetchPublic(rawUrl: string, init: RequestInit = {}, maxRedirects = 3): Promise<Response> {
+  let url = rawUrl;
+  let options: RequestInit = { ...init, redirect: "manual" };
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (!(await isSafePublicUrl(url))) throw new Error("Blocked private or reserved address");
+    const res = await fetch(url, options);
+    if (res.status < 300 || res.status >= 400) return res;
+    const location = res.headers.get("location");
+    if (!location) return res;
+    url = new URL(location, url).toString();
+    // Like browsers: only 307/308 repeat the method and body.
+    if (res.status !== 307 && res.status !== 308) {
+      options = { ...options, method: "GET", body: undefined };
+    }
+  }
+  throw new Error("Too many redirects");
 }

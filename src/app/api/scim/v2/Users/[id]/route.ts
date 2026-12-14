@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import {
   scimDeleteUser,
-  scimUpdateUser,
+  ScimProtectedError, scimUpdateUser,
   toScimUserResource,
   verifyScimBearer,
   type ScimUserPayload,
@@ -49,7 +49,13 @@ export async function PUT(
   }
   const { id } = await params;
   const body = (await req.json()) as ScimUserPayload;
-  const updated = scimUpdateUser(db, auth.orgId, id, body);
+  let updated;
+  try {
+    updated = scimUpdateUser(db, auth.orgId, id, body);
+  } catch (err) {
+    if (err instanceof ScimProtectedError) return NextResponse.json({ detail: err.message }, { status: 403 });
+    throw err;
+  }
   if (!updated) {
     return NextResponse.json({ detail: "Not found" }, { status: 404 });
   }
@@ -73,7 +79,13 @@ export async function DELETE(
     return NextResponse.json({ detail: "Unauthorized" }, { status: 401 });
   }
   const { id } = await params;
-  const deleted = scimDeleteUser(db, auth.orgId, id);
+  let deleted;
+  try {
+    deleted = scimDeleteUser(db, auth.orgId, id);
+  } catch (err) {
+    if (err instanceof ScimProtectedError) return NextResponse.json({ detail: err.message }, { status: 403 });
+    throw err;
+  }
   if (!deleted) {
     return NextResponse.json({ detail: "Not found" }, { status: 404 });
   }

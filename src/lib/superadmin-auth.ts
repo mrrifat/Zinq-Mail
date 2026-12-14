@@ -85,6 +85,20 @@ export function ownerFallbackAllowed(): boolean {
 
 let warnedNoOwners = false;
 
+/** Whether this mailbox sits on a domain its organisation has proved it owns (or the install's own organisation). */
+function isProvenMailbox(db: ReturnType<typeof getDb>, emailLower: string): boolean {
+  const row = db
+    .prepare(
+      `SELECT u.org_id AS org_id, d.verified AS verified, d.org_id AS domain_org
+       FROM users u LEFT JOIN domains d ON d.id = u.domain_id
+       WHERE lower(u.email) = ?`
+    )
+    .get(emailLower) as { org_id: string | null; verified: number | null; domain_org: string | null } | undefined;
+  if (!row) return false;
+  if (!row.org_id || row.org_id === "org-default") return true;
+  return Number(row.verified) === 1 && row.domain_org === row.org_id;
+}
+
 /** The platform role of this user, or null for everyone who isn't platform staff. */
 export function resolvePlatformRole(
   db: ReturnType<typeof getDb>,
@@ -92,7 +106,10 @@ export function resolvePlatformRole(
 ): PlatformStaffRole | null {
   const emailLower = user.email.toLowerCase();
   const owners = configuredOwnerEmails();
-  if (owners.includes(emailLower)) return "owner";
+  // Platform access is granted by address, so the address must be proven:
+  // a mailbox on a domain nobody verified (anyone can add one) never counts.
+  const proven = isProvenMailbox(db, emailLower);
+  if (owners.includes(emailLower)) return proven ? "owner" : null;
   if (owners.length === 0) {
     if (ownerFallbackAllowed()) {
       if (user.org_id === "org-default" && user.role === "owner") return "owner";
@@ -104,7 +121,7 @@ export function resolvePlatformRole(
   const staffRow = db
     .prepare("SELECT staff_role FROM platform_staff WHERE email = ?")
     .get(emailLower) as { staff_role: PlatformStaffRole } | undefined;
-  return staffRow && ROLE_PERMISSIONS[staffRow.staff_role] ? staffRow.staff_role : null;
+  return proven && staffRow && ROLE_PERMISSIONS[staffRow.staff_role] ? staffRow.staff_role : null;
 }
 
 /** Lightweight check for UI gating: whether this user is a platform owner or staff. */
