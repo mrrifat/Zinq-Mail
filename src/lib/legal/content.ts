@@ -229,6 +229,13 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     ],
   },
   {
+    heading: "Email translation and model credits",
+    blocks: [
+      "When you request a translation, supported browsers translate on your device first. The server fallback uses self-hosted OPUS-MT models; your email text is not sent to the model publisher.",
+      "Translation models by [Helsinki-NLP](https://huggingface.co/Helsinki-NLP) and the [English–Bengali fine-tune by shhossain](https://huggingface.co/shhossain/opus-mt-en-to-bn) are converted to int8 for inference. Most selected models use the [Apache 2.0 licence](https://www.apache.org/licenses/LICENSE-2.0). The selected [English–German](https://huggingface.co/Helsinki-NLP/opus-mt-en-de), [Chinese–English](https://huggingface.co/Helsinki-NLP/opus-mt-zh-en) and [English–Portuguese](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-pt) models use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credits do not imply endorsement. Exact model revisions and notices are in [our source repository](https://github.com/mrrifat/Zinq-Mail/blob/main/deploy/translate/NOTICE.md).",
+    ],
+  },
+  {
     heading: "Where your data is stored",
     blocks: [
       "Application servers are in the EU (Denmark). Stored message files and attachments are kept in the Backblaze B2 region you chose at signup (US or EU; new organisations start with the EU selected). Mailgun, Creem and Cloudflare may process data in other countries, including the United States. Where data is transferred internationally, we rely on our providers' safeguards, such as the EU Standard Contractual Clauses where they apply.",

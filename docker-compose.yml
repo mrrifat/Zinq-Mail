@@ -262,7 +262,7 @@ services:
     volumes:
       - zinq_redis:/data
 
-  # Self-hosted translation (NLLB-200 distilled 600M int8 via CTranslate2) for
+  # Self-hosted OPUS-MT translation (revision-pinned bilingual int8 models) for
   # the webmail "Translate" button. Internal only (no published port).
   # ZINQ_TRANSLATE_LANGS in .env controls which languages are offered.
   libretranslate:

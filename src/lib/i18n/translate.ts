@@ -22,6 +22,11 @@ export function getTranslationProvider(): "azure" | "libretranslate" | null {
   return null;
 }
 
+/** Never reuse output from the retired server model catalogue. */
+export function translationCacheProvider(provider: "azure" | "libretranslate"): string {
+  return provider === "libretranslate" ? "libretranslate:opus-mt-v1" : "azure:v2";
+}
+
 export async function translateEmailContent(
   input: TranslateEmailInput,
   fetchImpl: typeof fetch = fetch

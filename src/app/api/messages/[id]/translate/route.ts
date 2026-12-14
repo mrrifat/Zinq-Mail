@@ -7,6 +7,7 @@ import {
   emailTextForTranslation,
   getTranslationProvider,
   translateEmailContent,
+  translationCacheProvider,
 } from "@/lib/i18n/translate";
 
 const translateSchema = z.object({
@@ -111,7 +112,8 @@ export async function POST(
     const parsed = translateSchema.parse(await req.json());
     const targetLang = parsed.targetLang.trim().toLowerCase();
     const provider = getTranslationProvider();
-    const cacheProvider = provider ? `${provider}:v2` : null;
+    // Ignore old NLLB cache rows; replace each lazily without deleting any mail.
+    const cacheProvider = provider ? translationCacheProvider(provider) : null;
 
     if (cacheProvider) {
       try {
@@ -170,7 +172,7 @@ export async function POST(
           translated.textBody,
           translated.htmlBody ?? null,
           translated.detectedLanguage ?? null,
-          `${translated.provider}:v2`
+          translationCacheProvider(translated.provider)
         );
     } catch {
       // Cache write failure should never fail the response.
