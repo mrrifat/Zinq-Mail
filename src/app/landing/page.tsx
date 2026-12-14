@@ -15,6 +15,7 @@ import {
 import { COMPARISONS } from "@/lib/marketing/comparisons";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
 import { SITE_URL } from "@/lib/marketing/site";
+import { LEGAL_OPERATOR } from "@/lib/legal/content";
 
 const SITE = SITE_URL;
 
@@ -151,11 +152,11 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <h1 className="font-display text-[40px] font-semibold leading-[1.07] tracking-[-0.02em] sm:text-[56px]">
-                Business email hosting for your whole team, at one flat price.
+                Business email at one flat price. Add people, pay the same.
               </h1>
               <p className="mt-5 text-[18px] leading-[1.55] text-[#4B5563]">
-                Your own domain, up to 15 people for $19 a month. No per-user
-                fees, no ads.
+                Email on your own domain for up to 15 people at $19 a month.
+                No per-user fees, no ads, and nobody reading your mail.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -175,8 +176,16 @@ export default function LandingPage() {
               </div>
 
               <p className="mt-5 text-[13px] text-[#6B7280]">
-                14-day free trial · No card required · Open source (AGPL-3.0)
+                14-day free trial · No card required · 14-day money-back guarantee · Open source
               </p>
+              {FREE_MAIL_ENABLED && (
+                <p className="mt-2 text-[13px] text-[#6B7280]">
+                  Just you?{" "}
+                  <Link href="/free" prefetch={false} className="font-medium text-[#B4481C] hover:underline">
+                    Get a free @zinqmail.app address
+                  </Link>
+                </p>
+              )}
             </div>
 
             <div className="mt-12 overflow-hidden rounded-3xl mk-card bg-white">
@@ -319,8 +328,11 @@ export default function LandingPage() {
                 ["Any mail app", "Use webmail, or connect Apple Mail, Outlook, Thunderbird, and phone apps over IMAP and SMTP."],
                 ["Calendar and contacts", "Sync events and address books across your devices with CalDAV and CardDAV."],
                 ["Move in an afternoon", "Import existing mail from Gmail, Outlook, or Zoho in the background without downtime."],
-                ["No ads, no scanning", "We never read your mail for advertising. Two-factor authentication is built in for every account."],
+                ["Aliases don't count", "Aliases and shared inboxes never count as mailboxes, so they never raise your price."],
                 ["US or EU storage", "Choose United States or European Union data residency when you create your organization."],
+                ["Translate in place", "Read mail in your own language. Translation runs on your device or on our own servers, never at an outside company."],
+                ["Tasks and booking page", "Turn an email into a to-do, and share a link where people pick a free time in your calendar."],
+                ["Throwaway addresses", "Make an extra address for a sign-up and switch it off when it starts getting spam."],
               ].map(([t, d]) => (
                 <div key={t}>
                   <dt className="text-[15px] font-semibold text-[#111827]">{t}</dt>
@@ -328,6 +340,53 @@ export default function LandingPage() {
                 </div>
               ))}
             </dl>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------------- */}
+        {/* Privacy and security                                       */}
+        {/* ---------------------------------------------------------- */}
+        <section aria-labelledby="privacy-heading" className="border-t border-[#E5E7EB] bg-white py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="max-w-2xl">
+              <h2
+                id="privacy-heading"
+                className="font-display text-[32px] font-semibold leading-[1.18] tracking-[-0.015em]"
+              >
+                Paid for by customers, not by ads
+              </h2>
+              <p className="mt-3 text-[16px] leading-relaxed text-[#4B5563]">
+                Your plan is our only income, so there is no reason to read,
+                profile or sell your mail. Protection is on from the first day.
+              </p>
+            </div>
+
+            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                ["No ads, no profiling", "No ads in webmail or in your emails. Your mail is never used for advertising or to train AI."],
+                ["Servers in the EU", "Zinq runs on servers in Denmark. New teams keep stored mail in the EU unless they pick the US."],
+                ["Trackers blocked", "Images load through our servers so senders don't see your IP address, and known tracking pixels are removed."],
+                ["Passkeys and 2FA", "Sign in with Face ID, Touch ID or a security key, and get an alert for every new device."],
+                ["Phishing and virus checks", "Every message and attachment is scanned, and mail that fakes its sender gets a clear warning."],
+                ["PGP in one click", "Turn on encryption and Zinq handles the keys. It works with Proton, Thunderbird and other OpenPGP apps."],
+              ].map(([t, d]) => (
+                <li key={t} className="rounded-3xl mk-card bg-[#F8F9FB] p-6">
+                  <h3 className="text-[15px] font-semibold text-[#111827]">{t}</h3>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">{d}</p>
+                </li>
+              ))}
+            </ul>
+
+            <p className="mt-8 text-[14px] text-[#4B5563]">
+              We only list what is in place today.{" "}
+              <Link href="/security" className="font-medium text-[#B4481C] hover:underline">
+                How we protect your email
+              </Link>
+              {" · "}
+              <Link href="/data-privacy" className="font-medium text-[#B4481C] hover:underline">
+                Your data and privacy
+              </Link>
+            </p>
           </div>
         </section>
 
@@ -508,6 +567,80 @@ export default function LandingPage() {
                 </li>
               ))}
             </ol>
+            <p className="mt-8 max-w-3xl text-[15px] leading-relaxed text-[#4B5563]">
+              Your current provider keeps working until you change that one
+              record, so you can try Zinq with real mail first. Stuck on a
+              step? Write to{" "}
+              <a href="mailto:support@zinqmail.com" className="font-medium text-[#B4481C] hover:underline">
+                support@zinqmail.com
+              </a>{" "}
+              and we&apos;ll help you move.
+            </p>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------------- */}
+        {/* Why trust a new company: facts only, no invented proof      */}
+        {/* ---------------------------------------------------------- */}
+        <section aria-labelledby="trust-heading" className="border-t border-[#E5E7EB] py-16 sm:py-24">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-[0.7fr_1.3fr]">
+            <div>
+              <h2
+                id="trust-heading"
+                className="font-display text-[32px] font-semibold leading-[1.18] tracking-[-0.015em]"
+              >
+                We&apos;re new. Here&apos;s what you can check.
+              </h2>
+              <p className="mt-3 text-[#4B5563]">
+                Zinq Mail is a young company, so we won&apos;t show you a wall
+                of logos. Judge us on things you can verify yourself.
+              </p>
+            </div>
+            <dl className="grid gap-x-8 gap-y-8 sm:grid-cols-2">
+              <div className="border-t border-[#E5E7EB] pt-5">
+                <dt className="text-[15px] font-semibold text-[#111827]">Read the code</dt>
+                <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
+                  Zinq Mail is open source under AGPL-3.0.{" "}
+                  <a href="https://github.com/mrrifat/Zinq-Mail" className="font-medium text-[#B4481C] hover:underline">
+                    See it on GitHub
+                  </a>
+                  , or run it on your own server.
+                </dd>
+              </div>
+              <div className="border-t border-[#E5E7EB] pt-5">
+                <dt className="text-[15px] font-semibold text-[#111827]">Leave whenever you want</dt>
+                <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
+                  Your mail stays in standard formats. Download your whole
+                  mailbox from Settings at any time, on every plan.
+                </dd>
+              </div>
+              <div className="border-t border-[#E5E7EB] pt-5">
+                <dt className="text-[15px] font-semibold text-[#111827]">Try it without risk</dt>
+                <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
+                  14 days free with no card. If you pay and change your mind
+                  within 14 days, you get a full refund.{" "}
+                  <Link href="/refund" className="font-medium text-[#B4481C] hover:underline">
+                    Refund policy
+                  </Link>
+                </dd>
+              </div>
+              <div className="border-t border-[#E5E7EB] pt-5">
+                <dt className="text-[15px] font-semibold text-[#111827]">Know who runs it</dt>
+                <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
+                  Zinq Mail is built and run by {LEGAL_OPERATOR} in Dhaka,
+                  Bangladesh, named in our{" "}
+                  <Link href="/terms" className="font-medium text-[#B4481C] hover:underline">
+                    Terms
+                  </Link>
+                  . You can
+                  see whether the service is up on the{" "}
+                  <Link href="/status" className="font-medium text-[#B4481C] hover:underline">
+                    status page
+                  </Link>
+                  .
+                </dd>
+              </div>
+            </dl>
           </div>
         </section>
 

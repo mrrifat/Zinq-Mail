@@ -111,7 +111,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     heading: "Your content",
     blocks: [
       "You own your email and data. You give us only the permission needed to store, process and transmit it to run the Service. We do not use your content for advertising and we do not sell it. See our [Privacy Policy](/privacy).",
-      "Keep your own copies of anything important. You can export your mail at any time over IMAP.",
+      "Keep your own copies of anything important. You can download your whole mailbox from Settings at any time, and on paid plans copy it out over IMAP.",
     ],
   },
   {
@@ -334,7 +334,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     heading: "Your rights",
     blocks: [
       "Depending on where you live (for example under the GDPR in the EU or UK), you may have the right to access, correct, delete or export your data, and to object to or restrict some processing.",
-      `You can export your mail over IMAP at any time, and Zinq Free and Zinq Personal users can delete their account in Settings. For any other request, email ${LEGAL_CONTACT}. We will reply within 30 days. You can also complain to your local data protection authority.`,
+      `You can download your whole mailbox from Settings at any time (and copy it out over IMAP on paid plans), and Zinq Free and Zinq Personal users can delete their account in Settings. For any other request, email ${LEGAL_CONTACT}. We will reply within 30 days. You can also complain to your local data protection authority.`,
       "If your mailbox is provided by your employer or another organisation, that organisation controls the mailbox and its data. Please send requests to them first.",
     ],
   },
