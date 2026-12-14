@@ -37,6 +37,7 @@ Plain-language rules. The code that enforces them is `src/lib/roles.ts`; the tes
 | Handle abuse reports, block IPs | yes | trust & safety / ops | no | no | no | no |
 | Add / remove platform staff | yes | no | no | no | no | no |
 | Read anyone's mail | **never** (not even superadmin) | never | never | never | never | never |
+| Legal-hold export of one mailbox (Enterprise) | no | no | yes, with a written reason; audited and shown in that person's security log | no | no | no |
 
 Safety rules the code always keeps:
 - An organization always has at least one owner: the last owner can't be demoted, suspended or deleted.

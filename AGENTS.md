@@ -71,6 +71,10 @@ Address requests (`src/lib/mail/address-requests.ts`, `/api/settings/address-req
 
 Organisation password rules (`src/lib/security/password-policy.ts`, Admin > Security): minimum length and "letters and numbers". Every route that sets a password for an existing organisation's mailbox calls `orgPasswordError` (own change, forced change, reset link, recovery phrase, invite, admin create, CSV import, admin reset). A new route that sets a password must do the same. The reset-link route checks with `peekPasswordResetTokenUser` first so a refused password doesn't use up the link.
 
+Mail access rules (`src/lib/mail/message-access.ts`): every change or delete of a stored message goes through `findWritableMessage`. Shared-inbox mail can be changed only by a current member without read-only access, never just by the mailbox it is stored under, so leaving a shared inbox ends all access. The legal-hold export (`POST /api/ee/retention`) is owner-only, one named mailbox on the hold, never shared-inbox mail, needs a written reason, and is written to the audit log and the person's security log (`mail.legal_export`).
+
+The web container publishes port 3000 on 127.0.0.1 only; Caddy reaches it over the Docker network (`web:3000`). Never publish it on all interfaces: it would skip Cloudflare, Caddy and the IP-based limits.
+
 Platform team notes (`src/lib/superadmin/org-notes.ts`, `/api/superadmin/org-notes`): private notes on an organisation in the /superadmin drawer, for anyone with `orgs:read`. The organisation never sees them; adding and removing is in the platform audit.
 
 Webmail extras: pinned conversations (`src/lib/mail/pins.ts`, `/api/messages/pins`, side table `pinned_threads`; pinned rows are moved to the top of the inbox in the browser, so a pinned thread older than the loaded pages shows only after "Load older messages"). "Always show images from this sender" (`src/lib/mail/trusted-images.ts`, preference `imageTrustedSenders`) only applies to messages with `auth_dmarc = 'pass'` and still loads through the image proxy. Inline `cid:` images need no code: mailparser already turns them into `data:` URLs in the stored HTML.

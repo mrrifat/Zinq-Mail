@@ -80,34 +80,26 @@ export function saveRetentionPolicy(
   return getRetentionPolicy(db, orgId);
 }
 
+/**
+ * Legal-hold export of ONE named mailbox. Never the whole organisation, and
+ * never shared-inbox mail (that belongs to the shared inbox, not the person).
+ * The caller must check the owner role, the hold, and record a reason.
+ */
 export function exportLegalHoldMessages(
   db: DatabaseSync,
   orgId: string,
-  targetEmail?: string
+  targetEmail: string
 ) {
-  if (targetEmail) {
-    return db
-      .prepare(
-        `SELECT m.id, u.email as mailbox_email, m.folder, m.from_email, m.to_emails,
-                m.cc_emails, m.subject, m.text_body, m.message_id_header, m.created_at
-         FROM messages m
-         JOIN users u ON u.id = m.user_id
-         WHERE u.org_id = ? AND lower(u.email) = ?
-         ORDER BY m.created_at DESC
-         LIMIT 1000`
-      )
-      .all(orgId, targetEmail.trim().toLowerCase());
-  }
-
   return db
     .prepare(
       `SELECT m.id, u.email as mailbox_email, m.folder, m.from_email, m.to_emails,
               m.cc_emails, m.subject, m.text_body, m.message_id_header, m.created_at
        FROM messages m
        JOIN users u ON u.id = m.user_id
-       WHERE u.org_id = ?
+       WHERE u.org_id = ? AND lower(u.email) = ?
+         AND COALESCE(m.shared_alias_id, '') = ''
        ORDER BY m.created_at DESC
        LIMIT 1000`
     )
-    .all(orgId);
+    .all(orgId, targetEmail.trim().toLowerCase());
 }
