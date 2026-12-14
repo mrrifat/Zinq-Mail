@@ -595,7 +595,37 @@ test("Reliability: housekeeping removes only old rows from ever-growing tables",
   db.prepare("INSERT INTO error_events (id, source, message, created_at) VALUES ('hk-e1', 'test', 'old', ?)").run(ts(40 * day));
   db.prepare("INSERT INTO error_events (id, source, message, created_at) VALUES ('hk-e2', 'test', 'new', ?)").run(ts(day));
 
+  // Privacy Policy: security, audit and delivery logs are removed after 90 days,
+  // except for an organisation under legal hold.
+  const { ensureSecurityEventsTable } = await import("../src/lib/security/events");
+  const { ensureSendingTables } = await import("../src/lib/superadmin/sending-health");
+  ensureSecurityEventsTable(db);
+  ensureSendingTables(db);
+  const iso = (msAgo: number) => new Date(now - msAgo).toISOString();
+  for (const org of ["hk-org", "hk-hold"]) {
+    db.prepare("INSERT INTO organisations (id, name, slug) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING").run(org, org, org);
+  }
+  db.prepare("INSERT INTO retention_policies (org_id, legal_hold_enabled) VALUES ('hk-hold', 1) ON CONFLICT (org_id) DO UPDATE SET legal_hold_enabled = 1").run();
+  const sec = db.prepare("INSERT INTO security_events (id, org_id, type, created_at) VALUES (?, ?, 'login.success', ?)");
+  sec.run("hk-s-old", "hk-org", ts(91 * day));
+  sec.run("hk-s-old-iso", "hk-org", iso(91 * day));
+  sec.run("hk-s-89", "hk-org", ts(89 * day));
+  sec.run("hk-s-89-iso", "hk-org", iso(89 * day));
+  sec.run("hk-s-hold", "hk-hold", ts(200 * day));
+  const aud = db.prepare("INSERT INTO audit_logs (id, org_id, action, created_at) VALUES (?, ?, 'user.create', ?)");
+  aud.run("hk-a-old", "hk-org", ts(91 * day));
+  aud.run("hk-a-new", "hk-org", ts(day));
+  aud.run("hk-a-hold", "hk-hold", ts(200 * day));
+  const mev = db.prepare("INSERT INTO mail_events (id, event, recipient, created_at) VALUES (?, 'failed', 'x@example.com', ?)");
+  mev.run("hk-m-old", iso(91 * day));
+  mev.run("hk-m-new", iso(6 * day));
+
   const removed = runHousekeeping(db, now);
+  const ids = (table: string) =>
+    (db.prepare(`SELECT id FROM ${table} WHERE id LIKE 'hk-%' ORDER BY id`).all() as Array<{ id: string }>).map((r) => r.id);
+  assert.deepEqual(ids("security_events"), ["hk-s-89", "hk-s-89-iso", "hk-s-hold"]);
+  assert.deepEqual(ids("audit_logs"), ["hk-a-hold", "hk-a-new"]);
+  assert.deepEqual(ids("mail_events"), ["hk-m-new"]);
   assert.ok((removed.rate_limits ?? 0) >= 1);
   assert.ok((removed.error_events ?? 0) >= 1);
   const keys = (db.prepare("SELECT key FROM rate_limits WHERE key LIKE 'hk-%'").all() as Array<{ key: string }>).map((r) => r.key);

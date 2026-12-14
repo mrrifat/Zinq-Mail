@@ -18,6 +18,9 @@ export const RETENTION_DAYS = {
   errorEvents: 30,
   webhookDeliveries: 30,
   uptimeChecks: 30,
+  // Promised in the Privacy Policy ("How long we keep it"): sign-in and
+  // security logs, organisation audit logs and delivery records.
+  activityLogs: 90,
 } as const;
 
 /** SQLite datetime('now') format: "YYYY-MM-DD HH:MM:SS" (UTC). */
@@ -30,6 +33,13 @@ export function runHousekeeping(
   now: number = Date.now()
 ): Record<string, number> {
   const ago = (days: number) => sqlTimestamp(now - days * DAY_MS);
+  // These tables hold timestamps in both "YYYY-MM-DD HH:MM:SS" and ISO form,
+  // and a space sorts before "T", so each form is compared with its own cutoff.
+  const logCutoff = ago(RETENTION_DAYS.activityLogs);
+  const logCutoffIso = new Date(now - RETENTION_DAYS.activityLogs * DAY_MS).toISOString();
+  const tooOld = "((created_at NOT LIKE '%T%' AND created_at < ?) OR (created_at LIKE '%T%' AND created_at < ?))";
+  // An organisation under legal hold keeps its logs until the hold is lifted.
+  const notOnHold = "org_id NOT IN (SELECT org_id FROM retention_policies WHERE legal_hold_enabled = 1)";
   const steps: Array<[string, string, Array<string | number>]> = [
     ["rate_limits", "DELETE FROM rate_limits WHERE reset_at < ?", [now]],
     [
@@ -50,6 +60,9 @@ export function runHousekeeping(
       [ago(RETENTION_DAYS.webhookDeliveries)],
     ],
     ["uptime_checks", "DELETE FROM uptime_checks WHERE checked_at < ?", [ago(RETENTION_DAYS.uptimeChecks)]],
+    ["security_events", `DELETE FROM security_events WHERE ${tooOld} AND ${notOnHold}`, [logCutoff, logCutoffIso]],
+    ["audit_logs", `DELETE FROM audit_logs WHERE ${tooOld} AND ${notOnHold}`, [logCutoff, logCutoffIso]],
+    ["mail_events", `DELETE FROM mail_events WHERE ${tooOld}`, [logCutoff, logCutoffIso]],
     ["forwarding_verifications", "DELETE FROM forwarding_verifications WHERE expires_at < ?", [now]],
   ];
 
