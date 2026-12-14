@@ -5,6 +5,19 @@ export const signatureItemSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().min(1).max(80),
   content: z.string().max(4000),
+  // A designed signature: the details and layout the email shows. `content`
+  // then holds its plain-text version.
+  design: z
+    .object({
+      style: z.enum(["plain", "modern", "classic", "compact"]),
+      fullName: z.string().max(80).default(""),
+      role: z.string().max(80).default(""),
+      company: z.string().max(80).default(""),
+      phone: z.string().max(40).default(""),
+      website: z.string().max(200).default(""),
+      accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#B4481C"),
+    })
+    .optional(),
 });
 
 export const userPreferencesSchema = z.object({
@@ -32,6 +45,8 @@ export const userPreferencesSchema = z.object({
   signatures: z.array(signatureItemSchema).max(20).default([]),
   defaultNewSignatureId: z.string().max(64).default(""),
   defaultReplySignatureId: z.string().max(64).default(""),
+  // Put the signature into replies and forwards when they open, above the quoted email.
+  signatureOnReply: z.boolean().default(true),
   defaultReplyMode: z.enum(["reply", "reply_all"]).default("reply"),
   undoSendSeconds: z
     .union([z.literal(5), z.literal(10), z.literal(20), z.literal(30)])
@@ -127,6 +142,25 @@ export function getUserPreferences(
   } catch {
     return { ...DEFAULT_USER_PREFERENCES };
   }
+}
+
+/**
+ * Checks a partial update and returns only the settings the caller sent.
+ * The schema fills in a default for every setting that is missing, so
+ * without this a one-setting update would reset all the others.
+ */
+export function parsePreferencesPatch(
+  body: unknown
+):
+  | { success: true; data: Partial<UserPreferences> }
+  | { success: false; error: z.ZodError } {
+  const parsed = userPreferencesSchema.partial().safeParse(body);
+  if (!parsed.success) return { success: false, error: parsed.error };
+  const sent = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const data = Object.fromEntries(
+    Object.entries(parsed.data).filter(([key]) => Object.prototype.hasOwnProperty.call(sent, key))
+  ) as Partial<UserPreferences>;
+  return { success: true, data };
 }
 
 export function saveUserPreferences(

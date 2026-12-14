@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { ensureDefaultCalendar } from "@/lib/dav/auth";
 import { bookSlot, findPublicBookingPage, listFreeSlots } from "@/lib/calendar/booking";
+import { googleCalendarUrl } from "@/lib/calendar/booking-links";
 import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
 
 export const dynamic = "force-dynamic";
@@ -69,23 +70,44 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   const guestName = parsed.data.name.trim().slice(0, 80);
   const guestEmail = parsed.data.email.trim().toLowerCase();
   // Best effort: the booking stands even if a notice can't be sent.
+  const guestNote = (parsed.data.note || "").trim().slice(0, 500);
   void sendSystemEmail({
     to: page.ownerEmail,
     subject: `New booking: ${page.title} with ${guestName}`,
     paragraphs: [
-      `${guestName} (${guestEmail}) booked "${page.title}" for ${when}.`,
-      "It is in your calendar now. To cancel or move it, change the event there and let them know.",
+      `${guestName} booked "${page.title}" through your booking page.`,
+      "It is in your calendar now. To cancel or move it, change the event there and reply to this email to let them know.",
+    ],
+    facts: [
+      ["When", when],
+      ["Length", `${page.durationMin} minutes`],
+      ["Booked by", `${guestName} (${guestEmail})`],
+      ...(guestNote ? ([["Their note", guestNote]] as Array<[string, string]>) : []),
     ],
     action: { label: "Open calendar", url: `${webmailUrl()}/calendar` },
+    // Replying reaches the person who booked.
+    replyTo: guestEmail,
   }).catch(() => false);
   void sendSystemEmail({
     to: guestEmail,
     subject: `Booked: ${page.title} with ${page.ownerName}`,
     paragraphs: [
-      `Hi ${guestName}, your time with ${page.ownerName} is booked for ${when} (${page.durationMin} minutes).`,
-      `To change or cancel it, reply to ${page.ownerEmail}.`,
+      `Hi ${guestName}, your time with ${page.ownerName} is booked.`,
+      `To change or cancel it, reply to this email. Your reply goes to ${page.ownerName}.`,
     ],
+    facts: [
+      ["What", page.title],
+      ["When", when],
+      ["Length", `${page.durationMin} minutes`],
+      ["With", `${page.ownerName} (${page.ownerEmail})`],
+    ],
+    action: {
+      label: "Add to Google Calendar",
+      url: googleCalendarUrl(`${page.title} with ${page.ownerName}`, res.startAt, res.endAt, `Booked with ${page.ownerEmail}`),
+    },
     footnote: "You got this because someone entered this address on a Zinq Mail booking page. If that wasn't you, ignore this email.",
+    replyTo: page.ownerEmail,
+    fromName: `${page.ownerName} via Zinq Mail`,
   }).catch(() => false);
 
   return NextResponse.json({ ok: true, startAt: res.startAt, endAt: res.endAt }, { status: 201 });

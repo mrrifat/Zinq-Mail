@@ -3,8 +3,8 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import {
   getUserPreferences,
+  parsePreferencesPatch,
   saveUserPreferences,
-  userPreferencesSchema,
 } from "@/lib/settings/preferences";
 
 export async function GET() {
@@ -31,8 +31,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
 
-  const partialSchema = userPreferencesSchema.partial();
-  const parsed = partialSchema.safeParse(body);
+  const parsed = parsePreferencesPatch(body);
   if (!parsed.success) {
     return NextResponse.json(
       {

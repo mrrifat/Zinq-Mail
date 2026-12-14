@@ -20,7 +20,7 @@ import { applyAutoLabelsForMessage } from "../labels/auto-label";
 import { sendWebPushToUser } from "../push";
 import { poolForPlan, selectSendingIpForPlan } from "./ip-pools";
 import { dispatchWebhookEvent } from "../api/webhooks";
-import { checkAndRecordOutboundSend } from "../cloud/plans";
+import { checkAndRecordOutboundSend, senderOnTrial, TRIAL_FOOTER_HTML, TRIAL_FOOTER_TEXT } from "../cloud/plans";
 import { getOrgBillingAccess } from "../cloud/billing-access";
 import { isCloudEdition, isFreeEdition } from "../edition";
 import { hasStorageCapacity } from "./message-cleanup";
@@ -148,6 +148,10 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
       input.textBody = `${input.textBody || ""}\n\n--\n${FREE_FOOTER_TEXT}`;
       if (input.htmlBody) input.htmlBody = `${input.htmlBody}${FREE_FOOTER_HTML}`;
     }
+  } else if (isCloudEdition() && !input.rawMessage && senderOnTrial(db, input.senderUserId)) {
+    // Free trial: nobody has paid yet, so the mail says where it comes from.
+    input.textBody = `${input.textBody || ""}\n\n--\n${TRIAL_FOOTER_TEXT}`;
+    if (input.htmlBody) input.htmlBody = `${input.htmlBody}${TRIAL_FOOTER_HTML}`;
   }
   for (const att of input.attachments || []) {
     const lowerName = (att.filename || "").toLowerCase();

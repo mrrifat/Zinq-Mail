@@ -153,3 +153,81 @@ test("compose HTML: quote block, links intact, underscores in links are not ital
   assert.equal((html.match(/<blockquote/g) || []).length, 2);
   assert.equal(composeTextToHtml("a\n\nb"), "a<br/><br/>b");
 });
+
+test("signature: saved signatures and the reply setting decide what a reply opens with", async () => {
+  const { pickSignature, initialComposeBody, swapSignature, buildReplyBody, quoteStart } = await import("../src/lib/mail/quote");
+  const base = {
+    signatures: [
+      { id: "a", content: "Best,\nRifat" },
+      { id: "b", content: "R." },
+    ],
+    defaultNewSignatureId: "a",
+    defaultReplySignatureId: "",
+    signatureOnReply: true,
+    legacySignature: "Old one",
+  };
+  assert.equal(pickSignature(base, false), "Best,\nRifat");
+  assert.equal(pickSignature(base, true), "Best,\nRifat", "replies use the new-message signature unless another is chosen");
+  assert.equal(pickSignature({ ...base, defaultReplySignatureId: "b" }, true), "R.");
+  assert.equal(pickSignature({ ...base, signatureOnReply: false, defaultReplySignatureId: "b" }, true), "", "switched off: no signature in replies");
+  assert.equal(pickSignature({ ...base, signatureOnReply: false }, false), "Best,\nRifat", "new emails are not affected by the reply setting");
+  assert.equal(pickSignature({ ...base, defaultNewSignatureId: "" }, false), "", "None stays none");
+  assert.equal(pickSignature({ ...base, signatures: [] }, true), "Old one", "the older single signature still works");
+
+  const quote = buildReplyBody({ fromName: "Sam", fromEmail: "sam@x.test", textBody: "Hello", dateText: "Mon, 14 Dec, 10:58" });
+  const body = initialComposeBody("Best,\nRifat", quote);
+  assert.equal(body, "\n\n--\nBest,\nRifat\n\nOn Mon, 14 Dec, 10:58, Sam <sam@x.test> wrote:\n> Hello");
+  assert.ok(body.indexOf("--\nBest") < quoteStart(body), "the signature sits above the quoted email");
+  assert.equal(initialComposeBody("", quote), quote);
+  assert.equal(initialComposeBody("R."), "\n\n--\nR.");
+
+  // Changing the From address swaps only the signature.
+  const typed = `Thanks Sam.${body}`;
+  assert.equal(swapSignature(typed, "Best,\nRifat", "R."), `Thanks Sam.\n\n--\nR.${quote}`);
+  assert.equal(swapSignature(typed, "Best,\nRifat", ""), `Thanks Sam.${quote}`);
+  assert.equal(swapSignature(`Thanks Sam.${quote}`, "", "R."), `Thanks Sam.\n\n--\nR.${quote}`);
+  assert.equal(swapSignature("Hi\n\n--\nR.", "R.", "Best"), "Hi\n\n--\nBest");
+  assert.equal(swapSignature("Hi", "", "Best"), "Hi\n\n--\nBest");
+  assert.equal(swapSignature("Hi\n\n--\nMine, edited", "R.", "Best"), "Hi\n\n--\nMine, edited", "an edited signature is left alone");
+});
+
+test("designed signature: sent as HTML, typed text kept, nothing unsafe gets through", async () => {
+  const { signatureHtml, signatureText, signatureWebsiteUrl } = await import("../src/lib/mail/signature-design");
+  const { composeTextToHtml, initialComposeBody, buildReplyBody } = await import("../src/lib/mail/quote");
+  const design = {
+    style: "modern" as const,
+    fullName: "Rifat <b>Rokon</b>",
+    role: "Founder",
+    company: "Zinq & Co",
+    phone: "+880 1700-000000",
+    website: "zinqmail.com/",
+    accent: "#0A7F5A",
+  };
+  const text = signatureText(design);
+  assert.equal(text, "Rifat <b>Rokon</b>\nFounder, Zinq & Co\n+880 1700-000000\nzinqmail.com");
+  const html = signatureHtml(design);
+  assert.ok(html.includes("Rifat &lt;b&gt;Rokon&lt;/b&gt;") && !html.includes("<b>"), "typed details are escaped");
+  assert.ok(html.includes("Founder, Zinq &amp; Co"));
+  assert.ok(html.includes('href="https://zinqmail.com"') && html.includes('href="tel:+8801700000000"'));
+  assert.ok(html.includes("border-left:3px solid #0A7F5A"));
+
+  assert.equal(signatureWebsiteUrl("javascript:alert(1)"), "", "only web links are allowed");
+  assert.equal(signatureWebsiteUrl("not a site"), "");
+  assert.ok(signatureHtml({ ...design, accent: "red;background:url(x)" }).includes("#B4481C"), "a bad colour falls back to the default");
+  assert.equal(signatureHtml({ ...design, style: "plain" }), "");
+  assert.equal(signatureHtml({ ...design, fullName: "", role: "", company: "", phone: "", website: "" }), "");
+  assert.equal(signatureText({ ...design, style: "compact", fullName: "Rifat" }), "Rifat · Founder, Zinq & Co · +880 1700-000000 · zinqmail.com");
+
+  // In a reply: typed text, then the designed signature, then the quote block.
+  const quote = buildReplyBody({ fromName: "Sam", fromEmail: "sam@x.test", textBody: "Hello", dateText: "Mon" });
+  const body = `Thanks Sam.${initialComposeBody(text, quote)}`;
+  const sent = composeTextToHtml(body, { text, html });
+  assert.ok(sent.startsWith(`Thanks Sam.${html}<br/>On Mon, Sam`), sent.slice(0, 80));
+  assert.ok(sent.includes("<blockquote") && !sent.includes("--<br/>"), "the plain-text signature is replaced, not sent twice");
+  // New email.
+  assert.equal(composeTextToHtml(`Hi${initialComposeBody(text)}`, { text, html }), `Hi${html}`);
+  // The person edited the signature by hand: it goes out exactly as typed.
+  const edited = body.replace("Founder", "Chief Tea Maker");
+  assert.ok(!composeTextToHtml(edited, { text, html }).includes("<table"));
+  assert.ok(composeTextToHtml(edited, { text, html }).includes("Chief Tea Maker"));
+});

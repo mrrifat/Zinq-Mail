@@ -167,3 +167,44 @@ test("outgoing spam check: clear spam is stopped, three in a day pause sending",
     server.close();
   }
 });
+
+test("free trial: low daily limits for each mailbox and the whole organisation, lifted once a plan is paid", async () => {
+  const { checkAndRecordOutboundSend, senderOnTrial, TRIAL_DAILY_SEND_PER_MAILBOX, TRIAL_DAILY_SEND_PER_ORG } = await import(
+    "../src/lib/cloud/plans"
+  );
+  const db = setup();
+  db.prepare(
+    "INSERT OR IGNORE INTO organisations (id, name, slug, plan_id, billing_status) VALUES ('org-t', 'Trial Co', 'trialco', 'team', 'trialing')"
+  ).run();
+  db.prepare(
+    "INSERT OR IGNORE INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified, org_id) VALUES ('dom-t', 'trial.test', 'zinq', '', '', 1, 'org-t')"
+  ).run();
+  for (const n of [1, 2, 3, 4]) {
+    db.prepare(
+      `INSERT OR IGNORE INTO users (id, email, name, password_hash, domain_id, org_id, role, status)
+       VALUES (?, ?, 'Test', 'x', 'dom-t', 'org-t', 'member', 'active')`
+    ).run(`u-t${n}`, `p${n}@trial.test`);
+  }
+  assert.equal(senderOnTrial(db, "u-t1"), true);
+  assert.equal(senderOnTrial(db, "u-a1"), false, "a paying organisation is not on trial");
+  assert.equal(senderOnTrial(db, "u-f1"), false, "Zinq Free is not a trial");
+
+  // One mailbox: 50 a day.
+  assert.equal(checkAndRecordOutboundSend(db, "u-t1", TRIAL_DAILY_SEND_PER_MAILBOX).allowed, true);
+  const over = checkAndRecordOutboundSend(db, "u-t1", 1);
+  assert.equal(over.allowed, false);
+  assert.match(over.reason || "", /free trial/);
+
+  // The organisation together: 150 a day, however many mailboxes it creates.
+  assert.equal(checkAndRecordOutboundSend(db, "u-t2", 50).allowed, true);
+  assert.equal(checkAndRecordOutboundSend(db, "u-t3", 50).allowed, true);
+  const orgOver = checkAndRecordOutboundSend(db, "u-t4", 1);
+  assert.equal(orgOver.allowed, false);
+  assert.equal(orgOver.limit, TRIAL_DAILY_SEND_PER_ORG);
+
+  // Paying lifts both.
+  db.prepare("UPDATE organisations SET billing_status = 'active' WHERE id = 'org-t'").run();
+  assert.equal(senderOnTrial(db, "u-t1"), false);
+  assert.equal(checkAndRecordOutboundSend(db, "u-t4", 100).allowed, true);
+  assert.equal(checkAndRecordOutboundSend(db, "u-t1", 100).allowed, true);
+});

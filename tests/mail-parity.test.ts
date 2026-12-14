@@ -453,3 +453,27 @@ test("signed-in marker round trip: only our own sites, in order, ending at the w
   assert.equal(siteHintNext({ host: "evil.example", index: 0, signedIn: true, back: "app.zinqmail.com" }), null);
   assert.equal(siteHintNext({ host: FREE_DOMAINS[0], index: 99, signedIn: true, back: "app.zinqmail.com" }), null);
 });
+
+test("booking page: repeating events keep their time busy every time they happen", async () => {
+  const { repeatStarts } = await import("../src/lib/calendar/booking");
+  const { googleCalendarUrl, bookingIcs } = await import("../src/lib/calendar/booking-links");
+  const DAY = 86_400_000;
+  const start = Date.UTC(2026, 11, 7, 10, 0); // a Monday
+  const from = Date.UTC(2026, 11, 14);
+  const to = Date.UTC(2026, 11, 28);
+  const iso = (ms: number[]) => ms.map((m) => new Date(m).toISOString().slice(0, 16));
+
+  assert.deepEqual(repeatStarts(start, "BEGIN:VEVENT\r\nSUMMARY:x\r\nEND:VEVENT", from, to), [start], "no rule: just the event");
+  assert.deepEqual(iso(repeatStarts(start, "RRULE:FREQ=WEEKLY", from, to)), ["2026-12-14T10:00", "2026-12-21T10:00"]);
+  assert.deepEqual(iso(repeatStarts(start, "RRULE:FREQ=WEEKLY;INTERVAL=2", from, to)), ["2026-12-21T10:00"]);
+  assert.deepEqual(iso(repeatStarts(start, "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", from, from + 3 * DAY)), ["2026-12-14T10:00", "2026-12-16T10:00"]);
+  assert.equal(repeatStarts(start, "RRULE:FREQ=DAILY", from, to).length, 14);
+  assert.deepEqual(repeatStarts(start, "RRULE:FREQ=DAILY;COUNT=3", from, to), [], "a rule that already ended");
+  assert.deepEqual(iso(repeatStarts(start, "RRULE:FREQ=DAILY;UNTIL=20261215T235959Z", from, to)), ["2026-12-14T10:00", "2026-12-15T10:00"]);
+  assert.deepEqual(iso(repeatStarts(Date.UTC(2026, 10, 20, 9), "RRULE:FREQ=MONTHLY", from, to)), ["2026-12-20T09:00"]);
+
+  const url = googleCalendarUrl("Intro call with Rifat", "2026-12-21T10:00:00.000Z", "2026-12-21T10:30:00.000Z", "Booked");
+  assert.ok(url.includes("dates=20261221T100000Z%2F20261221T103000Z"));
+  const ics = bookingIcs("Intro, call", "2026-12-21T10:00:00.000Z", "2026-12-21T10:30:00.000Z", "Line one\nLine two");
+  assert.ok(ics.includes("DTSTART:20261221T100000Z") && ics.includes("SUMMARY:Intro\\, call") && ics.includes("DESCRIPTION:Line one\\nLine two"));
+});

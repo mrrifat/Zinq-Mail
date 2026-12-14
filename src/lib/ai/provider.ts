@@ -20,7 +20,7 @@ import { getDb } from "../db";
 import { getUserPreferences } from "../settings/preferences";
 
 export type AiApiStyle = "anthropic" | "openai-chat" | "openai-responses";
-export type AiFeature = "summary" | "smart_reply" | "write";
+export type AiFeature = "summary" | "smart_reply" | "write" | "thread_summary";
 
 const OPENCODE_BASE = "https://opencode.ai/inference";
 
@@ -222,12 +222,13 @@ type ProviderResult = { text: string | null; inputTokens: number; outputTokens: 
 async function requestProvider(
   systemPrompt: string,
   userPrompt: string,
-  maxTokens: number
+  maxTokens: number,
+  timeoutMs?: number
 ): Promise<ProviderResult> {
   const cfg = getAiConfig();
   const estimateIn = Math.ceil((systemPrompt.length + userPrompt.length) / 4);
   const fail: ProviderResult = { text: null, inputTokens: estimateIn, outputTokens: 0 };
-  const signal = AbortSignal.timeout(cfg.timeoutMs);
+  const signal = AbortSignal.timeout(Math.max(cfg.timeoutMs, timeoutMs || 0));
 
   try {
     if (cfg.style === "anthropic") {
@@ -346,6 +347,10 @@ export async function callAi(opts: {
   systemPrompt: string;
   userPrompt: string;
   maxTokens: number;
+  /** A longer input than the usual limit, for features that read a whole conversation. */
+  maxInputChars?: number;
+  /** A longer wait than the usual one, for answers that take a while to write. */
+  timeoutMs?: number;
 }): Promise<string | null> {
   const db = getDb();
   const cfg = getAiConfig();
@@ -358,8 +363,8 @@ export async function callAi(opts: {
 
   if (aiBlockReason(opts.user, db)) return null;
 
-  const userPrompt = opts.userPrompt.slice(0, cfg.maxInputChars);
-  const result = await requestProvider(opts.systemPrompt, userPrompt, opts.maxTokens);
+  const userPrompt = opts.userPrompt.slice(0, Math.max(cfg.maxInputChars, opts.maxInputChars || 0));
+  const result = await requestProvider(opts.systemPrompt, userPrompt, opts.maxTokens, opts.timeoutMs);
   recordUsage(db, opts.user, opts.feature, result.inputTokens, result.outputTokens, Boolean(result.text));
   if (result.text) {
     writeCache(db, opts.user.id, opts.cacheKey, result.text);

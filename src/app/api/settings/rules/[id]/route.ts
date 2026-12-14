@@ -28,6 +28,13 @@ export async function PATCH(
     );
   }
 
+  // The schema fills in defaults for fields that were not sent; an update must
+  // only touch what the caller sent, or renaming a rule would switch it back on.
+  const sent = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  for (const key of Object.keys(parsed.data) as Array<keyof typeof parsed.data>) {
+    if (!Object.prototype.hasOwnProperty.call(sent, key)) delete parsed.data[key];
+  }
+
   const db = getDb();
   const existing = db
     .prepare("SELECT id FROM mail_rules WHERE id = ? AND user_id = ?")

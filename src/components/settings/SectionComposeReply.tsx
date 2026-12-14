@@ -1,5 +1,14 @@
 "use client";
 
+import {
+  SIGNATURE_STYLES,
+  SIGNATURE_STYLE_LABELS,
+  emptySignatureDesign,
+  signatureHtml,
+  signatureText,
+  type SignatureDesign,
+  type SignatureStyle,
+} from "@/lib/mail/signature-design";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { ZinqSelect } from "@/components/ZinqSelect";
@@ -65,6 +74,24 @@ export function SectionComposeReply({
         s.id === id ? { ...s, ...patch } : s
       ),
     });
+  }
+
+  function setSignatureStyle(sig: SignatureItem, style: SignatureStyle) {
+    if (style === "plain") {
+      // Keeps the text, so switching back loses nothing typed.
+      updateSignature(sig.id, { design: sig.design ? { ...sig.design, style } : undefined });
+      return;
+    }
+    const design = { ...(sig.design || emptySignatureDesign(style)), style };
+    // Starting a design from a plain signature: its first line is usually the name.
+    if (!sig.design && !design.fullName) design.fullName = sig.content.split("\n")[0]?.trim().slice(0, 80) || "";
+    updateSignature(sig.id, { design, content: signatureText(design) || sig.content });
+  }
+
+  function updateDesign(sig: SignatureItem, patch: Partial<SignatureDesign>) {
+    if (!sig.design) return;
+    const design = { ...sig.design, ...patch };
+    updateSignature(sig.id, { design, content: signatureText(design) });
   }
 
   function removeSignature(id: string) {
@@ -229,20 +256,117 @@ export function SectionComposeReply({
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <textarea
-                rows={4}
-                aria-label="Signature content"
-                value={activeSig.content}
-                onChange={(e) =>
-                  updateSignature(activeSig.id, { content: e.target.value })
-                }
-                placeholder="Best regards,&#10;Your name"
-                style={{
-                  backgroundColor: "var(--env-card-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="w-full rounded-lg border p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
-              />
+              <div>
+                <p id="sig-style-label" className="mb-1 text-[11px] font-medium text-[#4B5563] dark:text-[#B4BDC8]">
+                  Design
+                </p>
+                <div role="group" aria-labelledby="sig-style-label" className="flex flex-wrap gap-1.5">
+                  {SIGNATURE_STYLES.map((style) => {
+                    const on = (activeSig.design?.style || "plain") === style;
+                    return (
+                      <button
+                        key={style}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setSignatureStyle(activeSig, style)}
+                        style={
+                          on
+                            ? { backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }
+                            : { borderColor: "var(--env-card-border)", backgroundColor: "var(--env-card-bg)" }
+                        }
+                        className={`min-h-[44px] sm:min-h-[32px] rounded-lg border px-3 py-1 text-xs font-medium cursor-pointer ${
+                          on ? "border-transparent font-semibold" : ""
+                        }`}
+                      >
+                        {SIGNATURE_STYLE_LABELS[style]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {activeSig.design && activeSig.design.style !== "plain" ? (
+                <div className="space-y-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(
+                      [
+                        ["fullName", "Your name", "Rifat Rokon", "name"],
+                        ["role", "Job title", "Founder", "organization-title"],
+                        ["company", "Company", "Zinq Mail", "organization"],
+                        ["phone", "Phone", "+880 1700 000000", "tel"],
+                        ["website", "Website", "zinqmail.com", "url"],
+                      ] as const
+                    ).map(([key, label, placeholder, autoComplete]) => (
+                      <div key={key}>
+                        <label htmlFor={`sig-${key}`} className="mb-1 block text-[11px] font-medium text-[#4B5563] dark:text-[#B4BDC8]">
+                          {label}
+                        </label>
+                        <input
+                          id={`sig-${key}`}
+                          type="text"
+                          autoComplete={autoComplete}
+                          value={activeSig.design?.[key] || ""}
+                          placeholder={placeholder}
+                          maxLength={key === "website" ? 200 : key === "phone" ? 40 : 80}
+                          onChange={(e) => updateDesign(activeSig, { [key]: e.target.value })}
+                          style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+                          className="w-full min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+                        />
+                      </div>
+                    ))}
+                    <div>
+                      <label htmlFor="sig-accent" className="mb-1 block text-[11px] font-medium text-[#4B5563] dark:text-[#B4BDC8]">
+                        Colour
+                      </label>
+                      <input
+                        id="sig-accent"
+                        type="color"
+                        value={activeSig.design.accent}
+                        onChange={(e) => updateDesign(activeSig, { accent: e.target.value })}
+                        style={{ borderColor: "var(--env-card-border)" }}
+                        className="h-[44px] sm:h-[34px] w-16 rounded-lg border bg-transparent p-1 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <p className="mb-1 text-[11px] font-medium text-[#4B5563] dark:text-[#B4BDC8]">
+                      How it looks in the email
+                    </p>
+                    {/* Emails are read on a white page, so the preview is white in dark mode too.
+                        A sandboxed frame, like every other preview of mail HTML in the app. */}
+                    {signatureHtml(activeSig.design) ? (
+                      <iframe
+                        sandbox=""
+                        title="Signature preview"
+                        srcDoc={`<!doctype html><html><body style="margin:0;padding:0 16px 14px;background:#fff">${signatureHtml(activeSig.design)}</body></html>`}
+                        className="h-[124px] w-full rounded-lg border border-[#E5E7EB] bg-white"
+                      />
+                    ) : (
+                      <p className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#6B7280]">
+                        Fill in your name to see the signature.
+                      </p>
+                    )}
+                    <p className="mt-1.5 text-[11px] text-[#4B5563] dark:text-[#B4BDC8]">
+                      While you write, the compose window shows it as plain text. The email is sent with this design.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <textarea
+                  rows={4}
+                  aria-label="Signature content"
+                  value={activeSig.content}
+                  onChange={(e) =>
+                    updateSignature(activeSig.id, { content: e.target.value })
+                  }
+                  placeholder="Best regards,&#10;Your name"
+                  style={{
+                    backgroundColor: "var(--env-card-bg)",
+                    borderColor: "var(--env-card-border)",
+                  }}
+                  className="w-full rounded-lg border p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+                />
+              )}
             </div>
           ) : (
             <p className="text-xs text-[#4B5563] dark:text-[#B4BDC8]">
@@ -266,7 +390,20 @@ export function SectionComposeReply({
           />
         </SettingRow>
 
-        <SettingRow label="For replies & forwards" description="Default signature when replying.">
+        <SettingRow
+          label="Add my signature to replies"
+          description="When you open a reply or forward, your signature is already in it, above the earlier email."
+          htmlFor="toggle-signature-reply"
+        >
+          <ToggleSwitch
+            id="toggle-signature-reply"
+            label="Add my signature to replies"
+            checked={prefs.signatureOnReply}
+            onChange={(val) => onChange({ signatureOnReply: val })}
+          />
+        </SettingRow>
+
+        <SettingRow label="For replies & forwards" description="Which signature replies and forwards use.">
           <ZinqSelect
             aria-label="Default signature for replies"
             size="xs"
@@ -275,7 +412,7 @@ export function SectionComposeReply({
             value={prefs.defaultReplySignatureId}
             onChange={(v) => onChange({ defaultReplySignatureId: v })}
             options={[
-              { value: "", label: "None" },
+              { value: "", label: "Same as new messages" },
               ...prefs.signatures.map((s) => ({ value: s.id, label: s.name })),
             ]}
           />
