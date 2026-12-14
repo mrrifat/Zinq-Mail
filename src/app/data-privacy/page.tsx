@@ -71,7 +71,28 @@ const SECTIONS: InfoSection[] = [
     blocks: [
       "Your mail is handled by software to deliver it, filter spam and viruses, and build your own search. Nobody at Zinq reads it.",
       "A person on our side looks at a message only if you ask us to for support, when we must investigate a specific abuse report or security incident, or when the law requires it. Staff accounts must use two-factor sign-in, and support actions are written to an audit log and to your own security log.",
-      "Inside your organisation, owners and admins manage mailboxes for their own organisation only. One organisation can never see another's data.",
+      "One organisation can never see another's data.",
+    ],
+  },
+  {
+    id: "protection",
+    heading: "Protection that is on by default",
+    blocks: [
+      {
+        list: [
+          "Images in email you receive are loaded through our servers, so the sender doesn't see your IP address or device, and images we recognise as tracking pixels are removed. No filter catches every tracker.",
+          "Mail that fails the sender's checks, or imitates your own domain, gets a clear warning. Sender logos show only for mail that passed those checks.",
+          "Every message and attachment is scanned for viruses before it reaches your inbox.",
+          "On paid plans you can make throwaway addresses for sign-ups and switch one off when it starts getting spam. A removed address is never given to anyone else.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "organisation",
+    heading: "If your organisation gives you the mailbox",
+    blocks: [
+      "Your organisation's owners and admins manage mailboxes for their own organisation: they can reset a password, suspend a mailbox or give a colleague access. On plans with legal-hold tools an owner can export a mailbox for legal and compliance reasons. That needs a written reason and shows up in your own security log, so it never happens silently.",
     ],
   },
   {
@@ -80,7 +101,7 @@ const SECTIONS: InfoSection[] = [
     blocks: [
       {
         list: [
-          "Translate: runs on our own servers. The text of the email never leaves Zinq.",
+          "Translate: your browser translates on your own device when it can. Otherwise the email is translated on our own servers with open models we host ourselves. The text is never sent to an outside translation company.",
           "AI help (summaries, reply ideas, writing help) is off until you turn it on. When you use it, the text of that email is sent to our AI provider to produce the answer, and it is not used to train AI models. Everything else in Zinq works without it.",
         ],
       },
@@ -93,7 +114,7 @@ const SECTIONS: InfoSection[] = [
       {
         list: [
           "Export: connect any mail app over IMAP and copy all of your mail, at any time, on every plan.",
-          "Delete: free and personal accounts can delete themselves in Settings. Organisation owners can delete the whole organisation. After a short grace period, mailboxes, files and domains are erased, and copies in backups disappear as backups rotate.",
+          "Delete: free and personal accounts can delete themselves in Settings and are erased after 14 days. Organisation owners can delete the whole organisation, which is erased after 30 days. Until then you can change your mind. Copies in backups disappear as backups rotate.",
           "Access and correction: you can see and change your account details in Settings, and ask us for anything else.",
         ],
       },

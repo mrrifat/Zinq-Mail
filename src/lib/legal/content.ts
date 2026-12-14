@@ -1,4 +1,8 @@
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
+import { ACCOUNT_DELETE_GRACE_DAYS } from "@/lib/account/deletion";
+import { ORG_DELETE_GRACE_DAYS } from "@/lib/account/org-deletion";
+import { PERSONAL_PRICE_MONTHLY_USD, TIER_LIMITS } from "@/lib/free/personal";
+import { RETENTION_DAYS } from "@/lib/maintenance/cleanup";
 import {
   AFFILIATE_COMMISSION_MONTHS,
   AFFILIATE_COMMISSION_PERCENT,
@@ -6,7 +10,7 @@ import {
   AFFILIATE_MIN_PAYOUT,
 } from "@/lib/cloud/affiliate-config";
 
-export const LEGAL_EFFECTIVE_DATE = "7 December 2026";
+export const LEGAL_EFFECTIVE_DATE = "14 December 2026";
 export const LEGAL_OPERATOR = "Md Rokonuzzaman Rifat";
 export const LEGAL_CONTACT = "support@zinqmail.com";
 
@@ -23,6 +27,10 @@ export interface LegalSection {
 const CONTACT_LINE = `${LEGAL_OPERATOR}, trading as Zinq Mail, Dhaka, Bangladesh. Email: [${LEGAL_CONTACT}](mailto:${LEGAL_CONTACT})`;
 
 const P = ZINQ_PLANS;
+const GB = 1024 * 1024 * 1024;
+const personalGb = TIER_LIMITS.personal.storageBytes / GB;
+const freeGb = TIER_LIMITS.free.storageBytes / GB;
+const SITES = "zinqmail.com, app.zinqmail.com, mail.zinqmail.com, zinqmail.app and zinq.im";
 const sendLimits = `Fair-use sending limits apply per mailbox per day (external recipients): Zinq Free ${P.free.dailySendLimitPerMailbox} (${P.free.firstWeekSendLimitPerMailbox} during the first 7 days), Solo, Team and Business ${P.business.dailySendLimitPerMailbox}, Scale ${P.scale.dailySendLimitPerMailbox}, Enterprise ${P.enterprise.dailySendLimitPerMailbox}.`;
 
 /* ------------------------------------------------------------------ */
@@ -30,7 +38,7 @@ const sendLimits = `Fair-use sending limits apply per mailbox per day (external 
 /* ------------------------------------------------------------------ */
 
 export const TERMS_INTRO: LegalBlock[] = [
-  `These Terms are an agreement between you and ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh, trading as Zinq Mail ("Zinq Mail", "we", "us"). They apply to zinqmail.com, mail.zinqmail.com, the @zinqmail.app and @zinq.im free addresses, and our IMAP/SMTP services (together, the "Service").`,
+  `These Terms are an agreement between you and ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh, trading as Zinq Mail ("Zinq Mail", "we", "us"). They apply to ${SITES}, the @zinqmail.app and @zinq.im addresses, our webmail, calendar, contacts and tasks, and our IMAP/SMTP services (together, the "Service").`,
   "By creating an account or using the Service you agree to these Terms, our [Privacy Policy](/privacy) and our [Refund Policy](/refund). If you sign up on behalf of an organisation, you confirm you are authorised to accept these Terms for it, and \"you\" means that organisation.",
 ];
 
@@ -38,8 +46,27 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     heading: "The Service",
     blocks: [
-      "Zinq Mail is hosted email. Zinq Free gives one personal inbox with an @zinqmail.app or @zinq.im address; the same name on the other domain is held for the account holder. Zinq Cloud plans (Solo, Team, Business, Scale, Enterprise) give mailboxes on domains you own. Mailbox, storage and domain limits and prices for each plan are listed on our [Pricing](/pricing) page.",
+      `Zinq Mail is hosted email. Zinq Free gives one personal inbox with an @zinqmail.app or @zinq.im address and ${freeGb} GB of storage; the same name on the other domain is held for the account holder. Zinq Personal ($${PERSONAL_PRICE_MONTHLY_USD} a month) adds ${personalGb} GB of storage, mail apps over IMAP and SMTP, extra addresses and no footer on outgoing mail.`,
+      "Zinq Cloud plans (Solo, Team, Business, Scale, Enterprise) give mailboxes on domains you own. Mailbox, storage and domain limits and prices for each plan are listed on our [Pricing](/pricing) page.",
       "The open-source Zinq Mail software (AGPL-3.0) is separate. These Terms do not apply to copies you host yourself.",
+    ],
+  },
+  {
+    heading: "Optional features",
+    blocks: [
+      {
+        list: [
+          "Translation and AI help (summaries, reply ideas, writing help) are produced by software and can be wrong. Check anything important before you rely on it. AI help stays off until you turn it on.",
+          "Booking pages let other people pick a time in your calendar. You are responsible for how you use the names, email addresses and notes they give you.",
+          "Extra and throwaway addresses are for your own use. They are part of paid plans, may not be used to get around sending or sign-up limits, and an address you remove is not given to anyone else.",
+        ],
+      },
+    ],
+  },
+  {
+    heading: "Mailboxes provided by an organisation",
+    blocks: [
+      "If your mailbox was created by your employer or another organisation, that organisation's owners and admins control it. They can reset its password, suspend or delete it, set sign-in rules, give a colleague access to it and, on plans with retention and legal-hold tools, export its mail for legal and compliance reasons. Exports of this kind are recorded in the organisation's audit log and in your own security log.",
     ],
   },
   {
@@ -92,9 +119,12 @@ export const TERMS_SECTIONS: LegalSection[] = [
     blocks: [
       {
         list: [
-          "New Zinq Cloud organisations get a 14-day free trial. No card is needed during the trial. To keep using a paid plan after it, choose a plan and pay.",
+          "New Zinq Cloud organisations get a 14-day free trial. No card is needed during the trial. To keep using a paid plan after it, choose a plan and pay. Zinq Personal has no trial, because Zinq Free is free to use for as long as you like.",
           "Payments are handled by our reseller and Merchant of Record, Creem (creem.io). Creem's checkout terms also apply to your purchase, and your receipt and invoice come from Creem.",
           "Plans are billed monthly or yearly, in advance, and renew automatically until you cancel. You can cancel any time. Cancelling stops future charges, and you keep access until the end of the period you paid for.",
+          "Where we offer a one-time payment for one year, it does not renew by itself. Access to the paid plan ends when that year is over unless you pay again.",
+          "If Zinq Personal ends, your account goes back to Zinq Free. Your mail is kept, but Free limits apply again, so you may need to free up space before you can receive new mail, and extra addresses stop receiving while staying reserved for you.",
+          "Free months earned by referring a team are added as described in the app. They have no cash value.",
           "We will email account owners at least 30 days before a price increase affects them. The new price applies from your next renewal after that notice.",
           "Taxes may be added at checkout.",
           "Refunds follow our [Refund Policy](/refund).",
@@ -116,9 +146,10 @@ export const TERMS_SECTIONS: LegalSection[] = [
     blocks: [
       {
         list: [
-          "You can close your account at any time.",
+          `You can close your account at any time. Zinq Free and Zinq Personal accounts are deleted in Settings: the account is locked at once and erased after ${ACCOUNT_DELETE_GRACE_DAYS} days, and you can change your mind until then. An organisation is deleted by its owner and erased after ${ORG_DELETE_GRACE_DAYS} days.`,
+          "A deleted @zinqmail.app or @zinq.im address is never given to anyone else, so nobody can receive mail meant for you.",
           "We may suspend or close your account if you break these Terms or do not pay. We may also close an account for any other reason with 30 days' notice, in which case we refund any prepaid time you have not used.",
-          "After an account is closed or a paid plan ends without renewal, you have 30 days to export your data. We then delete it, as described in our Privacy Policy.",
+          "When a paid Zinq Cloud plan ends without renewal, you have 30 days to export your data. We then delete it, as described in our Privacy Policy.",
         ],
       },
     ],
@@ -166,7 +197,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
 /* ------------------------------------------------------------------ */
 
 export const PRIVACY_INTRO: LegalBlock[] = [
-  `This policy explains what personal data Zinq Mail collects, why, who we share it with, and the choices you have. It covers zinqmail.com, mail.zinqmail.com, the @zinqmail.app and @zinq.im free addresses, and our IMAP/SMTP services (the "Service"). Zinq Mail is operated by ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh ("we", "us").`,
+  `This policy explains what personal data Zinq Mail collects, why, who we share it with, and the choices you have. It covers ${SITES}, the @zinqmail.app and @zinq.im addresses, our webmail, calendar, contacts and tasks, and our IMAP/SMTP services (the "Service"). Zinq Mail is operated by ${LEGAL_OPERATOR}, a sole proprietor based in Dhaka, Bangladesh ("we", "us").`,
   "This policy does not cover self-hosted copies of the open-source Zinq Mail software. Whoever runs a self-hosted server is responsible for the data on it.",
 ];
 
@@ -176,10 +207,14 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     blocks: [
       {
         list: [
-          "Account data: your name, account email, password (stored only as a hash), organisation name, the domains you connect, your chosen data region and your 2FA settings.",
-          "Email content: the messages, attachments, contacts, labels, drafts and settings in your mailboxes.",
+          "Account data: your name, account email, password (stored only as a hash), organisation name, the domains you connect, your chosen data region, your 2FA settings and passkeys (public keys only), and your recovery email. A recovery phrase is stored only as a hash.",
+          "Email content: the messages, attachments, labels, drafts and settings in your mailboxes.",
+          "Calendar, contacts and tasks: the events, address books and to-dos you keep in Zinq.",
+          "Booking pages: when someone books a time through a user's booking page, we store the name, email address and note they enter, and pass them to that user as a calendar event.",
           "Mail delivery data: sender and recipient addresses, message IDs, timestamps, message size, delivery status, and SPF, DKIM, DMARC and spam-check results.",
           "Technical and security data: IP addresses, browser and device type, login times, active sessions, and rate-limit, audit and error logs.",
+          "Notifications: if you allow browser notifications, we store the address your browser gives us for them.",
+          "Referrals: if you arrive through a referral or affiliate link, the referral code, so the right person is credited.",
           "Billing data: payments are handled by Creem. We never see or store your full card number. Creem tells us your billing email, plan, subscription status and payment status.",
           "Optional integrations: if you connect a Cloudflare API token to set up DNS automatically, we store that token and use it only to manage DNS records for your domain.",
           `Support messages you send to ${LEGAL_CONTACT}.`,
@@ -195,13 +230,13 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           "To provide, run and secure your email: sending, receiving, storing, searching and syncing mail. (Legal basis: performing our contract with you.)",
           "To filter spam and malware and to prevent abuse and fraud. (Our legitimate interests and legal obligations.)",
           "To process payments and refunds through Creem. (Contract and legal obligations.)",
-          "To send service messages such as security alerts, billing notices and policy changes. (Contract.)",
+          "To send service messages such as a welcome email, security alerts, billing notices, policy changes and important announcements about the Service. (Contract and legitimate interests.)",
           "To answer support requests. (Contract and legitimate interests.)",
           "To meet legal obligations. (Legal obligation.)",
         ],
       },
-      "We do not show ads. We do not read or scan your email for advertising or profiling. We do not sell or rent your personal data. We do not use your email content to train AI models.",
-      "Your mail is processed automatically to deliver it, index it for your own search and check it for spam. A person on our side looks at message content only if you ask us to (for support), when we must investigate a specific abuse report or security incident, or when the law requires it.",
+      "We do not show ads. We do not read or scan your email for advertising or profiling. We do not sell or rent your personal data. We do not use your email content to train AI models. We do not add tracking pixels to the mail you send, and we do not put advertising trackers on our websites.",
+      "Your mail is processed automatically to deliver it, index it for your own search and check it for spam and viruses. A person on our side looks at message content only if you ask us to (for support), when we must investigate a specific abuse report or security incident, or when the law requires it.",
     ],
   },
   {
@@ -222,6 +257,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
             ["Creem", "Payments, tax and invoicing (Merchant of Record)", "Billing data"],
             ["Cloudflare", "Protection and delivery for website and webmail traffic; Turnstile bot checks on signup forms", "IP address, browser signals, web traffic"],
             ["OpenCode (AI provider)", "AI help in webmail, only for people who turn it on", "The text of the emails you use AI help on"],
+            ["Your browser's notification service (Apple, Google, Mozilla or Microsoft)", "Delivering browser notifications, only if you allow them", "Encrypted notification content"],
           ],
         },
       },
@@ -229,9 +265,24 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     ],
   },
   {
+    heading: "Mailboxes provided by an organisation",
+    blocks: [
+      "If your mailbox is provided by your employer or another organisation, that organisation decides how it is used. Its owners and admins can create, suspend and delete mailboxes, reset passwords, set sign-in rules, give a colleague access to a mailbox, and see the organisation's security and audit logs.",
+      "On plans with retention and legal-hold tools, an owner can also export a mailbox for legal and compliance reasons. Each export needs a written reason and is recorded in the organisation's audit log and in the mailbox owner's own security log.",
+      "People who share a shared inbox can read its mail while they are members. Access ends when they are removed.",
+    ],
+  },
+  {
+    heading: "Images and trackers in email you receive",
+    blocks: [
+      "Images in incoming email are loaded through our servers rather than straight from your browser, so the sender does not see your IP address or device. Images we recognise as tracking pixels are removed. No filter catches every tracker, and a sender may still be able to tell that an image was fetched.",
+      "Sender logos are fetched by our servers from the sender's own domain, and only for mail that passed that domain's checks.",
+    ],
+  },
+  {
     heading: "Email translation and model credits",
     blocks: [
-      "When you request a translation, supported browsers translate on your device first. The server fallback uses self-hosted OPUS-MT models; your email text is not sent to the model publisher.",
+      "When you request a translation, supported browsers translate on your device first. Otherwise the email is translated on our own servers with self-hosted OPUS-MT models. Your email text is not sent to the model publishers or to any outside translation company. A translation is saved with the message so it opens instantly next time, and is deleted with the message.",
       "Translation models by [Helsinki-NLP](https://huggingface.co/Helsinki-NLP) and the [English–Bengali fine-tune by shhossain](https://huggingface.co/shhossain/opus-mt-en-to-bn) are converted to int8 for inference. Most selected models use the [Apache 2.0 licence](https://www.apache.org/licenses/LICENSE-2.0). The selected [English–German](https://huggingface.co/Helsinki-NLP/opus-mt-en-de), [Chinese–English](https://huggingface.co/Helsinki-NLP/opus-mt-zh-en) and [English–Portuguese](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-pt) models use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credits do not imply endorsement. Exact model revisions and notices are in [our source repository](https://github.com/mrrifat/Zinq-Mail/blob/main/deploy/translate/NOTICE.md).",
     ],
   },
@@ -246,8 +297,10 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     blocks: [
       {
         list: [
-          "Account and email data: while your account is active. After you delete your account, or 30 days after a paid plan ends without renewal, we delete your mailbox data. Copies in backups are removed as backups rotate, within a further 30 days.",
-          "Delivery, security and audit logs: up to 90 days, unless needed longer to investigate abuse.",
+          `Account and email data: while your account is active. A Zinq Free or Zinq Personal account you delete is locked at once and erased after ${ACCOUNT_DELETE_GRACE_DAYS} days. An organisation that is deleted, or whose paid plan ended without renewal, is erased after ${ORG_DELETE_GRACE_DAYS} days. Copies in backups are removed as backups rotate, within a further 30 days.`,
+          "Deleted free addresses: we keep the address itself, with nothing else attached, so that it is never given to someone else.",
+          `Sessions and error logs: ${RETENTION_DAYS.sessions} days. Daily sending counts: about 13 months.`,
+          "Security and audit logs (sign-ins, security changes, admin actions) and delivery records: while the account or organisation exists, so that you and your admins can review them. They are erased with the account.",
           "Billing records: as long as tax and accounting law requires. Creem keeps its own records.",
           "Support emails: up to 2 years after the issue is closed.",
         ],
@@ -257,21 +310,30 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     heading: "Security",
     blocks: [
-      "We protect data with TLS in transit, DKIM signing, hashed passwords, optional TOTP two-factor authentication, HTTP-only sessions, rate limiting, sandboxed rendering of HTML email, and limited access to production systems.",
+      "We protect data with TLS in transit, AES-256 encryption of stored mail, attachments and backups, DKIM signing, hashed passwords, passkeys and two-factor authentication, sign-in alerts, HTTP-only sessions, rate limiting, virus scanning, sandboxed rendering of HTML email, and limited access to production systems. More detail is on our [Security](/security) page.",
       `No system is perfectly secure. If a breach affects your personal data, we will notify you and the authorities as the law requires. Report security issues to ${LEGAL_CONTACT}.`,
     ],
   },
   {
     heading: "Cookies",
     blocks: [
-      "We use only essential cookies, such as the one that keeps you signed in and protects against misuse, and storage for settings like your theme. We do not use advertising or tracking cookies. Cloudflare Turnstile may set a cookie needed for its bot check on signup forms.",
+      "We do not use advertising or analytics cookies. We use only these:",
+      {
+        list: [
+          "Sign-in cookies: one keeps you signed in, and one remembers the other accounts you added so you can switch between them. Both last up to 14 days.",
+          "A signed-in marker: it tells our public websites to show \"Open inbox\" instead of \"Sign in\". It holds no name, address or other detail about you.",
+          `A referral cookie: set only if you arrive through a referral or affiliate link. It holds the referral code for ${AFFILIATE_COOKIE_DAYS} days so the right person is credited if you sign up.`,
+          "Cloudflare may set a cookie needed for its security and bot checks, including Turnstile on sign-up forms.",
+        ],
+      },
+      "Settings such as your theme, text size and motion choice are saved in your browser's storage so the app looks the same next time.",
     ],
   },
   {
     heading: "Your rights",
     blocks: [
       "Depending on where you live (for example under the GDPR in the EU or UK), you may have the right to access, correct, delete or export your data, and to object to or restrict some processing.",
-      `You can export your mail over IMAP at any time. For any other request, email ${LEGAL_CONTACT}. We will reply within 30 days. You can also complain to your local data protection authority.`,
+      `You can export your mail over IMAP at any time, and Zinq Free and Zinq Personal users can delete their account in Settings. For any other request, email ${LEGAL_CONTACT}. We will reply within 30 days. You can also complain to your local data protection authority.`,
       "If your mailbox is provided by your employer or another organisation, that organisation controls the mailbox and its data. Please send requests to them first.",
     ],
   },
@@ -295,7 +357,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
 /* ------------------------------------------------------------------ */
 
 export const REFUND_INTRO: LegalBlock[] = [
-  `This policy covers paid Zinq Cloud subscriptions bought at zinqmail.com. Zinq Mail is operated by ${LEGAL_OPERATOR}, Dhaka, Bangladesh. Payments are processed by our reseller and Merchant of Record, Creem, which issues all refunds.`,
+  `This policy covers paid Zinq Cloud subscriptions and Zinq Personal, bought at zinqmail.com or in the app. Zinq Mail is operated by ${LEGAL_OPERATOR}, Dhaka, Bangladesh. Payments are processed by our reseller and Merchant of Record, Creem, which issues all refunds.`,
   "Every new Zinq Cloud organisation starts with a 14-day free trial with no card required, so you can test Zinq Mail before you pay anything.",
 ];
 
@@ -303,7 +365,7 @@ export const REFUND_SECTIONS: LegalSection[] = [
   {
     heading: "14-day money-back guarantee",
     blocks: [
-      "If you're not happy, you can get a full refund of your first payment on a new paid subscription if you ask within 14 days of that payment. This applies to monthly and yearly plans. You don't need to give a reason.",
+      "If you're not happy, you can get a full refund of your first payment on a new paid subscription if you ask within 14 days of that payment. This applies to monthly and yearly plans, one-time payments for a year, and Zinq Personal. You don't need to give a reason.",
     ],
   },
   {
@@ -345,7 +407,7 @@ export const REFUND_SECTIONS: LegalSection[] = [
     heading: "How to request a refund",
     blocks: [
       `Email ${LEGAL_CONTACT} from your account email with the billing email and the date of the charge. You can also contact Creem through the link on your receipt. We reply within 3 business days. Approved refunds go back to your original payment method, usually within 5 to 10 business days depending on your bank.`,
-      "After a refund your paid plan ends. Please export any mail you want to keep. We keep the data for 30 days and then delete it.",
+      "After a refund your paid plan ends. For Zinq Cloud, please export any mail you want to keep: we keep the data for 30 days and then delete it. After a Zinq Personal refund your account goes back to Zinq Free and your mail is kept.",
     ],
   },
   {
