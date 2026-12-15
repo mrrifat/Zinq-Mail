@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
+import { isCloudEdition } from "@/lib/edition";
 import { getPlatformActor } from "@/lib/superadmin-auth";
 import { recordPlatformAudit } from "@/lib/platform-audit";
 import { FREE_ORG_ID } from "@/lib/free/constants";
+import { isFreeSignupOpen } from "@/lib/free/domains";
+import {
+  addFreeDomain,
+  listFreeDomains,
+  removeFreeDomain,
+  setDefaultFreeDomain,
+  setFreeDomainEnabled,
+} from "@/lib/free/domains-store";
 import {
   addBlock,
   addReservedName,
@@ -12,10 +21,17 @@ import {
   removeBlock,
   removeReservedName,
 } from "@/lib/free/abuse-controls";
+import {
+  mailgunDomainsEnabled,
+  provisionMailgunDomain,
+  removeMailgunDomain,
+  verifyMailgunDomain,
+} from "@/lib/mail/mailgun-domains";
+import { getFreeUsersStats } from "@/lib/superadmin/free-users";
 
 export const dynamic = "force-dynamic";
 
-/** Free sign-up blocks, reserved names and sign-ups per day (last 30 days). */
+/** Free domains, sign-up blocks, reserved names, free-user stats and sign-ups per day. */
 export async function GET(req: NextRequest) {
   const { actor, error, status } = await getPlatformActor(req, "abuse:read");
   if (!actor) return NextResponse.json({ error }, { status: status || 403 });
@@ -34,7 +50,14 @@ export async function GET(req: NextRequest) {
   const last7Days = Object.entries(perDay)
     .filter(([d]) => d >= weekStart)
     .reduce((sum, [, n]) => sum + n, 0);
+
   return NextResponse.json({
+    domains: listFreeDomains(db),
+    freeStats: {
+      ...getFreeUsersStats(db),
+      signupsOpen: isFreeSignupOpen(),
+      mailgunEnabled: mailgunDomainsEnabled(),
+    },
     blocks: listBlocks(db),
     reserved: listReservedNames(db),
     signupsPerDay: perDay,
@@ -53,6 +76,11 @@ const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("unblock"), id: z.string().min(1) }),
   z.object({ op: z.literal("reserve"), name: z.string().min(1).max(64) }),
   z.object({ op: z.literal("unreserve"), name: z.string().min(1).max(64) }),
+  z.object({ op: z.literal("add_domain"), domain: z.string().trim().min(3).max(253) }),
+  z.object({ op: z.literal("toggle_domain"), domain: z.string().trim().min(3).max(253), enabled: z.boolean() }),
+  z.object({ op: z.literal("default_domain"), domain: z.string().trim().min(3).max(253) }),
+  z.object({ op: z.literal("remove_domain"), domain: z.string().trim().min(3).max(253) }),
+  z.object({ op: z.literal("verify_mailgun"), domain: z.string().trim().min(3).max(253) }),
 ]);
 
 export async function POST(req: NextRequest) {
@@ -86,6 +114,52 @@ export async function POST(req: NextRequest) {
       removeReservedName(db, b.name);
       recordPlatformAudit(req, actor, "free.name_released", b.name.trim().toLowerCase());
       return NextResponse.json({ ok: true });
+    }
+    case "add_domain": {
+      const res = addFreeDomain(db, b.domain, actor.user.email);
+      if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+      if (isCloudEdition() && mailgunDomainsEnabled()) {
+        await provisionMailgunDomain(res.domain).catch(() => {});
+      }
+      recordPlatformAudit(req, actor, "free.domain_added", res.domain);
+      return NextResponse.json({ ok: true, domain: res.domain });
+    }
+    case "toggle_domain": {
+      const res = setFreeDomainEnabled(db, b.domain, b.enabled);
+      if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+      recordPlatformAudit(
+        req,
+        actor,
+        b.enabled ? "free.domain_enabled" : "free.domain_disabled",
+        b.domain.trim().toLowerCase()
+      );
+      return NextResponse.json({ ok: true });
+    }
+    case "default_domain": {
+      const res = setDefaultFreeDomain(db, b.domain);
+      if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+      recordPlatformAudit(req, actor, "free.domain_defaulted", b.domain.trim().toLowerCase());
+      return NextResponse.json({ ok: true });
+    }
+    case "remove_domain": {
+      const clean = b.domain.trim().toLowerCase();
+      const res = removeFreeDomain(db, clean);
+      if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+      if (mailgunDomainsEnabled()) {
+        void removeMailgunDomain(clean);
+      }
+      recordPlatformAudit(req, actor, "free.domain_removed", clean);
+      return NextResponse.json({ ok: true });
+    }
+    case "verify_mailgun": {
+      const clean = b.domain.trim().toLowerCase();
+      if (!mailgunDomainsEnabled()) {
+        return NextResponse.json({ error: "Mailgun account key is not configured." }, { status: 400 });
+      }
+      await provisionMailgunDomain(clean);
+      const state = await verifyMailgunDomain(clean);
+      recordPlatformAudit(req, actor, "free.domain_mailgun_checked", clean, { state });
+      return NextResponse.json({ ok: true, state });
     }
   }
 }

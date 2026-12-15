@@ -11,17 +11,20 @@ import {
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS } from "@/lib/cloud/plans";
-import { generateDkimKeyPair } from "@/lib/mail/dkim";
 import { mailgunStateFor, provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import {
-  FREE_DOMAINS,
   FREE_ORG_ID,
   RESERVED_ALIAS_TYPE,
   isFreeSignupOpen,
-  type FreeDomain,
 } from "@/lib/free/domains";
+import {
+  ensureFreeOrgAndDomains as ensureStoreOrgAndDomains,
+  getActiveFreeDomains,
+  getAllFreeDomainNames,
+  getDefaultFreeDomain,
+} from "@/lib/free/domains-store";
 import { generateRecoveryPhrase, setUserRecoveryPhrase } from "@/lib/security/account-recovery";
 import { isAddressRetired } from "@/lib/account/deletion";
 import { emailRefusal, isIpBlocked, isReservedFreeName } from "@/lib/free/abuse-controls";
@@ -45,7 +48,7 @@ const freeSignupSchema = z.object({
     .max(32)
     .regex(/^[a-z0-9._-]+$/, "Only letters, numbers, dots, hyphens, underscores")
     .refine((u) => /^[a-z0-9]/.test(u) && /[a-z0-9]$/.test(u), "Must start and end with a letter or number"),
-  primaryDomain: z.enum(FREE_DOMAINS).default("zinqmail.app"),
+  primaryDomain: z.string().trim().toLowerCase().optional(),
   password: z.string().min(8).max(128),
   turnstileToken: z.string().optional(),
 });
@@ -54,51 +57,21 @@ let mailgunChecked = false;
 
 function ensureFreeOrgAndDomains() {
   const db = getDb();
-  const freePlan = ZINQ_PLANS.free;
-
-  db.prepare(
-    `INSERT OR IGNORE INTO organisations (
-      id, name, slug, default_quota_bytes, plan_id, billing_status,
-      pooled_quota_bytes, max_mailboxes, max_domains
-    ) VALUES (?, 'Zinq Free', 'zinq-free', ?, 'free', 'active', ?, -1, 0)`
-  ).run(FREE_ORG_ID, freePlan.pooledStorageBytes, freePlan.pooledStorageBytes);
-
-  const ids = {} as Record<FreeDomain, string>;
-
-  for (const domName of FREE_DOMAINS) {
-    let row = db
-      .prepare("SELECT id FROM domains WHERE name = ?")
-      .get(domName) as { id: string } | undefined;
-    if (!row) {
-      const domId = crypto.randomUUID();
-      const dkim = generateDkimKeyPair("zinq");
-      db.prepare(
-        `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified, org_id)
-         VALUES (?, ?, 'zinq', ?, ?, 1, ?)`
-      ).run(domId, domName, dkim.publicKey, dkim.privateKey, FREE_ORG_ID);
-      row = { id: domId };
-    }
-    ids[domName] = row.id;
-  }
-
-  // On Zinq Cloud, free domains send through Mailgun like customer domains.
-  // Register them once per process if Mailgun doesn't know them yet (never
-  // throws; the state and DNS records are kept in domain_mailgun).
+  const ids = ensureStoreOrgAndDomains(db);
   if (isCloudEdition() && !mailgunChecked) {
     mailgunChecked = true;
-    for (const domName of FREE_DOMAINS) {
+    for (const domName of getAllFreeDomainNames(db)) {
       const state = mailgunStateFor(domName);
       if (state === null || state === "error") void provisionMailgunDomain(domName);
     }
   }
-
   return { orgId: FREE_ORG_ID, domainIds: ids };
 }
 
 /** A name is taken if it exists on any free domain, as a mailbox or alias. */
 function isNameTaken(username: string): boolean {
   const db = getDb();
-  return FREE_DOMAINS.some((dom) => {
+  return getAllFreeDomainNames(db).some((dom) => {
     const address = `${username}@${dom}`;
     return Boolean(
       db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(address) ||
@@ -115,9 +88,12 @@ export async function GET(req: NextRequest) {
   // Sets up the Zinq Free org and its two domains (and registers them with
   // Mailgun on Cloud) before signups open, so DNS can be prepared first.
   if (isCloudEdition() || open) ensureFreeOrgAndDomains();
+  const db = getDb();
+  const activeDomains = getActiveFreeDomains(db);
+  const defaultDomain = getDefaultFreeDomain(db);
   const username = (searchParams.get("username") || "").trim().toLowerCase();
   if (!username) {
-    return NextResponse.json({ open, siteKey, domains: FREE_DOMAINS });
+    return NextResponse.json({ open, siteKey, domains: activeDomains, defaultDomain });
   }
   if (!/^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/.test(username)) {
     return NextResponse.json({ open, siteKey, username, available: false, reason: "Invalid username" });
@@ -190,8 +166,13 @@ export async function POST(req: NextRequest) {
 
   const db = getDb();
   const { orgId, domainIds } = ensureFreeOrgAndDomains();
-  const primaryEmail = `${username}@${primaryDomain}`;
-  const heldDomains = FREE_DOMAINS.filter((d) => d !== primaryDomain);
+  const activeDomains = getActiveFreeDomains(db);
+  const chosenDomain = primaryDomain || getDefaultFreeDomain(db);
+  if (!activeDomains.includes(chosenDomain)) {
+    return NextResponse.json({ error: "That free domain is not open for sign-ups." }, { status: 400 });
+  }
+  const primaryEmail = `${username}@${chosenDomain}`;
+  const heldDomains = activeDomains.filter((d) => d !== chosenDomain);
   const heldEmails = heldDomains.map((d) => `${username}@${d}`);
 
   if ([primaryEmail, ...heldEmails].some((a) => emailRefusal(db, a))) {
@@ -224,13 +205,13 @@ export async function POST(req: NextRequest) {
     primaryEmail,
     parsed.data.name,
     passwordHash,
-    domainIds[primaryDomain],
+    domainIds[chosenDomain],
     orgId,
     freeQuota
   );
 
   createDefaultLabelsForUser(db, userId, { orgId });
-  seedWelcomeMessages(db, userId, primaryEmail, parsed.data.name, primaryDomain, "member");
+  seedWelcomeMessages(db, userId, primaryEmail, parsed.data.name, chosenDomain, "member");
 
   // Hold the same name on the other free domain for this user. It receives
   // nothing and can't be sent from until a paid upgrade switches it on.

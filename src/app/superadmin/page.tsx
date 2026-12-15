@@ -201,6 +201,23 @@ function formatActionLabel(action: string): string {
     "free.block_removed": "Removed a sign-up block",
     "free.name_reserved": "Reserved a free name",
     "free.name_released": "Released a free name",
+    "free.domain_added": "Added a free domain",
+    "free.domain_enabled": "Opened sign-ups on a free domain",
+    "free.domain_disabled": "Paused sign-ups on a free domain",
+    "free.domain_defaulted": "Changed default free domain",
+    "free.domain_removed": "Removed a free domain",
+    "free.domain_mailgun_checked": "Checked Mailgun for a free domain",
+    "free.user_suspend": "Suspended a free user",
+    "free.user_unsuspend": "Switched a free user back on",
+    "free.user_revoke_sessions": "Ended a free user's sessions",
+    "free.user_clear_rate_limits": "Cleared a free user's sign-in limits",
+    "free.user_reset_2fa": "Reset a free user's 2FA",
+    "free.user_grant_personal": "Granted Zinq Personal to a free user",
+    "free.user_revoke_personal": "Ended granted Zinq Personal",
+    "free.user_set_quota": "Changed a free user's storage quota",
+    "free.user_schedule_delete": "Scheduled a free user for deletion",
+    "free.user_cancel_delete": "Cancelled a free user's deletion",
+    "free.user_purged": "Permanently deleted a free user",
     "announcement.created": "Published a notice",
     "announcement.ended": "Ended a notice",
   };
@@ -1283,7 +1300,13 @@ export default function SuperAdminPage() {
               )}
               {tab === "revenue" && me && <RevenuePanel />}
               {tab === "sending" && me && <SendingHealthPanel canWrite={can("abuse:write")} />}
-              {tab === "free" && me && <FreeControlsPanel canWrite={can("abuse:write")} />}
+              {tab === "free" && me && (
+                <FreeControlsPanel
+                  canWrite={can("abuse:write")}
+                  canWriteUsers={can("orgs:write")}
+                  canWriteBilling={can("billing:write")}
+                />
+              )}
               {tab === "system" && me && <SystemPanel canWriteAnnouncements={can("ops:write")} />}
 
               {tab === "activity" && (
