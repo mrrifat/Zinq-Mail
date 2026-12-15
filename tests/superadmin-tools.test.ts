@@ -24,6 +24,18 @@ import { addBlock, emailRefusal, isIpBlocked, isReservedFreeName, addReservedNam
 import { activeAnnouncementsFor, createAnnouncement, endAnnouncement } from "../src/lib/superadmin/announcements";
 import { monthlyValueUsd } from "../src/lib/superadmin/revenue";
 import { searchUsers, getUserDetail } from "../src/lib/superadmin/user-lookup";
+import {
+  addFreeDomain,
+  ensureFreeOrgAndDomains,
+  getActiveFreeDomains,
+  getDefaultFreeDomain,
+  listFreeDomains,
+  removeFreeDomain,
+  setDefaultFreeDomain,
+  setFreeDomainEnabled,
+} from "../src/lib/free/domains-store";
+import { savePersonalPlan } from "../src/lib/free/personal";
+import { getFreeUsersStats, listFreeUsers } from "../src/lib/superadmin/free-users";
 
 /** Billing rules only apply in the cloud edition; the database is already open. */
 function cloud<T>(fn: () => T): T {
@@ -162,4 +174,75 @@ test("revenue per month and user lookup", () => {
   const d = getUserDetail(db, "u-b1");
   assert.equal(d?.org.name, "Other Co");
   assert.equal(d?.has2fa, false);
+});
+
+test("free domains: seed built-in, add custom, pause/default, refuse removing built-in or in-use", () => {
+  const db = setup();
+  const initial = listFreeDomains(db);
+  assert.equal(initial.length, 2);
+  assert.equal(initial[0].domain, "zinqmail.app");
+  assert.equal(initial[0].isDefault, true);
+  assert.equal(initial[0].builtIn, true);
+  assert.equal(initial[0].dkimReady, true);
+
+  // Add custom free domain
+  const added = addFreeDomain(db, "zinq.me", "staff@zinqmail.com");
+  assert.equal(added.ok, true);
+  assert.ok(getActiveFreeDomains(db).includes("zinq.me"));
+
+  // Reject duplicate or org-owned domain
+  assert.equal(addFreeDomain(db, "zinq.me", "staff@zinqmail.com").ok, false);
+  db.prepare("INSERT OR IGNORE INTO domains (id, name, verified, org_id) VALUES ('dom-b', 'other.test', 1, 'org-b')").run();
+  assert.equal(addFreeDomain(db, "other.test", "staff@zinqmail.com").ok, false);
+
+  // Set default & toggle enabled
+  assert.equal(setDefaultFreeDomain(db, "zinq.me").ok, true);
+  assert.equal(getDefaultFreeDomain(db), "zinq.me");
+
+  // Pausing default promotes another enabled domain
+  assert.equal(setFreeDomainEnabled(db, "zinq.me", false).ok, true);
+  assert.ok(!getActiveFreeDomains(db).includes("zinq.me"));
+  assert.notEqual(getDefaultFreeDomain(db), "zinq.me");
+
+  // Cannot disable all free domains
+  for (const dom of getActiveFreeDomains(db)) {
+    const remaining = getActiveFreeDomains(db).length;
+    const res = setFreeDomainEnabled(db, dom, false);
+    if (remaining === 1) assert.equal(res.ok, false);
+    else assert.equal(res.ok, true);
+  }
+  setFreeDomainEnabled(db, "zinqmail.app", true);
+  setFreeDomainEnabled(db, "zinq.im", true);
+
+  // Built-in cannot be removed; custom with 0 users can
+  assert.equal(removeFreeDomain(db, "zinqmail.app").ok, false);
+  assert.equal(removeFreeDomain(db, "zinq.me").ok, true);
+  assert.ok(!listFreeDomains(db).some((d) => d.domain === "zinq.me"));
+});
+
+test("free users: list, filter by domain/tier/status, and stats", () => {
+  const db = setup();
+  const domIds = ensureFreeOrgAndDomains(db);
+  db.prepare(
+    "INSERT OR REPLACE INTO users (id, email, name, password_hash, domain_id, org_id, role, status, storage_quota_bytes) VALUES (?, ?, ?, 'x', ?, ?, 'member', 'active', 1073741824)"
+  ).run("u-free-1", "alice@zinqmail.app", "Alice Free", domIds["zinqmail.app"], FREE_ORG_ID);
+  db.prepare(
+    "INSERT OR REPLACE INTO users (id, email, name, password_hash, domain_id, org_id, role, status, storage_quota_bytes) VALUES (?, ?, ?, 'x', ?, ?, 'member', 'suspended', 1073741824)"
+  ).run("u-free-2", "bob@zinq.im", "Bob Free", domIds["zinq.im"], FREE_ORG_ID);
+
+  savePersonalPlan(db, "u-free-1", {
+    status: "active",
+    periodEnd: new Date(Date.now() + 86400000).toISOString(),
+    cancelAtPeriodEnd: true,
+  });
+
+  const stats = getFreeUsersStats(db);
+  assert.equal(stats.totalUsers, 2);
+  assert.equal(stats.personalUsers, 1);
+  assert.equal(stats.suspendedUsers, 1);
+
+  assert.equal(listFreeUsers(db, { domain: "zinq.im" }).total, 1);
+  assert.equal(listFreeUsers(db, { tier: "personal" }).users[0].id, "u-free-1");
+  assert.equal(listFreeUsers(db, { status: "suspended" }).users[0].id, "u-free-2");
+  assert.equal(listFreeUsers(db, { q: "alice" }).total, 1);
 });

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Script from "next/script";
 import { CheckCircle2, AlertCircle } from "lucide-react";
-import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
+import { FREE_DOMAINS } from "@/lib/free/constants";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 import { ZinqSelect } from "@/components/ZinqSelect";
 
@@ -33,9 +33,10 @@ function ZinqFreeSignupForm() {
   const [username, setUsername] = useState(
     () => (searchParams.get("u") || "").toLowerCase().replace(/[^a-z0-9._-]/g, "")
   );
-  const [primaryDomain, setPrimaryDomain] = useState<FreeDomain>(() => {
-    const d = searchParams.get("d") as FreeDomain | null;
-    return d && FREE_DOMAINS.includes(d) ? d : "zinqmail.app";
+  const [domains, setDomains] = useState<string[]>([...FREE_DOMAINS]);
+  const [primaryDomain, setPrimaryDomain] = useState<string>(() => {
+    const d = (searchParams.get("d") || "").toLowerCase();
+    return d && (FREE_DOMAINS as readonly string[]).includes(d) ? d : FREE_DOMAINS[0];
   });
   const [password, setPassword] = useState("");
   const [availability, setAvailability] = useState<{
@@ -65,6 +66,17 @@ function ZinqFreeSignupForm() {
         if (!d) return;
         setSiteKey(d.siteKey || null);
         setSignupOpen(d.open !== false);
+        if (Array.isArray(d.domains) && d.domains.length > 0) {
+          setDomains(d.domains);
+          const paramDomain = (searchParams.get("d") || "").toLowerCase();
+          if (paramDomain && d.domains.includes(paramDomain)) {
+            setPrimaryDomain(paramDomain);
+          } else if (d.defaultDomain && d.domains.includes(d.defaultDomain)) {
+            setPrimaryDomain((prev) => (d.domains.includes(prev) ? prev : d.defaultDomain));
+          } else {
+            setPrimaryDomain((prev) => (d.domains.includes(prev) ? prev : d.domains[0]));
+          }
+        }
       })
       .catch(() => {});
   }, []);
@@ -134,7 +146,7 @@ function ZinqFreeSignupForm() {
   }
 
   const isAvailable = availability?.available;
-  const otherDomains = FREE_DOMAINS.filter((d) => d !== primaryDomain);
+  const otherDomains = domains.filter((d) => d !== primaryDomain);
 
   return (
     <div className="min-h-screen bg-[#F8F9FB] text-[#111827] py-10 px-4">
@@ -194,8 +206,8 @@ function ZinqFreeSignupForm() {
                   align="right"
                   className="w-44 shrink-0"
                   value={primaryDomain}
-                  onChange={(v) => setPrimaryDomain(v as FreeDomain)}
-                  options={FREE_DOMAINS.map((d) => ({
+                  onChange={(v) => setPrimaryDomain(v)}
+                  options={domains.map((d) => ({
                     value: d,
                     label: `@${d}`,
                   }))}

@@ -14,7 +14,8 @@
  */
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { FREE_DOMAINS, FREE_ORG_ID, RESERVED_ALIAS_TYPE } from "./constants";
+import { FREE_ORG_ID, RESERVED_ALIAS_TYPE } from "./constants";
+import { getActiveFreeDomains, getAllFreeDomainNames } from "./domains-store";
 import { isAddressRetired } from "../account/deletion";
 import { isReservedFreeName } from "./abuse-controls";
 
@@ -260,8 +261,9 @@ export function addPersonalAlias(
   if (getIndividualTierById(db, user.id) !== "personal") {
     return { ok: false, error: "Aliases come with Zinq Personal.", status: 403 };
   }
-  if (!(FREE_DOMAINS as readonly string[]).includes(domain)) {
-    return { ok: false, error: "Pick zinqmail.app or zinq.im.", status: 400 };
+  const activeDomains = getActiveFreeDomains(db);
+  if (!activeDomains.includes(domain.toLowerCase())) {
+    return { ok: false, error: `Pick one of: ${activeDomains.join(", ")}.`, status: 400 };
   }
   const name = localPart.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/.test(name)) {
@@ -273,8 +275,8 @@ export function addPersonalAlias(
   if (listPersonalAliases(db, user.email).length >= TIER_LIMITS.personal.extraAliases) {
     return { ok: false, error: `You can have up to ${TIER_LIMITS.personal.extraAliases} aliases.`, status: 403 };
   }
-  // Same rule as sign-up: a name is taken if it exists on either free domain.
-  for (const d of FREE_DOMAINS) {
+  // Same rule as sign-up: a name is taken if it exists on any free domain.
+  for (const d of getAllFreeDomainNames(db)) {
     const addr = `${name}@${d}`;
     if (
       db.prepare("SELECT 1 FROM users WHERE lower(email) = ?").get(addr) ||
