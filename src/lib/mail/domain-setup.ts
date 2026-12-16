@@ -136,7 +136,9 @@ function dkimKeyOf(value: string): string {
 export function summarizeDns(
   lookups: DnsLookups | undefined,
   records: SetupRecord[],
-  dkimSelector = "zinq"
+  dkimSelector = "zinq",
+  /** Mailgun's state for the domain (`sendingStatus`), when the sending service is in use. */
+  sendingStatus?: string | null
 ): RecordStatus[] {
   const mxWanted = cleanHost(records.find((r) => r.type === "MX")?.value || "");
   const spfWanted = records.find((r) => r.type === "TXT" && r.value.startsWith("v=spf1"))?.value || "";
@@ -144,6 +146,10 @@ export function summarizeDns(
     records.find((r) => r.type === "TXT" && r.host === `${dkimSelector}._domainkey`)?.value || ""
   );
   const hasApps = records.some((r) => r.type === "SRV");
+  // Signing records issued by our sending service, beside the Zinq key.
+  const serviceKeys = records.filter(
+    (r) => /_domainkey$/i.test(r.host) && r.host !== `${dkimSelector}._domainkey`
+  ).length;
 
   const base: Array<Omit<RecordStatus, "state" | "detail">> = [
     { id: "mx", label: "MX", title: "Receive email", optional: false },
@@ -160,6 +166,16 @@ export function summarizeDns(
     }
     const recs = found.records || [];
     const [state, detail] = judge(row.id, recs, { mxWanted, spfWanted, dkimWanted });
+    if (row.id === "dkim" && state === "ok" && serviceKeys > 0 && sendingStatus !== "active") {
+      return {
+        ...row,
+        state: "missing",
+        detail:
+          serviceKeys === 1
+            ? "The Zinq key is in place. One more signing record from our sending service is still missing."
+            : `The Zinq key is in place. ${serviceKeys} more signing records from our sending service are still missing.`,
+      };
+    }
     return { ...row, state, detail };
   });
 }
@@ -238,15 +254,18 @@ export function nextRecordToFix(statuses: RecordStatus[]): RecordStatus | null {
 export type SendingState = "ready" | "waiting" | "setting-up";
 
 /**
- * What the customer sees for sending. Our sending service is optional: while
- * it is not active, mail is sent directly and signed with the Zinq key, so a
- * confirmed domain can send. A failure on our side ("error") is never shown as
- * the customer's problem, because there is no record they could add to fix it.
- * "waiting" means the service gave us signing records the customer still has to add.
+ * What the customer sees for sending.
+ *  - "ready": the sending service confirmed the domain, or no sending service
+ *    is in use and the confirmed domain sends directly.
+ *  - "waiting": the service issued signing records the customer still has to add.
+ *  - "setting-up": the service has not accepted the domain yet ("error"). That is
+ *    ours to fix, so it is never shown as the customer's failure, and never as
+ *    ready either: their records list is not complete until it succeeds.
  */
 export function sendingStateFor(domain: { verified?: boolean; sendingStatus?: string | null }): SendingState {
   const s = domain.sendingStatus;
   if (s === "active") return "ready";
   if (s === "unverified" || s === "pending") return "waiting";
+  if (s === "error") return "setting-up";
   return domain.verified ? "ready" : "setting-up";
 }

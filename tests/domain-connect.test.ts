@@ -170,14 +170,31 @@ test("record checklist: duplicates that break delivery are flagged", () => {
   assert.equal(mailProviderName("mx.example.net"), null);
 });
 
-test("a confirmed domain shows sending as ready even when our sending service failed", () => {
-  assert.equal(sendingStateFor({ verified: true, sendingStatus: "error" }), "ready");
-  assert.equal(sendingStateFor({ verified: true, sendingStatus: null }), "ready");
+test("sending is ready only when the sending service confirmed the domain, or none is used", () => {
   assert.equal(sendingStateFor({ verified: true, sendingStatus: "active" }), "ready");
+  assert.equal(sendingStateFor({ verified: true, sendingStatus: null }), "ready");
+  assert.equal(sendingStateFor({ verified: false, sendingStatus: null }), "setting-up");
 });
-test("sending waits only when there are signing records the customer can still add", () => {
+test("a domain the sending service has not accepted is neither failed nor ready", () => {
+  assert.equal(sendingStateFor({ verified: true, sendingStatus: "error" }), "setting-up");
+  assert.equal(sendingStateFor({ verified: false, sendingStatus: "error" }), "setting-up");
+});
+test("sending waits while there are signing records the customer can still add", () => {
   assert.equal(sendingStateFor({ verified: true, sendingStatus: "unverified" }), "waiting");
   assert.equal(sendingStateFor({ verified: false, sendingStatus: "pending" }), "waiting");
-  assert.equal(sendingStateFor({ verified: false, sendingStatus: "error" }), "setting-up");
-  assert.equal(sendingStateFor({ verified: false, sendingStatus: null }), "setting-up");
+});
+test("the signing row is not ticked until the sending service's own records are confirmed", () => {
+  const key = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA";
+  const recs = [
+    { type: "TXT", host: "zinq._domainkey", value: `v=DKIM1; k=rsa; p=${key}` },
+    { type: "CNAME", host: "pdk1._domainkey", value: "pdk1._domainkey.x.dkim.mailgun.org" },
+    { type: "CNAME", host: "pdk2._domainkey", value: "pdk2._domainkey.x.dkim.mailgun.org" },
+  ];
+  const lookups = { dkim: { ok: true, records: [`v=DKIM1; k=rsa; p=${key}`] } };
+  const row = (status: string | null) => summarizeDns(lookups, recs, "zinq", status).find((r) => r.id === "dkim")!;
+  assert.equal(row("unverified").state, "missing");
+  assert.match(row("unverified").detail, /2 more signing records/);
+  assert.equal(row("active").state, "ok");
+  // Without sending-service records there is nothing more to wait for.
+  assert.equal(summarizeDns(lookups, recs.slice(0, 1), "zinq", "error").find((r) => r.id === "dkim")!.state, "ok");
 });

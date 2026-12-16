@@ -1,4 +1,5 @@
 import { getDb, getDbAdapter } from "@/lib/db";
+import { isCloudEdition } from "@/lib/edition";
 
 /**
  * Per-customer Mailgun sending domains.
@@ -10,7 +11,9 @@ import { getDb, getDbAdapter } from "@/lib/db";
  *
  * Env:
  *   MAILGUN_ACCOUNT_KEY  account key (Developer role): creates/verifies domains
- *                        and sends for customer domains
+ *                        and sends for customer domains. On Zinq Cloud, when it
+ *                        is missing or Mailgun refuses it, MAILGUN_API_KEY is
+ *                        tried instead, so one account-level key is enough.
  *   MAILGUN_API_KEY      sending key for MAILGUN_DOMAIN (our own domain)
  *   MAILGUN_DOMAIN       our own Mailgun domain, e.g. zinqmail.com
  *   MAILGUN_API_BASE     https://api.eu.mailgun.net for the EU region
@@ -40,12 +43,25 @@ function apiBase(): string {
   return (process.env.MAILGUN_API_BASE || "https://api.mailgun.net").replace(/\/+$/, "");
 }
 
+/** Keys that may manage domains, best first. */
+function domainKeys(): string[] {
+  const keys = [process.env.MAILGUN_ACCOUNT_KEY?.trim() || ""];
+  // The hosted service adds every customer domain to Mailgun, so the sending
+  // key is tried too. Elsewhere MAILGUN_API_KEY keeps its one job: sending.
+  if (isCloudEdition()) keys.push(process.env.MAILGUN_API_KEY?.trim() || "");
+  return [...new Set(keys.filter(Boolean))];
+}
+
+// The key Mailgun last accepted for domain work, so sends use the same one.
+let acceptedKey: string | null = null;
+
 function accountKey(): string | null {
-  return process.env.MAILGUN_ACCOUNT_KEY?.trim() || null;
+  const keys = domainKeys();
+  return acceptedKey && keys.includes(acceptedKey) ? acceptedKey : keys[0] ?? null;
 }
 
 export function mailgunDomainsEnabled(): boolean {
-  return Boolean(accountKey());
+  return domainKeys().length > 0;
 }
 
 let tableReady = false;
@@ -68,16 +84,43 @@ function nowText(): string {
 }
 
 async function mailgunFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const key = accountKey();
-  if (!key) throw new Error("MAILGUN_ACCOUNT_KEY is not set");
-  return fetch(`${apiBase()}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Basic ${Buffer.from(`api:${key}`).toString("base64")}`,
-      ...(init.headers || {}),
-    },
-    signal: AbortSignal.timeout(15_000),
-  });
+  const first = accountKey();
+  if (!first) throw new Error("No Mailgun key is set");
+  const keys = [first, ...domainKeys().filter((k) => k !== first)];
+  let res: Response | null = null;
+  for (const key of keys) {
+    res = await fetch(`${apiBase()}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Basic ${Buffer.from(`api:${key}`).toString("base64")}`,
+        ...(init.headers || {}),
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+    // A refused key says nothing about the request: try the next key.
+    if (res.status !== 401 && res.status !== 403) {
+      acceptedKey = key;
+      return res;
+    }
+  }
+  return res as Response;
+}
+
+/** Why Mailgun did not take a domain, in words the operator can act on. */
+export function explainMailgunFailure(status: number, body: string): string {
+  const eu = /eu\.mailgun/.test(apiBase());
+  if (status === 401 || status === 403) {
+    return `Mailgun refused the API key (${status}). Use an account-level key in MAILGUN_ACCOUNT_KEY or MAILGUN_API_KEY, not a sending key for one domain.${
+      eu ? "" : " If the Mailgun account is in the EU region, also set MAILGUN_API_BASE=https://api.eu.mailgun.net."
+    }`;
+  }
+  if (status === 402 || /domain limit|upgrade|quota|maximum/i.test(body)) {
+    return `Mailgun would not add another domain on the current plan (${status}): ${body}`;
+  }
+  if (/already|taken|exists/i.test(body)) {
+    return `Mailgun says this domain already exists, but not in this account (${status}). Remove it from the other Mailgun account first.`;
+  }
+  return `Mailgun ${status}: ${body}`;
 }
 
 /** Keep only DKIM records: our own SPF already includes mailgun.org, and two SPF records would break SPF. */
@@ -183,9 +226,9 @@ export async function provisionMailgunDomain(domain: string): Promise<void> {
       await subscribeWebhooks(domain);
       return;
     }
-    const text = (await res.text()).slice(0, 300);
-    save(domain, "error", [], `Mailgun ${res.status}: ${text}`);
-    console.error(`[Zinq Mailgun] Could not add ${domain}: ${res.status} ${text}`);
+    const reason = explainMailgunFailure(res.status, (await res.text()).slice(0, 300));
+    save(domain, "error", [], reason);
+    console.error(`[Zinq Mailgun] Could not add ${domain}: ${reason}`);
   } catch (err) {
     save(domain, "error", [], String(err).slice(0, 300));
     console.error(`[Zinq Mailgun] Could not add ${domain}:`, err);
@@ -242,6 +285,20 @@ export function mailgunDnsRecordsFor(domain: string): DnsRecordSuggestion[] {
   }
 }
 
+/** Why the last attempt to add this domain failed, for the platform operator only. */
+export function mailgunIssueFor(domain: string): string | null {
+  if (!mailgunDomainsEnabled() || isOwnMailgunDomain(domain)) return null;
+  try {
+    ensureTable();
+    const row = getDb()
+      .prepare("SELECT state, last_error FROM domain_mailgun WHERE domain_name = ?")
+      .get(domain.toLowerCase()) as { state: string; last_error: string | null } | undefined;
+    return row?.state === "error" ? row.last_error || "Mailgun did not accept this domain." : null;
+  } catch {
+    return null;
+  }
+}
+
 export function mailgunStateFor(domain: string): string | null {
   if (isOwnMailgunDomain(domain)) return process.env.MAILGUN_API_KEY ? "active" : null;
   if (!mailgunDomainsEnabled()) return null;
@@ -269,13 +326,13 @@ export function resolveMailgunRoute(senderDomain: string): MailgunRoute | null {
     const key = process.env.MAILGUN_API_KEY?.trim() || accountKey();
     return key ? { key, domain } : null;
   }
-  const key = accountKey();
-  if (!key) {
+  const legacyKey = process.env.MAILGUN_API_KEY?.trim();
+  if (!process.env.MAILGUN_ACCOUNT_KEY?.trim() && legacyKey && !process.env.MAILGUN_DOMAIN?.trim()) {
     // Legacy single-key setups without per-domain provisioning.
-    const legacyKey = process.env.MAILGUN_API_KEY?.trim();
-    const legacyDomain = process.env.MAILGUN_DOMAIN?.trim();
-    return legacyKey && !legacyDomain ? { key: legacyKey, domain } : null;
+    return { key: legacyKey, domain };
   }
+  const key = accountKey();
+  if (!key) return null;
   return mailgunStateFor(domain) === "active" ? { key, domain } : null;
 }
 

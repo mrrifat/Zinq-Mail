@@ -9,15 +9,16 @@ import {
 } from "@/lib/mail/dkim";
 import {
   mailgunDomainsEnabled,
+  mailgunIssueFor,
   mailgunStateFor,
   provisionMailgunDomain,
 } from "@/lib/mail/mailgun-domains";
 
-// One background retry per domain every 10 minutes at most.
+// One retry per domain a minute at most.
 const lastRetry = new Map<string, number>();
 async function retryProvision(name: string) {
   const now = Date.now();
-  if ((lastRetry.get(name) ?? 0) > now - 10 * 60_000) return;
+  if ((lastRetry.get(name) ?? 0) > now - 60_000) return;
   lastRetry.set(name, now);
   await provisionMailgunDomain(name);
 }
@@ -26,6 +27,7 @@ import { isCloudEdition, isFreeEdition } from "@/lib/edition";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
 import { getClientIp } from "@/lib/rate-limit";
 import { normalizeDomainInput } from "@/lib/mail/domain-setup";
+import { isPlatformUser } from "@/lib/superadmin-auth";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -51,15 +53,18 @@ export async function GET() {
     created_at: string;
   }>;
 
-  // Domains added before the Mailgun account key was set (or whose first
-  // attempt failed) are retried in the background, so their sending DKIM
-  // records appear without the customer having to do anything.
+  // A domain is added to Mailgun before its records are shown, so the list
+  // the customer copies already holds Mailgun's signing records. Domains whose
+  // first attempt failed (or that predate the key) are tried again here.
   if (mailgunDomainsEnabled()) {
-    for (const d of domains) {
-      const state = mailgunStateFor(d.name);
-      if (state === null || state === "error") void retryProvision(d.name);
-    }
+    await Promise.all(
+      domains.map((d) => {
+        const state = mailgunStateFor(d.name);
+        return state === null || state === "error" ? retryProvision(d.name) : null;
+      })
+    );
   }
+  const operator = isPlatformUser(db, user);
 
   return NextResponse.json({
     domains: domains.map((d) => ({
@@ -68,6 +73,7 @@ export async function GET() {
       dkim_selector: d.dkim_selector,
       verified: Boolean(d.verified),
       sendingStatus: mailgunStateFor(d.name),
+      ...(operator ? { sendingIssue: mailgunIssueFor(d.name) } : {}),
       catch_all_user_id: d.catch_all_user_id,
       created_at: d.created_at,
       dnsRecords: buildRecommendedDnsRecords(
@@ -172,6 +178,7 @@ export async function POST(req: NextRequest) {
       name,
       dkim_selector: dkim.selector,
       verified: false,
+      sendingStatus: mailgunStateFor(name),
       dnsRecords: buildRecommendedDnsRecords(name, dkim.selector, dkim.publicKey),
     },
   });

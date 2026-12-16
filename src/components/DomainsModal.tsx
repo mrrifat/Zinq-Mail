@@ -70,10 +70,14 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
       setVerifyResults((prev) => ({ ...prev, [id]: data }));
       // Every open card re-checks on a timer, so only refresh the rest of the
       // app when a domain actually went live.
-      const wasLive = Boolean(domains.find((d) => d.id === id)?.verified);
+      const before = domains.find((d) => d.id === id);
+      const wasLive = Boolean(before?.verified);
       if (data.verified && !wasLive) {
         await loadDomains();
         onUpdated();
+      } else if (res.ok && (data.sendingStatus ?? null) !== (before?.sendingStatus ?? null)) {
+        // The sending service just issued or confirmed its records: show them.
+        await loadDomains();
       }
     } finally {
       setVerifyingIds((prev) => prev.filter((v) => v !== id));
