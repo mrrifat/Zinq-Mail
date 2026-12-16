@@ -61,13 +61,34 @@ export function DnsSetupCard({
   const [helperStatus, setHelperStatus] = useState("");
 
   const [plan, setPlan] = useState<ConnectPlan | null>(null);
-  const [planLoading, setPlanLoading] = useState(false);
+  const [planLoading, setPlanLoading] = useState(!domain.verified);
   const [planError, setPlanError] = useState("");
   const [showCfForm, setShowCfForm] = useState(false);
   const [waitingForProvider, setWaitingForProvider] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const records = domain.dnsRecords || [];
+
+  // Auto-detect the DNS provider as soon as the setup card opens.
+  useEffect(() => {
+    if (domain.verified) return;
+    let cancelled = false;
+    fetch(`/api/domains/${domain.id}/domain-connect`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const p = data as ConnectPlan;
+        setPlan(p);
+        if (p.mode === "cloudflare-token") setShowCfForm(true);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setPlanLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [domain.id, domain.verified]);
 
   // After the provider's window opens, re-check DNS when the customer comes
   // back to this tab and every 20 seconds for 3 minutes.
@@ -88,6 +109,11 @@ export function DnsSetupCard({
   }, [waitingForProvider, domain.verified, onVerify]);
 
   async function connectAutomatically() {
+    if (plan?.mode === "domain-connect") {
+      window.open(plan.applyUrl, "_blank", "noopener");
+      setWaitingForProvider(true);
+      return;
+    }
     setPlanLoading(true);
     setPlanError("");
     try {
@@ -304,29 +330,42 @@ export function DnsSetupCard({
         <div className="p-4 rounded-2xl border border-[var(--env-card-border)] bg-slate-50/70 dark:bg-zinc-950/60 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-slate-600 dark:text-zinc-300 max-w-md">
-              We look up where {domain.name}&apos;s DNS is managed. If your provider supports
-              one-click setup, it asks you to approve and adds every record itself.
+              {planLoading && !plan
+                ? `Looking up where ${domain.name}'s DNS is managed...`
+                : plan?.mode === "domain-connect"
+                ? `Detected ${plan.provider}. One-click setup is ready: approve in ${plan.provider} and it adds every record itself.`
+                : plan?.mode === "cloudflare-token"
+                ? `Detected Cloudflare for ${domain.name}. Paste a Cloudflare API token below to add every record automatically.`
+                : plan?.mode === "manual" && plan.provider
+                ? `Detected ${plan.provider} for ${domain.name}.`
+                : `We look up where ${domain.name}'s DNS is managed. If your provider supports one-click setup, it asks you to approve and adds every record itself.`}
             </p>
-            <button
-              type="button"
-              onClick={connectAutomatically}
-              disabled={planLoading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
-            >
-              <Zap className="h-3.5 w-3.5" />
-              {planLoading ? "Checking your provider..." : "Connect automatically"}
-            </button>
+            {(!plan || plan.mode === "domain-connect") && (
+              <button
+                type="button"
+                onClick={connectAutomatically}
+                disabled={planLoading}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                {planLoading
+                  ? "Checking your provider..."
+                  : plan?.mode === "domain-connect"
+                  ? `Connect ${plan.provider}`
+                  : "Connect automatically"}
+              </button>
+            )}
           </div>
 
           {planError && (
             <div className="text-xs font-medium text-red-600 dark:text-red-400">{planError}</div>
           )}
 
-          {plan?.mode === "domain-connect" && (
+          {plan?.mode === "domain-connect" && waitingForProvider && (
             <div className="text-xs text-slate-700 dark:text-zinc-300 space-y-1">
               <div>
                 A {plan.provider} window has opened. Sign in there and approve &quot;Zinq Mail&quot;.
-                {waitingForProvider ? " We are checking your DNS and will mark the domain verified as soon as the records show up." : ""}
+                We are checking your DNS and will mark the domain verified as soon as the records show up.
               </div>
               <a
                 href={plan.applyUrl}
@@ -342,7 +381,6 @@ export function DnsSetupCard({
           {plan?.mode === "manual" && (
             <div className="text-xs text-slate-700 dark:text-zinc-300 space-y-2">
               <div>
-                {plan.provider ? `Your DNS is managed at ${plan.provider}. ` : ""}
                 {plan.reason} Add the records yourself in a few minutes:
               </div>
               <div className="flex flex-wrap gap-2">
@@ -364,12 +402,6 @@ export function DnsSetupCard({
                   Show the records to copy
                 </button>
               </div>
-            </div>
-          )}
-
-          {plan?.mode === "cloudflare-token" && (
-            <div className="text-xs text-slate-700 dark:text-zinc-300">
-              Your DNS is at Cloudflare. Paste a Cloudflare API token below and we add the records for you.
             </div>
           )}
 
