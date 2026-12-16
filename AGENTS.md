@@ -144,3 +144,6 @@ Log retention (`src/lib/maintenance/cleanup.ts`, `RETENTION_DAYS`): housekeeping
 - Conversation summaries go through `callAi` like every AI feature (opt-in, budget, cache) and read only the person's own mailbox, never shared inboxes or delegated mailboxes, because AI opt-in is personal.
 - Refunds: no money-back guarantee on any plan; pages and billing screens must say the same.
 - Free-trial organisations get lower daily sending limits and a "Sent with Zinq Mail" footer (`src/lib/cloud/plans.ts`); both end when `billing_status` leaves `trialing`.
+
+- Linkify only visible received-mail text (plain and HTML), preserving existing anchors, attributes and exact query tokens; new links use a separate tab with noopener/noreferrer so verification works without changing stored messages.
+- Signed-in pages apply the inbox device appearance before paint via appearance-boot.ts, whose palette map derives from themes.ts; Settings prefers that device appearance over stale account theme fields so navigation never changes the chosen look.

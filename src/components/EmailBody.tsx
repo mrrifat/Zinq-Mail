@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-html";
+import { linkifyEmailHtml, plainTextEmailHtml } from "@/lib/mail/linkify";
 import { rewriteEmailHtmlForPrivacy } from "@/lib/mail/tracker-proxy";
 import type { ThemeId } from "@/lib/themes";
 
@@ -504,15 +505,9 @@ export function EmailBody({ htmlBody, textBody, isDark, themeId, autoShowRemote 
     };
   }, [measure, htmlBody, isDark, showRemote, themeId]);
 
-  if (!htmlBody) {
-    return (
-      <pre className="whitespace-pre-wrap break-words font-sans text-[14px] text-slate-800 dark:text-slate-200 leading-relaxed">
-        {textBody}
-      </pre>
-    );
-  }
-
-  const sanitized = sanitizeEmailHtml(htmlBody);
+  const sanitized = htmlBody
+    ? linkifyEmailHtml(sanitizeEmailHtml(htmlBody))
+    : plainTextEmailHtml(textBody);
   const privacy = rewriteEmailHtmlForPrivacy(sanitized, {
     blockTrackers: true,
     proxyImages: showRemote,
