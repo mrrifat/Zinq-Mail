@@ -16,7 +16,6 @@ import { claimPurchase } from "@/lib/cloud/creem";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
 import { provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { verifyTurnstileToken } from "@/lib/turnstile";
 import { verifyFlowToken } from "@/lib/security/login-flow";
 import { saveOrgContact } from "@/lib/cloud/signup-verify";
 import { saveUserPreferences } from "@/lib/settings/preferences";
@@ -40,10 +39,14 @@ const signupSchema = z.object({
   password: z.string().min(10, "Use at least 10 characters for your password").max(128),
   verifiedToken: z.string().min(1, "Verify your current email address first"),
   dataRegion: z.enum(["us", "eu"]).default("eu"),
-  turnstileToken: z.string().optional(),
   // Secret from a "finish setting up" email: attaches a purchase made without an account.
   claimToken: z.string().max(200).optional(),
 });
+
+export async function GET() {
+  const siteKey = process.env.TURNSTILE_SITE_KEY?.trim() || null;
+  return NextResponse.json({ siteKey });
+}
 
 export async function POST(req: NextRequest) {
   if (!isCloudEdition()) {
@@ -67,12 +70,6 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Invalid signup details" },
-      { status: 400 }
-    );
-  }
-  if (!(await verifyTurnstileToken(parsed.data.turnstileToken, ip))) {
-    return NextResponse.json(
-      { error: "CAPTCHA verification failed" },
       { status: 400 }
     );
   }

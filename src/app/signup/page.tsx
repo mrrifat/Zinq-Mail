@@ -3,7 +3,17 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Script from "next/script";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+      reset: (id?: string) => void;
+    };
+  }
+}
 
 const PLANS = [
   { id: "solo", name: "Solo", price: "$4", monthly: "$5", people: "up to 3 people" },
@@ -33,6 +43,11 @@ export default function CloudSignupPage() {
   // A purchase made without a Zinq account (/signup?claim=...): signing up attaches it.
   const [claim, setClaim] = useState("");
   const [claimPlan, setClaimPlan] = useState("");
+  const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [scriptReady, setScriptReady] = useState(false);
+  const widgetRef = React.useRef<HTMLDivElement | null>(null);
+  const widgetId = React.useRef<string | null>(null);
 
   // Already signed in: this is a sign-up form, so send them to their inbox.
   // With a purchase link, attach the purchase to their team instead.
@@ -88,6 +103,25 @@ export default function CloudSignupPage() {
     }
   }, []);
 
+  useEffect(() => {
+    fetch("/api/cloud/signup")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.siteKey) setSiteKey(d.siteKey);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (step !== 1 || !siteKey || !scriptReady || !widgetRef.current || widgetId.current) return;
+    widgetId.current =
+      window.turnstile?.render(widgetRef.current, {
+        sitekey: siteKey,
+        callback: (token: string) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+      }) || null;
+  }, [step, siteKey, scriptReady]);
+
   async function sendCode(e?: React.FormEvent) {
     e?.preventDefault();
     setError("");
@@ -100,9 +134,15 @@ export default function CloudSignupPage() {
       const res = await fetch("/api/cloud/signup/email-code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: contactEmail.trim(), name: ownerName.trim() }),
+        body: JSON.stringify({
+          email: contactEmail.trim(),
+          name: ownerName.trim(),
+          turnstileToken: turnstileToken || undefined,
+        }),
       });
       const data = await res.json().catch(() => ({}));
+      if (widgetId.current) window.turnstile?.reset(widgetId.current);
+      setTurnstileToken("");
       if (!res.ok) {
         setError(data.error || "We couldn't send the code. Try again.");
         return;
@@ -269,8 +309,8 @@ export default function CloudSignupPage() {
                     <button
                       type="button"
                       onClick={() => void sendCode()}
-                      disabled={loading}
-                      className="font-medium text-[#B4481C] hover:underline cursor-pointer"
+                      disabled={loading || (Boolean(siteKey) && !turnstileToken)}
+                      className="font-medium text-[#B4481C] hover:underline cursor-pointer disabled:opacity-50"
                     >
                       Send a new code
                     </button>
@@ -289,6 +329,16 @@ export default function CloudSignupPage() {
                 </div>
               )}
 
+              {siteKey && (
+                <>
+                  <Script
+                    src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+                    onReady={() => setScriptReady(true)}
+                  />
+                  <div ref={widgetRef} />
+                </>
+              )}
+
               {error && (
                 <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
                   {error}
@@ -297,8 +347,8 @@ export default function CloudSignupPage() {
 
               <button
                 type="submit"
-                disabled={loading}
-                className="w-full h-9 rounded-full sl-btn-primary font-medium text-sm flex items-center justify-center cursor-pointer"
+                disabled={loading || (!codeSent && Boolean(siteKey) && !turnstileToken)}
+                className="w-full h-9 rounded-full sl-btn-primary font-medium text-sm flex items-center justify-center cursor-pointer disabled:opacity-50"
               >
                 {loading ? "Please wait..." : codeSent ? "Verify email" : "Send code"}
               </button>
