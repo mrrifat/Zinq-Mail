@@ -28,6 +28,8 @@ export interface DomainSummary {
   dkim_selector?: string;
   /** Mailgun signing state for this domain: null when not used, else unverified/active/error. */
   sendingStatus?: string | null;
+  /** Why Mailgun refused the domain. Only sent to platform operators. */
+  sendingIssue?: string | null;
   dnsRecords?: Array<{
     type: string;
     host: string;

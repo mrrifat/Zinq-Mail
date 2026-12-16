@@ -206,7 +206,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
           return (
             <div
               key={k}
-              className="grid gap-2 sm:grid-cols-[70px_minmax(0,1fr)_minmax(0,2fr)] p-3 rounded-xl bg-[var(--env-card-bg)] dark:bg-[#0D1014]/60 border border-slate-100 dark:border-zinc-800"
+              className="grid gap-2 sm:grid-cols-[92px_minmax(0,1fr)_minmax(0,2fr)] p-3 rounded-xl bg-[var(--env-card-bg)] dark:bg-[#0D1014]/60 border border-slate-100 dark:border-zinc-800"
             >
               <CopyField k={`${k}-type`} label="Type" value={r.type} />
               <CopyField k={`${k}-host`} label="Name / Host" value={r.host} />
@@ -241,7 +241,8 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
         )}
         {step.id === "dkim" && domain.sendingStatus === "error" && (
           <p className="text-[11px] text-slate-600 dark:text-zinc-300">
-            Your mail is sent and signed with the Zinq key above. There is nothing more to add here.
+            One more signing record from our sending service will be added to this step. It isn&apos;t ready yet,
+            so there is nothing more to add here for now.
           </p>
         )}
 

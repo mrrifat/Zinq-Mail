@@ -365,7 +365,7 @@ export function AdminConsole() {
   const [openDomainId, setOpenDomainId] = useState("");
   const [verifyingId, setVerifyingId] = useState("");
   const [verifyResults, setVerifyResults] = useState<
-    Record<string, { verified: boolean; checks?: DnsLookups }>
+    Record<string, { verified: boolean; checks?: DnsLookups; sendingStatus?: string | null }>
   >({});
 
   function notify(msg: string) {

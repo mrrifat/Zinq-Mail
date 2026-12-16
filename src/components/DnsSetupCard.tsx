@@ -25,6 +25,7 @@ import {
   nextRecordToFix,
   type DnsLookups,
   type RecordStatus,
+  sendingStateFor,
 } from "@/lib/mail/domain-setup";
 import { DnsStepWizard } from "./DnsStepWizard";
 
@@ -34,6 +35,7 @@ interface DnsSetupCardProps {
   verifyResult?: {
     verified: boolean;
     checks?: DnsLookups;
+    sendingStatus?: string | null;
   };
   verifying?: boolean;
   /** Runs a live DNS check. When it returns a promise we wait for it. */
@@ -99,10 +101,15 @@ export function DnsSetupCard({
   const [showCfForm, setShowCfForm] = useState(false);
   const [waitingForProvider, setWaitingForProvider] = useState(false);
   const [checkedAt, setCheckedAt] = useState("");
-  const [autoOn, setAutoOn] = useState(!verified);
+  // The newest answer wins: a check returns the sending state before the list reloads.
+  const sendingStatus = verifyResult && "sendingStatus" in verifyResult ? verifyResult.sendingStatus : domain.sendingStatus;
+  const sending = sendingStateFor({ verified, sendingStatus });
+  // Nothing is left to wait for once mail arrives and sending is confirmed.
+  const settled = verified && sending === "ready";
+  const [autoOn, setAutoOn] = useState(!settled);
 
   const records = domain.dnsRecords || [];
-  const statuses = summarizeDns(verifyResult?.checks, records, domain.dkim_selector || "zinq");
+  const statuses = summarizeDns(verifyResult?.checks, records, domain.dkim_selector || "zinq", sendingStatus);
   const { done, total } = setupProgress(statuses);
   const toFix = nextRecordToFix(statuses);
   const checkedOnce = Boolean(verifyResult?.checks);
@@ -139,9 +146,9 @@ export function DnsSetupCard({
   }, [domain.id, runCheck]);
 
   // Keep checking while the customer is adding records: on a timer and when
-  // they come back to this tab. Stops when the domain is live or after 10 minutes.
+  // they come back to this tab. Stops when the domain can receive and send, or after 10 minutes.
   useEffect(() => {
-    if (verified || !autoOn) return;
+    if (settled || !autoOn) return;
     const onFocus = () => void runCheck();
     window.addEventListener("focus", onFocus);
     const timer = setInterval(() => {
@@ -154,7 +161,7 @@ export function DnsSetupCard({
       window.removeEventListener("focus", onFocus);
       clearInterval(timer);
     };
-  }, [verified, autoOn, runCheck]);
+  }, [settled, autoOn, runCheck]);
 
   function checkNow() {
     ticksRef.current = 0;
@@ -321,6 +328,8 @@ export function DnsSetupCard({
       ? mx?.state === "missing"
         ? `${domain.name} is confirmed, but its mail record is missing`
         : `${domain.name} is confirmed, but mail still goes elsewhere`
+      : sending === "waiting"
+      ? `${domain.name} receives mail. Sending needs one more step`
       : justVerified
       ? `${domain.name} is live`
       : `Email is live on ${domain.name}`
@@ -337,6 +346,8 @@ export function DnsSetupCard({
       ? mx?.state === "missing"
         ? `We can't find the record that delivers mail for @${domain.name} to Zinq Mail. Add it back so new mail arrives.`
         : mx?.detail
+      : sending === "waiting"
+      ? `Mail sent to @${domain.name} arrives in Zinq Mail. Add the signing record marked below so mail you send is signed as ${domain.name}.`
       : `Mail sent to any @${domain.name} address now arrives in Zinq Mail.`
     : toFix && (toFix.state === "wrong" || toFix.state === "extra")
     ? "A record is there but needs a change. The note in the list below says what to do."
@@ -808,6 +819,22 @@ export function DnsSetupCard({
       </div>
 
       {checklist}
+
+      {sendingStatus === "error" && (
+        <div className="rounded-xl border border-[var(--env-card-border)] bg-[var(--env-row-hover)] px-4 py-3 text-[13px] leading-[1.5] text-[var(--env-muted)]" role="status">
+          <p>
+            <span className="font-medium text-[var(--env-text)]">One sending record is still being prepared.</span>{" "}
+            Our sending service hasn&apos;t issued this domain&apos;s signing record yet. It will appear in the list
+            on its own, and there is nothing for you to add until then.
+          </p>
+          {domain.sendingIssue && (
+            <p className="mt-1.5 text-[12.5px]">
+              <span className="font-medium text-[var(--env-text)]">Only you see this, as platform admin:</span>{" "}
+              {domain.sendingIssue}
+            </p>
+          )}
+        </div>
+      )}
 
       {verified ? (
         <div className="space-y-4">
