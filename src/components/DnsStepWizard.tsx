@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Check, Copy, CheckCircle2, Circle, AlertCircle, RefreshCw } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
+import type { RecordStatus } from "@/lib/mail/domain-setup";
 
 type DnsRecord = NonNullable<DomainSummary["dnsRecords"]>[number];
 type CheckKey = "mx" | "spf" | "dkim" | "dmarc" | "apps";
@@ -82,16 +83,30 @@ interface Props {
   checks?: Checks;
   verifying?: boolean;
   onVerify?: () => void;
+  /** What the checklist above the wizard concluded, so both say the same thing. */
+  statuses?: RecordStatus[];
+  /** Open this step (a checklist row was pressed). */
+  stepId?: string;
+  onStepId?: (id: string) => void;
 }
 
-export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
+export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, stepId, onStepId }: Props) {
   const steps = buildSteps(domain.name, domain.dnsRecords || []);
-  const [active, setActive] = useState(0);
+  const [ownActive, setOwnActive] = useState(0);
+  const wanted = stepId ? steps.findIndex((s) => s.id === stepId) : -1;
+  const active = wanted >= 0 ? wanted : ownActive;
+  const setActive = (next: number | ((a: number) => number)) => {
+    const n = typeof next === "function" ? next(active) : next;
+    setOwnActive(n);
+    if (steps[n]) onStepId?.(steps[n].id);
+  };
   const [copied, setCopied] = useState("");
   const step = steps[Math.min(active, steps.length - 1)];
   if (!step) return null;
 
   const statusOf = (id: Step["id"]): "ok" | "missing" | "unknown" => {
+    const row = statuses?.find((r) => r.id === id);
+    if (row) return row.state === "ok" ? "ok" : row.state === "unknown" ? "unknown" : "missing";
     if (id === "other" || !checks?.[id]) return "unknown";
     if (id === "apps") return checks[id]!.ok ? "ok" : "unknown";
     return checks[id]!.ok ? "ok" : "missing";
@@ -125,10 +140,12 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
   }
 
   const status = statusOf(step.id);
+  const row = statuses?.find((r) => r.id === step.id);
+  const problem = row && (row.state === "wrong" || row.state === "extra") ? row.detail : "";
   const isLast = active >= steps.length - 1;
 
   return (
-    <div className="rounded-2xl border border-[var(--env-card-border)] overflow-hidden">
+    <div className="rounded-xl border border-[var(--env-card-border)] overflow-hidden">
       {/* Step tabs */}
       <div className="flex overflow-x-auto border-b border-[var(--env-card-border)] bg-slate-50/70 dark:bg-zinc-950/60">
         {steps.map((s, i) => {
@@ -170,12 +187,19 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
               <CheckCircle2 className="h-3 w-3" /> Found
             </span>
           )}
-          {status === "missing" && (
+          {status === "missing" && !problem && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300">
               <AlertCircle className="h-3 w-3" /> Not found yet
             </span>
           )}
         </div>
+
+        {problem && (
+          <p role="status" className="flex items-start gap-2 px-3 py-2 rounded-xl bg-[#A15C07]/10 text-[12px] text-[#8A4E05] dark:text-[#E9A23B]">
+            <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+            <span>{problem}</span>
+          </p>
+        )}
 
         {step.records.map((r, i) => {
           const k = `${step.id}-${i}`;
@@ -256,9 +280,9 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify }: Props) {
               type="button"
               onClick={() => setActive((a) => Math.min(steps.length - 1, a + 1))}
               disabled={isLast}
-              className="px-4 py-1.5 rounded-xl sl-btn-primary text-xs font-semibold disabled:opacity-40 cursor-pointer"
+              className="px-4 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold disabled:opacity-40 cursor-pointer hover:bg-[var(--env-row-hover)]"
             >
-              Next
+              Next record
             </button>
           </div>
         </div>

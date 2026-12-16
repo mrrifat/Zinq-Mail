@@ -73,3 +73,98 @@ test("domain connect v2: every template variable is filled, DMARC starts at p=no
   const dmarc = tmpl.records.find((r) => r.host === "_dmarc")!;
   assert.match(String(dmarc.data), /p=none; rua=mailto:dmarc-reports@zinqmail\.com/);
 });
+
+// ---- Adding a domain: input clean-up and the record checklist ----
+import {
+  normalizeDomainInput,
+  summarizeDns,
+  setupProgress,
+  nextRecordToFix,
+  mailProviderName,
+} from "../src/lib/mail/domain-setup";
+
+test("add domain: a pasted link or email address becomes the bare domain", () => {
+  assert.deepEqual(normalizeDomainInput("  Acme.COM "), { domain: "acme.com", error: null, changed: false });
+  assert.equal(normalizeDomainInput("https://www.acme.com/contact?x=1").domain, "acme.com");
+  assert.equal(normalizeDomainInput("https://www.acme.com/contact?x=1").changed, true);
+  assert.equal(normalizeDomainInput("maya@mail.acme.co.uk").domain, "mail.acme.co.uk");
+  assert.equal(normalizeDomainInput("acme.com:8080").domain, "acme.com");
+  assert.equal(normalizeDomainInput("acme.com.").error, null);
+});
+
+test("add domain: unusable input gets a plain reason, never a silent pass", () => {
+  assert.equal(normalizeDomainInput("").error, null);
+  assert.match(normalizeDomainInput("acme").error || "", /acme\.com/);
+  assert.match(normalizeDomainInput("acme_inc.com").error || "", /letters, numbers/);
+  assert.match(normalizeDomainInput("-acme.com").error || "", /letters, numbers/);
+  assert.match(normalizeDomainInput("me@gmail.com").error || "", /belongs to Google/);
+});
+
+const setupRecords = [
+  { type: "MX", host: "@", value: "mail.zinqmail.com" },
+  { type: "TXT", host: "@", value: "v=spf1 mx a:mail.zinqmail.com include:mailgun.org -all" },
+  { type: "TXT", host: "zinq._domainkey", value: "v=DKIM1; k=rsa; p=OURKEY123" },
+  { type: "TXT", host: "_dmarc", value: "v=DMARC1; p=none" },
+  { type: "SRV", host: "_imaps._tcp", value: "0 1 993 mail.zinqmail.com" },
+];
+const stateOf = (rows: ReturnType<typeof summarizeDns>, id: string) => rows.find((r) => r.id === id)!.state;
+
+test("record checklist: nothing is judged before the first check", () => {
+  const rows = summarizeDns(undefined, setupRecords);
+  assert.deepEqual(rows.map((r) => r.state), ["unknown", "unknown", "unknown", "unknown", "unknown"]);
+  assert.deepEqual(setupProgress(rows), { done: 0, total: 4 });
+  assert.equal(nextRecordToFix(rows), null);
+});
+
+test("record checklist: correct records are found, the optional one never counts", () => {
+  const rows = summarizeDns(
+    {
+      mx: { ok: true, records: ["10 mail.zinqmail.com."] },
+      spf: { ok: true, records: ["v=spf1 mx a:mail.zinqmail.com include:mailgun.org -all"] },
+      dkim: { ok: true, records: ['v=DKIM1; k=rsa; p=OURKEY 123'] },
+      dmarc: { ok: true, records: ["v=DMARC1; p=none"] },
+      apps: { ok: false, records: [] },
+    },
+    setupRecords
+  );
+  assert.deepEqual(setupProgress(rows), { done: 4, total: 4 });
+  assert.equal(stateOf(rows, "apps"), "unknown");
+  assert.equal(nextRecordToFix(rows), null);
+});
+
+test("record checklist: records left over from the old provider are called out", () => {
+  const rows = summarizeDns(
+    {
+      mx: { ok: true, records: ["1 aspmx.l.google.com"] },
+      spf: { ok: true, records: ["v=spf1 include:_spf.google.com ~all"] },
+      dkim: { ok: true, records: ["v=DKIM1; k=rsa; p=SOMEONEELSE"] },
+      dmarc: { ok: false, records: [] },
+    },
+    setupRecords
+  );
+  assert.equal(stateOf(rows, "mx"), "wrong");
+  assert.match(rows[0].detail, /Google Workspace/);
+  assert.equal(stateOf(rows, "spf"), "wrong");
+  assert.equal(stateOf(rows, "dkim"), "wrong");
+  assert.equal(stateOf(rows, "dmarc"), "missing");
+  assert.deepEqual(setupProgress(rows), { done: 0, total: 4 });
+  assert.equal(nextRecordToFix(rows)?.id, "mx");
+});
+
+test("record checklist: duplicates that break delivery are flagged", () => {
+  const rows = summarizeDns(
+    {
+      mx: { ok: true, records: ["10 mail.zinqmail.com", "20 mx.zoho.com"] },
+      spf: { ok: true, records: ["v=spf1 mx a:mail.zinqmail.com include:mailgun.org -all", "v=spf1 -all"] },
+      dkim: { ok: true, records: ["v=DKIM1; k=rsa; p=OURKEY123"] },
+      dmarc: { ok: true, records: ["v=DMARC1; p=none", "v=DMARC1; p=reject"] },
+    },
+    setupRecords
+  );
+  assert.equal(stateOf(rows, "mx"), "extra");
+  assert.match(rows[0].detail, /Zoho Mail/);
+  assert.equal(stateOf(rows, "spf"), "extra");
+  assert.equal(stateOf(rows, "dmarc"), "extra");
+  assert.equal(mailProviderName("ACME-com.mail.protection.outlook.com."), "Microsoft 365");
+  assert.equal(mailProviderName("mx.example.net"), null);
+});

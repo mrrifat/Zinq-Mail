@@ -1,13 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  X,
-  Globe,
-  Plus,
-} from "lucide-react";
+import { X, Globe } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { DnsSetupCard } from "./DnsSetupCard";
+import { DomainAddForm } from "./DomainAddForm";
+import type { DnsLookups } from "@/lib/mail/domain-setup";
 
 interface DomainsModalProps {
   onClose: () => void;
@@ -16,32 +14,23 @@ interface DomainsModalProps {
 
 interface DnsVerifyResult {
   verified: boolean;
-  checks: Record<
-    "mx" | "spf" | "dkim" | "dmarc",
-    { ok: boolean; records: string[]; error?: string }
-  >;
+  checks?: DnsLookups;
 }
 
 export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
   const [domains, setDomains] = useState<DomainSummary[]>([]);
-  const [newDomain, setNewDomain] = useState("");
   const [loading, setLoading] = useState(true);
-  const [adding, setAdding] = useState(false);
-  const [error, setError] = useState("");
-  const [verifyingId, setVerifyingId] = useState("");
+  const [verifyingIds, setVerifyingIds] = useState<string[]>([]);
   const [verifyResults, setVerifyResults] = useState<
     Record<string, DnsVerifyResult>
   >({});
 
+  // A refresh keeps the list on screen. Swapping it for a loading line would
+  // remount every setup card, and each one checks DNS again when it mounts.
   async function loadDomains() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/domains");
-      const data = await res.json();
-      setDomains(data.domains || []);
-    } finally {
-      setLoading(false);
-    }
+    const res = await fetch("/api/domains");
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) setDomains(data.domains || []);
   }
 
   useEffect(() => {
@@ -59,39 +48,35 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
     };
   }, []);
 
-  async function handleAddDomain(e: React.FormEvent) {
-    e.preventDefault();
-    setAdding(true);
-    setError("");
-    try {
-      const res = await fetch("/api/domains", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newDomain }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to add domain");
-        return;
-      }
-      setNewDomain("");
-      await loadDomains();
-      onUpdated();
-    } finally {
-      setAdding(false);
-    }
+  /** Returns a plain error for the add-domain field, or null when the domain was added. */
+  async function handleAddDomain(name: string): Promise<string | null> {
+    const res = await fetch("/api/domains", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return data.error || "Could not add the domain";
+    await loadDomains();
+    onUpdated();
+    return null;
   }
 
   async function handleVerify(id: string) {
-    setVerifyingId(id);
+    setVerifyingIds((prev) => [...prev, id]);
     try {
       const res = await fetch(`/api/domains/${id}/verify`, { method: "POST" });
       const data = await res.json();
       setVerifyResults((prev) => ({ ...prev, [id]: data }));
-      await loadDomains();
-      onUpdated();
+      // Every open card re-checks on a timer, so only refresh the rest of the
+      // app when a domain actually went live.
+      const wasLive = Boolean(domains.find((d) => d.id === id)?.verified);
+      if (data.verified && !wasLive) {
+        await loadDomains();
+        onUpdated();
+      }
     } finally {
-      setVerifyingId("");
+      setVerifyingIds((prev) => prev.filter((v) => v !== id));
     }
   }
 
@@ -102,22 +87,22 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-3xl max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-zinc-100"
+        className="w-full max-w-3xl max-h-[88vh] rounded-xl border shadow-2xl flex flex-col overflow-hidden text-[var(--env-text)]"
       >
         <div
           style={{ borderColor: "var(--env-card-border)" }}
           className="px-6 py-4 border-b flex items-center justify-between"
         >
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-2xl bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)]">
+            <div className="p-2 rounded-xl bg-[var(--sl-muted)] text-[var(--env-muted)]">
               <Globe className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="font-[family-name:var(--font-display)] text-base font-semibold tracking-tight">
-                Custom Domains &amp; DNS Setup
+              <h2 className="text-base font-semibold tracking-tight">
+                Your domains
               </h2>
               <p className="text-xs text-[var(--env-muted)]">
-                Add your domain and configure MX, SPF, DKIM, and DMARC records
+                Put your email on a domain you own. We check the DNS records for you.
               </p>
             </div>
           </div>
@@ -131,29 +116,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          <form onSubmit={handleAddDomain} className="flex gap-2">
-            <input
-              type="text"
-              value={newDomain}
-              onChange={(e) => setNewDomain(e.target.value)}
-              placeholder="yourdomain.com"
-              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-copper-500"
-            />
-            <button
-              type="submit"
-              disabled={adding || !newDomain.trim()}
-              className="px-4 py-2 rounded-2xl sl-btn-primary disabled:opacity-50 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              {adding ? "Adding..." : "Add Domain"}
-            </button>
-          </form>
-
-          {error && (
-            <div className="px-3.5 py-2 rounded-2xl bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
-              {error}
-            </div>
-          )}
+          <DomainAddForm onAdd={handleAddDomain} />
 
           {loading ? (
             <div className="py-8 text-center text-sm text-slate-400">
@@ -163,12 +126,12 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
             domains.map((domain) => (
               <div
                 key={domain.id}
-                className="rounded-2xl border border-slate-200 dark:border-zinc-800 p-4"
+                className="rounded-xl border border-[var(--env-card-border)] p-5"
               >
                 <DnsSetupCard
                   domain={domain}
                   verifyResult={verifyResults[domain.id]}
-                  verifying={verifyingId === domain.id}
+                  verifying={verifyingIds.includes(domain.id)}
                   onVerify={() => handleVerify(domain.id)}
                   onVerified={loadDomains}
                 />
