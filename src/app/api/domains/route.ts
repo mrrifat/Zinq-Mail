@@ -25,6 +25,7 @@ import { canAddDomainInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition, isFreeEdition } from "@/lib/edition";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
 import { getClientIp } from "@/lib/rate-limit";
+import { normalizeDomainInput } from "@/lib/mail/domain-setup";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -101,8 +102,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const body = await req.json();
-  const parsed = createDomainSchema.safeParse(body);
+  // People paste web addresses and email addresses here; keep only the domain.
+  const body = await req.json().catch(() => ({}));
+  const tidy = normalizeDomainInput(typeof body?.name === "string" ? body.name : "");
+  if (tidy.error || !tidy.domain) {
+    return NextResponse.json(
+      { error: tidy.error || "Type the domain you own, for example yourcompany.com." },
+      { status: 400 }
+    );
+  }
+  const parsed = createDomainSchema.safeParse({ name: tidy.domain });
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Invalid domain" },
@@ -125,11 +134,16 @@ export async function POST(req: NextRequest) {
   }
   const name = parsed.data.name.toLowerCase().trim();
   const existing = db
-    .prepare("SELECT id FROM domains WHERE name = ?")
-    .get(name);
+    .prepare("SELECT id, org_id FROM domains WHERE name = ?")
+    .get(name) as { id: string; org_id: string | null } | undefined;
   if (existing) {
+    const mine = (existing.org_id || "org-default") === (user.org_id || "org-default");
     return NextResponse.json(
-      { error: "Domain is already added" },
+      {
+        error: mine
+          ? `${name} is already in your list below.`
+          : `${name} is already set up in another Zinq Mail account. If it is yours, remove it there first.`,
+      },
       { status: 409 }
     );
   }

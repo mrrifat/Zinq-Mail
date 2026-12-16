@@ -147,3 +147,9 @@ Log retention (`src/lib/maintenance/cleanup.ts`, `RETENTION_DAYS`): housekeeping
 
 - Linkify only visible received-mail text (plain and HTML), preserving existing anchors, attributes and exact query tokens; new links use a separate tab with noopener/noreferrer so verification works without changing stored messages.
 - Signed-in pages apply the inbox device appearance before paint via appearance-boot.ts, whose palette map derives from themes.ts; Settings prefers that device appearance over stale account theme fields so navigation never changes the chosen look.
+
+## Adding and verifying a customer domain
+- What the customer types and how DNS answers are judged live in `src/lib/mail/domain-setup.ts` (`normalizeDomainInput`, `summarizeDns`); the add field (`DomainAddForm`), the checklist in `DnsSetupCard`, the step guide and `POST /api/domains` all use it, so the screen and the server never disagree.
+- The checklist compares what DNS returns with this domain's own records (`dnsRecords`), not just "a record exists": an old provider's MX, a second SPF record or someone else's DKIM key is shown as a problem with what to do. It does not change what counts as verified; that rule stays in `/api/domains/[id]/verify`.
+- `DnsSetupCard` checks DNS when it opens and every 30 seconds for 10 minutes while a domain is unverified. A parent must not unmount the card while it refreshes its list (no loading placeholder on refresh), or every remount starts another check.
+

@@ -38,8 +38,10 @@ import {
   Pencil,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
+import type { DnsLookups } from "@/lib/mail/domain-setup";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { DnsSetupCard } from "./DnsSetupCard";
+import { DomainAddForm } from "./DomainAddForm";
 import { MigrationPanel } from "./MigrationPanel";
 import { EnterprisePanel } from "./EnterprisePanel";
 import { OrgSecurityPanel } from "./OrgSecurityPanel";
@@ -360,11 +362,10 @@ export function AdminConsole() {
   const [savingBranding, setSavingBranding] = useState(false);
 
   // Domains
-  const [newDomainName, setNewDomainName] = useState("");
   const [openDomainId, setOpenDomainId] = useState("");
   const [verifyingId, setVerifyingId] = useState("");
   const [verifyResults, setVerifyResults] = useState<
-    Record<string, { verified: boolean; checks?: Record<"mx" | "spf" | "dkim" | "dmarc", { ok: boolean; records: string[]; error?: string }> }>
+    Record<string, { verified: boolean; checks?: DnsLookups }>
   >({});
 
   function notify(msg: string) {
@@ -930,19 +931,19 @@ export function AdminConsole() {
     void loadAll();
   }
 
-  async function handleAddDomain(e: React.FormEvent) {
-    e.preventDefault();
+  /** Returns a plain error for the add-domain field, or null when the domain was added. */
+  async function handleAddDomain(name: string): Promise<string | null> {
     const res = await fetch("/api/domains", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newDomainName }),
+      body: JSON.stringify({ name }),
     });
-    const data = await res.json();
-    if (!res.ok) return notify(data.error || "Could not add the domain");
-    setNewDomainName("");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return data.error || "Could not add the domain";
     setOpenDomainId(data.domain.id);
     notify(`Added ${data.domain.name}. Next: add its DNS records.`);
-    void loadAll();
+    await loadAll();
+    return null;
   }
 
   async function handleSetCatchAll(domainId: string, userId: string) {
@@ -2098,30 +2099,41 @@ export function AdminConsole() {
     <div className="space-y-5">
       <PageHeader
         title="Domains"
-        subtitle="Each domain needs a few DNS records before mail arrives. We check them for you and can add them automatically at most DNS providers."
+        subtitle="Put your email on your own domain. We check the DNS records for you and add them automatically at most providers."
       />
 
-      <form onSubmit={handleAddDomain} className={`${card} p-4 flex flex-wrap gap-2`}>
-        <div className="relative flex-1 min-w-[220px]">
-          <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--env-muted)]" />
-          <input
-            required
-            value={newDomainName}
-            onChange={(e) => setNewDomainName(e.target.value.trim().toLowerCase())}
-            placeholder="yourcompany.com"
-            className={`${inputCls} pl-9`}
-          />
+      <div className={`${card} px-5 pt-5 pb-4`}>
+        <h2 className="text-[15px] font-semibold">
+          {domains.length === 0 ? "Which domain should your email use?" : "Add another domain"}
+        </h2>
+        <div className="mt-3">
+          <DomainAddForm onAdd={handleAddDomain} />
         </div>
-        <button type="submit" className={btnPrimary}>
-          <Plus className="h-4 w-4" /> Add domain
-        </button>
-      </form>
+        {domains.length === 0 && (
+          <ul className="mt-4 pt-4 border-t border-[var(--env-border-subtle)] grid sm:grid-cols-3 gap-4">
+            {[
+              [Globe, "Add your domain", "Type it above. Your website keeps working as it is."],
+              [ShieldCheck, "Connect it", "A few DNS records. At most providers we add them for you in one click."],
+              [Mail, "Create mailboxes", "As soon as the records are in, you@yourcompany.com is ready to use."],
+            ].map(([Icon, title, text]) => {
+              const I = Icon as React.ElementType;
+              return (
+                <li key={title as string} className="flex items-start gap-3">
+                  <span className="h-8 w-8 shrink-0 rounded-xl bg-[var(--sl-muted)] grid place-items-center">
+                    <I className="h-4 w-4 text-[var(--env-muted)]" strokeWidth={1.75} />
+                  </span>
+                  <div>
+                    <p className="text-[13px] font-medium">{title as string}</p>
+                    <p className="mt-0.5 text-[12.5px] leading-[1.45] text-[var(--env-muted)]">{text as string}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
-      {domains.length === 0 ? (
-        <div className={card}>
-          <EmptyState icon={Globe} title="No domains yet" text="Type the domain you own above. We will show the records to add, or add them for you." />
-        </div>
-      ) : (
+      {domains.length > 0 && (
         domains.map((d) => {
           const open = openDomainId === d.id;
           return (
@@ -2147,6 +2159,11 @@ export function AdminConsole() {
                     verifying={verifyingId === d.id}
                     onVerify={() => handleVerifyDomain(d.id)}
                     onVerified={loadAll}
+                    onCreateMailbox={() => {
+                      setNewDomainId(d.id);
+                      setTab("users");
+                      setPanel("new");
+                    }}
                     hideTitle
                   />
                   <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--env-border-subtle)]">
