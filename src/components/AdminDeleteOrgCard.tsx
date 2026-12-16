@@ -29,6 +29,7 @@ export function AdminDeleteOrgCard() {
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [immediate, setImmediate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -60,11 +61,15 @@ export function AdminDeleteOrgCard() {
       const r = await fetch("/api/admin/org-deletion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password, totpCode: totp || undefined, confirmName: confirm }),
+        body: JSON.stringify({ password, totpCode: totp || undefined, confirmName: confirm, immediate }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         setError(d.error || "Something went wrong.");
+        return;
+      }
+      if (d.deletedNow) {
+        window.location.href = "/login";
         return;
       }
       setOpen(false);
@@ -141,6 +146,15 @@ export function AdminDeleteOrgCard() {
               <input id="del-org-2fa" inputMode="numeric" className={input} value={totp} onChange={(e) => setTotp(e.target.value)} autoComplete="one-time-code" />
             </div>
           )}
+          <label className="flex items-start gap-2 text-[13px] text-[var(--env-ink)] cursor-pointer select-none pt-1">
+            <input
+              type="checkbox"
+              className="mt-0.5 rounded border-[var(--env-card-border)]"
+              checked={immediate}
+              onChange={(e) => setImmediate(e.target.checked)}
+            />
+            <span>Delete everything immediately (skip the {info.graceDays}-day wait; cannot be undone)</span>
+          </label>
           {error && <p className="text-[13px] text-[#B42318]">{error}</p>}
           <div className="flex gap-2">
             <button
@@ -148,7 +162,7 @@ export function AdminDeleteOrgCard() {
               className={danger}
               disabled={busy || !password || confirm.trim().toLowerCase() !== info.orgName.trim().toLowerCase()}
             >
-              Delete organisation
+              {immediate ? "Delete organisation now" : "Delete organisation"}
             </button>
             <button type="button" className={secondary} onClick={() => { setOpen(false); setError(""); }}>
               Keep it

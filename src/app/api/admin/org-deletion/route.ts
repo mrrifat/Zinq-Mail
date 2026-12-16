@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { getSessionUser, verifyPassword } from "@/lib/auth";
+import { SESSION_COOKIE, getSessionUser, verifyPassword } from "@/lib/auth";
+import { removeMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { verifyTotpCode } from "@/lib/totp";
 import { verifyAndConsumeRecoveryCode } from "@/lib/security/recovery-codes";
@@ -40,6 +41,7 @@ const schema = z.object({
   password: z.string().min(1),
   totpCode: z.string().optional(),
   confirmName: z.string().min(1),
+  immediate: z.boolean().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -71,8 +73,20 @@ export async function POST(req: NextRequest) {
     if (!ok) return NextResponse.json({ error: "Wrong 2FA code.", requires2fa: true }, { status: 401 });
   }
 
-  const result = await requestOrgDeletion(db, user.org_id, { email: user.email, kind: "owner" });
+  const immediate = Boolean(parsed.data.immediate);
+  const result = await requestOrgDeletion(
+    db,
+    user.org_id,
+    { email: user.email, kind: "owner" },
+    immediate ? { immediate: true, removeFromMailgun: removeMailgunDomain } : undefined
+  );
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+
+  if (result.deletedNow) {
+    const res = NextResponse.json({ ok: true, deletedNow: true, emailed: result.emailed });
+    res.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });
+    return res;
+  }
 
   logSecurityEvent(db, {
     orgId: user.org_id,
