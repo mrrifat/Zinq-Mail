@@ -926,6 +926,18 @@ export function AdminConsole() {
     if (!window.confirm(`Remove ${name}? Mail to this domain will stop being accepted.`)) return;
     const res = await fetch(`/api/domains/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 409 && data.canMoveTo?.id) {
+      const target = data.canMoveTo as { id: string; name: string };
+      if (!window.confirm(`${data.error}\n\nMove those mailboxes to @${target.name} and remove ${name}?`)) return;
+      const moveRes = await fetch(`/api/domains/${id}?moveTo=${encodeURIComponent(target.id)}`, {
+        method: "DELETE",
+      });
+      const moveData = await moveRes.json().catch(() => ({}));
+      if (!moveRes.ok) return notify(moveData.error || "Could not remove the domain");
+      notify(`Moved mailboxes to @${target.name} and removed ${name}`);
+      void loadAll();
+      return;
+    }
     if (!res.ok) return notify(data.error || "Could not remove the domain");
     notify(`Removed ${name}`);
     void loadAll();

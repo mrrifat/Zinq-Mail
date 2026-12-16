@@ -44,7 +44,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const actor = await getSessionUser();
@@ -56,29 +56,75 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  const orgId = actor.org_id || "org-default";
+  const moveToId = req.nextUrl.searchParams.get("moveTo")?.trim() || "";
   const db = getDb();
   const domain = db
     .prepare("SELECT id, name FROM domains WHERE id = ? AND org_id = ?")
-    .get(id, actor.org_id || "org-default") as { id: string; name: string } | undefined;
+    .get(id, orgId) as { id: string; name: string } | undefined;
   if (!domain) {
     return NextResponse.json({ error: "Domain not found" }, { status: 404 });
   }
 
-  const mailboxes = (
-    db.prepare("SELECT COUNT(*) as c FROM users WHERE domain_id = ?").get(domain.id) as { c: number }
-  ).c;
-  if (Number(mailboxes) > 0) {
-    return NextResponse.json(
-      {
-        error: `Remove or move the ${mailboxes} mailbox${Number(mailboxes) === 1 ? "" : "es"} on ${domain.name} first.`,
-      },
-      { status: 409 }
-    );
+  const usersOnDomain = db
+    .prepare("SELECT id, email FROM users WHERE domain_id = ? AND org_id = ?")
+    .all(domain.id, orgId) as Array<{ id: string; email: string }>;
+
+  let movedToName: string | null = null;
+  if (usersOnDomain.length > 0) {
+    if (!moveToId) {
+      const other = db
+        .prepare("SELECT id, name FROM domains WHERE org_id = ? AND id != ? ORDER BY verified DESC, created_at ASC LIMIT 1")
+        .get(orgId, domain.id) as { id: string; name: string } | undefined;
+      return NextResponse.json(
+        {
+          error: other
+            ? `${usersOnDomain.length} mailbox${usersOnDomain.length === 1 ? " is" : "es are"} still on ${domain.name}.`
+            : `Add your new domain first so your ${usersOnDomain.length === 1 ? "mailbox" : "mailboxes"} can move to it, or delete your organisation in Settings.`,
+          canMoveTo: other ?? null,
+        },
+        { status: 409 }
+      );
+    }
+
+    const target = db
+      .prepare("SELECT id, name FROM domains WHERE id = ? AND org_id = ?")
+      .get(moveToId, orgId) as { id: string; name: string } | undefined;
+    if (!target || target.id === domain.id) {
+      return NextResponse.json({ error: "Choose another domain in your organisation." }, { status: 400 });
+    }
+
+    const renames = usersOnDomain.map((u) => {
+      const local = u.email.split("@")[0] || "user";
+      return { id: u.id, oldEmail: u.email, newEmail: `${local}@${target.name}`.toLowerCase() };
+    });
+
+    for (const r of renames) {
+      const conflict = db
+        .prepare("SELECT id FROM users WHERE lower(email) = ? AND id != ?")
+        .get(r.newEmail, r.id) as { id: string } | undefined;
+      if (conflict) {
+        return NextResponse.json(
+          { error: `Cannot move ${r.oldEmail} because ${r.newEmail} already exists.` },
+          { status: 409 }
+        );
+      }
+    }
+
+    const moveUser = db.prepare("UPDATE users SET domain_id = ?, email = ? WHERE id = ? AND org_id = ?");
+    for (const r of renames) {
+      moveUser.run(target.id, r.newEmail, r.id, orgId);
+    }
+    movedToName = target.name;
   }
 
   db.prepare("DELETE FROM aliases WHERE domain_id = ?").run(domain.id);
   db.prepare("DELETE FROM domains WHERE id = ?").run(domain.id);
   await removeMailgunDomain(domain.name);
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    movedMailboxes: movedToName ? usersOnDomain.length : 0,
+    movedTo: movedToName,
+  });
 }
