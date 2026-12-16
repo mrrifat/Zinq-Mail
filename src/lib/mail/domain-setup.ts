@@ -234,3 +234,19 @@ export function setupProgress(statuses: RecordStatus[]): { done: number; total: 
 export function nextRecordToFix(statuses: RecordStatus[]): RecordStatus | null {
   return statuses.find((s) => !s.optional && s.state !== "ok" && s.state !== "unknown") ?? null;
 }
+
+export type SendingState = "ready" | "waiting" | "setting-up";
+
+/**
+ * What the customer sees for sending. Our sending service is optional: while
+ * it is not active, mail is sent directly and signed with the Zinq key, so a
+ * confirmed domain can send. A failure on our side ("error") is never shown as
+ * the customer's problem, because there is no record they could add to fix it.
+ * "waiting" means the service gave us signing records the customer still has to add.
+ */
+export function sendingStateFor(domain: { verified?: boolean; sendingStatus?: string | null }): SendingState {
+  const s = domain.sendingStatus;
+  if (s === "active") return "ready";
+  if (s === "unverified" || s === "pending") return "waiting";
+  return domain.verified ? "ready" : "setting-up";
+}
