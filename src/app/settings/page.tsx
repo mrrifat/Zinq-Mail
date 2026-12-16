@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { getInitials } from "@/lib/avatar";
-import { applyZinqTheme, resolveActiveTheme, systemThemeIdFor, type ThemeId } from "@/lib/themes";
+import { applyZinqTheme, resolveActiveTheme, resolveStarlightMode, systemThemeIdFor, type ThemeId } from "@/lib/themes";
 import {
   DEFAULT_USER_PREFERENCES,
   type UserPreferences,
@@ -252,8 +252,20 @@ function SettingsPageInner() {
         if (prefRes.ok) {
           const d = await prefRes.json();
           if (active && d.preferences) {
-            setSavedPrefs(d.preferences);
-            setDraftPrefs(d.preferences);
+            // Match the inbox's device appearance rather than an older account preference.
+            const deviceAppearance = localStorage.getItem("zinq_theme_id")
+              ? { themeId: resolveActiveTheme(), followSystemDark: resolveStarlightMode() === "system" }
+              : null;
+            const prefs = deviceAppearance ? { ...d.preferences, ...deviceAppearance } : d.preferences;
+            setSavedPrefs(prefs);
+            setDraftPrefs(prefs);
+            if (deviceAppearance && (deviceAppearance.themeId !== d.preferences.themeId || deviceAppearance.followSystemDark !== Boolean(d.preferences.followSystemDark))) {
+              void fetch("/api/settings/preferences", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(deviceAppearance),
+              }).catch(() => {});
+            }
           }
         }
       } finally {

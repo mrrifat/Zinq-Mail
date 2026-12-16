@@ -1,3 +1,5 @@
+import { APPEARANCE_BOOT } from "../src/lib/appearance-boot";
+import { runInNewContext } from "node:vm";
 import test from "node:test";
 import { applyMotion, motionDisabled, normalizeMotion, readMotion } from "../src/lib/motion";
 import assert from "node:assert/strict";
@@ -115,4 +117,26 @@ test("a preview does not save motion and Discard restores the saved choice", () 
   assert.equal(readMotion(), "off");
   applyMotion(readMotion(), false);
   assert.equal(page.motion(), "off");
+});
+
+test("signed-in pages boot with the inbox appearance, including single-id palettes", () => {
+  for (const path of ["/settings", "/admin", "/superadmin", "/calendar", "/tasks", "/contacts", "/dmarc"]) {
+    for (const palette of ["copper", "ocean", "forest", "violet", "rose", "graphite"] as const) {
+      for (const mode of ["light", "dark", "system"] as const) {
+        const page = fakeBrowser(true);
+        applyStarlightAppearance(palette, mode);
+        applyZinqTheme("zinq-light", { persist: false });
+        runInNewContext(APPEARANCE_BOOT, { location: { pathname: path }, localStorage, window, document });
+        assert.equal(page.isDark(), mode !== "light", `${path} ${palette} ${mode}`);
+        assert.equal(page.palette(), palette);
+      }
+    }
+  }
+});
+test("appearance boot leaves public marketing pages alone", () => {
+  const page = fakeBrowser();
+  applyStarlightAppearance("violet", "dark");
+  applyZinqTheme("zinq-light", { persist: false });
+  runInNewContext(APPEARANCE_BOOT, { location: { pathname: "/pricing" }, localStorage, window, document });
+  assert.equal(page.isDark(), false);
 });
