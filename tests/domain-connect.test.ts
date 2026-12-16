@@ -81,6 +81,7 @@ import {
   setupProgress,
   nextRecordToFix,
   mailProviderName,
+  sendingStateFor,
 } from "../src/lib/mail/domain-setup";
 
 test("add domain: a pasted link or email address becomes the bare domain", () => {
@@ -167,4 +168,16 @@ test("record checklist: duplicates that break delivery are flagged", () => {
   assert.equal(stateOf(rows, "dmarc"), "extra");
   assert.equal(mailProviderName("ACME-com.mail.protection.outlook.com."), "Microsoft 365");
   assert.equal(mailProviderName("mx.example.net"), null);
+});
+
+test("a confirmed domain shows sending as ready even when our sending service failed", () => {
+  assert.equal(sendingStateFor({ verified: true, sendingStatus: "error" }), "ready");
+  assert.equal(sendingStateFor({ verified: true, sendingStatus: null }), "ready");
+  assert.equal(sendingStateFor({ verified: true, sendingStatus: "active" }), "ready");
+});
+test("sending waits only when there are signing records the customer can still add", () => {
+  assert.equal(sendingStateFor({ verified: true, sendingStatus: "unverified" }), "waiting");
+  assert.equal(sendingStateFor({ verified: false, sendingStatus: "pending" }), "waiting");
+  assert.equal(sendingStateFor({ verified: false, sendingStatus: "error" }), "setting-up");
+  assert.equal(sendingStateFor({ verified: false, sendingStatus: null }), "setting-up");
 });

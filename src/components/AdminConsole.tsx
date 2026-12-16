@@ -38,7 +38,7 @@ import {
   Pencil,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
-import type { DnsLookups } from "@/lib/mail/domain-setup";
+import { sendingStateFor, type DnsLookups } from "@/lib/mail/domain-setup";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { DnsSetupCard } from "./DnsSetupCard";
 import { DomainAddForm } from "./DomainAddForm";
@@ -1161,7 +1161,7 @@ export function AdminConsole() {
       done:
         domains.length > 0 &&
         verifiedDomains === domains.length &&
-        (!isCloud || domains.every((d) => d.sendingStatus === "active")),
+        (!isCloud || domains.every((d) => sendingStateFor(d) === "ready")),
       title: "Add DNS (MX, SPF, DKIM, DMARC)",
       text: "Set up receiving and sending records for your domain.",
       go: () => setTab("domains"),
@@ -1192,10 +1192,9 @@ export function AdminConsole() {
 
   function sendingPill(d: DomainRow) {
     if (!isCloud) return null;
-    const s = d.sendingStatus;
-    if (s === "active") return <StatusPill tone="success">Sending ready</StatusPill>;
-    if (s === "unverified" || s === "pending") return <StatusPill tone="warning">Sending: waiting for DNS</StatusPill>;
-    if (s === "error") return <StatusPill tone="danger">Sending setup failed</StatusPill>;
+    const s = sendingStateFor(d);
+    if (s === "ready") return <StatusPill tone="success">Sending ready</StatusPill>;
+    if (s === "waiting") return <StatusPill tone="warning">Sending: waiting for DNS</StatusPill>;
     return <StatusPill tone="neutral">Sending: setting up</StatusPill>;
   }
 
@@ -1296,7 +1295,8 @@ export function AdminConsole() {
             <table className="w-full text-left border-t border-[var(--env-card-border)]">
               <tbody className="divide-y divide-[var(--env-card-border)]">
                 {domains.map((d) => {
-                  const needsSending = d.verified && isCloud && d.sendingStatus !== "active";
+                  const sending = isCloud ? sendingStateFor(d) : "ready";
+                  const needsSending = d.verified && sending === "waiting";
                   return (
                     <tr
                       key={d.id}
@@ -1318,7 +1318,7 @@ export function AdminConsole() {
                           <span className="text-[#A15C07] dark:text-[#FBBF24] font-medium">
                             Sending not set up - Fix
                           </span>
-                        ) : d.sendingStatus === "active" ? (
+                        ) : isCloud && sending === "ready" ? (
                           <span className="text-[#1E7F4A] dark:text-[#4ACB86] font-medium">Sending ready</span>
                         ) : (
                           <span className="text-[var(--env-muted)]">Pending</span>
