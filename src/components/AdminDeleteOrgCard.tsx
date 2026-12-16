@@ -29,7 +29,7 @@ export function AdminDeleteOrgCard() {
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [immediate, setImmediate] = useState(false);
+  const [immediate, setImmediate] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -117,8 +117,8 @@ export function AdminDeleteOrgCard() {
     <section className={`${card} p-5`}>
       <h2 className="text-[15px] font-semibold">Delete organisation</h2>
       <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">
-        Deletes every mailbox, message and domain in {info.orgName}, and cancels your subscription. Sending stops at once;
-        everything is removed after {info.graceDays} days. Export what you need first.
+        Permanently deletes every mailbox, message and domain in {info.orgName}, and cancels your subscription right away.
+        Export what you need first.
       </p>
       {!open ? (
         <button type="button" className={`${secondary} mt-3`} onClick={() => setOpen(true)}>
@@ -150,10 +150,10 @@ export function AdminDeleteOrgCard() {
             <input
               type="checkbox"
               className="mt-0.5 rounded border-[var(--env-card-border)]"
-              checked={immediate}
-              onChange={(e) => setImmediate(e.target.checked)}
+              checked={!immediate}
+              onChange={(e) => setImmediate(!e.target.checked)}
             />
-            <span>Delete everything immediately (skip the {info.graceDays}-day wait; cannot be undone)</span>
+            <span>Keep my data for {info.graceDays} days so I can export it first (sending stops now)</span>
           </label>
           {error && <p className="text-[13px] text-[#B42318]">{error}</p>}
           <div className="flex gap-2">
@@ -162,7 +162,7 @@ export function AdminDeleteOrgCard() {
               className={danger}
               disabled={busy || !password || confirm.trim().toLowerCase() !== info.orgName.trim().toLowerCase()}
             >
-              {immediate ? "Delete organisation now" : "Delete organisation"}
+              {immediate ? "Delete organisation" : "Schedule deletion"}
             </button>
             <button type="button" className={secondary} onClick={() => { setOpen(false); setError(""); }}>
               Keep it

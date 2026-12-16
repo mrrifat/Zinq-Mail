@@ -83,6 +83,16 @@ export async function requestOrgDeletion(
   }
 
   const row = scheduleOrgDeletion(db, orgId, by);
+  if (opts?.removeFromMailgun) {
+    const domains = db.prepare("SELECT name FROM domains WHERE org_id = ?").all(orgId) as Array<{ name: string }>;
+    for (const d of domains) {
+      try {
+        await opts.removeFromMailgun(d.name);
+      } catch (err) {
+        console.warn("[org-delete] Mailgun removal failed for", d.name, err instanceof Error ? err.message : err);
+      }
+    }
+  }
   const when = new Date(row.purge_after).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",

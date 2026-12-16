@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     db,
     user.org_id,
     { email: user.email, kind: "owner" },
-    immediate ? { immediate: true, removeFromMailgun: removeMailgunDomain } : undefined
+    { immediate, removeFromMailgun: removeMailgunDomain }
   );
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
 
