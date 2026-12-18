@@ -165,6 +165,13 @@ export function summarizeDns(
       return { ...row, state: "unknown", detail: row.optional ? "Optional" : "Not checked yet" };
     }
     const recs = found.records || [];
+    if (recs.length === 0 && found.error) {
+      return {
+        ...row,
+        state: "unknown",
+        detail: row.optional ? "Optional" : "Lookup timed out — will retry",
+      };
+    }
     const [state, detail] = judge(row.id, recs, { mxWanted, spfWanted, dkimWanted });
     if (row.id === "dkim" && state === "ok" && serviceKeys > 0 && sendingStatus !== "active") {
       return {
@@ -268,4 +275,51 @@ export function sendingStateFor(domain: { verified?: boolean; sendingStatus?: st
   if (s === "unverified" || s === "pending") return "waiting";
   if (s === "error") return "setting-up";
   return domain.verified ? "ready" : "setting-up";
+}
+
+function fqdn(host: string): string {
+  const trimmed = host.trim();
+  if (!trimmed || trimmed === "@" || trimmed.endsWith(".")) return trimmed;
+  return `${trimmed}.`;
+}
+
+function formatZoneTxt(value: string): string {
+  const escaped = value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  if (escaped.length <= 255) return `"${escaped}"`;
+  const chunks: string[] = [];
+  for (let i = 0; i < escaped.length; i += 255) {
+    chunks.push(`"${escaped.slice(i, i + 255)}"`);
+  }
+  return `(${chunks.join(" ")})`;
+}
+
+/** Format all recommended DNS records as an RFC 1035 / BIND-compatible zone file. */
+export function buildDnsZoneFile(
+  domainName: string,
+  records: Array<SetupRecord & { priority?: number | null }>
+): string {
+  const lines = [
+    `; Zinq Mail DNS Zone Records for ${domainName}`,
+    `$ORIGIN ${fqdn(domainName)}`,
+    `$TTL 300`,
+    "",
+  ];
+  for (const r of records) {
+    const host = r.host === "@" ? "@" : r.host;
+    const type = r.type.toUpperCase();
+    let val = r.value;
+    if (type === "TXT") {
+      val = formatZoneTxt(r.value);
+    } else if (type === "MX") {
+      const prio = r.priority != null ? `${r.priority} ` : "";
+      val = `${prio}${fqdn(r.value)}`;
+    } else if (type === "CNAME") {
+      val = fqdn(r.value);
+    } else if (type === "SRV") {
+      const parts = r.value.trim().split(/\s+/);
+      val = parts.length === 4 ? `${parts[0]} ${parts[1]} ${parts[2]} ${fqdn(parts[3])}` : r.value;
+    }
+    lines.push(`${host}\t300\tIN\t${type}\t${val}`);
+  }
+  return lines.join("\n") + "\n";
 }

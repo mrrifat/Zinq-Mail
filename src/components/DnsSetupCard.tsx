@@ -23,6 +23,7 @@ import {
   summarizeDns,
   setupProgress,
   nextRecordToFix,
+  buildDnsZoneFile,
   type DnsLookups,
   type RecordStatus,
   sendingStateFor,
@@ -227,24 +228,8 @@ export function DnsSetupCard({
     setTimeout(() => setCopiedKey(""), 1800);
   }
 
-  function buildZoneFile(): string {
-    const lines = [
-      `; Zinq Mail DNS Zone Records for ${domain.name}`,
-      `$ORIGIN ${domain.name}.`,
-      `$TTL 300`,
-      "",
-    ];
-    for (const r of records) {
-      const host = r.host === "@" ? "@" : r.host;
-      const prio = r.type === "MX" && r.priority != null ? `${r.priority} ` : "";
-      const val = r.type === "TXT" ? `"${r.value}"` : r.value;
-      lines.push(`${host}\t300\tIN\t${r.type}\t${prio}${val}`);
-    }
-    return lines.join("\n") + "\n";
-  }
-
   function downloadZoneFile() {
-    const blob = new Blob([buildZoneFile()], { type: "text/plain;charset=utf-8" });
+    const blob = new Blob([buildDnsZoneFile(domain.name, records)], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -723,7 +708,7 @@ export function DnsSetupCard({
                   Open {plan.provider} <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
-              <button type="button" onClick={() => copyValue("all-zone", buildZoneFile())} className={btnQuiet}>
+              <button type="button" onClick={() => copyValue("all-zone", buildDnsZoneFile(domain.name, records))} className={btnQuiet}>
                 {copiedKey === "all-zone" ? <Check className={`h-3.5 w-3.5 ${green}`} /> : <Copy className="h-3.5 w-3.5" />}
                 {copiedKey === "all-zone" ? "Copied" : "Copy all"}
               </button>
