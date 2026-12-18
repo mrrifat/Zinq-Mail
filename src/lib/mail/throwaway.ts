@@ -8,7 +8,7 @@
  * limits. When Personal ends the addresses stop receiving but stay reserved
  * for their owner, and a removed address is never handed out again.
  *
- * State lives in a side table created lazily (AGENTS.md rule 5).
+ * State lives in a side table created lazily.
  */
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";

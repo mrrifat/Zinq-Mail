@@ -4,7 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 /**
  * Security log: sign-ins, password and 2FA changes, passkeys, app passwords,
  * org policy changes. Users see their own events; owners/admins see their
- * organisation's. Side table, created lazily (AGENTS.md rule 5).
+ * organisation's. Side table, created lazily.
  */
 
 export type SecurityEventType =

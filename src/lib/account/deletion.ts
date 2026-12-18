@@ -11,7 +11,7 @@
  * password resets. Only the address is kept there, and a minimal deletion
  * record (user id, email hash, dates) stays in `account_deletions`.
  *
- * Side tables, created lazily (AGENTS.md rule 5). Postgres-safe SQL only.
+ * Side tables, created lazily. Postgres-safe SQL only.
  */
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";

@@ -44,7 +44,7 @@ Safety rules the code always keeps:
 - Nobody can change their own role, suspend or delete themselves.
 - An admin can't touch an owner or another admin's role.
 - Nobody in the shared Zinq Free space is ever treated as an admin, whatever their row says, so a free user can never see or manage other free users.
-- Every query stays inside the caller's own organization (see AGENTS.md rule 3).
+- Every query stays inside the caller's own organization.
 
 ## Superadmin duties
 

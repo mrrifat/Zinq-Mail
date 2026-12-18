@@ -4,7 +4,7 @@
  * platform admins add, pause, set default, inspect DNS, or remove
  * custom free domains without code changes.
  *
- * Side table `free_domains` is created lazily (AGENTS.md rule 5).
+ * Side table `free_domains` is created lazily.
  */
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";

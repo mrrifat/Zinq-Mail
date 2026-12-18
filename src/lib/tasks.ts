@@ -1,7 +1,7 @@
 /**
  * Tasks: a personal to-do list beside mail and calendar. A task can point
  * back at the email it was made from. Stored per user in a side table
- * created lazily (AGENTS.md rule 5); nobody else can see or change them.
+ * created lazily; nobody else can see or change them.
  */
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";

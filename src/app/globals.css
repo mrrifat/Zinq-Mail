@@ -6,7 +6,7 @@
   --font-sans: var(--font-inter), "Noto Sans", system-ui, -apple-system, sans-serif;
   --font-display: var(--font-space-grotesk), "Noto Sans", system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  /* Brand copper scale (BRAND-GUIDELINES.md section 5) */
+  /* Brand copper scale */
   --color-copper-50: #FDF1EB;
   --color-copper-100: #FBE0D3;
   --color-copper-200: #F6C2A8;

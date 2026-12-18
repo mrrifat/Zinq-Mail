@@ -6,7 +6,7 @@
  *
  * Paid only (Zinq Personal and business mailboxes), like throwaway
  * addresses: a public form on the Free tier would be one more thing to
- * abuse. State lives in a side table created lazily (AGENTS.md rule 5).
+ * abuse. State lives in a side table created lazily.
  */
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";

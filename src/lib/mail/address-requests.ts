@@ -3,7 +3,7 @@
  * (ROLES.md: members "ask admin" for aliases); an owner or admin approves or
  * declines. Approving creates a plain alias that delivers to the requester.
  *
- * Every query is scoped by org_id (AGENTS.md rule 3). Free and personal users
+ * Every query is scoped by org_id. Free and personal users
  * live in the shared Zinq Free organisation and can't use this.
  */
 import crypto from "node:crypto";

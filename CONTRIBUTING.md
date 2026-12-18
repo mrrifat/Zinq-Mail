@@ -4,7 +4,7 @@ Thanks for your interest in contributing to Zinq Mail.
 
 ## Local Setup
 
-Requires **Node.js 22.5+** (for built-in `node:sqlite`, used when `DATABASE_URL` is not set). Read [AGENTS.md](./AGENTS.md) first: it lists the rules that have already caused production outages.
+Requires **Node.js 22.5+** (for built-in `node:sqlite`, used when `DATABASE_URL` is not set).
 
 ```bash
 git clone https://github.com/mrrifat/Zinq-Mail.git
@@ -34,6 +34,9 @@ Production runs on PostgreSQL but the unit tests use SQLite. If you change SQL, 
 
 ## Guidelines
 
+- Production runs on PostgreSQL. Avoid SQLite-only SQL such as `INSERT OR REPLACE`, `datetime('now', ?)` with a parameter, or FTS5.
+- A new environment variable must also be added to `x-zinq-env` in `docker-compose.yml`, or the containers never see it.
+- Scope every query by the caller: user data by `user_id`, admin data by `org_id`.
 - Keep changes focused and well-typed.
 - Do not commit `.env` files, SQLite databases (`data/`), or private keys.
 - Add unit tests in `tests/` for new utility or mail-engine behavior.

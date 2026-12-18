@@ -10,7 +10,7 @@
  *   mail apps  webmail only    IMAP/SMTP
  *   attach     10 MB           25 MB
  *
- * State lives in a side table created lazily (AGENTS.md rule 5).
+ * State lives in a side table created lazily.
  */
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";

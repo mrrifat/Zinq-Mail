@@ -18,7 +18,7 @@ Business email on your own domain, for the whole team at one flat price instead 
 - **Security** - TOTP 2FA (with QR code setup and single-use backup recovery codes), passkeys (WebAuthn), organisation security policies (require 2FA, web & IMAP IP allowlists), sign-in alerts, security log, session list with "log out other devices", rate limiting, sandboxed HTML email rendering, HSTS and hardened headers.
 - **Storage & Backups** - PostgreSQL or SQLite for data; local disk or Backblaze B2 (US or EU region with AES-256 encryption) for messages and attachments; nightly SHA-256 verified backups (`npm run backup` / `npm run restore`).
 - **Zinq Cloud & Enterprise (`/ee`)** - Ed25519 offline license keys, SAML 2.0 & OIDC SSO, SCIM 2.0 provisioning, tamper-evident audit logs, retention & legal hold eDiscovery export, DLP rules, GDPR export and erasure, plus Cloud-gated auto follow-up nudges, shared team calendars, admin deliverability & queue dashboard, and JMAP fast sync.
-- **Themes** - light and dark Zinq themes plus several alternative palettes. Brand rules are in [BRAND-GUIDELINES.md](./BRAND-GUIDELINES.md).
+- **Themes** - light and dark Zinq themes plus several alternative palettes.
 
 ## Quick Start (Docker)
 
@@ -98,7 +98,7 @@ Many cloud providers block outbound port 25 by default. Mail between domains hos
 
 - [ROADMAP.md](./ROADMAP.md) — completed milestones and upcoming phases
 - [ROLES.md](./ROLES.md) — permission model for superadmin, staff, owner, admin, member, and free/personal users
-- [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md): rules for contributors
+- [CONTRIBUTING.md](./CONTRIBUTING.md): how to set up and contribute
 
 ## Licensing & Trademarks
 

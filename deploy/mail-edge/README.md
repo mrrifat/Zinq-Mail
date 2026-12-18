@@ -28,7 +28,7 @@ The tunnel must be up before Docker starts (`setup-main-wg.sh` handles that).
 4. Main: set the three env vars above, `docker compose up -d mail`.
 5. Test via the edge IP (mail client, `swaks --server <edge-ip>`); security
    log and SPF results must show the real client IP.
-6. Only then move `mail.zinqmail.com` DNS to the edge (ask the project owner first).
+6. Only then move `mail.zinqmail.com` DNS to the edge.
 
 ## Rollback
 

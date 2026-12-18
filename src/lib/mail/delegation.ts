@@ -8,7 +8,7 @@
  * remove access at any time, delegates can drop it, and org admins can see
  * and remove every delegation in their organisation.
  *
- * Side table, created lazily (AGENTS.md rule 5).
+ * Side table, created lazily.
  */
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
