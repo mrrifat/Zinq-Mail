@@ -290,10 +290,10 @@ export function SectionComposeReply({
                   <div className="grid gap-2 sm:grid-cols-2">
                     {(
                       [
-                        ["fullName", "Your name", "Rifat Rokon", "name"],
+                        ["fullName", "Your name", "Full name", "name"],
                         ["role", "Job title", "Founder", "organization-title"],
                         ["company", "Company", "Zinq Mail", "organization"],
-                        ["phone", "Phone", "+880 1700 000000", "tel"],
+                        ["phone", "Phone", "+1 555 010 0100", "tel"],
                         ["website", "Website", "zinqmail.com", "url"],
                       ] as const
                     ).map(([key, label, placeholder, autoComplete]) => (

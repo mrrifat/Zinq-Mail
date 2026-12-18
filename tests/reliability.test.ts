@@ -688,7 +688,7 @@ test("i18n: detectLanguage strips long verification URLs and tokens before sampl
     const jwtNoise = "eyJhbGciOiJIUzI1NiJ9." + "WlZoQmFVOXBTa3RXTVZGcFRFTkth".repeat(35);
     const oracleBody = [
       "[https://signup-api.oraclecloud.com/20200828/media/emailHeader]",
-      "Hello Md Rokonuzzaman,",
+      "Hello Sam Taylor,",
       "Thanks for your interest in creating an Oracle Cloud account. To create your account, please verify your email address by clicking below.",
       `[https://signup.cloud.oracle.com/images/verify-email-button.png]https://signup.cloud.oracle.com?verify_email=${jwtNoise}`,
       "Thanks, The Oracle Cloud Team",

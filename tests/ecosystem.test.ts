@@ -168,7 +168,7 @@ test("Event detection: ignores quoted replies, past timestamps, non-event dates,
   // Exact regression from Gmail reply header ("On Wed, Dec 9, 2026 at 12:43 AM ... wrote:")
   const quotedReply = detectEventFromEmail(
     "Re: Hi",
-    "Send me the product list\n\nOn Wed, Dec 9, 2026 at 12:43 AM Md Rokonuzzaman Rifat <owner@zinqmail.com> wrote:\n> hii",
+    "Send me the product list\n\nOn Wed, Dec 9, 2026 at 12:43 AM Sam Taylor <owner@zinqmail.com> wrote:\n> hii",
     "",
     "2026-12-08T18:46:00Z"
   );
@@ -238,11 +238,11 @@ test("Event detection: ignores quoted replies, past timestamps, non-event dates,
 
   // Smart replies: ignore quoted text & URLs, handle direct requests
   const reqReplies = await generateSmartReplies({
-    from_name: "Rifat",
+    from_name: "Sam",
     from_email: "mrrifat612@gmail.com",
     subject: "Re: Hi",
     text_body:
-      "Send me the product list\n\nOn Wed, Dec 9, 2026 at 12:43 AM Rifat wrote:\n> Can we meet tomorrow at 10am?",
+      "Send me the product list\n\nOn Wed, Dec 9, 2026 at 12:43 AM Sam wrote:\n> Can we meet tomorrow at 10am?",
   });
   assert.equal(reqReplies.replies.length, 3);
   assert.ok(reqReplies.replies[0].toLowerCase().includes("send"));

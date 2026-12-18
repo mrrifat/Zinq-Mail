@@ -191,9 +191,9 @@ test("Writer output parsing never leaves raw JSON in the email", () => {
     subject: "March invoice",
     body: "Hi Sam,\n\nPlease send it.",
   });
-  const cut = parseWriterOutput('{"subject": "Business proposal", "body": "Hi Rifat,\\n\\nThank you for your time. I have attached');
+  const cut = parseWriterOutput('{"subject": "Business proposal", "body": "Hi Sam,\\n\\nThank you for your time. I have attached');
   assert.equal(cut?.subject, "Business proposal");
-  assert.equal(cut?.body, "Hi Rifat,\n\nThank you for your time. I have attached");
+  assert.equal(cut?.body, "Hi Sam,\n\nThank you for your time. I have attached");
   const full = parseWriterOutput('```json\n{"subject": "", "body": "Hi,\\nYes."}\n```');
   assert.equal(full?.body, "Hi,\nYes.");
   assert.equal(parseWriterOutput("Hi Sam,\nThanks.")?.body, "Hi Sam,\nThanks.");

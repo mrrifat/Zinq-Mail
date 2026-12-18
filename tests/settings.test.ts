@@ -221,7 +221,7 @@ test("preferences: saving one setting never resets the others", async () => {
   assert.deepEqual(patch.success && patch.data, { aiAssist: true }, "only what was sent comes back");
   const merged = {
     ...DEFAULT_USER_PREFERENCES,
-    signatures: [{ id: "s1", name: "Work", content: "Rifat" }],
+    signatures: [{ id: "s1", name: "Work", content: "Sam" }],
     defaultNewSignatureId: "s1",
     signatureOnReply: false,
     ...(patch.success ? patch.data : {}),

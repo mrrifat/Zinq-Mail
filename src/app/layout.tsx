@@ -56,10 +56,8 @@ export const metadata: Metadata = {
   },
   description: DEFAULT_DESCRIPTION,
   applicationName: "Zinq Mail",
-  authors: [
-    { name: "Md Rokonuzzaman Rifat", url: "https://github.com/mrrifat" },
-  ],
-  creator: "Md Rokonuzzaman Rifat",
+  authors: [{ name: "Zinq Mail", url: "https://zinqmail.com" }],
+  creator: "Zinq Mail",
   publisher: "Zinq Mail",
   icons: {
     icon: [

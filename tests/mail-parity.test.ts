@@ -472,7 +472,7 @@ test("booking page: repeating events keep their time busy every time they happen
   assert.deepEqual(iso(repeatStarts(start, "RRULE:FREQ=DAILY;UNTIL=20261215T235959Z", from, to)), ["2026-12-14T10:00", "2026-12-15T10:00"]);
   assert.deepEqual(iso(repeatStarts(Date.UTC(2026, 10, 20, 9), "RRULE:FREQ=MONTHLY", from, to)), ["2026-12-20T09:00"]);
 
-  const url = googleCalendarUrl("Intro call with Rifat", "2026-12-21T10:00:00.000Z", "2026-12-21T10:30:00.000Z", "Booked");
+  const url = googleCalendarUrl("Intro call with Sam", "2026-12-21T10:00:00.000Z", "2026-12-21T10:30:00.000Z", "Booked");
   assert.ok(url.includes("dates=20261221T100000Z%2F20261221T103000Z"));
   const ics = bookingIcs("Intro, call", "2026-12-21T10:00:00.000Z", "2026-12-21T10:30:00.000Z", "Line one\nLine two");
   assert.ok(ics.includes("DTSTART:20261221T100000Z") && ics.includes("SUMMARY:Intro\\, call") && ics.includes("DESCRIPTION:Line one\\nLine two"));

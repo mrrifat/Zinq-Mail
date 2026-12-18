@@ -135,9 +135,9 @@ test("free-mail controls: blocks, throwaway addresses, reserved names", () => {
   assert.equal(isIpBlocked(db, "203.0.113.9"), true);
   assert.equal(isIpBlocked(db, "198.51.100.1"), false);
   assert.equal(isReservedFreeName(db, "admin"), true);
-  assert.equal(isReservedFreeName(db, "rokon-shop"), false);
-  addReservedName(db, "Rokon-Shop", "staff@zinqmail.com");
-  assert.equal(isReservedFreeName(db, "rokon-shop"), true);
+  assert.equal(isReservedFreeName(db, "acme-shop"), false);
+  addReservedName(db, "Acme-Shop", "staff@zinqmail.com");
+  assert.equal(isReservedFreeName(db, "acme-shop"), true);
 });
 
 test("announcements show for everyone or one organisation, and end", () => {
