@@ -50,7 +50,7 @@ function smtpSend(from, to, subject, body) {
 
 const me = await call("GET", "/api/auth/me");
 const domainId = me.data?.domains?.[0]?.id;
-await call("POST", "/api/auth/register", { name: "Rokon", username: "rokon", domainId, password: "Sm0ke-test-pass" });
+await call("POST", "/api/auth/register", { name: "Owner", username: "owner", domainId, password: "Sm0ke-test-pass" });
 await call("POST", "/api/auth/logout");
 cookie = "";
 await call("POST", "/api/auth/login", { email: "owner@zinqmail.com", password: "Sm0ke-test-pass" });
@@ -81,7 +81,7 @@ if (first) {
 }
 
 // Sending
-const sent = await call("POST", "/api/messages", { to: ["someone@yandex.com"], subject: "Outbound smoke", textBody: "hi", htmlBody: "<p>hi</p>" });
+const sent = await call("POST", "/api/messages", { to: ["someone@example.net"], subject: "Outbound smoke", textBody: "hi", htmlBody: "<p>hi</p>" });
 results.push({ ok: JSON.stringify(sent.data).includes("relayed") || JSON.stringify(sent.data).includes("queued") || JSON.stringify(sent.data).includes("mx_sent"), status: "check", method: "CHECK", path: "send reports delivery outcome", err: JSON.stringify(sent.data).slice(0, 220) });
 await call("POST", "/api/messages", { to: ["owner@zinqmail.com"], subject: "Internal smoke", textBody: "to myself" });
 await call("POST", "/api/messages", { to: ["x@example.com"], subject: "Draft smoke", textBody: "draft", isDraft: true });
@@ -108,7 +108,7 @@ await call("GET", "/api/scheduled");
 
 // Settings
 for (const p of ["/api/settings/preferences", "/api/settings/addresses", "/api/settings/app-passwords", "/api/settings/developer", "/api/settings/rules", "/api/settings/sender-lists", "/api/sessions", "/api/pgp"]) await call("GET", p);
-await call("PATCH", "/api/settings", { name: "Rokon R", signature: "-- Rokon" }, { expect: [200, 204, 405] });
+await call("PATCH", "/api/settings", { name: "Owner R", signature: "-- Owner" }, { expect: [200, 204, 405] });
 await call("PUT", "/api/settings/preferences", { density: "compact" }, { expect: [200, 400, 405] });
 await call("PATCH", "/api/settings/preferences", { density: "compact" }, { expect: [200, 400, 405] });
 await call("POST", "/api/settings/rules", { name: "Clients", conditions: [{ field: "from", op: "contains", value: "example.org" }], actions: [{ type: "star" }], enabled: true }, { expect: [200, 201, 400] });
@@ -129,7 +129,7 @@ results.push({ ok: /^550/m.test(nobody) || /^5\d\d/m.test(nobody), status: "smtp
 await new Promise((r) => setTimeout(r, 1500));
 const inbox2 = await call("GET", "/api/messages?folder=inbox");
 const subs = (inbox2.data?.messages || []).map((m) => m.subject);
-results.push({ ok: subs.includes("Alias smoke"), status: "check", method: "CHECK", path: "support@ mail lands in rokon inbox", err: subs.join(", ").slice(0, 200) });
+results.push({ ok: subs.includes("Alias smoke"), status: "check", method: "CHECK", path: "support@ mail lands in owner inbox", err: subs.join(", ").slice(0, 200) });
 const userId = u.data?.user?.id || u.data?.id;
 if (userId) {
   await call("PATCH", `/api/admin/users/${userId}`, { role: "admin" }, { expect: [200, 400] });

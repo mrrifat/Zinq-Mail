@@ -59,24 +59,24 @@ function imapLogin(user, pass) {
 }
 
 // 1. Security log + sign-in alert
-let rok = (await req("", "POST", "/api/auth/login", { email: "owner@zinqmail.com", password: PASS })).cookie;
-const log1 = await req(rok, "GET", "/api/settings/security-log");
+let own = (await req("", "POST", "/api/auth/login", { email: "owner@zinqmail.com", password: PASS })).cookie;
+const log1 = await req(own, "GET", "/api/settings/security-log");
 check("security log lists the sign-in", log1.status === 200 && log1.data.events?.some((e) => e.type === "login.success"), log1.status);
 await req("", "POST", "/api/auth/login", { email: "owner@zinqmail.com", password: "wrong" });
 const newDev = await req("", "POST", "/api/auth/login", { email: "owner@zinqmail.com", password: PASS }, { "user-agent": UA_WIN, "x-forwarded-for": "203.0.113.50" });
 check("sign-in from a new device works", newDev.status === 200, newDev.status);
 await sleep(300);
-const inbox = (await req(rok, "GET", "/api/messages?folder=inbox")).data?.messages || [];
+const inbox = (await req(own, "GET", "/api/messages?folder=inbox")).data?.messages || [];
 check("new-device alert lands in the inbox", inbox.some((m) => /New sign-in to owner@zinqmail\.com/.test(m.subject)), inbox.length);
-const log2 = (await req(rok, "GET", "/api/settings/security-log")).data.events || [];
+const log2 = (await req(own, "GET", "/api/settings/security-log")).data.events || [];
 check("log has failed and new-device events", log2.some((e) => e.type === "login.failed") && log2.some((e) => e.type === "login.new_device"), log2.map((e) => e.type).join(","));
 
 // 2. Require 2FA
-const early = await req(rok, "PUT", "/api/admin/security", { require2fa: true });
+const early = await req(own, "PUT", "/api/admin/security", { require2fa: true });
 check("admin without 2FA can't require it", early.status === 400, early.status);
-const s = await req(rok, "POST", "/api/settings/2fa");
-await req(rok, "PUT", "/api/settings/2fa", { code: totp(s.data.secret) });
-const req2fa = await req(rok, "PUT", "/api/admin/security", { require2fa: true });
+const s = await req(own, "POST", "/api/settings/2fa");
+await req(own, "PUT", "/api/settings/2fa", { code: totp(s.data.secret) });
+const req2fa = await req(own, "PUT", "/api/admin/security", { require2fa: true });
 check("admin with 2FA turns on 'require 2FA'", req2fa.status === 200 && req2fa.data.policy?.require2fa === true, req2fa.status + JSON.stringify(req2fa.data).slice(0, 100));
 const anaLogin = await req("", "POST", "/api/auth/login", { email: "ana@zinqmail.com", password: ANA_PASS });
 check("member without 2FA must set it up", anaLogin.status === 401 && anaLogin.data.requires2faSetup && anaLogin.data.setupToken, anaLogin.status);
@@ -93,9 +93,9 @@ const anaAdmin = await req(ana, "GET", "/api/admin/security");
 check("member can't read org security settings", anaAdmin.status === 403, anaAdmin.status);
 
 // 3. IP allowlist
-const lockout = await req(rok, "PUT", "/api/admin/security", { ipAllowlist: "203.0.113.0/24" });
+const lockout = await req(own, "PUT", "/api/admin/security", { ipAllowlist: "203.0.113.0/24" });
 check("allowlist that excludes your own IP is refused", lockout.status === 400, lockout.status);
-const allow = await req(rok, "PUT", "/api/admin/security", { ipAllowlist: "203.0.113.0/24\n2001:db8::/32" }, { "x-forwarded-for": "203.0.113.7" });
+const allow = await req(own, "PUT", "/api/admin/security", { ipAllowlist: "203.0.113.0/24\n2001:db8::/32" }, { "x-forwarded-for": "203.0.113.7" });
 check("allowlist saved", allow.status === 200 && allow.data.policy?.ipAllowlist?.length === 2, allow.status + JSON.stringify(allow.data).slice(0, 120));
 const blocked = await req("", "POST", "/api/auth/login", { email: "ana@zinqmail.com", password: ANA_PASS, totpCode: totp(st.data.secret) }, { "x-forwarded-for": "198.51.100.99" });
 check("sign-in from outside the allowlist is blocked", blocked.status === 403, blocked.status);
@@ -104,15 +104,15 @@ check("existing session stops working outside the allowlist", sessOutside.status
 const inside = await req("", "POST", "/api/auth/login", { email: "ana@zinqmail.com", password: ANA_PASS, totpCode: totp(st.data.secret) }, { "x-forwarded-for": "203.0.113.20" });
 check("sign-in from inside the allowlist works", inside.status === 200, inside.status);
 check("IMAP from outside the allowlist refused (127.0.0.1)", !(await imapLogin("owner@zinqmail.com", PASS)), "");
-const orgSec = await req(rok, "GET", "/api/admin/security", undefined, { "x-forwarded-for": "203.0.113.7" });
+const orgSec = await req(own, "GET", "/api/admin/security", undefined, { "x-forwarded-for": "203.0.113.7" });
 check("org log shows blocked sign-in and policy changes", orgSec.status === 200 && ["login.blocked_ip", "org.require_2fa", "org.ip_allowlist"].every((t) => orgSec.data.events.some((e) => e.type === t)), orgSec.data.events?.map((e) => e.type).slice(0, 12).join(","));
-const reset = await req(rok, "PUT", "/api/admin/security", { ipAllowlist: "", require2fa: false }, { "x-forwarded-for": "203.0.113.7" });
+const reset = await req(own, "PUT", "/api/admin/security", { ipAllowlist: "", require2fa: false }, { "x-forwarded-for": "203.0.113.7" });
 check("policy reset", reset.status === 200 && reset.data.policy.ipAllowlist.length === 0 && !reset.data.policy.require2fa, reset.status);
-await req(rok, "DELETE", "/api/settings/2fa", { password: PASS });
+await req(own, "DELETE", "/api/settings/2fa", { password: PASS });
 await req(ana, "DELETE", "/api/settings/2fa", { password: ANA_PASS });
 
 // 4. Phishing banner + S/MIME
-rok = (await req("", "POST", "/api/auth/login", { email: "owner@zinqmail.com", password: PASS })).cookie;
+own = (await req("", "POST", "/api/auth/login", { email: "owner@zinqmail.com", password: PASS })).cookie;
 await smtpRaw("ceo@zinqmai1.com", "owner@zinqmail.com", `From: CEO <ceo@zinqmai1.com>\nTo: owner@zinqmail.com\nSubject: Urgent wire ${Date.now()}\nMessage-ID: <${Date.now()}@phish.test>\n\nPlease pay this invoice today.`);
 let signedOk = false;
 try {
@@ -124,20 +124,20 @@ try {
   signedOk = true;
 } catch (e) { check("openssl available for S/MIME test", false, e.message); }
 await sleep(800);
-const box = (await req(rok, "GET", "/api/messages?folder=inbox")).data?.messages || [];
+const box = (await req(own, "GET", "/api/messages?folder=inbox")).data?.messages || [];
 const phish = box.find((m) => /Urgent wire/.test(m.subject));
-const phishDetail = phish ? (await req(rok, "GET", `/api/messages/${phish.id}`)).data : null;
+const phishDetail = phish ? (await req(own, "GET", `/api/messages/${phish.id}`)).data : null;
 check("lookalike-domain mail gets a danger banner", phishDetail?.message?.risk?.level === "danger", JSON.stringify(phishDetail?.message?.risk || phish?.id || "not delivered").slice(0, 160));
 if (signedOk) {
   const sm = box.find((m) => m.subject === "Signed smoke");
-  const smDetail = sm ? (await req(rok, "GET", `/api/messages/${sm.id}`)).data : null;
+  const smDetail = sm ? (await req(own, "GET", `/api/messages/${sm.id}`)).data : null;
   check("S/MIME signed mail is checked", smDetail?.message?.smime?.status === "signed_untrusted" && smDetail.message.smime.signerEmail === "signer@example.org.test", JSON.stringify(smDetail?.message?.smime || sm?.id || "not delivered").slice(0, 160));
 }
 
 // 5. Passkey endpoints
-const pk = await req(rok, "GET", "/api/settings/passkeys");
+const pk = await req(own, "GET", "/api/settings/passkeys");
 check("passkey list works", pk.status === 200 && Array.isArray(pk.data.passkeys), pk.status);
-const regOpt = await req(rok, "POST", "/api/settings/passkeys", { step: "options" });
+const regOpt = await req(own, "POST", "/api/settings/passkeys", { step: "options" });
 check("passkey registration options", regOpt.status === 200 && regOpt.data.options?.challenge && regOpt.data.options?.rp?.id, regOpt.status + JSON.stringify(regOpt.data).slice(0, 100));
 const authOpt = await req("", "POST", "/api/auth/passkey", { step: "options" });
 check("passkey sign-in options", authOpt.status === 200 && authOpt.data.options?.challenge, authOpt.status);

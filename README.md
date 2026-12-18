@@ -105,5 +105,3 @@ Many cloud providers block outbound port 25 by default. Mail between domains hos
 - **Core (Open Source):** Licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE). If you modify and host this software as a service over a network, you must make the modified source code available under AGPL-3.0.
 - **Enterprise Edition (`/ee`):** Files inside `/ee` are governed by a separate [commercial license](./ee/LICENSE).
 - **Trademarks:** **"Zinq"** and **"Zinq Mail"** are trademarks of **Md Rokonuzzaman Rifat**. See [TRADEMARK.md](./TRADEMARK.md) for usage rules.
-
-Created by [Md Rokonuzzaman Rifat](https://github.com/mrrifat).

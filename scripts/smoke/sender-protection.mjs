@@ -79,14 +79,14 @@ check("only one request per pause", r.status === 409, r.status);
 r = await req(pia, "GET", "/api/sending-pause");
 check("banner shows the request", Boolean(r.data?.appeal?.at), JSON.stringify(r.data));
 
-const rokon = await login("owner@zinqmail.com", "Sm0ke-test-pass");
-r = await req(rokon, "GET", "/api/superadmin/sending-health");
+const platformOwner = await login("owner@zinqmail.com", "Sm0ke-test-pass");
+r = await req(platformOwner, "GET", "/api/superadmin/sending-health");
 const row = r.data?.orgs?.find((o) => o.orgId === orgId);
 check("staff see the automatic pause and the request", row?.paused?.kind === "bounces" && /old contact list/.test(row?.paused?.appeal?.message || ""), JSON.stringify(row).slice(0, 160));
 check("shared free organisation is not listed", !r.data?.orgs?.some((o) => o.orgId === "org-zinq-free"), "");
 r = await req(pia, "GET", "/api/superadmin/sending-health");
 check("owner can't open the staff view", r.status === 404 || r.status === 403, r.status);
-r = await req(rokon, "POST", "/api/superadmin/sending-health", { orgId, paused: false, reason: "List cleaned, thanks", confirm: true });
+r = await req(platformOwner, "POST", "/api/superadmin/sending-health", { orgId, paused: false, reason: "List cleaned, thanks", confirm: true });
 check("staff resume sending", r.status === 200, `${r.status} ${JSON.stringify(r.data)}`);
 r = await req(pia, "GET", "/api/sending-pause");
 check("banner gone", r.data?.paused === false, JSON.stringify(r.data));

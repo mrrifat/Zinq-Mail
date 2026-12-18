@@ -6,7 +6,7 @@ async function req(cookie, method, path, body) {
   return { status: r.status, data, cookie: set && /zinq_session=/.test(set) ? set.split(";")[0] : cookie };
 }
 const out = [];
-// Company A (rokon)
+// Company A (owner)
 let a = (await req("", "POST", "/api/auth/login", { email: "owner@zinqmail.com", password: "Sm0ke-test-pass" })).cookie;
 const aDomains = (await req(a, "GET", "/api/domains")).data.domains;
 const aDomain = aDomains.find((d) => d.name === "zinqmail.com");

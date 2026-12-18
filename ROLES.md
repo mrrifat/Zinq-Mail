@@ -6,8 +6,8 @@ Plain-language rules. The code that enforces them is `src/lib/roles.ts`; the tes
 
 | Role | Who | How they get it |
 |---|---|---|
-| **Superadmin** (platform owner) | Rokon | Email listed in `ZINQ_SUPERADMIN_EMAILS` on the server. Needs 2FA in production. |
-| **Platform staff** | Helpers Rokon adds later (support, billing, trust & safety, ops) | Added by the superadmin on /superadmin. Each gets only the parts they need. |
+| **Superadmin** (platform owner) | Project owner | Email listed in `ZINQ_SUPERADMIN_EMAILS` on the server. Needs 2FA in production. |
+| **Platform staff** | Helpers the owner adds later (support, billing, trust & safety, ops) | Added by the superadmin on /superadmin. Each gets only the parts they need. |
 | **Organization owner** | The person who created a business organization | Signs up for a business plan, or creates an organization from a free/personal account. |
 | **Organization admin** | People the owner trusts to run the mailboxes | Made admin by an owner. |
 | **Organization member** | Everyone else in a business | Mailbox created by an owner or admin. |
@@ -46,7 +46,7 @@ Safety rules the code always keeps:
 - Nobody in the shared Zinq Free space is ever treated as an admin, whatever their row says, so a free user can never see or manage other free users.
 - Every query stays inside the caller's own organization (see AGENTS.md rule 3).
 
-## Superadmin duties (Rokon)
+## Superadmin duties
 
 1. Keep 2FA on for your account; /superadmin refuses without it.
 2. Watch /superadmin: new organizations, abuse reports, blocked IPs, failed jobs.
