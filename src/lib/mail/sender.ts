@@ -144,7 +144,11 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
         );
       }
     }
-    if (TIER_LIMITS[individualTier].footer && !input.rawMessage) {
+    if (TIER_LIMITS[individualTier].footer) {
+      // Mail from an app (SMTP) arrives as a finished raw message. On Free,
+      // drop it and rebuild from the parsed parts so the footer is added the
+      // same way as in webmail.
+      input.rawMessage = undefined;
       input.textBody = `${input.textBody || ""}\n\n--\n${FREE_FOOTER_TEXT}`;
       if (input.htmlBody) input.htmlBody = `${input.htmlBody}${FREE_FOOTER_HTML}`;
     }
