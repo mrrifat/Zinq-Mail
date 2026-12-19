@@ -306,3 +306,64 @@ test("failed passkey checks explain the reason in plain words", () => {
   assert.match(passkeyFailureMessage(new Error("Response counter value 0 was lower than expected")), /copy/);
   assert.match(passkeyFailureMessage(new Error("boom")), /add it again/);
 });
+
+import crypto from "node:crypto";
+import { verifyAuthenticationResponse } from "@simplewebauthn/server";
+
+test("passkey ECDSA P-256 authentication verifies end-to-end without ASN.1 schema mismatch", async () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const jwk = publicKey.export({ format: "jwk" });
+  const x = Buffer.from(jwk.x!, "base64url");
+  const y = Buffer.from(jwk.y!, "base64url");
+  // COSE_Key for ES256 P-256: { 1: 2 (EC2), 3: -7 (ES256), -1: 1 (P-256), -2: x, -3: y }
+  const cosePublicKey = Buffer.concat([
+    Buffer.from("a5010203262001215820", "hex"),
+    x,
+    Buffer.from("225820", "hex"),
+    y,
+  ]);
+
+  const rpID = "zinqmail.com";
+  const origin = "https://app.zinqmail.com";
+  const challenge = crypto.randomBytes(32).toString("base64url");
+  const credId = crypto.randomBytes(16).toString("base64url");
+
+  const rpIdHash = crypto.createHash("sha256").update(rpID).digest();
+  const flags = Buffer.from([0x05]); // UP (0x01) | UV (0x04)
+  const counterBuf = Buffer.alloc(4);
+  counterBuf.writeUInt32BE(1, 0);
+  const authenticatorData = Buffer.concat([rpIdHash, flags, counterBuf]);
+
+  const clientDataJSON = Buffer.from(
+    JSON.stringify({ type: "webauthn.get", challenge, origin, crossOrigin: false })
+  );
+  const clientDataHash = crypto.createHash("sha256").update(clientDataJSON).digest();
+  const signature = crypto.sign("sha256", Buffer.concat([authenticatorData, clientDataHash]), privateKey);
+
+  const verification = await verifyAuthenticationResponse({
+    response: {
+      id: credId,
+      rawId: credId,
+      type: "public-key",
+      clientExtensionResults: {},
+      response: {
+        authenticatorData: authenticatorData.toString("base64url"),
+        clientDataJSON: clientDataJSON.toString("base64url"),
+        signature: signature.toString("base64url"),
+      },
+    },
+    expectedChallenge: challenge,
+    expectedOrigin: origin,
+    expectedRPID: rpID,
+    credential: {
+      id: credId,
+      publicKey: new Uint8Array(cosePublicKey),
+      counter: 0,
+      transports: ["internal"],
+    },
+    requireUserVerification: true,
+  });
+
+  assert.equal(verification.verified, true);
+  assert.equal(verification.authenticationInfo.newCounter, 1);
+});
