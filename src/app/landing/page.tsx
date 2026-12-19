@@ -43,13 +43,13 @@ export const metadata: Metadata = {
     type: "website",
     url: "/",
     siteName: "Zinq Mail",
-    title: "Add 50 people. Pay the same. | Zinq Mail",
+    title: "Business email at one flat price | Zinq Mail",
     description: DESCRIPTION,
     images: [{ url: "/og-image.png?v=2", width: 1200, height: 630, alt: "Zinq Mail" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Add 50 people. Pay the same. | Zinq Mail",
+    title: "Business email at one flat price | Zinq Mail",
     description: DESCRIPTION,
     images: ["/og-image.png?v=2"],
   },
@@ -152,7 +152,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <h1 className="font-display text-[40px] font-semibold leading-[1.07] tracking-[-0.02em] sm:text-[56px]">
-                Business email at one flat price. Add people, pay the same.
+                Business email on your own domain, at one flat price
               </h1>
               <p className="mt-5 text-[18px] leading-[1.55] text-[#4B5563]">
                 Email on your own domain for up to 15 people at $19 a month.
@@ -199,6 +199,33 @@ export default function LandingPage() {
                 className="h-auto w-full"
               />
             </div>
+          </div>
+        </section>
+
+        {/* ---------------------------------------------------------- */}
+        {/* Why teams switch: four checkable reasons                   */}
+        {/* ---------------------------------------------------------- */}
+        <section aria-labelledby="why-heading" className="border-t border-[#E5E7EB] py-16 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <h2
+              id="why-heading"
+              className="max-w-2xl font-display text-[32px] font-semibold leading-[1.18] tracking-[-0.015em]"
+            >
+              Why teams move their email to Zinq
+            </h2>
+            <dl className="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["The bill stops growing with every hire", "A 25-person team pays $49 a month on Zinq Business. On Google Workspace Business Starter the same team pays $175."],
+                ["Your old mail comes with you", "Copy folders and messages from Gmail, Microsoft 365 or any IMAP provider in the background. Nothing changes for your team until you switch one DNS record."],
+                ["Nobody is reading it", "No ads, no profiling, and your mail is never used to train AI. Known tracking pixels are stripped out of every email."],
+                ["You can always leave", "Anyone can download their mailbox as a standard .mbox file at any time, or you can run the same open-source software on your own server."],
+              ].map(([t, d]) => (
+                <div key={t} className="border-t border-[#E5E7EB] pt-5">
+                  <dt className="text-[15px] font-semibold text-[#111827]">{t}</dt>
+                  <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">{d}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 
