@@ -117,7 +117,14 @@ export async function POST(req: NextRequest) {
       : "2025-03-26";
     return jsonRpcResult(id, {
       protocolVersion,
-      serverInfo: { name: "zinq-mail-mcp", version: "1.1.0" },
+      serverInfo: {
+        name: "zinq-mail-mcp",
+        title: "Zinq Mail",
+        version: "1.1.0",
+        icons: [
+          { src: "https://zinqmail.com/mcp-icon.png", mimeType: "image/png", sizes: ["256x256"] },
+        ],
+      },
       capabilities: { tools: {} },
     });
   }
