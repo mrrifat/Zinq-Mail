@@ -66,7 +66,7 @@ export function ReferCard({ compact = false }: { compact?: boolean }) {
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-[var(--env-muted)]">
             {data?.rewardIsPersonal
-              ? `Share your link. When a team you referred pays for Zinq, you get a month of Zinq Personal free (10 GB, no footer, mail apps), up to ${data.maxMonths} months. It ends on its own, nothing to pay.`
+              ? `Share your link. When a team you referred pays for Zinq, you get a month of Zinq Personal free (10 GB, no footer, extra addresses), up to ${data.maxMonths} months. It ends on its own, nothing to pay.`
               : `Share your link. When a team you referred pays for Zinq, you get one month free, up to ${data?.maxMonths ?? 12} months.`}
             {!compact && !data?.rewardIsPersonal && " It is added on its own: a longer trial or prepaid year, or your next monthly payment refunded."}
           </p>

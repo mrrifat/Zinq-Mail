@@ -188,7 +188,7 @@ function personalEmail(kind: "personal_activated" | "payment_failed" | "canceled
       subject: "Welcome to Zinq Personal",
       paragraphs: [
         "Your $2/month Zinq Personal plan is now active. Your mail, contacts, calendar and password are unchanged.",
-        "You now have 10 GB storage, both free-domain addresses in one inbox, up to 5 extra aliases, 20 throwaway addresses, tagged addresses, a booking page, 25 MB attachments, mail apps (IMAP/SMTP), no Zinq footer and priority support.",
+        "You now have 10 GB storage, both free-domain addresses in one inbox, up to 5 extra aliases, 20 throwaway addresses, tagged addresses, a booking page, 25 MB attachments, no Zinq footer and priority support.",
       ],
       action: { label: "Explore your new features", url: `${url}settings?tab=addresses&personal=success` },
       footnote: "Your payment receipt comes separately from Creem, our payment partner.",

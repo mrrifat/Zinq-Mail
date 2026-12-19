@@ -7,7 +7,7 @@
  *   storage    1 GB            10 GB
  *   addresses  one + held      both free domains into one inbox + 5 aliases
  *   footer     "Sent with"     none
- *   mail apps  webmail only    IMAP/SMTP
+ *   mail apps  IMAP/SMTP       IMAP/SMTP
  *   attach     10 MB           25 MB
  *
  * State lives in a side table created lazily.
@@ -34,7 +34,7 @@ export const TIER_LIMITS: Record<
     mailApps: boolean;
   }
 > = {
-  free: { storageBytes: 1 * GB, attachmentBytes: 10 * MB, extraAliases: 0, footer: true, mailApps: false },
+  free: { storageBytes: 1 * GB, attachmentBytes: 10 * MB, extraAliases: 0, footer: true, mailApps: true },
   personal: { storageBytes: 10 * GB, attachmentBytes: 25 * MB, extraAliases: 5, footer: false, mailApps: true },
 };
 

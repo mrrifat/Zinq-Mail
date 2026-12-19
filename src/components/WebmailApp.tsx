@@ -2766,7 +2766,7 @@ export function WebmailApp({
                 href="/settings?tab=addresses"
                 className="block p-2 rounded-lg border border-[var(--env-sidebar-border)] text-[11px] text-[var(--env-sidebar-muted)] hover:bg-[var(--env-row-hover)] transition"
               >
-                <span className="font-semibold text-[var(--env-sidebar-fg)]">Upgrade to Personal</span> for $2/mo: 10 GB, no footer, mail apps. Or use your own domain.
+                <span className="font-semibold text-[var(--env-sidebar-fg)]">Upgrade to Personal</span> for $2/mo: 10 GB, no footer, extra addresses. Or use your own domain.
               </Link>
             )}
             {individualTier === "personal" && (

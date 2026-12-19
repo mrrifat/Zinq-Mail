@@ -46,7 +46,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     heading: "The Service",
     blocks: [
-      `Zinq Mail is hosted email. Zinq Free gives one personal inbox with an @zinqmail.app or @zinq.im address and ${freeGb} GB of storage; the same name on the other domain is held for the account holder. Zinq Personal ($${PERSONAL_PRICE_MONTHLY_USD} a month) adds ${personalGb} GB of storage, mail apps over IMAP and SMTP, extra addresses and no footer on outgoing mail.`,
+      `Zinq Mail is hosted email. Zinq Free gives one personal inbox with an @zinqmail.app or @zinq.im address and ${freeGb} GB of storage; the same name on the other domain is held for the account holder. Zinq Personal ($${PERSONAL_PRICE_MONTHLY_USD} a month) adds ${personalGb} GB of storage, extra addresses and no footer on outgoing mail. Both work in webmail and in mail apps over IMAP and SMTP.`,
       "Zinq Cloud plans (Solo, Team, Business, Scale, Enterprise) give mailboxes on domains you own. Mailbox, storage and domain limits and prices for each plan are listed on our [Pricing](/pricing) page.",
       "The open-source Zinq Mail software (AGPL-3.0) is separate. These Terms do not apply to copies you host yourself.",
     ],

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getIndividualTier } from "../free/personal";
+import { getIndividualTier, TIER_LIMITS } from "../free/personal";
 import type { DatabaseSync } from "node:sqlite";
 import { hashPassword, verifyPassword } from "../auth";
 import { getOrgSecurityPolicy, isIpAllowed } from "../security/org-policy";
@@ -91,11 +91,10 @@ export async function verifyMailCredentials(
     return fail();
   }
 
-  // Zinq Free is webmail only; mail apps (IMAP/SMTP) come with Zinq Personal.
-  if (
-    (options.service === "imap" || options.service === "smtp") &&
-    getIndividualTier(db, user) === "free"
-  ) {
+  // Mail apps (IMAP/SMTP) per individual tier; see TIER_LIMITS. Both tiers
+  // allow them today; sending limits still apply through sendEmail.
+  const tier = getIndividualTier(db, user);
+  if ((options.service === "imap" || options.service === "smtp") && tier && !TIER_LIMITS[tier].mailApps) {
     return null;
   }
 

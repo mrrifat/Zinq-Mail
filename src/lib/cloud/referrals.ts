@@ -180,7 +180,7 @@ function tellReferrer(db: DatabaseSync, userId: string, plan: RewardPlan) {
     const how: Record<RewardPlan, string> = {
       added: "We've already added it: your trial or prepaid year now runs 30 days longer.",
       personal:
-        "We've already added it: you have Zinq Personal for 30 more days (10 GB, no footer, mail apps). It ends on its own, nothing to pay.",
+        "We've already added it: you have Zinq Personal for 30 more days (10 GB, no footer, extra addresses). It ends on its own, nothing to pay.",
       monthly: "Your next monthly Zinq payment will be refunded in full, automatically. You don't need to do anything.",
       yearly: `Free months add up on your account. Once you have ${REFERRAL_MAX_MONTHS}, your next yearly payment is refunded in full, automatically.`,
       later: "It's saved on your account and is added as soon as you start a team on Zinq.",

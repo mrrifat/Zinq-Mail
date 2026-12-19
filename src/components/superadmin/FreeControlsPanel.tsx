@@ -869,9 +869,9 @@ export function FreeControlsPanel({
                           {pendingAction === "purge_now"
                             ? "Permanently deletes this mailbox, all messages, attachments and sessions, and retires the address so nobody else can register it."
                             : pendingAction === "grant_personal"
-                              ? "Grants Zinq Personal (10 GB, 25 MB attachments, IMAP/SMTP, no footer, held address active) for the chosen number of days."
+                              ? "Grants Zinq Personal (10 GB, 25 MB attachments, no footer, held address active) for the chosen number of days."
                               : pendingAction === "revoke_personal"
-                                ? "Returns the account to Zinq Free (1 GB, webmail only) and holds its extra free-domain addresses."
+                                ? "Returns the account to Zinq Free (1 GB, footer on sent mail) and holds its extra free-domain addresses."
                                 : pendingAction === "schedule_delete"
                                   ? "Suspends the account, ends all sessions, and schedules permanent deletion in 14 days."
                                   : "Saved in the platform audit log and visible in the person's security log."}

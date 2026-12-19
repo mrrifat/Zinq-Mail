@@ -346,7 +346,7 @@ export function SectionAccount({
         </SettingRow>
         {individualTier === "free" && (
           <div className="py-3 text-[13px] text-[var(--env-muted)]">
-            Need more space? Personal is $2/month for 10 GB, with no footer and mail apps.
+            Need more space? Personal is $2/month for 10 GB, with no footer and extra addresses.
           </div>
         )}
         <div className="py-3.5 space-y-2">

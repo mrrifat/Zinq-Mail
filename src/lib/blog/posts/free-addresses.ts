@@ -17,7 +17,7 @@ export const freeAddressesPost: BlogPost = {
   draft: !FREE_MAIL_ENABLED,
   faq: [
     { q: "Is the free Zinq Mail address really free?", a: "Yes. One address on zinqmail.app or zinq.im with 1 GB of storage and webmail." },
-    { q: "Can I use my free address in Apple Mail or Outlook?", a: "Mail apps (IMAP and SMTP) come with the $2 Personal plan. The free plan uses webmail, which works on any device." },
+    { q: "Can I use my free address in Apple Mail or Outlook?", a: "Yes. Both the free plan and Personal work in any mail app over IMAP and SMTP, as well as in our webmail." },
     { q: "Can I get a free address on my own domain?", a: "No. Your own domain is on our [business plans](/pricing)." },
   ],
   body: [
@@ -47,7 +47,7 @@ export const freeAddressesPost: BlogPost = {
         ["Addresses", "One, on one domain", "Your name on both zinqmail.app and zinq.im"],
         ["Storage", "1 GB", "10 GB"],
         ["Aliases", "None", "About 5"],
-        ["Mail apps (IMAP/SMTP)", "Webmail only", "Any app: Apple Mail, Outlook, Thunderbird, phone"],
+        ["Mail apps (IMAP/SMTP)", "Any app: Apple Mail, Outlook, Thunderbird, phone", "Any app: Apple Mail, Outlook, Thunderbird, phone"],
         ["Attachments", "10 MB", "25 MB"],
         ["Footer on sent mail", "Yes", "No"],
         ["Support", "Standard", "Priority"],

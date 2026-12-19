@@ -164,7 +164,7 @@ function ZinqFreeSignupForm() {
               A free, private address. No ads.
             </h1>
             <p className="text-[13px] text-[#4B5563] mt-1">
-              1 GB storage and access from any mail app. Pick @zinqmail.app or @zinq.im; the same name on the other one is held for you so nobody else can take it.
+              1 GB storage, webmail, and Apple Mail, Outlook or any phone mail app. Pick @zinqmail.app or @zinq.im; the same name on the other one is held for you so nobody else can take it.
             </p>
           </div>
 

@@ -27,7 +27,6 @@ const PERSONAL = TIER_LIMITS.personal;
 type Copy = {
   title: string;
   description: string;
-  eyebrow: string;
   headline: string;
   sub: string;
   why: { h: string; p: string }[];
@@ -37,8 +36,7 @@ const COPY: Record<FreeDomain, Copy> = {
   "zinqmail.app": {
     title: "Free Email Address @zinqmail.app | Zinq Mail",
     description:
-      "Get a free personal email address like you@zinqmail.app: 1 GB storage, no ads, no tracking, webmail on any device. Your name is also held on zinq.im.",
-    eyebrow: "Free personal email",
+      "Get a free personal email address like you@zinqmail.app: 1 GB storage, no ads, no tracking, webmail or any mail app. Your name is also held on zinq.im.",
     headline: "A free email address that says what it is.",
     sub: "you@zinqmail.app is short, easy to spell out loud and clearly an email address. Free for one person. No ads, and we never read your mail to sell anything.",
     why: [
@@ -51,7 +49,6 @@ const COPY: Record<FreeDomain, Copy> = {
     title: "Free Short Email Address @zinq.im | Zinq Mail",
     description:
       "Claim a free short email address like you@zinq.im: one of the shortest addresses you can get. 1 GB storage, no ads, no tracking, and your name held on zinqmail.app too.",
-    eyebrow: "Free short email",
     headline: "One of the shortest email addresses you can get.",
     sub: "you@zinq.im fits on a business card, a profile and a form field. Free for one person. No ads, and we never read your mail to sell anything.",
     why: [
@@ -79,7 +76,7 @@ function faqs(domain: FreeDomain) {
     },
     {
       q: "Can I use Apple Mail, Outlook or my phone's mail app?",
-      a: `The free plan works in our webmail in any browser and on phones. Personal ($${PERSONAL_PRICE_MONTHLY_USD}/month) adds IMAP and SMTP, so you can use Apple Mail, Outlook, Thunderbird or any mail app.`,
+      a: "Yes, on the free plan too. Use our webmail in any browser, or add your address to Apple Mail, Outlook, Thunderbird or your phone's mail app over IMAP and SMTP.",
     },
     {
       q: "Can I hide my real address when I sign up for things?",
@@ -199,7 +196,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
     ["Throwaway addresses for sign-ups, switched off in one click", <Minus key="t" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, "20"],
     ["Tagged addresses (you+shop@)", <Minus key="p" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, <Check key="q" className="mx-auto h-4 w-4 text-[#B4481C]" />],
     ["Booking page: a link where people pick a free time in your calendar", <Minus key="k" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, <Check key="l" className="mx-auto h-4 w-4 text-[#B4481C]" />],
-    ["Apple Mail, Outlook, phone apps (IMAP/SMTP)", <Minus key="b" className="mx-auto h-4 w-4 text-[#9AA3AE]" />, <Check key="c" className="mx-auto h-4 w-4 text-[#B4481C]" />],
+    ["Apple Mail, Outlook, phone apps (IMAP/SMTP)", <Check key="b" className="mx-auto h-4 w-4 text-[#B4481C]" />, <Check key="c" className="mx-auto h-4 w-4 text-[#B4481C]" />],
     ['"Sent with Zinq Mail" line', "Yes", "No"],
     ["Ads", "Never", "Never"],
   ];
@@ -212,8 +209,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
 
       <main>
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 lg:pb-24 lg:pt-16">
-          <p className="text-[13px] font-medium text-[#6B7280]">{c.eyebrow}</p>
-          <h1 className="mt-3 max-w-3xl font-display text-[40px] font-semibold leading-[1.07] tracking-[-0.02em] sm:text-[56px]">
+          <h1 className="max-w-3xl font-display text-[40px] font-semibold leading-[1.07] tracking-[-0.02em] sm:text-[56px]">
             {c.headline}
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#4B5563]">{c.sub}</p>
@@ -270,7 +266,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
               Free, or ${PERSONAL_PRICE_MONTHLY_USD} a month for more
             </h2>
             <p className="mt-4 text-lg text-[#5A6370]">
-              Start free. Upgrade to Personal any time for more space and your favourite mail app.
+              Start free. Upgrade to Personal any time for more space, extra addresses and no footer.
             </p>
             <div className="mt-8 overflow-x-auto rounded-3xl border border-[#11151B]/10 bg-white">
               <table className="w-full text-left text-sm">
@@ -301,7 +297,7 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
           <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
             <div>
               <h2 id="privacy-heading" className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[40px]">
-                Free doesn&apos;t mean you&apos;re the product.
+                No ads, and nobody reading your mail
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-[#9AA3AE]">
                 No ads in your inbox and no scanning your mail to sell anything. Zinq Mail is paid for by
@@ -309,9 +305,16 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
                 what it does.
               </p>
               <ul className="mt-6 space-y-2 text-[#D5DAE0]">
-                {["Spam and virus filtering on every message", "Two-factor sign-in and passkeys", "Webmail that works on any phone or computer"].map((t) => (
-                  <li key={t} className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-[#9AA3AE]" />
+                {[
+                  "Known tracking pixels removed, and images load through our servers so senders don't see your IP address",
+                  "Spam and virus filtering on every message",
+                  "Passkeys, two-step sign-in and an email when a new device signs in",
+                  "PGP encryption in one click",
+                  "Translate an email into your language on our own servers, not at an outside company",
+                  "Webmail on any phone or computer, or the mail app you already use",
+                ].map((t) => (
+                  <li key={t} className="flex items-start gap-2">
+                    <Check className="mt-1 h-4 w-4 shrink-0 text-[#9AA3AE]" />
                     {t}
                   </li>
                 ))}
@@ -327,6 +330,29 @@ export default async function FreeDomainHome({ params }: { params: Promise<{ dom
                 className="h-auto w-full"
               />
             </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="move-heading" className="border-b border-[#11151B]/10 bg-white py-16 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <h2 id="move-heading" className="font-display text-3xl font-bold tracking-[-0.02em] sm:text-[40px]">
+              Moving from Gmail, Outlook or Yahoo
+            </h2>
+            <p className="mt-4 max-w-2xl text-lg text-[#5A6370]">
+              You don&apos;t have to switch everything on day one.
+            </p>
+            <dl className="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-3">
+              {[
+                ["Claim your name", `Pick you@${domain} in under a minute. No phone number needed.`],
+                ["Forward your old mail", "Turn on forwarding in your old account, so new mail reaches your Zinq inbox while you move over."],
+                ["Update accounts over time", "Change the address on your bank, shops and apps as you use them. When the old inbox goes quiet, you're done."],
+              ].map(([t, d]) => (
+                <div key={t} className="border-t border-[#11151B]/10 pt-5">
+                  <dt className="font-semibold">{t}</dt>
+                  <dd className="mt-1.5 text-[#5A6370]">{d}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 

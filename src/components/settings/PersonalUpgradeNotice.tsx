@@ -9,7 +9,7 @@ const INCLUDED = [
   "Up to 5 extra aliases, plus tagged addresses",
   "20 throwaway addresses you can switch off",
   "A public booking page for your calendar",
-  "Mail apps (IMAP/SMTP) and 25 MB attachments",
+  "10 GB of storage and 25 MB attachments",
   "No Zinq footer on your mail, plus priority support",
 ];
 
