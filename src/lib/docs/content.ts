@@ -544,6 +544,82 @@ max_age: 86400`,
     ],
   },
   {
+    slug: "connect-ai-assistants",
+    category: "Developer & API",
+    title: "Connect Zinq Mail to AI assistants",
+    description:
+      "Add Zinq Mail as a connector in Claude, ChatGPT or any other MCP-compatible AI app so it can read, search and send your mail when you ask.",
+    readTime: "3 min read",
+    sections: [
+      {
+        id: "overview",
+        title: "How it works",
+        paragraphs: [
+          "Zinq Mail runs a Model Context Protocol (MCP) server at https://app.zinqmail.com/api/mcp. Any AI assistant or app that supports remote MCP connectors (Claude, ChatGPT, Cursor, VS Code and others) can connect to it with OAuth: you sign in to Zinq Mail, see the permissions the assistant asks for, and approve them. The assistant never sees your Zinq Mail password, and the assistant only acts when you ask it to.",
+        ],
+        code: {
+          filename: "Connector address",
+          tabs: [{ label: "URL", language: "text", code: "https://app.zinqmail.com/api/mcp" }],
+        },
+      },
+      {
+        id: "claude",
+        title: "Connect in Claude",
+        steps: [
+          { title: "Open connector settings", body: "In Claude, open Settings > Connectors (claude.ai/settings/connectors)." },
+          { title: "Add the connector", body: "Choose Add custom connector, name it Zinq Mail and paste the address above." },
+          { title: "Sign in and allow", body: "Click Add, then Connect, sign in to Zinq Mail and approve the permissions. It then works in Claude on the web, desktop and phone." },
+        ],
+      },
+      {
+        id: "chatgpt",
+        title: "Connect in ChatGPT",
+        steps: [
+          { title: "Open settings", body: "In ChatGPT, open Settings > Apps and connectors. If you don't see the option to create a connector, turn on developer mode under Advanced settings first." },
+          { title: "Create the connector", body: "Create a new connector, name it Zinq Mail and paste the address above." },
+          { title: "Sign in and allow", body: "Choose OAuth sign-in, save, then sign in to Zinq Mail and approve the permissions." },
+        ],
+      },
+      {
+        id: "other-apps",
+        title: "Connect other AI apps",
+        paragraphs: [
+          "Any app that supports remote MCP servers with OAuth works the same way: add a remote (HTTP) MCP server, paste the address above, and sign in to Zinq Mail when the app asks. The app discovers sign-in automatically and registers itself, so no API key is needed.",
+          "In Zinq Mail, Settings > API, MCP & Webhooks has one-click setup and ready-made commands for Cursor, VS Code, LM Studio, Claude Code, Codex, Gemini CLI and more.",
+        ],
+      },
+      {
+        id: "tools",
+        title: "What the assistant can do",
+        table: {
+          headers: ["Tool", "What it does", "Type", "Permission"],
+          rows: [
+            ["list_messages", "Lists recent emails in inbox, sent, drafts or snoozed (up to 50).", "Read", "mail:read"],
+            ["read_message", "Reads one email's full text by its ID.", "Read", "mail:read"],
+            ["search_messages", "Searches emails by subject, sender or preview text (up to 50, trash excluded).", "Read", "mail:read"],
+            ["search_contacts", "Finds contacts by name, email or company (up to 15).", "Read", "contacts:read"],
+            ["send_email", "Sends a plain-text email from your address right away. It can't be undone.", "Write", "mail:send"],
+            ["create_calendar_event", "Adds an event to your default calendar.", "Write", "calendar:write"],
+          ],
+        },
+      },
+      {
+        id: "permissions",
+        title: "Permissions and revoking access",
+        bullets: [
+          "The assistant only gets the permissions you approve on the Zinq Mail sign-in screen: mail:read, mail:send, contacts:read and calendar:write.",
+          "To disconnect, open Settings > API, MCP & Webhooks in Zinq Mail and click Disconnect next to the app. This deletes its tokens immediately.",
+          "Zinq Mail does not store your AI conversations. See the privacy policy at https://zinqmail.com/privacy for details.",
+        ],
+        callout: {
+          variant: "tip",
+          title: "Ask before sending",
+          body: "Sending email is marked as an action that can't be undone, so assistants can ask you to confirm first. Check the recipients and text before you approve.",
+        },
+      },
+    ],
+  },
+  {
     slug: "api-overview",
     category: "Developer & API",
     title: "REST API overview & auth",

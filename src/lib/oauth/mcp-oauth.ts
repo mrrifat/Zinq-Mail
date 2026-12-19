@@ -402,8 +402,8 @@ export function exchangeRefreshToken(input: {
     return { ok: false, error: "invalid_grant", description: "Refresh token expired" };
   }
 
-  // Rotate token pair
-  db.prepare("UPDATE oauth_tokens SET revoked_at = ? WHERE id = ?").run(new Date().toISOString(), row.id);
+  // Rotate token pair and delete old token
+  db.prepare("DELETE FROM oauth_tokens WHERE id = ?").run(row.id);
 
   const tokens = issueTokenPair(db, {
     clientId: row.client_id,
@@ -457,10 +457,9 @@ export function revokeOAuthToken(rawToken: string): void {
   const db = getDb();
   ensureOAuthTables(db);
   const hash = sha256Hex(rawToken);
-  const now = new Date().toISOString();
   db.prepare(
-    "UPDATE oauth_tokens SET revoked_at = ? WHERE (access_token_hash = ? OR refresh_token_hash = ?) AND revoked_at = ''"
-  ).run(now, hash, hash);
+    "DELETE FROM oauth_tokens WHERE access_token_hash = ? OR refresh_token_hash = ?"
+  ).run(hash, hash);
 }
 
 export function listUserOAuthApps(userId: string): Array<{
@@ -494,8 +493,8 @@ export function revokeUserOAuthApp(tokenId: string, userId: string): boolean {
   const db = getDb();
   ensureOAuthTables(db);
   const res = db
-    .prepare("UPDATE oauth_tokens SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at = ''")
-    .run(new Date().toISOString(), tokenId, userId);
+    .prepare("DELETE FROM oauth_tokens WHERE id = ? AND user_id = ?")
+    .run(tokenId, userId);
   return res.changes > 0;
 }
 

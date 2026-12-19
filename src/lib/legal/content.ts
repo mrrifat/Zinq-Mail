@@ -10,7 +10,7 @@ import {
   AFFILIATE_MIN_PAYOUT,
 } from "@/lib/cloud/affiliate-config";
 
-export const LEGAL_EFFECTIVE_DATE = "14 December 2026";
+export const LEGAL_EFFECTIVE_DATE = "19 December 2026";
 export const LEGAL_OPERATOR = "Md Rokonuzzaman Rifat";
 export const LEGAL_CONTACT = "support@zinqmail.com";
 
@@ -284,6 +284,21 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     blocks: [
       "When you request a translation, supported browsers translate on your device first. Otherwise the email is translated on our own servers with self-hosted OPUS-MT models. Your email text is not sent to the model publishers or to any outside translation company. A translation is saved with the message so it opens instantly next time, and is deleted with the message.",
       "Translation models by [Helsinki-NLP](https://huggingface.co/Helsinki-NLP) and the [English–Bengali fine-tune by shhossain](https://huggingface.co/shhossain/opus-mt-en-to-bn) are converted to int8 for inference. Most selected models use the [Apache 2.0 licence](https://www.apache.org/licenses/LICENSE-2.0). The selected [English–German](https://huggingface.co/Helsinki-NLP/opus-mt-en-de), [Chinese–English](https://huggingface.co/Helsinki-NLP/opus-mt-zh-en) and [English–Portuguese](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-pt) models use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credits do not imply endorsement. Exact model revisions and notices are in [our source repository](https://github.com/mrrifat/Zinq-Mail/blob/main/deploy/translate/NOTICE.md).",
+    ],
+  },
+  {
+    heading: "AI assistants and connectors (MCP)",
+    blocks: [
+      "You can connect AI assistants (such as Claude, ChatGPT and other Model Context Protocol apps) to your Zinq Mail account using OAuth. When you connect an assistant, you sign in and choose which permissions (scopes) to grant: mail:read, mail:send, contacts:read and calendar:write.",
+      {
+        list: [
+          "What the assistant can access: within the permissions you approved, the assistant can list, read and search your emails, search your contacts, send email from your account, and create calendar events, only when you ask it to.",
+          "What Zinq Mail stores: we do not receive or store your AI conversations or prompts. We keep only hashed OAuth tokens (along with the connected app's name, approved scopes and timestamps) and normal technical and security access logs.",
+          "Assistant provider policies: any email, contact or calendar data sent to the assistant you connected is handled under that assistant provider's own privacy policy.",
+          "How to revoke access: open Settings > API, MCP & Webhooks (Settings > API / Developers > connected apps) and click Disconnect next to the app. Revoking access deletes the OAuth tokens immediately.",
+          `Retention and contact: OAuth tokens are kept until they expire or you revoke them, and normal access logs follow the ${RETENTION_DAYS.activityLogs}-day retention period set out in "How long we keep it" below. For questions or privacy requests, contact ${CONTACT_LINE}.`,
+        ],
+      },
     ],
   },
   {
