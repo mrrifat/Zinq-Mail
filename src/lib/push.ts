@@ -170,10 +170,49 @@ function encryptWebPushPayload(
   return Buffer.concat([header, encrypted, tag]);
 }
 
+export interface PushDeliveryResult {
+  /** Subscription id, so the UI can match or remove a device. */
+  id: string;
+  /** Push service host, such as fcm.googleapis.com. Never the full endpoint. */
+  service: string;
+  ok: boolean;
+  /** HTTP status from the push service, or null when the request never got a reply. */
+  status: number | null;
+  /** Short plain reason when delivery failed. */
+  reason?: string;
+  /** True when the push service said the device is gone and we removed it. */
+  removed?: boolean;
+  /** True when this result is for the endpoint the caller asked about. */
+  thisDevice?: boolean;
+}
+
+/** Turns a push endpoint into its service host, for display. */
+export function pushServiceName(endpoint: string): string {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return "unknown";
+  }
+}
+
+function explainPushStatus(status: number, detail: string): string {
+  const extra = detail ? ` (${detail})` : "";
+  if (status === 400) return `The push service rejected the request${extra}.`;
+  if (status === 401 || status === 403)
+    return `The push service did not accept this server's key. Turn push off and on again on that device${extra}.`;
+  if (status === 404 || status === 410)
+    return "The device is no longer subscribed, so it was removed.";
+  if (status === 413) return "The message was too large for the push service.";
+  if (status === 429) return "The push service is limiting requests. Try again in a minute.";
+  if (status >= 500) return `The push service had a problem (${status}). Try again later.`;
+  return `The push service answered ${status}${extra}.`;
+}
+
 export async function sendWebPushToUser(
   userId: string,
-  payload: { title: string; body: string; url?: string; tag?: string }
-): Promise<{ sent: number; failed: number }> {
+  payload: { title: string; body: string; url?: string; tag?: string },
+  options: { markEndpoint?: string } = {}
+): Promise<{ sent: number; failed: number; results: PushDeliveryResult[] }> {
   const db = getDb();
   const subs = db
     .prepare(
@@ -186,23 +225,34 @@ export async function sendWebPushToUser(
     auth: string;
   }>;
 
-  if (subs.length === 0) return { sent: 0, failed: 0 };
+  if (subs.length === 0) return { sent: 0, failed: 0, results: [] };
 
   const subject = process.env.ZINQ_VAPID_SUBJECT || `mailto:postmaster@${process.env.ZINQ_DEFAULT_DOMAIN || "zinq.local"}`;
   const bodyJson = JSON.stringify(payload);
   let sent = 0;
   let failed = 0;
+  const results: PushDeliveryResult[] = [];
 
   for (const sub of subs) {
+    const result: PushDeliveryResult = {
+      id: sub.id,
+      service: pushServiceName(sub.endpoint),
+      ok: false,
+      status: null,
+    };
+    if (options.markEndpoint && options.markEndpoint === sub.endpoint) {
+      result.thisDevice = true;
+    }
+    results.push(result);
     try {
-      const encrypted = encryptWebPushPayload(sub.p256dh, sub.auth, bodyJson);
-      const authHeader = createVapidAuthHeader(sub.endpoint, subject);
-
       // Push services are public HTTPS hosts; never call anything else, and never follow a redirect.
       if (!sub.endpoint.startsWith("https://") || !(await isSafePublicUrl(sub.endpoint))) {
+        result.reason = "The device's push address is not a public https address.";
         failed++;
         continue;
       }
+      const encrypted = encryptWebPushPayload(sub.p256dh, sub.auth, bodyJson);
+      const authHeader = createVapidAuthHeader(sub.endpoint, subject);
       const res = await fetch(sub.endpoint, {
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
@@ -212,22 +262,37 @@ export async function sendWebPushToUser(
           "Content-Encoding": "aes128gcm",
           "Content-Type": "application/octet-stream",
           TTL: "86400",
+          Urgency: "high",
         },
         body: new Uint8Array(encrypted),
       });
+      result.status = res.status;
 
       if (res.status === 404 || res.status === 410) {
         db.prepare("DELETE FROM push_subscriptions WHERE id = ?").run(sub.id);
+        result.removed = true;
+        result.reason = explainPushStatus(res.status, "");
         failed++;
       } else if (res.ok) {
+        result.ok = true;
         sent++;
       } else {
+        const detail = (await res.text().catch(() => ""))
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 160);
+        result.reason = explainPushStatus(res.status, detail);
         failed++;
       }
-    } catch {
+    } catch (err) {
+      const name = err instanceof Error ? err.name : "";
+      result.reason =
+        name === "TimeoutError" || name === "AbortError"
+          ? "The push service did not answer within 10 seconds."
+          : `Could not reach the push service${err instanceof Error && err.message ? ` (${err.message.slice(0, 120)})` : ""}.`;
       failed++;
     }
   }
 
-  return { sent, failed };
+  return { sent, failed, results };
 }

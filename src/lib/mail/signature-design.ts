@@ -6,7 +6,7 @@
  * Settings preview and the compose window use this too.
  */
 
-export const SIGNATURE_STYLES = ["plain", "modern", "classic", "compact"] as const;
+export const SIGNATURE_STYLES = ["plain", "modern", "classic", "compact", "html"] as const;
 export type SignatureStyle = (typeof SIGNATURE_STYLES)[number];
 
 export const SIGNATURE_STYLE_LABELS: Record<SignatureStyle, string> = {
@@ -14,7 +14,19 @@ export const SIGNATURE_STYLE_LABELS: Record<SignatureStyle, string> = {
   modern: "Modern",
   classic: "Classic",
   compact: "One line",
+  html: "HTML",
 };
+
+/** Layouts for a signature built from the person's details. */
+export const SIGNATURE_LAYOUTS = ["modern", "classic", "compact"] as const;
+export type SignatureLayout = (typeof SIGNATURE_LAYOUTS)[number];
+
+export function isLayoutStyle(style: SignatureStyle | undefined): style is SignatureLayout {
+  return style === "modern" || style === "classic" || style === "compact";
+}
+
+/** Largest custom HTML signature we keep. */
+export const SIGNATURE_HTML_MAX = 20000;
 
 export interface SignatureDesign {
   style: SignatureStyle;
@@ -25,6 +37,8 @@ export interface SignatureDesign {
   website: string;
   /** #RRGGBB */
   accent: string;
+  /** Custom HTML, used when style is "html" (pasted from a signature maker or another mail app). */
+  html?: string;
 }
 
 export const DEFAULT_SIGNATURE_ACCENT = "#B4481C";
@@ -71,6 +85,7 @@ function parts(design: SignatureDesign) {
 
 /** The signature as plain text, for the compose window and text-only mail apps. */
 export function signatureText(design: SignatureDesign): string {
+  if (design.style === "html") return htmlToText(design.html || "");
   const p = parts(design);
   const title = [p.role, p.company].filter(Boolean).join(", ");
   if (design.style === "compact") return [p.name, title, p.phone, p.websiteLabel].filter(Boolean).join(" · ");
@@ -82,6 +97,11 @@ const FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Hel
 /** The signature as email-safe HTML, or "" for a plain-text signature or one with nothing filled in. */
 export function signatureHtml(design: SignatureDesign | undefined | null): string {
   if (!design || design.style === "plain") return "";
+  if (design.style === "html") {
+    const safe = cleanSignatureHtml(design.html || "");
+    return htmlToText(safe) || /<img\b/i.test(safe)
+      ? `<div style="margin-top:16px">${safe}</div>` : "";
+  }
   const p = parts(design);
   if (!p.name && !p.role && !p.company && !p.phone && !p.website) return "";
   const title = [p.role, p.company].filter(Boolean).map(esc).join(", ");
@@ -123,4 +143,40 @@ export function signatureHtml(design: SignatureDesign | undefined | null): strin
   }
   // classic
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px"><tr><td style="border-top:2px solid ${p.accent};padding-top:10px">${inner}</td></tr></table>`;
+}
+
+/**
+ * Makes pasted signature HTML safe to keep and send: drops scripts, frames,
+ * forms, event handlers and script links, and keeps only the <body> part of a
+ * full page.
+ */
+export function cleanSignatureHtml(raw: string): string {
+  let html = (raw || "").slice(0, SIGNATURE_HTML_MAX);
+  const body = html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
+  if (body) html = body[1];
+  return html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(script|style|iframe|object|frameset|form|template|title|head|noscript)\b[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<\/?(?:script|style|iframe|object|embed|frame|frameset|form|input|button|textarea|select|meta|base|link|html|head|body|title|svg|math)\b[^>]*>/gi, "")
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(?<=[\/"'])on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/\s(href|src|action|background|formaction|xlink:href)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:(?!image\/(?:png|jpe?g|gif|webp)))[^"'\s>]*\2/gi, "")
+    .trim();
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " ", middot: "·" };
+
+/** Plain-text version of signature HTML, for the compose window and text-only mail apps. */
+export function htmlToText(html: string): string {
+  return cleanSignatureHtml(html)
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|tr|li|h[1-6]|table)>/gi, "\n")
+    .replace(/<\/t[dh]>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(#?\w+);/g, (m, e: string) => ENTITIES[e.toLowerCase()] ?? (e.startsWith("#") ? String.fromCharCode(Number(e.slice(1)) || 32) : m))
+    .split("\n")
+    .map((l) => l.replace(/[ \t]+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 4000);
 }

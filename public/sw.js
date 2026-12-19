@@ -78,13 +78,24 @@ self.addEventListener("push", (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: "/icon-192.png",
-      badge: "/favicon-48.png",
-      tag: payload.tag,
-      data: { url: payload.url || "/" },
-    })
+    Promise.all([
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        icon: "/icon-192.png",
+        badge: "/favicon-48.png",
+        tag: payload.tag,
+        data: { url: payload.url || "/" },
+      }),
+      // Tell open pages that a push arrived, so Settings can confirm a test reached this device.
+      self.clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((clients) => {
+          for (const client of clients) {
+            client.postMessage({ type: "zinq:push-received", tag: payload.tag, at: Date.now() });
+          }
+        })
+        .catch(() => {}),
+    ])
   );
 });
 

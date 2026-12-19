@@ -9,13 +9,14 @@ export const signatureItemSchema = z.object({
   // then holds its plain-text version.
   design: z
     .object({
-      style: z.enum(["plain", "modern", "classic", "compact"]),
+      style: z.enum(["plain", "modern", "classic", "compact", "html"]),
       fullName: z.string().max(80).default(""),
       role: z.string().max(80).default(""),
       company: z.string().max(80).default(""),
       phone: z.string().max(40).default(""),
       website: z.string().max(200).default(""),
       accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#B4481C"),
+      html: z.string().max(20000).optional(),
     })
     .optional(),
 });

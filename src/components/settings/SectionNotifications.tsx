@@ -12,6 +12,7 @@ import {
   SettingRow,
   ToggleSwitch,
 } from "./SettingsUi";
+import { PushDiagnostics, type PushTestRun } from "./PushDiagnostics";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -36,6 +37,9 @@ export function SectionNotifications({
   const [pushStatus, setPushStatus] = useState("");
   const [desktopStatus, setDesktopStatus] = useState("");
   const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
+  const [testRun, setTestRun] = useState<PushTestRun | null>(null);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagRefresh, setDiagRefresh] = useState(0);
   const [canInstall, setCanInstall] = useState(
     () => typeof window !== "undefined" && Boolean(window.__zinqInstallPrompt)
   );
@@ -78,9 +82,17 @@ export function SectionNotifications({
 
     const onAvail = () => setCanInstall(true);
     window.addEventListener("zinq:install-available", onAvail);
+    const onSwMessage = (e: MessageEvent) => {
+      const data = e.data as { type?: string; tag?: string } | null;
+      if (data?.type === "zinq:push-received" && data.tag === "zinq-test-push") {
+        setTestRun((run) => (run && run.arrived === "waiting" ? { ...run, arrived: "yes" } : run));
+      }
+    };
+    navigator.serviceWorker?.addEventListener("message", onSwMessage);
     return () => {
       active = false;
       window.removeEventListener("zinq:install-available", onAvail);
+      navigator.serviceWorker?.removeEventListener("message", onSwMessage);
     };
   }, []);
 
@@ -290,22 +302,55 @@ export function SectionNotifications({
       }
     } finally {
       setPushBusy(false);
+      setDiagRefresh((n) => n + 1);
     }
   }
 
   async function sendTestPush() {
     setPushStatus("");
-    const res = await fetch("/api/push/test", { method: "POST" });
-    if (res.ok) {
-      const d = (await res.json()) as { sent: number; failed: number };
-      setPushStatus(
-        d.sent > 0
-          ? `Test sent to ${d.sent} ${d.sent === 1 ? "device" : "devices"}.`
-          : "No device received the test. Turn push notifications off and on again, then retry."
-      );
-    } else {
-      setPushStatus("Could not send a test. Please try again.");
+    let endpoint: string | undefined;
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      endpoint = (await reg?.pushManager.getSubscription())?.endpoint;
+    } catch {
+      // Still send; the result just can't point at this device.
     }
+    const res = await fetch("/api/push/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      setPushStatus("Could not send a test. Check your connection and try again.");
+      return;
+    }
+    const d = (await res.json()) as Omit<PushTestRun, "arrived">;
+    const here = d.results.find((r) => r.thisDevice);
+    setTestRun({ ...d, arrived: here?.ok ? "waiting" : "not-here" });
+    setDiagOpen(true);
+    const total = d.results.length;
+    setPushStatus(
+      total === 0
+        ? "No devices are set up for push. Turn push off and on again."
+        : d.failed === 0
+        ? `Test sent to ${d.sent} ${d.sent === 1 ? "device" : "devices"}. Details below.`
+        : `Test reached ${d.sent} of ${total} ${total === 1 ? "device" : "devices"}. See below for what went wrong.`
+    );
+    if (here?.ok) {
+      const sentAt = d.sentAt;
+      setTimeout(() => {
+        setTestRun((run) =>
+          run && run.sentAt === sentAt && run.arrived === "waiting" ? { ...run, arrived: "no" } : run
+        );
+      }, 20_000);
+    }
+  }
+
+  async function resetPush() {
+    setTestRun(null);
+    await handlePushToggle(false);
+    await handlePushToggle(true);
+    setDiagRefresh((n) => n + 1);
   }
 
   async function handleInstallApp() {
@@ -356,6 +401,16 @@ export function SectionNotifications({
         {pushStatus && (
           <div className="py-2"><Notice>{pushStatus}</Notice></div>
         )}
+
+        <PushDiagnostics
+          vapidPublicKey={vapidPublicKey}
+          testRun={testRun}
+          open={diagOpen}
+          onOpenChange={setDiagOpen}
+          onReset={resetPush}
+          busy={pushBusy}
+          refreshKey={diagRefresh}
+        />
 
         <SettingRow
           label="Install the Zinq Mail app"

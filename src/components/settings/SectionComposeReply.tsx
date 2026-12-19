@@ -1,9 +1,11 @@
 "use client";
 
 import {
-  SIGNATURE_STYLES,
+  SIGNATURE_HTML_MAX,
+  SIGNATURE_LAYOUTS,
   SIGNATURE_STYLE_LABELS,
   emptySignatureDesign,
+  isLayoutStyle,
   signatureHtml,
   signatureText,
   type SignatureDesign,
@@ -56,6 +58,13 @@ export function SectionComposeReply({
     prefs.signatures[0] ||
     null;
 
+  const sigKind: "text" | "designed" | "html" =
+    activeSig?.design?.style === "html"
+      ? "html"
+      : isLayoutStyle(activeSig?.design?.style)
+      ? "designed"
+      : "text";
+
   function addSignature() {
     const id = `sig-${Date.now()}`;
     const next: SignatureItem = {
@@ -88,6 +97,14 @@ export function SectionComposeReply({
     const design = { ...(sig.design || emptySignatureDesign(style)), style };
     // Starting a design from a plain signature: its first line is usually the name.
     if (!sig.design && !design.fullName) design.fullName = sig.content.split("\n")[0]?.trim().slice(0, 80) || "";
+    // Starting custom HTML from a plain signature: keep its lines.
+    if (style === "html" && !design.html && sig.content.trim()) {
+      design.html = sig.content
+        .trim()
+        .split("\n")
+        .map((l) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"))
+        .join("<br>");
+    }
     updateSignature(sig.id, { design, content: signatureText(design) || sig.content });
   }
 
@@ -223,9 +240,7 @@ export function SectionComposeReply({
           </div>
 
           {activeSig ? (
-            <div
-              className="rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] p-4 space-y-4"
-            >
+            <div className="rounded-2xl border border-[var(--env-card-border)] p-4 space-y-4">
               <div className="flex items-center gap-2">
                 <input
                   type="text"
@@ -234,7 +249,7 @@ export function SectionComposeReply({
                   onChange={(e) =>
                     updateSignature(activeSig.id, { name: e.target.value })
                   }
-                  className={`${fieldClass} flex-1 min-w-0 bg-[var(--env-card-bg)] font-medium`}
+                  className={`${fieldClass} flex-1 min-w-0 font-medium`}
                 />
                 <button
                   type="button"
@@ -246,107 +261,129 @@ export function SectionComposeReply({
                   <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                 </button>
               </div>
-              <div>
-                <p id="sig-style-label" className={fieldLabelClass}>
-                  Design
-                </p>
-                <div role="group" aria-labelledby="sig-style-label" className="flex flex-wrap gap-1.5">
-                  {SIGNATURE_STYLES.map((style) => {
-                    const on = (activeSig.design?.style || "plain") === style;
-                    return (
-                      <button
-                        key={style}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => setSignatureStyle(activeSig, style)}
-                        className={`min-h-[40px] sm:min-h-8 rounded-lg px-3 text-[13px] font-medium cursor-pointer transition-[background-color,color,box-shadow] duration-150 ${
-                          on
-                            ? "bg-[var(--env-card-bg)] text-[var(--env-text)] shadow-[var(--sl-shadow-soft)] ring-1 ring-inset ring-[var(--env-accent)]/40"
-                            : "text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-card-bg)]/60"
-                        }`}
-                      >
-                        {SIGNATURE_STYLE_LABELS[style]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <SegmentedControl
+                ariaLabel="Signature type"
+                value={sigKind}
+                onChange={(kind) =>
+                  setSignatureStyle(
+                    activeSig,
+                    kind === "text"
+                      ? "plain"
+                      : kind === "html"
+                      ? "html"
+                      : isLayoutStyle(activeSig.design?.style)
+                      ? activeSig.design.style
+                      : "modern"
+                  )
+                }
+                options={[
+                  { value: "text", label: "Text" },
+                  { value: "designed", label: "Designed" },
+                  { value: "html", label: "HTML" },
+                ]}
+              />
 
-              {activeSig.design && activeSig.design.style !== "plain" ? (
-                <div className="space-y-3">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {(
-                      [
-                        ["fullName", "Your name", "Full name", "name"],
-                        ["role", "Job title", "Founder", "organization-title"],
-                        ["company", "Company", "Zinq Mail", "organization"],
-                        ["phone", "Phone", "+1 555 010 0100", "tel"],
-                        ["website", "Website", "zinqmail.com", "url"],
-                      ] as const
-                    ).map(([key, label, placeholder, autoComplete]) => (
-                      <div key={key}>
-                        <label htmlFor={`sig-${key}`} className={fieldLabelClass}>
-                          {label}
-                        </label>
-                        <input
-                          id={`sig-${key}`}
-                          type="text"
-                          autoComplete={autoComplete}
-                          value={activeSig.design?.[key] || ""}
-                          placeholder={placeholder}
-                          maxLength={key === "website" ? 200 : key === "phone" ? 40 : 80}
-                          onChange={(e) => updateDesign(activeSig, { [key]: e.target.value })}
-                          className={`${fieldClass} w-full bg-[var(--env-card-bg)]`}
-                        />
-                      </div>
-                    ))}
-                    <div>
-                      <label htmlFor="sig-accent" className={fieldLabelClass}>
-                        Colour
-                      </label>
-                      <input
-                        id="sig-accent"
-                        type="color"
-                        value={activeSig.design.accent}
-                        onChange={(e) => updateDesign(activeSig, { accent: e.target.value })}
-                        className="h-[44px] sm:h-9 w-16 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-1 cursor-pointer"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <p className={fieldLabelClass}>
-                      How it looks in the email
-                    </p>
-                    {/* Emails are read on a white page, so the preview is white in dark mode too.
-                        A sandboxed frame, like every other preview of mail HTML in the app. */}
-                    {signatureHtml(activeSig.design) ? (
-                      <iframe
-                        sandbox=""
-                        title="Signature preview"
-                        srcDoc={`<!doctype html><html><body style="margin:0;padding:0 16px 14px;background:#fff">${signatureHtml(activeSig.design)}</body></html>`}
-                        className="h-[124px] w-full rounded-lg border border-[#E5E7EB] bg-white"
-                      />
-                    ) : (
-                      <p className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#6B7280]">
-                        Fill in your name to see the signature.
-                      </p>
-                    )}
-                    <p className="mt-1.5 text-xs text-[var(--env-muted)]">
-                      While you write, the compose window shows it as plain text. The email is sent with this design.
-                    </p>
-                  </div>
-                </div>
-              ) : (
+              {sigKind === "text" && (
                 <textarea
                   rows={4}
-                  aria-label="Signature content"
+                  aria-label="Signature text"
                   value={activeSig.content}
                   onChange={(e) =>
                     updateSignature(activeSig.id, { content: e.target.value })
                   }
                   placeholder="Best regards,&#10;Your name"
-                  className={`${fieldClass} w-full bg-[var(--env-card-bg)] py-2.5 leading-relaxed resize-y`}
+                  className={`${fieldClass} w-full py-2.5 leading-relaxed resize-y`}
                 />
+              )}
+
+              {sigKind === "designed" && activeSig.design && (
+                <div className="space-y-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(
+                      [
+                        ["fullName", "Name", "Your full name", "name"],
+                        ["role", "Job title", "Founder", "organization-title"],
+                        ["company", "Company", "Company name", "organization"],
+                        ["phone", "Phone", "+1 555 010 0100", "tel"],
+                        ["website", "Website", "example.com", "url"],
+                      ] as const
+                    ).map(([key, label, placeholder, autoComplete]) => (
+                      <input
+                        key={key}
+                        id={`sig-${key}`}
+                        type="text"
+                        aria-label={label}
+                        autoComplete={autoComplete}
+                        data-form-type="other"
+                        data-1p-ignore
+                        data-lpignore="true"
+                        value={activeSig.design?.[key] || ""}
+                        placeholder={label === "Name" ? placeholder : `${label}, e.g. ${placeholder}`}
+                        maxLength={key === "website" ? 200 : key === "phone" ? 40 : 80}
+                        onChange={(e) => updateDesign(activeSig, { [key]: e.target.value })}
+                        className={`${fieldClass} w-full`}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <SegmentedControl
+                      ariaLabel="Layout"
+                      value={isLayoutStyle(activeSig.design.style) ? activeSig.design.style : "modern"}
+                      onChange={(style) => setSignatureStyle(activeSig, style)}
+                      options={SIGNATURE_LAYOUTS.map((style) => ({
+                        value: style,
+                        label: SIGNATURE_STYLE_LABELS[style],
+                      }))}
+                    />
+                    <label className="inline-flex items-center gap-2 text-[13px] text-[var(--env-muted)] cursor-pointer">
+                      <input
+                        type="color"
+                        value={activeSig.design.accent}
+                        onChange={(e) => updateDesign(activeSig, { accent: e.target.value })}
+                        className="size-8 rounded-full border border-[var(--env-card-border)] bg-transparent p-0.5 cursor-pointer [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
+                      />
+                      Colour
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {sigKind === "html" && activeSig.design && (
+                <div>
+                  <textarea
+                    rows={6}
+                    aria-label="Signature HTML"
+                    spellCheck={false}
+                    value={activeSig.design.html || ""}
+                    maxLength={SIGNATURE_HTML_MAX}
+                    onChange={(e) => updateDesign(activeSig, { html: e.target.value })}
+                    placeholder={'<table>\n  <tr><td><strong>Your name</strong></td></tr>\n</table>'}
+                    className={`${fieldClass} w-full py-2.5 font-mono text-[12px] leading-relaxed resize-y`}
+                  />
+                  <p className="mt-1.5 text-xs text-[var(--env-muted)]">
+                    Paste HTML from a signature maker or another email app. Scripts and forms are removed. Images must be web links (https).
+                  </p>
+                </div>
+              )}
+
+              {sigKind !== "text" && (
+                <div>
+                  <p className={fieldLabelClass}>Preview</p>
+                  {/* Emails are read on a white page, so the preview is white in dark mode too.
+                      A sandboxed frame, like every other preview of mail HTML in the app. */}
+                  {signatureHtml(activeSig.design) ? (
+                    <iframe
+                      sandbox=""
+                      title="Signature preview"
+                      srcDoc={`<!doctype html><html><body style="margin:0;padding:0 16px 14px;background:#fff">${signatureHtml(activeSig.design)}</body></html>`}
+                      className={`${sigKind === "html" ? "h-[180px]" : "h-[124px]"} w-full rounded-xl border border-[#E5E7EB] bg-white`}
+                    />
+                  ) : (
+                    <p className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#6B7280]">
+                      {sigKind === "html" ? "Paste your HTML to see it here." : "Type your name to see it here."}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           ) : (

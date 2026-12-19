@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { pushServiceName } from "@/lib/push";
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
@@ -11,27 +12,31 @@ export async function GET(req: NextRequest) {
   }
 
   const db = getDb();
-  const count = (
-    db
-      .prepare("SELECT COUNT(*) as c FROM push_subscriptions WHERE user_id = ?")
-      .get(user.id) as { c: number }
-  ).c;
+  const rows = db
+    .prepare(
+      "SELECT id, endpoint, user_agent, created_at FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC"
+    )
+    .all(user.id) as Array<{
+    id: string;
+    endpoint: string;
+    user_agent: string;
+    created_at: string;
+  }>;
 
   const endpoint = req.nextUrl.searchParams.get("endpoint");
-  let endpointSubscribed = false;
-  if (endpoint) {
-    const row = db
-      .prepare(
-        "SELECT id FROM push_subscriptions WHERE user_id = ? AND endpoint = ?"
-      )
-      .get(user.id, endpoint) as { id: string } | undefined;
-    endpointSubscribed = Boolean(row);
-  }
+  const devices = rows.map((r) => ({
+    id: r.id,
+    service: pushServiceName(r.endpoint),
+    userAgent: r.user_agent || "",
+    createdAt: r.created_at,
+    thisDevice: Boolean(endpoint) && r.endpoint === endpoint,
+  }));
 
   return NextResponse.json({
-    subscribed: count > 0,
-    count,
-    endpointSubscribed,
+    subscribed: rows.length > 0,
+    count: rows.length,
+    endpointSubscribed: devices.some((d) => d.thisDevice),
+    devices,
   });
 }
 
@@ -101,9 +106,14 @@ export async function DELETE(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}));
   const endpoint = typeof body?.endpoint === "string" ? body.endpoint : "";
+  const id = typeof body?.id === "string" ? body.id : "";
   const db = getDb();
 
-  if (endpoint) {
+  if (id) {
+    db.prepare(
+      "DELETE FROM push_subscriptions WHERE user_id = ? AND id = ?"
+    ).run(user.id, id);
+  } else if (endpoint) {
     db.prepare(
       "DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?"
     ).run(user.id, endpoint);
