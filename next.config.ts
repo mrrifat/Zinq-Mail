@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     "nodemailer",
     "mailauth",
     "@aws-sdk/client-s3",
+    // Passkey checks break when bundled (minified ASN.1 class names: "Cannot get schema for ... target").
+    "@simplewebauthn/server",
   ],
   turbopack: {
     rules: {
