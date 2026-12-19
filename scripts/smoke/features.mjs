@@ -43,7 +43,9 @@ const withCode = await req("", "POST", "/api/auth/login", { email: "owner@zinqma
 check("login with code works", withCode.status === 200, withCode.status);
 c = withCode.cookie || c;
 const dis = await req(c, "DELETE", "/api/settings/2fa", { password: PASS });
-check("2FA disable with password", dis.status === 200, dis.status);
+check("2FA disable without a code is refused", dis.status === 401, dis.status);
+const dis2 = await req(c, "DELETE", "/api/settings/2fa", { password: PASS, code: totp(setup.data.secret) });
+check("2FA disable with password and code", dis2.status === 200, dis2.status);
 
 // CSV bulk
 const bulk = await req(c, "POST", "/api/admin/users/bulk", { domainId, csv: "name,username,password,role\nAna Lee,ana,Ana-pass-123,member\nBen Ray,ben,Ben-pass-123,admin\nBad Row,x,123\n" });

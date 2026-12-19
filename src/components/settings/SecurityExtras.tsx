@@ -1,17 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Fingerprint, Trash2 } from "lucide-react";
-import { startRegistration } from "@simplewebauthn/browser";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { SettingCard, SettingRow, ToggleSwitch } from "./SettingsUi";
-
-interface PasskeyItem {
-  id: string;
-  name: string;
-  created_at: string;
-  last_used_at: string | null;
-}
 
 interface SecurityEventItem {
   id: string;
@@ -69,27 +60,20 @@ export function isWarningEvent(type: string): boolean {
 }
 
 export function SecurityExtras({
+  part,
   prefs,
   onPrefsChange,
-  onMessage,
 }: {
+  part: "alerts" | "log";
   prefs: UserPreferences;
   onPrefsChange: (patch: Partial<UserPreferences>) => void;
-  onMessage: (m: { type: "ok" | "err"; text: string }) => void;
 }) {
-  const [passkeys, setPasskeys] = useState<PasskeyItem[]>([]);
   const [events, setEvents] = useState<SecurityEventItem[]>([]);
   const [orgRequires2fa, setOrgRequires2fa] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const passkeysSupported = typeof window !== "undefined" && "PublicKeyCredential" in window;
 
   const load = useCallback(async () => {
-    const [p, e] = await Promise.all([
-      fetch("/api/settings/passkeys").then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/settings/security-log").then((r) => (r.ok ? r.json() : null)),
-    ]);
-    if (p?.passkeys) setPasskeys(p.passkeys);
+    const e = await fetch("/api/settings/security-log").then((r) => (r.ok ? r.json() : null));
     if (e?.events) setEvents(e.events);
     if (e) setOrgRequires2fa(Boolean(e.orgRequires2fa));
   }, []);
@@ -99,43 +83,48 @@ export function SecurityExtras({
     void load();
   }, [load]);
 
-  async function addPasskey() {
-    setAdding(true);
-    try {
-      const optRes = await fetch("/api/settings/passkeys", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step: "options" }),
-      });
-      const opt = await optRes.json();
-      if (!optRes.ok) throw new Error(opt.error || "Could not start");
-      const response = await startRegistration({ optionsJSON: opt.options });
-      const verRes = await fetch("/api/settings/passkeys", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ step: "verify", flowToken: opt.flowToken, response }),
-      });
-      const ver = await verRes.json();
-      if (!verRes.ok) throw new Error(ver.error || "Could not add passkey");
-      onMessage({ type: "ok", text: "Passkey added. You can now sign in with it." });
-      await load();
-    } catch (err) {
-      const text = err instanceof Error ? err.message : "Could not add passkey";
-      if (!/abort|cancel|not allowed/i.test(text)) onMessage({ type: "err", text });
-    } finally {
-      setAdding(false);
-    }
-  }
+  const visibleEvents = showAll ? events : events.slice(0, 6);
 
-  async function removePasskey(id: string) {
-    const res = await fetch(`/api/settings/passkeys?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (res.ok) {
-      onMessage({ type: "ok", text: "Passkey removed" });
-      await load();
-    }
+  if (part === "log") {
+    return (
+      <>
+      <SettingCard
+        title="Security log"
+        description="Sign-ins and security changes on your account, newest first. If you see something you don't recognise, change your password."
+      >
+        <div className="py-2">
+          {events.length === 0 && <p className="text-xs text-[var(--env-muted)]">Nothing recorded yet.</p>}
+          {visibleEvents.map((e) => (
+            <div
+              key={e.id}
+              className="py-2 flex items-start justify-between gap-3 border-b border-[var(--env-card-border)] last:border-b-0"
+            >
+              <div className="min-w-0">
+                <div className={`text-xs font-medium ${isWarningEvent(e.type) ? "text-amber-700 dark:text-amber-400" : ""}`}>
+                  {eventLabel(e.type)}
+                  {e.detail ? <span className="font-normal text-[var(--env-muted)]"> · {e.detail}</span> : null}
+                </div>
+                <div className="text-[11px] tabular-nums text-[var(--env-muted)] truncate">
+                  {e.ip || "unknown IP"}
+                </div>
+              </div>
+              <time className="text-[11px] text-[var(--env-muted)] shrink-0">{formatEventTime(e.created_at)}</time>
+            </div>
+          ))}
+          {events.length > 6 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="mt-2 text-xs font-medium underline cursor-pointer"
+            >
+              {showAll ? "Show less" : `Show all ${events.length}`}
+            </button>
+          )}
+        </div>
+      </SettingCard>
+      </>
+    );
   }
-
-  const visibleEvents = showAll ? events : events.slice(0, 10);
 
   return (
     <>
@@ -159,86 +148,6 @@ export function SecurityExtras({
         </SettingRow>
       </SettingCard>
 
-      <SettingCard
-        title="Passkeys"
-        description="Sign in with Face ID, Touch ID, Windows Hello or a security key instead of your password. Passkeys can't be phished or guessed."
-      >
-        <div className="py-2 space-y-2">
-          {passkeys.map((p) => (
-            <div
-              key={p.id}
-              className="py-2 flex items-center justify-between border-b border-[var(--env-card-border)] last:border-b-0"
-            >
-              <div className="flex items-center gap-2">
-                <Fingerprint className="w-4 h-4" aria-hidden />
-                <div>
-                  <div className="text-xs font-medium">{p.name}</div>
-                  <div className="text-[11px] font-mono text-[#4B5563] dark:text-[#B4BDC8]">
-                    Added {formatEventTime(p.created_at)}
-                    {p.last_used_at ? ` · last used ${formatEventTime(p.last_used_at)}` : ""}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => removePasskey(p.id)}
-                aria-label={`Remove ${p.name}`}
-                className="p-1.5 text-red-600 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ))}
-          {passkeysSupported ? (
-            <button
-              type="button"
-              onClick={addPasskey}
-              disabled={adding}
-              style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
-              className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-3.5 text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-60"
-            >
-              {adding ? "Waiting for your device..." : "Add a passkey"}
-            </button>
-          ) : (
-            <p className="text-xs text-[var(--env-muted)]">This browser doesn&apos;t support passkeys.</p>
-          )}
-        </div>
-      </SettingCard>
-
-      <SettingCard
-        title="Security log"
-        description="Sign-ins and security changes on your account, newest first. If you see something you don't recognise, change your password."
-      >
-        <div className="py-2">
-          {events.length === 0 && <p className="text-xs text-[var(--env-muted)]">Nothing recorded yet.</p>}
-          {visibleEvents.map((e) => (
-            <div
-              key={e.id}
-              className="py-2 flex items-start justify-between gap-3 border-b border-[var(--env-card-border)] last:border-b-0"
-            >
-              <div className="min-w-0">
-                <div className={`text-xs font-medium ${isWarningEvent(e.type) ? "text-amber-700 dark:text-amber-400" : ""}`}>
-                  {eventLabel(e.type)}
-                  {e.detail ? <span className="font-normal text-[var(--env-muted)]"> · {e.detail}</span> : null}
-                </div>
-                <div className="text-[11px] font-mono text-[#4B5563] dark:text-[#B4BDC8] truncate">
-                  {e.ip || "unknown IP"}
-                </div>
-              </div>
-              <time className="text-[11px] text-[var(--env-muted)] shrink-0">{formatEventTime(e.created_at)}</time>
-            </div>
-          ))}
-          {events.length > 10 && (
-            <button
-              type="button"
-              onClick={() => setShowAll((v) => !v)}
-              className="mt-2 text-xs font-medium underline cursor-pointer"
-            >
-              {showAll ? "Show less" : `Show all ${events.length}`}
-            </button>
-          )}
-        </div>
-      </SettingCard>
     </>
   );
 }

@@ -10,6 +10,7 @@ import {
   defaultPasskeyName,
   deletePasskey,
   listPasskeys,
+  passkeyFailureMessage,
   relyingParty,
   savePasskey,
 } from "@/lib/security/passkeys";
@@ -84,10 +85,8 @@ export async function POST(req: NextRequest) {
       logUserEvent(db, user, "passkey.added", req.headers, name);
       return NextResponse.json({ ok: true });
     } catch (err) {
-      return NextResponse.json(
-        { error: err instanceof Error ? err.message : "The passkey could not be verified." },
-        { status: 400 }
-      );
+      console.error(`[passkey] add failed for ${user.id} (rpID ${rp.rpID}, origin ${rp.origin}): ${err instanceof Error ? err.message : String(err)}`);
+      return NextResponse.json({ error: passkeyFailureMessage(err) }, { status: 400 });
     }
   }
 

@@ -143,6 +143,7 @@ export function SettingsModal({
   const [pendingUri, setPendingUri] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [disablePassword, setDisablePassword] = useState("");
+  const [disableCode, setDisableCode] = useState("");
   const [secMsg, setSecMsg] = useState("");
 
   // Active sessions
@@ -275,7 +276,7 @@ export function SettingsModal({
     const res = await fetch("/api/settings/2fa", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: disablePassword }),
+      body: JSON.stringify({ password: disablePassword, code: disableCode }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -284,6 +285,7 @@ export function SettingsModal({
     }
     setTotpEnabled(false);
     setDisablePassword("");
+    setDisableCode("");
     setSecMsg("2FA disabled");
     onSaved();
   }
@@ -728,6 +730,17 @@ export function SettingsModal({
                       onChange={(e) => setDisablePassword(e.target.value)}
                       placeholder="Current password to disable 2FA"
                       className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+                    />
+                    <input
+                      type="text"
+                      required
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={disableCode}
+                      onChange={(e) => setDisableCode(e.target.value)}
+                      placeholder="6-digit code"
+                      aria-label="Code from your authenticator app"
+                      className="w-28 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
                     />
                     <button
                       type="submit"

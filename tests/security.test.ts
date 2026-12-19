@@ -281,3 +281,28 @@ test("ClamAV: only a few scans run at once", async () => {
   delete process.env.ZINQ_CLAMAV_MAX_CONCURRENT;
   clam.close();
 });
+
+import { passkeyFailureMessage, passkeyRpId } from "../src/lib/security/passkeys";
+
+test("passkeys use the main site domain so one passkey works on every webmail host", () => {
+  const prevRp = process.env.ZINQ_WEBAUTHN_RP_ID;
+  delete process.env.ZINQ_WEBAUTHN_RP_ID;
+  const site = "https://zinqmail.com";
+  assert.equal(passkeyRpId("app.zinqmail.com", site), "zinqmail.com");
+  assert.equal(passkeyRpId("mail.zinqmail.com", site), "zinqmail.com");
+  assert.equal(passkeyRpId("zinqmail.com", site), "zinqmail.com");
+  assert.equal(passkeyRpId("evilzinqmail.com", site), "evilzinqmail.com");
+  assert.equal(passkeyRpId("mail.example.org", site), "mail.example.org");
+  assert.equal(passkeyRpId("localhost", "http://localhost:3000"), "localhost");
+  process.env.ZINQ_WEBAUTHN_RP_ID = "example.net";
+  assert.equal(passkeyRpId("app.zinqmail.com", site), "example.net");
+  if (prevRp === undefined) delete process.env.ZINQ_WEBAUTHN_RP_ID;
+  else process.env.ZINQ_WEBAUTHN_RP_ID = prevRp;
+});
+
+test("failed passkey checks explain the reason in plain words", () => {
+  assert.match(passkeyFailureMessage(new Error("Unexpected authentication response origin")), /different Zinq Mail address/);
+  assert.match(passkeyFailureMessage(new Error("Unexpected RP ID hash")), /different Zinq Mail address/);
+  assert.match(passkeyFailureMessage(new Error("Response counter value 0 was lower than expected")), /copy/);
+  assert.match(passkeyFailureMessage(new Error("boom")), /add it again/);
+});

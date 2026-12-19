@@ -6,7 +6,9 @@ import type { UserPreferences } from "@/lib/settings/preferences";
 import { ActionButton, SectionHeader, SettingCard, SettingRow, ToggleSwitch } from "./SettingsUi";
 import { SecurityExtras } from "./SecurityExtras";
 import { RecoveryEmailCard } from "./RecoveryEmailCard";
-import { TotpQr } from "./TotpQr";
+import { TwoStepCard } from "./TwoStepCard";
+import { SecurityCheckup, type SecurityTab } from "./SecurityCheckup";
+import { describeUserAgent } from "@/lib/security/user-agent";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 
 interface SessionItem {
@@ -47,22 +49,13 @@ export function SectionSecurity({
 
   // Password change
   const [showAllSessions, setShowAllSessions] = useState(false);
+  const [tab, setTab] = useState<SecurityTab>("signin");
+  const [pwOpen, setPwOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [revokeOthers, setRevokeOthers] = useState(true);
   const [pwSaving, setPwSaving] = useState(false);
-
-  // 2FA
-  const [totpEnabled, setTotpEnabled] = useState(initialTotpEnabled);
-  const [totpSecret, setTotpSecret] = useState<string | null>(null);
-  const [totpUri, setTotpUri] = useState("");
-  const [totpCode, setTotpCode] = useState("");
-  const [disablePw, setDisablePw] = useState("");
-  const [recoveryRemaining, setRecoveryRemaining] = useState<number | null>(null);
-  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  const [regenPw, setRegenPw] = useState("");
-  const [regenOpen, setRegenOpen] = useState(false);
 
   // Recovery phrase (12-word)
   const [phraseConfigured, setPhraseConfigured] = useState(false);
@@ -82,13 +75,11 @@ export function SectionSecurity({
     Promise.all([
       fetch("/api/sessions").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/settings/app-passwords").then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/settings/2fa/recovery").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/settings/recovery-phrase").then((r) => (r.ok ? r.json() : null)),
-    ]).then(([s, a, rec, rp]) => {
+    ]).then(([s, a, rp]) => {
       if (!active) return;
       if (s?.sessions) setSessions(s.sessions);
       if (a?.appPasswords) setAppPasswords(a.appPasswords);
-      if (typeof rec?.remaining === "number") setRecoveryRemaining(rec.remaining);
       if (typeof rp?.configured === "boolean") setPhraseConfigured(rp.configured);
     });
     return () => {
@@ -119,96 +110,10 @@ export function SectionSecurity({
       setNewPassword("");
       setConfirmPassword("");
       setMsg({ type: "ok", text: "Password updated successfully." });
+      setPwOpen(false);
     } finally {
       setPwSaving(false);
     }
-  }
-
-  async function start2fa() {
-    const res = await fetch("/api/settings/2fa", { method: "POST" });
-    if (res.ok) {
-      const data = await res.json();
-      setTotpSecret(data.secret);
-      setTotpUri(data.uri || "");
-    }
-  }
-
-  async function confirm2fa(e: React.FormEvent) {
-    e.preventDefault();
-    const res = await fetch("/api/settings/2fa", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: totpCode }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setMsg({ type: "err", text: data.error || "Invalid verification code" });
-      return;
-    }
-    setTotpEnabled(true);
-    setTotpSecret(null);
-    setTotpCode("");
-    if (Array.isArray(data.recoveryCodes)) {
-      setRecoveryCodes(data.recoveryCodes);
-      setRecoveryRemaining(data.recoveryCodes.length);
-    }
-    setMsg({ type: "ok", text: "Two-factor authentication enabled. Save your backup recovery codes below." });
-  }
-
-  async function regenerateRecoveryCodes(e: React.FormEvent) {
-    e.preventDefault();
-    const res = await fetch("/api/settings/2fa/recovery", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: regenPw }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setMsg({ type: "err", text: data.error || "Could not regenerate backup codes" });
-      return;
-    }
-    setRegenPw("");
-    setRegenOpen(false);
-    setRecoveryCodes(data.codes || []);
-    setRecoveryRemaining(data.remaining ?? 0);
-    setMsg({ type: "ok", text: "New backup recovery codes generated. Previous codes are invalidated." });
-  }
-
-  function downloadRecoveryCodes(codes: string[]) {
-    const blob = new Blob(
-      [
-        "Zinq Mail 2FA Backup Recovery Codes\n" +
-          "Keep these in a safe place. Each code can be used once.\n\n" +
-          codes.join("\n") +
-          "\n",
-      ],
-      { type: "text/plain;charset=utf-8" }
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "zinq-mail-recovery-codes.txt";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  async function disable2fa(e: React.FormEvent) {
-    e.preventDefault();
-    const res = await fetch("/api/settings/2fa", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: disablePw }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setMsg({ type: "err", text: data.error || "Could not disable 2FA" });
-      return;
-    }
-    setTotpEnabled(false);
-    setDisablePw("");
-    setRecoveryCodes(null);
-    setRecoveryRemaining(0);
-    setMsg({ type: "ok", text: "Two-factor authentication disabled." });
   }
 
   async function signOutOtherSessions() {
@@ -252,12 +157,47 @@ export function SectionSecurity({
     }
   }
 
+  const tabs: { id: SecurityTab; label: string }[] = [
+    { id: "signin", label: "Sign-in" },
+    { id: "recovery", label: "Recovery" },
+    { id: "devices", label: "Devices & activity" },
+    { id: "encryption", label: "Encryption" },
+  ];
+
+  function go(next: SecurityTab, target?: string) {
+    setTab(next);
+    if (target) {
+      setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    }
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <SectionHeader
         title="Security"
-        description="Manage your password, two-factor authentication, app passwords, recovery email, and active sessions."
+        description="How you sign in, how you get back in, and where you're signed in."
       />
+
+      <SecurityCheckup initialTotpEnabled={initialTotpEnabled} loginAlerts={prefs.loginAlerts} onGo={go} />
+
+      <div role="tablist" aria-label="Security sections" className="flex gap-1 overflow-x-auto border-b border-[var(--env-card-border)]">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => go(t.id)}
+            className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-medium cursor-pointer ${
+              tab === t.id
+                ? "border-[var(--env-text)] text-[var(--env-text)]"
+                : "border-transparent text-[var(--env-muted)] hover:text-[var(--env-text)]"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       {msg && (
         <div
@@ -272,11 +212,28 @@ export function SectionSecurity({
         </div>
       )}
 
-      <SettingCard
-        title="Change password"
-        description="Use a strong, unique password. You can generate one automatically."
-      >
-        <form onSubmit={handleChangePassword} className="py-2 space-y-3.5 max-w-md">
+      {tab === "signin" && (
+        <div className="space-y-6">
+      <section id="password" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--env-text)]">Password</h3>
+            <p className="mt-0.5 text-xs text-[var(--env-muted)]">Use a strong password you don&apos;t use anywhere else.</p>
+          </div>
+          {!pwOpen && (
+            <button
+              type="button"
+              onClick={() => setPwOpen(true)}
+              style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+              className="min-h-[44px] sm:min-h-[34px] rounded-md border px-3 text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
+            >
+              Change password
+            </button>
+          )}
+        </div>
+        {pwOpen && (
+          <div className="border-l-2 border-[var(--env-card-border)] pl-4">
+            <form onSubmit={handleChangePassword} className="py-2 space-y-3.5 max-w-md">
           <div>
             <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
               Current password
@@ -342,183 +299,27 @@ export function SectionSecurity({
             {pwSaving ? "Updating..." : "Update password"}
           </button>
         </form>
-      </SettingCard>
-
-      <SettingCard
-        title="Two-step sign-in"
-        description="Require an authenticator code when signing in."
-      >
-        <SettingRow
-          label="Status"
-          description={
-            totpEnabled
-              ? "Two-factor authentication is active."
-              : "Not enabled yet."
-          }
-        >
-          {totpEnabled ? (
-            <form onSubmit={disable2fa} className="flex gap-2">
-              <input
-                type="password"
-                required
-                value={disablePw}
-                onChange={(e) => setDisablePw(e.target.value)}
-                placeholder="Confirm password"
-                style={{
-                  backgroundColor: "var(--env-canvas-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="min-h-[36px] rounded-lg border px-2.5 text-xs w-36"
-              />
-              <button
-                type="submit"
-                className="min-h-[36px] rounded-lg border border-red-200 px-3 text-xs font-medium text-red-700 dark:border-red-800 dark:text-red-300 cursor-pointer"
-              >
-                Disable 2FA
-              </button>
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={start2fa}
-              style={{
-                backgroundColor: "var(--env-card-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border px-3.5 text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              Enable 2FA
+            <button type="button" onClick={() => setPwOpen(false)} className="mt-2 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">
+              Cancel
             </button>
-          )}
-        </SettingRow>
-
-        {totpSecret && (
-          <form onSubmit={confirm2fa} className="pt-3 space-y-2.5">
-            <div className="text-xs">
-              Scan this QR code with your authenticator app (Google Authenticator, Microsoft Authenticator,
-              1Password...). Can&apos;t scan? Type in the key below instead.
-            </div>
-            {totpUri && <TotpQr uri={totpUri} />}
-            <code className="block rounded-lg bg-black/5 dark:bg-white/10 px-3 py-2 text-xs font-mono">
-              {totpSecret}
-            </code>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                required
-                value={totpCode}
-                onChange={(e) => setTotpCode(e.target.value)}
-                placeholder="6-digit code"
-                style={{
-                  backgroundColor: "var(--env-canvas-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="min-h-[36px] rounded-lg border px-3 text-xs font-mono w-36"
-              />
-              <button
-                type="submit"
-                style={{
-                  backgroundColor: "var(--env-accent)",
-                  color: "var(--env-on-accent)",
-                }}
-                className="min-h-[36px] rounded-lg px-3.5 text-xs font-semibold cursor-pointer"
-              >
-                Verify & activate
-              </button>
-            </div>
-          </form>
-        )}
-
-        {totpEnabled && (
-          <div className="pt-3 border-t space-y-2.5" style={{ borderColor: "var(--env-card-border)" }}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs">
-                <span className="font-medium">Backup recovery codes:</span>{" "}
-                <span className="opacity-80">
-                  {recoveryRemaining === null
-                    ? "Loading..."
-                    : `${recoveryRemaining} unused code${recoveryRemaining === 1 ? "" : "s"} remaining`}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRegenOpen((v) => !v)}
-                style={{ borderColor: "var(--env-card-border)" }}
-                className="min-h-[32px] rounded-lg border px-3 text-xs font-medium cursor-pointer"
-              >
-                {regenOpen ? "Cancel" : "Regenerate codes"}
-              </button>
-            </div>
-
-            {regenOpen && (
-              <form onSubmit={regenerateRecoveryCodes} className="flex flex-wrap items-center gap-2">
-                <input
-                  type="password"
-                  required
-                  value={regenPw}
-                  onChange={(e) => setRegenPw(e.target.value)}
-                  placeholder="Confirm password"
-                  style={{
-                    backgroundColor: "var(--env-canvas-bg)",
-                    borderColor: "var(--env-card-border)",
-                  }}
-                  className="min-h-[34px] rounded-lg border px-2.5 text-xs w-44"
-                />
-                <button
-                  type="submit"
-                  style={{
-                    backgroundColor: "var(--env-card-bg)",
-                    borderColor: "var(--env-card-border)",
-                  }}
-                  className="min-h-[34px] rounded-lg border hover:bg-[var(--env-row-hover)] px-3 text-xs font-medium cursor-pointer"
-                >
-                  Generate 10 new codes
-                </button>
-              </form>
-            )}
-
-            {recoveryCodes && recoveryCodes.length > 0 && (
-              <div className="rounded-lg border border-[#E8693A] bg-[#EFF8D8] p-3 space-y-2 text-[#11151B]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold">
-                    Save these single-use backup codes (shown once):
-                  </span>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(recoveryCodes.join("\n"));
-                        setMsg({ type: "ok", text: "Backup codes copied to clipboard." });
-                      }}
-                      className="rounded border border-[#11151B]/25 bg-white px-2.5 py-1 text-xs font-medium cursor-pointer"
-                    >
-                      Copy all
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => downloadRecoveryCodes(recoveryCodes)}
-                      className="rounded border border-[#11151B]/25 bg-white px-2.5 py-1 text-xs font-medium cursor-pointer"
-                    >
-                      Download .txt
-                    </button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 font-mono text-xs">
-                  {recoveryCodes.map((c) => (
-                    <code key={c} className="rounded bg-white/80 px-2 py-1 text-center">
-                      {c}
-                    </code>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
-      </SettingCard>
+      </section>
 
-      <RecoveryEmailCard />
+          <TwoStepCard initialTotpEnabled={initialTotpEnabled} />
 
+          <div id="sign-in-alerts" className="scroll-mt-6">
+            <SecurityExtras part="alerts" prefs={prefs} onPrefsChange={onPrefsChange} />
+          </div>
+        </div>
+      )}
+
+      {tab === "recovery" && (
+        <div className="space-y-6">
+          <div id="recovery-email" className="scroll-mt-6">
+            <RecoveryEmailCard />
+          </div>
+          <div id="recovery-phrase" className="scroll-mt-6">
       <SettingCard
         title="12-word recovery phrase"
         description="Reset your password offline if you ever forget it, even without a recovery email."
@@ -548,6 +349,7 @@ export function SectionSecurity({
                   }
                   setPhrasePw("");
                   setPhraseConfigured(true);
+                  window.dispatchEvent(new Event("zinq:security-changed"));
                   setGeneratedPhrase(data.phrase);
                   setMsg({ type: "ok", text: "Save this 12-word recovery phrase somewhere safe." });
                 } finally {
@@ -637,12 +439,65 @@ export function SectionSecurity({
           )}
         </div>
       </SettingCard>
+          </div>
+        </div>
+      )}
 
-      <SecurityExtras prefs={prefs} onPrefsChange={onPrefsChange} onMessage={setMsg} />
+      {tab === "devices" && (
+        <div className="space-y-6">
+      <SettingCard
+        title="Where you're signed in"
+        description="Browsers signed in to your mailbox. If you don't recognise one, sign it out and change your password."
+      >
+        <div className="py-2 space-y-2">
+          {sessions.some((s) => !s.isCurrent) && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={signOutOtherSessions}
+                className="text-xs font-medium text-red-600 hover:underline cursor-pointer"
+              >
+                Sign out all other devices
+              </button>
+            </div>
+          )}
+          {(showAllSessions ? sessions : sessions.slice(0, 5)).map((s) => (
+            <div
+              key={s.id}
+              className="py-2.5 flex items-center gap-3 border-t border-[var(--env-card-border)]"
+            >
+              <Laptop className="w-4 h-4 shrink-0 text-[#4B5563] dark:text-[#B4BDC8]" />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-medium truncate">
+                  {describeUserAgent(s.user_agent || "") === "an unknown device" ? "Web browser" : describeUserAgent(s.user_agent || "")}{" "}
+                  {s.isCurrent && (
+                    <span className="ml-1.5 text-[11px] font-medium text-[#1E7F4A] dark:text-[#4CC38A]">
+                      This device
+                    </span>
+                  )}
+                </div>
+                <div className="text-[12px] text-[var(--env-muted)] tabular-nums truncate">
+                  IP {s.ip || "unknown"} · Signed in {formatSessionTime(s.created_at)} · Last seen{" "}
+                  {formatSessionTime(s.last_seen_at)}
+                </div>
+              </div>
+            </div>
+          ))}
+          {sessions.length > 5 && (
+            <button
+              type="button"
+              onClick={() => setShowAllSessions((v) => !v)}
+              className="mt-1 text-[13px] font-medium text-[var(--env-muted)] hover:text-current cursor-pointer"
+            >
+              {showAllSessions ? "Show fewer" : `Show all ${sessions.length} sessions`}
+            </button>
+          )}
+        </div>
+      </SettingCard>
 
       <SettingCard
         title="App passwords"
-        description="Generate dedicated passwords for IMAP/SMTP mail clients."
+        description="Separate passwords for mail apps like Apple Mail, Outlook or Thunderbird. Each one can be removed on its own."
       >
         <div className="py-2 space-y-3">
           {createdSecret && (
@@ -721,57 +576,11 @@ export function SectionSecurity({
         </div>
       </SettingCard>
 
-      <SettingCard
-        title="Active sessions & recent login activity"
-        description="Review devices signed in to your mailbox."
-      >
-        <div className="py-2 space-y-2">
-          {sessions.some((s) => !s.isCurrent) && (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={signOutOtherSessions}
-                className="text-xs font-medium text-red-600 hover:underline cursor-pointer"
-              >
-                Sign out all other devices
-              </button>
-            </div>
-          )}
-          {(showAllSessions ? sessions : sessions.slice(0, 5)).map((s) => (
-            <div
-              key={s.id}
-              className="py-2.5 flex items-center gap-3 border-t border-[var(--env-card-border)]"
-            >
-              <Laptop className="w-4 h-4 shrink-0 text-[#4B5563] dark:text-[#B4BDC8]" />
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium truncate">
-                  {s.user_agent || "Web browser"}{" "}
-                  {s.isCurrent && (
-                    <span className="ml-1.5 rounded-full bg-[var(--env-accent-soft)] px-2 py-0.5 text-[10px] font-semibold">
-                      Current
-                    </span>
-                  )}
-                </div>
-                <div className="text-[12px] text-[var(--env-muted)] tabular-nums truncate">
-                  IP {s.ip || "unknown"} · Signed in {formatSessionTime(s.created_at)} · Last seen{" "}
-                  {formatSessionTime(s.last_seen_at)}
-                </div>
-              </div>
-            </div>
-          ))}
-          {sessions.length > 5 && (
-            <button
-              type="button"
-              onClick={() => setShowAllSessions((v) => !v)}
-              className="mt-1 text-[13px] font-medium text-[var(--env-muted)] hover:text-current cursor-pointer"
-            >
-              {showAllSessions ? "Show fewer" : `Show all ${sessions.length} sessions`}
-            </button>
-          )}
+          <SecurityExtras part="log" prefs={prefs} onPrefsChange={onPrefsChange} />
         </div>
-      </SettingCard>
+      )}
 
-      <PgpWkdCard />
+      {tab === "encryption" && <PgpWkdCard />}
     </div>
   );
 }

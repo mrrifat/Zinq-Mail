@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import type { DatabaseSync } from "node:sqlite";
+import { SITE_URL } from "@/lib/marketing/site";
 import { describeUserAgent } from "./login-alerts";
 
 /**
@@ -90,16 +91,63 @@ export function deletePasskey(db: DatabaseSync, userId: string, credentialId: st
   return Number(res.changes) > 0;
 }
 
-/** Relying party for the host the browser is on (mail.zinqmail.com in production). */
+/**
+ * Passkey domain (WebAuthn "RP ID"). On the hosted site this is the main site
+ * host (zinqmail.com), so one passkey works on app.zinqmail.com,
+ * mail.zinqmail.com and any later webmail host. Elsewhere it is the host the
+ * browser is on. ZINQ_WEBAUTHN_RP_ID overrides both.
+ */
+export function passkeyRpId(hostname: string, siteUrl: string = SITE_URL): string {
+  const explicit = (process.env.ZINQ_WEBAUTHN_RP_ID || "").trim().toLowerCase();
+  if (explicit) return explicit;
+  let site = "";
+  try {
+    site = new URL(siteUrl).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    site = "";
+  }
+  if (site && (hostname === site || hostname.endsWith(`.${site}`))) return site;
+  return hostname;
+}
+
+/** Relying party for the host the browser is on. */
 export function relyingParty(req: NextRequest): { rpID: string; origin: string; rpName: string } {
   const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host).split(",")[0].trim();
   const hostname = host.split(":")[0].toLowerCase();
   const proto = (req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || req.nextUrl.protocol.replace(":", "")) || "https";
   return {
-    rpID: (process.env.ZINQ_WEBAUTHN_RP_ID || hostname).trim(),
+    rpID: passkeyRpId(hostname),
     origin: `${proto}://${host}`,
     rpName: "Zinq Mail",
   };
+}
+
+/** Short plain reason for the security log ("different address", ...). */
+export function passkeyFailureKind(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err || "");
+  if (/RP ID|origin/i.test(msg)) return "made for a different address";
+  if (/counter/i.test(msg)) return "looked copied";
+  if (/user verification/i.test(msg)) return "device did not confirm the person";
+  if (/challenge/i.test(msg)) return "expired request";
+  return "check failed";
+}
+
+/** Plain-words reason for a failed passkey check, from the WebAuthn library's error. */
+export function passkeyFailureMessage(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err || "");
+  if (/RP ID|origin/i.test(msg)) {
+    return "This passkey was made for a different Zinq Mail address. Sign in with your password, then remove it in Settings > Security and add it again.";
+  }
+  if (/counter/i.test(msg)) {
+    return "This passkey looks like a copy of another one, so we stopped it. Sign in with your password and add the passkey again.";
+  }
+  if (/user verification|verified/i.test(msg)) {
+    return "Your device didn't confirm it was you (fingerprint, face or PIN). Try again.";
+  }
+  if (/challenge/i.test(msg)) {
+    return "This sign-in request expired. Try again.";
+  }
+  return "The passkey could not be verified. Sign in with your password, then remove the passkey in Settings > Security and add it again.";
 }
 
 // A challenge can be used once. Kept in memory: tokens expire in 5 minutes anyway.

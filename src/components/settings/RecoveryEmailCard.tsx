@@ -64,6 +64,7 @@ export function RecoveryEmailCard() {
     const data = await call("PUT", { email: email.trim(), code: code.trim() });
     if (data) {
       setCurrent(data.recoveryEmail);
+      window.dispatchEvent(new Event("zinq:security-changed"));
       setEditing(false);
       setCodeSent(false);
       setEmail("");
@@ -74,7 +75,10 @@ export function RecoveryEmailCard() {
 
   async function remove() {
     const data = await call("DELETE");
-    if (data) setCurrent("");
+    if (data) {
+      setCurrent("");
+      window.dispatchEvent(new Event("zinq:security-changed"));
+    }
   }
 
   const input =

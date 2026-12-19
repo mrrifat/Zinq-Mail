@@ -13,6 +13,7 @@ import { getOrgSecurityPolicy } from "@/lib/security/org-policy";
 import {
   deleteRecoveryCodes,
   generateRecoveryCodes,
+  verifyAndConsumeRecoveryCode,
 } from "@/lib/security/recovery-codes";
 
 export async function POST() {
@@ -85,6 +86,8 @@ export async function PUT(req: NextRequest) {
 
 const disableSchema = z.object({
   password: z.string().min(1),
+  // A code from the authenticator app, or one backup recovery code.
+  code: z.string().max(64).optional(),
 });
 
 export async function DELETE(req: NextRequest) {
@@ -112,8 +115,8 @@ export async function DELETE(req: NextRequest) {
 
   const db = getDb();
   const row = db
-    .prepare("SELECT password_hash FROM users WHERE id = ?")
-    .get(user.id) as { password_hash: string } | undefined;
+    .prepare("SELECT password_hash, totp_secret, totp_enabled FROM users WHERE id = ?")
+    .get(user.id) as { password_hash: string; totp_secret: string | null; totp_enabled: number | null } | undefined;
 
   if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
     return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
@@ -124,6 +127,20 @@ export async function DELETE(req: NextRequest) {
       { error: "Your organisation requires two-factor authentication, so it can't be turned off." },
       { status: 403 }
     );
+  }
+
+  // Turning 2FA off needs the second step too, so a stolen password alone can't remove it.
+  if (Number(row.totp_enabled) === 1) {
+    const code = String(parsed.data.code || "").trim();
+    const ok =
+      (/^\d{6}$/.test(code.replace(/\s+/g, "")) && verifyTotpCode(row.totp_secret || "", code)) ||
+      (code.length >= 8 && verifyAndConsumeRecoveryCode(db, user.id, code));
+    if (!ok) {
+      return NextResponse.json(
+        { error: code ? "That code isn't right. Use the 6-digit code from your authenticator app, or a backup code." : "Enter the 6-digit code from your authenticator app." },
+        { status: 401 }
+      );
+    }
   }
 
   db.prepare(

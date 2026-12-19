@@ -108,8 +108,8 @@ const orgSec = await req(own, "GET", "/api/admin/security", undefined, { "x-forw
 check("org log shows blocked sign-in and policy changes", orgSec.status === 200 && ["login.blocked_ip", "org.require_2fa", "org.ip_allowlist"].every((t) => orgSec.data.events.some((e) => e.type === t)), orgSec.data.events?.map((e) => e.type).slice(0, 12).join(","));
 const reset = await req(own, "PUT", "/api/admin/security", { ipAllowlist: "", require2fa: false }, { "x-forwarded-for": "203.0.113.7" });
 check("policy reset", reset.status === 200 && reset.data.policy.ipAllowlist.length === 0 && !reset.data.policy.require2fa, reset.status);
-await req(own, "DELETE", "/api/settings/2fa", { password: PASS });
-await req(ana, "DELETE", "/api/settings/2fa", { password: ANA_PASS });
+await req(own, "DELETE", "/api/settings/2fa", { password: PASS, code: totp(s.data.secret) });
+await req(ana, "DELETE", "/api/settings/2fa", { password: ANA_PASS, code: totp(st.data.secret) });
 
 // 4. Phishing banner + S/MIME
 own = (await req("", "POST", "/api/auth/login", { email: "owner@zinqmail.com", password: PASS })).cookie;

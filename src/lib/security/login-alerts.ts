@@ -4,6 +4,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { allocateImapUid, notifyMailboxChange } from "../mail/imap-store";
 import { getUserPreferences } from "../settings/preferences";
 import { logSecurityEvent } from "./events";
+import { describeUserAgent } from "./user-agent";
+
+export { describeUserAgent };
 
 /**
  * "New sign-in" alerts. When someone signs in from a browser and network the
@@ -11,33 +14,6 @@ import { logSecurityEvent } from "./events";
  * push notification, and email the recovery address if one is set.
  */
 
-export function describeUserAgent(ua: string): string {
-  const s = ua || "";
-  const browser = /Edg\//.test(s)
-    ? "Edge"
-    : /OPR\/|Opera/.test(s)
-      ? "Opera"
-      : /Firefox\//.test(s)
-        ? "Firefox"
-        : /Chrome\//.test(s)
-          ? "Chrome"
-          : /Safari\//.test(s)
-            ? "Safari"
-            : "";
-  const os = /iPhone|iPad/.test(s)
-    ? "iOS"
-    : /Android/.test(s)
-      ? "Android"
-      : /Mac OS X|Macintosh/.test(s)
-        ? "macOS"
-        : /Windows/.test(s)
-          ? "Windows"
-          : /Linux/.test(s)
-            ? "Linux"
-            : "";
-  if (browser && os) return `${browser} on ${os}`;
-  return browser || os || "an unknown device";
-}
 
 /** Network part of an IP: /24 for IPv4, /48 for IPv6, so a changing last octet isn't "new". */
 export function networkOf(ip: string): string {

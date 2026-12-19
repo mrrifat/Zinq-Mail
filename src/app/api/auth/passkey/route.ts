@@ -8,7 +8,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { logSecurityEvent } from "@/lib/security/events";
 import { completeLogin, requestMeta, signFlowToken, verifyFlowToken } from "@/lib/security/login-flow";
 import { checkOrgIpPolicy } from "@/lib/security/org-policy";
-import { consumeChallenge, getPasskey, relyingParty, touchPasskey } from "@/lib/security/passkeys";
+import { consumeChallenge, getPasskey, passkeyFailureKind, passkeyFailureMessage, relyingParty, touchPasskey } from "@/lib/security/passkeys";
 
 /** Sign in with a passkey (no email or password typed). */
 export async function POST(req: NextRequest) {
@@ -38,7 +38,10 @@ export async function POST(req: NextRequest) {
   const credId = String(body.response?.id || "");
   const passkey = credId ? getPasskey(db, credId) : undefined;
   if (!passkey) {
-    return NextResponse.json({ error: "This passkey isn't registered with Zinq Mail." }, { status: 401 });
+    return NextResponse.json(
+      { error: "This passkey isn't saved in Zinq Mail anymore. Sign in with your password and add it again in Settings > Security." },
+      { status: 401 }
+    );
   }
   const user = db
     .prepare("SELECT id, email, name, org_id, role, status, avatar_color FROM users WHERE id = ?")
@@ -78,11 +81,14 @@ export async function POST(req: NextRequest) {
       },
       requireUserVerification: true,
     });
-    if (!result.verified) throw new Error("not verified");
+    if (!result.verified) throw new Error("Passkey response could not be verified");
     touchPasskey(db, passkey.id, result.authenticationInfo.newCounter);
-  } catch {
-    logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.failed", ...meta, detail: "passkey" });
-    return NextResponse.json({ error: "The passkey could not be verified." }, { status: 401 });
+  } catch (err) {
+    const reason = (err instanceof Error ? err.message : String(err)).slice(0, 200);
+    // Keep the exact reason for support; show the person plain words.
+    console.error(`[passkey] sign-in failed for ${user.id} (rpID ${rp.rpID}, origin ${rp.origin}): ${reason}`);
+    logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.failed", ...meta, detail: `passkey: ${passkeyFailureKind(err)}` });
+    return NextResponse.json({ error: passkeyFailureMessage(err) }, { status: 401 });
   }
 
   return completeLogin(db, req, { ...user, org_id: orgId }, "login.passkey");
