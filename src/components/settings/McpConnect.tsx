@@ -1,8 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Bird, Check, Copy, Cpu, ExternalLink, Plug, ShieldCheck, Terminal } from "lucide-react";
-import { AntigravityIcon, ClaudeIcon, CursorIcon, OpenAiIcon, VsCodeIcon } from "./McpClientIcons";
+import { Check, Copy, ExternalLink, Plug, ShieldCheck } from "lucide-react";
+import {
+  AntigravityIcon,
+  ClaudeCodeIcon,
+  ClaudeIcon,
+  CursorIcon,
+  GeminiIcon,
+  GooseIcon,
+  LmStudioIcon,
+  OpenAiIcon,
+  VsCodeIcon,
+} from "./McpClientIcons";
 
 export interface ConnectedAiApp {
   id: string;
@@ -25,11 +35,11 @@ const CLIENTS: Client[] = [
   { id: "chatgpt", name: "ChatGPT", kind: "steps", icon: <OpenAiIcon className="h-4 w-4" /> },
   { id: "cursor", name: "Cursor", kind: "oneclick", icon: <CursorIcon className="h-4 w-4" /> },
   { id: "vscode", name: "VS Code", kind: "oneclick", icon: <VsCodeIcon className="h-4 w-4" /> },
-  { id: "lmstudio", name: "LM Studio", kind: "oneclick", icon: <Cpu className="h-4 w-4" /> },
-  { id: "goose", name: "Goose", kind: "oneclick", icon: <Bird className="h-4 w-4" /> },
-  { id: "claude-code", name: "Claude Code", kind: "command", icon: <Terminal className="h-4 w-4" /> },
-  { id: "codex", name: "Codex", kind: "command", icon: <Terminal className="h-4 w-4" /> },
-  { id: "gemini", name: "Gemini CLI", kind: "command", icon: <Terminal className="h-4 w-4" /> },
+  { id: "lmstudio", name: "LM Studio", kind: "oneclick", icon: <LmStudioIcon className="h-4 w-4" /> },
+  { id: "goose", name: "Goose", kind: "oneclick", icon: <GooseIcon className="h-4 w-4" /> },
+  { id: "claude-code", name: "Claude Code", kind: "command", icon: <ClaudeCodeIcon className="h-4 w-4" /> },
+  { id: "codex", name: "Codex", kind: "command", icon: <OpenAiIcon className="h-4 w-4" /> },
+  { id: "gemini", name: "Gemini CLI", kind: "command", icon: <GeminiIcon className="h-4 w-4" /> },
   { id: "antigravity", name: "Antigravity", kind: "config", icon: <AntigravityIcon className="h-4 w-4" /> },
   { id: "other", name: "Other app", kind: "config", icon: <Plug className="h-4 w-4" /> },
 ];
