@@ -69,48 +69,48 @@ export const DOC_PAGES: DocPage[] = [
   {
     slug: "zinqmail-onboarding",
     category: "Get started",
-    title: "Onboard your organization (zinqmail.com)",
+    title: "Set up your company on zinqmail.com",
     description:
-      "Step-by-step guide to onboarding your company on zinqmail.com, connecting your domain, migrating mail, and inviting your team.",
+      "Create your organisation, connect your domain, move your old mail over and add your team.",
     readTime: "4 min read",
     sections: [
       {
         id: "create-workspace",
-        title: "Step 1: Create your organization on zinqmail.com",
+        title: "Set up your organisation",
         paragraphs: [
-          "zinqmail.com is the primary hosted platform where organizations onboard their teams without paying per-seat fees.",
+          "zinqmail.com is Zinq Cloud, the hosted version of Zinq Mail. You pay one price for your team size, not per person, and we run the servers.",
         ],
         steps: [
           {
-            title: "Sign up at zinqmail.com/signup",
-            body: "Enter your organization name, owner email (e.g. founder@yourcompany.com), password, and choose a plan (Solo, Team, Business, Scale or Enterprise). Every new organisation gets a 14-day free trial with no card required.",
+            title: "Sign up",
+            body: "Go to zinqmail.com/signup and enter your organisation's name, your own email (for example founder@yourcompany.com) and a password, then pick a plan. Every plan starts with a 14-day trial, and you don't need a card for it.",
           },
           {
-            title: "Connect your custom domain",
-            body: "In Admin Console -> Domains & DNS, add yourcompany.com. Zinq Mail generates a 2048-bit RSA DKIM keypair and your exact DNS records.",
+            title: "Add your domain",
+            body: "In the Admin Console, open Domains & DNS and add your domain, such as yourcompany.com. Zinq makes a DKIM key for it and shows the exact DNS records to add.",
           },
           {
-            title: "Verify DNS records",
-            body: "Point your MX record to mail.zinqmail.com (priority 10) and add the SPF, DKIM, DMARC and zinq-verification records shown (Zinq Cloud starts DMARC at p=none and collects the reports for you), or sync them automatically via Cloudflare. Zinq Cloud sends through Mailgun EU, so your SPF record includes mailgun.org and you get one extra Mailgun DKIM record. Sending from your domain starts once Mailgun marks it active.",
+            title: "Add the DNS records",
+            body: "At your DNS provider, set the MX record to mail.zinqmail.com with priority 10, then add the SPF, DKIM, DMARC and zinq-verification records from the list. If your domain is on Cloudflare, Zinq can add them for you. Zinq Cloud sends mail through Mailgun's EU region, so your SPF record includes mailgun.org and there is one extra Mailgun DKIM record. DMARC starts at p=none, and Zinq collects the reports. You can send from your domain once Mailgun marks it active.",
           },
           {
-            title: "Migrate mail & invite your team",
-            body: "Run the Gmail / Microsoft 365 / IMAP migration wizard in /admin, create unlimited mailboxes and aliases, and share mail.zinqmail.com for IMAP/SMTP apps.",
+            title: "Bring your mail and your team",
+            body: "In /admin, the migration tool copies mail from Gmail, Microsoft 365 or any IMAP server. Then add a mailbox or alias for each person. People who use a mail app like Outlook or Apple Mail connect it to mail.zinqmail.com.",
           },
         ],
       },
       {
         id: "free-and-superadmin",
-        title: "Personal accounts & platform operations",
+        title: "Personal addresses and platform admin",
         paragraphs: [
           ...(FREE_MAIL_ENABLED
             ? [
-                "Individuals who want a free personal address can register at zinqmail.com/free and pick @zinqmail.app or @zinq.im. The same name on the other domain is held for them so nobody else can take it. New free accounts can send 10 messages a day in their first week to prevent abuse.",
+                "If you only want a personal address, sign up at zinqmail.com/free and choose @zinqmail.app or @zinq.im. We hold the same name on the other domain for you, so nobody else can take it. To stop spammers, a new free account can send 10 emails a day for its first week, then 50 a day.",
               ]
             : [
-                "Free personal addresses (@zinqmail.app and @zinq.im) are not open yet. Every hosted organisation starts with a 14-day free trial instead.",
+                "Free personal addresses on @zinqmail.app and @zinq.im aren't open yet. Organisations can use the 14-day trial in the meantime.",
               ]),
-          "Platform operators manage hosted organizations, quotas, and plans from /superadmin.",
+          "Whoever runs the platform manages organisations, storage and plans from /superadmin.",
         ],
       },
     ],
@@ -120,59 +120,59 @@ export const DOC_PAGES: DocPage[] = [
     category: "Get started",
     title: "Quickstart",
     description:
-      "Deploy Zinq Mail locally or on a Linux VPS in five minutes. Unlimited mailboxes on your own domain with zero per-seat pricing.",
+      "Run Zinq Mail on your own computer or a Linux server. Self-hosting is free, with as many mailboxes as you like.",
     readTime: "4 min read",
     sections: [
       {
         id: "overview",
-        title: "Architecture at a glance",
+        title: "What you're installing",
         paragraphs: [
-          "Zinq Mail combines a Next.js webmail & admin application (mail, calendar and contacts) with a built-in Node.js mail daemon handling inbound SMTP, authenticated SMTP submission, IMAP4rev1/2 with IDLE push, and CalDAV/CardDAV sync.",
-          "Self-hosting is free under AGPL-3.0, and you run the server. Zinq Cloud at zinqmail.com is the hosted version, and we run it.",
+          "Zinq Mail has two parts. The web app (Next.js) gives you webmail, calendar, contacts and the admin pages. The mail server (Node.js) receives mail, lets mail apps send and sync over SMTP and IMAP, and syncs calendars and contacts over CalDAV and CardDAV.",
+          "Self-hosting is free under AGPL-3.0, and you run the server. Zinq Cloud at zinqmail.com is the paid version, and we run it.",
         ],
         table: {
-          headers: ["Component", "Protocol / Port", "Purpose"],
+          headers: ["Part", "Port", "What it does"],
           rows: [
-            ["Webmail & Admin UI", "HTTPS (443) / HTTP (3000)", "Inbox, composer, /settings, /admin, /docs"],
-            ["Inbound SMTP", "TCP 25 / 2525", "Receives external mail, checks SPF/DKIM/DMARC"],
-            ["SMTP Submission", "TCP 587 (STARTTLS) / 465 (TLS)", "Authenticated sending from desktop/mobile apps"],
-            ["IMAP4rev1/2", "TCP 993 (TLS) / 143 (STARTTLS)", "Mailbox sync, folder moves, and IDLE push"],
+            ["Webmail and admin", "443 (HTTPS), 3000 (HTTP)", "Inbox, compose, /settings, /admin, /docs"],
+            ["Incoming mail (SMTP)", "25, or 2525 in development", "Receives mail from other servers and checks SPF, DKIM and DMARC"],
+            ["Sending from apps (SMTP)", "587 (STARTTLS), 465 (TLS)", "Lets signed-in mail apps send"],
+            ["IMAP", "993 (TLS), 143 (STARTTLS)", "Syncs folders to mail apps, with push (IDLE)"],
           ],
         },
       },
       {
         id: "local-setup",
-        title: "Run locally in 3 steps",
+        title: "Run it on your computer",
         steps: [
           {
-            title: "Clone and install dependencies",
-            body: "Requires Node.js 22.5+ (uses built-in node:sqlite when no PostgreSQL URL is set).",
+            title: "Download and install",
+            body: "You need Node.js 22.5 or newer. Without a database URL, Zinq stores data in a SQLite file, so there's nothing else to install.",
             code: "git clone https://github.com/mrrifat/Zinq-Mail.git && cd Zinq-Mail && npm install",
           },
           {
-            title: "Start the webmail app and mail daemon",
-            body: "Run both processes in separate terminals or via a process manager.",
+            title: "Start the web app and the mail server",
+            body: "Run each in its own terminal window.",
             code: "npm run dev   # Webmail on http://localhost:3000\nnpm run smtp  # SMTP + Submission + IMAP daemon",
           },
           {
-            title: "Register the owner account and add your domain",
-            body: "The first registered user becomes the workspace owner. Open Admin Console (/admin) or Domains & DNS to generate your 2048-bit RSA DKIM keypair.",
+            title: "Create the first account and add your domain",
+            body: "The first person to register becomes the owner. Then open /admin, go to Domains & DNS and add your domain to get its DKIM key and DNS records.",
           },
         ],
       },
       {
         id: "verification-checklist",
-        title: "First-send checklist",
+        title: "Before you send your first email",
         bullets: [
-          "Verify your domain's MX, A, strict SPF (-all), DKIM, DMARC, MTA-STS, and TLS-RPT records.",
-          "Configure MAILGUN_API_KEY or SMTP_RELAY_HOST if your host blocks outbound port 25.",
-          "Use PostgreSQL (DATABASE_URL) for anything beyond a single small server. The Cloud edition refuses to start on SQLite.",
-          "Enable TOTP 2FA under Settings -> Security for all owner and admin accounts.",
+          "Add all the DNS records Zinq shows for your domain: MX, A, SPF, DKIM, DMARC, MTA-STS and TLS-RPT.",
+          "Many cloud hosts block outgoing port 25. If yours does, set MAILGUN_API_KEY or SMTP_RELAY_HOST so mail goes out another way.",
+          "Use PostgreSQL (DATABASE_URL) for anything bigger than one small server. The cloud edition won't start on SQLite.",
+          "Turn on two-step sign-in under Settings > Security for the owner and every admin.",
         ],
         callout: {
           variant: "tip",
-          title: "SQLite to start, PostgreSQL for production",
-          body: "Without DATABASE_URL, Zinq Mail stores metadata in SQLite (WAL mode), so a test install needs no external database. Set DATABASE_URL=postgresql://... to use PostgreSQL, which zinqmail.com runs on. Raw RFC 5322 messages and attachments go to local disk or S3-compatible object storage (Backblaze B2).",
+          title: "SQLite for testing, PostgreSQL for real use",
+          body: "Without DATABASE_URL, Zinq keeps its data in one SQLite file, which is fine for trying it out. For real use, set DATABASE_URL=postgresql://... (zinqmail.com runs on PostgreSQL). Email files and attachments are stored on local disk or in S3-compatible storage such as Backblaze B2.",
         },
       },
     ],
@@ -180,35 +180,35 @@ export const DOC_PAGES: DocPage[] = [
   {
     slug: "editions-pricing",
     category: "Get started",
-    title: "Editions & limits",
+    title: "Editions and limits",
     description:
-      "Compare Zinq Community (self-hosted AGPL-3.0), Zinq Free, and Zinq Cloud flat-rate mailbox bands.",
+      "What you get with Community (self-hosted), Zinq Free and Zinq Cloud, and what each one costs.",
     readTime: "3 min read",
     sections: [
       {
         id: "edition-comparison",
-        title: "Edition matrix",
+        title: "Compare editions",
         paragraphs: [
-          "All three editions share the same core codebase and security protections. Switch modes with the ZINQ_EDITION environment variable.",
+          "All three editions run the same code. The ZINQ_EDITION setting decides which one a server is.",
         ],
         table: {
-          headers: ["Feature", "Community (Self-Hosted)", "Zinq Free", "Zinq Cloud"],
+          headers: ["", "Community (self-hosted)", "Zinq Free", "Zinq Cloud"],
           rows: [
             ["ZINQ_EDITION", "community", "free", "cloud"],
-            ["Mailboxes", "Unlimited", FREE_MAIL_ENABLED ? "1 mailbox (@zinqmail.app or @zinq.im)" : "1 mailbox (@zinqmail.app or @zinq.im; not open yet)", "Plan bands: Solo 3, Team 15, Business 50, Scale 200, Enterprise unlimited"],
-            ["Price", "Free (AGPL-3.0)", "Free", "From $4/mo billed yearly, 14-day free trial"],
+            ["Mailboxes", "Unlimited", FREE_MAIL_ENABLED ? "1 (@zinqmail.app or @zinq.im)" : "1 (@zinqmail.app or @zinq.im, not open yet)", "Solo 3, Team 15, Business 50, Scale 200, Enterprise unlimited"],
+            ["Price", "Free (AGPL-3.0)", "Free", "From $4 a month, billed yearly. 14-day trial"],
             ["Database", "SQLite or PostgreSQL", "PostgreSQL", "PostgreSQL"],
-            ["Custom domains", "Unlimited", "Not included", "Included per band"],
-            ["Outbound guard", "200/hr rate limit", "10/day first week", "Plan-tier limits"],
-            ["Enterprise (/ee)", "Offline Ed25519 license", "Not included", "Included on Business+"],
+            ["Your own domain", "Unlimited", "No", "Yes, number depends on plan"],
+            ["Sending limit", "200 an hour", "10 a day in the first week, then 50", "Depends on plan"],
+            ["Enterprise features (/ee)", "With an offline license key", "No", "Business plan and up"],
           ],
         },
       },
       {
         id: "storage-pooling",
-        title: "Storage accounting",
+        title: "How storage is counted",
         paragraphs: [
-          "Member accounts see their personal storage quota in Settings -> Account. Workspace owners and admins see organization-wide pooled storage across all active mailboxes.",
+          "On Zinq Cloud, storage is shared by the whole organisation, not split per person. Members see their own usage under Settings > Account. Owners and admins see the total for the organisation there too.",
         ],
       },
     ],
@@ -216,17 +216,17 @@ export const DOC_PAGES: DocPage[] = [
   {
     slug: "docker-production",
     category: "Self-hosting & DNS",
-    title: "Production & Docker deployment",
+    title: "Run Zinq Mail in production",
     description:
-      "Run Zinq Mail in production behind Caddy or Nginx with TLS termination, persistent volumes, and firewall rules.",
+      "Run Zinq Mail with Docker behind Caddy or Nginx, with HTTPS, a data volume and the right ports open.",
     readTime: "6 min read",
     sections: [
       {
         id: "docker-compose",
-        title: "Docker Compose deployment",
+        title: "Docker Compose",
         paragraphs: [
-          "The repository's docker-compose.yml is the reference setup: a web container, a mail container (SMTP, submission, IMAP), PostgreSQL 16 and a nightly backup job. The trimmed example below shows the essentials.",
-          "Mount /app/data to a persistent host volume so your JWT secret, DKIM keys, local .eml blobs (and SQLite database, if you don't use PostgreSQL) survive container upgrades.",
+          "The docker-compose.yml in the repository is the setup we recommend. It runs four containers: the web app, the mail server (SMTP, submission and IMAP), PostgreSQL 16 and a nightly backup. Below is a shorter version with only the parts you must have.",
+          "Keep /app/data on a volume on the host. It holds your session secret, DKIM keys, stored email files and, if you aren't using PostgreSQL, the SQLite database. If it isn't on a volume, you lose all of that when you update the container.",
         ],
         code: {
           filename: "docker-compose.yml",
@@ -270,14 +270,14 @@ export const DOC_PAGES: DocPage[] = [
       },
       {
         id: "reverse-proxy-headers",
-        title: "Reverse proxy & IP rate limiting",
+        title: "Behind a reverse proxy",
         paragraphs: [
-          "When running behind Caddy, Nginx, or Cloudflare, set TRUSTED_PROXY_COUNT (default 1) to the exact number of proxy hops in front of Next.js. Zinq reads the rightmost trusted X-Forwarded-For entry so clients cannot spoof rate-limit keys.",
+          "If Caddy, Nginx or Cloudflare sits in front of the web app, set TRUSTED_PROXY_COUNT to the number of proxies between the internet and Zinq. The default is 1. Zinq uses it to find the visitor's real IP address for rate limits, so a visitor can't fake their IP to get around them.",
         ],
         callout: {
           variant: "warning",
-          title: "Bind Next.js to localhost",
-          body: "Expose port 3000 only to 127.0.0.1 and terminate HTTPS at Caddy or Nginx so session cookies and /.well-known/mta-sts.txt are served over TLS.",
+          title: "Keep port 3000 private",
+          body: "Only open port 3000 on 127.0.0.1, and let Caddy or Nginx handle HTTPS. Sign-in cookies and the MTA-STS policy must be served over HTTPS.",
         },
       },
     ],
@@ -285,43 +285,43 @@ export const DOC_PAGES: DocPage[] = [
   {
     slug: "environment-storage",
     category: "Self-hosting & DNS",
-    title: "Environment & storage",
+    title: "Settings and storage",
     description:
-      "Complete reference for environment variables, Mailgun HTTP outbound delivery, SMTP relays, and Backblaze B2 blob storage.",
+      "The environment variables Zinq reads, plus how to send through Mailgun or an SMTP relay and store files in Backblaze B2.",
     readTime: "5 min read",
     sections: [
       {
         id: "core-env",
-        title: "Configuration variables",
+        title: "Main settings",
         table: {
-          headers: ["Variable", "Default", "Description"],
+          headers: ["Variable", "Default", "What it does"],
           rows: [
-            ["ZINQ_EDITION", "community", "community, free, or cloud"],
-            ["DATABASE_URL", "(unset)", "postgresql://... connection string. When set, PostgreSQL is used instead of SQLite (required for cloud)"],
-            ["ZINQ_DB_PATH", "./data/zinq.db", "Path to the SQLite database file (only without DATABASE_URL)"],
-            ["ZINQ_STORAGE_DIR", "./data/storage", "Local directory for .eml files and attachments"],
-            ["ZINQ_JWT_SECRET", "auto-generated", "HS256 secret for webmail sessions"],
-            ["ZINQ_DEFAULT_DOMAIN", "zinq.local", "Primary domain seeded on first boot"],
-            ["ZINQ_MAIL_HOST", "mail.<domain>", "Mail server hostname shown in DNS records and mail-app setup"],
-            ["ZINQ_MAIL_HOSTNAME", "(unset)", "MX host published in the MTA-STS policy"],
-            ["ZINQ_SERVER_IP", "YOUR_SERVER_IP", "Public IPv4 shown in DNS setup helper"],
-            ["TRUSTED_PROXY_COUNT", "1", "Trusted reverse proxy hops for client IP extraction"],
-            ["NEXT_PUBLIC_APP_URL", "http://localhost:3000", "Public webmail URL; the marketing site URL is derived from it"],
-            ["ZINQ_ALLOW_SIGNUP", "false", "Allow open registration after first owner exists"],
+            ["ZINQ_EDITION", "community", "community, free or cloud"],
+            ["DATABASE_URL", "(not set)", "A postgresql://... address. When set, Zinq uses PostgreSQL instead of SQLite. The cloud edition needs it"],
+            ["ZINQ_DB_PATH", "./data/zinq.db", "Where the SQLite file goes, when DATABASE_URL isn't set"],
+            ["ZINQ_STORAGE_DIR", "./data/storage", "Folder for email files and attachments"],
+            ["ZINQ_JWT_SECRET", "Made on first start", "Secret used to sign webmail sessions"],
+            ["ZINQ_DEFAULT_DOMAIN", "zinq.local", "The domain created on first start"],
+            ["ZINQ_MAIL_HOST", "mail.<domain>", "Mail server name shown in DNS records and mail app setup"],
+            ["ZINQ_MAIL_HOSTNAME", "(not set)", "MX host listed in the MTA-STS policy"],
+            ["ZINQ_SERVER_IP", "YOUR_SERVER_IP", "Your server's public IPv4 address, shown in DNS setup"],
+            ["TRUSTED_PROXY_COUNT", "1", "How many reverse proxies sit in front of the web app"],
+            ["NEXT_PUBLIC_APP_URL", "http://localhost:3000", "Public webmail address. The marketing site address is worked out from it"],
+            ["ZINQ_ALLOW_SIGNUP", "false", "Let anyone register after the owner account exists"],
           ],
         },
       },
       {
         id: "outbound-providers",
-        title: "Outbound mail & object storage",
+        title: "Sending mail and storing files",
         paragraphs: [
-          "Configure Mailgun HTTP API (recommended for cloud VMs) or an SMTP relay, plus optional Backblaze B2 storage (US or EU) for attachment blobs.",
+          "Most cloud servers can't send on port 25, so outgoing mail needs a sending service. Mailgun's HTTP API is the easiest; an SMTP relay works too. You can also keep attachments in Backblaze B2 (US or EU) instead of on the server's disk.",
         ],
         code: {
           filename: ".env.production",
           tabs: [
             {
-              label: "Mailgun HTTP",
+              label: "Mailgun",
               language: "env",
               code: `MAILGUN_API_KEY=key-xxxxxxxxxxxxxxxxxxxx
 MAILGUN_DOMAIN=mg.yourdomain.com
@@ -331,7 +331,7 @@ MAILGUN_WEBHOOK_SIGNING_KEY=whsec_xxxxxxxxxxxx
 MAILGUN_ACCOUNT_KEY=xxxxxxxxxxxxxxxxxxxx`,
             },
             {
-              label: "SMTP Relay",
+              label: "SMTP relay",
               language: "env",
               code: `SMTP_RELAY_HOST=smtp.provider.com
 SMTP_RELAY_PORT=587
@@ -339,7 +339,7 @@ SMTP_RELAY_USER=postmaster@yourdomain.com
 SMTP_RELAY_PASS=app-secret`,
             },
             {
-              label: "Backblaze B2 Blobs",
+              label: "Backblaze B2",
               language: "env",
               code: `ZINQ_S3_BUCKET=zinq-mail-blobs
 ZINQ_S3_REGION=us-west-004
@@ -355,42 +355,42 @@ ZINQ_S3_SECRET_ACCESS_KEY=xxxxxxxx`,
   {
     slug: "domains-dns",
     category: "Self-hosting & DNS",
-    title: "Domains, DNS & deliverability",
+    title: "Domains and DNS",
     description:
-      "Configure MX, strict SPF (-all), 2048-bit RSA DKIM, DMARC, MTA-STS, and TLS-RPT for reliable inbox placement.",
+      "The DNS records your domain needs (MX, SPF, DKIM, DMARC, MTA-STS, TLS-RPT) so your mail arrives and doesn't land in spam.",
     readTime: "6 min read",
     sections: [
       {
         id: "required-records",
-        title: "The 7 required DNS records",
+        title: "The seven records to add",
         paragraphs: [
-          "Adding a domain generates an RSA-2048 DKIM keypair and seven DNS records. If you connect a Cloudflare API token, Zinq syncs all records automatically.",
-          "When outgoing mail goes through Mailgun (as on zinqmail.com), the SPF record also includes include:mailgun.org and you get one extra Mailgun DKIM record. Keep a single SPF record; two would break SPF.",
+          "When you add a domain, Zinq makes a DKIM key for it and lists seven DNS records. Add them at your DNS provider. If you give Zinq a Cloudflare API token, it adds them for you.",
+          "If your mail goes out through Mailgun, as it does on zinqmail.com, your SPF record also includes include:mailgun.org, and there's one extra Mailgun DKIM record. Keep a single SPF record. With two, SPF fails for both.",
         ],
         table: {
-          headers: ["Type", "Host", "Value", "Purpose"],
+          headers: ["Type", "Host", "Value", "Why"],
           rows: [
-            ["MX", "@", "mail.example.com (priority 10)", "Routes incoming email to Zinq"],
-            ["A", "mail", "YOUR_SERVER_IP", "Points mail subdomain to server IPv4"],
-            ["TXT", "@", "v=spf1 mx a:mail.example.com -all", "Strict SPF authorization"],
-            ["TXT", "zinq._domainkey", "v=DKIM1; k=rsa; p=MIIBIj...", "2048-bit DKIM signature key"],
-            ["TXT", "_dmarc", "v=DMARC1; p=none; rua=mailto:postmaster@example.com", "DMARC reports (tighten to quarantine later)"],
-            ["TXT", "_mta-sts", "v=STSv1; id=2026120601", "MTA-STS policy advertisement"],
-            ["TXT", "_smtp._tls", "v=TLSRPTv1; rua=mailto:postmaster@example.com", "TLS delivery reports"],
+            ["MX", "@", "mail.example.com (priority 10)", "Sends your incoming mail to Zinq"],
+            ["A", "mail", "YOUR_SERVER_IP", "Points mail.example.com at your server"],
+            ["TXT", "@", "v=spf1 mx a:mail.example.com -all", "Lists the servers allowed to send as you"],
+            ["TXT", "zinq._domainkey", "v=DKIM1; k=rsa; p=MIIBIj...", "Lets others check your mail really came from you"],
+            ["TXT", "_dmarc", "v=DMARC1; p=none; rua=mailto:postmaster@example.com", "Sends you reports. Change to quarantine once they look clean"],
+            ["TXT", "_mta-sts", "v=STSv1; id=2026120601", "Tells other servers to use encryption when sending to you"],
+            ["TXT", "_smtp._tls", "v=TLSRPTv1; rua=mailto:postmaster@example.com", "Sends you reports when that encryption fails"],
           ],
         },
       },
       {
         id: "mta-sts-endpoint",
-        title: "MTA-STS policy file",
+        title: "MTA-STS policy",
         paragraphs: [
-          "Zinq serves /.well-known/mta-sts.txt automatically. Point mta-sts.yourdomain.com to your server so external MTAs can fetch the policy over HTTPS.",
+          "Zinq serves the policy at /.well-known/mta-sts.txt. Point mta-sts.yourdomain.com at your server so other mail servers can fetch it over HTTPS. It looks like this:",
         ],
         code: {
           filename: "GET /.well-known/mta-sts.txt",
           tabs: [
             {
-              label: "Policy output",
+              label: "Policy",
               language: "text",
               code: `version: STSv1
 mode: testing
@@ -401,8 +401,8 @@ max_age: 86400`,
         },
         callout: {
           variant: "warning",
-          title: "Avoid double-root hostnames",
-          body: "Cloudflare, Namecheap, and Porkbun append your root domain automatically. Enter zinq._domainkey (not zinq._domainkey.example.com) in the Host field.",
+          title: "Don't type your domain twice",
+          body: "Cloudflare, Namecheap and Porkbun add your domain to the end of the host name for you. In the Host field, type zinq._domainkey, not zinq._domainkey.example.com.",
         },
       },
     ],
@@ -410,48 +410,51 @@ max_age: 86400`,
   {
     slug: "mail-clients",
     category: "Mail clients & workspace",
-    title: "IMAP, SMTP & autoconfig",
+    title: "Use a mail app (IMAP and SMTP)",
     description:
-      "Connect Apple Mail, Thunderbird, Outlook, and mobile devices with SSL/TLS, App Passwords, and automatic discovery.",
+      "Settings for Apple Mail, Outlook, Thunderbird and phone mail apps, and how automatic setup works.",
     readTime: "4 min read",
     sections: [
       {
         id: "client-ports",
-        title: "Server ports & encryption",
+        title: "Server settings",
+        paragraphs: [
+          "Sign in with your full email address and an app password, not your normal password. Make an app password under Settings > Email apps.",
+        ],
         table: {
-          headers: ["Service", "Host", "Port", "Encryption", "Auth"],
+          headers: ["Service", "Server", "Port", "Security", "Sign in with"],
           rows: [
-            ["IMAP", "mail.zinqmail.com", "993", "SSL/TLS", "Email + App Password"],
-            ["IMAP", "mail.zinqmail.com", "143", "STARTTLS", "Email + App Password"],
-            ["SMTP", "mail.zinqmail.com", "465", "SSL/TLS", "Email + App Password"],
-            ["SMTP", "mail.zinqmail.com", "587", "STARTTLS", "Email + App Password"],
+            ["IMAP", "mail.zinqmail.com", "993", "SSL/TLS", "Email + app password"],
+            ["IMAP", "mail.zinqmail.com", "143", "STARTTLS", "Email + app password"],
+            ["SMTP", "mail.zinqmail.com", "465", "SSL/TLS", "Email + app password"],
+            ["SMTP", "mail.zinqmail.com", "587", "STARTTLS", "Email + app password"],
           ],
         },
       },
       {
         id: "autoconfig-endpoints",
-        title: "Automatic client setup",
+        title: "Automatic setup",
         paragraphs: [
-          "Users can download an Apple .mobileconfig profile or scan a QR code from Settings -> Email apps. Thunderbird and Outlook discover settings automatically using standard XML endpoints.",
+          "On an iPhone or Mac, open Settings > Email apps in Zinq and download the setup profile, or scan the QR code with your phone. Thunderbird and Outlook find the settings on their own when you enter your email address, using these addresses:",
         ],
         endpoints: [
           {
             method: "GET",
             path: "/.well-known/autoconfig/mail/config-v1.1.xml",
             auth: "Public",
-            summary: "Thunderbird & K-9 Mail XML autoconfiguration",
+            summary: "Settings for Thunderbird and K-9 Mail",
           },
           {
             method: "GET",
             path: "/autodiscover/autodiscover.xml",
             auth: "Public",
-            summary: "Microsoft Outlook XML autodiscovery",
+            summary: "Settings for Outlook",
           },
           {
             method: "GET",
             path: "/api/autoconfig/mobileconfig",
             auth: "Session",
-            summary: "Signed Apple Mail / iOS .mobileconfig profile download",
+            summary: "Signed setup profile for Apple Mail on iPhone, iPad and Mac",
           },
         ],
       },
@@ -460,28 +463,25 @@ max_age: 86400`,
   {
     slug: "admin-migrations",
     category: "Mail clients & workspace",
-    title: "Admin Console & migrations",
+    title: "Admin Console and moving mail",
     description:
-      "Manage domains, unlimited seats, aliases, shared inboxes, and resumable Gmail/Microsoft/IMAP migrations.",
+      "Add people, aliases and shared inboxes, and copy mail over from Gmail, Microsoft 365 or another IMAP server.",
     readTime: "5 min read",
     sections: [
       {
         id: "admin-features",
-        title: "Workspace administration",
+        title: "Managing your team",
         paragraphs: [
-          "Admins can create unlimited mailboxes, suspend accounts, reset passwords, configure aliases or distribution lists, and assign shared inbox members from /admin.",
-        ],
-        bullets: [
-          "Shared inboxes route incoming mail to a shared queue without counting as a separate user seat.",
-          "Personal aliases appear automatically in Settings -> Addresses & aliases for Send As selection.",
+          "Owners and admins manage people from /admin. You can add mailboxes, suspend an account, reset someone's password, and set up aliases, group addresses and shared inboxes.",
+          "A shared inbox, such as support@ or sales@, doesn't count as a mailbox on your plan. When you give someone an alias, it shows up under Settings > Addresses & aliases, and they can pick it as the From address when they write.",
         ],
       },
       {
         id: "migrations-import-export",
-        title: "IMAP migration & .mbox export",
+        title: "Moving mail in and out",
         paragraphs: [
-          "The Admin Console migration wizard connects to Gmail, Microsoft 365, or any IMAP server with resumable cursor checkpoints and Message-ID deduplication.",
-          "Individual users can export their entire non-deleted mailbox as an RFC 4155 .mbox archive from Settings -> Import & export.",
+          "The migration tool in /admin copies mail from Gmail, Microsoft 365 or any IMAP server. If it stops partway, it picks up where it left off, and it skips messages it has already copied, so you can run it again safely.",
+          "Anyone can download all their mail as one .mbox file from Settings > Import & export. Deleted mail isn't included.",
         ],
       },
     ],
@@ -489,37 +489,40 @@ max_age: 86400`,
   {
     slug: "filters-rules-spam",
     category: "Mail clients & workspace",
-    title: "Filters, rules & spam lists",
+    title: "Filters, rules and spam",
     description:
-      "Automate inbox triage with server-side Sieve-like JSON rules, blocked domains, and safe sender overrides.",
+      "How Zinq decides where incoming mail goes, and how rules, blocked senders and safe senders change that.",
     readTime: "5 min read",
     sections: [
       {
         id: "evaluation-order",
-        title: "Inbound evaluation pipeline",
+        title: "What happens to incoming mail",
         paragraphs: [
-          "Every incoming message passes through a deterministic server-side pipeline before landing in a folder:",
+          "The server sorts each new email in this order, before it reaches any folder:",
         ],
         steps: [
           {
-            title: "Authentication & spam scoring",
-            body: "Inbound SMTP verifies SPF, DKIM, and DMARC and scores risky attachments or failed auth.",
+            title: "Sender checks and spam score",
+            body: "The server checks SPF, DKIM and DMARC. Failed checks and risky attachments raise the spam score.",
           },
           {
-            title: "Safe & blocked sender lists",
-            body: "Safe senders bypass spam classification and land in Inbox. Blocked addresses/domains go straight to Spam.",
+            title: "Safe and blocked senders",
+            body: "Mail from a safe sender always goes to the Inbox. Mail from a blocked address or domain goes straight to Spam.",
           },
           {
-            title: "User mail rules (top to bottom)",
-            body: "Enabled rules evaluate conditions (from, to, subject, body, has_attachment, size_kb) and execute actions (move_folder, apply_label, mark_read, star, forward, delete).",
+            title: "Your rules, top to bottom",
+            body: "Each rule that's turned on checks the sender, recipient, subject, body, attachments or size. If it matches, it can move the email, label it, mark it read, star it, forward it or delete it.",
           },
         ],
       },
       {
         id: "rule-json-format",
-        title: "Rule JSON structure",
+        title: "What a rule looks like in the API",
+        paragraphs: [
+          "This rule moves receipts with attachments to Archive and marks them read. Because stopProcessing is true, no rules below it run for that email.",
+        ],
         code: {
-          filename: "Rule payload",
+          filename: "Rule",
           tabs: [
             {
               label: "JSON",
@@ -548,14 +551,15 @@ max_age: 86400`,
     category: "Developer & API",
     title: "Connect Zinq Mail to AI assistants",
     description:
-      "Add Zinq Mail as a connector in Claude, ChatGPT or any other MCP-compatible AI app so it can read, search and send your mail when you ask.",
+      "Add Zinq Mail to Claude, ChatGPT or another AI app so it can read, search and send your mail when you ask.",
     readTime: "3 min read",
     sections: [
       {
         id: "overview",
         title: "How it works",
         paragraphs: [
-          "Zinq Mail runs a Model Context Protocol (MCP) server at https://app.zinqmail.com/api/mcp. Any AI assistant or app that supports remote MCP connectors (Claude, ChatGPT, Cursor, VS Code and others) can connect to it with OAuth: you sign in to Zinq Mail, see the permissions the assistant asks for, and approve them. The assistant never sees your Zinq Mail password, and the assistant only acts when you ask it to.",
+          "Zinq Mail has an MCP server, the standard way AI apps connect to other services. Its address is below. Claude, ChatGPT, Cursor, VS Code and other apps that support remote MCP servers can use it.",
+          "When you connect, you sign in to Zinq Mail and approve what the assistant may do. It never sees your password, and it only acts when you ask it to.",
         ],
         code: {
           filename: "Connector address",
@@ -564,28 +568,28 @@ max_age: 86400`,
       },
       {
         id: "claude",
-        title: "Connect in Claude",
+        title: "Claude",
         steps: [
-          { title: "Open connector settings", body: "In Claude, open Settings > Connectors (claude.ai/settings/connectors)." },
+          { title: "Open connector settings", body: "In Claude, go to Settings > Connectors (claude.ai/settings/connectors)." },
           { title: "Add the connector", body: "Choose Add custom connector, name it Zinq Mail and paste the address above." },
-          { title: "Sign in and allow", body: "Click Add, then Connect, sign in to Zinq Mail and approve the permissions. It then works in Claude on the web, desktop and phone." },
+          { title: "Sign in", body: "Click Add, then Connect. Sign in to Zinq Mail and approve. It then works in Claude on the web, desktop and phone." },
         ],
       },
       {
         id: "chatgpt",
-        title: "Connect in ChatGPT",
+        title: "ChatGPT",
         steps: [
-          { title: "Open settings", body: "In ChatGPT, open Settings > Apps and connectors. If you don't see the option to create a connector, turn on developer mode under Advanced settings first." },
+          { title: "Open settings", body: "In ChatGPT, go to Settings > Apps and connectors. If there's no option to create a connector, turn on developer mode under Advanced settings first." },
           { title: "Create the connector", body: "Create a new connector, name it Zinq Mail and paste the address above." },
-          { title: "Sign in and allow", body: "Choose OAuth sign-in, save, then sign in to Zinq Mail and approve the permissions." },
+          { title: "Sign in", body: "Choose OAuth as the sign-in method and save. Then sign in to Zinq Mail and approve." },
         ],
       },
       {
         id: "other-apps",
-        title: "Connect other AI apps",
+        title: "Other AI apps",
         paragraphs: [
-          "Any app that supports remote MCP servers with OAuth works the same way: add a remote (HTTP) MCP server, paste the address above, and sign in to Zinq Mail when the app asks. The app discovers sign-in automatically and registers itself, so no API key is needed.",
-          "In Zinq Mail, Settings > API, MCP & Webhooks has one-click setup and ready-made commands for Cursor, VS Code, LM Studio, Claude Code, Codex, Gemini CLI and more.",
+          "In any app that supports remote MCP servers, add a remote (HTTP) server, paste the address and sign in to Zinq Mail when asked. You don't need an API key.",
+          "Zinq Mail's Settings > API, MCP & Webhooks has one-click setup for Cursor, VS Code and LM Studio, and commands to copy for Claude Code, Codex, Gemini CLI and others.",
         ],
       },
       {
@@ -594,27 +598,27 @@ max_age: 86400`,
         table: {
           headers: ["Tool", "What it does", "Type", "Permission"],
           rows: [
-            ["list_messages", "Lists recent emails in inbox, sent, drafts or snoozed (up to 50).", "Read", "mail:read"],
-            ["read_message", "Reads one email's full text by its ID.", "Read", "mail:read"],
-            ["search_messages", "Searches emails by subject, sender or preview text (up to 50, trash excluded).", "Read", "mail:read"],
-            ["search_contacts", "Finds contacts by name, email or company (up to 15).", "Read", "contacts:read"],
-            ["send_email", "Sends a plain-text email from your address right away. It can't be undone.", "Write", "mail:send"],
-            ["create_calendar_event", "Adds an event to your default calendar.", "Write", "calendar:write"],
+            ["list_messages", "Lists up to 50 recent emails in Inbox, Sent, Drafts or Snoozed.", "Read", "mail:read"],
+            ["read_message", "Reads the full text of one email.", "Read", "mail:read"],
+            ["search_messages", "Searches subject, sender and preview text. Returns up to 50 emails and skips Trash.", "Read", "mail:read"],
+            ["search_contacts", "Finds up to 15 contacts by name, email or company.", "Read", "contacts:read"],
+            ["send_email", "Sends a plain-text email from your address straight away. This can't be undone.", "Write", "mail:send"],
+            ["create_calendar_event", "Adds an event to your main calendar.", "Write", "calendar:write"],
           ],
         },
       },
       {
         id: "permissions",
-        title: "Permissions and revoking access",
-        bullets: [
-          "The assistant only gets the permissions you approve on the Zinq Mail sign-in screen: mail:read, mail:send, contacts:read and calendar:write.",
-          "To disconnect, open Settings > API, MCP & Webhooks in Zinq Mail and click Disconnect next to the app. This deletes its tokens immediately.",
-          "Zinq Mail does not store your AI conversations. See the privacy policy at https://zinqmail.com/privacy for details.",
+        title: "Permissions and disconnecting",
+        paragraphs: [
+          "The assistant gets only the permissions you approve when you sign in: mail:read, mail:send, contacts:read and calendar:write.",
+          "To disconnect an app, open Settings > API, MCP & Webhooks in Zinq Mail and click Disconnect next to it. Its access ends at once.",
+          "Zinq Mail doesn't store your conversations with the assistant. The privacy policy at https://zinqmail.com/privacy has the details.",
         ],
         callout: {
           variant: "tip",
-          title: "Ask before sending",
-          body: "Sending email is marked as an action that can't be undone, so assistants can ask you to confirm first. Check the recipients and text before you approve.",
+          title: "Check before it sends",
+          body: "Sending is marked as something that can't be undone, so most assistants ask you first. Read the recipients and the text before you say yes.",
         },
       },
     ],
@@ -622,16 +626,16 @@ max_age: 86400`,
   {
     slug: "api-overview",
     category: "Developer & API",
-    title: "REST API overview & auth",
+    title: "API basics and sign-in",
     description:
-      "Authenticate against Zinq Mail HTTP endpoints, handle Zod validation errors, and monitor server health.",
+      "How to sign in to the Zinq Mail API, what errors look like, and how to check the server is up.",
     readTime: "4 min read",
     sections: [
       {
         id: "authentication",
-        title: "Authentication & cookies",
+        title: "Signing in",
         paragraphs: [
-          "Webmail and settings endpoints authenticate via the HttpOnly zinq_session JWT cookie issued by POST /api/auth/login. Every request is scoped strictly to the authenticated user_id and org_id.",
+          "POST /api/auth/login sets a zinq_session cookie. Send that cookie with every other request. Each request only sees data for the signed-in user and their organisation.",
         ],
         code: {
           filename: "Sign in",
@@ -658,20 +662,20 @@ max_age: 86400`,
       },
       {
         id: "health-and-errors",
-        title: "Healthcheck & error format",
+        title: "Health check and errors",
         endpoints: [
           {
             method: "GET",
             path: "/api/health",
             auth: "Public",
-            summary: "Checks database connectivity and returns server health status.",
+            summary: "Returns ok when the server is running and can reach its database.",
             responseExample: `{ "status": "ok", "db": "connected" }`,
           },
         ],
         callout: {
           variant: "note",
-          title: "Validation errors",
-          body: "All write endpoints validate input with Zod and return HTTP 400 with { error, fieldErrors } when fields fail validation.",
+          title: "When a field is wrong",
+          body: "Requests that change data check every field. If one is wrong, you get HTTP 400 with { error, fieldErrors }, and fieldErrors names the field.",
         },
       },
     ],
@@ -679,20 +683,20 @@ max_age: 86400`,
   {
     slug: "messages-settings-api",
     category: "Developer & API",
-    title: "Messages, settings & rules API",
+    title: "Settings and rules API",
     description:
-      "Reference for sending messages, reading/updating user preferences, managing mail rules, and exporting .mbox archives.",
+      "Read and change user preferences, manage mail rules and sender lists, and download mail as .mbox.",
     readTime: "6 min read",
     sections: [
       {
         id: "preferences-endpoints",
-        title: "User preferences",
+        title: "Preferences",
         endpoints: [
           {
             method: "GET",
             path: "/api/settings/preferences",
             auth: "Session",
-            summary: "Returns the authenticated user's layout, compose, notification, and appearance preferences.",
+            summary: "Returns the signed-in user's layout, compose, notification and appearance settings.",
             responseExample: `{
   "preferences": {
     "readingPane": "right",
@@ -706,17 +710,17 @@ max_age: 86400`,
             method: "PUT",
             path: "/api/settings/preferences",
             auth: "Session",
-            summary: "Partially updates and saves the user's preferences.",
+            summary: "Changes the settings you send and leaves the rest as they are.",
             params: [
-              { name: "readingPane", type: "\"right\" | \"bottom\" | \"off\"", desc: "Reading pane layout" },
-              { name: "density", type: "\"comfortable\" | \"compact\"", desc: "Message list density" },
-              { name: "undoSendSeconds", type: "5 | 10 | 20 | 30", desc: "Undo send delay" },
-              { name: "spamSensitivity", type: "\"standard\" | \"strict\"", desc: "Inbound spam threshold" },
+              { name: "readingPane", type: "\"right\" | \"bottom\" | \"off\"", desc: "Where the open email shows" },
+              { name: "density", type: "\"comfortable\" | \"compact\"", desc: "Spacing in the message list" },
+              { name: "undoSendSeconds", type: "5 | 10 | 20 | 30", desc: "Seconds you have to undo a send" },
+              { name: "spamSensitivity", type: "\"standard\" | \"strict\"", desc: "How strict the spam filter is" },
             ],
           },
         ],
         code: {
-          filename: "Update preferences",
+          filename: "Change preferences",
           tabs: [
             {
               label: "cURL",
@@ -740,34 +744,34 @@ const { preferences } = await res.json();`,
       },
       {
         id: "rules-and-lists-endpoints",
-        title: "Mail rules & sender lists",
+        title: "Rules, sender lists and export",
         endpoints: [
           {
             method: "GET",
             path: "/api/settings/rules",
             auth: "Session",
-            summary: "Lists the user's mail rules ordered by sort_order.",
+            summary: "Lists the user's rules in the order they run.",
           },
           {
             method: "POST",
             path: "/api/settings/rules",
             auth: "Session",
-            summary: "Creates a new server-side mail rule.",
+            summary: "Creates a rule.",
           },
           {
             method: "POST",
             path: "/api/settings/rules/apply",
             auth: "Session",
-            summary: "Applies all enabled rules across existing Inbox, Archive, and Spam messages.",
+            summary: "Runs all enabled rules on mail already in Inbox, Archive and Spam.",
             responseExample: `{ "ok": true, "updatedCount": 14 }`,
           },
           {
             method: "POST",
             path: "/api/settings/sender-lists",
             auth: "Session",
-            summary: "Adds an email address or domain to the blocked or safe sender list.",
+            summary: "Adds an address or domain to the blocked or safe list.",
             params: [
-              { name: "listType", type: "\"blocked\" | \"safe\"", required: true, desc: "Target list" },
+              { name: "listType", type: "\"blocked\" | \"safe\"", required: true, desc: "Which list" },
               { name: "entry", type: "string", required: true, desc: "Email address or domain" },
             ],
           },
@@ -775,7 +779,7 @@ const { preferences } = await res.json();`,
             method: "GET",
             path: "/api/settings/export",
             auth: "Session",
-            summary: "Streams all non-deleted user messages as an RFC 4155 .mbox download.",
+            summary: "Downloads all the user's mail, except deleted mail, as one .mbox file.",
           },
         ],
       },
@@ -784,35 +788,35 @@ const { preferences } = await res.json();`,
   {
     slug: "security-webhooks",
     category: "Developer & API",
-    title: "Webhooks & security",
+    title: "Bounces and security",
     description:
-      "Verify Mailgun bounce/complaint webhooks, enforce TOTP 2FA, and configure SSRF, Legal Hold, and security.txt.",
+      "How Zinq handles Mailgun bounce and complaint webhooks, and the security checks built into the server.",
     readTime: "4 min read",
     sections: [
       {
         id: "mailgun-webhooks",
-        title: "Bounce & complaint webhooks",
+        title: "Bounces and spam complaints",
         paragraphs: [
-          "Zinq verifies Mailgun HMAC-SHA256 webhook signatures using MAILGUN_WEBHOOK_SIGNING_KEY. Subscribe the webhook to the Permanent failure, Temporary failure and Spam complaint events.",
-          "A permanent failure puts a bounce notice (a standard delivery status notification with a plain-language reason) in the sender's inbox. A temporary failure sends one 'delivery delayed' notice once the message is 4 hours old. Hard bounces (the address doesn't exist) and spam complaints add the address to that sending domain's do-not-send list, which admins can review and clear under Admin > Deliverability.",
+          "In Mailgun, point a webhook at /api/webhooks/mailgun for three events: Permanent failure, Temporary failure and Spam complaint. Zinq checks each call's signature with MAILGUN_WEBHOOK_SIGNING_KEY and ignores calls that don't match.",
+          "When an email can't be delivered, the sender gets a bounce notice in their inbox that says why in plain words. If delivery is only delayed, they get one notice once the email is 4 hours old. If the address doesn't exist or the person reports the email as spam, Zinq stops sending to that address from that domain. Admins can see and clear that list under Admin > Deliverability.",
         ],
         endpoints: [
           {
             method: "POST",
             path: "/api/webhooks/mailgun",
             auth: "Webhook HMAC",
-            summary: "Turns Mailgun failures into bounce notices and blocks hard-bounced or complaining addresses per sending domain.",
+            summary: "Receives Mailgun delivery failures and complaints.",
           },
         ],
       },
       {
         id: "security-controls",
-        title: "Built-in security controls",
+        title: "Security checks",
         bullets: [
-          "Password changes (POST /api/settings/password) verify the current bcrypt hash and optionally revoke all other sessions.",
-          "Outbound executable attachments (.exe, .bat, .js, .scr, .vbs) are blocked automatically.",
-          "External fetches pass through an SSRF guard rejecting private and link-local IP ranges.",
-          "Vulnerability reporting metadata is served at /.well-known/security.txt.",
+          "Changing your password asks for the current one, and you can sign out every other device at the same time.",
+          "Emails with program files attached (.exe, .bat, .js, .scr, .vbs) can't be sent.",
+          "When Zinq fetches something from the web, it refuses addresses on private networks, so nobody can use it to reach your internal servers.",
+          "Security researchers can find how to report a problem at /.well-known/security.txt.",
         ],
       },
     ],

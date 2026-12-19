@@ -387,36 +387,35 @@ export function DocsShell({
             <div className="mb-8 rounded-3xl bg-[#11151B] text-[#EEF1EA] p-6 sm:p-8 border border-[#262E38]">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E8693A]/15 px-3 py-1 text-xs font-medium text-[#E8693A] mb-3">
                 <BookOpen className="w-3.5 h-3.5" />
-                Zinq Mail Developer &amp; Operator Docs
+                Zinq Mail docs
               </div>
               <h1 className="font-[family-name:var(--font-display)] text-2xl sm:text-3xl font-bold tracking-[-0.02em]">
-                Business email without the per-seat tax
+                How to set up and run Zinq Mail
               </h1>
               <p className="mt-2 text-sm text-[#9AA3AE] max-w-xl leading-relaxed">
-                Deploy self-hosted infrastructure, configure DNS deliverability,
-                connect IMAP/SMTP clients, and integrate with the Zinq Mail REST
-                API.
+                Set up your company on zinqmail.com, run your own server, add
+                DNS records, connect mail apps and use the API.
               </p>
               <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
                   {
-                    title: "Onboard on zinqmail.com",
-                    desc: "Create org workspace, connect domain, invite team",
+                    title: "Set up on zinqmail.com",
+                    desc: "Create your organisation, add your domain, add your team",
                     href: "/docs/zinqmail-onboarding",
                   },
                   {
-                    title: "Production & Docker",
-                    desc: "Docker Compose, Caddy TLS, firewall ports",
+                    title: "Run it with Docker",
+                    desc: "Docker Compose, HTTPS with Caddy, which ports to open",
                     href: "/docs/docker-production",
                   },
                   {
                     title: "Domains & DNS",
-                    desc: "MX, strict SPF, 2048-bit DKIM, DMARC, MTA-STS",
+                    desc: "The seven records your domain needs",
                     href: "/docs/domains-dns",
                   },
                   {
-                    title: "REST API Reference",
-                    desc: "Preferences, mail rules, sender lists, .mbox export",
+                    title: "Settings and rules API",
+                    desc: "Preferences, rules, sender lists, .mbox export",
                     href: "/docs/messages-settings-api",
                   },
                 ].map((card) => (
@@ -631,16 +630,16 @@ export function DocsShell({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {[
                   {
-                    title: "No per-seat tax",
-                    body: "Add 50 mailboxes on your domain for the same flat price, or self-host free under AGPL-3.0.",
+                    title: "One price for the team",
+                    body: "Zinq Cloud charges by team size, not per person. Business is 50 mailboxes for $49 a month, billed yearly. Self-hosting is free under AGPL-3.0.",
                   },
                   {
-                    title: "Complete mail stack",
-                    body: "Webmail, Admin Console, SMTP (25/587/465), IMAP4rev1/2 IDLE, and 7-record DNS verification.",
+                    title: "What's included",
+                    body: "Webmail, calendar, contacts, an admin console, SMTP and IMAP for mail apps, and a DNS check for your domain.",
                   },
                   {
-                    title: "Built-in compliance",
-                    body: "TOTP 2FA, SSRF & attachment guards, bounce suppression, Legal Hold, and .mbox export.",
+                    title: "Security",
+                    body: "Two-step sign-in, blocked program attachments, bounce handling, legal hold and .mbox export.",
                   },
                 ].map((feat) => (
                   <div key={feat.title} className="space-y-1">
@@ -745,7 +744,7 @@ export function DocsShell({
                 autoFocus
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search guides, env vars, or API endpoints..."
+                placeholder="Search the docs"
                 className="flex-1 bg-transparent text-sm focus:outline-none"
               />
               <button
