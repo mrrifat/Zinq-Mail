@@ -444,11 +444,10 @@ function SettingsPageInner() {
         <aside
           className={`${
             mobileDrillIn ? "hidden md:flex" : "flex"
-          } w-full md:w-60 shrink-0 flex-col gap-3 md:sticky md:top-3 md:max-h-[calc(100dvh-5.25rem)] md:overflow-y-auto`}
+          } w-full md:w-60 shrink-0 flex-col gap-3 md:sticky md:top-3 md:max-h-[calc(100dvh-5.25rem)]`}
         >
           <div
-            style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
-            className="relative flex h-10 items-center gap-2 rounded-full px-3.5 text-[var(--env-muted)] focus-within:bg-[var(--env-card-bg)] focus-within:ring-4 focus-within:ring-[var(--env-accent)]/15 transition-shadow duration-200"
+            className="relative flex h-10 shrink-0 items-center gap-2 rounded-full border border-transparent bg-[var(--sl-muted,var(--env-row-hover))] px-3.5 text-[var(--env-muted)] focus-within:border-[var(--env-accent)]/45 focus-within:bg-[var(--env-card-bg)] focus-within:ring-3 focus-within:ring-[var(--env-accent)]/15 transition-all duration-200"
           >
             <Search className="w-4 h-4 shrink-0" />
             <input
@@ -466,7 +465,7 @@ function SettingsPageInner() {
               }}
               placeholder="Search settings"
               aria-label="Search settings"
-              className="h-full min-w-0 flex-1 bg-transparent text-sm text-[var(--env-text)] outline-none placeholder:text-[var(--env-muted)]"
+              className="h-full min-w-0 flex-1 bg-transparent text-sm text-[var(--env-text)] outline-none placeholder:text-[var(--env-muted)] [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
               <button
@@ -480,7 +479,7 @@ function SettingsPageInner() {
             )}
           </div>
 
-          <nav aria-label="Settings sections" className="flex md:flex-col gap-1 overflow-x-auto md:overflow-x-visible pb-1 md:pb-0">
+          <nav aria-label="Settings sections" className="flex md:flex-col gap-1 overflow-x-auto md:flex-1 md:min-h-0 md:overflow-y-auto md:overflow-x-hidden md:px-1 md:-mx-1 md:py-0.5 pb-1 md:pb-1">
             {(searchQuery.trim() ? [null] : SECTION_GROUPS).map((group) => {
               const items = group
                 ? filteredSections.filter((s) => s.group === group)
