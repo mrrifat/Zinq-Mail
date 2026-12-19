@@ -37,6 +37,14 @@ export function ensureSendingTables(db: DatabaseSync) {
   if (!has("mail_events", "sender_email")) {
     db.exec("ALTER TABLE mail_events ADD COLUMN sender_email TEXT NOT NULL DEFAULT ''");
   }
+  // Why it bounced (SMTP code and the receiving server's words) and whether
+  // the address is gone for good, for the staff drill-down.
+  if (!has("mail_events", "detail")) {
+    db.exec("ALTER TABLE mail_events ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
+  }
+  if (!has("mail_events", "hard")) {
+    db.exec("ALTER TABLE mail_events ADD COLUMN hard INTEGER NOT NULL DEFAULT 0");
+  }
   // What caused a pause (manual, bounces, complaints, burst, spam) and the
   // owner's request for a review.
   for (const col of ["kind", "appeal_message", "appeal_at", "appeal_by"]) {
@@ -54,19 +62,33 @@ export function recordMailEvent(
   recipient: string,
   senderDomain: string,
   at = new Date(),
-  senderEmail = ""
+  senderEmail = "",
+  info: { detail?: string; hard?: boolean } = {}
 ) {
   ensureSendingTables(db);
   db.prepare(
-    "INSERT INTO mail_events (id, event, recipient, sender_domain, sender_email, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+    "INSERT INTO mail_events (id, event, recipient, sender_domain, sender_email, detail, hard, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
   ).run(
     crypto.randomUUID(),
     event,
     recipient.toLowerCase(),
     senderDomain.toLowerCase(),
     senderEmail.toLowerCase(),
+    (info.detail || "").slice(0, 500),
+    info.hard ? 1 : 0,
     at.toISOString()
   );
+}
+
+/**
+ * Addresses the service itself sends from (sign-up codes, invites, alerts,
+ * bounce notices). Their bounces are kept apart so they never count against
+ * the organisation that owns the domain.
+ */
+const SYSTEM_LOCAL_PARTS = new Set(["no-reply", "noreply", "security-noreply", "mailer-daemon"]);
+
+export function isSystemSender(email: string): boolean {
+  return SYSTEM_LOCAL_PARTS.has((email || "").toLowerCase().split("@")[0]);
 }
 
 export type PauseKind = "manual" | "bounces" | "complaints" | "burst" | "spam";
@@ -242,12 +264,16 @@ export function getSendingHealth(db: DatabaseSync, days = 7, now = Date.now()): 
        JOIN users u ON u.id = osl.user_id WHERE osl.sent_date >= ? GROUP BY u.org_id`
     )
     .all(sinceDate) as Array<{ org_id: string; n: number | string }>;
-  const events = db
-    .prepare(
-      `SELECT d.org_id AS org_id, e.event AS event, COUNT(*) AS n FROM mail_events e
-       JOIN domains d ON d.name = e.sender_domain WHERE e.created_at >= ? GROUP BY d.org_id, e.event`
-    )
-    .all(sinceIso) as Array<{ org_id: string; event: string; n: number | string }>;
+  const events = (
+    db
+      .prepare(
+        `SELECT d.org_id AS org_id, e.event AS event, e.sender_email AS sender_email, COUNT(*) AS n FROM mail_events e
+         JOIN domains d ON d.name = e.sender_domain WHERE e.created_at >= ? GROUP BY d.org_id, e.event, e.sender_email`
+      )
+      .all(sinceIso) as Array<{ org_id: string; event: string; sender_email: string; n: number | string }>
+  ).filter((e) => !isSystemSender(e.sender_email));
+  const count = (orgId: string, event: string) =>
+    events.filter((x) => x.org_id === orgId && x.event === event).reduce((t, x) => t + Number(x.n || 0), 0);
   const pauses = db
     .prepare("SELECT org_id, reason, paused_by, paused_at, kind, appeal_message, appeal_at, appeal_by FROM org_sending_pauses")
     .all() as Array<PauseRow & { org_id: string }>;
@@ -260,8 +286,8 @@ export function getSendingHealth(db: DatabaseSync, days = 7, now = Date.now()): 
   for (const id of ids) {
     if (!id) continue;
     const s = Number(sent.find((x) => x.org_id === id)?.n || 0);
-    const b = Number(events.find((x) => x.org_id === id && x.event === "bounced")?.n || 0);
-    const c = Number(events.find((x) => x.org_id === id && x.event === "complained")?.n || 0);
+    const b = count(id, "bounced");
+    const c = count(id, "complained");
     const p = pauses.find((x) => x.org_id === id);
     const bounceRate = s > 0 ? b / s : b > 0 ? 1 : 0;
     const complaintRate = s > 0 ? c / s : c > 0 ? 1 : 0;
@@ -278,4 +304,176 @@ export function getSendingHealth(db: DatabaseSync, days = 7, now = Date.now()): 
     });
   }
   return rows.sort((a, b) => Number(Boolean(b.paused)) - Number(Boolean(a.paused)) || Number(b.flagged) - Number(a.flagged) || b.bounceRate - a.bounceRate || b.sent - a.sent);
+}
+
+export interface SenderSendingHealth {
+  /** The sending address, lower case. */
+  email: string;
+  /** Set when the address is a Zinq account. */
+  userId: string | null;
+  orgId: string | null;
+  orgName: string;
+  /** Free and Personal accounts are paused one person at a time. */
+  free: boolean;
+  /** Service mail (no-reply@ and the like), not a person. */
+  system: boolean;
+  sent: number;
+  bounced: number;
+  complained: number;
+  bounceRate: number;
+  complaintRate: number;
+  flagged: boolean;
+  paused: SendingPause | null;
+}
+
+/** Last `days` days per sending address, worst first. */
+export function getSenderHealth(db: DatabaseSync, days = 7, now = Date.now(), freeOrgId = ""): SenderSendingHealth[] {
+  ensureUserPauses(db);
+  const sinceDate = new Date(now - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const sinceIso = new Date(now - days * 86400000).toISOString();
+  const sent = db
+    .prepare(
+      `SELECT lower(u.email) AS email, SUM(osl.count) AS n FROM outbound_send_log osl
+       JOIN users u ON u.id = osl.user_id WHERE osl.sent_date >= ? GROUP BY lower(u.email)`
+    )
+    .all(sinceDate) as Array<{ email: string; n: number | string }>;
+  const events = db
+    .prepare(
+      `SELECT sender_email, event, COUNT(*) AS n FROM mail_events
+       WHERE created_at >= ? AND sender_email <> '' GROUP BY sender_email, event`
+    )
+    .all(sinceIso) as Array<{ sender_email: string; event: string; n: number | string }>;
+  const emails = new Set<string>([...sent.map((s) => s.email), ...events.map((e) => e.sender_email)]);
+  const rows: SenderSendingHealth[] = [];
+  const userStmt = db.prepare(
+    `SELECT u.id, u.org_id, o.name FROM users u LEFT JOIN organisations o ON o.id = u.org_id WHERE lower(u.email) = ?`
+  );
+  const pauseStmt = db.prepare(
+    "SELECT reason, paused_by, paused_at, kind, appeal_message, appeal_at, appeal_by FROM user_sending_pauses WHERE user_id = ?"
+  );
+  for (const email of emails) {
+    if (!email) continue;
+    const user = userStmt.get(email) as { id: string; org_id: string | null; name: string | null } | undefined;
+    const system = !user && isSystemSender(email);
+    const s = Number(sent.find((x) => x.email === email)?.n || 0);
+    const b = Number(events.find((x) => x.sender_email === email && x.event === "bounced")?.n || 0);
+    const c = Number(events.find((x) => x.sender_email === email && x.event === "complained")?.n || 0);
+    // System mail isn't counted as sent, so a rate would mean nothing.
+    const bounceRate = system ? 0 : s > 0 ? b / s : b > 0 ? 1 : 0;
+    const complaintRate = system ? 0 : s > 0 ? c / s : c > 0 ? 1 : 0;
+    const pause = user ? (pauseStmt.get(user.id) as PauseRow | undefined) : undefined;
+    rows.push({
+      email,
+      userId: user?.id || null,
+      orgId: user?.org_id || null,
+      orgName: system ? "System emails" : user?.name || "",
+      free: Boolean(freeOrgId && user?.org_id === freeOrgId),
+      system,
+      sent: s,
+      bounced: b,
+      complained: c,
+      bounceRate,
+      complaintRate,
+      flagged: !system && (bounceRate > BOUNCE_FLAG_RATE || complaintRate > COMPLAINT_FLAG_RATE),
+      paused: pause ? toPause(pause) : null,
+    });
+  }
+  return rows.sort(
+    (a, b) =>
+      Number(b.flagged) - Number(a.flagged) ||
+      b.bounced + b.complained - (a.bounced + a.complained) ||
+      b.sent - a.sent ||
+      a.email.localeCompare(b.email)
+  );
+}
+
+export interface MailEventRow {
+  at: string;
+  event: "bounced" | "complained";
+  sender: string;
+  recipient: string;
+  /** SMTP code and the receiving server's words; empty for events stored before Dec 2026. */
+  detail: string;
+  /** The address doesn't exist (or was already on the do-not-send list). */
+  hard: boolean;
+  /** Organisation that owns the sending domain; null for system mail. */
+  orgId: string | null;
+  system: boolean;
+}
+
+/** Each bounce and complaint of the last `days` days, newest first. */
+export function getMailEvents(db: DatabaseSync, days = 7, now = Date.now(), limit = 200): MailEventRow[] {
+  ensureSendingTables(db);
+  const sinceIso = new Date(now - days * 86400000).toISOString();
+  const rows = db
+    .prepare(
+      `SELECT e.created_at, e.event, e.sender_email, e.sender_domain, e.recipient, e.detail, e.hard, d.org_id
+       FROM mail_events e LEFT JOIN domains d ON d.name = e.sender_domain
+       WHERE e.created_at >= ? ORDER BY e.created_at DESC LIMIT ?`
+    )
+    .all(sinceIso, limit) as Array<{
+    created_at: string;
+    event: string;
+    sender_email: string;
+    sender_domain: string;
+    recipient: string;
+    detail: string | null;
+    hard: number | string | null;
+    org_id: string | null;
+  }>;
+  return rows.map((r) => {
+    const system = isSystemSender(r.sender_email);
+    return {
+      at: r.created_at,
+      event: r.event === "complained" ? "complained" : "bounced",
+      sender: r.sender_email || `(unknown)@${r.sender_domain}`,
+      recipient: r.recipient,
+      detail: r.detail || "",
+      hard: Number(r.hard || 0) === 1,
+      orgId: system ? null : r.org_id || null,
+      system,
+    };
+  });
+}
+
+export interface DailyTrend {
+  /** YYYY-MM-DD (UTC). */
+  date: string;
+  sent: number;
+  bounced: number;
+  complained: number;
+  /** New accounts (mailboxes) that day. */
+  signups: number;
+}
+
+/** One row per day for the last `days` days, oldest first. System mail bounces are left out. */
+export function getDailyTrend(db: DatabaseSync, days = 30, now = Date.now()): DailyTrend[] {
+  ensureSendingTables(db);
+  const dates: string[] = [];
+  for (let i = days - 1; i >= 0; i--) dates.push(new Date(now - i * 86400000).toISOString().slice(0, 10));
+  const since = dates[0];
+  const sent = db
+    .prepare("SELECT sent_date AS d, SUM(count) AS n FROM outbound_send_log WHERE sent_date >= ? GROUP BY sent_date")
+    .all(since) as Array<{ d: string; n: number | string }>;
+  const events = db
+    .prepare("SELECT created_at, event, sender_email FROM mail_events WHERE created_at >= ?")
+    .all(since) as Array<{ created_at: string; event: string; sender_email: string }>;
+  const users = db.prepare("SELECT created_at FROM users WHERE created_at >= ?").all(since) as Array<{ created_at: string }>;
+  const rows = new Map(dates.map((d) => [d, { date: d, sent: 0, bounced: 0, complained: 0, signups: 0 }]));
+  for (const s of sent) {
+    const r = rows.get(String(s.d).slice(0, 10));
+    if (r) r.sent += Number(s.n || 0);
+  }
+  for (const e of events) {
+    if (isSystemSender(e.sender_email)) continue;
+    const r = rows.get(String(e.created_at).slice(0, 10));
+    if (!r) continue;
+    if (e.event === "complained") r.complained++;
+    else r.bounced++;
+  }
+  for (const u of users) {
+    const r = rows.get(String(u.created_at).slice(0, 10));
+    if (r) r.signups++;
+  }
+  return [...rows.values()];
 }

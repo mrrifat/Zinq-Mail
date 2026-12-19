@@ -18,6 +18,7 @@ import { isCloudEdition, isFreeEdition } from "../edition";
 import {
   ensureSendingTables,
   getPause,
+  isSystemSender,
   lastResumedAt,
   scopeKey,
   setPause,
@@ -182,7 +183,32 @@ export async function autoPause(
       action: { label: "Ask for a review", url: where },
     });
   }
+  await tellPlatformOwners(name, reason);
   return true;
+}
+
+/** Platform owners (ZINQ_SUPERADMIN_EMAILS) hear about every automatic pause. */
+async function tellPlatformOwners(name: string, reason: string) {
+  const owners = (process.env.ZINQ_SUPERADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  for (const addr of owners) {
+    try {
+      await sendSystemEmail({
+        to: addr,
+        subject: `Sending paused automatically: ${name}`,
+        paragraphs: [
+          `Zinq paused outgoing mail for ${name}.`,
+          reason,
+          "They have been emailed and can ask for a review. You can see each bounce and resume sending in the Platform dashboard under Sending health.",
+        ],
+        action: { label: "Open Sending health", url: `${webmailUrl()}/superadmin` },
+      });
+    } catch (err) {
+      console.error("[sender-protection] owner alert failed:", err);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -227,17 +253,21 @@ export function ratesFor(db: DatabaseSync, scope: PauseScope, now = Date.now()):
        JOIN users u ON u.id = osl.user_id WHERE u.org_id = ? AND osl.sent_date >= ?`
     )
     .get(scope.id, sinceDate) as { n: number | string };
-  const ev = db
-    .prepare(
-      `SELECT e.event AS event, COUNT(*) AS n FROM mail_events e
-       JOIN domains d ON d.name = e.sender_domain
-       WHERE d.org_id = ? AND e.created_at >= ? GROUP BY e.event`
-    )
-    .all(scope.id, since) as Array<{ event: string; n: number | string }>;
+  // Service mail (sign-up codes, invites) from the org's domain isn't the org's doing.
+  const ev = (
+    db
+      .prepare(
+        `SELECT e.event AS event, e.sender_email AS sender_email, COUNT(*) AS n FROM mail_events e
+         JOIN domains d ON d.name = e.sender_domain
+         WHERE d.org_id = ? AND e.created_at >= ? GROUP BY e.event, e.sender_email`
+      )
+      .all(scope.id, since) as Array<{ event: string; sender_email: string; n: number | string }>
+  ).filter((e) => !isSystemSender(e.sender_email));
+  const total = (event: string) => ev.filter((e) => e.event === event).reduce((t, e) => t + Number(e.n || 0), 0);
   return {
     sent: Number(sent?.n || 0),
-    bounced: Number(ev.find((e) => e.event === "bounced")?.n || 0),
-    complained: Number(ev.find((e) => e.event === "complained")?.n || 0),
+    bounced: total("bounced"),
+    complained: total("complained"),
   };
 }
 

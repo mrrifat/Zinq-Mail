@@ -107,7 +107,9 @@ export async function handleMailgunEvent(
 
   if (eventType === "complained") {
     addSuppression(db, recipient, "complaint", senderDomain, "Marked your mail as spam");
-    recordMailEvent(db, "complained", recipient, senderDomain, now, headerFrom || senderAddress);
+    recordMailEvent(db, "complained", recipient, senderDomain, now, headerFrom || senderAddress, {
+      detail: "Marked as spam",
+    });
     await protect(db, headerFrom || senderAddress, senderDomain, now);
     return;
   }
@@ -156,7 +158,10 @@ export async function handleMailgunEvent(
   // Mailgun refusing an address that is already on its list never reached
   // anyone: it doesn't count against the sender's bounce rate.
   if (!suppressedByMailgun) {
-    recordMailEvent(db, "bounced", recipient, senderDomain, now, headerFrom || senderAddress);
+    recordMailEvent(db, "bounced", recipient, senderDomain, now, headerFrom || senderAddress, {
+      detail: [smtpCode, enhanced, diagnostic].filter(Boolean).join(" ") || reason,
+      hard,
+    });
     await protect(db, headerFrom || senderAddress, senderDomain, now);
   }
 

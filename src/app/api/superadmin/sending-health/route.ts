@@ -7,7 +7,10 @@ import {
   BOUNCE_FLAG_RATE,
   COMPLAINT_FLAG_RATE,
   getPause,
+  getDailyTrend,
+  getMailEvents,
   getPausedPeople,
+  getSenderHealth,
   getSendingHealth,
   setPause,
   type PauseScope,
@@ -19,7 +22,7 @@ import { getUserPreferences } from "@/lib/settings/preferences";
 
 export const dynamic = "force-dynamic";
 
-/** Bounces and complaints per organisation over the last 7 days, and paused free accounts. */
+/** Bounces and complaints per organisation and per sender over the last 7 days, each event, and paused free accounts. */
 export async function GET(req: NextRequest) {
   const { actor, error, status } = await getPlatformActor(req, "abuse:read");
   if (!actor) return NextResponse.json({ error }, { status: status || 403 });
@@ -30,6 +33,9 @@ export async function GET(req: NextRequest) {
     complaintLimit: COMPLAINT_FLAG_RATE,
     orgs: getSendingHealth(db, 7).filter((o) => o.orgId !== FREE_ORG_ID),
     people: getPausedPeople(db),
+    senders: getSenderHealth(db, 7, Date.now(), FREE_ORG_ID),
+    events: getMailEvents(db, 7),
+    trend: getDailyTrend(db, 30),
   });
 }
 

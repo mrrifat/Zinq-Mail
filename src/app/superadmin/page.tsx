@@ -17,8 +17,10 @@ import {
   ChevronRight,
   Cpu,
   ExternalLink,
+  Globe,
   History,
   Mail,
+  MailSearch,
   Plus,
   RefreshCw,
   Search,
@@ -31,6 +33,8 @@ import {
 import { UsersPanel } from "@/components/superadmin/UsersPanel";
 import { RevenuePanel } from "@/components/superadmin/RevenuePanel";
 import { SendingHealthPanel } from "@/components/superadmin/SendingHealthPanel";
+import { DeliveryPanel } from "@/components/superadmin/DeliveryPanel";
+import { DomainHealthPanel } from "@/components/superadmin/DomainHealthPanel";
 import { FreeControlsPanel } from "@/components/superadmin/FreeControlsPanel";
 import { SystemPanel } from "@/components/superadmin/SystemPanel";
 import { OrgDeleteSection } from "@/components/superadmin/OrgDeleteSection";
@@ -134,6 +138,8 @@ type SuperTab =
   | "users"
   | "revenue"
   | "sending"
+  | "delivery"
+  | "domains"
   | "free"
   | "abuse"
   | "ips"
@@ -495,6 +501,8 @@ export default function SuperAdminPage() {
     { key: "users", label: "Users", Icon: UserSearch, allowed: !me || can("orgs:read") },
     { key: "revenue", label: "Revenue", Icon: CircleDollarSign, allowed: !me || can("billing:read") },
     { key: "sending", label: "Sending health", Icon: Send, allowed: !me || can("abuse:read") },
+    { key: "delivery", label: "Email log", Icon: MailSearch, allowed: !me || can("abuse:read") },
+    { key: "domains", label: "Domains & blocklists", Icon: Globe, allowed: !me || can("ops:read") },
     { key: "free", label: "Free mail", Icon: Ban, allowed: !me || can("abuse:read") },
     {
       key: "abuse",
@@ -1300,6 +1308,8 @@ export default function SuperAdminPage() {
               )}
               {tab === "revenue" && me && <RevenuePanel />}
               {tab === "sending" && me && <SendingHealthPanel canWrite={can("abuse:write")} />}
+              {tab === "delivery" && me && <DeliveryPanel canWrite={can("abuse:write")} />}
+              {tab === "domains" && me && <DomainHealthPanel />}
               {tab === "free" && me && (
                 <FreeControlsPanel
                   canWrite={can("abuse:write")}

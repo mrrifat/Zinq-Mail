@@ -208,3 +208,125 @@ test("free trial: low daily limits for each mailbox and the whole organisation, 
   assert.equal(checkAndRecordOutboundSend(db, "u-t4", 100).allowed, true);
   assert.equal(checkAndRecordOutboundSend(db, "u-t1", 100).allowed, true);
 });
+
+test("system mail bounces are kept apart; each event keeps its reason and sender", async () => {
+  const db = setup();
+  const { getSendingHealth, getSenderHealth, getMailEvents, isSystemSender } = await import(
+    "../src/lib/superadmin/sending-health"
+  );
+  assert.equal(isSystemSender("no-reply@acme.test"), true);
+  assert.equal(isSystemSender("boss@acme.test"), false);
+
+  logSends("u-a1", 10);
+  recordMailEvent(db, "bounced", "new@far.test", "acme.test", new Date(), "no-reply@acme.test", { detail: "421 try later" });
+  recordMailEvent(db, "bounced", "gone@far.test", "acme.test", new Date(), "boss@acme.test", {
+    detail: "550 5.1.1 no such user",
+    hard: true,
+  });
+
+  const org = getSendingHealth(db).find((o) => o.orgId === "org-a");
+  assert.equal(org?.bounced, 1); // the system bounce is not the organisation's
+  assert.equal(ratesFor(db, { type: "org", id: "org-a" }).bounced, 1);
+
+  const senders = getSenderHealth(db, 7, Date.now(), FREE_ORG_ID);
+  const boss = senders.find((s) => s.email === "boss@acme.test");
+  assert.equal(boss?.sent, 10);
+  assert.equal(boss?.bounced, 1);
+  assert.equal(boss?.orgName, "Acme Studio");
+  const sys = senders.find((s) => s.email === "no-reply@acme.test");
+  assert.equal(sys?.system, true);
+  assert.equal(sys?.flagged, false);
+
+  const ev = getMailEvents(db).find((e) => e.recipient === "gone@far.test");
+  assert.equal(ev?.detail, "550 5.1.1 no such user");
+  assert.equal(ev?.hard, true);
+  assert.equal(ev?.orgId, "org-a");
+  assert.equal(getMailEvents(db).find((e) => e.recipient === "new@far.test")?.orgId, null);
+});
+
+test("email log search shows who, when and the outcome; do-not-send list is searchable", async () => {
+  const db = setup();
+  const { searchMailLog, searchSuppressions } = await import("../src/lib/superadmin/mail-log");
+  const { addSuppression } = await import("../src/lib/mail/suppression");
+  const sentAt = new Date(Date.now() - 60_000).toISOString();
+  const add = (id: string, to: string[]) =>
+    db
+      .prepare(
+        `INSERT INTO messages (id, user_id, thread_id, folder, from_email, to_emails, subject, created_at)
+         VALUES (?, 'u-b1', ?, 'sent', 'me@other.test', ?, 'Secret plans', ?)`
+      )
+      .run(id, id, JSON.stringify(to), sentAt);
+  add("log-1", ["Pat <pat@far.test>", "ok@far.test"]);
+  addSuppression(db, "old@far.test", "bounce", "other.test", "550 no such user");
+  db.prepare("UPDATE domain_suppressions SET created_at = ? WHERE email = 'old@far.test'").run("2020-01-01T00:00:00.000Z");
+  add("log-2", ["old@far.test"]);
+  recordMailEvent(db, "bounced", "pat@far.test", "other.test", new Date(), "me@other.test", { detail: "550 5.1.1 gone", hard: true });
+
+  const rows = searchMailLog(db, "far.test");
+  assert.equal(rows.length, 2);
+  const first = rows.find((r) => r.recipients.some((t) => t.email === "pat@far.test"));
+  assert.deepEqual(
+    first?.recipients.map((t) => [t.email, t.status]),
+    [
+      ["pat@far.test", "bounced"],
+      ["ok@far.test", "sent"],
+    ]
+  );
+  assert.equal(JSON.stringify(rows).includes("Secret plans"), false); // never the subject
+  assert.equal(rows.find((r) => r.recipients[0].email === "old@far.test")?.recipients[0].status, "blocked");
+  assert.deepEqual(searchMailLog(db, "fa"), []); // too short
+
+  const blocked = searchSuppressions(db, "old@");
+  assert.equal(blocked[0]?.orgName, "Other Co");
+  assert.equal(blocked[0]?.reason, "bounce");
+});
+
+test("30-day trend counts sends, bounces and sign-ups per day", async () => {
+  const db = setup();
+  const { getDailyTrend } = await import("../src/lib/superadmin/sending-health");
+  const days = getDailyTrend(db, 30);
+  assert.equal(days.length, 30);
+  const today = days[days.length - 1];
+  assert.equal(today.date, new Date().toISOString().slice(0, 10));
+  assert.ok(today.sent > 0);
+  assert.ok(today.bounced > 0);
+});
+
+test("domain DNS health and blocklists read answers correctly", async () => {
+  const db = setup();
+  const { checkDomainHealth, checkBlocklists, queryList } = await import("../src/lib/superadmin/domain-health");
+  const err = (code: string) => Object.assign(new Error(code), { code });
+  const answers: Record<string, string[]> = {
+    "other.test.dbl.spamhaus.org": ["127.0.1.2"],
+    "acme.test.dbl.spamhaus.org": ["127.255.255.254"],
+    "4.3.2.1.zen.spamhaus.org": ["127.0.0.2"],
+  };
+  const lookup = async (name: string) => {
+    if (answers[name]) return answers[name];
+    throw err("ENOTFOUND");
+  };
+  assert.equal(await queryList("x.bl.test", async () => { throw err("ETIMEOUT"); }), "unknown");
+
+  const ok = { ok: true, records: ["v=x"] };
+  const missing = { ok: false, records: [] };
+  const verify = async (domain: string) => ({
+    mx: ok,
+    spf: ok,
+    dkim: domain === "acme.test" ? missing : ok,
+    dmarc: ok,
+  });
+  const rows = await checkDomainHealth(db, { verify, lookup });
+  const other = rows.find((r) => r.domain === "other.test");
+  assert.equal(other?.blocklist, "listed");
+  assert.equal(rows[0].domain, "other.test"); // listed first
+  const acme = rows.find((r) => r.domain === "acme.test");
+  assert.deepEqual(acme?.problems, ["No DKIM key"]);
+  assert.equal(acme?.blocklist, "unknown");
+  assert.equal(rows.find((r) => r.domain === "zinqmail.app")?.platform, true);
+
+  const lists = await checkBlocklists(db, { lookup, mxIps: async () => [{ ip: "1.2.3.4", host: "mx.zinqmail.app" }] });
+  const ip = lists.find((r) => r.target === "1.2.3.4");
+  assert.equal(ip?.results.find((x) => x.list === "zen.spamhaus.org")?.state, "listed");
+  assert.equal(ip?.results.find((x) => x.list === "bl.spamcop.net")?.state, "clean");
+  assert.equal(lists.find((r) => r.target === "zinqmail.app")?.kind, "domain");
+});
