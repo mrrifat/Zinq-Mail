@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { SettingCard } from "./SettingsUi";
+import { Notice, SettingCard, buttonClass, fieldClass } from "./SettingsUi";
 import { ZinqSelect } from "@/components/ZinqSelect";
 
 interface Person {
@@ -83,9 +83,8 @@ export function DelegationCard() {
     }
   }
 
-  const secondary =
-    "h-8 px-3 rounded-md border text-[13px] font-medium border-[var(--env-card-border)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50";
-  const row = "flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0";
+  const secondary = buttonClass("secondary", "sm");
+  const row = "flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1";
 
   return (
     <SettingCard
@@ -125,7 +124,7 @@ export function DelegationCard() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Colleague's email address"
                 aria-label="Colleague's email address"
-                className="h-9 w-full sm:w-64 rounded-md border px-3 text-sm bg-[var(--env-canvas-bg)] border-[var(--env-card-border)]"
+                className={`${fieldClass} w-full sm:w-64`}
               />
               <ZinqSelect
                 id="delegation-access"
@@ -138,14 +137,14 @@ export function DelegationCard() {
                 ]}
               />
             </div>
-            {error && <p className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
+            {error && <Notice tone="err">{error}</Notice>}
             <div className="flex gap-2">
-              <button type="submit" disabled={busy} className="h-9 px-4 rounded-md btn-zinq-primary text-sm font-medium cursor-pointer">
+              <button type="submit" disabled={busy} className={buttonClass("primary")}>
                 {busy ? "Please wait..." : "Share"}
               </button>
               <button
                 type="button"
-                className={`${secondary} h-9`}
+                className={buttonClass("ghost")}
                 onClick={() => {
                   setAdding(false);
                   setError("");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Gift } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { AFFILIATE_COMMISSION_MONTHS, AFFILIATE_COMMISSION_PERCENT } from "@/lib/cloud/affiliate-config";
 
 interface Referral {
@@ -58,14 +58,13 @@ export function ReferCard({ compact = false }: { compact?: boolean }) {
   const earned = data ? data.monthsApplied + data.monthsPending : 0;
 
   return (
-    <section className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-5 dark:border-zinc-800 dark:bg-zinc-900">
+    <section className="rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] p-5">
       <div className="flex gap-3">
-        <Gift className="mt-0.5 h-5 w-5 shrink-0 text-[var(--env-muted)]" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-[var(--env-text)]">
+          <h2 className="text-[15px] font-semibold text-[var(--env-text)]">
             {data?.rewardIsPersonal ? "Refer a team, get a free month of Personal" : "Refer a team, get a free month"}
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--env-muted)]">
+          <p className="mt-1 text-[13px] leading-relaxed text-[var(--env-muted)]">
             {data?.rewardIsPersonal
               ? `Share your link. When a team you referred pays for Zinq, you get a month of Zinq Personal free (10 GB, no footer, mail apps), up to ${data.maxMonths} months. It ends on its own, nothing to pay.`
               : `Share your link. When a team you referred pays for Zinq, you get one month free, up to ${data?.maxMonths ?? 12} months.`}
@@ -73,14 +72,14 @@ export function ReferCard({ compact = false }: { compact?: boolean }) {
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded-xl border border-[var(--env-card-border)] bg-[var(--sl-muted)] px-3 py-1.5 font-mono text-xs text-[var(--env-text)] dark:border-zinc-700 dark:bg-zinc-950">
+            <code className="min-w-0 flex-1 truncate rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 py-2 font-mono text-xs text-[var(--env-text)]">
               {data ? data.link : "Making your link…"}
             </code>
             <button
               type="button"
               onClick={copy}
               disabled={!data}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+              className="zinq-press inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--env-card-bg)] px-4 text-[13px] font-medium text-[var(--env-text)] ring-1 ring-inset ring-[var(--env-card-border)] transition-colors hover:bg-[var(--env-row-hover)] disabled:opacity-50 cursor-pointer"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Copied" : "Copy link"}

@@ -7,6 +7,8 @@ import {
   SettingCard,
   SettingRow,
   ToggleSwitch,
+  fieldClass,
+  fieldLabelClass,
 } from "./SettingsUi";
 
 export function SectionAutoReply({
@@ -32,12 +34,12 @@ export function SectionAutoReply({
     <div className="space-y-5">
       <SectionHeader
         title="Automatic replies"
-        description="Send an automated out-of-office response while you are away (rate-limited to once per sender every 4 days)."
+        description="Reply automatically while you're away. Each sender gets your reply at most once every 4 days."
       />
 
       <SettingCard
         title="Vacation responder"
-        description="Enable automatic replies and optionally limit by date range or audience."
+        description="Turn replies on, and choose dates and who gets them if you like."
       >
         <SettingRow
           label="Turn on automatic replies"
@@ -62,11 +64,7 @@ export function SectionAutoReply({
             type="date"
             value={prefs.autoReplyStart}
             onChange={(e) => onPrefsChange({ autoReplyStart: e.target.value })}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs font-mono"
+            className={`${fieldClass} w-full sm:w-44`}
           />
         </SettingRow>
 
@@ -80,11 +78,7 @@ export function SectionAutoReply({
             type="date"
             value={prefs.autoReplyEnd}
             onChange={(e) => onPrefsChange({ autoReplyEnd: e.target.value })}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs font-mono"
+            className={`${fieldClass} w-full sm:w-44`}
           />
         </SettingRow>
 
@@ -103,12 +97,9 @@ export function SectionAutoReply({
       </SettingCard>
 
       <SettingCard title="Response content">
-        <div className="py-2 space-y-3">
+        <div className="py-2 space-y-4">
           <div>
-            <label
-              htmlFor="autoreply-subject"
-              className="block text-xs font-medium mb-1"
-            >
+            <label htmlFor="autoreply-subject" className={fieldLabelClass}>
               Subject
             </label>
             <input
@@ -119,18 +110,11 @@ export function SectionAutoReply({
                 onServerChange({ autoReplySubject: e.target.value })
               }
               placeholder="Out of office"
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="w-full min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 py-1.5 text-sm"
+              className={`${fieldClass} w-full`}
             />
           </div>
           <div>
-            <label
-              htmlFor="autoreply-body"
-              className="block text-xs font-medium mb-1"
-            >
+            <label htmlFor="autoreply-body" className={fieldLabelClass}>
               Message
             </label>
             <textarea
@@ -141,11 +125,7 @@ export function SectionAutoReply({
                 onServerChange({ autoReplyBody: e.target.value })
               }
               placeholder="Thank you for your email. I am away and will respond when I return."
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="w-full rounded-lg border p-3 text-sm"
+              className={`${fieldClass} w-full py-2.5 leading-relaxed resize-y`}
             />
           </div>
         </div>

@@ -3,7 +3,17 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Laptop, Lock, Trash2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
-import { ActionButton, SectionHeader, SettingCard, SettingRow, ToggleSwitch } from "./SettingsUi";
+import {
+  ActionButton,
+  SectionHeader,
+  SettingCard,
+  SettingRow,
+  ToggleSwitch,
+  fieldClass,
+  buttonClass,
+  fieldLabelClass,
+  StatusPill,
+} from "./SettingsUi";
 import { SecurityExtras } from "./SecurityExtras";
 import { RecoveryEmailCard } from "./RecoveryEmailCard";
 import { TwoStepCard } from "./TwoStepCard";
@@ -235,7 +245,7 @@ export function SectionSecurity({
           <div className="border-l-2 border-[var(--env-card-border)] pl-4">
             <form onSubmit={handleChangePassword} className="py-2 space-y-3.5 max-w-md">
           <div>
-            <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+            <label className={fieldLabelClass}>
               Current password
             </label>
             <PasswordInputWithGenerator
@@ -249,7 +259,7 @@ export function SectionSecurity({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+            <label className={fieldLabelClass}>
               New password
             </label>
             <PasswordInputWithGenerator
@@ -264,7 +274,7 @@ export function SectionSecurity({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+            <label className={fieldLabelClass}>
               Confirm new password
             </label>
             <PasswordInputWithGenerator
@@ -277,29 +287,29 @@ export function SectionSecurity({
               allowGenerate={false}
             />
             {confirmPassword.length > 0 && newPassword !== confirmPassword && (
-              <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+              <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
                 Passwords do not match.
               </p>
             )}
           </div>
-          <label className="flex items-center gap-2 text-xs cursor-pointer">
+          <label className="flex items-center gap-2.5 text-[13px] cursor-pointer">
             <input
               type="checkbox"
               checked={revokeOthers}
               onChange={(e) => setRevokeOthers(e.target.checked)}
-              className="accent-[var(--env-accent)] rounded"
+              className="size-4 accent-[var(--env-accent)] rounded cursor-pointer"
             />
             Sign out all other devices
           </label>
           <button
             type="submit"
             disabled={pwSaving || (confirmPassword.length > 0 && newPassword !== confirmPassword)}
-            className="min-h-[44px] sm:min-h-[36px] rounded-xl btn-zinq-primary px-4 text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className={buttonClass("primary")}
           >
             {pwSaving ? "Updating..." : "Update password"}
           </button>
         </form>
-            <button type="button" onClick={() => setPwOpen(false)} className="mt-2 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">
+            <button type="button" onClick={() => setPwOpen(false)} className={buttonClass("ghost", "sm", "mt-2 -ml-3")}>
               Cancel
             </button>
           </div>
@@ -364,11 +374,7 @@ export function SectionSecurity({
                 value={phrasePw}
                 onChange={(e) => setPhrasePw(e.target.value)}
                 placeholder="Confirm password"
-                style={{
-                  backgroundColor: "var(--env-canvas-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="h-9 rounded-xl border px-3 text-xs w-40"
+                className={`${fieldClass} w-40`}
               />
               <button
                 type="submit"
@@ -386,10 +392,10 @@ export function SectionSecurity({
           </div>
 
           {generatedPhrase && (
-            <div className="rounded-xl border border-[#E8693A] bg-[#FDF1EB] dark:bg-[#E8693A]/10 p-3.5 space-y-2.5">
+            <div className="zinq-surface-enter rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold">
-                  Save this 12-word recovery phrase now (shown once):
+                <span className="text-[13px] font-semibold">
+                  Save this 12-word recovery phrase now. It is shown only once.
                 </span>
                 <div className="flex gap-1.5">
                   <button
@@ -398,7 +404,7 @@ export function SectionSecurity({
                       navigator.clipboard.writeText(generatedPhrase);
                       setMsg({ type: "ok", text: "Recovery phrase copied." });
                     }}
-                    className="rounded-lg border border-black/15 bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs font-medium cursor-pointer"
+                    className={buttonClass("secondary", "sm")}
                   >
                     Copy
                   </button>
@@ -418,17 +424,17 @@ export function SectionSecurity({
                       a.click();
                       URL.revokeObjectURL(url);
                     }}
-                    className="rounded-lg border border-black/15 bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs font-medium cursor-pointer"
+                    className={buttonClass("secondary", "sm")}
                   >
                     Download .txt
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 font-mono text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[13px]">
                 {generatedPhrase.split(" ").map((word, idx) => (
                   <div
                     key={`${idx}-${word}`}
-                    className="rounded-lg bg-white/85 dark:bg-black/30 px-2 py-1 text-center"
+                    className="rounded-lg bg-[var(--env-card-bg)] px-2 py-1.5 text-left"
                   >
                     <span className="opacity-50 mr-1">{idx + 1}.</span>
                     {word}
@@ -455,7 +461,7 @@ export function SectionSecurity({
               <button
                 type="button"
                 onClick={signOutOtherSessions}
-                className="text-xs font-medium text-red-600 hover:underline cursor-pointer"
+                className={buttonClass("danger", "sm")}
               >
                 Sign out all other devices
               </button>
@@ -464,16 +470,14 @@ export function SectionSecurity({
           {(showAllSessions ? sessions : sessions.slice(0, 5)).map((s) => (
             <div
               key={s.id}
-              className="py-2.5 flex items-center gap-3 border-t border-[var(--env-card-border)]"
+              className="py-2.5 flex items-center gap-3 border-t border-[var(--env-border-subtle,var(--env-card-border))] first:border-t-0"
             >
-              <Laptop className="w-4 h-4 shrink-0 text-[#4B5563] dark:text-[#B4BDC8]" />
+              <span className="size-9 shrink-0 rounded-full bg-[var(--env-row-hover)] flex items-center justify-center text-[var(--env-muted)]"><Laptop className="w-4 h-4" strokeWidth={1.75} /></span>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium truncate">
+                <div className="text-sm font-medium truncate">
                   {describeUserAgent(s.user_agent || "") === "an unknown device" ? "Web browser" : describeUserAgent(s.user_agent || "")}{" "}
                   {s.isCurrent && (
-                    <span className="ml-1.5 text-[11px] font-medium text-[#1E7F4A] dark:text-[#4CC38A]">
-                      This device
-                    </span>
+                    <span className="ml-1.5 align-middle"><StatusPill tone="ok">This device</StatusPill></span>
                   )}
                 </div>
                 <div className="text-[12px] text-[var(--env-muted)] tabular-nums truncate">
@@ -487,7 +491,7 @@ export function SectionSecurity({
             <button
               type="button"
               onClick={() => setShowAllSessions((v) => !v)}
-              className="mt-1 text-[13px] font-medium text-[var(--env-muted)] hover:text-current cursor-pointer"
+              className={buttonClass("ghost", "sm", "-ml-3")}
             >
               {showAllSessions ? "Show fewer" : `Show all ${sessions.length} sessions`}
             </button>
@@ -501,12 +505,12 @@ export function SectionSecurity({
       >
         <div className="py-2 space-y-3">
           {createdSecret && (
-            <div className="rounded-lg border border-[#E8693A] bg-[#EFF8D8] p-3 flex items-center justify-between gap-2 text-[#11151B]">
-              <div>
-                <div className="text-xs font-semibold">
-                  Copy this password now (shown once):
+            <div className="zinq-surface-enter rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold">
+                  Copy this password now. It is shown only once.
                 </div>
-                <code className="text-xs font-mono">{createdSecret}</code>
+                <code className="mt-1 block text-sm font-mono break-all">{createdSecret}</code>
               </div>
               <button
                 type="button"
@@ -515,7 +519,7 @@ export function SectionSecurity({
                   setCopiedSecret(true);
                   setTimeout(() => setCopiedSecret(false), 1500);
                 }}
-                className="px-2.5 py-1 rounded bg-white text-xs font-medium border inline-flex items-center gap-1"
+                className={buttonClass("secondary", "sm")}
               >
                 {copiedSecret ? (
                   <Check className="w-3.5 h-3.5" />
@@ -527,49 +531,42 @@ export function SectionSecurity({
             </div>
           )}
 
-          <form onSubmit={createAppPassword} className="flex gap-2">
+          <form onSubmit={createAppPassword} className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               value={newAppLabel}
               onChange={(e) => setNewAppLabel(e.target.value)}
-              placeholder="e.g. Apple Mail on iPhone"
+              placeholder="Name it, for example Apple Mail on iPhone"
               aria-label="App password label"
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="flex-1 min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 text-xs"
+              className={`${fieldClass} flex-1`}
             />
             <button
               type="submit"
-              style={{
-                backgroundColor: "var(--env-card-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="min-h-[44px] sm:min-h-[34px] rounded-lg border hover:bg-[var(--env-row-hover)] px-3.5 text-xs font-medium cursor-pointer"
+              className={buttonClass("secondary")}
             >
-              Generate
+              Create password
             </button>
           </form>
 
           {appPasswords.map((ap) => (
             <div
               key={ap.id}
-              className="py-2 flex items-center justify-between border-t border-[var(--env-card-border)]"
+              className="py-2.5 flex items-center justify-between gap-3 border-t border-[var(--env-border-subtle,var(--env-card-border))]"
             >
               <div>
-                <div className="text-xs font-medium">{ap.label}</div>
-                <div className="text-[11px] font-mono text-[#4B5563] dark:text-[#B4BDC8]">
+                <div className="text-sm font-medium">{ap.label}</div>
+                <div className="text-xs text-[var(--env-muted)] tabular-nums">
                   Created {ap.created_at}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => deleteAppPassword(ap.id)}
-                aria-label={`Revoke ${ap.label}`}
-                className="p-1.5 text-red-600 cursor-pointer"
+                aria-label={`Remove ${ap.label}`}
+                title={`Remove ${ap.label}`}
+                className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
           ))}

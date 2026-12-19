@@ -16,6 +16,9 @@ import type { EmailTemplateItem } from "@/lib/types";
 import type { SignatureItem, UserPreferences } from "@/lib/settings/preferences";
 import {
   SectionHeader,
+  buttonClass,
+  fieldClass,
+  fieldLabelClass,
   SegmentedControl,
   SettingCard,
   SettingRow,
@@ -114,16 +117,16 @@ export function SectionComposeReply({
     <div className="space-y-5">
       <SectionHeader
         title="Compose & reply"
-        description="Set your default message format, typography, signatures, and send safeguards."
+        description="How new emails and replies start, your signatures, and checks before sending."
       />
 
       <SettingCard
-        title="Message format & typography"
-        description="Applied automatically when opening a new draft or reply."
+        title="Writing"
+        description="Used for every new email and reply."
       >
         <SettingRow
           label="Compose format"
-          description="Rich text supports formatting and links; plain text sends unformatted."
+          description="Rich text allows bold, lists and links. Plain text sends words only."
         >
           <SegmentedControl
             ariaLabel="Compose format"
@@ -157,7 +160,7 @@ export function SectionComposeReply({
               aria-label="Default font size"
               size="xs"
               align="right"
-              className="w-24 font-mono"
+              className="w-24"
               value={prefs.defaultFontSize}
               onChange={(v) =>
                 onChange({
@@ -185,7 +188,7 @@ export function SectionComposeReply({
 
       <SettingCard
         title="Email signatures"
-        description="Create multiple signatures and assign defaults for new messages and replies."
+        description="Make one or more, then choose which is used for new emails and for replies."
       >
         <div className="py-2 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -197,16 +200,11 @@ export function SectionComposeReply({
                     key={sig.id}
                     type="button"
                     onClick={() => setSelectedSigId(sig.id)}
-                    style={
+                    aria-pressed={selected}
+                    className={`min-h-[40px] sm:min-h-8 px-3.5 rounded-full text-[13px] font-medium cursor-pointer transition-[background-color,color,box-shadow] duration-150 ${
                       selected
-                        ? {
-                            backgroundColor: "var(--env-accent)",
-                            color: "var(--env-on-accent)",
-                          }
-                        : { borderColor: "var(--env-card-border)" }
-                    }
-                    className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-medium border cursor-pointer ${
-                      selected ? "border-transparent font-semibold" : ""
+                        ? "bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)] ring-1 ring-inset ring-[var(--env-accent)]/30"
+                        : "text-[var(--env-muted)] ring-1 ring-inset ring-[var(--env-card-border)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)]"
                     }`}
                   >
                     {sig.name}
@@ -217,21 +215,16 @@ export function SectionComposeReply({
             <button
               type="button"
               onClick={addSignature}
-              style={{ borderColor: "var(--env-card-border)" }}
-              className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+              className={buttonClass("secondary", "sm")}
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus strokeWidth={1.75} />
               New signature
             </button>
           </div>
 
           {activeSig ? (
             <div
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="rounded-lg border p-3.5 space-y-3"
+              className="rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] p-4 space-y-4"
             >
               <div className="flex items-center gap-2">
                 <input
@@ -241,23 +234,20 @@ export function SectionComposeReply({
                   onChange={(e) =>
                     updateSignature(activeSig.id, { name: e.target.value })
                   }
-                  style={{
-                    backgroundColor: "var(--env-card-bg)",
-                    borderColor: "var(--env-card-border)",
-                  }}
-                  className="flex-1 min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 py-1.5 text-xs font-medium"
+                  className={`${fieldClass} flex-1 min-w-0 bg-[var(--env-card-bg)] font-medium`}
                 />
                 <button
                   type="button"
                   onClick={() => removeSignature(activeSig.id)}
                   aria-label="Delete signature"
-                  className="min-h-[44px] sm:min-h-[34px] px-2.5 rounded-lg border border-red-200 text-red-700 dark:border-red-800 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                  title="Delete signature"
+                  className="shrink-0 size-11 sm:size-9 inline-flex items-center justify-center rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                 </button>
               </div>
               <div>
-                <p id="sig-style-label" className="mb-1 text-[11px] font-medium text-[#4B5563] dark:text-[#B4BDC8]">
+                <p id="sig-style-label" className={fieldLabelClass}>
                   Design
                 </p>
                 <div role="group" aria-labelledby="sig-style-label" className="flex flex-wrap gap-1.5">
@@ -269,13 +259,10 @@ export function SectionComposeReply({
                         type="button"
                         aria-pressed={on}
                         onClick={() => setSignatureStyle(activeSig, style)}
-                        style={
+                        className={`min-h-[40px] sm:min-h-8 rounded-lg px-3 text-[13px] font-medium cursor-pointer transition-[background-color,color,box-shadow] duration-150 ${
                           on
-                            ? { backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }
-                            : { borderColor: "var(--env-card-border)", backgroundColor: "var(--env-card-bg)" }
-                        }
-                        className={`min-h-[44px] sm:min-h-[32px] rounded-lg border px-3 py-1 text-xs font-medium cursor-pointer ${
-                          on ? "border-transparent font-semibold" : ""
+                            ? "bg-[var(--env-card-bg)] text-[var(--env-text)] shadow-[var(--sl-shadow-soft)] ring-1 ring-inset ring-[var(--env-accent)]/40"
+                            : "text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-card-bg)]/60"
                         }`}
                       >
                         {SIGNATURE_STYLE_LABELS[style]}
@@ -298,7 +285,7 @@ export function SectionComposeReply({
                       ] as const
                     ).map(([key, label, placeholder, autoComplete]) => (
                       <div key={key}>
-                        <label htmlFor={`sig-${key}`} className="mb-1 block text-[11px] font-medium text-[#4B5563] dark:text-[#B4BDC8]">
+                        <label htmlFor={`sig-${key}`} className={fieldLabelClass}>
                           {label}
                         </label>
                         <input
@@ -309,13 +296,12 @@ export function SectionComposeReply({
                           placeholder={placeholder}
                           maxLength={key === "website" ? 200 : key === "phone" ? 40 : 80}
                           onChange={(e) => updateDesign(activeSig, { [key]: e.target.value })}
-                          style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
-                          className="w-full min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+                          className={`${fieldClass} w-full bg-[var(--env-card-bg)]`}
                         />
                       </div>
                     ))}
                     <div>
-                      <label htmlFor="sig-accent" className="mb-1 block text-[11px] font-medium text-[#4B5563] dark:text-[#B4BDC8]">
+                      <label htmlFor="sig-accent" className={fieldLabelClass}>
                         Colour
                       </label>
                       <input
@@ -323,13 +309,12 @@ export function SectionComposeReply({
                         type="color"
                         value={activeSig.design.accent}
                         onChange={(e) => updateDesign(activeSig, { accent: e.target.value })}
-                        style={{ borderColor: "var(--env-card-border)" }}
-                        className="h-[44px] sm:h-[34px] w-16 rounded-lg border bg-transparent p-1 cursor-pointer"
+                        className="h-[44px] sm:h-9 w-16 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-1 cursor-pointer"
                       />
                     </div>
                   </div>
                   <div>
-                    <p className="mb-1 text-[11px] font-medium text-[#4B5563] dark:text-[#B4BDC8]">
+                    <p className={fieldLabelClass}>
                       How it looks in the email
                     </p>
                     {/* Emails are read on a white page, so the preview is white in dark mode too.
@@ -346,7 +331,7 @@ export function SectionComposeReply({
                         Fill in your name to see the signature.
                       </p>
                     )}
-                    <p className="mt-1.5 text-[11px] text-[#4B5563] dark:text-[#B4BDC8]">
+                    <p className="mt-1.5 text-xs text-[var(--env-muted)]">
                       While you write, the compose window shows it as plain text. The email is sent with this design.
                     </p>
                   </div>
@@ -360,17 +345,13 @@ export function SectionComposeReply({
                     updateSignature(activeSig.id, { content: e.target.value })
                   }
                   placeholder="Best regards,&#10;Your name"
-                  style={{
-                    backgroundColor: "var(--env-card-bg)",
-                    borderColor: "var(--env-card-border)",
-                  }}
-                  className="w-full rounded-lg border p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+                  className={`${fieldClass} w-full bg-[var(--env-card-bg)] py-2.5 leading-relaxed resize-y`}
                 />
               )}
             </div>
           ) : (
-            <p className="text-xs text-[#4B5563] dark:text-[#B4BDC8]">
-              No signatures created yet. Add one to insert it automatically.
+            <p className="text-[13px] text-[var(--env-muted)]">
+              No signatures yet. Add one and it&apos;s put in your emails for you.
             </p>
           )}
         </div>
@@ -420,8 +401,8 @@ export function SectionComposeReply({
       </SettingCard>
 
       <SettingCard
-        title="Reply, undo send & safeguards"
-        description="Configure reply defaults, send delay, and pre-send checks."
+        title="Sending"
+        description="Reply defaults, a moment to undo, and checks before an email goes."
       >
         <SettingRow label="Default reply action">
           <SegmentedControl
@@ -437,7 +418,7 @@ export function SectionComposeReply({
 
         <SettingRow
           label="Undo send delay"
-          description="Hold outgoing messages briefly so you can cancel accidental sends."
+          description="How long you have to take back an email after pressing Send."
         >
           <SegmentedControl
             ariaLabel="Undo send delay"
@@ -453,8 +434,8 @@ export function SectionComposeReply({
         </SettingRow>
 
         <SettingRow
-          label="Send later default preset"
-          description="Quick-schedule suggestion shown in the Send later menu."
+          label="Send later suggestion"
+          description="The first time offered in the Send later menu."
         >
           <ZinqSelect
             aria-label="Send later default preset"
@@ -488,13 +469,13 @@ export function SectionComposeReply({
         </SettingRow>
 
         <SettingRow
-          label="Forgotten attachment detector"
-          description='Warn if you mention "attached" or "attachment" without attaching a file.'
+          label="Remind me about attachments"
+          description='Ask before sending if the email says "attached" but has no file.'
           htmlFor="toggle-missing-attach"
         >
           <ToggleSwitch
             id="toggle-missing-attach"
-            label="Forgotten attachment detector"
+            label="Remind me about attachments"
             checked={prefs.askMissingAttachment}
             onChange={(val) => onChange({ askMissingAttachment: val })}
           />
@@ -552,7 +533,7 @@ function AiAssistCard({
         />
       </SettingRow>
       {checked && status.limited && (
-        <p className="py-2 text-xs text-[var(--env-muted)]">
+        <p className="py-2 text-[13px] text-[var(--env-muted)]">
           The daily AI limit is reached. The built-in versions are used until tomorrow.
         </p>
       )}
@@ -608,88 +589,77 @@ function TemplatesCard() {
   return (
     <SettingCard
       title="Email templates"
-      description="Reusable canned responses you can insert from the composer."
+      description="Messages you send often. Insert one from the compose window in a click."
     >
-      <form onSubmit={addTemplate} className="py-3 space-y-2.5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input
-            type="text"
-            placeholder="Template name (e.g. Support Follow-up)"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="rounded-lg border px-2.5 py-1.5 text-xs"
-          />
-          <input
-            type="text"
-            placeholder="Default subject (optional)"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            style={{
-              backgroundColor: "var(--env-canvas-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="rounded-lg border px-2.5 py-1.5 text-xs"
-          />
-        </div>
-        <textarea
-          rows={3}
-          placeholder="Template body..."
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          style={{
-            backgroundColor: "var(--env-canvas-bg)",
-            borderColor: "var(--env-card-border)",
-          }}
-          className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
-        />
-        <button
-          type="submit"
-          disabled={saving || !name.trim()}
-          style={{
-            backgroundColor: "var(--env-accent)",
-            color: "var(--env-on-accent)",
-          }}
-          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          {saving ? "Saving..." : "Add template"}
-        </button>
-      </form>
-
       {templates.length > 0 && (
-        <div className="divide-y divide-black/5 dark:divide-white/5 pt-2">
+        <div className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
           {templates.map((tpl) => (
             <div
               key={tpl.id}
-              className="py-2.5 flex items-start justify-between gap-3"
+              className="py-3 flex items-start justify-between gap-3"
             >
               <div className="min-w-0">
-                <div className="text-xs font-semibold truncate">{tpl.name}</div>
+                <div className="text-sm font-medium truncate">{tpl.name}</div>
                 {tpl.subject && (
-                  <div className="text-[11px] opacity-70 truncate">
+                  <div className="text-[13px] text-[var(--env-muted)] truncate">
                     Subject: {tpl.subject}
                   </div>
                 )}
-                <div className="text-[11px] opacity-60 line-clamp-2 whitespace-pre-wrap">
-                  {tpl.body}
-                </div>
+                {tpl.body && (
+                  <div className="mt-0.5 text-[13px] text-[var(--env-muted)] line-clamp-2 whitespace-pre-wrap">
+                    {tpl.body}
+                  </div>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => void removeTemplate(tpl.id)}
-                className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 shrink-0"
-                title="Delete template"
+                className="shrink-0 p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                title={`Delete ${tpl.name}`}
+                aria-label={`Delete template ${tpl.name}`}
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
           ))}
         </div>
       )}
+      <form onSubmit={addTemplate} className="py-3 space-y-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            placeholder="Template name, for example Follow-up"
+            aria-label="Template name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={fieldClass}
+          />
+          <input
+            type="text"
+            placeholder="Subject (optional)"
+            aria-label="Template subject"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            className={fieldClass}
+          />
+        </div>
+        <textarea
+          rows={3}
+          placeholder="Message"
+          aria-label="Template message"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          className={`${fieldClass} w-full py-2.5 leading-relaxed resize-y`}
+        />
+        <button
+          type="submit"
+          disabled={saving || !name.trim()}
+          className={buttonClass("secondary")}
+        >
+          <Plus strokeWidth={1.75} />
+          {saving ? "Saving..." : "Add template"}
+        </button>
+      </form>
     </SettingCard>
   );
 }

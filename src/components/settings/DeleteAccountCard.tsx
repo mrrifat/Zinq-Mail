@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SettingCard } from "./SettingsUi";
+import { Notice, SettingCard, buttonClass, fieldClass, fieldLabelClass } from "./SettingsUi";
 
 interface Info {
   allowed: boolean;
@@ -42,11 +42,9 @@ export function DeleteAccountCard({ email }: { email: string }) {
 
   if (!info) return null;
 
-  const secondary =
-    "h-9 px-3 rounded-md border text-sm font-medium border-[var(--env-card-border)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50";
-  const input =
-    "h-9 w-full sm:w-72 rounded-md border px-3 text-sm bg-[var(--env-canvas-bg)] border-[var(--env-card-border)]";
-  const label = "block text-[13px] font-medium mb-1";
+  const secondary = buttonClass("secondary");
+  const input = `${fieldClass} w-full`;
+  const label = fieldLabelClass;
 
   if (!info.allowed) {
     return (
@@ -118,7 +116,7 @@ export function DeleteAccountCard({ email }: { email: string }) {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="h-9 px-3 rounded-md border text-sm font-medium border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+            className={buttonClass("danger")}
           >
             Delete account
           </button>
@@ -183,18 +181,18 @@ export function DeleteAccountCard({ email }: { email: string }) {
               className={input}
             />
           </div>
-          {error && <p className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
+          {error && <Notice tone="err">{error}</Notice>}
           <div className="flex gap-2">
             <button
               type="submit"
               disabled={busy || confirm.trim().toLowerCase() !== email.toLowerCase() || !password}
-              className="h-9 px-4 rounded-md bg-red-600 hover:bg-red-700 text-white text-sm font-medium cursor-pointer disabled:opacity-50"
+              className={buttonClass("destructive")}
             >
               {busy ? "Please wait..." : "Delete my account"}
             </button>
             <button
               type="button"
-              className={secondary}
+              className={buttonClass("ghost")}
               onClick={() => {
                 setOpen(false);
                 setError("");

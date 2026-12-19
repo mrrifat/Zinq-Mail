@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { ActionButton, SettingCard } from "./SettingsUi";
+import { ActionButton, SettingCard, fieldClass } from "./SettingsUi";
 
 interface Item {
   id: string;
@@ -98,8 +98,7 @@ export function ThrowawayAddressCard() {
     }
   }
 
-  const fieldCls =
-    "min-h-[36px] rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-[13px] text-[var(--env-text)] placeholder:text-[var(--env-muted)] zinq-input-focus";
+  const fieldCls = fieldClass;
 
   return (
     <SettingCard
@@ -130,7 +129,7 @@ export function ThrowawayAddressCard() {
           {items.map((item) => (
             <div key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <div className="min-w-0 flex-1">
-                <div className={`truncate text-[13px] font-medium ${item.active ? "" : "line-through text-[var(--env-muted)]"}`}>
+                <div className={`truncate text-sm font-medium ${item.active ? "" : "line-through text-[var(--env-muted)]"}`}>
                   {item.address}
                 </div>
                 <div className="truncate text-xs text-[var(--env-muted)]">
@@ -156,7 +155,7 @@ export function ThrowawayAddressCard() {
           </p>
         </>
       )}
-      {error && <p className="pt-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="pt-2 text-[13px] text-red-600 dark:text-red-400">{error}</p>}
     </SettingCard>
   );
 }

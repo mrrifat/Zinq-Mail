@@ -157,7 +157,7 @@ export function McpConnect({
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[#1E7F4A] dark:text-[#4CC38A]" aria-hidden />
                 <div className="min-w-0">
                   <div className="truncate text-[13px] font-medium text-[var(--env-text)]">{app.client_name}</div>
-                  <div className="text-[11px] tabular-nums text-[var(--env-muted)]">
+                  <div className="text-xs tabular-nums text-[var(--env-muted)]">
                     Connected {formatDay(app.created_at)}
                     {app.last_used_at ? `, last used ${formatDay(app.last_used_at)}` : ""}
                   </div>
@@ -198,7 +198,7 @@ export function McpConnect({
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-[13px] font-medium text-[var(--env-text)]">{c.name}</span>
-                  <span className="block truncate text-[11px] text-[var(--env-muted)]">{KIND_LABEL[c.kind]}</span>
+                  <span className="block truncate text-xs text-[var(--env-muted)]">{KIND_LABEL[c.kind]}</span>
                 </span>
               </button>
             );

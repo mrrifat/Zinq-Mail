@@ -15,7 +15,15 @@ import type {
   RuleAction,
   RuleCondition,
 } from "@/lib/mail/rules-engine";
-import { SectionHeader, SettingCard, ToggleSwitch } from "./SettingsUi";
+import {
+  SectionHeader,
+  SettingCard,
+  ToggleSwitch,
+  fieldClass,
+  buttonClass,
+  fieldLabelClass,
+  Notice,
+} from "./SettingsUi";
 
 const FIELD_LABELS: Record<RuleCondition["field"], string> = {
   from: "From",
@@ -205,20 +213,11 @@ export function SectionFiltersRules() {
     <div className="space-y-5">
       <SectionHeader
         title="Filters & rules"
-        description="Automatically organize incoming mail using server-side conditions and actions."
+        description="Sort incoming mail for you. Rules run on our servers, so they work even when Zinq Mail is closed."
       />
 
       {statusMsg && (
-        <div
-          role="status"
-          className={`rounded-lg px-4 py-2.5 text-xs font-medium border ${
-            statusMsg.type === "ok"
-              ? "bg-[#EFF8D8] border-[#E8693A] text-[#1F3A03]"
-              : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
-          }`}
-        >
-          {statusMsg.text}
-        </div>
+        <Notice tone={statusMsg.type}>{statusMsg.text}</Notice>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -228,53 +227,44 @@ export function SectionFiltersRules() {
             resetForm();
             setShowForm(true);
           }}
-          style={{
-            backgroundColor: "var(--env-accent)",
-            color: "var(--env-on-accent)",
-          }}
-          className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold cursor-pointer"
+          className={buttonClass("secondary")}
         >
-          <Plus className="w-4 h-4" />
-          Add new rule
+          <Plus strokeWidth={1.75} />
+          New rule
         </button>
 
         <button
           type="button"
           onClick={applyExisting}
           disabled={applying || rules.length === 0}
-          style={{ borderColor: "var(--env-card-border)" }}
-          className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50 cursor-pointer"
+          className={buttonClass("ghost")}
         >
-          <Play className="w-3.5 h-3.5" />
+          <Play strokeWidth={1.75} />
           {applying ? "Applying..." : "Apply to existing messages"}
         </button>
       </div>
 
       {showForm && (
         <SettingCard
-          title={editingId ? "Edit rule" : "New mail rule"}
-          description="Rules run top-to-bottom on every incoming message."
+          title={editingId ? "Edit rule" : "New rule"}
+          description="When new mail matches the conditions, the actions run."
         >
-          <form onSubmit={submitRule} className="space-y-4 pt-1">
+          <form onSubmit={submitRule} className="mt-1 rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] p-4 sm:p-5 space-y-5">
             <div>
-              <label className="block text-xs font-medium mb-1">Rule name</label>
+              <label className={fieldLabelClass}>Rule name</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Receipts to Archive"
-                style={{
-                  backgroundColor: "var(--env-canvas-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="w-full min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 py-1.5 text-sm"
+                className={`${fieldClass} w-full`}
               />
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold">Conditions</span>
+                <span className="text-[13px] font-medium">Conditions</span>
                 <ZinqSelect
                   aria-label="Condition match mode"
                   size="xs"
@@ -380,11 +370,7 @@ export function SectionFiltersRules() {
                       placeholder={
                         cond.field === "size_kb" ? "e.g. 500" : "Value..."
                       }
-                      style={{
-                        backgroundColor: "var(--env-canvas-bg)",
-                        borderColor: "var(--env-card-border)",
-                      }}
-                      className="flex-1 min-w-[140px] min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs"
+                      className={`${fieldClass} flex-1 min-w-[140px]`}
                     />
                   )}
                 </div>
@@ -397,14 +383,15 @@ export function SectionFiltersRules() {
                     { field: "subject", operator: "contains", value: "" },
                   ])
                 }
-                className="text-xs font-medium underline cursor-pointer"
+                className={buttonClass("ghost", "sm", "-ml-2")}
               >
-                + Add condition
+                <Plus strokeWidth={1.75} />
+                Add condition
               </button>
             </div>
 
             <div className="space-y-2">
-              <span className="block text-xs font-semibold">Actions</span>
+              <span className="block text-[13px] font-medium">Actions</span>
               {actions.map((act, idx) => (
                 <div key={idx} className="flex flex-wrap gap-2 items-center">
                   <ZinqSelect
@@ -491,11 +478,7 @@ export function SectionFiltersRules() {
                         )
                       }
                       placeholder="forward@example.com"
-                      style={{
-                        backgroundColor: "var(--env-canvas-bg)",
-                        borderColor: "var(--env-card-border)",
-                      }}
-                      className="flex-1 min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs"
+                      className={`${fieldClass} flex-1`}
                     />
                   )}
                 </div>
@@ -505,39 +488,36 @@ export function SectionFiltersRules() {
                 onClick={() =>
                   setActions((prev) => [...prev, { type: "mark_read" }])
                 }
-                className="text-xs font-medium underline cursor-pointer"
+                className={buttonClass("ghost", "sm", "-ml-2")}
               >
-                + Add action
+                <Plus strokeWidth={1.75} />
+                Add action
               </button>
             </div>
 
-            <label className="flex items-center gap-2 text-xs">
+            <label className="flex items-center gap-2.5 text-[13px] cursor-pointer">
               <input
+                className="size-4 rounded accent-[var(--env-accent)] cursor-pointer"
                 type="checkbox"
                 checked={stopProcessing}
                 onChange={(e) => setStopProcessing(e.target.checked)}
               />
-              Stop processing subsequent rules if this rule matches
+              If this rule matches, skip the rules below it
             </label>
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={resetForm}
-                style={{ borderColor: "var(--env-card-border)" }}
-                className="min-h-[44px] sm:min-h-[34px] px-3.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer"
+                className={buttonClass("ghost")}
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                style={{
-                  backgroundColor: "var(--env-accent)",
-                  color: "var(--env-on-accent)",
-                }}
-                className="min-h-[44px] sm:min-h-[34px] px-4 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                className={buttonClass("primary")}
               >
-                {editingId ? "Update rule" : "Save rule"}
+                {editingId ? "Save changes" : "Save rule"}
               </button>
             </div>
           </form>
@@ -545,16 +525,17 @@ export function SectionFiltersRules() {
       )}
 
       <SettingCard
-        title="Active rules"
-        description="Rules are evaluated in order from top to bottom."
+        title="Your rules"
+        description="Checked from top to bottom. Use the arrows to change the order."
       >
         {loading ? (
-          <p className="py-4 text-xs text-[#4B5563] dark:text-[#B4BDC8]">
-            Loading rules...
-          </p>
+          <div className="py-3 space-y-2" aria-busy="true">
+            <div className="h-4 w-48 rounded bg-[var(--env-row-hover)] animate-pulse" />
+            <div className="h-3 w-72 max-w-full rounded bg-[var(--env-row-hover)] animate-pulse" />
+          </div>
         ) : rules.length === 0 ? (
-          <p className="py-4 text-xs text-[#4B5563] dark:text-[#B4BDC8]">
-            No mail rules yet. Click &quot;Add new rule&quot; to automate inbox triage.
+          <p className="py-3 text-[13px] text-[var(--env-muted)]">
+            No rules yet. Choose New rule to sort mail automatically, for example moving receipts to a label.
           </p>
         ) : (
           rules.map((rule, idx) => (
@@ -564,12 +545,16 @@ export function SectionFiltersRules() {
             >
               <div className="min-w-0">
                 <div className="text-sm font-medium truncate">{rule.name}</div>
-                <div className="text-xs text-[#4B5563] dark:text-[#B4BDC8] mt-0.5">
+                <div className="text-[13px] text-[var(--env-muted)] mt-0.5">
                   If {rule.match_mode === "all" ? "all" : "any"}:{" "}
                   {rule.conditions
-                    .map((c) => `${FIELD_LABELS[c.field]} ${c.operator} "${c.value}"`)
+                    .map((c) =>
+                      c.field === "has_attachment"
+                        ? `${FIELD_LABELS[c.field]}: ${c.value === "false" ? "no" : "yes"}`
+                        : `${FIELD_LABELS[c.field]} ${String(c.operator).replace("_", " ")} "${c.value}"`
+                    )
                     .join(", ")}{" "}
-                  →{" "}
+                  then{" "}
                   {rule.actions
                     .map((a) =>
                       a.value
@@ -581,7 +566,7 @@ export function SectionFiltersRules() {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <ToggleSwitch
-                  label={`Toggle ${rule.name}`}
+                  label={`Turn ${rule.name} on or off`}
                   checked={rule.enabled === 1}
                   onChange={() => toggleRule(rule)}
                 />
@@ -590,34 +575,38 @@ export function SectionFiltersRules() {
                   onClick={() => moveRule(idx, -1)}
                   disabled={idx === 0}
                   aria-label="Move rule up"
-                  className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30 cursor-pointer"
+                  title="Move rule up"
+                  className="p-2 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
-                  <ArrowUp className="w-3.5 h-3.5" />
+                  <ArrowUp className="w-4 h-4" strokeWidth={1.75} />
                 </button>
                 <button
                   type="button"
                   onClick={() => moveRule(idx, 1)}
                   disabled={idx === rules.length - 1}
                   aria-label="Move rule down"
-                  className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30 cursor-pointer"
+                  title="Move rule down"
+                  className="p-2 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
-                  <ArrowDown className="w-3.5 h-3.5" />
+                  <ArrowDown className="w-4 h-4" strokeWidth={1.75} />
                 </button>
                 <button
                   type="button"
                   onClick={() => startEdit(rule)}
                   aria-label="Edit rule"
-                  className="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                  title="Edit rule"
+                  className="p-2 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
-                  <Edit3 className="w-3.5 h-3.5" />
+                  <Edit3 className="w-4 h-4" strokeWidth={1.75} />
                 </button>
                 <button
                   type="button"
                   onClick={() => deleteRule(rule.id)}
                   aria-label="Delete rule"
-                  className="p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                  title="Delete rule"
+                  className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                 </button>
               </div>
             </div>

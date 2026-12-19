@@ -9,14 +9,15 @@ import {
 } from "./SettingsUi";
 
 const SHORTCUTS = [
-  { key: "j / ↓", desc: "Move to next conversation" },
-  { key: "k / ↑", desc: "Move to previous conversation" },
-  { key: "c", desc: "Compose a new message" },
-  { key: "r", desc: "Reply to selected message" },
-  { key: "e", desc: "Archive selected message" },
-  { key: "#", desc: "Move selected message to Trash" },
-  { key: "/", desc: "Focus search bar" },
-  { key: "Esc", desc: "Close composer or popover" },
+  { key: "j", desc: "Open the next conversation" },
+  { key: "k", desc: "Open the previous conversation" },
+  { key: "c", desc: "Write a new message" },
+  { key: "r", desc: "Reply to the open message" },
+  { key: "e", desc: "Archive the open message" },
+  { key: "#", desc: "Move the open message to Trash" },
+  { key: "/", desc: "Search your mail" },
+  { key: "?", desc: "Show this list" },
+  { key: "Esc", desc: "Close the message, menu or composer" },
 ];
 
 export function SectionShortcuts({
@@ -30,13 +31,13 @@ export function SectionShortcuts({
     <div className="space-y-5">
       <SectionHeader
         title="Keyboard shortcuts"
-        description="Navigate folders, read mail, and compose faster using single-key shortcuts."
+        description="Move through your inbox with single keys. They work whenever you're not typing in a box."
       />
 
-      <SettingCard title="Shortcut controls">
+      <SettingCard title="Shortcuts">
         <SettingRow
           label="Enable keyboard shortcuts"
-          description="Allow single-key navigation when not typing in an input."
+          description="Turn this off if you press keys by accident."
           htmlFor="toggle-shortcuts"
         >
           <ToggleSwitch
@@ -49,22 +50,17 @@ export function SectionShortcuts({
       </SettingCard>
 
       <SettingCard
-        title="Reference"
-        description="Available shortcuts across the inbox."
+        title="All shortcuts"
       >
         {SHORTCUTS.map((s) => (
           <div
             key={s.key}
-            className="py-2.5 flex items-center justify-between gap-3 text-xs"
+            className={`py-2.5 flex items-center justify-between gap-3 text-sm transition-opacity ${
+              prefs.shortcutsEnabled ? "" : "opacity-50"
+            }`}
           >
-            <span className="text-[#374151] dark:text-[#D1D5DB]">{s.desc}</span>
-            <kbd
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="rounded border px-2 py-0.5 font-mono text-[11px] font-semibold"
-            >
+            <span className="text-[var(--env-text)]">{s.desc}</span>
+            <kbd className="inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-[var(--env-card-border)] border-b-2 bg-[var(--env-canvas-bg)] px-2 text-xs font-semibold text-[var(--env-text)]">
               {s.key}
             </kbd>
           </div>

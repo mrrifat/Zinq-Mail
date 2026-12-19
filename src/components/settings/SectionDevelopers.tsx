@@ -10,7 +10,14 @@ import {
   Check,
   Send,
 } from "lucide-react";
-import { ActionButton, SectionHeader, SettingCard } from "./SettingsUi";
+import {
+  ActionButton,
+  SectionHeader,
+  SettingCard,
+  fieldClass,
+  buttonClass,
+  Notice,
+} from "./SettingsUi";
 import { McpConnect } from "./McpConnect";
 
 interface ApiKeyItem {
@@ -151,7 +158,7 @@ export function SectionDevelopers() {
     });
     if (res.ok) {
       const d = await res.json();
-      setTestMsg(`Delivered test event to ${d.delivered} endpoint(s).`);
+      setTestMsg(`Test sent to ${d.delivered} ${d.delivered === 1 ? "webhook" : "webhooks"}.`);
       await load();
     }
   }
@@ -164,13 +171,13 @@ export function SectionDevelopers() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="API, MCP & Webhooks"
+        title="API, MCP & webhooks"
         description="Connect external apps, AI assistants over MCP, and automation pipelines to your Zinq Mail account."
       />
 
       <SettingCard
-        title="Public REST API Keys"
-        description="Authenticate requests to /api/v1/messages, /api/v1/contacts, and /api/mcp using Authorization: Bearer <key>."
+        title="API keys"
+        description="Let your own scripts and tools read and send mail through the REST API. Send the key as Authorization: Bearer <key>."
       >
         <div className="py-3 first:pt-0 space-y-3">
           <form onSubmit={createKey} className="flex flex-wrap gap-2">
@@ -179,11 +186,7 @@ export function SectionDevelopers() {
               placeholder="Key name (e.g. Zapier or CI script)"
               value={keyName}
               onChange={(e) => setKeyName(e.target.value)}
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="flex-1 min-w-[200px] h-9 rounded-lg border px-3 text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+              className={`${fieldClass} flex-1 min-w-[200px]`}
             />
             <ActionButton
               type="submit"
@@ -196,12 +199,12 @@ export function SectionDevelopers() {
           </form>
 
           {newRawKey && (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs space-y-1.5">
-              <div className="font-semibold text-emerald-800 dark:text-emerald-200">
-                Copy your new API key now (it won&apos;t be shown again):
+            <div className="zinq-surface-enter rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4 space-y-2">
+              <div className="text-[13px] font-semibold">
+                Copy your new API key now. It won&apos;t be shown again.
               </div>
               <div className="flex items-center gap-2">
-                <code className="flex-1 font-mono text-[12px] text-[#11151B] dark:text-[#EEF1EA] break-all">
+                <code className="flex-1 font-mono text-[13px] text-[var(--env-text)] break-all">
                   {newRawKey}
                 </code>
                 <button
@@ -211,7 +214,7 @@ export function SectionDevelopers() {
                     setCopied(true);
                     setTimeout(() => setCopied(false), 2000);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 px-2.5 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/10 cursor-pointer"
+                  className={buttonClass("secondary", "sm", "shrink-0")}
                 >
                   {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copied ? "Copied" : "Copy"}
@@ -223,19 +226,19 @@ export function SectionDevelopers() {
 
         <div className="py-3 last:pb-0">
           {apiKeys.length === 0 ? (
-            <p className="text-xs text-[var(--env-muted)]">
-              No API keys yet. Create one above to authenticate REST API requests.
+            <p className="text-[13px] text-[var(--env-muted)]">
+              No API keys yet.
             </p>
           ) : (
-            <div className="divide-y divide-[var(--env-card-border)]">
+            <div className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
               {apiKeys.map((k) => (
-                <div key={k.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
+                <div key={k.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-sm">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <KeyRound className="w-3.5 h-3.5 text-[var(--env-muted)] shrink-0" />
-                    <span className="font-medium text-[#11151B] dark:text-[#EEF1EA] truncate">
+                    <span className="font-medium text-[var(--env-text)] truncate">
                       {k.name}
                     </span>
-                    <code className="rounded px-1.5 py-0.5 font-mono text-[11px] bg-black/[0.04] dark:bg-white/[0.06] text-[var(--env-muted)]">
+                    <code className="rounded-md px-1.5 py-0.5 font-mono text-xs bg-[var(--env-row-hover)] text-[var(--env-muted)]">
                       {k.key_prefix}...
                     </code>
                   </div>
@@ -258,7 +261,7 @@ export function SectionDevelopers() {
 
       <SettingCard
         title="Webhooks"
-        description="Receive HMAC-SHA256 signed POST notifications when emails are received or sent."
+        description="We send a signed POST request to your address when mail arrives or is sent. Each request is signed with HMAC-SHA256."
       >
         <div className="py-3 first:pt-0 space-y-3">
           <form onSubmit={createWebhook} className="flex flex-wrap gap-2">
@@ -268,13 +271,9 @@ export function SectionDevelopers() {
               placeholder="https://your-app.example.com/webhooks/zinq"
               value={webhookUrl}
               onChange={(e) => setWebhookUrl(e.target.value)}
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="flex-1 min-w-[220px] h-9 rounded-lg border px-3 text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+              className={`${fieldClass} flex-1 min-w-[220px]`}
             />
-            <ActionButton type="submit" variant="primary">
+            <ActionButton type="submit" variant="secondary">
               <Webhook className="w-3.5 h-3.5" />
               Add webhook
             </ActionButton>
@@ -284,33 +283,34 @@ export function SectionDevelopers() {
                 onClick={() => void testWebhooks()}
               >
                 <Send className="w-3.5 h-3.5" />
-                Test
+                Send a test
               </ActionButton>
             )}
           </form>
 
           {newSecret && (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-mono text-emerald-800 dark:text-emerald-200 break-all">
-              Signing secret: {newSecret}
-            </div>
+            <Notice tone="ok">
+              <div className="font-semibold">Copy the signing secret now. It won&apos;t be shown again.</div>
+              <code className="mt-1 block font-mono text-[13px] break-all text-[var(--env-text)]">{newSecret}</code>
+            </Notice>
           )}
-          {testMsg && <p className="text-xs text-emerald-600 dark:text-emerald-400">{testMsg}</p>}
+          {testMsg && <Notice tone="ok">{testMsg}</Notice>}
         </div>
 
         <div className="py-3 last:pb-0">
           {webhooks.length === 0 ? (
-            <p className="text-xs text-[var(--env-muted)]">
-              No webhooks configured yet. Add an HTTPS endpoint above to receive delivery events.
+            <p className="text-[13px] text-[var(--env-muted)]">
+              No webhooks yet. Add an https address above.
             </p>
           ) : (
-            <div className="divide-y divide-[var(--env-card-border)]">
+            <div className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
               {webhooks.map((wh) => (
-                <div key={wh.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-xs">
+                <div key={wh.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-sm">
                   <div className="min-w-0">
-                    <div className="font-mono text-[#11151B] dark:text-[#EEF1EA] truncate">
+                    <div className="font-mono text-[13px] text-[var(--env-text)] truncate">
                       {wh.url}
                     </div>
-                    <div className="text-[11px] text-[var(--env-muted)] mt-0.5">
+                    <div className="text-xs text-[var(--env-muted)] mt-0.5">
                       Last status: {wh.last_status || "Never triggered"}
                     </div>
                   </div>

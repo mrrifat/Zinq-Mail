@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { Bell, Smartphone, Download } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
+  Notice,
   SectionHeader,
+  buttonClass,
   SegmentedControl,
   SettingCard,
   SettingRow,
@@ -94,7 +96,7 @@ export function SectionNotifications({
         }
       }
       if (perm !== "granted") {
-        setDesktopStatus("Notification permission was denied by the browser.");
+        setDesktopStatus("Your browser blocked notifications. Allow them in the site settings, then try again.");
         return;
       }
     }
@@ -110,7 +112,7 @@ export function SectionNotifications({
     if (Notification.permission !== "granted") {
       const perm = await Notification.requestPermission();
       if (perm !== "granted") {
-        setDesktopStatus("Notification permission was denied by the browser.");
+        setDesktopStatus("Your browser blocked notifications. Allow them in the site settings, then try again.");
         return;
       }
     }
@@ -128,9 +130,9 @@ export function SectionNotifications({
           icon: "/icon-192.png",
         });
       }
-      setDesktopStatus("Sent test desktop notification.");
+      setDesktopStatus("Test notification sent.");
     } catch {
-      setDesktopStatus("Could not display desktop notification.");
+      setDesktopStatus("Could not show a notification. Check that notifications are allowed for this site.");
     }
   }
 
@@ -138,7 +140,7 @@ export function SectionNotifications({
     if (pushBusy) return;
     setPushStatus("");
     if (typeof window !== "undefined" && !window.isSecureContext) {
-      setPushStatus("Push notifications require HTTPS (or localhost).");
+      setPushStatus("Push notifications need a secure (https) connection.");
       return;
     }
     if (
@@ -158,7 +160,7 @@ export function SectionNotifications({
             ? "granted"
             : await Notification.requestPermission();
         if (perm !== "granted") {
-          setPushStatus("Notification permission was denied by the browser.");
+          setPushStatus("Your browser blocked notifications. Allow them in the site settings, then try again.");
           return;
         }
       }
@@ -188,7 +190,7 @@ export function SectionNotifications({
           });
         }
         setPushSubscribed(false);
-        setPushStatus("Push notifications disabled on this device.");
+        setPushStatus("Push notifications are off on this device.");
         return;
       }
 
@@ -196,7 +198,7 @@ export function SectionNotifications({
       if (!publicKey) {
         const keyRes = await fetch("/api/push/vapid-key");
         if (!keyRes.ok) {
-          setPushStatus("Failed to fetch VAPID key.");
+          setPushStatus("Could not turn on push notifications. Please try again.");
           return;
         }
         const keyData = (await keyRes.json()) as { publicKey?: string };
@@ -204,7 +206,7 @@ export function SectionNotifications({
         if (publicKey) setVapidPublicKey(publicKey);
       }
       if (!publicKey) {
-        setPushStatus("Server VAPID key is missing.");
+        setPushStatus("Push notifications aren't set up on this server yet.");
         return;
       }
       const appServerKey = urlBase64ToUint8Array(publicKey);
@@ -251,7 +253,7 @@ export function SectionNotifications({
 
       const subJson = sub.toJSON();
       if (!subJson.keys?.p256dh || !subJson.keys?.auth) {
-        setPushStatus("Browser did not provide push encryption keys.");
+        setPushStatus("This browser couldn't set up push notifications. Try another browser.");
         return;
       }
 
@@ -266,10 +268,10 @@ export function SectionNotifications({
 
       if (saveRes.ok) {
         setPushSubscribed(true);
-        setPushStatus("Device subscribed to push notifications.");
+        setPushStatus("Push notifications are on for this device.");
       } else {
         const errBody = await saveRes.json().catch(() => null);
-        setPushStatus(errBody?.error || "Failed to save push subscription.");
+        setPushStatus(errBody?.error || "Could not turn on push notifications. Please try again.");
       }
     } catch (err) {
       console.error("[Zinq Push] subscribe failed:", err);
@@ -282,9 +284,9 @@ export function SectionNotifications({
           `Push service unavailable in this browser${err.message ? ` (${err.message})` : ""}. Enable Desktop notifications below to get system alerts while Zinq Mail is open.`
         );
       } else if (err instanceof Error && err.message) {
-        setPushStatus(`Could not register push subscription: ${err.message}`);
+        setPushStatus(`Could not turn on push notifications: ${err.message}`);
       } else {
-        setPushStatus("Could not register push subscription.");
+        setPushStatus("Could not turn on push notifications. Please try again.");
       }
     } finally {
       setPushBusy(false);
@@ -298,11 +300,11 @@ export function SectionNotifications({
       const d = (await res.json()) as { sent: number; failed: number };
       setPushStatus(
         d.sent > 0
-          ? `Sent test push to ${d.sent} device(s).`
-          : "No active push endpoints delivered."
+          ? `Test sent to ${d.sent} ${d.sent === 1 ? "device" : "devices"}.`
+          : "No device received the test. Turn push notifications off and on again, then retry."
       );
     } else {
-      setPushStatus("Failed to send test push.");
+      setPushStatus("Could not send a test. Please try again.");
     }
   }
 
@@ -318,23 +320,23 @@ export function SectionNotifications({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Notifications & Mobile App"
-        description="Choose when Zinq Mail alerts you and install it as a mobile or desktop web app."
+        title="Notifications"
+        description="Choose when Zinq Mail alerts you, and install it as an app on your phone or computer."
       />
 
       <SettingCard
-        title="Installable web app (PWA) & Push notifications"
-        description="Receive background push alerts even when Zinq Mail is closed."
+        title="App and push alerts"
+        description="Get alerts on this device even when Zinq Mail is closed."
       >
         <SettingRow
-          label="Web Push notifications"
-          description="Subscribe this device via VAPID Web Push."
+          label="Push notifications on this device"
+          description="Works in most browsers and in the installed app."
           htmlFor="toggle-web-push"
         >
           <div className="flex items-center gap-2">
             <ToggleSwitch
               id="toggle-web-push"
-              label="Web Push notifications"
+              label="Push notifications on this device"
               checked={pushSubscribed}
               onChange={(val) => void handlePushToggle(val)}
             />
@@ -342,50 +344,44 @@ export function SectionNotifications({
               <button
                 type="button"
                 onClick={() => void sendTestPush()}
-                className="inline-flex items-center gap-1 rounded-lg border border-black/10 dark:border-white/15 px-2.5 py-1 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5"
+                className={buttonClass("secondary", "sm")}
               >
-                <Bell className="w-3.5 h-3.5" />
-                Test push
+                <Bell strokeWidth={1.75} />
+                Send a test
               </button>
             )}
           </div>
         </SettingRow>
 
         {pushStatus && (
-          <p className="py-1.5 text-xs text-copper-700 dark:text-copper-400">
-            {pushStatus}
-          </p>
+          <div className="py-2"><Notice>{pushStatus}</Notice></div>
         )}
 
         <SettingRow
-          label="Install Zinq Mail app"
-          description="Add Zinq Mail to your home screen or desktop dock for standalone app mode."
+          label="Install the Zinq Mail app"
+          description="Open Zinq Mail from your home screen or dock, in its own window."
         >
           {canInstall ? (
             <button
               type="button"
               onClick={() => void handleInstallApp()}
-              style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+              className={buttonClass("secondary", "sm")}
             >
-              <Download className="w-3.5 h-3.5" />
-              Install App
+              <Download strokeWidth={1.75} />
+              Install app
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs opacity-70">
-              <Smartphone className="w-3.5 h-3.5" />
-              Use browser menu &ldquo;Add to Home Screen&rdquo; / &ldquo;Install&rdquo;
+            <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--env-muted)]">
+              <Smartphone className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+              In your browser menu, choose Install or Add to Home Screen.
             </span>
           )}
         </SettingRow>
       </SettingCard>
 
       <SettingCard
-        title="Desktop & sound alerts"
-        description="Manage browser notifications and audio chimes while webmail is open."
+        title="While Zinq Mail is open"
+        description="Pop-up notices and a sound when new mail arrives."
       >
         <SettingRow
           label="Desktop notifications"
@@ -403,24 +399,22 @@ export function SectionNotifications({
               <button
                 type="button"
                 onClick={() => void sendTestDesktopNotification()}
-                className="inline-flex items-center gap-1 rounded-lg border border-black/10 dark:border-white/15 px-2.5 py-1 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                className={buttonClass("secondary", "sm")}
               >
-                <Bell className="w-3.5 h-3.5" />
-                Test
+                <Bell strokeWidth={1.75} />
+                Send a test
               </button>
             )}
           </div>
         </SettingRow>
 
         {desktopStatus && (
-          <p className="py-1.5 text-xs text-copper-700 dark:text-copper-400">
-            {desktopStatus}
-          </p>
+          <div className="py-2"><Notice>{desktopStatus}</Notice></div>
         )}
 
         <SettingRow
           label="Notification sound"
-          description="Play a subtle chime for incoming messages."
+          description="Play a soft chime for new mail."
           htmlFor="toggle-notif-sound"
         >
           <ToggleSwitch
@@ -433,7 +427,7 @@ export function SectionNotifications({
 
         <SettingRow
           label="Notify me for"
-          description="Limit alerts to high-priority messages or receive all inbox mail."
+          description="All new inbox mail, or only mail marked important."
         >
           <SegmentedControl
             ariaLabel="Notification scope"

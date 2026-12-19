@@ -381,7 +381,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">
                   Authenticator app
                   <span
-                    className={`text-[11px] font-medium ${totpEnabled ? "text-[#1E7F4A] dark:text-[#4CC38A]" : "text-[var(--env-muted)]"}`}
+                    className={`text-xs font-medium ${totpEnabled ? "text-[#1E7F4A] dark:text-[#4CC38A]" : "text-[var(--env-muted)]"}`}
                   >
                     {totpEnabled ? "On" : "Off"}
                   </span>
@@ -513,7 +513,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">
                   Passkeys
                   <span
-                    className={`text-[11px] font-medium ${passkeyCount ? "text-[#1E7F4A] dark:text-[#4CC38A]" : "text-[var(--env-muted)]"}`}
+                    className={`text-xs font-medium ${passkeyCount ? "text-[#1E7F4A] dark:text-[#4CC38A]" : "text-[var(--env-muted)]"}`}
                   >
                     {passkeyCount === null ? "" : passkeyCount ? `${passkeyCount} added` : "None"}
                   </span>
@@ -543,7 +543,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 <div key={p.id} className="flex items-center justify-between gap-3 py-1">
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-medium text-[var(--env-text)]">{p.name}</div>
-                    <div className="text-[11px] tabular-nums text-[var(--env-muted)]">
+                    <div className="text-xs tabular-nums text-[var(--env-muted)]">
                       Added {shortDate(p.created_at)}
                       {p.last_used_at ? `, last used ${shortDate(p.last_used_at)}` : ", not used yet"}
                     </div>
@@ -560,7 +560,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 </div>
               ))}
               {passkeys && passkeys.length > 0 && (
-                <p className="text-[11px] text-[var(--env-muted)]">If a passkey stops working, remove it and add it again.</p>
+                <p className="text-xs text-[var(--env-muted)]">If a passkey stops working, remove it and add it again.</p>
               )}
               {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
               <div className="flex items-center gap-3 pt-1">
@@ -589,7 +589,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                   <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">
                     Backup codes
                     <span
-                      className={`text-[11px] font-medium tabular-nums ${lowCodes ? "text-[#A15C07] dark:text-[#E0A24A]" : "text-[var(--env-muted)]"}`}
+                      className={`text-xs font-medium tabular-nums ${lowCodes ? "text-[#A15C07] dark:text-[#E0A24A]" : "text-[var(--env-muted)]"}`}
                     >
                       {remaining === null ? "" : `${remaining} left`}
                     </span>

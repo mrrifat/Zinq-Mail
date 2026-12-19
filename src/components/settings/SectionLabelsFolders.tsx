@@ -24,7 +24,11 @@ import { FREE_ORG_ID } from "@/lib/free/constants";
 import {
   SectionHeader,
   SettingCard,
+  SettingRow,
   ToggleSwitch,
+  fieldClass,
+  buttonClass,
+  Notice,
 } from "./SettingsUi";
 
 interface LabelItem {
@@ -292,33 +296,30 @@ export function SectionLabelsFolders({
     <div className="space-y-5">
       <SectionHeader
         title="Labels & folders"
-        description="Manage custom labels, sidebar visibility, and unread count indicators."
+        description="Your labels, the folders in your sidebar, and where unread counts show."
       />
 
       <SettingCard
         title="Label suggestions"
-        description="Optionally suggest labels for new mail. You can always remove a suggestion to teach Zinq Mail not to apply it to that sender again."
+        description="Remove a suggested label from a message and Zinq Mail stops adding it for that sender."
       >
-        <div className="py-3 flex items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <div className="text-sm font-medium">
-              Suggest labels for new mail
-            </div>
-            <p className="text-xs text-[var(--env-muted)]">
-              Off by default. When enabled, applies matching labels (such as Receipts or Follow up) to incoming messages.
-            </p>
-          </div>
+        <SettingRow
+          label="Suggest labels for new mail"
+          description="Adds matching labels, such as Receipts or Follow up, to mail as it arrives."
+          htmlFor="toggle-auto-label"
+        >
           <ToggleSwitch
+            id="toggle-auto-label"
             label="Suggest labels for new mail"
             checked={prefs.autoLabelMessages}
             onChange={(val) => onPrefsChange({ autoLabelMessages: val })}
           />
-        </div>
+        </SettingRow>
       </SettingCard>
 
       <SettingCard
         title="Labels"
-        description="Create, rename, recolour, nest (e.g. Clients/Acme), drag to reorder, or hide labels."
+        description="Add, rename, recolour or reorder labels. Type Clients/Acme to put one label inside another."
       >
         <div className="py-2 space-y-3">
           <form onSubmit={createLabel} className="space-y-2.5">
@@ -328,24 +329,16 @@ export function SectionLabelsFolders({
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="New label name (or Parent/Child)"
+                placeholder="New label name"
                 aria-label="New label name"
-                style={{
-                  backgroundColor: "var(--env-canvas-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="flex-1 min-w-[180px] min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 text-xs"
+                className={`${fieldClass} flex-1 min-w-[180px]`}
               />
               {rootLabels.length > 0 && (
                 <select
                   value={newParent}
                   onChange={(e) => setNewParent(e.target.value)}
                   aria-label="Nest under label"
-                  style={{
-                    backgroundColor: "var(--env-canvas-bg)",
-                    borderColor: "var(--env-card-border)",
-                  }}
-                  className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-2.5 text-xs"
+                  className={`${fieldClass}`}
                 >
                   <option value="">Top-level label</option>
                   {rootLabels.map((r) => (
@@ -357,13 +350,9 @@ export function SectionLabelsFolders({
               )}
               <button
                 type="submit"
-                style={{
-                  backgroundColor: "var(--env-accent)",
-                  color: "var(--env-on-accent)",
-                }}
-                className="min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1 rounded-lg px-3 text-xs font-semibold cursor-pointer"
+                className={buttonClass("secondary")}
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus strokeWidth={1.75} />
                 Add label
               </button>
             </div>
@@ -380,17 +369,17 @@ export function SectionLabelsFolders({
                   style={{ backgroundColor: c.dot }}
                   title={c.name}
                   aria-label={`Color ${c.name}`}
-                  className={`h-5 w-5 rounded-full border-2 cursor-pointer transition-transform ${
+                  className={`size-6 rounded-full border-2 cursor-pointer transition-transform ${
                     newColor.toLowerCase() === c.dot.toLowerCase()
-                      ? "border-[#11151B] dark:border-white scale-110"
-                      : "border-transparent"
+                      ? "border-[var(--env-card-bg)] ring-2 ring-[var(--env-text)]"
+                      : "border-transparent hover:scale-110"
                   }`}
                 />
               ))}
               <button
                 type="button"
                 onClick={() => setShowCustomNewColor((v) => !v)}
-                className="ml-1 text-[11px] font-medium text-[var(--env-muted)] hover:text-current underline cursor-pointer"
+                className="ml-1 rounded-full px-2 h-7 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] cursor-pointer"
               >
                 Custom
               </button>
@@ -400,16 +389,16 @@ export function SectionLabelsFolders({
                   aria-label="Custom label colour"
                   value={newColor}
                   onChange={(e) => setNewColor(e.target.value)}
-                  className="h-6 w-6 rounded cursor-pointer border-0 bg-transparent"
+                  className="size-7 rounded-md cursor-pointer border-0 bg-transparent"
                 />
               )}
             </div>
           </form>
 
           {suggestedAvailable.length > 0 && (
-            <div className="pt-2 border-t border-[var(--env-card-border)] flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-[var(--env-muted)] mr-1">
-                Add suggested labels:
+            <div className="pt-1 flex flex-wrap items-center gap-1.5">
+              <span className="text-[13px] text-[var(--env-muted)] mr-1">
+                Suggested:
               </span>
               {suggestedAvailable.map((s) => {
                 const chip = getLabelChipColors(s.color, isDark);
@@ -419,7 +408,7 @@ export function SectionLabelsFolders({
                     type="button"
                     onClick={() => void addSuggestedLabel(s.name, s.color)}
                     style={{ backgroundColor: chip.bg, color: chip.text }}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[12px] font-medium hover:opacity-85 cursor-pointer"
+                    className="inline-flex h-7 items-center gap-1 px-2.5 rounded-full text-xs font-medium hover:opacity-85 transition-opacity cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     {s.name}
@@ -430,13 +419,8 @@ export function SectionLabelsFolders({
           )}
 
           {undoItem && (
-            <div
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="rounded-lg border px-3 py-2 flex items-center justify-between gap-2 text-xs"
-            >
+            <Notice>
+              <div className="flex items-center justify-between gap-2">
               <span>
                 Deleted <strong>{undoItem.name}</strong>
                 {undoItem.messageIds.length > 0
@@ -449,12 +433,13 @@ export function SectionLabelsFolders({
               <button
                 type="button"
                 onClick={() => void undoDeleteLabel()}
-                className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 h-7 font-medium hover:bg-[var(--env-card-bg)] cursor-pointer"
               >
-                <RotateCcw className="w-3 h-3" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 Undo
               </button>
-            </div>
+              </div>
+            </Notice>
           )}
 
           {orderedLabels.map((lbl, idx) => {
@@ -472,7 +457,7 @@ export function SectionLabelsFolders({
                 onDragStart={() => setDragIdx(idx)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => handleDrop(idx)}
-                className="py-2.5 space-y-2 border-t border-[var(--env-card-border)]"
+                className="py-2.5 space-y-2 border-t border-[var(--env-border-subtle,var(--env-card-border))]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-1 min-w-[180px]">
@@ -480,7 +465,7 @@ export function SectionLabelsFolders({
                       className="text-[var(--env-muted)] cursor-grab"
                       title="Drag to reorder"
                     >
-                      <GripVertical className="w-3.5 h-3.5" />
+                      <GripVertical className="w-4 h-4" strokeWidth={1.75} />
                     </span>
                     <button
                       type="button"
@@ -492,26 +477,22 @@ export function SectionLabelsFolders({
                       style={{ backgroundColor: dotColor }}
                       aria-label={`Change colour for ${lbl.name}`}
                       title="Change colour"
-                      className="h-4 w-4 rounded-full shrink-0 border border-black/15 cursor-pointer"
+                      className="size-5 rounded-full shrink-0 ring-1 ring-inset ring-black/15 hover:scale-110 transition-transform cursor-pointer"
                     />
                     <input
                       type="text"
                       aria-label={`Rename ${lbl.name}`}
                       value={lbl.name}
                       onChange={(e) => renameLabel(lbl.id, e.target.value)}
-                      style={{
-                        backgroundColor: "var(--env-canvas-bg)",
-                        borderColor: "var(--env-card-border)",
-                      }}
-                      className="min-h-[34px] rounded-lg border px-2.5 text-xs font-medium flex-1 max-w-[240px]"
+                      className={`${fieldClass} font-medium flex-1 max-w-[240px]`}
                     />
-                    <span className="text-[11px] text-[var(--env-muted)] tabular-nums">
+                    <span className="text-xs text-[var(--env-muted)] tabular-nums whitespace-nowrap">
                       {msgCount} {msgCount === 1 ? "message" : "messages"}
                     </span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex items-center gap-1.5 text-[11px]">
+                    <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
                       <ToggleSwitch
                         label={`Show ${lbl.name} in sidebar`}
                         checked={showInSidebar}
@@ -521,7 +502,7 @@ export function SectionLabelsFolders({
                       />
                       <span>Sidebar</span>
                     </label>
-                    <label className="flex items-center gap-1.5 text-[11px]">
+                    <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
                       <ToggleSwitch
                         label={`Show ${lbl.name} in message list`}
                         checked={showInList}
@@ -531,7 +512,7 @@ export function SectionLabelsFolders({
                       />
                       <span>List</span>
                     </label>
-                    <label className="flex items-center gap-1.5 text-[11px]">
+                    <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
                       <ToggleSwitch
                         label={`Show unread count for ${lbl.name}`}
                         checked={showUnread}
@@ -547,7 +528,8 @@ export function SectionLabelsFolders({
                         onClick={() => moveLabelOrder(idx, -1)}
                         disabled={idx === 0}
                         aria-label="Move label up"
-                        className="p-1.5 rounded hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30 cursor-pointer"
+                        title="Move label up"
+                        className="p-1.5 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
                       </button>
@@ -556,7 +538,8 @@ export function SectionLabelsFolders({
                         onClick={() => moveLabelOrder(idx, 1)}
                         disabled={idx === orderedLabels.length - 1}
                         aria-label="Move label down"
-                        className="p-1.5 rounded hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30 cursor-pointer"
+                        title="Move label down"
+                        className="p-1.5 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
@@ -569,7 +552,7 @@ export function SectionLabelsFolders({
                             ? `Delete (${msgCount} messages)`
                             : "Delete"
                         }
-                        className="p-1.5 rounded text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                        className="p-1.5 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -590,10 +573,10 @@ export function SectionLabelsFolders({
                         style={{ backgroundColor: c.dot }}
                         title={c.name}
                         aria-label={`Set ${lbl.name} to ${c.name}`}
-                        className={`h-5 w-5 rounded-full border-2 cursor-pointer ${
+                        className={`size-6 rounded-full border-2 cursor-pointer transition-transform ${
                           dotColor.toLowerCase() === c.dot.toLowerCase()
-                            ? "border-[#11151B] dark:border-white scale-110"
-                            : "border-transparent"
+                            ? "border-[var(--env-card-bg)] ring-2 ring-[var(--env-text)]"
+                            : "border-transparent hover:scale-110"
                         }`}
                       />
                     ))}
@@ -604,7 +587,7 @@ export function SectionLabelsFolders({
                           cur === lbl.id ? null : lbl.id
                         )
                       }
-                      className="ml-1 text-[11px] font-medium text-[var(--env-muted)] hover:text-current underline cursor-pointer"
+                      className="ml-1 rounded-full px-2 h-7 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] cursor-pointer"
                     >
                       Custom
                     </button>
@@ -614,7 +597,7 @@ export function SectionLabelsFolders({
                         aria-label={`Custom colour for ${lbl.name}`}
                         value={dotColor}
                         onChange={(e) => void recolorLabel(lbl.id, e.target.value)}
-                        className="h-6 w-6 rounded cursor-pointer border-0 bg-transparent"
+                        className="size-7 rounded-md cursor-pointer border-0 bg-transparent"
                       />
                     )}
                   </div>
@@ -647,11 +630,7 @@ export function SectionLabelsFolders({
                   onChange={(e) => setNewOrgName(e.target.value)}
                   placeholder="New shared label name"
                   aria-label="New shared label name"
-                  style={{
-                    backgroundColor: "var(--env-canvas-bg)",
-                    borderColor: "var(--env-card-border)",
-                  }}
-                  className="flex-1 min-w-[180px] min-h-[34px] rounded-lg border px-3 text-xs"
+                  className={`${fieldClass} flex-1 min-w-[180px]`}
                 />
                 <div className="flex items-center gap-1">
                   {LABEL_PALETTE.slice(0, 6).map((c) => (
@@ -661,37 +640,33 @@ export function SectionLabelsFolders({
                       onClick={() => setNewOrgColor(c.dot)}
                       style={{ backgroundColor: c.dot }}
                       aria-label={`Shared color ${c.name}`}
-                      className={`h-5 w-5 rounded-full border-2 cursor-pointer ${
+                      className={`size-6 rounded-full border-2 cursor-pointer transition-transform ${
                         newOrgColor.toLowerCase() === c.dot.toLowerCase()
-                          ? "border-[#11151B] dark:border-white scale-110"
-                          : "border-transparent"
+                          ? "border-[var(--env-card-bg)] ring-2 ring-[var(--env-text)]"
+                          : "border-transparent hover:scale-110"
                       }`}
                     />
                   ))}
                 </div>
                 <button
                   type="submit"
-                  style={{
-                    backgroundColor: "var(--env-accent)",
-                    color: "var(--env-on-accent)",
-                  }}
-                  className="min-h-[34px] inline-flex items-center gap-1 rounded-lg px-3 text-xs font-semibold cursor-pointer"
+                  className={buttonClass("secondary")}
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus strokeWidth={1.75} />
                   Add shared label
                 </button>
               </form>
             )}
 
             {orgLabels.length === 0 ? (
-              <p className="text-xs text-[var(--env-muted)] py-1">
-                No shared organization labels yet.
+              <p className="text-[13px] text-[var(--env-muted)] py-1">
+                No shared labels yet.
               </p>
             ) : (
               orgLabels.map((ol) => (
                 <div
                   key={ol.id}
-                  className="py-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--env-card-border)]"
+                  className="py-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--env-border-subtle,var(--env-card-border))]"
                 >
                   <div className="flex items-center gap-2 flex-1 min-w-[160px]">
                     <span
@@ -706,14 +681,10 @@ export function SectionLabelsFolders({
                         onChange={(e) =>
                           void updateOrgLabel(ol.id, { name: e.target.value })
                         }
-                        style={{
-                          backgroundColor: "var(--env-canvas-bg)",
-                          borderColor: "var(--env-card-border)",
-                        }}
-                        className="min-h-[34px] rounded-lg border px-2.5 text-xs font-medium"
+                        className={`${fieldClass} font-medium`}
                       />
                     ) : (
-                      <span className="text-xs font-medium">{ol.name}</span>
+                      <span className="text-sm font-medium">{ol.name}</span>
                     )}
                   </div>
                   {isOrgAdmin && (
@@ -721,7 +692,8 @@ export function SectionLabelsFolders({
                       type="button"
                       onClick={() => void deleteOrgLabel(ol.id)}
                       aria-label={`Delete shared label ${ol.name}`}
-                      className="p-1.5 rounded text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                      title={`Delete ${ol.name}`}
+                      className="p-1.5 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -748,7 +720,7 @@ export function SectionLabelsFolders({
             >
               <span className="text-sm font-medium">{f.label}</span>
               <div className="flex items-center gap-5">
-                <label className="flex items-center gap-2 text-xs">
+                <label className="flex items-center gap-2 text-xs text-[var(--env-muted)]">
                   <ToggleSwitch
                     label={`Show ${f.label} in sidebar`}
                     checked={visible}
@@ -758,7 +730,7 @@ export function SectionLabelsFolders({
                   />
                   <span>Show</span>
                 </label>
-                <label className="flex items-center gap-2 text-xs">
+                <label className="flex items-center gap-2 text-xs text-[var(--env-muted)]">
                   <ToggleSwitch
                     label={`Show unread count for ${f.label}`}
                     checked={showUnread}

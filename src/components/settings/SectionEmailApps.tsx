@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, QrCode } from "lucide-react";
 import QRCode from "qrcode";
-import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
+import Link from "next/link";
+import { SectionHeader, SettingCard, SettingRow, buttonClass } from "./SettingsUi";
 
 export function SectionEmailApps({ userEmail }: { userEmail: string }) {
   const [copied, setCopied] = useState<string | null>(null);
@@ -30,132 +31,107 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
   }, [webHost, userEmail]);
 
   function copyText(key: string, val: string) {
-    navigator.clipboard.writeText(val);
-    setCopied(key);
-    setTimeout(() => setCopied(null), 1500);
+    void navigator.clipboard.writeText(val).then(() => {
+      setCopied(key);
+      setTimeout(() => setCopied(null), 1500);
+    });
   }
+
+  function CopyValue({ id, value, label }: { id: string; value: string; label: string }) {
+    const done = copied === id;
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1">
+        <span className="truncate font-mono text-[13px] text-[var(--env-text)]">{value}</span>
+        <button
+          type="button"
+          onClick={() => copyText(id, value)}
+          aria-label={`Copy ${label}`}
+          title={done ? "Copied" : `Copy ${label}`}
+          className="shrink-0 rounded-full p-1.5 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)] transition-colors cursor-pointer"
+        >
+          {done ? (
+            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={2} />
+          ) : (
+            <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
+          )}
+        </button>
+      </span>
+    );
+  }
+
+  const servers = [
+    { key: "imap", title: "Incoming mail (IMAP)", port: "993", security: "SSL/TLS", alt: "or 143 with STARTTLS" },
+    { key: "smtp", title: "Outgoing mail (SMTP)", port: "465", security: "SSL/TLS", alt: "or 587 with STARTTLS" },
+  ];
 
   return (
     <div className="space-y-5">
       <SectionHeader
         title="Email apps"
-        description="Connect Apple Mail, Thunderbird, Outlook, or mobile clients via IMAP and SMTP."
+        description="Use Zinq Mail in Apple Mail, Outlook, Thunderbird or the mail app on your phone."
       />
 
       <SettingCard
-        title="IMAP & SMTP server settings"
-        description="Use an App Password from Security if 2FA is enabled."
+        title="Set up on your phone"
+        description="The quickest way on iPhone, iPad and Mac: the profile fills in everything for you."
       >
-        <div className="py-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {[
-            {
-              key: "imap",
-              title: "Incoming mail (IMAP)",
-              host: mailHost,
-              ports: "993 (SSL/TLS) · 143 (STARTTLS)",
-            },
-            {
-              key: "smtp",
-              title: "Outgoing mail (SMTP)",
-              host: mailHost,
-              ports: "465 (SSL/TLS) · 587 (STARTTLS)",
-            },
-          ].map((item) => (
-            <div
-              key={item.key}
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="rounded-lg border p-3.5 space-y-1.5"
-            >
-              <div className="text-xs font-semibold">{item.title}</div>
-              <div className="flex items-center justify-between text-xs font-mono">
-                <span>{item.host}</span>
-                <button
-                  type="button"
-                  onClick={() => copyText(item.key, item.host)}
-                  aria-label={`Copy ${item.title} host`}
-                  className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  {copied === item.key ? (
-                    <Check className="w-3.5 h-3.5 text-[#B4481C]" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-              <div className="text-[11px] font-mono text-[#4B5563] dark:text-[#B4BDC8]">
-                {item.ports}
-              </div>
-            </div>
-          ))}
-        </div>
-      </SettingCard>
-
-      <SettingCard
-        title="Autoconfig & mobile setup"
-        description="Download a signed configuration profile or scan the QR code on your phone."
-      >
-        <SettingRow
-          label="Apple Mail & iOS profile"
-          description="Pre-configures IMAP and SMTP in one click."
-        >
-          <a
-            href={`/api/autoconfig/mobileconfig?email=${encodeURIComponent(userEmail)}`}
-            style={{
-              backgroundColor: "var(--env-accent)",
-              color: "var(--env-on-accent)",
-            }}
-            className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Download .mobileconfig
-          </a>
-        </SettingRow>
-
-        <SettingRow
-          label="Autoconfig endpoints"
-          description="Thunderbird & Outlook autodiscovery URLs."
-        >
-          <div className="flex flex-wrap gap-2 text-xs font-mono">
-            <a
-              href="/mail/config-v1.1.xml"
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              /mail/config-v1.1.xml
-            </a>
-            <span>·</span>
-            <a
-              href="/autodiscover/autodiscover.xml"
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              /autodiscover/autodiscover.xml
-            </a>
-          </div>
-        </SettingRow>
-
-        <SettingRow
-          label="Phone setup QR code"
-          description="Scan with your mobile camera to download the mail profile."
-        >
+        <div className="py-3 flex flex-col sm:flex-row sm:items-center gap-4">
           {qrUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qrUrl}
-              alt="Mobile setup QR code"
-              className="w-28 h-28 rounded-lg border border-[var(--env-card-border)] bg-white p-1"
+              alt="QR code that opens the setup profile on your phone"
+              className="size-32 shrink-0 rounded-xl border border-[var(--env-card-border)] bg-white p-1.5"
             />
           ) : (
-            <div className="flex items-center gap-1.5 text-xs text-[#4B5563]">
-              <QrCode className="w-4 h-4" />
-              Generating QR...
+            <div className="size-32 shrink-0 rounded-xl bg-[var(--env-row-hover)] animate-pulse flex items-center justify-center text-[var(--env-muted)]">
+              <QrCode className="w-5 h-5" strokeWidth={1.75} />
             </div>
           )}
+          <div className="space-y-3 min-w-0">
+            <p className="text-[13px] text-[var(--env-muted)] max-w-sm">
+              Scan the code with your phone&apos;s camera and install the profile it opens. On this computer, download it instead.
+            </p>
+            <a
+              href={`/api/autoconfig/mobileconfig?email=${encodeURIComponent(userEmail)}`}
+              className={buttonClass("secondary")}
+            >
+              <Download strokeWidth={1.75} />
+              Download setup profile
+            </a>
+          </div>
+        </div>
+      </SettingCard>
+
+      <SettingCard
+        title="Set up by hand"
+        description="Most apps find these on their own from your email address. If yours asks, use these."
+      >
+        <div className="py-3 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+          {servers.map((item) => (
+            <dl key={item.key} className="space-y-2 min-w-0">
+              <dt className="text-sm font-medium text-[var(--env-text)]">{item.title}</dt>
+              <dd className="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-y-1.5 text-[13px]">
+                <span className="text-[var(--env-muted)]">Server</span>
+                <CopyValue id={`${item.key}-host`} value={mailHost} label={`${item.title} server`} />
+                <span className="text-[var(--env-muted)]">Port</span>
+                <span>
+                  <span className="font-mono">{item.port}</span>{" "}
+                  <span className="text-[var(--env-muted)]">({item.security}, {item.alt})</span>
+                </span>
+                <span className="text-[var(--env-muted)]">Username</span>
+                <CopyValue id={`${item.key}-user`} value={userEmail} label="username" />
+              </dd>
+            </dl>
+          ))}
+        </div>
+        <SettingRow
+          label="Password"
+          description="Use an app password, not your sign-in password. You need one if two-step sign-in is on."
+        >
+          <Link href="/settings?tab=security" className={buttonClass("secondary", "sm")}>
+            Create an app password
+          </Link>
         </SettingRow>
       </SettingCard>
     </div>

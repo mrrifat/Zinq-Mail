@@ -9,7 +9,7 @@ import type { UserPreferences } from "@/lib/settings/preferences";
 import { AddressRequestCard } from "./AddressRequestCard";
 import { ThrowawayAddressCard } from "./ThrowawayAddressCard";
 import { PersonalUpgradeNotice } from "./PersonalUpgradeNotice";
-import { SectionHeader, SettingCard, SettingRow } from "./SettingsUi";
+import { Notice, SectionHeader, SettingCard, SettingRow, StatusPill, buttonClass, fieldClass } from "./SettingsUi";
 
 interface PersonalInfo {
   tier: "free" | "personal";
@@ -189,7 +189,7 @@ export function SectionAddresses({
     <div className="space-y-5">
       <SectionHeader
         title="Addresses & aliases"
-        description="View your sending addresses, pick a default From identity, and set per-address signatures."
+        description="The addresses you send from, which one is used by default, and a signature for each."
       />
 
       {upgradeRequested && !upgradeDismissed && canCreateOrg && (
@@ -212,26 +212,13 @@ export function SectionAddresses({
       )}
 
       {isAdmin && (
-        <div
-          style={{
-            backgroundColor: "var(--env-card-bg)",
-            borderColor: "var(--env-card-border)",
-          }}
-          className="rounded-xl border p-4 flex items-center justify-between gap-3"
-        >
-          <div className="text-xs text-[#4B5563] dark:text-[#B4BDC8]">
-            Create or reassign domain aliases and shared inboxes in the Admin Console.
+        <div className="rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-[13px] text-[var(--env-muted)] min-w-0 flex-1">
+            Create or reassign domain aliases and shared inboxes in the Admin console.
           </div>
-          <Link
-            href="/admin"
-            style={{
-              backgroundColor: "var(--env-accent)",
-              color: "var(--env-on-accent)",
-            }}
-            className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold shrink-0"
-          >
-            <Building2 className="w-3.5 h-3.5" />
-            Admin Console
+          <Link href="/admin" className={buttonClass("secondary", "sm", "shrink-0")}>
+            <Building2 strokeWidth={1.75} />
+            Open Admin console
           </Link>
         </div>
       )}
@@ -246,13 +233,12 @@ export function SectionAddresses({
               type="button"
               disabled={personalBusy || !personal.checkoutReady}
               onClick={() => void personalAction("checkout")}
-              style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+              className={buttonClass("primary")}
             >
               {personalBusy ? "Opening…" : personal.checkoutReady ? "Upgrade to Personal" : "Coming soon"}
             </button>
-            {personalError && <div className="w-full text-xs text-red-600">{personalError}</div>}
-            <div className="w-full text-xs text-slate-500 dark:text-zinc-400">
+            {personalError && <Notice tone="err" className="w-full">{personalError}</Notice>}
+            <div className="w-full text-[13px] text-[var(--env-muted)]">
               Payments are not refunded. You can cancel any time and keep Personal until the end of the month you paid for.
             </div>
           </div>
@@ -267,11 +253,9 @@ export function SectionAddresses({
           >
             <div className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div>
-                <span className="inline-flex items-center rounded-full bg-[var(--sl-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--sl-success)]">
-                  Active
-                </span>
+                <StatusPill tone="ok">Active</StatusPill>
                 {personal.periodEnd && (
-                  <p className="mt-2 text-xs text-[var(--env-muted)]">
+                  <p className="mt-2 text-[13px] text-[var(--env-muted)]">
                     {personal.cancelAtPeriodEnd ? "Ends" : "Renews"} on {personal.periodEnd.slice(0, 10)}
                   </p>
                 )}
@@ -281,8 +265,7 @@ export function SectionAddresses({
                   type="button"
                   onClick={() => void personalAction("portal")}
                   disabled={personalBusy}
-                  className="min-h-[36px] rounded-full border px-3 text-xs font-semibold"
-                  style={{ borderColor: "var(--env-card-border)" }}
+                  className={buttonClass("secondary", "sm")}
                 >
                   Invoices, card &amp; cancel
                 </button>
@@ -295,7 +278,7 @@ export function SectionAddresses({
             description={`${personal.aliases.length} of 5 used. Each alias receives mail here and can be your default From address.`}
           >
             {personal.aliases.map((a) => (
-              <div key={a} className="py-2 text-xs font-mono font-semibold">
+              <div key={a} className="py-2.5 text-sm font-medium">
                 {a}
               </div>
             ))}
@@ -312,8 +295,7 @@ export function SectionAddresses({
                   }}
                   placeholder="New alias name"
                   required
-                  className="min-h-[36px] flex-1 min-w-[140px] rounded-lg border px-3 text-xs bg-transparent"
-                  style={{ borderColor: "var(--env-card-border)" }}
+                  className={`${fieldClass} flex-1 min-w-[140px]`}
                 />
                 <ZinqSelect
                   aria-label="Alias domain"
@@ -330,15 +312,14 @@ export function SectionAddresses({
                 <button
                   type="submit"
                   disabled={personalBusy}
-                  style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
-                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+                  className={buttonClass("primary")}
                 >
                   Add alias
                 </button>
               </form>
             )}
-            {personalNotice && <p role="status" className="pb-3 text-xs text-[var(--sl-success)]">{personalNotice}</p>}
-            {personalError && <p role="alert" className="pb-3 text-xs text-red-600 dark:text-red-400">{personalError}</p>}
+            {personalNotice && <div className="pb-3"><Notice tone="ok">{personalNotice}</Notice></div>}
+            {personalError && <div className="pb-3"><Notice tone="err">{personalError}</Notice></div>}
           </SettingCard>
         </>
       )}
@@ -356,19 +337,18 @@ export function SectionAddresses({
               minLength={2}
               maxLength={80}
               required
-              className="min-h-[36px] flex-1 min-w-[180px] rounded-lg border px-3 text-xs bg-transparent"
-              style={{ borderColor: "var(--env-card-border)" }}
+              aria-label="Organization name"
+              className={`${fieldClass} flex-1 min-w-[180px]`}
             />
             <button
               type="submit"
               disabled={orgBusy}
-              style={{ backgroundColor: "var(--env-accent)", color: "var(--env-on-accent)" }}
-              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+              className={buttonClass("primary")}
             >
-              <Building2 className="w-3.5 h-3.5" />
+              <Building2 strokeWidth={1.75} />
               {orgBusy ? "Creating…" : "Create organization"}
             </button>
-            {orgError && <div className="w-full text-xs text-red-600">{orgError}</div>}
+            {orgError && <Notice tone="err" className="w-full">{orgError}</Notice>}
           </form>
         </SettingCard>
       )}
@@ -382,17 +362,15 @@ export function SectionAddresses({
         >
           {heldAddresses.map((address) => (
             <div key={address} className="py-3 flex items-center justify-between gap-2">
-              <span className="text-xs font-mono font-semibold">{address}</span>
-              <span className="rounded-full bg-black/5 dark:bg-white/10 px-2 py-0.5 text-[10px] font-medium">
-                Held
-              </span>
+              <span className="text-sm font-medium truncate">{address}</span>
+              <StatusPill>Held</StatusPill>
             </div>
           ))}
         </SettingCard>
       )}
 
       <SettingCard
-        title="Default Send As identity"
+        title="Default sending address"
         description="Choose which address is selected by default when composing."
       >
         <SettingRow label="Default From address" htmlFor="default-from-select">
@@ -400,7 +378,7 @@ export function SectionAddresses({
             id="default-from-select"
             size="xs"
             align="right"
-            className="min-w-[210px] font-mono"
+            className="min-w-[210px]"
             value={defaultFrom}
             onChange={(v) => onChange({ defaultFromAddress: v })}
             options={addresses.map((a) => ({
@@ -420,34 +398,36 @@ export function SectionAddresses({
         title="Tagged addresses"
         description="Add a plus sign and any word before the @ to make an extra address on the spot. Mail sent to it arrives in this inbox, so you can see who shared your address and sort it with a rule."
       >
-        <p className="py-3 text-xs font-mono text-[#4B5563] dark:text-[#B4BDC8] break-all">
+        <p className="py-3 text-sm text-[var(--env-muted)] break-all">
+          <span className="text-[13px]">For example: </span>
+          <span className="font-medium text-[var(--env-text)]">
           {(() => {
             const base = defaultFrom || addresses[0]?.address || "you@example.com";
             const at = base.lastIndexOf("@");
             return at > 0 ? `${base.slice(0, at)}+shopping${base.slice(at)}` : base;
           })()}
+          </span>
         </p>
       </SettingCard>
       )}
 
       <SettingCard
-        title="My addresses & per-address signatures"
-        description="Optionally override your default signature when sending from a specific alias."
+        title="Signature per address"
+        description="Use a different signature when you send from one of these addresses. Leave it empty to use your usual signature."
       >
         {loading ? (
-          <p className="py-3 text-xs text-[#4B5563] dark:text-[#B4BDC8]">
-            Loading addresses...
-          </p>
+          <div className="py-3 space-y-2" aria-busy="true">
+            <div className="h-4 w-56 rounded bg-[var(--env-row-hover)] animate-pulse" />
+            <div className="h-14 w-full rounded-lg bg-[var(--env-row-hover)] animate-pulse" />
+          </div>
         ) : (
           addresses.map((item) => (
             <div key={item.id} className="py-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-mono font-semibold">
+                <span className="text-sm font-medium truncate">
                   {item.address}
                 </span>
-                <span className="rounded-full bg-black/5 dark:bg-white/10 px-2 py-0.5 text-[10px] font-medium">
-                  {item.label}
-                </span>
+                <StatusPill>{item.label}</StatusPill>
               </div>
               <textarea
                 rows={2}
@@ -461,12 +441,8 @@ export function SectionAddresses({
                     },
                   })
                 }
-                placeholder="Optional per-address signature override..."
-                style={{
-                  backgroundColor: "var(--env-canvas-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="w-full rounded-lg border p-2 text-xs"
+                placeholder="Same as your usual signature"
+                className={`${fieldClass} w-full py-2 resize-y`}
               />
             </div>
           ))

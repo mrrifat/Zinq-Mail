@@ -21,16 +21,16 @@ export function SectionMailLayout({
     <div className="space-y-5">
       <SectionHeader
         title="Mail layout"
-        description="Control how your message list, reading pane, and conversations behave."
+        description="How your message list looks and what happens when you open or remove mail."
       />
 
       <SettingCard
-        title="Reading pane & list density"
-        description="Choose where messages open and how compact rows appear."
+        title="Message list"
+        description="Where messages open and how much fits on screen."
       >
         <SettingRow
           label="Reading pane"
-          description="Show message content to the right, below, or open full width."
+          description="Show the open message beside the list, below it, or full width."
         >
           <SegmentedControl
             ariaLabel="Reading pane position"
@@ -49,7 +49,7 @@ export function SectionMailLayout({
               },
               {
                 value: "off",
-                label: "Off (List)",
+                label: "Off",
                 icon: <Rows3 className="w-3.5 h-3.5" />,
               },
             ]}
@@ -58,7 +58,7 @@ export function SectionMailLayout({
 
         <SettingRow
           label="Message list density"
-          description="Adjust row padding and spacing across folders."
+          description="Compact fits more messages on screen."
         >
           <SegmentedControl
             ariaLabel="Message list density"
@@ -73,14 +73,14 @@ export function SectionMailLayout({
 
         <SettingRow
           label="Message preview lines"
-          description="Number of snippet lines shown below each subject."
+          description="Lines of message text shown under each subject."
         >
           <SegmentedControl
             ariaLabel="Message preview lines"
             value={prefs.previewLines}
             onChange={(val) => onChange({ previewLines: val })}
             options={[
-              { value: 0, label: "0 lines" },
+              { value: 0, label: "None" },
               { value: 1, label: "1 line" },
               { value: 2, label: "2 lines" },
             ]}
@@ -89,7 +89,7 @@ export function SectionMailLayout({
 
         <SettingRow
           label="Show sender avatars"
-          description="Display initials or profile badges next to each message."
+          description="Show a photo or initials next to each message."
           htmlFor="toggle-avatars"
         >
           <ToggleSwitch
@@ -102,12 +102,12 @@ export function SectionMailLayout({
       </SettingCard>
 
       <SettingCard
-        title="Reading & conversation behavior"
-        description="Customize threading, read status timing, and navigation after triage."
+        title="Reading"
+        description="Grouping, read status, and where you land after removing a message."
       >
         <SettingRow
           label="Conversation view"
-          description="Group related replies into a single expandable thread."
+          description="Group replies to the same email into one conversation."
           htmlFor="toggle-conversation"
         >
           <ToggleSwitch
@@ -120,7 +120,7 @@ export function SectionMailLayout({
 
         <SettingRow
           label="Mark as read"
-          description="When a selected message should automatically be marked read."
+          description="When an opened message stops counting as unread."
         >
           <SegmentedControl
             ariaLabel="Mark as read timing"
@@ -136,16 +136,16 @@ export function SectionMailLayout({
 
         <SettingRow
           label="After deleting or archiving"
-          description="Where focus moves after you remove the open message."
+          description="What opens after you archive or delete the open message."
         >
           <SegmentedControl
             ariaLabel="After delete or archive"
             value={prefs.afterDeleteArchive}
             onChange={(val) => onChange({ afterDeleteArchive: val })}
             options={[
-              { value: "next", label: "Next item" },
-              { value: "previous", label: "Previous item" },
-              { value: "list", label: "Return to list" },
+              { value: "next", label: "Next message" },
+              { value: "previous", label: "Previous message" },
+              { value: "list", label: "Back to list" },
             ]}
           />
         </SettingRow>

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   AtSign,
+  Check,
   Ban,
   Bell,
   ChevronRight,
@@ -25,7 +26,7 @@ import {
   Code2,
   X,
 } from "lucide-react";
-import { getInitials } from "@/lib/avatar";
+import { getAvatarColor, getInitials } from "@/lib/avatar";
 import { applyZinqTheme, resolveActiveTheme, resolveStarlightMode, systemThemeIdFor, type ThemeId } from "@/lib/themes";
 import {
   DEFAULT_USER_PREFERENCES,
@@ -48,7 +49,7 @@ import { applyMotion } from "@/lib/motion";
 import { SectionAppearance } from "@/components/settings/SectionAppearance";
 import { SectionShortcuts } from "@/components/settings/SectionShortcuts";
 import { SectionDevelopers } from "@/components/settings/SectionDevelopers";
-import { ActionButton } from "@/components/settings/SettingsUi";
+import { ActionButton, Notice } from "@/components/settings/SettingsUi";
 
 type SectionId =
   | "account"
@@ -108,7 +109,7 @@ const SECTIONS: SectionDef[] = [
   { id: "blockedsafe", label: "Blocked & safe senders", group: "Mail & Workflow", keywords: "spam block allow safe domain sensitivity", icon: Ban },
   { id: "security", label: "Security", group: "Security & Apps", keywords: "password 2fa totp passkey app passwords sessions activity recovery", icon: Shield },
   { id: "apps", label: "Email apps", group: "Security & Apps", keywords: "imap smtp autoconfig mobileconfig qr caldav carddav apple mail thunderbird outlook phone desktop app password personal upgrade", icon: Smartphone },
-  { id: "developers", label: "API, MCP & Webhooks", group: "Data & Developers", keywords: "api key rest mcp webhook developer automation", icon: Code2 },
+  { id: "developers", label: "API, MCP & webhooks", group: "Data & Developers", keywords: "api key rest mcp webhook developer automation", icon: Code2 },
   { id: "importexport", label: "Import & export", group: "Data & Developers", keywords: "gmail microsoft mbox eml migration", icon: Download },
 ];
 
@@ -150,9 +151,13 @@ function SettingsPageInner() {
   const searchParams = useSearchParams();
   const rawTab = searchParams.get("tab") as SectionId | null;
 
-  const [activeSection, setActiveSection] = useState<SectionId>(
-    rawTab && SECTIONS.some((s) => s.id === rawTab) ? rawTab : "account"
-  );
+  // The open section lives in the URL, so links like ?tab=security work from anywhere
+  // and a reload keeps you where you were.
+  const activeSection: SectionId =
+    rawTab && SECTIONS.some((s) => s.id === rawTab) ? rawTab : "account";
+  function setActiveSection(id: SectionId) {
+    if (id !== activeSection) router.replace(`/settings?tab=${id}`, { scroll: false });
+  }
   const [mobileDrillIn, setMobileDrillIn] = useState(Boolean(rawTab));
   const [searchQuery, setSearchQuery] = useState("");
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -172,6 +177,8 @@ function SettingsPageInner() {
   const [draftProfile, setDraftProfile] = useState<ProfileFields>(DEFAULT_PROFILE);
 
   const [saving, setSaving] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const mainRef = useRef<HTMLElement | null>(null);
   const [banner, setBanner] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -279,6 +286,23 @@ function SettingsPageInner() {
   }, [router]);
 
   useEffect(() => {
+    fetch("/api/settings/avatar")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (typeof d?.avatarDataUrl === "string") setAvatarUrl(d.avatarDataUrl);
+      })
+      .catch(() => {});
+    const onChanged = (e: Event) => setAvatarUrl(String((e as CustomEvent).detail || ""));
+    window.addEventListener("zinq:avatar-changed", onChanged);
+    return () => window.removeEventListener("zinq:avatar-changed", onChanged);
+  }, []);
+
+  // Each section opens at its top, not where the last one was scrolled to.
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [activeSection]);
+
+  useEffect(() => {
     if (!isDirty) return;
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
@@ -354,7 +378,7 @@ function SettingsPageInner() {
       }
 
       setBanner({ type: "ok", text: "Settings saved" });
-      setTimeout(() => setBanner(null), 3500);
+      setTimeout(() => setBanner((b) => (b?.type === "ok" ? null : b)), 3000);
     } catch {
       setBanner({ type: "err", text: "Could not save settings. Your changes are still here. Please try again." });
     } finally {
@@ -381,23 +405,47 @@ function SettingsPageInner() {
     return (
       <div
         style={{ backgroundColor: "var(--env-canvas-bg)" }}
-        className="min-h-screen flex items-center justify-center text-sm text-[#4B5563] dark:text-[#B4BDC8]"
+        className="h-dvh flex flex-col"
+        aria-busy="true"
+        aria-label="Loading settings"
       >
-        Loading settings...
+        <div className="h-16 px-4 md:px-6 flex items-center gap-3">
+          <div className="h-9 w-24 rounded-full bg-[var(--env-row-hover)] animate-pulse" />
+          <div className="h-5 w-24 rounded-md bg-[var(--env-row-hover)] animate-pulse" />
+        </div>
+        <div className="flex-1 flex gap-3 px-3 pb-3 min-h-0">
+          <div className="hidden md:flex w-60 flex-col gap-2 pt-1">
+            {Array.from({ length: 9 }).map((_, i) => (
+              <div key={i} className="h-9 rounded-full bg-[var(--env-row-hover)] animate-pulse" />
+            ))}
+          </div>
+          <div
+            style={{ backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" }}
+            className="flex-1 rounded-3xl p-6 md:p-8"
+          >
+            <div className="mx-auto max-w-3xl space-y-4">
+              <div className="h-7 w-48 rounded-md bg-[var(--env-row-hover)] animate-pulse" />
+              <div className="h-4 w-80 max-w-full rounded-md bg-[var(--env-row-hover)] animate-pulse" />
+              <div className="h-24 w-full rounded-2xl bg-[var(--env-row-hover)] animate-pulse" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!user) return null;
 
+  const avatarBg = getAvatarColor(draftProfile.avatarColor, user.email);
+
   return (
     <div
       style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="min-h-screen flex flex-col text-[var(--env-text)]"
+      className="h-dvh flex flex-col text-[var(--env-text)] overflow-hidden"
     >
       {/* Top Bar */}
-      <header className="h-16 px-4 md:px-6 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
+      <header className="h-16 px-3 md:px-6 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/"
             onClick={(e) => {
@@ -415,12 +463,12 @@ function SettingsPageInner() {
               boxShadow: "var(--sl-shadow-soft)",
               borderColor: "var(--env-card-border)",
             }}
-            className="inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-sm font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] transition-all duration-200 active:scale-95"
+            className="zinq-press inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)]"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
             Inbox
           </Link>
-          <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
+          <h1 className="text-lg md:text-xl font-semibold tracking-tight truncate">Settings</h1>
         </div>
 
         <div className="flex items-center gap-2.5 min-w-0">
@@ -432,9 +480,22 @@ function SettingsPageInner() {
               {user.email}
             </div>
           </div>
-          <div className="sl-bg-brand size-8 rounded-full text-xs font-semibold flex items-center justify-center shrink-0">
-            {getInitials(draftProfile.name || user.name, user.email)}
-          </div>
+          {avatarUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={avatarUrl}
+              alt=""
+              className="size-9 rounded-full object-cover shrink-0"
+            />
+          ) : (
+            <div
+              style={{ backgroundColor: avatarBg }}
+              className="size-9 rounded-full text-xs font-semibold text-white flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              {getInitials(draftProfile.name || user.name, user.email)}
+            </div>
+          )}
         </div>
       </header>
 
@@ -444,12 +505,12 @@ function SettingsPageInner() {
         <aside
           className={`${
             mobileDrillIn ? "hidden md:flex" : "flex"
-          } w-full md:w-60 shrink-0 flex-col gap-3 md:sticky md:top-3 md:max-h-[calc(100dvh-5.25rem)]`}
+          } w-full md:w-60 shrink-0 flex-col gap-3 min-h-0`}
         >
           <div
             className="relative flex h-10 shrink-0 items-center gap-2 rounded-full border border-transparent bg-[var(--sl-muted,var(--env-row-hover))] px-3.5 text-[var(--env-muted)] focus-within:border-[var(--env-accent)]/45 focus-within:bg-[var(--env-card-bg)] focus-within:ring-3 focus-within:ring-[var(--env-accent)]/15 transition-all duration-200"
           >
-            <Search className="w-4 h-4 shrink-0" />
+            <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <input
               type="search"
               value={searchQuery}
@@ -479,16 +540,16 @@ function SettingsPageInner() {
             )}
           </div>
 
-          <nav aria-label="Settings sections" className="flex md:flex-col gap-1 overflow-x-auto md:flex-1 md:min-h-0 md:overflow-y-auto md:overflow-x-hidden md:px-1 md:-mx-1 md:py-0.5 pb-1 md:pb-1">
+          <nav aria-label="Settings sections" className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-1 -mx-1 py-0.5 pb-4">
             {(searchQuery.trim() ? [null] : SECTION_GROUPS).map((group) => {
               const items = group
                 ? filteredSections.filter((s) => s.group === group)
                 : filteredSections;
               if (items.length === 0) return null;
               return (
-                <div key={group ?? "search"} className="flex md:flex-col gap-0.5 shrink-0">
+                <div key={group ?? "search"} className="flex flex-col gap-0.5 shrink-0">
                   {group && (
-                    <div className="hidden md:block px-3.5 pt-3 pb-1 text-[12px] font-medium text-[var(--env-muted)]">
+                    <div className="px-3.5 pt-3 pb-1 text-[12px] font-medium text-[var(--env-muted)]">
                       {GROUP_HEADINGS[group]}
                     </div>
                   )}
@@ -499,6 +560,7 @@ function SettingsPageInner() {
                       <button
                         key={sec.id}
                         type="button"
+                        aria-current={active ? "page" : undefined}
                         onClick={() => {
                           setActiveSection(sec.id);
                           setMobileDrillIn(true);
@@ -511,9 +573,9 @@ function SettingsPageInner() {
                               }
                             : undefined
                         }
-                        className={`flex h-10 shrink-0 items-center justify-between gap-3 whitespace-nowrap rounded-full px-3.5 text-sm transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
+                        className={`flex h-11 md:h-10 shrink-0 items-center justify-between gap-3 whitespace-nowrap rounded-full px-3.5 text-sm transition-[background-color,color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)] ${
                           active
-                            ? "font-medium text-[var(--env-accent-ink)]"
+                            ? "font-medium text-[var(--env-accent-ink)] md:text-[var(--env-accent-ink)]"
                             : "text-[var(--sl-ink-secondary,var(--env-muted))] hover:bg-[var(--env-sidebar-hover)] hover:text-[var(--env-text)]"
                         }`}
                       >
@@ -532,8 +594,8 @@ function SettingsPageInner() {
               );
             })}
             {filteredSections.length === 0 && (
-              <p className="px-3 py-4 text-xs text-[var(--env-muted)]">
-                No matching settings found.
+              <p className="px-3.5 py-4 text-[13px] text-[var(--env-muted)]">
+                No settings match &ldquo;{searchQuery.trim()}&rdquo;.
               </p>
             )}
           </nav>
@@ -541,37 +603,31 @@ function SettingsPageInner() {
 
         {/* Right Options Column */}
         <main
+          ref={mainRef}
           style={{
             backgroundColor: "var(--env-card-bg)",
             boxShadow: "var(--sl-shadow-soft)",
           }}
           className={`${
-            mobileDrillIn ? "block" : "hidden md:block"
-          } flex-1 min-w-0 rounded-3xl overflow-y-auto px-4 py-5 pb-28 md:px-6 md:py-6`}
+            mobileDrillIn ? "flex" : "hidden md:flex"
+          } flex-col flex-1 min-w-0 min-h-0 rounded-3xl overflow-y-auto overscroll-contain`}
         >
-          <div className="zinq-surface-enter mx-auto max-w-3xl" key={activeSection}>
-          <div className="md:hidden mb-4">
+          <div className="zinq-surface-enter mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-8 md:px-8 md:pt-8" key={activeSection}>
+          <div className="md:hidden mb-3">
             <button
               type="button"
               onClick={() => setMobileDrillIn(false)}
-              className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-medium text-[#11151B] dark:text-[#EEF1EA]"
+              className="min-h-[44px] -ml-1 inline-flex items-center gap-1.5 rounded-full px-1 text-sm font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]"
             >
-              <ArrowLeft className="w-4 h-4" />
-              All sections
+              <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
+              All settings
             </button>
           </div>
 
-          {banner && (
-            <div
-              role="status"
-              className={`mb-4 rounded-lg px-4 py-2.5 text-xs font-medium border ${
-                banner.type === "ok"
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-500/10 dark:border-emerald-500/25 dark:text-emerald-300"
-                  : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
-              }`}
-            >
+          {banner?.type === "err" && (
+            <Notice tone="err" className="mb-5">
               {banner.text}
-            </div>
+            </Notice>
           )}
 
           {activeSection === "account" && (
@@ -652,33 +708,47 @@ function SettingsPageInner() {
           )}
           </div>
 
-          {/* Sticky Save / Discard Bar (only appears when dirty) */}
-          {isDirty && (
-            <div
-              style={{
-                backgroundColor: "var(--env-card-bg)",
-                boxShadow: "var(--sl-shadow-float)",
-              }}
-              className="zinq-popover origin-bottom fixed bottom-4 left-4 right-4 md:left-auto md:right-8 md:w-[calc(100%-22rem)] max-w-3xl rounded-2xl sm:rounded-full px-4 py-3 sm:px-5 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 z-40"
-            >
-              <span className="text-xs sm:text-sm font-medium">
-                You have unsaved changes
-              </span>
-              <div className="flex items-center gap-2">
-                <ActionButton
-                  variant="secondary"
-                  onClick={handleDiscard}
-                  disabled={saving}
-                >
-                  Discard
-                </ActionButton>
-                <ActionButton
-                  variant="primary"
-                  onClick={handleSave}
-                  disabled={saving}
-                >
-                  {saving ? "Saving..." : "Save changes"}
-                </ActionButton>
+          {/* Save / Discard bar: sticks to the bottom of the panel while there are unsaved changes */}
+          {(isDirty || banner?.type === "ok") && (
+            <div className="sticky bottom-0 z-30 mt-auto px-3 pb-3 md:px-6 md:pb-5 pointer-events-none">
+              <div
+                style={{
+                  backgroundColor: "var(--env-card-bg)",
+                  boxShadow: "var(--sl-shadow-float)",
+                  borderColor: "var(--env-card-border)",
+                }}
+                className="zinq-popover origin-bottom pointer-events-auto mx-auto max-w-3xl rounded-2xl sm:rounded-full border pl-4 pr-2 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3"
+                role="region"
+                aria-label="Save changes"
+              >
+                {isDirty ? (
+                  <>
+                    <span className="text-[13px] sm:text-sm font-medium">
+                      You have unsaved changes
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <ActionButton
+                        variant="ghost"
+                        onClick={handleDiscard}
+                        disabled={saving}
+                      >
+                        Discard
+                      </ActionButton>
+                      <ActionButton
+                        variant="primary"
+                        onClick={handleSave}
+                        disabled={saving}
+                      >
+                        {saving ? "Saving..." : "Save changes"}
+                      </ActionButton>
+                    </div>
+                  </>
+                ) : (
+                  <span role="status" className="min-h-9 inline-flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                    <Check className="w-4 h-4" strokeWidth={2} />
+                    {banner?.text}
+                  </span>
+                )}
               </div>
             </div>
           )}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ZinqSelect } from "@/components/ZinqSelect";
-import { ActionButton, SettingCard } from "./SettingsUi";
+import { ActionButton, SettingCard, fieldClass } from "./SettingsUi";
 
 interface Req {
   id: string;
@@ -72,8 +72,7 @@ export function AddressRequestCard() {
     if (res.ok) setRequests((prev) => prev.filter((r) => r.id !== id));
   }
 
-  const fieldCls =
-    "min-h-[36px] rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-[13px] text-[var(--env-text)] placeholder:text-[var(--env-muted)] zinq-input-focus";
+  const fieldCls = fieldClass;
 
   return (
     <SettingCard
@@ -117,7 +116,7 @@ export function AddressRequestCard() {
           className={`${fieldCls} w-full`}
         />
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
+          <p role="alert" className="text-[13px] text-red-600 dark:text-red-400">{error}</p>
           <ActionButton type="submit" variant="primary" size="sm" disabled={busy || !name.trim()}>
             {busy ? "Sending" : "Send request"}
           </ActionButton>
@@ -126,7 +125,7 @@ export function AddressRequestCard() {
       {requests.map((r) => (
         <div key={r.id} className="py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate text-[13px] font-medium">{r.address}</div>
+            <div className="truncate text-sm font-medium">{r.address}</div>
             <div className="text-xs text-[var(--env-muted)]">{STATUS_LABEL[r.status]}</div>
           </div>
           {r.status === "pending" && (

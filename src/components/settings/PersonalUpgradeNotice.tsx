@@ -44,7 +44,7 @@ export function PersonalUpgradeNotice({
       <section
         aria-label="Finishing your Zinq Personal upgrade"
         aria-live="polite"
-        className="relative rounded-3xl bg-[var(--sl-muted,var(--env-row-hover))] p-5 sm:p-6"
+        className="relative rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] p-5 sm:p-6"
       >
         <button
           type="button"
@@ -79,7 +79,7 @@ export function PersonalUpgradeNotice({
   return (
     <section
       aria-label="Welcome to Zinq Personal"
-      className="relative overflow-hidden rounded-3xl bg-[var(--sl-muted,var(--env-row-hover))] p-5 sm:p-6"
+      className="relative overflow-hidden rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] p-5 sm:p-6"
     >
       <button
         type="button"

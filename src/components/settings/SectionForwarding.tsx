@@ -4,10 +4,14 @@ import { useState } from "react";
 import { CheckCircle2, MailCheck } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
+  Notice,
   SectionHeader,
   SegmentedControl,
   SettingCard,
   SettingRow,
+  StatusPill,
+  buttonClass,
+  fieldClass,
 } from "./SettingsUi";
 
 export function SectionForwarding({
@@ -72,20 +76,11 @@ export function SectionForwarding({
     <div className="space-y-5">
       <SectionHeader
         title="Forwarding"
-        description="Automatically forward incoming mail to another address after verifying ownership."
+        description="Send a copy of incoming mail to another address. We email that address a code first, to check it's yours."
       />
 
       {msg && (
-        <div
-          role="status"
-          className={`rounded-lg px-4 py-2.5 text-xs font-medium border ${
-            msg.type === "ok"
-              ? "bg-[#EFF8D8] border-[#E8693A] text-[#1F3A03]"
-              : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
-          }`}
-        >
-          {msg.text}
-        </div>
+        <Notice tone={msg.type}>{msg.text}</Notice>
       )}
 
       <SettingCard
@@ -93,43 +88,36 @@ export function SectionForwarding({
         description="Verification is required before forwarding activates."
       >
         <div className="py-2 space-y-3">
-          <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
             <input
               type="email"
               value={forwardTo}
               onChange={(e) => onForwardChange(e.target.value)}
               placeholder="forward@example.com"
               aria-label="Forwarding email address"
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="flex-1 min-w-[220px] min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 py-1.5 text-sm font-mono"
+              autoComplete="email"
+              className={`${fieldClass} flex-1 min-w-0`}
             />
             <button
               type="button"
               disabled={!forwardTo.trim()}
               onClick={sendVerification}
-              style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
-              }}
-              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+              className={buttonClass("secondary")}
             >
-              <MailCheck className="w-3.5 h-3.5" />
+              <MailCheck strokeWidth={1.75} />
               Send verification email
             </button>
           </div>
 
           {prefs.forwardVerified && forwardTo && (
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B4481C] dark:text-[#E8693A]">
-              <CheckCircle2 className="w-4 h-4" />
+            <StatusPill tone="ok">
+              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2} />
               Verified for {forwardTo}
-            </div>
+            </StatusPill>
           )}
 
           {step === "sent" && (
-            <form onSubmit={confirmCode} className="flex gap-2 pt-1">
+            <form onSubmit={confirmCode} className="flex flex-wrap gap-2 pt-1">
               <input
                 type="text"
                 required
@@ -138,16 +126,13 @@ export function SectionForwarding({
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="6-digit code"
                 aria-label="Verification code"
-                style={{
-                  backgroundColor: "var(--env-canvas-bg)",
-                  borderColor: "var(--env-card-border)",
-                }}
-                className="w-40 min-h-[44px] sm:min-h-[34px] rounded-lg border px-3 text-xs font-mono"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                className={`${fieldClass} w-40 tabular-nums tracking-widest`}
               />
               <button
                 type="submit"
-                style={{ borderColor: "var(--env-card-border)" }}
-                className="min-h-[44px] sm:min-h-[34px] rounded-lg border px-3.5 text-xs font-semibold cursor-pointer"
+                className={buttonClass("primary")}
               >
                 Verify code
               </button>

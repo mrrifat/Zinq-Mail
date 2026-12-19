@@ -5,7 +5,10 @@ import { Plus, Trash2 } from "lucide-react";
 import { removeTrustedImageSender } from "@/lib/mail/trusted-images";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
+  Notice,
   SectionHeader,
+  buttonClass,
+  fieldClass,
   SegmentedControl,
   SettingCard,
   SettingRow,
@@ -83,12 +86,7 @@ export function SectionBlockedSafe({
       />
 
       {errorMsg && (
-        <div
-          role="alert"
-          className="rounded-lg px-4 py-2.5 text-xs font-medium border bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
-        >
-          {errorMsg}
-        </div>
+        <Notice tone="err">{errorMsg}</Notice>
       )}
 
       <SettingCard
@@ -121,7 +119,7 @@ export function SectionBlockedSafe({
               e.preventDefault();
               void addEntry("blocked", blockedInput);
             }}
-            className="flex gap-2"
+            className="flex flex-col sm:flex-row gap-2"
           >
             <input
               type="text"
@@ -130,44 +128,39 @@ export function SectionBlockedSafe({
               onChange={(e) => setBlockedInput(e.target.value)}
               placeholder="spammer@example.com or spamdomain.com"
               aria-label="Add blocked sender or domain"
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="flex-1 min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 py-1.5 text-sm font-mono"
+              autoComplete="off"
+              spellCheck={false}
+              className={`${fieldClass} flex-1 min-w-0`}
             />
             <button
               type="submit"
-              style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
-              }}
-              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 rounded-lg px-3.5 text-xs font-semibold cursor-pointer"
+              className={buttonClass("secondary")}
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus strokeWidth={1.75} />
               Block
             </button>
           </form>
 
           {blocked.length === 0 ? (
-            <p className="text-xs text-[#4B5563] dark:text-[#B4BDC8]">
+            <p className="text-[13px] text-[var(--env-muted)]">
               No blocked senders or domains.
             </p>
           ) : (
-            <ul className="divide-y divide-[var(--env-card-border)]">
+            <ul className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
               {blocked.map((item) => (
                 <li
                   key={item.id}
-                  className="py-2 flex items-center justify-between gap-3"
+                  className="py-1.5 flex items-center justify-between gap-3"
                 >
-                  <span className="text-xs font-mono truncate">{item.entry}</span>
+                  <span className="text-sm truncate">{item.entry}</span>
                   <button
                     type="button"
                     onClick={() => removeEntry(item.id)}
                     aria-label={`Unblock ${item.entry}`}
-                    className="p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                    title={`Unblock ${item.entry}`}
+                    className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                   </button>
                 </li>
               ))}
@@ -186,7 +179,7 @@ export function SectionBlockedSafe({
               e.preventDefault();
               void addEntry("safe", safeInput);
             }}
-            className="flex gap-2"
+            className="flex flex-col sm:flex-row gap-2"
           >
             <input
               type="text"
@@ -195,44 +188,39 @@ export function SectionBlockedSafe({
               onChange={(e) => setSafeInput(e.target.value)}
               placeholder="trusted@partner.com or partner.com"
               aria-label="Add safe sender or domain"
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="flex-1 min-h-[44px] sm:min-h-[36px] rounded-lg border px-3 py-1.5 text-sm font-mono"
+              autoComplete="off"
+              spellCheck={false}
+              className={`${fieldClass} flex-1 min-w-0`}
             />
             <button
               type="submit"
-              style={{
-                backgroundColor: "var(--env-accent)",
-                color: "var(--env-on-accent)",
-              }}
-              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1 rounded-lg px-3.5 text-xs font-semibold cursor-pointer"
+              className={buttonClass("secondary")}
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus strokeWidth={1.75} />
               Trust
             </button>
           </form>
 
           {safe.length === 0 ? (
-            <p className="text-xs text-[#4B5563] dark:text-[#B4BDC8]">
+            <p className="text-[13px] text-[var(--env-muted)]">
               No safe senders or domains added yet.
             </p>
           ) : (
-            <ul className="divide-y divide-[var(--env-card-border)]">
+            <ul className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
               {safe.map((item) => (
                 <li
                   key={item.id}
-                  className="py-2 flex items-center justify-between gap-3"
+                  className="py-1.5 flex items-center justify-between gap-3"
                 >
-                  <span className="text-xs font-mono truncate">{item.entry}</span>
+                  <span className="text-sm truncate">{item.entry}</span>
                   <button
                     type="button"
                     onClick={() => removeEntry(item.id)}
                     aria-label={`Remove ${item.entry} from safe senders`}
-                    className="p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                    title={`Remove ${item.entry} from safe senders`}
+                    className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                   </button>
                 </li>
               ))}
@@ -246,19 +234,20 @@ export function SectionBlockedSafe({
         description="Images from these senders load without asking, as long as the message is verified as really coming from them. Add a sender with Always show from this sender on one of their emails."
       >
         {prefs.imageTrustedSenders.length === 0 ? (
-          <p className="py-3 text-xs text-[var(--env-muted)]">No senders added yet.</p>
+          <p className="py-3 text-[13px] text-[var(--env-muted)]">No senders added yet.</p>
         ) : (
-          <ul className="divide-y divide-[var(--env-card-border)]">
+          <ul className="py-1 divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
             {prefs.imageTrustedSenders.map((sender) => (
-              <li key={sender} className="py-2 flex items-center justify-between gap-3">
-                <span className="text-xs font-mono truncate">{sender}</span>
+              <li key={sender} className="py-1.5 flex items-center justify-between gap-3">
+                <span className="text-sm truncate">{sender}</span>
                 <button
                   type="button"
                   onClick={() => onChange({ imageTrustedSenders: removeTrustedImageSender(prefs.imageTrustedSenders, sender) })}
                   aria-label={`Stop always showing images from ${sender}`}
-                  className="p-2 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                  title={`Stop always showing images from ${sender}`}
+                  className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                 </button>
               </li>
             ))}

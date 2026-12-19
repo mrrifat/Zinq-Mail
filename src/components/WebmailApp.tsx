@@ -112,7 +112,6 @@ import { ContactsModal } from "./ContactsModal";
 import { AiCleanupModal } from "./AiCleanupModal";
 import { getTranslations } from "@/lib/i18n/translations";
 import { DomainsModal } from "./DomainsModal";
-import { SettingsModal, type SettingsTab } from "./SettingsModal";
 import { MessageSecurityNotice } from "./MessageSecurityNotice";
 import { addTrustedImageSender, shouldAutoShowImages } from "@/lib/mail/trusted-images";
 import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
@@ -344,7 +343,6 @@ export function WebmailApp({
   const [mutedThreadIds, setMutedThreadIds] = useState<string[]>([]);
   const t = getTranslations(language);
   const [domainsOpen, setDomainsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [rightRailOpen, setRightRailOpen] = useState(false);
@@ -428,7 +426,6 @@ export function WebmailApp({
     defaultFromAddress: "",
     undoSendSeconds: 5,
   });
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [appsOpen, setAppsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -994,6 +991,7 @@ export function WebmailApp({
       .then((d) => {
         if (d?.preferences) {
           setMotion(applyMotion(d.preferences.motion));
+          shortcutsEnabledRef.current = d.preferences.shortcutsEnabled !== false;
           setLanguage(d.preferences.language || "en");
           setImageTrustedSenders(Array.isArray(d.preferences.imageTrustedSenders) ? d.preferences.imageTrustedSenders : []);
           if (d.preferences.timeFormat === "12h" || d.preferences.timeFormat === "24h") {
@@ -1092,7 +1090,18 @@ export function WebmailApp({
     };
   }, []);
 
-  // Keyboard shortcuts (c = compose, / = search, r = reply, ? = help, Esc = close)
+  // Latest list and actions for the j/k/e/# shortcuts, refreshed after every render.
+  const shortcutCtxRef = useRef<{
+    rows: MessageSummary[];
+    currentIndex: number;
+    open: (msg: MessageSummary) => void;
+    archive: (id: string) => void;
+    trash: (id: string) => void;
+  } | null>(null);
+  const shortcutsEnabledRef = useRef(true);
+
+  // Keyboard shortcuts (c = compose, / = search, r = reply, j/k = next/previous,
+  // e = archive, # = trash, ? = shortcut list, Esc = close). Off when the person turns them off.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
@@ -1111,7 +1120,6 @@ export function WebmailApp({
           return;
         }
         if (domainsOpen) return setDomainsOpen(false);
-        if (settingsOpen) return setSettingsOpen(false);
         if (selectedId && readerWide) return setReaderWide(false);
         if (selectedId) {
           setSelectedId("");
@@ -1121,6 +1129,26 @@ export function WebmailApp({
       }
 
       if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!shortcutsEnabledRef.current) return;
+
+      const ctx = shortcutCtxRef.current;
+      if ((e.key === "j" || e.key === "k") && ctx && ctx.rows.length > 0) {
+        e.preventDefault();
+        const step = e.key === "j" ? 1 : -1;
+        const next =
+          ctx.currentIndex < 0
+            ? 0
+            : Math.min(ctx.rows.length - 1, Math.max(0, ctx.currentIndex + step));
+        if (next !== ctx.currentIndex) ctx.open(ctx.rows[next]);
+        return;
+      }
+      if ((e.key === "e" || e.key === "#") && ctx && ctx.currentIndex >= 0) {
+        e.preventDefault();
+        const row = ctx.rows[ctx.currentIndex];
+        if (e.key === "e") ctx.archive(row.id);
+        else ctx.trash(row.id);
+        return;
+      }
 
       if (e.key === "c") {
         e.preventDefault();
@@ -1131,8 +1159,7 @@ export function WebmailApp({
         searchInputRef.current?.focus();
       } else if (e.key === "?") {
         e.preventDefault();
-        setSettingsTab("shortcuts");
-        setSettingsOpen(true);
+        window.location.href = "/settings?tab=shortcuts";
       } else if (e.key === "r" && detail?.message) {
         e.preventDefault();
         openReply(detail.message, false, composePrefs.defaultReplyMode === "reply_all");
@@ -1140,7 +1167,7 @@ export function WebmailApp({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [accountMenuOpen, composeOpen, domainsOpen, settingsOpen, selectedId, detail, readerWide]);
+  }, [accountMenuOpen, composeOpen, domainsOpen, selectedId, detail, readerWide]);
 
   function toggleChecked(id: string) {
     const ids = rowIds(id);
@@ -1501,6 +1528,18 @@ export function WebmailApp({
   function rowIds(id: string): string[] {
     return threadMembers.get(id)?.map((m) => m.id) ?? [id];
   }
+
+  useEffect(() => {
+    shortcutCtxRef.current = {
+      rows: listRows,
+      currentIndex: selectedId
+        ? listRows.findIndex((r) => r.id === selectedId || rowIds(r.id).includes(selectedId))
+        : -1,
+      open: (msg) => void openMessage(msg),
+      archive: (id) => void patchMessage(id, { folder: "archive" }, "Archived"),
+      trash: (id) => void patchMessage(id, { folder: "trash" }, "Moved to Trash"),
+    };
+  });
 
   async function handleQuickReplySubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -4659,24 +4698,6 @@ export function WebmailApp({
         />
       )}
 
-      {settingsOpen && (
-        <SettingsModal
-          user={user}
-          themeId={themeId}
-          density={density}
-          onChangeDensity={updateDensity}
-          initialTab={settingsTab}
-          onSelectTheme={(id) => {
-            onSelectTheme(id);
-            // Keep the quick Appearance panel in step with a theme picked from this list.
-            setSlPalette(resolveStarlightPalette());
-            setSlMode(resolveStarlightMode());
-            saveAppearance(id, resolveStarlightMode());
-          }}
-          onClose={() => setSettingsOpen(false)}
-          onSaved={onRefreshSession}
-        />
-      )}
 
       {undoState && (
         <div className="fixed bottom-20 md:bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg flex items-center gap-3">
@@ -4752,14 +4773,13 @@ export function WebmailApp({
           <Search className="h-5 w-5" />
           <span>Search</span>
         </button>
-        <button
-          type="button"
-          onClick={() => setSettingsOpen(true)}
+        <a
+          href="/settings"
           className="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
         >
           <Settings className="h-5 w-5" />
           <span>Settings</span>
-        </button>
+        </a>
       </nav>
     </div>
   );

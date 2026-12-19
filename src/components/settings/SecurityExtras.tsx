@@ -104,11 +104,11 @@ export function SecurityExtras({
                   {eventLabel(e.type)}
                   {e.detail ? <span className="font-normal text-[var(--env-muted)]"> · {e.detail}</span> : null}
                 </div>
-                <div className="text-[11px] tabular-nums text-[var(--env-muted)] truncate">
+                <div className="text-xs tabular-nums text-[var(--env-muted)] truncate">
                   {e.ip || "unknown IP"}
                 </div>
               </div>
-              <time className="text-[11px] text-[var(--env-muted)] shrink-0">{formatEventTime(e.created_at)}</time>
+              <time className="text-xs text-[var(--env-muted)] shrink-0">{formatEventTime(e.created_at)}</time>
             </div>
           ))}
           {events.length > 6 && (
