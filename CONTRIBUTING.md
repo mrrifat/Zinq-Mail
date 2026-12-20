@@ -52,6 +52,6 @@ edit the other language files by hand, CI fills them in.
 - To move a whole component over: `npm run i18n:extract <namespace> <Component> <file>`,
   then add it to `scripts/i18n/components.json` so CI blocks new hard-coded text.
 - `npm run i18n:check` runs in CI. `npm run i18n:translate` (needs
-  `DEEPSEEK_API_KEY` or `ZINQ_AI_API_KEY`) translates new or changed text; the Translate workflow runs
+  `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` or `ZINQ_AI_API_KEY`) translates new or changed text; the Translate workflow runs
   it on every push to main that changes `messages/en.json`.
 - Languages are listed in `src/i18n/locales.ts`.

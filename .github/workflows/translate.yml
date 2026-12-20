@@ -32,6 +32,7 @@ jobs:
 
       - name: Translate new text
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           ZINQ_AI_API_KEY: ${{ secrets.ZINQ_AI_API_KEY }}
           ZINQ_AI_MODEL: ${{ vars.ZINQ_AI_MODEL }}

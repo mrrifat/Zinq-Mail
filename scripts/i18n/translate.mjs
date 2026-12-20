@@ -5,8 +5,7 @@
 // Only new or changed English text is sent; keys removed from English are
 // removed everywhere. messages/.source.json remembers the English each
 // translation was made from, so editing an English string re-translates it.
-// Key: DEEPSEEK_API_KEY, or the app's ZINQ_AI_API_KEY. Optional overrides:
-// ZINQ_AI_MODEL, ZINQ_AI_BASE_URL, ZINQ_AI_API_STYLE.
+// Keys (any of): GEMINI_API_KEY (free tier), DEEPSEEK_API_KEY, ZINQ_AI_API_KEY.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -22,20 +21,37 @@ const LOCALES = {
 const BATCH = 25;
 const TRIES = 4;
 
-// DeepSeek (DEEPSEEK_API_KEY) is used when set; otherwise the app's own AI key.
-const deepseek = (process.env.DEEPSEEK_API_KEY || "").trim();
-const apiKey = deepseek || (process.env.ZINQ_AI_API_KEY || process.env.OPENCODE_ZINQ_API || "").trim();
-const model = (process.env.ZINQ_AI_MODEL || (deepseek ? "deepseek-v4-pro" : "claude-haiku-5-5")).trim();
-const style = (
-  process.env.ZINQ_AI_API_STYLE ||
-  (deepseek ? "openai-chat" : model.startsWith("claude") ? "anthropic" : "openai-chat")
-).trim();
-const base = (
-  process.env.ZINQ_AI_BASE_URL ||
-  (deepseek
-    ? "https://api.deepseek.com"
-    : `https://opencode.ai/inference/${style === "anthropic" ? "anthropic" : "openai"}/v1`)
-).replace(/\/+$/, "");
+// AI services, tried in this order; a batch moves to the next one if a
+// service fails (no balance, rate limit). Gemini's free tier comes first.
+const env = (n) => (process.env[n] || "").trim();
+const PROVIDERS = [
+  env("GEMINI_API_KEY") && {
+    name: "gemini",
+    key: env("GEMINI_API_KEY"),
+    model: env("GEMINI_MODEL") || "gemini-flash-latest",
+    style: "openai-chat",
+    base: "https://generativelanguage.googleapis.com/v1beta/openai",
+  },
+  env("DEEPSEEK_API_KEY") && {
+    name: "deepseek",
+    key: env("DEEPSEEK_API_KEY"),
+    model: env("DEEPSEEK_MODEL") || "deepseek-v4-pro",
+    style: "openai-chat",
+    base: "https://api.deepseek.com",
+  },
+  (env("ZINQ_AI_API_KEY") || env("OPENCODE_ZINQ_API")) && (() => {
+    const model = env("ZINQ_AI_MODEL") || "claude-haiku-5-5";
+    const style = env("ZINQ_AI_API_STYLE") || (model.startsWith("claude") ? "anthropic" : "openai-chat");
+    return {
+      name: "zinq-ai",
+      key: env("ZINQ_AI_API_KEY") || env("OPENCODE_ZINQ_API"),
+      model,
+      style,
+      base: env("ZINQ_AI_BASE_URL") || `https://opencode.ai/inference/${style === "anthropic" ? "anthropic" : "openai"}/v1`,
+    };
+  })(),
+].filter(Boolean);
+let active = 0; // index of the first provider that still works
 
 const read = (f) => (fs.existsSync(path.join(DIR, f)) ? JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")) : {});
 const write = (f, obj) => fs.writeFileSync(path.join(DIR, f), JSON.stringify(obj, null, 2) + "\n");
@@ -59,28 +75,33 @@ function unflatten(flat) {
 }
 const placeholders = (s) => [...String(s).matchAll(/\{(\w+)/g)].map((m) => m[1]).sort().join(",");
 
-async function ask(prompt) {
-  const res = await fetch(style === "anthropic" ? `${base}/messages` : `${base}/chat/completions`, {
+async function askOne(p, prompt) {
+  const base = p.base.replace(/\/+$/, "");
+  const res = await fetch(p.style === "anthropic" ? `${base}/messages` : `${base}/chat/completions`, {
     method: "POST",
     // A stuck request fails and is retried instead of holding the run.
     signal: AbortSignal.timeout(180_000),
     headers:
-      style === "anthropic"
-        ? { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" }
-        : { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+      p.style === "anthropic"
+        ? { "content-type": "application/json", "x-api-key": p.key, "anthropic-version": "2023-06-01" }
+        : { "content-type": "application/json", authorization: `Bearer ${p.key}` },
     body: JSON.stringify({
-      model,
+      model: p.model,
       max_tokens: 8000,
       messages: [{ role: "user", content: prompt }],
       // Plain JSON back, so long replies don't break mid-string.
-      ...(style === "anthropic" ? {} : { response_format: { type: "json_object" } }),
+      ...(p.style === "anthropic" ? {} : { response_format: { type: "json_object" } }),
     }),
   });
-  if (!res.ok) throw new Error(`AI request failed: ${res.status} ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) {
+    const err = new Error(`${p.name} ${res.status} ${(await res.text()).slice(0, 200)}`);
+    err.status = res.status;
+    throw err;
+  }
   const data = await res.json();
-  const text = style === "anthropic" ? data.content?.map((c) => c.text || "").join("") : data.choices?.[0]?.message?.content;
+  const text = p.style === "anthropic" ? data.content?.map((c) => c.text || "").join("") : data.choices?.[0]?.message?.content;
   const json = String(text || "").match(/\{[\s\S]*\}/)?.[0];
-  if (!json) throw new Error("AI reply had no JSON");
+  if (!json) throw new Error(`${p.name}: reply had no JSON`);
   return JSON.parse(json);
 }
 
@@ -102,14 +123,24 @@ let failed = 0;
 let sent = 0;
 
 async function askWithRetry(language, batch) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await ask(promptFor(language, batch));
-    } catch (e) {
-      if (attempt >= TRIES) throw e;
-      await new Promise((r) => setTimeout(r, 2000 * attempt));
+  const prompt = promptFor(language, batch);
+  let last;
+  for (let i = active; i < PROVIDERS.length; i++) {
+    for (let attempt = 1; attempt <= TRIES; attempt++) {
+      try {
+        return await askOne(PROVIDERS[i], prompt);
+      } catch (e) {
+        last = e;
+        if (e.status === 401 || e.status === 402 || e.status === 403) {
+          active = Math.max(active, i + 1); // no balance or bad key: stop using it
+          break;
+        }
+        // Free tiers limit requests per minute: wait longer after a 429.
+        await new Promise((r) => setTimeout(r, (e.status === 429 ? 20000 : 2000) * attempt));
+      }
     }
   }
+  throw last || new Error("no AI service available");
 }
 
 async function translateLocale(code, language) {
@@ -150,8 +181,8 @@ async function translateLocale(code, language) {
 }
 
 const needed = Object.keys(en).length;
-if (!apiKey && needed) {
-  console.error("DEEPSEEK_API_KEY / ZINQ_AI_API_KEY is not set; cannot translate. Missing text shows in English.");
+if (!PROVIDERS.length && needed) {
+  console.error("No AI key set (GEMINI_API_KEY, DEEPSEEK_API_KEY or ZINQ_AI_API_KEY); cannot translate. Missing text shows in English.");
   process.exit(1);
 }
 // All languages at once: a run takes minutes, not half an hour.
