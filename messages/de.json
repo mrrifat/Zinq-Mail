@@ -251,6 +251,34 @@
     "forThem": "für sie",
     "formattingOptions": "Formatierungsoptionen",
     "aa": "Aa",
-    "helpMeReply": "Hilf mir zu antworten"
+    "helpMeReply": "Hilf mir zu antworten",
+    "helpMeWrite": "Hilf mir beim Schreiben",
+    "writeWithAi": "Mit KI schreiben",
+    "attachFiles": "Dateien anhängen",
+    "saveAsDraft": "Als Entwurf speichern",
+    "emailTemplates": "E-Mail-Vorlagen",
+    "sharedResponsesAddress": "Geteilte Antworten ({address})",
+    "noSharedResponsesYet": "Noch keine geteilten Antworten.",
+    "insertTemplate": "Vorlage einfügen",
+    "noTemplatesSavedYet": "Noch keine Vorlagen gespeichert.",
+    "saveDraftAsTemplate": "Entwurf als Vorlage speichern...",
+    "saveTemplate": "Vorlage speichern",
+    "discard": "Verwerfen"
+  },
+  "reader": {
+    "seeWhoWasTrackingThis": "Sehen, wer diese E-Mail getrackt hat",
+    "externalImagesAreHiddenTo": "Externe Bilder werden zum Schutz deiner Privatsphäre ausgeblendet.",
+    "showImagesViaProxy": "Bilder über Proxy anzeigen",
+    "alwaysShowFromThisSender": "Von diesem Absender immer anzeigen",
+    "thisLinkIsTracked": "Dieser Link wird getrackt",
+    "itGoesThroughCompanyS": "Er führt zuerst über den Klick-Tracker von {company}, sodass der Absender erfährt, dass du darauf geklickt hast. Zinq kann erst nach dem Öffnen sehen, wohin er führt.",
+    "hideFullLink": "Vollständigen Link ausblenden",
+    "showFullLink": "Vollständigen Link anzeigen",
+    "donTAskAgain": "Nicht mehr fragen",
+    "donTOpen": "Nicht öffnen",
+    "openAnyway": "Trotzdem öffnen",
+    "emailContent": "E-Mail-Inhalt",
+    "hideEarlierMessages": "Frühere Nachrichten ausblenden",
+    "showEarlierMessages": "Frühere Nachrichten anzeigen"
   }
 }

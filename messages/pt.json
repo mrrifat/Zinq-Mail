@@ -251,6 +251,34 @@
     "forThem": "para eles",
     "formattingOptions": "Opções de formatação",
     "aa": "Aa",
-    "helpMeReply": "Me ajude a responder"
+    "helpMeReply": "Me ajude a responder",
+    "helpMeWrite": "Ajude-me a escrever",
+    "writeWithAi": "Escrever com IA",
+    "attachFiles": "Anexar arquivos",
+    "saveAsDraft": "Salvar como rascunho",
+    "emailTemplates": "Modelos de e-mail",
+    "sharedResponsesAddress": "Respostas compartilhadas ({address})",
+    "noSharedResponsesYet": "Nenhuma resposta compartilhada ainda.",
+    "insertTemplate": "Inserir modelo",
+    "noTemplatesSavedYet": "Nenhum modelo salvo ainda.",
+    "saveDraftAsTemplate": "Salvar rascunho como modelo...",
+    "saveTemplate": "Salvar modelo",
+    "discard": "Descartar"
+  },
+  "reader": {
+    "seeWhoWasTrackingThis": "Ver quem estava rastreando este e-mail",
+    "externalImagesAreHiddenTo": "Imagens externas estão ocultas para proteger sua privacidade.",
+    "showImagesViaProxy": "Exibir imagens via proxy",
+    "alwaysShowFromThisSender": "Sempre exibir deste remetente",
+    "thisLinkIsTracked": "Este link é rastreado",
+    "itGoesThroughCompanyS": "Ele passa primeiro pelo rastreador de cliques de {company}, portanto o remetente saberá que você clicou. O Zinq não consegue ver para onde ele leva até ser aberto.",
+    "hideFullLink": "Ocultar link completo",
+    "showFullLink": "Exibir link completo",
+    "donTAskAgain": "Não perguntar novamente",
+    "donTOpen": "Não abrir",
+    "openAnyway": "Abrir mesmo assim",
+    "emailContent": "Conteúdo do e-mail",
+    "hideEarlierMessages": "Ocultar mensagens anteriores",
+    "showEarlierMessages": "Mostrar mensagens anteriores"
   }
 }
