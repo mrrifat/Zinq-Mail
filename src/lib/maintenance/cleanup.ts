@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { getDb } from "../db";
+import { pruneImageCache } from "../mail/image-cache";
 
 /**
  * Housekeeping for tables that only ever grow. Runs a few times a day from
@@ -94,6 +95,12 @@ export function startHousekeeping(intervalMs = 6 * 60 * 60 * 1000): void {
     } catch (err) {
       console.error("[Zinq Housekeeping] run failed:", err);
     }
+    // Saved email images expire after 30 days.
+    void pruneImageCache(getDb())
+      .then((n) => {
+        if (n > 0) console.log(`[Zinq Housekeeping] removed ${n} saved email images`);
+      })
+      .catch((err) => console.error("[Zinq Housekeeping] image cache cleanup failed:", err));
   };
   setTimeout(run, 5 * 60 * 1000).unref();
   globalHousekeeping.__zinqHousekeeping = setInterval(run, intervalMs);

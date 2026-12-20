@@ -82,7 +82,9 @@ export const userPreferencesSchema = z.object({
   // Optional AI help (inbox summary, quick reply ideas). Off until the person
   // switches it on, because it sends some mail text to the AI provider.
   aiAssist: z.boolean().default(false),
+  // Privacy: remove read pixels and clean tracked links in webmail.
   blockEmailTrackers: z.boolean().default(true),
+  // Load images automatically through Zinq's image proxy (off: ask first).
   proxyExternalImages: z.boolean().default(true),
   // Searches saved from the search bar, re-run with one click.
   savedSearches: z
@@ -95,6 +97,8 @@ export const userPreferencesSchema = z.object({
     )
     .max(30)
     .default([]),
+  // A short monthly email with the privacy report.
+  privacyReportEmail: z.boolean().default(true),
   sidebarPrefs: z
     .record(
       z.string(),

@@ -63,6 +63,8 @@ export interface MessageSummary {
   is_starred: number;
   created_at: string;
   attachment_count: number;
+  /** Trackers Zinq removed from this received email. */
+  tracker_count?: number;
   /** Inbox tab worked out on the server: primary, updates or newsletters. */
   inbox_tab?: "primary" | "updates" | "newsletters";
   /** DMARC result of incoming mail; "pass" means the From domain is proven. */

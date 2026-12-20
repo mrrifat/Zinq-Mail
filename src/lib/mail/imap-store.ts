@@ -5,6 +5,8 @@ import MailComposer from "nodemailer/lib/mail-composer";
 import { Client as PgClient } from "pg";
 import { getDatabaseDriver, getDatabaseUrl, getDb } from "../db";
 import type { BlobStorage } from "../storage/blob";
+import { cleanRawMessageTrackers } from "./mime-tracker-clean";
+import { rewriteEmailHtmlForPrivacy } from "./tracker-proxy";
 
 export interface ImapFolderDef {
   dbFolder: string;
@@ -252,9 +254,36 @@ export interface StoredMessageRow {
   created_at: string;
 }
 
+// Mail the reader received gets tracker protection in mail apps too. Their own
+// sent mail and drafts are served as written.
+function wantsTrackerCleaning(msg: StoredMessageRow): boolean {
+  return msg.folder !== "sent" && msg.folder !== "drafts";
+}
+
+// IMAP apps fetch the same message several times (size, headers, body).
+// Cleaning gives the same result each time; small cleaned copies are kept
+// for a while so it doesn't have to run again.
+const CLEAN_CACHE_LIMIT = 300;
+const CLEAN_CACHE_MAX_BYTES = 512 * 1024;
+const cleanCache = new Map<string, Buffer>();
+
+function cleanWithCache(key: string, raw: Buffer): Buffer {
+  const cached = cleanCache.get(key);
+  if (cached) return cached;
+  const cleaned = cleanRawMessageTrackers(raw);
+  if (cleaned.length > CLEAN_CACHE_MAX_BYTES) return cleaned;
+  cleanCache.set(key, cleaned);
+  if (cleanCache.size > CLEAN_CACHE_LIMIT) {
+    const oldest = cleanCache.keys().next().value;
+    if (oldest !== undefined) cleanCache.delete(oldest);
+  }
+  return cleaned;
+}
+
 /**
  * Returns the raw RFC 5322 message buffer from BlobStorage if stored, or
  * synthesizes a valid RFC 5322 message from the database fields & attachments.
+ * Received mail has its tracking pixels removed and tracked links cleaned.
  */
 export async function getRawMessageBuffer(
   db: DatabaseSync,
@@ -263,7 +292,9 @@ export async function getRawMessageBuffer(
 ): Promise<Buffer> {
   if (msg.raw_storage_key) {
     const raw = await blob.get(msg.raw_storage_key);
-    if (raw && raw.length > 0) return raw;
+    if (raw && raw.length > 0) {
+      return wantsTrackerCleaning(msg) ? cleanWithCache(msg.raw_storage_key, raw) : raw;
+    }
   }
 
   const toList = safeParseArray(msg.to_emails);
@@ -312,7 +343,10 @@ export async function getRawMessageBuffer(
     cc: ccList.length ? ccList : undefined,
     subject: msg.subject || "(No subject)",
     text: msg.text_body || undefined,
-    html: msg.html_body || undefined,
+    html:
+      (msg.html_body && wantsTrackerCleaning(msg)
+        ? rewriteEmailHtmlForPrivacy(msg.html_body, { blockTrackers: true, proxyImages: false }).html
+        : msg.html_body) || undefined,
     messageId: msg.message_id_header || `<${crypto.randomUUID()}@zinq.local>`,
     inReplyTo: msg.in_reply_to || undefined,
     date: msg.created_at ? new Date(msg.created_at + "Z") : new Date(),

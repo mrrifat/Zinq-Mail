@@ -175,6 +175,7 @@ export function TranslatableEmailBody({
   detect,
   autoShowRemote,
   onAlwaysShowRemote,
+  blockTrackers,
 }: {
   messageId: string;
   subject?: string;
@@ -187,6 +188,7 @@ export function TranslatableEmailBody({
   detect: boolean;
   autoShowRemote?: boolean;
   onAlwaysShowRemote?: () => void;
+  blockTrackers?: boolean;
 }) {
   const [languages, setLanguages] = useState<TranslateLanguage[]>([]);
   const [target, setTarget] = useState("");
@@ -477,6 +479,7 @@ export function TranslatableEmailBody({
           themeId={themeId}
           autoShowRemote={autoShowRemote}
           onAlwaysShowRemote={onAlwaysShowRemote}
+          blockTrackers={blockTrackers}
         />
       </div>
     </>

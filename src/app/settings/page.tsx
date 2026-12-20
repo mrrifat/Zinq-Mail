@@ -21,6 +21,7 @@ import {
   PlaneTakeoff,
   Search,
   Shield,
+  EyeOff,
   Smartphone,
   User,
   Code2,
@@ -40,6 +41,7 @@ import { SectionAutoReply } from "@/components/settings/SectionAutoReply";
 import { SectionForwarding } from "@/components/settings/SectionForwarding";
 import { SectionFiltersRules } from "@/components/settings/SectionFiltersRules";
 import { SectionBlockedSafe } from "@/components/settings/SectionBlockedSafe";
+import { SectionPrivacy } from "@/components/settings/SectionPrivacy";
 import { SectionLabelsFolders } from "@/components/settings/SectionLabelsFolders";
 import { SectionNotifications } from "@/components/settings/SectionNotifications";
 import { SectionSecurity } from "@/components/settings/SectionSecurity";
@@ -63,6 +65,7 @@ type SectionId =
   | "labels"
   | "notifications"
   | "security"
+  | "privacy"
   | "apps"
   | "developers"
   | "importexport"
@@ -108,6 +111,7 @@ const SECTIONS: SectionDef[] = [
   { id: "rules", label: "Filters & rules", group: "Mail & Workflow", keywords: "sieve filter condition action folder label star", icon: Filter },
   { id: "blockedsafe", label: "Blocked & safe senders", group: "Mail & Workflow", keywords: "spam block allow safe domain sensitivity", icon: Ban },
   { id: "security", label: "Security", group: "Security & Apps", keywords: "password 2fa totp passkey app passwords sessions activity recovery", icon: Shield },
+  { id: "privacy", label: "Privacy", group: "Security & Apps", keywords: "trackers tracking pixels images proxy report spy links clicks", icon: EyeOff },
   { id: "apps", label: "Email apps", group: "Security & Apps", keywords: "imap smtp autoconfig mobileconfig qr caldav carddav apple mail thunderbird outlook phone desktop app password personal upgrade", icon: Smartphone },
   { id: "developers", label: "API, MCP & webhooks", group: "Data & Developers", keywords: "api key rest mcp webhook developer automation", icon: Code2 },
   { id: "importexport", label: "Import & export", group: "Data & Developers", keywords: "gmail microsoft mbox eml migration", icon: Download },
@@ -694,6 +698,9 @@ function SettingsPageInner() {
               prefs={draftPrefs}
               onPrefsChange={updateDraftPrefs}
             />
+          )}
+          {activeSection === "privacy" && (
+            <SectionPrivacy prefs={draftPrefs} onChange={updateDraftPrefs} />
           )}
           {activeSection === "apps" && <SectionEmailApps userEmail={user.email} />}
           {activeSection === "developers" && <SectionDevelopers />}

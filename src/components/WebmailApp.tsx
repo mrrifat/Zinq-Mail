@@ -346,6 +346,9 @@ export function WebmailApp({
   const [smartReplies, setSmartReplies] = useState<string[]>([]);
   const [language, setLanguage] = useState<string>("en");
   const [imageTrustedSenders, setImageTrustedSenders] = useState<string[]>([]);
+  // Images load through Zinq's private proxy unless the reader asked to be asked first.
+  const [autoLoadImages, setAutoLoadImages] = useState(true);
+  const [blockTrackers, setBlockTrackers] = useState(true);
   const [pinnedThreadIds, setPinnedThreadIds] = useState<string[]>([]);
   const [mutedThreadIds, setMutedThreadIds] = useState<string[]>([]);
   const t = getTranslations(language);
@@ -1048,6 +1051,8 @@ export function WebmailApp({
           setLanguage(d.preferences.language || "en");
           setImageTrustedSenders(Array.isArray(d.preferences.imageTrustedSenders) ? d.preferences.imageTrustedSenders : []);
           setSavedSearches(Array.isArray(d.preferences.savedSearches) ? d.preferences.savedSearches : []);
+          setAutoLoadImages(d.preferences.proxyExternalImages !== false);
+          setBlockTrackers(d.preferences.blockEmailTrackers !== false);
           if (d.preferences.timeFormat === "12h" || d.preferences.timeFormat === "24h") {
             setTimeFormat(d.preferences.timeFormat);
           }
@@ -1645,6 +1650,7 @@ export function WebmailApp({
         is_read: group.some((m) => m.is_read === 0) ? 0 : 1,
         is_starred: group.some((m) => m.is_starred === 1) ? 1 : 0,
         attachment_count: group.reduce((n, m) => n + m.attachment_count, 0),
+        tracker_count: group.reduce((n, m) => n + (m.tracker_count || 0), 0),
         threadCount: group.length,
       };
     });
@@ -3861,6 +3867,15 @@ export function WebmailApp({
                                   {msg.folder}
                                 </span>
                               )}
+                            {blockTrackers && (msg.tracker_count || 0) > 0 && (
+                              <span
+                                className="shrink-0 inline-flex"
+                                title={`Zinq blocked ${msg.tracker_count} ${msg.tracker_count === 1 ? "tracker" : "trackers"} in this email`}
+                                aria-label={`${msg.tracker_count} trackers blocked`}
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              </span>
+                            )}
                             {msg.attachment_count > 0 && (
                               <Paperclip className="h-3.5 w-3.5 text-[var(--env-muted)] shrink-0" />
                             )}
@@ -4724,7 +4739,11 @@ export function WebmailApp({
                               themeId={themeId}
                               preferredLang={language}
                               detect={idx === detail.thread.length - 1}
-                              autoShowRemote={shouldAutoShowImages(imageTrustedSenders, msg.from_email, msg.auth_dmarc)}
+                              autoShowRemote={
+                                (autoLoadImages && msg.folder !== "spam") ||
+                                shouldAutoShowImages(imageTrustedSenders, msg.from_email, msg.auth_dmarc)
+                              }
+                              blockTrackers={blockTrackers}
                               onAlwaysShowRemote={
                                 msg.auth_dmarc === "pass" && msg.folder !== "spam"
                                   ? () => trustImageSender(msg.from_email)

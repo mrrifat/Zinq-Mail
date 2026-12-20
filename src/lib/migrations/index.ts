@@ -1007,6 +1007,14 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 18,
+    name: "018_message_tracker_count",
+    up(db) {
+      // How many trackers Zinq removed from a received email, for the inbox shield.
+      addColumnIfMissing(db, "messages", "tracker_count", "INTEGER NOT NULL DEFAULT 0");
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {

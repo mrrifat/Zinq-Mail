@@ -214,3 +214,26 @@ test("Shared Inbox Collaboration: status, assignment, membership guard, and inte
     true
   );
 });
+
+test("tracked links are cleaned so clicks skip the sender's tracker", () => {
+  const html = `
+    <p><a href="https://platform-operations---anthropic.intercom-clicks.com/via/e?ob=abc&amp;h=def">https://claude.ai/directory/connectors/zinq-mail</a>.</p>
+    <p><a href="https://www.google.com/url?q=https%3A%2F%2Fexample.com%2Fpage%3Futm_source%3Dnews%26id%3D7&amp;sa=D">Read more</a></p>
+    <p><a href="https://shop.example.com/sale?utm_source=email&amp;utm_campaign=x&amp;ref=1">Shop</a></p>
+    <p><a href="https://example.org/docs">https://example.org/docs</a></p>
+    <p><a href="https://click.example.net/r/xyz">Opaque tracked button</a></p>
+    <img src="https://x.intercom-mail.com/q/abc" width="1" height="1">
+  `;
+  const res = rewriteEmailHtmlForPrivacy(html, { blockTrackers: true, proxyImages: false });
+  assert.equal(res.cleanedLinks, 3);
+  assert.equal(res.blockedTrackers, 4);
+  assert.ok(!res.html.includes("intercom-clicks.com"));
+  assert.ok(res.html.includes('href="https://claude.ai/directory/connectors/zinq-mail"'));
+  assert.ok(res.html.includes('href="https://example.com/page?id=7"'));
+  assert.ok(res.html.includes('href="https://shop.example.com/sale?ref=1"'));
+  assert.ok(res.html.includes('href="https://example.org/docs"'));
+
+  const off = rewriteEmailHtmlForPrivacy(html, { blockTrackers: false, proxyImages: false });
+  assert.equal(off.cleanedLinks, 0);
+  assert.ok(off.html.includes("intercom-clicks.com"));
+});

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-html";
 import { linkifyEmailHtml, plainTextEmailHtml } from "@/lib/mail/linkify";
-import { rewriteEmailHtmlForPrivacy } from "@/lib/mail/tracker-proxy";
+import { rewriteEmailHtmlForPrivacy, TRACKED_LINK_ATTR, type TrackerHit } from "@/lib/mail/tracker-proxy";
 import type { ThemeId } from "@/lib/themes";
 
 interface EmailBodyProps {
@@ -15,6 +15,16 @@ interface EmailBodyProps {
   autoShowRemote?: boolean;
   /** When set, offers "Always show from this sender" next to "Show images". */
   onAlwaysShowRemote?: () => void;
+  /** Remove tracking pixels and clean tracked links. On unless the reader turned it off. */
+  blockTrackers?: boolean;
+}
+
+function describeHit(hit: TrackerHit): string {
+  const parts: string[] = [];
+  if (hit.pixels) parts.push(`${hit.pixels} hidden ${hit.pixels === 1 ? "pixel" : "pixels"} removed`);
+  if (hit.links) parts.push(`${hit.links} ${hit.links === 1 ? "link" : "links"} cleaned`);
+  if (hit.flagged) parts.push(`${hit.flagged} tracked ${hit.flagged === 1 ? "link" : "links"} left (you'll be warned)`);
+  return parts.join(", ");
 }
 
 // Remote images, stylesheets and fonts let a sender see when and where an
@@ -395,13 +405,24 @@ export function buildEmailSrcDoc(
 </html>`;
 }
 
-export function EmailBody({ htmlBody, textBody, isDark, themeId, autoShowRemote = false, onAlwaysShowRemote }: EmailBodyProps) {
+export function EmailBody({
+  htmlBody,
+  textBody,
+  isDark,
+  themeId,
+  autoShowRemote = false,
+  onAlwaysShowRemote,
+  blockTrackers = true,
+}: EmailBodyProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const measuringRef = useRef(false);
   const [height, setHeight] = useState(40);
   // Remember which email the reader allowed, so a different email starts blocked.
   const [remoteAllowedFor, setRemoteAllowedFor] = useState<string | null>(null);
   const showRemote = autoShowRemote || remoteAllowedFor === htmlBody;
+  const [showTrackerList, setShowTrackerList] = useState(false);
+  // A link that still goes through a click tracker, waiting for the reader's OK.
+  const [pendingLink, setPendingLink] = useState<{ href: string; company: string } | null>(null);
 
   // Size the frame to its content and proportionally scale fixed-width tables/banners
   // that still exceed narrow mobile or split-pane widths so nothing clips on the right.
@@ -480,6 +501,14 @@ export function EmailBody({ htmlBody, textBody, isDark, themeId, autoShowRemote 
         if (canvas) observer.observe(canvas);
       }
 
+      doc?.addEventListener("click", (event) => {
+        const target = event.target as Element | null;
+        const link = target?.closest?.(`a[${TRACKED_LINK_ATTR}]`) as HTMLAnchorElement | null;
+        if (!link || !/^https?:/i.test(link.href)) return;
+        event.preventDefault();
+        setPendingLink({ href: link.href, company: link.getAttribute(TRACKED_LINK_ATTR) || "a tracker" });
+      });
+
       doc?.querySelectorAll("img").forEach((img) => {
         const handleImgError = () => {
           const anchor = img.closest("a");
@@ -509,7 +538,7 @@ export function EmailBody({ htmlBody, textBody, isDark, themeId, autoShowRemote 
     ? linkifyEmailHtml(sanitizeEmailHtml(htmlBody))
     : plainTextEmailHtml(textBody);
   const privacy = rewriteEmailHtmlForPrivacy(sanitized, {
-    blockTrackers: true,
+    blockTrackers,
     proxyImages: showRemote,
   });
   const bodyHtml = privacy.html;
@@ -518,14 +547,25 @@ export function EmailBody({ htmlBody, textBody, isDark, themeId, autoShowRemote 
 
   return (
     <>
-      {((remote && !showRemote) || privacy.blockedTrackers > 0) && (
+      {((remote && !showRemote) || privacy.trackers.length > 0) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 dark:border-white/15 px-3 py-2 text-[12.5px] text-[var(--env-muted)]">
           <div className="flex flex-wrap items-center gap-2">
-            {privacy.blockedTrackers > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 text-[11px] font-medium">
-                Blocked {privacy.blockedTrackers}{" "}
-                {privacy.blockedTrackers === 1 ? "tracker" : "trackers"}
-              </span>
+            {privacy.trackers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowTrackerList((v) => !v)}
+                aria-expanded={showTrackerList}
+                title="See who was tracking this email"
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 text-[11px] font-medium cursor-pointer hover:bg-emerald-500/15"
+              >
+                {privacy.blockedTrackers > 0
+                  ? `Blocked ${privacy.blockedTrackers} ${privacy.blockedTrackers === 1 ? "tracker" : "trackers"}`
+                  : `${privacy.flaggedLinks} tracked ${privacy.flaggedLinks === 1 ? "link" : "links"}`}
+                {" · "}
+                {privacy.trackers.length === 1
+                  ? privacy.trackers[0].company
+                  : `${privacy.trackers.length} companies`}
+              </button>
             )}
             {remote && !showRemote && (
               <span>
@@ -556,6 +596,60 @@ export function EmailBody({ htmlBody, textBody, isDark, themeId, autoShowRemote 
               )}
             </div>
           )}
+          {showTrackerList && privacy.trackers.length > 0 && (
+            <ul className="basis-full mt-1 space-y-0.5 text-[12px]">
+              {privacy.trackers.map((t) => (
+                <li key={t.company}>
+                  <span className="font-medium text-[var(--env-text,inherit)]">{t.company}</span>
+                  {": "}
+                  {describeHit(t)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {pendingLink && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="zq-tracked-link-title"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setPendingLink(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl bg-[var(--env-card-bg)] ring-1 ring-[var(--env-card-border)] p-5 text-[var(--env-text,inherit)] shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="zq-tracked-link-title" className="text-[15px] font-semibold">
+              This link is tracked
+            </h2>
+            <p className="mt-2 text-[13px] text-[var(--env-muted)]">
+              It goes through {pendingLink.company}&apos;s click tracker first, so the sender will know you clicked it.
+              Zinq can&apos;t see where it leads until it is opened.
+            </p>
+            <p className="mt-2 break-all text-[12px] text-[var(--env-muted)]">{pendingLink.href}</p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setPendingLink(null)}
+                className="rounded-lg px-3 py-1.5 text-[13px] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              >
+                Don&apos;t open
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  window.open(pendingLink.href, "_blank", "noopener,noreferrer");
+                  setPendingLink(null);
+                }}
+                className="rounded-lg bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] px-3 py-1.5 text-[13px] font-medium text-white cursor-pointer"
+              >
+                Open anyway
+              </button>
+            </div>
+          </div>
         </div>
       )}
       <iframe

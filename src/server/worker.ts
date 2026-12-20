@@ -18,6 +18,7 @@ import { purgeDueAccountDeletions } from "../lib/account/deletion";
 import { purgeDueOrgDeletions } from "../lib/account/org-deletion";
 import { removeMailgunDomain } from "../lib/mail/mailgun-domains";
 import { runBillingNoticeSweep } from "../lib/billing/notices";
+import { runPrivacyReportSweep } from "../lib/mail/privacy-report-email";
 import { expireUnpaidPersonalPlans } from "../lib/free/personal";
 import { isCloudEdition } from "../lib/edition";
 
@@ -116,6 +117,10 @@ async function main() {
       if (tickCount % 120 === 1) {
         await runStep("account purge", () => purgeDueAccountDeletions(getDb()));
         await runStep("org purge", () => purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain));
+      }
+      // Every hour in the first week of a month: monthly privacy emails (each sent once).
+      if (tickCount % 720 === 1) {
+        await runStep("privacy reports", () => runPrivacyReportSweep(getDb()));
       }
       // Every hour: billing emails (each one is sent once, so repeats are safe).
       if (isCloudEdition() && tickCount % 720 === 1) {

@@ -322,7 +322,7 @@ export async function GET(req: NextRequest) {
     `SELECT
       m.id, m.thread_id, m.folder, m.from_email, m.from_name,
       m.to_emails, m.cc_emails, m.subject, m.snippet,
-      m.is_read, m.is_starred, m.created_at, m.auth_dmarc,
+      m.is_read, m.is_starred, m.created_at, m.auth_dmarc, m.tracker_count,
       m.snoozed_until, m.remind_at, m.reminder_note, m.reminder_triggered,
       (SELECT COUNT(*) FROM attachments a WHERE a.message_id = m.id) as attachment_count,
       ${inboxTabSql()} as inbox_tab

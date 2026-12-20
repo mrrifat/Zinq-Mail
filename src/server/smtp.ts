@@ -42,6 +42,8 @@ import { mailProxyPortsEnabled, proxyPortFor, smtpUseProxyOption } from "../lib/
 import { startHousekeeping } from "../lib/maintenance/cleanup";
 import { startOutboundQueueWorker } from "../lib/mail/outbound-queue";
 import { applySharedInboxDefaultsOnInbound } from "../lib/mail/shared-inbox-settings";
+import { recordTrackersForMessage } from "../lib/mail/tracker-stats";
+import { prefetchEmailImages } from "../lib/mail/image-cache";
 
 function extractAddresses(
   field: AddressObject | AddressObject[] | undefined
@@ -523,6 +525,13 @@ return new SMTPServer({
               spam.score,
               JSON.stringify(spam.reasons)
             );
+            if (!target.sharedAliasId) {
+              recordTrackersForMessage(db, targetUserId, tHtml, msgId);
+            }
+            if (tHtml && targetFolder !== "spam" && targetFolder !== "trash") {
+              // Download images now, in the background, so opening the email later reveals nothing.
+              void prefetchEmailImages(db, tHtml);
+            }
             if (pgpStatus) {
               try {
                 saveMessagePgp(db, msgId, pgpStatus, pgpSigner);
