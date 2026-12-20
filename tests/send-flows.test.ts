@@ -151,7 +151,7 @@ test("reply: the quote keeps the original email's links and layout", () => {
     dateText: "Dec 20",
   });
   assert.match(html, /wrote:/);
-  assert.match(html, /<blockquote[^>]*>.*href="https:\/\/example\.com"/s);
+  assert.match(html, /<blockquote[^>]*>[\s\S]*href="https:\/\/example\.com"/);
   const body = `Thanks!${q.buildReplyBody({ fromName: "Ann", fromEmail: "ann@out.test", subject: "Hi", textBody: "See site", dateText: "Dec 20" })}`;
   const quoted = body.slice(7);
   const out = q.composeForwardHtml(body, { quotedText: quoted, html });
