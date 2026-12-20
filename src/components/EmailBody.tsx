@@ -437,6 +437,9 @@ export function EmailBody({
   const t = useTranslations("reader");
   const frameRef = useRef<HTMLIFrameElement>(null);
   const measuringRef = useRef(false);
+  // Heights the frame was last given, to catch a layout that flips between two sizes.
+  const heightHistoryRef = useRef<number[]>([]);
+  const heightLockedRef = useRef(false);
   const [height, setHeight] = useState(40);
   // Remember which email the reader allowed, so a different email starts blocked.
   const [remoteAllowedFor, setRemoteAllowedFor] = useState<string | null>(null);
@@ -498,8 +501,28 @@ export function EmailBody({
       }
 
       const contentHeight = Math.ceil(canvas.getBoundingClientRect().height + padY + scrollbarAllowance);
-      if (contentHeight > 0) {
+      if (contentHeight > 0 && !heightLockedRef.current) {
         const nextHeight = contentHeight + 2;
+        const history = heightHistoryRef.current;
+        const last = history[history.length - 1];
+        const beforeLast = history[history.length - 2];
+        if (
+          last !== undefined &&
+          beforeLast !== undefined &&
+          Math.abs(last - nextHeight) > 1 &&
+          Math.abs(beforeLast - nextHeight) <= 1
+        ) {
+          // Some emails change their layout when the frame's height changes, so each new
+          // height brings back the previous one and the email blinks. Keep the taller one.
+          heightLockedRef.current = true;
+          const settled = Math.max(last, nextHeight);
+          setHeight((prev) => (Math.abs(prev - settled) > 1 ? settled : prev));
+          return;
+        }
+        if (last === undefined || Math.abs(last - nextHeight) > 1) {
+          history.push(nextHeight);
+          if (history.length > 4) history.shift();
+        }
         setHeight((prev) => (Math.abs(prev - nextHeight) > 1 ? nextHeight : prev));
       }
     } finally {
@@ -512,6 +535,14 @@ export function EmailBody({
     if (!frame) return;
     let observer: ResizeObserver | undefined;
     let rafId = 0;
+    let frameWidth = -1;
+    heightHistoryRef.current = [];
+    heightLockedRef.current = false;
+    // A new width, or a picture that finished loading, can really change the height.
+    const unlockHeight = () => {
+      heightHistoryRef.current = [];
+      heightLockedRef.current = false;
+    };
     const scheduleMeasure = () => {
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
@@ -526,7 +557,15 @@ export function EmailBody({
       measure();
 
       if (typeof ResizeObserver !== "undefined") {
-        observer = new ResizeObserver(scheduleMeasure);
+        observer = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.target !== frame) continue;
+            const width = Math.round(entry.contentRect.width);
+            if (frameWidth !== -1 && width !== frameWidth) unlockHeight();
+            frameWidth = width;
+          }
+          scheduleMeasure();
+        });
         observer.observe(frame);
         if (canvas) observer.observe(canvas);
       }
@@ -552,9 +591,13 @@ export function EmailBody({
             img.style.display = "none";
             anchor.setAttribute("data-zq-img-error", "1");
           }
+          unlockHeight();
           scheduleMeasure();
         };
-        img.addEventListener("load", scheduleMeasure);
+        img.addEventListener("load", () => {
+          unlockHeight();
+          scheduleMeasure();
+        });
         img.addEventListener("error", handleImgError);
         if (showRemote && img.complete && img.naturalWidth === 0 && img.getAttribute("src")) {
           handleImgError();
