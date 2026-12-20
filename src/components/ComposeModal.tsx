@@ -1077,7 +1077,7 @@ export function ComposeModal({
                     <div className="px-2 py-1 text-[12px] font-medium text-[var(--env-muted)] flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5" />{t("scheduleSend")}</div>
                     {showTheirTime && (
-                      <div className="px-2 pb-1 text-[11.5px] text-[var(--env-muted)]">{t("itS")}{" "}{clockAtOffset(new Date(), theirOffset!)}{" "}{t("forFirstrecipient", { firstRecipient: firstRecipient })}</div>
+                      <div className="px-2 pb-1 text-[11.5px] text-[var(--env-muted)]">{t("timeForRecipient", { time: clockAtOffset(new Date(), theirOffset!), name: firstRecipient })}</div>
                     )}
                     {showTheirTime && theirMorning && (
                       <button
@@ -1088,8 +1088,7 @@ export function ComposeModal({
                         <span className="flex items-center gap-1.5">
                           <Globe className="h-3.5 w-3.5 text-[var(--env-muted)]" />{t("theirMorning900Am")}</span>
                         <span className="block text-[11.5px] text-[var(--env-muted)] pl-5">
-                          {theirMorning.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}{" "}{t("yourTime")}{" "}
-                          {formatOffset(theirOffset!)}
+                          {t("yourTimeWithOffset", { time: theirMorning.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }), offset: formatOffset(theirOffset!) })}
                         </span>
                       </button>
                     )}
@@ -1154,7 +1153,7 @@ export function ComposeModal({
                   title={t("scheduleItForTheirMorning")}
                 >
                   <Globe className="h-3.5 w-3.5" />
-                  {clockAtOffset(new Date(), theirOffset!)}{" "}{t("forThem")}</button>
+                  {t("timeForThem", { time: clockAtOffset(new Date(), theirOffset!) })}</button>
               )}
 
               <button

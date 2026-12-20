@@ -18,6 +18,18 @@ const LOCALES = {
   zh: "Simplified Chinese",
   ar: "Arabic",
 };
+// One fixed way of addressing the user per language, like other mail apps.
+const TONE = {
+  es: 'Address the user informally with "tú" everywhere.',
+  fr: 'Address the user formally with "vous" everywhere.',
+  de: 'Address the user informally with "du" everywhere (never "Sie").',
+  pt: 'Address the user with "você" everywhere.',
+  zh: 'Address the user politely with "您" everywhere. Use standard mainland Chinese email terms (收件箱, 草稿, 归档, 稍后提醒).',
+  ar: "Use Modern Standard Arabic and address the user in a neutral, polite way.",
+};
+// Bump this when the instructions below change: every string is then
+// translated again once.
+const PROMPT_VERSION = 2;
 const BATCH = 25;
 const TRIES = 4;
 
@@ -105,11 +117,15 @@ async function askOne(p, prompt) {
   return JSON.parse(json);
 }
 
-function promptFor(language, batch) {
+function promptFor(code, language, batch) {
   return `You translate the interface of Zinq Mail, an email app, from English into ${language}.
 Rules:
 - Return only a JSON object with exactly the same keys, each value translated.
-- Keep every {placeholder} exactly as written, untranslated, and keep ICU syntax intact.
+- ${TONE[code]}
+- Translate the meaning faithfully; don't rename features (for example "Quick reply" is not "Smart reply").
+- Keys are listed in screen order and the part before the dot is the screen (webmail = inbox, compose = writing mail, reader = reading mail). Use neighbouring strings as context.
+- Keep every {placeholder} name exactly as written and keep ICU syntax intact. Inside plural forms you may adapt the wording; "#" is the number.
+- Keep tags like <b>...</b> around the matching words.
 - Short, natural wording that a native ${language} email app would use (buttons, menus, labels).
 - Keep these as they are: Zinq, Zinq Mail, IMAP, SMTP, DMARC, DNS, PGP, MCP, AI names, email addresses, URLs, keyboard keys.
 - Keep leading/trailing punctuation such as "·", "…" or ":".
@@ -122,8 +138,22 @@ const source = read(".source.json");
 let failed = 0;
 let sent = 0;
 
-async function askWithRetry(language, batch) {
-  const prompt = promptFor(language, batch);
+function reviewPrompt(code, language, drafts) {
+  return `You are a native ${language} reviewer checking the interface text of Zinq Mail, an email app.
+For each key you get the English original and a draft ${language} translation.
+Fix the draft when it loses or changes the meaning, adds or drops information, uses the wrong tone, or sounds unnatural in an email app. Otherwise keep it as is.
+- ${TONE[code]}
+- Keep every {placeholder} name exactly, ICU syntax intact, and tags like <b>...</b>.
+Return only a JSON object mapping each key to the final ${language} text (a string).
+
+${JSON.stringify(drafts, null, 2)}`;
+}
+
+async function askWithRetry(code, language, batch) {
+  return askRaw(promptFor(code, language, batch));
+}
+
+async function askRaw(prompt) {
   let last;
   for (let i = active; i < PROVIDERS.length; i++) {
     for (let attempt = 1; attempt <= TRIES; attempt++) {
@@ -145,11 +175,14 @@ async function askWithRetry(language, batch) {
 
 async function translateLocale(code, language) {
   const current = flatten(read(`${code}.json`));
-  const known = source[code] || {};
+  const oldSource = source[code] || {};
+  // Older instructions: translate everything again.
+  const known = source._version === PROMPT_VERSION ? source[code] || {} : {};
+  const fresh = source._version !== PROMPT_VERSION;
   const next = {};
   const todo = {};
   for (const [k, v] of Object.entries(en)) {
-    if (k in current && (known[k] === undefined || known[k] === v)) next[k] = current[k];
+    if (!fresh && k in current && (known[k] === undefined || known[k] === v)) next[k] = current[k];
     else todo[k] = v;
   }
   const keys = Object.keys(todo);
@@ -157,8 +190,21 @@ async function translateLocale(code, language) {
     const batch = Object.fromEntries(keys.slice(i, i + BATCH).map((k) => [k, todo[k]]));
     try {
       // Some models nest "a.b" keys as { a: { b } }; flatten either shape.
-      const out = flatten(await askWithRetry(language, batch));
+      let out = flatten(await askWithRetry(code, language, batch));
       sent++;
+      // Second pass: a reviewer compares each draft with the English and
+      // fixes anything that lost or changed meaning. Drafts stay if it fails.
+      try {
+        const drafts = Object.fromEntries(Object.keys(batch).map((k) => [k, { en: batch[k], draft: out[k] ?? "" }]));
+        const reviewed = flatten(await askRaw(reviewPrompt(code, language, drafts)));
+        for (const [k, v] of Object.entries(batch)) {
+          const r = reviewed[k] ?? reviewed[`${k}.draft`];
+          if (typeof r === "string" && r.trim() && placeholders(r) === placeholders(v)) out[k] = r;
+        }
+        sent++;
+      } catch (e) {
+        console.error(`::warning::${code}: review skipped: ${String(e.message).slice(0, 200)}`);
+      }
       for (const [k, v] of Object.entries(batch)) {
         const t = out[k];
         if (typeof t === "string" && t.trim() && placeholders(t) === placeholders(v)) next[k] = t;
@@ -173,10 +219,19 @@ async function translateLocale(code, language) {
       failed += Object.keys(batch).length;
     }
   }
-  // Same order as English; keys that failed stay out (English shows instead).
+  // A string that failed keeps its old translation (marked for a retry next
+  // run) if the English is unchanged; otherwise English shows instead.
+  const retry = new Set();
+  for (const k of keys) {
+    if (!(k in next) && k in current && (oldSource[k] === undefined || oldSource[k] === en[k])) {
+      next[k] = current[k];
+      retry.add(k);
+    }
+  }
+  // Same order as English.
   const ordered = Object.fromEntries(Object.keys(en).filter((k) => k in next).map((k) => [k, next[k]]));
   write(`${code}.json`, unflatten(ordered));
-  source[code] = Object.fromEntries(Object.keys(ordered).map((k) => [k, en[k]]));
+  source[code] = Object.fromEntries(Object.keys(ordered).map((k) => [k, retry.has(k) ? null : en[k]]));
   console.log(`${code}: ${keys.length} new or changed, ${Object.keys(ordered).length}/${Object.keys(en).length} translated`);
 }
 
@@ -188,6 +243,7 @@ if (!PROVIDERS.length && needed) {
 // All languages at once: a run takes minutes, not half an hour.
 await Promise.all(Object.entries(LOCALES).map(([code, language]) => translateLocale(code, language)));
 
+source._version = PROMPT_VERSION;
 write(".source.json", source);
 console.log(`${sent} AI requests, ${failed} strings left in English`);
 if (failed) process.exitCode = 2;

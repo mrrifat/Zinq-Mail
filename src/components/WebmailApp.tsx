@@ -3502,7 +3502,7 @@ export function WebmailApp({
                 href="/settings?tab=addresses"
                 className="block p-2 rounded-lg border border-[var(--env-sidebar-border)] text-[11px] text-[var(--env-sidebar-muted)] hover:bg-[var(--env-row-hover)] transition"
               >
-                <span className="font-semibold text-[var(--env-sidebar-fg)]">{t("upgradeToPersonal")}</span>{" "}{t("for2Mo10Gb")}</Link>
+                {t.rich("upgradeToPersonalOffer", { b: (chunks) => <span className="font-semibold text-[var(--env-sidebar-fg)]">{chunks}</span> })}</Link>
             )}
             {individualTier === "personal" && (
               <Link
@@ -3766,7 +3766,7 @@ export function WebmailApp({
                     messages.length > 0 &&
                     (emptyConfirm ? (
                       <span className="inline-flex items-center gap-1">
-                        <span className="hidden sm:inline text-[12px] text-[var(--env-muted)] whitespace-nowrap">{t("delete")}{" "}{counts[folder]?.total ?? messages.length}{" "}{t("forever")}</span>
+                        <span className="hidden sm:inline text-[12px] text-[var(--env-muted)] whitespace-nowrap">{t("deleteCountForever", { count: counts[folder]?.total ?? messages.length })}</span>
                         <button
                           type="button"
                           disabled={emptying}
@@ -5510,7 +5510,7 @@ export function WebmailApp({
                                 {formatFullDate(msg.created_at, timeFormat)}
                               </time>
                               {msg.sender_meta && msg.sender_meta.sent_by_email !== msg.from_email && (
-                                <div className="text-[12px] text-[var(--env-muted)] mt-0.5">{t("sentBy")}{" "}{msg.sender_meta.sent_by_name || msg.sender_meta.sent_by_email}{" "}{t("onBehalfOf")}{" "}{msg.from_name || msg.sender_meta.on_behalf_of}
+                                <div className="text-[12px] text-[var(--env-muted)] mt-0.5">{t("sentByOnBehalfOf", { sender: msg.sender_meta.sent_by_name || msg.sender_meta.sent_by_email || "", owner: msg.from_name || msg.sender_meta.on_behalf_of || "" })}
                                 </div>
                               )}
                             </div>
@@ -5585,8 +5585,7 @@ export function WebmailApp({
                       {detail.message.attachments.length > 0 && (
                         <div className="@3xl:pl-[52px] pb-2">
                           <div className="text-[12px] font-medium text-[var(--env-muted)] mb-2">
-                            {detail.message.attachments.length}{" "}
-                            {detail.message.attachments.length === 1 ? t("attachment") : t("attachments")}
+                            {t("attachmentCount", { count: detail.message.attachments.length })}
                           </div>
                           <div className="flex flex-wrap gap-2">
                             {detail.message.attachments.map((att) => {
