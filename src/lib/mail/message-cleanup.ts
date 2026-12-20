@@ -89,11 +89,13 @@ export async function permanentlyDeleteMessage(
   );
 
   if (freedBytes > 0) {
+    // Two-argument MAX() is SQLite-only (Postgres has GREATEST), so this
+    // stays portable with CASE; it used to fail every "Delete forever" on Postgres.
     db.prepare(
       `UPDATE users
-       SET storage_used_bytes = MAX(0, storage_used_bytes - ?)
+       SET storage_used_bytes = CASE WHEN storage_used_bytes > ? THEN storage_used_bytes - ? ELSE 0 END
        WHERE id = ?`
-    ).run(freedBytes, userId);
+    ).run(freedBytes, freedBytes, userId);
   }
 
   return { deleted: true };
