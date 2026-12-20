@@ -57,7 +57,7 @@ export function explainBounce(input: {
   message?: string;
   recipient: string;
   /** Our own reason when no remote server was involved. */
-  local?: "suppressed" | "sending_blocked" | "expired" | "delayed";
+  local?: "suppressed" | "sending_blocked" | "not_sent" | "expired" | "delayed";
 }): BounceExplanation {
   const msg = (input.message || "").toLowerCase();
   const enhanced = input.enhanced || pickEnhanced(input.message || "");
@@ -91,6 +91,16 @@ export function explainBounce(input: {
       "Not sent to this address",
       `We didn't send your message to ${input.recipient} because earlier mail to this address bounced as non-existent, or the recipient marked mail from your domain as spam.`,
       "Check the address for typos. If you're sure it works now, an admin can remove it from the blocked list in Admin > Deliverability, then send again.",
+      false,
+      "5.7.1"
+    );
+  }
+  if (input.local === "not_sent") {
+    return make(
+      "sending_blocked",
+      "Message not sent",
+      `Your message to ${input.recipient} wasn't sent: ${input.message || "something went wrong"}.`,
+      "We put it back in your Drafts folder. Fix the problem described above (add any attachments again if needed), then send it again.",
       false,
       "5.7.1"
     );
@@ -214,7 +224,7 @@ export interface BounceNoticeInput {
   diagnostic?: string;
   remoteMta?: string;
   attempts?: number;
-  local?: "suppressed" | "sending_blocked" | "expired" | "delayed";
+  local?: "suppressed" | "sending_blocked" | "not_sent" | "expired" | "delayed";
   /** Dedupe key: a notice with the same key is written once. */
   dedupeKey?: string;
   now?: Date;

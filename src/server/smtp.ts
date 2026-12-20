@@ -180,6 +180,11 @@ return new SMTPServer({
           mailFromAddr ||
           "unknown@unknown";
         const fromName = fromEntry?.name || "";
+        const replyToAddress = (parsed.replyTo?.value || [])
+          .map((v) => v.address?.toLowerCase() || "")
+          .filter((a) => a && a !== fromEmail)
+          .join(", ")
+          .slice(0, 500);
 
         const auth = await verifyInboundAuth(rawBuffer, {
           ip: session.remoteAddress,
@@ -499,8 +504,8 @@ return new SMTPServer({
                 to_emails, cc_emails, bcc_emails, subject, snippet,
                 text_body, html_body, is_read, is_starred, imap_uid,
                 message_id_header, in_reply_to, raw_storage_key,
-                shared_alias_id, auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                shared_alias_id, auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons, reply_to
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             ).run(
               msgId,
               targetUserId,
@@ -525,7 +530,8 @@ return new SMTPServer({
               auth.dkim,
               auth.dmarc,
               spam.score,
-              JSON.stringify(spam.reasons)
+              JSON.stringify(spam.reasons),
+              replyToAddress
             );
             if (!target.sharedAliasId) {
               recordTrackersForMessage(db, targetUserId, tHtml, msgId);

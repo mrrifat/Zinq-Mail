@@ -156,6 +156,9 @@ export function createSubmissionServer(
             textBody: parsed.text || "",
             htmlBody: typeof parsed.html === "string" ? parsed.html : "",
             inReplyTo: parsed.inReplyTo || "",
+            references: Array.isArray(parsed.references)
+              ? parsed.references.join(" ")
+              : parsed.references || undefined,
             messageIdHeader: parsed.messageId || undefined,
             rawMessage: rawBuffer,
             attachments,

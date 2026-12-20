@@ -61,6 +61,8 @@ export interface SendMailInput {
   textBody: string;
   htmlBody: string;
   inReplyTo?: string;
+  /** References header from a mail app; webmail replies fall back to In-Reply-To. */
+  references?: string;
   threadId?: string;
   messageIdHeader?: string;
   rawMessage?: Buffer;
@@ -188,6 +190,8 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
     )
     .get(input.senderUserId) as { org_id?: string; data_region?: string } | undefined;
 
+  // A mail app's own message goes out as written unless Zinq had to change its text.
+  const bodiesBeforePolicy = `${input.textBody}\u0000${input.htmlBody}`;
   if (senderUserOrg?.org_id) {
     const mailPolicy = getOrgMailPolicy(db, senderUserOrg.org_id);
     if (mailPolicy.blockedExtensions.length > 0 && input.attachments?.length) {
@@ -264,6 +268,10 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
       }
     }
   }
+  const rawForDelivery =
+    input.rawMessage && `${input.textBody}\u0000${input.htmlBody}` === bodiesBeforePolicy
+      ? input.rawMessage
+      : undefined;
   const estBytes =
     Buffer.byteLength(input.textBody || "", "utf8") +
     Buffer.byteLength(input.htmlBody || "", "utf8") +
@@ -733,6 +741,8 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
           htmlBody: input.htmlBody,
           messageIdHeader,
           inReplyTo: input.inReplyTo,
+          references: input.references,
+          rawMime: rawForDelivery,
           attachments: nodemailerAttachments,
           dkim: dkimConfig,
           localAddress: selectedIp?.ip_address,
@@ -757,14 +767,16 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             fromEmail: input.fromEmail,
             fromName: input.fromName,
             recipients: [recipient],
-            to: [recipient],
-            cc: [],
+            to: input.to,
+            cc,
             bcc: [],
             subject: input.subject || "(No subject)",
             textBody: input.textBody,
             htmlBody: input.htmlBody,
             messageIdHeader,
             inReplyTo: input.inReplyTo,
+            references: input.references,
+            rawMime: rawForDelivery,
             attachments: nodemailerAttachments,
             dkim: dkimConfig,
             localAddress: selectedIp?.ip_address,

@@ -1015,6 +1015,14 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "messages", "tracker_count", "INTEGER NOT NULL DEFAULT 0");
     },
   },
+  {
+    version: 19,
+    name: "019_message_reply_to",
+    up(db) {
+      // The Reply-To address of a received email, so Reply goes where the sender asked.
+      addColumnIfMissing(db, "messages", "reply_to", "TEXT NOT NULL DEFAULT ''");
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {

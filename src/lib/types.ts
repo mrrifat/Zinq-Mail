@@ -87,6 +87,8 @@ export interface MessageDetail extends MessageSummary {
   bcc_emails: string[];
   message_id_header: string;
   in_reply_to: string;
+  /** Reply-To address of a received email, '' when none. */
+  reply_to?: string;
   auth_spf?: string;
   auth_dkim?: string;
   spam_score?: number;

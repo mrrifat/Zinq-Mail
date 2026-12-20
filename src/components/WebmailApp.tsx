@@ -1989,8 +1989,16 @@ export function WebmailApp({
       htmlBody: msg.html_body,
       dateText: formatFullDate(msg.created_at, timeFormat),
     };
+    // Reply goes to the Reply-To address when the sender set one; replying to
+    // your own sent email goes to the people it was sent to.
+    const fromMe = msg.from_email.toLowerCase() === me;
+    const replyTarget = fromMe ? msg.to_emails.join(", ") : msg.reply_to || msg.from_email;
+    if (fromMe) {
+      const inTo = new Set(msg.to_emails.map((e) => e.toLowerCase()));
+      for (let i = others.length - 1; i >= 0; i--) if (inTo.has(others[i].toLowerCase())) others.splice(i, 1);
+    }
     setComposeInitial({
-      to: forward ? "" : msg.from_email,
+      to: forward ? "" : replyTarget,
       cc: others.length ? others.join(", ") : undefined,
       subject: forward
         ? `Fwd: ${msg.subject}`
@@ -2171,7 +2179,7 @@ export function WebmailApp({
       const target =
         detail.message.from_email.toLowerCase() === user.email.toLowerCase()
           ? detail.message.to_emails[0]
-          : detail.message.from_email;
+          : detail.message.reply_to?.split(",")[0].trim() || detail.message.from_email;
       const res = await fetch("/api/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

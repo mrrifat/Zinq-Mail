@@ -7,6 +7,7 @@ import { getDb } from "../db";
 import { isFreeEdition } from "../edition";
 import { resolveMailgunRoute, type MailgunRoute } from "./mailgun-domains";
 import { getBlobStorage } from "../storage/blob";
+import type { OutgoingPgpPlan } from "../crypto/pgp-keys";
 import { deliverBounceNotice } from "./bounce-notice";
 
 export interface QueuedAttachmentRef {
@@ -31,6 +32,10 @@ export interface DeliveryPayload {
   inReplyTo?: string;
   /** Optional Reply-To (support form: replies go to the person who wrote). */
   replyTo?: string;
+  /** References header; defaults to In-Reply-To. */
+  references?: string;
+  /** A finished message from a mail app, sent as written (Bcc header removed). */
+  rawMime?: Buffer;
   attachments: Array<{
     filename: string;
     content: Buffer;
@@ -185,20 +190,50 @@ export async function deliverViaTransport(
   const route = pickMailgunRoute(senderDomainName);
   const relayHost = process.env.SMTP_RELAY_HOST;
 
-  // Easy PGP: Autocrypt header always (when on), encryption only when every
-  // recipient of this delivery has a key. Never fall back silently mid-way:
-  // if encryption was planned and fails, the error goes back to the caller.
+  // One finished message for every route, so every recipient sees the full
+  // To and Cc lines (Zinq-hosted people included) and Reply all works. The
+  // envelope decides who actually gets this copy; Bcc never appears.
   let extraHeaders: Record<string, string> = {};
-  let encryptedRaw: Buffer | null = null;
+  let plan: OutgoingPgpPlan = {};
+  let pgpLib: typeof import("../crypto/pgp-keys") | null = null;
   if (payload.pgp) {
-    const pgpLib = await import("../crypto/pgp-keys");
-    const plan = await pgpLib
-      .planOutgoingPgp(payload.fromEmail, payload.recipients)
-      .catch((err) => {
-        console.warn("[Zinq PGP] planning failed, sending normally:", err);
-        return {} as Awaited<ReturnType<typeof pgpLib.planOutgoingPgp>>;
-      });
+    pgpLib = await import("../crypto/pgp-keys");
+    plan = await pgpLib.planOutgoingPgp(payload.fromEmail, payload.recipients).catch((err) => {
+      console.warn("[Zinq PGP] planning failed, sending normally:", err);
+      return {} as OutgoingPgpPlan;
+    });
     if (plan.autocrypt) extraHeaders = { Autocrypt: plan.autocrypt };
+  }
+
+  let raw: Buffer;
+  if (payload.rawMime) {
+    // Sent from a mail app: pass its message on as written (pictures, signing).
+    raw = stripBccHeader(payload.rawMime);
+    if (plan.autocrypt && !/^autocrypt:/im.test(raw.toString("latin1", 0, Math.min(raw.length, 65536)))) {
+      const folded = `Autocrypt: ${plan.autocrypt}`.match(/.{1,76}/g)!.join("\r\n ");
+      raw = Buffer.concat([Buffer.from(`${folded}\r\n`, "latin1"), raw]);
+    }
+  } else {
+    raw = await new MailComposer({
+      from: payload.fromName ? `"${payload.fromName}" <${payload.fromEmail}>` : payload.fromEmail,
+      to: payload.to.length ? payload.to : payload.cc.length ? undefined : payload.recipients,
+      cc: payload.cc.length ? payload.cc : undefined,
+      subject: payload.subject || "(No subject)",
+      text: payload.textBody,
+      html: payload.htmlBody || undefined,
+      messageId: payload.messageIdHeader,
+      inReplyTo: payload.inReplyTo || undefined,
+      references: payload.references || payload.inReplyTo || undefined,
+      replyTo: payload.replyTo || undefined,
+      attachments: payload.attachments,
+      headers: extraHeaders,
+    })
+      .compile()
+      .build();
+  }
+
+  let encrypted = false;
+  if (pgpLib && plan.encryptTo) {
     const alreadyEncrypted =
       /-----BEGIN PGP MESSAGE-----/.test(payload.textBody || "") ||
       payload.attachments.some(
@@ -206,208 +241,48 @@ export async function deliverViaTransport(
           a.contentType === "application/pgp-encrypted" ||
           a.content.subarray(0, 64).toString("latin1").includes("-----BEGIN PGP MESSAGE-----")
       );
-    if (plan.encryptTo && !alreadyEncrypted) {
-      const recSet = new Set(payload.recipients.map((r) => r.toLowerCase()));
-      const composer = new MailComposer({
-        from: payload.fromName
-          ? `"${payload.fromName}" <${payload.fromEmail}>`
-          : payload.fromEmail,
-        to: payload.to.filter((r) => recSet.has(r.toLowerCase())).length
-          ? payload.to.filter((r) => recSet.has(r.toLowerCase()))
-          : payload.to.length
-            ? payload.to
-            : payload.recipients,
-        cc: payload.cc.filter((r) => recSet.has(r.toLowerCase())),
-        subject: payload.subject || "(No subject)",
-        text: payload.textBody,
-        html: payload.htmlBody || undefined,
-        messageId: payload.messageIdHeader,
-        inReplyTo: payload.inReplyTo || undefined,
-        replyTo: payload.replyTo || undefined,
-        attachments: payload.attachments,
-        headers: extraHeaders,
-      });
-      const plain = await composer.compile().build();
-      encryptedRaw = await pgpLib.encryptMimeMessage(plain, {
+    if (!alreadyEncrypted) {
+      raw = await pgpLib.encryptMimeMessage(raw, {
         encryptTo: plan.encryptTo,
         signingKey: plan.signingKey,
       });
+      encrypted = true;
     }
   }
 
-  if (encryptedRaw) {
-    return deliverRawMime(payload, encryptedRaw, route, relayHost);
-  }
-
-  if (route) {
-    const mailgunKey = route.key;
-    const mailgunDomain = route.domain;
-    const apiBase = (
-      process.env.MAILGUN_API_BASE || "https://api.mailgun.net"
-    ).replace(/\/+$/, "");
-    const form = new FormData();
-    form.append(
-      "from",
-      payload.fromName
-        ? `"${payload.fromName}" <${payload.fromEmail}>`
-        : payload.fromEmail
-    );
-    const recSet = new Set(payload.recipients.map((r) => r.toLowerCase()));
-    const extTo = payload.to.filter((r) => recSet.has(r.toLowerCase()));
-    const extCc = payload.cc.filter((r) => recSet.has(r.toLowerCase()));
-    const extBcc = payload.bcc.filter((r) => recSet.has(r.toLowerCase()));
-    for (const r of extTo.length ? extTo : payload.recipients) {
-      form.append("to", r);
-    }
-    for (const r of extCc) form.append("cc", r);
-    for (const r of extBcc) form.append("bcc", r);
-    form.append("subject", payload.subject || "(No subject)");
-    if (payload.textBody) form.append("text", payload.textBody);
-    if (payload.htmlBody) form.append("html", payload.htmlBody);
-    form.append("h:Message-Id", payload.messageIdHeader);
-    if (payload.inReplyTo) form.append("h:In-Reply-To", payload.inReplyTo);
-    if (payload.replyTo) form.append("h:Reply-To", payload.replyTo);
-    if (payload.pool) form.append("o:tag", `pool-${payload.pool}`);
-    for (const [k, v] of Object.entries(extraHeaders)) form.append(`h:${k}`, v);
-    // Never let Mailgun add open/click tracking to people's mail.
-    form.append("o:tracking", "no");
-
-    for (const att of payload.attachments) {
-      const bytes = new Uint8Array(att.content);
-      form.append(
-        "attachment",
-        new Blob([bytes], { type: att.contentType || "application/octet-stream" }),
-        att.filename
-      );
-    }
-
-    const authHeader = Buffer.from(`api:${mailgunKey}`).toString("base64");
-    const mgRes = await fetch(
-      `${apiBase}/v3/${encodeURIComponent(mailgunDomain)}/messages`,
-      {
-        method: "POST",
-        headers: { Authorization: `Basic ${authHeader}` },
-        body: form,
-      }
-    );
-
-    if (!mgRes.ok) {
-      const errText = await mgRes.text().catch(() => "Mailgun error");
-      throw new Error(`Mailgun HTTP ${mgRes.status}: ${errText.slice(0, 160)}`);
-    }
-
-    return { method: "relayed", detail: "Mailgun" };
-  }
-
-  if (relayHost) {
-    const recSet = new Set(payload.recipients.map((r) => r.toLowerCase()));
-    const transporter = nodemailer.createTransport({
-      host: relayHost,
-      port: Number(process.env.SMTP_RELAY_PORT || 587),
-      secure: process.env.SMTP_RELAY_SECURE === "true",
-      auth: process.env.SMTP_RELAY_USER
-        ? {
-            user: process.env.SMTP_RELAY_USER,
-            pass: process.env.SMTP_RELAY_PASS || "",
-          }
-        : undefined,
-      dkim: payload.dkim,
-      ...(payload.localAddress ? { localAddress: payload.localAddress } : {}),
-    });
-
-    await transporter.sendMail({
-      from: payload.fromName
-        ? `"${payload.fromName}" <${payload.fromEmail}>`
-        : payload.fromEmail,
-      to: payload.to.filter((r) => recSet.has(r.toLowerCase())),
-      cc: payload.cc.filter((r) => recSet.has(r.toLowerCase())),
-      bcc: payload.bcc.filter((r) => recSet.has(r.toLowerCase())),
-      subject: payload.subject,
-      text: payload.textBody,
-      html: payload.htmlBody,
-      messageId: payload.messageIdHeader,
-      inReplyTo: payload.inReplyTo || undefined,
-      replyTo: payload.replyTo || undefined,
-      attachments: payload.attachments,
-      headers: extraHeaders,
-    });
-
-    return { method: "relayed" };
-  }
-
-  // Direct MX delivery (single recipient per queue item or per-recipient call)
-  const recipient = payload.recipients[0];
-  const domain = recipient.split("@")[1];
-  let mxRecords: Awaited<ReturnType<typeof dns.resolveMx>>;
-  try {
-    mxRecords = await dns.resolveMx(domain);
-  } catch (err) {
-    const code = (err as { code?: string }).code || "";
-    // The domain doesn't exist or has no mail servers: a permanent failure.
-    // Other DNS errors (timeouts, SERVFAIL) stay temporary and are retried.
-    if (code === "ENOTFOUND" || code === "ENODATA") {
-      const nx = new Error(`5.1.2 Domain ${domain} does not exist or accepts no mail`) as Error & { responseCode?: number };
-      nx.responseCode = 550;
-      throw nx;
-    }
-    throw err;
-  }
-  mxRecords.sort((a, b) => a.priority - b.priority);
-  if (!mxRecords.length) {
-    const noMxErr = new Error(`No MX records found for ${domain}`) as Error & {
-      responseCode?: number;
-    };
-    noMxErr.responseCode = 550;
-    throw noMxErr;
-  }
-
-  let lastErr: unknown;
-  for (const mx of mxRecords.slice(0, 3)) {
-    try {
-      const transporter = nodemailer.createTransport({
-        host: mx.exchange,
-        port: 25,
-        secure: false,
-        tls: { rejectUnauthorized: false },
-        dkim: payload.dkim,
-        connectionTimeout: 10000,
-      });
-
-      await transporter.sendMail({
-        from: payload.fromName
-          ? `"${payload.fromName}" <${payload.fromEmail}>`
-          : payload.fromEmail,
-        to: recipient,
-        subject: payload.subject,
-        text: payload.textBody,
-        html: payload.htmlBody,
-        messageId: payload.messageIdHeader,
-        inReplyTo: payload.inReplyTo || undefined,
-        replyTo: payload.replyTo || undefined,
-        attachments: payload.attachments,
-        headers: extraHeaders,
-      });
-
-      return { method: "mx_sent", detail: `Sent via ${mx.exchange}` };
-    } catch (err) {
-      lastErr = err;
-      const classified = classifyDeliveryError(err);
-      if (!classified.transient) {
-        throw err;
-      }
-    }
-  }
-
-  throw lastErr;
+  return deliverRawMime(payload, raw, route, relayHost, encrypted);
 }
 
-/** Sends a finished MIME message (used for PGP/MIME) through the same routes. */
+/** Removes the Bcc header from a finished message so hidden recipients stay hidden. */
+export function stripBccHeader(raw: Buffer): Buffer {
+  const text = raw.toString("latin1");
+  const m = /\r?\n\r?\n/.exec(text);
+  if (!m) return raw;
+  const head = text.slice(0, m.index);
+  if (!/^bcc:/im.test(head)) return raw;
+  const nl = m[0].startsWith("\r") ? "\r\n" : "\n";
+  const kept: string[] = [];
+  let skipping = false;
+  for (const line of head.split(/\r?\n/)) {
+    if (/^[ \t]/.test(line)) {
+      if (!skipping) kept.push(line);
+      continue;
+    }
+    skipping = /^bcc:/i.test(line);
+    if (!skipping) kept.push(line);
+  }
+  return Buffer.from(kept.join(nl) + text.slice(m.index), "latin1");
+}
+
+/** Sends a finished MIME message through Mailgun, the relay or direct MX. */
 async function deliverRawMime(
   payload: DeliveryPayload,
   raw: Buffer,
   route: MailgunRoute | null,
-  relayHost: string | undefined
+  relayHost: string | undefined,
+  encrypted = false
 ): Promise<{ method: "relayed" | "mx_sent"; detail?: string }> {
+  const note = encrypted ? " (PGP encrypted)" : "";
   if (route) {
     const apiBase = (
       process.env.MAILGUN_API_BASE || "https://api.mailgun.net"
@@ -426,7 +301,7 @@ async function deliverRawMime(
       const errText = await mgRes.text().catch(() => "Mailgun error");
       throw new Error(`Mailgun HTTP ${mgRes.status}: ${errText.slice(0, 160)}`);
     }
-    return { method: "relayed", detail: "Mailgun (PGP encrypted)" };
+    return { method: "relayed", detail: `Mailgun${note}` };
   }
 
   const envelope = (to: string[]) => ({ from: payload.fromEmail, to });
@@ -442,7 +317,7 @@ async function deliverRawMime(
       ...(payload.localAddress ? { localAddress: payload.localAddress } : {}),
     });
     await transporter.sendMail({ envelope: envelope(payload.recipients), raw });
-    return { method: "relayed", detail: "PGP encrypted" };
+    return encrypted ? { method: "relayed", detail: "PGP encrypted" } : { method: "relayed" };
   }
 
   const recipient = payload.recipients[0];
@@ -479,7 +354,7 @@ async function deliverRawMime(
         connectionTimeout: 10000,
       });
       await transporter.sendMail({ envelope: envelope([recipient]), raw });
-      return { method: "mx_sent", detail: `Sent via ${mx.exchange} (PGP encrypted)` };
+      return { method: "mx_sent", detail: `Sent via ${mx.exchange}${note}` };
     } catch (err) {
       lastErr = err;
       if (!classifyDeliveryError(err).transient) throw err;
@@ -657,7 +532,7 @@ export async function processOutboundQueue(options?: {
       });
 
       db.prepare(
-        `UPDATE outbound_queue SET status = 'sent', updated_at = ? WHERE id = ?`
+        `UPDATE outbound_queue SET status = 'sent', text_body = '', html_body = '', updated_at = ? WHERE id = ?`
       ).run(nowStr, row.id);
       sent++;
     } catch (err) {

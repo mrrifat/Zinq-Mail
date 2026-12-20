@@ -90,7 +90,7 @@ export function cancelScheduledMessage(
 
   const res = db
     .prepare(
-      "UPDATE scheduled_messages SET status = 'cancelled' WHERE id = ? AND user_id = ? AND status = 'pending'"
+      "DELETE FROM scheduled_messages WHERE id = ? AND user_id = ? AND status = 'pending'"
     )
     .run(id, userId);
 
@@ -112,6 +112,72 @@ export function cancelScheduledMessage(
 }
 
 let processingLock = false;
+let lastPrune = 0;
+
+/**
+ * A queued send that could not go out (too big, storage full, blocked file,
+ * policy): put it back in Drafts and tell the sender in their inbox, so the
+ * email is never lost silently. The queued copy is then removed.
+ */
+async function returnFailedSendToDrafts(
+  db: ReturnType<typeof getDb>,
+  row: Record<string, unknown>,
+  reason: string
+): Promise<void> {
+  const userId = row.user_id as string;
+  const draftId = crypto.randomUUID();
+  const text = (row.text_body as string) || "";
+  db.prepare(
+    `INSERT INTO messages (
+      id, user_id, thread_id, folder, from_email, from_name,
+      to_emails, cc_emails, bcc_emails, subject, snippet,
+      text_body, html_body, is_read, is_starred, in_reply_to
+    ) VALUES (?, ?, ?, 'drafts', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)`
+  ).run(
+    draftId,
+    userId,
+    (row.thread_id as string) || crypto.randomUUID(),
+    (row.from_email as string) || "",
+    (row.from_name as string) || "",
+    (row.to_emails as string) || "[]",
+    (row.cc_emails as string) || "[]",
+    (row.bcc_emails as string) || "[]",
+    (row.subject as string) || "(No subject)",
+    text.trim().slice(0, 140),
+    text,
+    (row.html_body as string) || "",
+    (row.in_reply_to as string) || ""
+  );
+  const to = JSON.parse((row.to_emails as string) || "[]") as string[];
+  const { deliverBounceNotice } = await import("./bounce-notice");
+  await deliverBounceNotice(db, {
+    senderUserId: userId,
+    fromEmail: (row.from_email as string) || "",
+    recipient: to.join(", ") || "your recipients",
+    subject: (row.subject as string) || "(No subject)",
+    diagnostic: reason.slice(0, 500),
+    local: "not_sent",
+    dedupeKey: `scheduled:${row.id as string}`,
+  });
+  const { sealIfZk } = await import("../crypto/zk");
+  await sealIfZk(db, userId, draftId);
+  db.prepare("DELETE FROM scheduled_messages WHERE id = ?").run(row.id as string);
+}
+
+/** Removes old queued copies of mail that already went out (they held full text and attachments). */
+function pruneFinishedQueues(db: ReturnType<typeof getDb>): void {
+  if (Date.now() - lastPrune < 60 * 60 * 1000) return;
+  lastPrune = Date.now();
+  try {
+    db.prepare("DELETE FROM scheduled_messages WHERE status IN ('sent', 'cancelled', 'failed')").run();
+    db.prepare(
+      `UPDATE outbound_queue SET text_body = '', html_body = ''
+       WHERE status IN ('sent', 'failed') AND (text_body != '' OR html_body != '')`
+    ).run();
+  } catch (err) {
+    console.warn("[Zinq Scheduler] prune skipped:", err);
+  }
+}
 
 export async function processDueScheduledMessages(limit = 20): Promise<number> {
   if (processingLock) return 0;
@@ -120,6 +186,7 @@ export async function processDueScheduledMessages(limit = 20): Promise<number> {
 
   try {
     const db = getDb();
+    pruneFinishedQueues(db);
     const nowIso = new Date().toISOString();
     const dueRows = db
       .prepare(
@@ -185,15 +252,14 @@ export async function processDueScheduledMessages(limit = 20): Promise<number> {
           recordContactInteraction(row.user_id as string, addr);
         }
 
-        db.prepare(
-          "UPDATE scheduled_messages SET status = 'sent' WHERE id = ?"
-        ).run(id);
+        // Sent: the queued copy (text and attachments) is no longer needed.
+        db.prepare("DELETE FROM scheduled_messages WHERE id = ?").run(id);
         sentCount++;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        db.prepare(
-          "UPDATE scheduled_messages SET status = 'failed', error = ? WHERE id = ?"
-        ).run(msg.slice(0, 500), id);
+        await returnFailedSendToDrafts(db, row, msg).catch((e) =>
+          console.error("[Zinq Scheduler] could not save failed send as draft:", e)
+        );
       }
     }
   } finally {

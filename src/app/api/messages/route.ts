@@ -635,12 +635,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // If sending from an existing draft, remove the draft
-    if (data.draftId) {
+    // Sending from a draft removes it, but only once the send was accepted,
+    // so a failed send never loses the email.
+    const removeDraft = () => {
+      if (!data.draftId) return;
       db.prepare(
         "DELETE FROM messages WHERE id = ? AND user_id = ? AND folder = 'drafts' AND COALESCE(shared_alias_id, '') = ''"
       ).run(data.draftId, user.id);
-    }
+    };
 
     // Answering a conversation takes it out of "Reply later".
     if (data.threadId) clearReplyLaterForThread(db, user.id, data.threadId);
@@ -674,6 +676,7 @@ export async function POST(req: NextRequest) {
           sendAt: dt.toISOString(),
           kind: "scheduled",
         });
+        removeDraft();
         return NextResponse.json({
           scheduledId: scheduled.id,
           sendAt: scheduled.sendAt,
@@ -703,6 +706,7 @@ export async function POST(req: NextRequest) {
         sendAt,
         kind: "undo",
       });
+      removeDraft();
       return NextResponse.json({
         scheduledId: scheduled.id,
         sendAt: scheduled.sendAt,
@@ -725,6 +729,7 @@ export async function POST(req: NextRequest) {
       threadId: data.threadId,
       attachments: data.attachments,
     });
+    removeDraft();
 
     if (result.messageId && effectiveFrom !== user.email.toLowerCase()) {
       recordSenderMeta(db, {
