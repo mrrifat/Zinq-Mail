@@ -1,5 +1,6 @@
 "use client";
 
+import { LOCALES, type Locale } from "@/i18n/locales";
 import { useEffect, useState } from "react";
 import { Check, Copy, ImagePlus } from "lucide-react";
 import { AVATAR_COLORS, getAvatarColor, getInitials } from "@/lib/avatar";
@@ -277,7 +278,7 @@ export function SectionAccount({
 
         <SettingRow
           label="Language"
-          description="Language used for menus and buttons."
+          description="Language used for menus and buttons. Mail you receive is not changed."
           htmlFor="account-language"
         >
           <ZinqSelect
@@ -286,14 +287,11 @@ export function SectionAccount({
             align="right"
             className="min-w-[180px]"
             value={prefs.language}
-            onChange={(v) =>
-              onPrefsChange({ language: v as "en" | "zh" | "ar" })
-            }
-            options={[
-              { value: "en", label: "English (US)" },
-              { value: "zh", label: "简体中文 (Chinese)" },
-              { value: "ar", label: "العربية (Arabic · RTL)" },
-            ]}
+            onChange={(v) => onPrefsChange({ language: v as Locale })}
+            options={LOCALES.map((l) => ({
+              value: l.code,
+              label: l.code === "en" ? l.label : `${l.label} (${l.name})`,
+            }))}
           />
         </SettingRow>
 

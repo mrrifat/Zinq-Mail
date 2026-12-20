@@ -31,8 +31,8 @@ const {
   computePgpFingerprint,
   lookupRecipientPgpKey,
 } = require("../src/lib/crypto/pgp") as typeof import("../src/lib/crypto/pgp");
-const { getTranslations } =
-  require("../src/lib/i18n/translations") as typeof import("../src/lib/i18n/translations");
+const { LOCALES, localeDir, pickLocale } =
+  require("../src/i18n/locales") as typeof import("../src/i18n/locales");
 const { createApiKey, authenticateApiKey } =
   require("../src/lib/api/keys") as typeof import("../src/lib/api/keys");
 
@@ -138,16 +138,21 @@ test("PGP/WKD: Z-Base-32 hash, fingerprint, and local lookup", async () => {
   assert.equal(found.fingerprint, fingerprint);
 });
 
-test("i18n: English, Chinese, and Arabic RTL translations", () => {
-  const en = getTranslations("en");
-  const zh = getTranslations("zh");
-  const ar = getTranslations("ar");
-
-  assert.equal(en.dir, "ltr");
-  assert.equal(zh.dir, "ltr");
-  assert.equal(zh.inbox, "收件箱");
-  assert.equal(ar.dir, "rtl");
-  assert.equal(ar.inbox, "البريد الوارد");
+test("i18n: language files, detection and RTL", () => {
+  const fs = require("node:fs") as typeof import("node:fs");
+  const read = (code: string) => JSON.parse(fs.readFileSync(`messages/${code}.json`, "utf8"));
+  const en = read("en");
+  for (const { code } of LOCALES) {
+    const own = read(code);
+    // Every language has every namespace (missing keys fall back to English).
+    for (const ns of Object.keys(own)) assert.ok(ns in en, `${code}: unknown namespace ${ns}`);
+  }
+  assert.equal(read("zh").webmail.inbox, "收件箱");
+  assert.equal(localeDir("ar"), "rtl");
+  assert.equal(localeDir("zh"), "ltr");
+  assert.equal(pickLocale("zh-CN,zh;q=0.9,en;q=0.8"), "zh");
+  assert.equal(pickLocale("pt-BR"), "pt");
+  assert.equal(pickLocale("ja-JP"), "en");
 });
 
 test("Public API & MCP: createApiKey and authenticateApiKey", () => {

@@ -1,0 +1,47 @@
+name: Translate
+
+# Whenever English app text changes on main, translate the new or changed
+# strings into every language and commit the language files back.
+on:
+  push:
+    branches: [main]
+    paths: ["messages/en.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: translate
+  cancel-in-progress: false
+
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SHA-256 repository
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin main
+          git checkout -B main FETCH_HEAD
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Translate new text
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          ZINQ_AI_API_KEY: ${{ secrets.ZINQ_AI_API_KEY }}
+          ZINQ_AI_MODEL: ${{ vars.ZINQ_AI_MODEL }}
+          ZINQ_AI_BASE_URL: ${{ vars.ZINQ_AI_BASE_URL }}
+        run: node scripts/i18n/translate.mjs || echo "::warning::Some text could not be translated and shows in English for now."
+
+      - name: Commit language files
+        run: |
+          git add messages
+          if git diff --cached --quiet; then echo "Nothing to commit"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update translations"
+          git push origin main

@@ -40,3 +40,18 @@ Production runs on PostgreSQL but the unit tests use SQLite. If you change SQL, 
 - Keep changes focused and well-typed.
 - Do not commit `.env` files, SQLite databases (`data/`), or private keys.
 - Add unit tests in `tests/` for new utility or mail-engine behavior.
+
+## Translations
+
+The app is translated (English, Spanish, French, German, Brazilian Portuguese,
+Simplified Chinese, Arabic). English text lives in `messages/en.json`; never
+edit the other language files by hand, CI fills them in.
+
+- In a translated component use `const t = useTranslations("<namespace>")` and
+  `t("key")` / `t("key", { name })` instead of writing English in the JSX.
+- To move a whole component over: `npm run i18n:extract <namespace> <Component> <file>`,
+  then add it to `scripts/i18n/components.json` so CI blocks new hard-coded text.
+- `npm run i18n:check` runs in CI. `npm run i18n:translate` (needs
+  `DEEPSEEK_API_KEY` or `ZINQ_AI_API_KEY`) translates new or changed text; the Translate workflow runs
+  it on every push to main that changes `messages/en.json`.
+- Languages are listed in `src/i18n/locales.ts`.

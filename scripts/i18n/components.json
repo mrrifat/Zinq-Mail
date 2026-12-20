@@ -1,0 +1,5 @@
+[
+  { "namespace": "webmail", "component": "WebmailApp", "file": "src/components/WebmailApp.tsx" },
+  { "namespace": "compose", "component": "ComposeModal", "file": "src/components/ComposeModal.tsx" },
+  { "namespace": "reader", "component": "EmailBody", "file": "src/components/EmailBody.tsx" }
+]

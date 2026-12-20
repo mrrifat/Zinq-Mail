@@ -1,0 +1,34 @@
+// Languages the app is offered in. English (messages/en.json) is the source;
+// the other files are filled in by `npm run i18n:translate`, which CI runs on
+// every push to main. To add a language, add it here and run that script.
+export const LOCALES = [
+  { code: "en", label: "English", name: "English", dir: "ltr" },
+  { code: "es", label: "Español", name: "Spanish", dir: "ltr" },
+  { code: "fr", label: "Français", name: "French", dir: "ltr" },
+  { code: "de", label: "Deutsch", name: "German", dir: "ltr" },
+  { code: "pt", label: "Português (Brasil)", name: "Brazilian Portuguese", dir: "ltr" },
+  { code: "zh", label: "简体中文", name: "Simplified Chinese", dir: "ltr" },
+  { code: "ar", label: "العربية", name: "Arabic", dir: "rtl" },
+] as const;
+
+export type Locale = (typeof LOCALES)[number]["code"];
+export const LOCALE_CODES = LOCALES.map((l) => l.code) as [Locale, ...Locale[]];
+export const DEFAULT_LOCALE: Locale = "en";
+export const LOCALE_COOKIE = "zinq_locale";
+
+export function isLocale(v: unknown): v is Locale {
+  return typeof v === "string" && (LOCALE_CODES as string[]).includes(v);
+}
+
+export function localeDir(locale: string): "ltr" | "rtl" {
+  return LOCALES.find((l) => l.code === locale)?.dir ?? "ltr";
+}
+
+/** Best match for an Accept-Language header, or English. */
+export function pickLocale(acceptLanguage: string | null | undefined): Locale {
+  for (const part of (acceptLanguage || "").split(",")) {
+    const base = part.split(";")[0].trim().toLowerCase().split("-")[0];
+    if (isLocale(base)) return base;
+  }
+  return DEFAULT_LOCALE;
+}

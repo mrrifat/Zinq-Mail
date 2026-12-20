@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { openZkDetail, useZkMailbox, ZkUnlockDialog } from "./ZkMailbox";
 import { openPreview } from "@/lib/crypto/zk-client";
 import { buildForwardBody, buildForwardHtml, buildReplyBody } from "@/lib/mail/quote";
@@ -120,7 +121,8 @@ import {
 } from "./ComposeModal";
 import { ContactsModal } from "./ContactsModal";
 import { AiCleanupModal } from "./AiCleanupModal";
-import { getTranslations } from "@/lib/i18n/translations";
+import { localeDir } from "@/i18n/locales";
+import { syncLocaleCookie } from "@/i18n/client";
 import { DomainsModal } from "./DomainsModal";
 import { MessageSecurityNotice } from "./MessageSecurityNotice";
 import { addTrustedImageSender, shouldAutoShowImages } from "@/lib/mail/trusted-images";
@@ -266,6 +268,7 @@ export function WebmailApp({
   onSelectTheme,
   onRefreshSession,
 }: WebmailAppProps) {
+  const t = useTranslations("webmail");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [folder, setFolder] = useState<FolderKey>("inbox");
   const [activeLabelId, setActiveLabelId] = useState<string>("");
@@ -427,7 +430,6 @@ export function WebmailApp({
   const [warnTrackedLinks, setWarnTrackedLinks] = useState(true);
   const [pinnedThreadIds, setPinnedThreadIds] = useState<string[]>([]);
   const [mutedThreadIds, setMutedThreadIds] = useState<string[]>([]);
-  const t = getTranslations(language);
   const [domainsOpen, setDomainsOpen] = useState(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -1305,6 +1307,7 @@ export function WebmailApp({
           setMotion(applyMotion(d.preferences.motion));
           shortcutsEnabledRef.current = d.preferences.shortcutsEnabled !== false;
           setLanguage(d.preferences.language || "en");
+          syncLocaleCookie(d.preferences.language || "en");
           setImageTrustedSenders(Array.isArray(d.preferences.imageTrustedSenders) ? d.preferences.imageTrustedSenders : []);
           setSavedSearches(Array.isArray(d.preferences.savedSearches) ? d.preferences.savedSearches : []);
           setScreenerEnabled(d.preferences.screenerEnabled === true);
@@ -2345,15 +2348,15 @@ export function WebmailApp({
     href?: string;
     onClick?: () => void;
   }> = [
-    { key: "calendar", label: t.calendar, Icon: Calendar, href: "/calendar" },
-    { key: "tasks", label: t.tasks, Icon: ListTodo, href: "/tasks" },
-    { key: "contacts", label: t.contacts, Icon: UserPlus, onClick: () => setContactsOpen(true) },
-    { key: "cleanup", label: t.aiCleanup, Icon: MailX, onClick: () => setAiCleanupOpen(true) },
+    { key: "calendar", label: t("calendar"), Icon: Calendar, href: "/calendar" },
+    { key: "tasks", label: t("tasks"), Icon: ListTodo, href: "/tasks" },
+    { key: "contacts", label: t("contacts"), Icon: UserPlus, onClick: () => setContactsOpen(true) },
+    { key: "cleanup", label: t("aiCleanup"), Icon: MailX, onClick: () => setAiCleanupOpen(true) },
     ...(user.role === "owner" || user.role === "admin" || isPlatformAdmin
-      ? [{ key: "dmarc", label: t.dmarcHealth, Icon: ShieldCheck, href: "/dmarc" }]
+      ? [{ key: "dmarc", label: t("dmarcHealth"), Icon: ShieldCheck, href: "/dmarc" }]
       : []),
     ...(isPlatformAdmin
-      ? [{ key: "platform", label: t.platformOps, Icon: Building2, href: "/superadmin" }]
+      ? [{ key: "platform", label: t("platformOps"), Icon: Building2, href: "/superadmin" }]
       : []),
   ];
 
@@ -2363,7 +2366,7 @@ export function WebmailApp({
 
   return (
     <div
-      dir={t.dir}
+      dir={localeDir(language)}
       style={
         {
           backgroundColor: "var(--env-sidebar-bg)",
@@ -2383,7 +2386,7 @@ export function WebmailApp({
             type="button"
             onClick={() => setSidebarOpen(true)}
             className="lg:hidden size-9 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition-all duration-200 active:scale-90 cursor-pointer"
-            aria-label="Open folders"
+            aria-label={t("openFolders")}
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -2391,8 +2394,8 @@ export function WebmailApp({
             type="button"
             onClick={toggleLeftHidden}
             className="hidden lg:flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition-all duration-200 active:scale-90 cursor-pointer"
-            title={leftHidden ? "Show menu and folders" : "Hide menu and folders"}
-            aria-label={leftHidden ? "Show menu and folders" : "Hide menu and folders"}
+            title={leftHidden ? t("showMenuAndFolders") : t("hideMenuAndFolders")}
+            aria-label={leftHidden ? t("showMenuAndFolders") : t("hideMenuAndFolders")}
             aria-pressed={leftHidden}
           >
             <PanelLeft className="h-[17px] w-[17px]" />
@@ -2405,8 +2408,8 @@ export function WebmailApp({
                 setComposeOpen(true);
               }}
               className="hidden lg:flex size-9 shrink-0 items-center justify-center rounded-full sl-bg-brand cursor-pointer"
-              title="New message"
-              aria-label="New message"
+              title={t("newMessage")}
+              aria-label={t("newMessage")}
             >
               <PenSquare className="h-4 w-4" strokeWidth={1.75} />
             </button>
@@ -2415,19 +2418,19 @@ export function WebmailApp({
             <>
               <img
                 src="/zinq-logo.svg"
-                alt="Zinq Mail"
+                alt={t("zinqMail")}
                 className="h-7 w-auto hidden sm:block dark:sm:hidden"
               />
               <img
                 src="/zinq-logo-dark.svg"
-                alt="Zinq Mail"
+                alt={t("zinqMail")}
                 className="h-7 w-auto hidden dark:sm:block"
               />
             </>
           ) : (
             <img
               src="/zinq-logo-dark.svg"
-              alt="Zinq Mail"
+              alt={t("zinqMail")}
               className="h-7 w-auto hidden sm:block"
             />
           )}
@@ -2436,8 +2439,8 @@ export function WebmailApp({
               type="button"
               onClick={() => setAppsOpen((v) => !v)}
               className="size-9 flex items-center justify-center rounded-full text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] cursor-pointer transition-all duration-200 active:scale-90"
-              title="Zinq apps"
-              aria-label="Zinq apps"
+              title={t("zinqApps")}
+              aria-label={t("zinqApps")}
               aria-expanded={appsOpen}
             >
               <LayoutGrid className="h-[17px] w-[17px]" />
@@ -2450,9 +2453,7 @@ export function WebmailApp({
                   className="zinq-popover origin-top-left absolute left-0 top-full mt-1.5 w-64 rounded-xl border shadow-xl p-2 z-50 text-[#11151B] dark:text-[#EEF1EA]"
                   role="menu"
                 >
-                  <div className="px-2 pt-1 pb-2 text-[11px] font-semibold tracking-wide text-[var(--env-muted)]">
-                    Zinq suite
-                  </div>
+                  <div className="px-2 pt-1 pb-2 text-[11px] font-semibold tracking-wide text-[var(--env-muted)]">{t("zinqSuite")}</div>
                   <div className="grid grid-cols-3 gap-1">
                     <button
                       type="button"
@@ -2463,9 +2464,7 @@ export function WebmailApp({
                       }}
                       className="flex flex-col items-center gap-1.5 rounded-lg px-1 py-2.5 text-[11.5px] font-medium bg-[var(--env-row-selected)] cursor-pointer zinq-press"
                     >
-                      <Inbox className="h-4.5 w-4.5 text-[var(--env-accent-ink)]" />
-                      Mail
-                    </button>
+                      <Inbox className="h-4.5 w-4.5 text-[var(--env-accent-ink)]" />{t("mail")}</button>
                     {appTools.map(({ key, label, Icon, href, onClick }) =>
                       href ? (
                         <Link
@@ -2514,8 +2513,8 @@ export function WebmailApp({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search mail"
-            aria-label="Search mail"
+            placeholder={t("searchMail2")}
+            aria-label={t("searchMail2")}
             className="h-full min-w-0 flex-1 bg-transparent text-sm text-[var(--env-text)] outline-none placeholder:text-[var(--env-muted)]"
           />
           <div className="flex items-center gap-0.5 shrink-0">
@@ -2530,7 +2529,7 @@ export function WebmailApp({
                   setFilterBefore("");
                 }}
                 className="p-1 rounded-full opacity-60 hover:opacity-100 cursor-pointer"
-                aria-label="Clear search"
+                aria-label={t("clearSearch")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2543,8 +2542,8 @@ export function WebmailApp({
                   ? "text-[var(--env-accent)] bg-[var(--env-accent-soft)]"
                   : "opacity-60 hover:opacity-100"
               }`}
-              title="Search filters"
-              aria-label="Search filters"
+              title={t("searchFilters")}
+              aria-label={t("searchFilters")}
             >
               <SlidersHorizontal className="h-4 w-4" />
             </button>
@@ -2558,12 +2557,10 @@ export function WebmailApp({
               }}
               className="absolute left-0 right-0 top-full mt-2 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-4 z-50 space-y-3.5 text-[#111827] dark:text-[#EEF1EA]"
             >
-              <div className="text-[13px] font-medium text-[var(--env-muted)]">
-                Search filters
-              </div>
+              <div className="text-[13px] font-medium text-[var(--env-muted)]">{t("searchFilters")}</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--env-muted)] mb-1">From</label>
+                  <label className="block text-[11px] font-medium text-[var(--env-muted)] mb-1">{t("from")}</label>
                   <input
                     type="text"
                     value={filterFrom}
@@ -2581,11 +2578,11 @@ export function WebmailApp({
                       onChange={(e) => setFilterHasAttachment(e.target.checked)}
                       className="rounded accent-[var(--env-accent)]"
                     />
-                    <span>Has attachment</span>
+                    <span>{t("hasAttachment")}</span>
                   </label>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--env-muted)] mb-1">After date</label>
+                  <label className="block text-[11px] font-medium text-[var(--env-muted)] mb-1">{t("afterDate")}</label>
                   <input
                     type="date"
                     value={filterAfter}
@@ -2595,7 +2592,7 @@ export function WebmailApp({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-[var(--env-muted)] mb-1">Before date</label>
+                  <label className="block text-[11px] font-medium text-[var(--env-muted)] mb-1">{t("beforeDate")}</label>
                   <input
                     type="date"
                     value={filterBefore}
@@ -2605,12 +2602,10 @@ export function WebmailApp({
                   />
                 </div>
               </div>
-              <p className="text-[12px] leading-5 text-[var(--env-muted)]">
-                You can also type to:, subject:, in:sent, label:, filename:, is:unread or is:read in the search box. Searching from the inbox looks through all mail except Spam and Trash.
-              </p>
+              <p className="text-[12px] leading-5 text-[var(--env-muted)]">{t("youCanAlsoTypeTo")}</p>
               {savedSearches.length > 0 && (
                 <div className="space-y-1">
-                  <div className="text-[11px] font-medium text-[var(--env-muted)]">Saved searches</div>
+                  <div className="text-[11px] font-medium text-[var(--env-muted)]">{t("savedSearches")}</div>
                   <ul className="space-y-0.5">
                     {savedSearches.map((saved) => (
                       <li key={saved.id} className="group/saved flex items-center gap-1">
@@ -2628,7 +2623,7 @@ export function WebmailApp({
                           onClick={() => persistSavedSearches(savedSearches.filter((x) => x.id !== saved.id))}
                           className="rounded-md p-1 text-[var(--env-muted)] opacity-60 hover:opacity-100 hover:bg-[var(--env-row-hover)] cursor-pointer"
                           aria-label={`Remove saved search ${saved.name}`}
-                          title="Remove saved search"
+                          title={t("removeSavedSearch")}
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -2643,9 +2638,7 @@ export function WebmailApp({
                     type="button"
                     onClick={saveCurrentSearch}
                     className="mr-auto px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
-                  >
-                    Save this search
-                  </button>
+                  >{t("saveThisSearch")}</button>
                 )}
                 <button
                   type="button"
@@ -2656,16 +2649,12 @@ export function WebmailApp({
                     setFilterBefore("");
                   }}
                   className="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
-                >
-                  Reset
-                </button>
+                >{t("reset")}</button>
                 <button
                   type="button"
                   onClick={() => setSearchFiltersOpen(false)}
                   className="px-3.5 py-1.5 rounded-lg btn-zinq-primary text-xs font-semibold cursor-pointer transition"
-                >
-                  Apply
-                </button>
+                >{t("apply")}</button>
               </div>
             </div>
           )}
@@ -2680,7 +2669,7 @@ export function WebmailApp({
                 setQuickSettingsOpen((v) => !v);
               }}
               className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-[var(--env-sidebar-hover)] transition cursor-pointer zinq-press"
-              title="Quick settings"
+              title={t("quickSettings")}
               aria-expanded={quickSettingsOpen}
             >
               <Settings className="h-[17px] w-[17px]" />
@@ -2735,9 +2724,7 @@ export function WebmailApp({
                             : "bg-[var(--sl-muted,var(--env-row-hover))] text-[var(--env-muted)] hover:text-current"
                         }`}
                       >
-                        <Columns2 className="h-3.5 w-3.5" />
-                        Column
-                      </button>
+                        <Columns2 className="h-3.5 w-3.5" />{t("column")}</button>
                       <button
                         type="button"
                         onClick={() => updateLayout("row")}
@@ -2747,9 +2734,7 @@ export function WebmailApp({
                             : "bg-[var(--sl-muted,var(--env-row-hover))] text-[var(--env-muted)] hover:text-current"
                         }`}
                       >
-                        <Rows3 className="h-3.5 w-3.5" />
-                        Row
-                      </button>
+                        <Rows3 className="h-3.5 w-3.5" />{t("row")}</button>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
@@ -2760,8 +2745,7 @@ export function WebmailApp({
                             ? "bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
                             : "bg-[var(--sl-muted,var(--env-row-hover))] text-[var(--env-muted)]"
                         }`}
-                      >
-                        Tabs: {inboxTabsOn ? "On" : "Off"}
+                      >{t("tabs")}{" "}{inboxTabsOn ? t("on") : t("off")}
                       </button>
                       <button
                         type="button"
@@ -2771,8 +2755,7 @@ export function WebmailApp({
                             ? "bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
                             : "bg-[var(--sl-muted,var(--env-row-hover))] text-[var(--env-muted)]"
                         }`}
-                      >
-                        Threads: {conversationView ? "On" : "Off"}
+                      >{t("threads")}{" "}{conversationView ? t("on") : t("off")}
                       </button>
                     </div>
                   </div>
@@ -2781,9 +2764,7 @@ export function WebmailApp({
                     href="/settings"
                     onClick={() => setQuickSettingsOpen(false)}
                     className="flex h-9 items-center justify-center rounded-full text-sm font-medium text-[var(--sl-ink-secondary,var(--env-muted))] transition-colors duration-200 hover:bg-[var(--env-row-hover)] hover:text-current"
-                  >
-                    All settings
-                  </Link>
+                  >{t("allSettings")}</Link>
                 </div>
               </>
             )}
@@ -2796,8 +2777,8 @@ export function WebmailApp({
                 ? "bg-[var(--env-sidebar-hover)] text-[var(--env-sidebar-fg)]"
                 : "text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)]"
             }`}
-            title={rightRailOpen ? "Hide side panel" : "Show side panel"}
-            aria-label={rightRailOpen ? "Hide side panel" : "Show side panel"}
+            title={rightRailOpen ? t("hideSidePanel") : t("showSidePanel")}
+            aria-label={rightRailOpen ? t("hideSidePanel") : t("showSidePanel")}
             aria-pressed={rightRailOpen}
           >
             <PanelRight className="h-4 w-4" />
@@ -2844,7 +2825,7 @@ export function WebmailApp({
                         {user.email}
                       </div>
                       <span className="mt-1.5 inline-block rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[10px] font-medium">
-                        {planLabel || (edition === "free" ? "Free plan" : "Business plan")}
+                        {planLabel || (edition === "free" ? t("freePlan") : t("businessPlan"))}
                       </span>
                     </div>
                     <button
@@ -2855,7 +2836,7 @@ export function WebmailApp({
                         setTimeout(() => setCopiedEmail(false), 1500);
                       }}
                       className="p-1.5 rounded-lg hover:bg-[var(--env-row-hover)] text-[var(--env-muted)] cursor-pointer shrink-0 transition"
-                      title="Copy email address"
+                      title={t("copyEmailAddress")}
                     >
                       {copiedEmail ? (
                         <Check className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />
@@ -2869,9 +2850,7 @@ export function WebmailApp({
                     onClick={() => setAccountMenuOpen(false)}
                     className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
                   >
-                    <Settings className="h-3.5 w-3.5" />
-                    Settings
-                  </Link>
+                    <Settings className="h-3.5 w-3.5" />{t("settings")}</Link>
                   {individualTier && (
                     <Link
                       href="/settings?tab=addresses"
@@ -2879,7 +2858,7 @@ export function WebmailApp({
                       className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
                     >
                       <ArrowUpCircle className="h-3.5 w-3.5" />
-                      {individualTier === "free" ? "Upgrade plan" : "Use your own domain"}
+                      {individualTier === "free" ? t("upgradePlan") : t("useYourOwnDomain")}
                     </Link>
                   )}
                   <button
@@ -2890,9 +2869,7 @@ export function WebmailApp({
                     }}
                     className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition cursor-pointer text-left"
                   >
-                    <LifeBuoy className="h-3.5 w-3.5" />
-                    Help
-                  </button>
+                    <LifeBuoy className="h-3.5 w-3.5" />{t("help")}</button>
                   {edition !== "free" &&
                     (user.role === "owner" || user.role === "admin") && (
                     <>
@@ -2904,17 +2881,13 @@ export function WebmailApp({
                         }}
                         className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition cursor-pointer text-left"
                       >
-                        <Globe className="h-3.5 w-3.5" />
-                        Domains &amp; DNS
-                      </button>
+                        <Globe className="h-3.5 w-3.5" />{t("domainsDns")}</button>
                       <Link
                         href="/admin"
                         onClick={() => setAccountMenuOpen(false)}
                         className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
                       >
-                        <Building2 className="h-3.5 w-3.5" />
-                        Admin console
-                      </Link>
+                        <Building2 className="h-3.5 w-3.5" />{t("adminConsole")}</Link>
                     </>
                   )}
                   <div className="border-t border-[var(--env-card-border)] my-1" />
@@ -2943,7 +2916,7 @@ export function WebmailApp({
                     className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
-                    {otherAccounts.length ? "Add another account" : "Switch account"}
+                    {otherAccounts.length ? t("addAnotherAccount") : t("switchAccount")}
                   </a>
                   <div className="border-t border-[var(--env-card-border)] my-1" />
                   <button
@@ -2954,9 +2927,7 @@ export function WebmailApp({
                     }}
                     className="w-full px-3 py-2 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2.5 hover:bg-red-50 dark:hover:bg-red-500/10 transition cursor-pointer text-left"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Sign out
-                  </button>
+                    <LogOut className="h-3.5 w-3.5" />{t("signOut")}</button>
                 </div>
               </>
             )}
@@ -2969,7 +2940,7 @@ export function WebmailApp({
       <div className="flex-1 flex min-h-0">
         {/* Starlight left workspace rail (desktop) */}
         <nav
-          aria-label="Workspace"
+          aria-label={t("workspace")}
           className={`hidden ${readerWide && selectedId ? "" : leftHidden ? "md:flex lg:hidden" : "md:flex"} w-16 ${dense ? "py-1" : "py-2"} shrink-0 flex-col justify-start gap-0.5 pl-1.5 pr-0`}
         >
           <button
@@ -2985,18 +2956,14 @@ export function WebmailApp({
               className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-active:scale-90"
             >
               <Mail className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </span>
-            Mail
-          </button>
+            </span>{t("mail")}</button>
           <Link
             href="/calendar"
             className="group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] transition-colors duration-200"
           >
             <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
               <Calendar className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </span>
-            Calendar
-          </Link>
+            </span>{t("calendar")}</Link>
           <button
             type="button"
             onClick={() => setContactsOpen(true)}
@@ -3004,9 +2971,7 @@ export function WebmailApp({
           >
             <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
               <Users className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </span>
-            Contacts
-          </button>
+            </span>{t("contacts")}</button>
           {sharedInboxes.length > 0 && (
             <button
               type="button"
@@ -3031,9 +2996,7 @@ export function WebmailApp({
                 className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90"
               >
                 <Inbox className="h-[18px] w-[18px]" strokeWidth={1.75} />
-              </span>
-              Shared
-            </button>
+              </span>{t("shared")}</button>
           )}
           <Link
             href="/settings"
@@ -3041,9 +3004,7 @@ export function WebmailApp({
           >
             <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
               <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </span>
-            Settings
-          </Link>
+            </span>{t("settings")}</Link>
         </nav>
 
         {/* Mobile scrim */}
@@ -3069,19 +3030,19 @@ export function WebmailApp({
               <>
                 <img
                   src="/zinq-logo.svg"
-                  alt="Zinq Mail"
+                  alt={t("zinqMail")}
                   className="h-[24px] w-auto dark:hidden"
                 />
                 <img
                   src="/zinq-logo-dark.svg"
-                  alt="Zinq Mail"
+                  alt={t("zinqMail")}
                   className="h-[24px] w-auto hidden dark:block"
                 />
               </>
             ) : (
               <img
                 src="/zinq-logo-dark.svg"
-                alt="Zinq Mail"
+                alt={t("zinqMail")}
                 className="h-[24px] w-auto"
               />
             )}
@@ -3089,7 +3050,7 @@ export function WebmailApp({
               type="button"
               onClick={() => setSidebarOpen(false)}
               className="h-10 w-10 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)]"
-              aria-label="Close folders"
+              aria-label={t("closeFolders")}
             >
               <X className="h-5 w-5" />
             </button>
@@ -3104,14 +3065,14 @@ export function WebmailApp({
                 setSidebarOpen(false);
               }}
               className={`sl-bg-brand w-full ${dense ? "h-9" : "h-10"} rounded-2xl font-semibold text-sm tracking-[-0.01em] inline-flex items-center justify-center gap-2 transition-all duration-200 hover:brightness-110 active:scale-[0.98] active:brightness-95 cursor-pointer`}
-              title="New message"
+              title={t("newMessage")}
             >
               <PenSquare className="h-4 w-4" strokeWidth={1.75} />
-              <span>{t.newMessage}</span>
+              <span>{t("newMessage")}</span>
             </button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-2 pb-3" aria-label="Folders">
+          <nav className="flex-1 overflow-y-auto px-2 pb-3" aria-label={t("folders")}>
             <div className="space-y-px">
               {FOLDERS.filter(
                 (f) =>
@@ -3191,14 +3152,14 @@ export function WebmailApp({
                 className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
               >
                 <UserPlus className="h-4 w-4 shrink-0 opacity-75" />
-                <span className="flex-1 text-left truncate">{t.contacts}</span>
+                <span className="flex-1 text-left truncate">{t("contacts")}</span>
               </button>
               <Link
                 href="/calendar"
                 className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
               >
                 <Calendar className="h-4 w-4 shrink-0 opacity-75" />
-                <span className="flex-1 text-left truncate">{t.calendar}</span>
+                <span className="flex-1 text-left truncate">{t("calendar")}</span>
               </Link>
               <button
                 type="button"
@@ -3209,7 +3170,7 @@ export function WebmailApp({
                 className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
               >
                 <MailX className="h-4 w-4 shrink-0 opacity-75" />
-                <span className="flex-1 text-left truncate">{t.aiCleanup}</span>
+                <span className="flex-1 text-left truncate">{t("aiCleanup")}</span>
               </button>
               {(user.role === "owner" || user.role === "admin" || isPlatformAdmin) && (
                 <Link
@@ -3217,7 +3178,7 @@ export function WebmailApp({
                   className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
                 >
                   <ShieldCheck className="h-4 w-4 shrink-0 opacity-75" />
-                  <span className="flex-1 text-left truncate">{t.dmarcHealth}</span>
+                  <span className="flex-1 text-left truncate">{t("dmarcHealth")}</span>
                 </Link>
               )}
               {isPlatformAdmin && (
@@ -3226,22 +3187,20 @@ export function WebmailApp({
                   className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
                 >
                   <Building2 className="h-4 w-4 shrink-0 opacity-75" />
-                  <span className="flex-1 text-left truncate">{t.platformOps}</span>
+                  <span className="flex-1 text-left truncate">{t("platformOps")}</span>
                 </Link>
               )}
             </div>
 
             {/* Labels */}
             <div className={`${dense ? "mt-3" : "mt-4"} mb-0.5 pl-2.5 pr-1.5 flex items-center justify-between`}>
-              <span className="text-[11px] font-medium text-[var(--env-sidebar-muted)]">
-                Labels
-              </span>
+              <span className="text-[11px] font-medium text-[var(--env-sidebar-muted)]">{t("labels")}</span>
               <button
                 type="button"
                 onClick={() => setShowNewLabel((v) => !v)}
                 className="h-6 w-6 flex items-center justify-center rounded-md text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)]"
-                title="Create label"
-                aria-label="Create label"
+                title={t("createLabel")}
+                aria-label={t("createLabel")}
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -3253,7 +3212,7 @@ export function WebmailApp({
                   autoFocus
                   value={newLabelName}
                   onChange={(e) => setNewLabelName(e.target.value)}
-                  placeholder="Label name"
+                  placeholder={t("labelName")}
                   style={{
                     backgroundColor: "var(--env-search-bg)",
                     color: "var(--env-sidebar-fg)",
@@ -3264,9 +3223,7 @@ export function WebmailApp({
                 <button
                   type="submit"
                   className="h-8 px-2.5 rounded-md btn-zinq-primary text-[12px] font-semibold"
-                >
-                  Add
-                </button>
+                >{t("add")}</button>
               </form>
             )}
             <div className="space-y-px">
@@ -3386,9 +3343,7 @@ export function WebmailApp({
 
             {orgLabels.length > 0 && (
               <>
-                <div className="mt-5 mb-1 pl-2.5 text-[11px] font-medium text-[var(--env-sidebar-muted)]">
-                  Shared labels
-                </div>
+                <div className="mt-5 mb-1 pl-2.5 text-[11px] font-medium text-[var(--env-sidebar-muted)]">{t("sharedLabels")}</div>
                 <div className="space-y-px">
                   {orgLabels.map((lbl) => {
                     const active = activeOrgLabelId === lbl.id;
@@ -3437,9 +3392,7 @@ export function WebmailApp({
 
             {sharedInboxes.length > 0 && (
               <>
-                <div className="mt-5 mb-1 pl-2.5 text-[12px] font-medium text-[var(--env-sidebar-muted)]">
-                  Shared inboxes
-                </div>
+                <div className="mt-5 mb-1 pl-2.5 text-[12px] font-medium text-[var(--env-sidebar-muted)]">{t("sharedInboxes")}</div>
                 <div className="space-y-px">
                   {sharedInboxes.map((si) => {
                     const active = activeSharedId === si.id;
@@ -3479,9 +3432,7 @@ export function WebmailApp({
 
             {delegatedMailboxes.length > 0 && (
               <>
-                <div className="mt-5 mb-1 pl-2.5 text-[12px] font-medium text-[var(--env-sidebar-muted)]">
-                  Shared with me
-                </div>
+                <div className="mt-5 mb-1 pl-2.5 text-[12px] font-medium text-[var(--env-sidebar-muted)]">{t("sharedWithMe")}</div>
                 <div className="space-y-px">
                   {delegatedMailboxes.map((d) => {
                     const active = activeDelegateId === d.owner.id;
@@ -3489,7 +3440,7 @@ export function WebmailApp({
                       <button
                         key={d.id}
                         type="button"
-                        title={d.access === "send" ? "You can read and send as them" : "You can read"}
+                        title={d.access === "send" ? t("youCanReadAndSend") : t("youCanRead")}
                         onClick={() => {
                           setActiveSharedId("");
                           setActiveDelegateId(d.owner.id);
@@ -3534,9 +3485,7 @@ export function WebmailApp({
               };
               return (
                 <div className="space-y-2">
-                  <div className="text-[13px] text-[var(--env-sidebar-muted)] tabular-nums">
-                    {fmt(used)} of {fmt(quota)} used
-                  </div>
+                  <div className="text-[13px] text-[var(--env-sidebar-muted)] tabular-nums">{t("fmtOfFmt2Used", { fmt: fmt(used), fmt2: fmt(quota) })}</div>
                   <div className="h-1.5 rounded-full bg-[var(--env-sidebar-border)] overflow-hidden">
                     <div
                       className="sl-bg-brand h-full min-w-2 rounded-full"
@@ -3552,16 +3501,13 @@ export function WebmailApp({
                 href="/settings?tab=addresses"
                 className="block p-2 rounded-lg border border-[var(--env-sidebar-border)] text-[11px] text-[var(--env-sidebar-muted)] hover:bg-[var(--env-row-hover)] transition"
               >
-                <span className="font-semibold text-[var(--env-sidebar-fg)]">Upgrade to Personal</span> for $2/mo: 10 GB, no footer, extra addresses. Or use your own domain.
-              </Link>
+                <span className="font-semibold text-[var(--env-sidebar-fg)]">{t("upgradeToPersonal")}</span>{" "}{t("for2Mo10Gb")}</Link>
             )}
             {individualTier === "personal" && (
               <Link
                 href="/settings?tab=addresses"
                 className="block p-2 rounded-lg border border-[var(--env-sidebar-border)] text-[11px] text-[var(--env-sidebar-muted)] hover:bg-[var(--env-row-hover)] transition"
-              >
-                Use your own domain for your team. You keep this mailbox.
-              </Link>
+              >{t("useYourOwnDomainFor")}</Link>
             )}
           </div>
         </aside>
@@ -3588,7 +3534,7 @@ export function WebmailApp({
                   ? "flex-1 w-full"
                   : "w-full md:w-80 xl:w-100 shrink-0"
               }`}
-              aria-label="Message list"
+              aria-label={t("messageList")}
             >
               {/* List header */}
               <div
@@ -3604,8 +3550,8 @@ export function WebmailApp({
                     }
                     disabled={filteredMessages.length === 0}
                     className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] disabled:opacity-40 cursor-pointer shrink-0"
-                    title={allChecked ? "Clear selection" : "Select all"}
-                    aria-label={allChecked ? "Clear selection" : "Select all"}
+                    title={allChecked ? t("clearSelection") : t("selectAll")}
+                    aria-label={allChecked ? t("clearSelection") : t("selectAll")}
                   >
                     {allChecked ? (
                       <CheckSquare className="h-4 w-4 text-[var(--env-accent-ink)]" />
@@ -3616,9 +3562,7 @@ export function WebmailApp({
 
                   {checkedIds.length > 0 ? (
                     <div className="flex items-center gap-1 min-w-0 overflow-hidden">
-                      <span className="px-1 text-[13px] font-semibold tabular-nums whitespace-nowrap">
-                        {checkedIds.length} selected
-                      </span>
+                      <span className="px-1 text-[13px] font-semibold tabular-nums whitespace-nowrap">{t("lengthSelected", { length: checkedIds.length })}</span>
                       <span className="mx-0.5 h-4 w-px bg-[var(--env-card-border)]" />
                       {/* Icon buttons with tooltips: labels don't fit the list at large text sizes. */}
                       {checkedHasUnread ? (
@@ -3626,8 +3570,8 @@ export function WebmailApp({
                           type="button"
                           onClick={() => runBulkAction({ isRead: true }, "Marked read")}
                           className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
-                          title="Mark as read"
-                          aria-label="Mark as read"
+                          title={t("markAsRead")}
+                          aria-label={t("markAsRead")}
                         >
                           <MailOpen className="h-4 w-4" />
                         </button>
@@ -3636,8 +3580,8 @@ export function WebmailApp({
                           type="button"
                           onClick={() => runBulkAction({ isRead: false }, "Marked unread")}
                           className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
-                          title="Mark as unread"
-                          aria-label="Mark as unread"
+                          title={t("markAsUnread")}
+                          aria-label={t("markAsUnread")}
                         >
                           <Mail className="h-4 w-4" />
                         </button>
@@ -3650,8 +3594,8 @@ export function WebmailApp({
                             : moveRowsTo(checkedIds, "archive", "Archived")
                         }
                         className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title={folder === "archive" ? "Move to Inbox" : "Archive"}
-                        aria-label={folder === "archive" ? "Move to Inbox" : "Archive"}
+                        title={folder === "archive" ? t("moveToInbox") : t("archive")}
+                        aria-label={folder === "archive" ? t("moveToInbox") : t("archive")}
                       >
                         {folder === "archive" ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                       </button>
@@ -3659,8 +3603,8 @@ export function WebmailApp({
                         type="button"
                         onClick={() => moveRowsTo(checkedIds, "trash", "Moved to Trash")}
                         className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 cursor-pointer"
-                        title="Delete"
-                        aria-label="Delete"
+                        title={t("delete")}
+                        aria-label={t("delete")}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -3672,8 +3616,8 @@ export function WebmailApp({
                               setPicker((cur) => (cur?.where === "bulk" ? null : { mode: "move", where: "bulk" }))
                             }
                             className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
-                            title="Move to"
-                            aria-label="Move to"
+                            title={t("moveTo")}
+                            aria-label={t("moveTo")}
                             aria-haspopup="dialog"
                           >
                             <FolderInput className="h-4 w-4" />
@@ -3711,14 +3655,14 @@ export function WebmailApp({
                         >
                           <span>
                             {listFilter === "all"
-                              ? "All"
+                              ? t("all")
                               : listFilter === "priority"
-                                ? "Priority"
+                                ? t("priority")
                                 : listFilter === "unread"
-                                  ? "Unread"
+                                  ? t("unread")
                                   : listFilter === "starred"
-                                    ? "Starred"
-                                    : "Has attachments"}
+                                    ? t("starred")
+                                    : t("hasAttachments")}
                           </span>
                           <ChevronDown className="h-3.5 w-3.5" />
                         </button>
@@ -3774,8 +3718,8 @@ export function WebmailApp({
                     type="button"
                     onClick={() => setCheckedIds([])}
                     className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer shrink-0"
-                    title="Clear selection"
-                    aria-label="Clear selection"
+                    title={t("clearSelection")}
+                    aria-label={t("clearSelection")}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -3790,8 +3734,8 @@ export function WebmailApp({
                     type="button"
                     onClick={fetchMessages}
                     className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                    title="Refresh"
-                    aria-label="Refresh"
+                    title={t("refresh")}
+                    aria-label={t("refresh")}
                   >
                     <RefreshCw className={`h-4 w-4 ${loadingList ? "animate-spin" : ""}`} />
                   </button>
@@ -3807,8 +3751,8 @@ export function WebmailApp({
                         type="button"
                         onClick={() => void markAllAsRead()}
                         className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title={showInboxTabs ? "Mark all in this tab as read" : "Mark all as read"}
-                        aria-label="Mark all as read"
+                        title={showInboxTabs ? t("markAllInThisTab") : t("markAllAsRead")}
+                        aria-label={t("markAllAsRead")}
                       >
                         <CheckCheck className="h-4 w-4" />
                       </button>
@@ -3821,47 +3765,43 @@ export function WebmailApp({
                     messages.length > 0 &&
                     (emptyConfirm ? (
                       <span className="inline-flex items-center gap-1">
-                        <span className="hidden sm:inline text-[12px] text-[var(--env-muted)] whitespace-nowrap">
-                          Delete {counts[folder]?.total ?? messages.length} forever?
-                        </span>
+                        <span className="hidden sm:inline text-[12px] text-[var(--env-muted)] whitespace-nowrap">{t("delete")}{" "}{counts[folder]?.total ?? messages.length}{" "}{t("forever")}</span>
                         <button
                           type="button"
                           disabled={emptying}
                           onClick={() => void emptyCurrentFolder()}
                           className="h-7 px-2 rounded-md text-[12.5px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 cursor-pointer whitespace-nowrap"
                         >
-                          {emptying ? "Deleting..." : "Delete"}
+                          {emptying ? t("deleting") : t("delete")}
                         </button>
                         <button
                           type="button"
                           disabled={emptying}
                           onClick={() => setEmptyConfirmFolder("")}
                           className="h-7 px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        >
-                          Cancel
-                        </button>
+                        >{t("cancel")}</button>
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setEmptyConfirmFolder(folder)}
                         className="h-7 px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                        title={folder === "trash" ? "Delete everything in Trash forever" : "Delete everything in Spam forever"}
+                        title={folder === "trash" ? t("deleteEverythingInTrashForever") : t("deleteEverythingInSpamForever")}
                       >
                         <Trash2 className="h-4 w-4" />
-                        <span className="hidden sm:inline">{folder === "trash" ? "Empty Trash" : "Empty Spam"}</span>
+                        <span className="hidden sm:inline">{folder === "trash" ? t("emptyTrash") : t("emptySpam")}</span>
                       </button>
                     ))}
                   <button
                     type="button"
                     onClick={() => void handleSummarizeInbox()}
                     className="h-7 w-7 sm:w-auto sm:px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center justify-center cursor-pointer"
-                    title="Summarize"
-                    aria-label="Summarize"
+                    title={t("summarize")}
+                    aria-label={t("summarize")}
                   >
                     <FileText className="h-4 w-4 sm:hidden" />
                     <span className="hidden sm:inline">
-                      {loadingSummary ? "Summarizing..." : "Summarize"}
+                      {loadingSummary ? t("summarizing") : t("summarize")}
                     </span>
                   </button>
                 </div>
@@ -3874,17 +3814,17 @@ export function WebmailApp({
                   <div className="min-w-0 flex-1">
                     <div className="text-[var(--env-text)]">
                       {screenerEnabled
-                        ? "People writing to you for the first time wait here. Open one to let them in or block them."
-                        : "The Screener is off, so new senders go straight to your inbox."}
+                        ? t("peopleWritingToYouFor")
+                        : t("theScreenerIsOffSo")}
                     </div>
-                    <div className="text-[var(--env-muted)]">Mail apps on your phone or computer wait for your answer too.</div>
+                    <div className="text-[var(--env-muted)]">{t("mailAppsOnYourPhone")}</div>
                   </div>
                   <button
                     type="button"
                     onClick={() => void setScreener(!screenerEnabled)}
                     className="shrink-0 h-7 px-2.5 rounded-md text-[12.5px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer border border-[var(--env-card-border)]"
                   >
-                    {screenerEnabled ? "Turn off" : "Turn on"}
+                    {screenerEnabled ? t("turnOff") : t("turnOn")}
                   </button>
                 </div>
               )}
@@ -3899,10 +3839,10 @@ export function WebmailApp({
                   <div className="min-w-0 flex-1">
                     <div className="text-[var(--env-text)]">
                       {folder === "reply_later"
-                        ? "Emails you want to answer when you have time. Replying takes them off this list."
-                        : "Emails to keep at hand, like tickets, receipts or plans, out of the way of your inbox."}
+                        ? t("emailsYouWantToAnswer")
+                        : t("emailsToKeepAtHand")}
                     </div>
-                    <div className="text-[var(--env-muted)]">Right-click an email and choose &quot;Back to inbox&quot; to return it.</div>
+                    <div className="text-[var(--env-muted)]">{t("rightClickAnEmailAnd")}</div>
                   </div>
                 </div>
               )}
@@ -3910,7 +3850,7 @@ export function WebmailApp({
               {showInboxTabs && (
                 <div
                   role="tablist"
-                  aria-label="Inbox tabs"
+                  aria-label={t("inboxTabs")}
                   style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
                   className="mx-3 mb-1.5 flex shrink-0 gap-0.5 self-start rounded-full p-0.5 max-w-[calc(100%-1.5rem)] overflow-x-auto [scrollbar-width:none]"
                 >
@@ -3970,7 +3910,7 @@ export function WebmailApp({
                     <div
                       className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-hover)]"
                       role="tablist"
-                      aria-label="Shared inbox status filter"
+                      aria-label={t("sharedInboxStatusFilter")}
                     >
                       {(
                         [
@@ -4004,7 +3944,7 @@ export function WebmailApp({
                     <div
                       className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-hover)]"
                       role="tablist"
-                      aria-label="Shared inbox assignee filter"
+                      aria-label={t("sharedInboxAssigneeFilter")}
                     >
                       {(
                         [
@@ -4045,7 +3985,7 @@ export function WebmailApp({
                     type="button"
                     onClick={() => setAiSummary("")}
                     className="p-0.5 opacity-60 hover:opacity-100 shrink-0"
-                    aria-label="Dismiss AI summary"
+                    aria-label={t("dismissAiSummary")}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -4082,15 +4022,13 @@ export function WebmailApp({
                         className="flex items-center gap-1.5 truncate font-medium hover:underline text-left"
                       >
                         <BellRing className="w-3.5 h-3.5 shrink-0 text-amber-600" />
-                        <span className="truncate">Reminder: {rem.subject}</span>
+                        <span className="truncate">{t("reminder")}{" "}{rem.subject}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDismissReminder(rem.id)}
                         className="text-[11px] px-2 py-0.5 rounded bg-amber-200/70 dark:bg-amber-900/60 hover:opacity-80 shrink-0"
-                      >
-                        Dismiss
-                      </button>
+                      >{t("dismiss")}</button>
                     </div>
                   ))}
                 </div>
@@ -4101,16 +4039,14 @@ export function WebmailApp({
                 {folder === "spam" && !activeLabelId && !activeSharedId && !activeDelegateId && quarantineItems.length > 0 && (
                   <div className="border-b border-[var(--env-card-border)] bg-[#FDF1EB]/60 dark:bg-[#E8693A]/5">
                     <div className="px-4 py-2 text-[12px] font-semibold text-[var(--env-ink)] flex items-center justify-between">
-                      <span>Quarantined messages ({quarantineItems.length})</span>
+                      <span>{t("quarantinedMessagesLength", { length: quarantineItems.length })}</span>
                     </div>
                     <div className="divide-y divide-[var(--env-card-border)]">
                       {quarantineItems.map((q) => (
                         <div key={q.id} className="px-4 py-2.5 flex items-center justify-between gap-3">
                           <div className="min-w-0">
                             <div className="text-[12.5px] font-medium truncate">{q.subject}</div>
-                            <div className="text-[11.5px] text-[var(--env-muted)] truncate">
-                              From {q.sender_email} · {q.reason}
-                            </div>
+                            <div className="text-[11.5px] text-[var(--env-muted)] truncate">{t("fromSenderemailReason", { senderemail: q.sender_email, reason: q.reason })}</div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <button
@@ -4126,9 +4062,7 @@ export function WebmailApp({
                                 }
                               }}
                               className="text-[12px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
-                            >
-                              Release
-                            </button>
+                            >{t("release")}</button>
                             <button
                               type="button"
                               onClick={async () => {
@@ -4138,9 +4072,7 @@ export function WebmailApp({
                                 }
                               }}
                               className="text-[12px] font-medium text-[#C0262D] hover:underline cursor-pointer"
-                            >
-                              Delete
-                            </button>
+                            >{t("delete")}</button>
                           </div>
                         </div>
                       ))}
@@ -4166,10 +4098,8 @@ export function WebmailApp({
                   scheduledItems.length === 0 ? (
                     <div className="h-full min-h-[260px] flex flex-col items-center justify-center px-6 text-center">
                       <CalendarClock className="h-7 w-7 opacity-40 mb-2" />
-                      <p className="text-sm font-semibold">No scheduled emails</p>
-                      <p className="text-xs text-[var(--env-muted)] mt-1">
-                        Use the arrow next to Send in the composer to schedule an email.
-                      </p>
+                      <p className="text-sm font-semibold">{t("noScheduledEmails")}</p>
+                      <p className="text-xs text-[var(--env-muted)] mt-1">{t("useTheArrowNextTo")}</p>
                     </div>
                   ) : (
                     <div className="divide-y divide-[var(--env-card-border)]">
@@ -4179,12 +4109,9 @@ export function WebmailApp({
                           className="px-4 py-3 flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold truncate">
-                              To: {item.to_emails.join(", ")}
-                            </div>
+                            <div className="text-xs font-semibold truncate">{t("toJoin", { join: item.to_emails.join(", ") })}</div>
                             <div className="text-xs truncate mt-0.5">{item.subject}</div>
-                            <div className="text-[11px] text-copper-700 dark:text-copper-400 mt-0.5">
-                              Scheduled: {new Date(item.send_at).toLocaleString()}
+                            <div className="text-[11px] text-copper-700 dark:text-copper-400 mt-0.5">{t("scheduled2")}{" "}{new Date(item.send_at).toLocaleString()}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -4192,16 +4119,12 @@ export function WebmailApp({
                               type="button"
                               onClick={() => void handleSendScheduledNow(item.id)}
                               className="px-2.5 py-1 rounded-lg bg-copper-500 text-[#11151B] text-[11px] font-semibold"
-                            >
-                              Send now
-                            </button>
+                            >{t("sendNow")}</button>
                             <button
                               type="button"
                               onClick={() => void handleCancelScheduled(item.id)}
                               className="px-2.5 py-1 rounded-lg border border-black/10 dark:border-white/15 text-[11px]"
-                            >
-                              Cancel
-                            </button>
+                            >{t("cancel")}</button>
                           </div>
                         </div>
                       ))}
@@ -4229,13 +4152,13 @@ export function WebmailApp({
                       <Inbox className="h-5 w-5 text-[var(--env-muted)]" />
                     </div>
                     <p className="text-[14px] font-medium tracking-tight">
-                      {searchQuery ? "No results" : "Nothing in here"}
+                      {searchQuery ? t("noResults") : t("nothingInHere")}
                     </p>
                     <p className="text-[12.5px] text-[var(--env-muted)] mt-1 max-w-[240px]">
                       {searchQuery
                         ? `No messages match “${searchQuery}”.`
                         : listFilter !== "all"
-                          ? "Try another filter or view all messages."
+                          ? t("tryAnotherFilterOrView")
                           : `${currentTitle} is empty.`}
                     </p>
                     {(searchQuery || listFilter !== "all") && (
@@ -4248,7 +4171,7 @@ export function WebmailApp({
                         style={{ borderColor: "var(--env-card-border)" }}
                         className="mt-3.5 px-3 py-1.5 rounded-lg border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer transition"
                       >
-                        {searchQuery ? "Clear search" : "Show all messages"}
+                        {searchQuery ? t("clearSearch") : t("showAllMessages")}
                       </button>
                     )}
                   </div>
@@ -4280,10 +4203,8 @@ export function WebmailApp({
                         className="absolute inset-0 rounded-2xl flex items-center justify-between px-5 text-white pointer-events-none transition-opacity duration-150"
                       >
                         <span className="flex items-center gap-2 text-[13px] font-semibold">
-                          <Archive className="h-5 w-5" /> Archive
-                        </span>
-                        <span className="flex items-center gap-2 text-[13px] font-semibold">
-                          Delete <Trash2 className="h-5 w-5" />
+                          <Archive className="h-5 w-5" />{" "}{t("archive")}</span>
+                        <span className="flex items-center gap-2 text-[13px] font-semibold">{t("delete")}{" "}<Trash2 className="h-5 w-5" />
                         </span>
                       </div>
                       <div
@@ -4339,7 +4260,7 @@ export function WebmailApp({
                           className={`relative shrink-0 cursor-pointer select-none ${
                             showRowAvatar ? "h-8 w-8" : "h-5 w-5"
                           }`}
-                          aria-label={isChecked ? "Deselect" : "Select"}
+                          aria-label={isChecked ? t("deselect") : t("select")}
                         >
                           {showRowAvatar && (
                             <SenderAvatar
@@ -4422,9 +4343,7 @@ export function WebmailApp({
                                         >
                                           <span className="truncate">{l.name}</span>
                                           {l.isAuto && (
-                                            <span className="hidden group-hover/chip:inline text-[10px] opacity-75">
-                                              auto
-                                            </span>
+                                            <span className="hidden group-hover/chip:inline text-[10px] opacity-75">{t("auto")}</span>
                                           )}
                                         </span>
                                       );
@@ -4454,7 +4373,7 @@ export function WebmailApp({
                             {unread && (
                               <span
                                 className="sl-bg-brand size-2 shrink-0 self-center rounded-full"
-                                aria-label="Unread"
+                                aria-label={t("unread")}
                               />
                             )}
                             <div
@@ -4475,7 +4394,7 @@ export function WebmailApp({
                                   );
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
-                                title={unread ? "Mark as read" : "Mark as unread"}
+                                title={unread ? t("markAsRead") : t("markAsUnread")}
                               >
                                 <MailOpen className="h-3.5 w-3.5" />
                               </button>
@@ -4487,7 +4406,7 @@ export function WebmailApp({
                                   else void moveRowsTo([msg.id], "archive", "Archived");
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
-                                title={msg.folder === "archive" ? "Move to Inbox" : "Archive"}
+                                title={msg.folder === "archive" ? t("moveToInbox") : t("archive")}
                               >
                                 {msg.folder === "archive" ? <Inbox className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
                               </button>
@@ -4498,7 +4417,7 @@ export function WebmailApp({
                                   void moveRowsTo([msg.id], "trash", "Moved to Trash");
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
-                                title="Delete"
+                                title={t("delete")}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -4514,7 +4433,7 @@ export function WebmailApp({
                                     : "font-normal text-[var(--env-text)] opacity-80"
                                 }
                               >
-                                {msg.subject || "(No subject)"}
+                                {msg.subject || t("noSubject")}
                               </span>
                               {msg.snippet && (
                                 <span className="ml-2 text-[var(--env-muted)] font-normal">
@@ -4551,9 +4470,7 @@ export function WebmailApp({
                                         >
                                           <span className="truncate">{l.name}</span>
                                           {l.isAuto && (
-                                            <span className="hidden group-hover/chip:inline text-[10px] opacity-75">
-                                              auto
-                                            </span>
+                                            <span className="hidden group-hover/chip:inline text-[10px] opacity-75">{t("auto")}</span>
                                           )}
                                         </span>
                                       );
@@ -4624,8 +4541,8 @@ export function WebmailApp({
                                   ? ""
                                   : "opacity-0 group-hover:opacity-100 focus:opacity-100"
                               }`}
-                              title={msg.is_starred ? "Unstar" : "Star"}
-                              aria-label={msg.is_starred ? "Unstar" : "Star"}
+                              title={msg.is_starred ? t("unstar") : t("star")}
+                              aria-label={msg.is_starred ? t("unstar") : t("star")}
                             >
                               <Star
                                 className={`h-3.5 w-3.5 ${
@@ -4667,7 +4584,7 @@ export function WebmailApp({
                       style={{ borderColor: "var(--env-card-border)" }}
                       className="px-3.5 py-1.5 rounded-lg border text-[12.5px] font-medium hover:bg-[var(--env-row-hover)] disabled:opacity-50 cursor-pointer transition"
                     >
-                      {loadingMore ? "Loading…" : "Load older messages"}
+                      {loadingMore ? t("loading") : t("loadOlderMessages")}
                     </button>
                   </div>
                 )}
@@ -4677,7 +4594,7 @@ export function WebmailApp({
                     <div
                       className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-hover)]"
                       role="tablist"
-                      aria-label="Shared inbox status filter"
+                      aria-label={t("sharedInboxStatusFilter")}
                     >
                       {(
                         [
@@ -4711,7 +4628,7 @@ export function WebmailApp({
                     <div
                       className="flex items-center gap-0.5 p-0.5 rounded-lg bg-[var(--env-hover)]"
                       role="tablist"
-                      aria-label="Shared inbox assignee filter"
+                      aria-label={t("sharedInboxAssigneeFilter")}
                     >
                       {(
                         [
@@ -4759,14 +4676,12 @@ export function WebmailApp({
                     ? "hidden"
                     : "hidden md:flex"
               } flex-1 flex-col min-w-0 overflow-hidden rounded-3xl`}
-              aria-label="Reading pane"
+              aria-label={t("readingPane")}
             >
               {!selectedId && checkedIds.length > 1 ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-5 p-8 text-center">
                   <MailOpen className="h-8 w-8 text-[var(--env-muted)] opacity-60" strokeWidth={1.5} />
-                  <p className="text-[15px] font-medium text-[var(--env-text)] tabular-nums">
-                    {checkedIds.length} messages selected
-                  </p>
+                  <p className="text-[15px] font-medium text-[var(--env-text)] tabular-nums">{t("lengthMessagesSelected", { length: checkedIds.length })}</p>
                   <div className="w-56 flex flex-col gap-1 text-[14px]">
                     {(
                       [
@@ -4798,9 +4713,7 @@ export function WebmailApp({
                       onClick={() => setCheckedIds([])}
                       className="h-9 px-3 rounded-lg flex items-center gap-2.5 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                     >
-                      <X className="h-4 w-4" />
-                      Clear selection
-                    </button>
+                      <X className="h-4 w-4" />{t("clearSelection")}</button>
                   </div>
                 </div>
               ) : !selectedId && filteredMessages.length === 0 ? (
@@ -4809,12 +4722,8 @@ export function WebmailApp({
                 <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
                   <MailOpen className="h-8 w-8 text-[var(--env-muted)] opacity-60" strokeWidth={1.5} />
                   <div>
-                    <p className="text-[15px] font-medium text-[var(--env-text)]">
-                      No message selected
-                    </p>
-                    <p className="mt-1 text-[13px] text-[var(--env-muted)]">
-                      Pick a message from the list to read it here.
-                    </p>
+                    <p className="text-[15px] font-medium text-[var(--env-text)]">{t("noMessageSelected")}</p>
+                    <p className="mt-1 text-[13px] text-[var(--env-muted)]">{t("pickAMessageFromThe")}</p>
                   </div>
                 </div>
               ) : loadingDetail || !detail ? (
@@ -4846,8 +4755,8 @@ export function WebmailApp({
                         className={`${
                           layoutMode === "row" || splitTooTight ? "inline-flex" : "md:hidden inline-flex"
                         } size-9 items-center justify-center rounded-full hover:bg-[var(--env-row-hover)] transition-all duration-200 active:scale-90 cursor-pointer`}
-                        title="Back to list"
-                        aria-label="Back to list"
+                        title={t("backToList")}
+                        aria-label={t("backToList")}
                       >
                         <ArrowLeft className="h-4 w-4" />
                       </button>
@@ -4860,10 +4769,10 @@ export function WebmailApp({
                           boxShadow: "var(--sl-shadow-soft)",
                         }}
                         className="h-9 px-3.5 rounded-full border text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0 hover:bg-[var(--env-row-hover)] transition-all duration-200 active:scale-95 cursor-pointer"
-                        title="Reply"
+                        title={t("reply")}
                       >
                         <Reply className="h-4 w-4" strokeWidth={1.75} />
-                        <span className="hidden @xs:inline">Reply</span>
+                        <span className="hidden @xs:inline">{t("reply")}</span>
                       </button>
                       {[...detail.message.to_emails, ...(detail.message.cc_emails || [])].filter(
                         (e) => e && e.toLowerCase() !== user.email.toLowerCase()
@@ -4872,21 +4781,21 @@ export function WebmailApp({
                           type="button"
                           onClick={() => openReply(detail.message, false, true)}
                           className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                          title="Reply all"
-                          aria-label="Reply all"
+                          title={t("replyAll")}
+                          aria-label={t("replyAll")}
                         >
                           <ReplyAll className="h-4 w-4" />
-                          <span className="hidden @3xl:inline">Reply all</span>
+                          <span className="hidden @3xl:inline">{t("replyAll")}</span>
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => openReply(detail.message, true)}
                         className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title="Forward"
+                        title={t("forward")}
                       >
                         <Forward className="h-4 w-4" />
-                        <span className="hidden @2xl:inline">Forward</span>
+                        <span className="hidden @2xl:inline">{t("forward")}</span>
                       </button>
                       {!detail.sharedCollab && !activeSharedId && !activeDelegateId && (
                         <button
@@ -4896,11 +4805,11 @@ export function WebmailApp({
                           }
                           aria-pressed={threadSummaryFor === detail.message.id}
                           className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                          title="Summarize this conversation"
-                          aria-label="Summarize this conversation"
+                          title={t("summarizeThisConversation")}
+                          aria-label={t("summarizeThisConversation")}
                         >
                           <ListChecks className="h-4 w-4" />
-                          <span className="hidden @3xl:inline">Summarize</span>
+                          <span className="hidden @3xl:inline">{t("summarize")}</span>
                         </button>
                       )}
                     </div>
@@ -4914,20 +4823,18 @@ export function WebmailApp({
                             : moveRowsTo([detail.message.id], "archive", "Moved to Archive")
                         }
                         className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title={detail.message.folder === "archive" ? "Move to Inbox" : "Archive"}
-                        aria-label={detail.message.folder === "archive" ? "Move to Inbox" : "Archive"}
+                        title={detail.message.folder === "archive" ? t("moveToInbox") : t("archive")}
+                        aria-label={detail.message.folder === "archive" ? t("moveToInbox") : t("archive")}
                       >
                         {detail.message.folder === "archive" ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
-                        <span className="hidden @xl:inline">{detail.message.folder === "archive" ? "To Inbox" : "Archive"}</span>
+                        <span className="hidden @xl:inline">{detail.message.folder === "archive" ? t("toInbox") : t("archive")}</span>
                       </button>
                       {detail.message.folder === "trash" ? (
                         <button
                           type="button"
                           onClick={() => deleteForever(detail.message.id)}
                           className="h-8 px-2.5 rounded-md text-[13px] font-medium whitespace-nowrap shrink-0 text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
-                        >
-                          Delete forever
-                        </button>
+                        >{t("deleteForever")}</button>
                       ) : (
                         <button
                           type="button"
@@ -4935,11 +4842,11 @@ export function WebmailApp({
                             moveRowsTo([detail.message.id], "trash", "Moved to Trash")
                           }
                           className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
-                          title="Delete"
-                          aria-label="Delete"
+                          title={t("delete")}
+                          aria-label={t("delete")}
                         >
                           <Trash2 className="h-4 w-4" />
-                          <span className="hidden @xl:inline">Delete</span>
+                          <span className="hidden @xl:inline">{t("delete")}</span>
                         </button>
                       )}
 
@@ -4951,12 +4858,12 @@ export function WebmailApp({
                               setPicker((cur) => (cur?.where === "detail" ? null : { mode: "move", where: "detail" }))
                             }
                             className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                            title="Move to"
-                            aria-label="Move to"
+                            title={t("moveTo")}
+                            aria-label={t("moveTo")}
                             aria-haspopup="dialog"
                           >
                             <FolderInput className="h-4 w-4" />
-                            <span className="hidden @2xl:inline">Move</span>
+                            <span className="hidden @2xl:inline">{t("move")}</span>
                           </button>
                           {picker?.where === "detail" && (
                             <MovePicker
@@ -4983,8 +4890,8 @@ export function WebmailApp({
                             setReminderMenuOpen(false);
                           }}
                           className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                          title="More actions"
-                          aria-label="More actions"
+                          title={t("moreActions")}
+                          aria-label={t("moreActions")}
                           aria-expanded={moreMenuOpen}
                         >
                           <MoreHorizontal className="h-4 w-4" />
@@ -5013,7 +4920,7 @@ export function WebmailApp({
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <MailOpen className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Mark as unread</span>
+                                <span>{t("markAsUnread")}</span>
                               </button>
                               {detail.message.folder === "inbox" && (
                                 <button
@@ -5032,8 +4939,8 @@ export function WebmailApp({
                                   )}
                                   <span>
                                     {pinnedThreadIds.includes(detail.message.thread_id || detail.message.id)
-                                      ? "Unpin conversation"
-                                      : "Pin to top of inbox"}
+                                      ? t("unpinConversation")
+                                      : t("pinToTopOfInbox")}
                                   </span>
                                 </button>
                               )}
@@ -5048,7 +4955,7 @@ export function WebmailApp({
                                   className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
                                   <ListTodo className="h-4 w-4 text-[var(--env-muted)]" />
-                                  <span>Add to tasks</span>
+                                  <span>{t("addToTasks")}</span>
                                 </button>
                               )}
                               {!activeSharedId && !activeDelegateId && (
@@ -5064,8 +4971,8 @@ export function WebmailApp({
                                   <BellOff className="h-4 w-4 text-[var(--env-muted)]" />
                                   <span>
                                     {mutedThreadIds.includes(detail.message.thread_id || detail.message.id)
-                                      ? "Unmute conversation"
-                                      : "Mute conversation"}
+                                      ? t("unmuteConversation")
+                                      : t("muteConversation")}
                                   </span>
                                 </button>
                               )}
@@ -5079,7 +4986,7 @@ export function WebmailApp({
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <Languages className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Translate message</span>
+                                <span>{t("translateMessage")}</span>
                               </button>
                               <button
                                 type="button"
@@ -5091,7 +4998,7 @@ export function WebmailApp({
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <Printer className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Print</span>
+                                <span>{t("print")}</span>
                               </button>
                               <a
                                 role="menuitem"
@@ -5102,7 +5009,7 @@ export function WebmailApp({
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <Code2 className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Show original</span>
+                                <span>{t("showOriginal")}</span>
                               </a>
                               <a
                                 role="menuitem"
@@ -5111,7 +5018,7 @@ export function WebmailApp({
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <Download className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Download as .eml</span>
+                                <span>{t("downloadAsEml")}</span>
                               </a>
                               {!activeSharedId &&
                                 !activeDelegateId &&
@@ -5130,7 +5037,7 @@ export function WebmailApp({
                                       className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                     >
                                       <Ban className="h-4 w-4 text-[var(--env-muted)]" />
-                                      <span className="truncate">Block {detail.message.from_name || detail.message.from_email}</span>
+                                      <span className="truncate">{t("block")}{" "}{detail.message.from_name || detail.message.from_email}</span>
                                     </button>
                                     <button
                                       type="button"
@@ -5142,7 +5049,7 @@ export function WebmailApp({
                                       className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                     >
                                       <ShieldAlert className="h-4 w-4 text-[var(--env-muted)]" />
-                                      <span>Report phishing</span>
+                                      <span>{t("reportPhishing")}</span>
                                     </button>
                                   </>
                                 )}
@@ -5157,7 +5064,7 @@ export function WebmailApp({
                                   className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
                                   <AlertOctagon className="h-4 w-4 text-[var(--env-muted)]" />
-                                  <span>Report spam</span>
+                                  <span>{t("reportSpam")}</span>
                                 </button>
                               ) : (
                                 <button
@@ -5170,7 +5077,7 @@ export function WebmailApp({
                                   className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
                                   <Inbox className="h-4 w-4 text-[var(--env-muted)]" />
-                                  <span>Not spam</span>
+                                  <span>{t("notSpam")}</span>
                                 </button>
                               )}
 
@@ -5197,10 +5104,10 @@ export function WebmailApp({
                                         )}
                                         <span>
                                           {pile === p
-                                            ? "Back to inbox"
+                                            ? t("backToInbox")
                                             : p === "reply_later"
-                                              ? "Reply later"
-                                              : "Set aside"}
+                                              ? t("replyLater")
+                                              : t("setAside")}
                                         </span>
                                       </button>
                                     ))}
@@ -5211,9 +5118,7 @@ export function WebmailApp({
                               {followUpAllowed && detail.message.folder === "sent" && !activeSharedId && !activeDelegateId && (
                                 <>
                                   <div className="my-1 border-t border-[var(--env-card-border)]" />
-                                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
-                                    Remind me if no reply
-                                  </div>
+                                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">{t("remindMeIfNoReply")}</div>
                                   {[2, 3, 7].map((days) => (
                                     <button
                                       key={days}
@@ -5226,15 +5131,13 @@ export function WebmailApp({
                                       className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                     >
                                       <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
-                                      <span>In {days} days</span>
+                                      <span>{t("inDaysDays", { days: days })}</span>
                                     </button>
                                   ))}
                                 </>
                               )}
                               <div className="my-1 border-t border-[var(--env-card-border)]" />
-                              <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
-                                Snooze until
-                              </div>
+                              <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">{t("snoozeUntil")}</div>
                               {snoozeChoices().map((choice) => (
                                 <button
                                   key={choice.id}
@@ -5267,7 +5170,7 @@ export function WebmailApp({
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <CalendarClock className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Pick date and time</span>
+                                <span>{t("pickDateAndTime")}</span>
                               </button>
                               <button
                                 type="button"
@@ -5282,7 +5185,7 @@ export function WebmailApp({
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Remind me tomorrow</span>
+                                <span>{t("remindMeTomorrow")}</span>
                               </button>
                               <button
                                 type="button"
@@ -5298,7 +5201,7 @@ export function WebmailApp({
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Remind me at a date and time</span>
+                                <span>{t("remindMeAtADate")}</span>
                               </button>
 
                               <button
@@ -5311,15 +5214,13 @@ export function WebmailApp({
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <Filter className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Label messages like this</span>
+                                <span>{t("labelMessagesLikeThis")}</span>
                               </button>
 
                               {labels.length > 0 && (
                                 <>
                                   <div className="my-1 border-t border-[var(--env-card-border)]" />
-                                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
-                                    Labels
-                                  </div>
+                                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">{t("labels")}</div>
                                   {labels.map((l) => {
                                     const has = detail.message.labels.some((ml) => ml.id === l.id);
                                     return (
@@ -5348,9 +5249,7 @@ export function WebmailApp({
                               {orgLabels.length > 0 && (
                                 <>
                                   <div className="my-1 border-t border-[var(--env-card-border)]" />
-                                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
-                                    Shared labels
-                                  </div>
+                                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">{t("sharedLabels")}</div>
                                   {orgLabels.map((l) => {
                                     const has = detail.message.labels.some((ml) => ml.id === l.id);
                                     return (
@@ -5385,8 +5284,8 @@ export function WebmailApp({
                         onClick={() => setReaderWide((v) => !v)}
                         aria-pressed={readerWide}
                         className="hidden md:flex h-8 w-8 items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title={readerWide ? "Exit full width (Esc)" : "Open in full width"}
-                        aria-label={readerWide ? "Exit full width" : "Open in full width"}
+                        title={readerWide ? t("exitFullWidthEsc") : t("openInFullWidth")}
+                        aria-label={readerWide ? t("exitFullWidth") : t("openInFullWidth")}
                       >
                         {readerWide ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                       </button>
@@ -5397,8 +5296,8 @@ export function WebmailApp({
                           setDetail(null);
                         }}
                         className="hidden md:flex h-8 w-8 items-center justify-center rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title="Close"
-                        aria-label="Close message"
+                        title={t("close")}
+                        aria-label={t("closeMessage")}
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -5425,9 +5324,7 @@ export function WebmailApp({
                             >
                               <span>{l.name}</span>
                               {l.isAuto && (
-                                <span className="hidden group-hover/chip:inline text-[10px] opacity-75">
-                                  auto
-                                </span>
+                                <span className="hidden group-hover/chip:inline text-[10px] opacity-75">{t("auto")}</span>
                               )}
                               <button
                                 type="button"
@@ -5449,9 +5346,7 @@ export function WebmailApp({
                         })}
                         {detail.message.unsubscribe?.available && (
                           detail.message.unsubscribe.unsubscribed ? (
-                            <span className="ml-auto px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">
-                              Unsubscribed
-                            </span>
+                            <span className="ml-auto px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">{t("unsubscribed")}</span>
                           ) : (
                             <button
                               type="button"
@@ -5460,7 +5355,7 @@ export function WebmailApp({
                               style={{ borderColor: "var(--env-card-border)" }}
                               className="ml-auto px-2.5 py-0.5 rounded-full border text-[11.5px] font-medium hover:bg-[var(--env-row-hover)] disabled:opacity-50 cursor-pointer transition"
                             >
-                              {unsubscribing ? "Unsubscribing…" : "Unsubscribe"}
+                              {unsubscribing ? t("unsubscribing") : t("unsubscribe")}
                             </button>
                           )
                         )}
@@ -5492,24 +5387,20 @@ export function WebmailApp({
                         >
                           <UserCheck className="h-5 w-5 text-[var(--env-muted)] shrink-0" />
                           <div className="min-w-0 flex-1 text-[13px]">
-                            <div className="font-semibold">First email from {detail.message.from_name || detail.message.from_email}</div>
-                            <div className="text-[var(--env-muted)]">Do you want mail from {detail.message.from_email} in your inbox?</div>
+                            <div className="font-semibold">{t("firstEmailFrom")}{" "}{detail.message.from_name || detail.message.from_email}</div>
+                            <div className="text-[var(--env-muted)]">{t("doYouWantMailFrom", { fromemail: detail.message.from_email })}</div>
                           </div>
                           <div className="flex gap-2">
                             <button
                               type="button"
                               onClick={() => void decideScreener(detail.message.from_email, "block")}
                               className="h-8 px-3 rounded-lg text-[13px] font-medium border border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-                            >
-                              No, block
-                            </button>
+                            >{t("noBlock")}</button>
                             <button
                               type="button"
                               onClick={() => void decideScreener(detail.message.from_email, "allow")}
                               className="h-8 px-3 rounded-lg btn-zinq-primary text-[13px] font-semibold cursor-pointer"
-                            >
-                              Yes, let them in
-                            </button>
+                            >{t("yesLetThemIn")}</button>
                           </div>
                         </div>
                       )}
@@ -5524,7 +5415,7 @@ export function WebmailApp({
                             onClick={() => setExpandedThread({ forId: openDetailId, ids: [...expandedThreadIds, msg.id] })}
                             style={{ borderColor: "var(--env-card-border)" }}
                             className="w-full mb-2 px-3 py-2.5 rounded-xl border flex items-center gap-3 text-left hover:bg-[var(--env-row-hover)] cursor-pointer"
-                            title="Show this message"
+                            title={t("showThisMessage")}
                           >
                             <SenderAvatar name={msg.from_name} email={msg.from_email} verified={msg.folder === "sent" || msg.auth_dmarc === "pass"} className="h-8 w-8 shrink-0" />
                             <div className="min-w-0 flex-1">
@@ -5609,21 +5500,16 @@ export function WebmailApp({
                                     title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
                                     className="inline-flex items-center gap-1 px-2 rounded-full bg-[var(--sl-muted,var(--env-row-hover))] text-red-600 dark:text-red-400 text-[12px] font-medium leading-5"
                                   >
-                                    <AlertOctagon className="h-3 w-3" strokeWidth={1.75} />
-                                    Unverified sender
-                                  </span>
+                                    <AlertOctagon className="h-3 w-3" strokeWidth={1.75} />{t("unverifiedSender")}</span>
                                 )}
                               </div>
-                              <div className="text-[12.5px] text-[var(--env-muted)] truncate">
-                                To: {msg.to_emails.join(", ")}
-                                {msg.cc_emails?.length ? ` · Cc: ${msg.cc_emails.join(", ")}` : ""}
+                              <div className="text-[12.5px] text-[var(--env-muted)] truncate">{t("toJoin", { join: msg.to_emails.join(", ") })}{msg.cc_emails?.length ? ` · Cc: ${msg.cc_emails.join(", ")}` : ""}
                               </div>
                               <time className="@md:hidden block text-[12px] text-[var(--env-muted)] tabular-nums">
                                 {formatFullDate(msg.created_at, timeFormat)}
                               </time>
                               {msg.sender_meta && msg.sender_meta.sent_by_email !== msg.from_email && (
-                                <div className="text-[12px] text-[var(--env-muted)] mt-0.5">
-                                  Sent by {msg.sender_meta.sent_by_name || msg.sender_meta.sent_by_email} on behalf of {msg.from_name || msg.sender_meta.on_behalf_of}
+                                <div className="text-[12px] text-[var(--env-muted)] mt-0.5">{t("sentBy")}{" "}{msg.sender_meta.sent_by_name || msg.sender_meta.sent_by_email}{" "}{t("onBehalfOf")}{" "}{msg.from_name || msg.sender_meta.on_behalf_of}
                                 </div>
                               )}
                             </div>
@@ -5640,8 +5526,8 @@ export function WebmailApp({
                             {msg.zk_locked && (
                               <p className="mb-3 text-[13px] text-[var(--env-muted)]">
                                 {detail.message.zk_delegate
-                                  ? "This mailbox uses zero-knowledge encryption, so only its owner can read this email."
-                                  : "This email is encrypted. Unlock your mail to read it."}
+                                  ? t("thisMailboxUsesZeroKnowledge")
+                                  : t("thisEmailIsEncryptedUnlock")}
                               </p>
                             )}
                             <TranslatableEmailBody
@@ -5699,7 +5585,7 @@ export function WebmailApp({
                         <div className="@3xl:pl-[52px] pb-2">
                           <div className="text-[12px] font-medium text-[var(--env-muted)] mb-2">
                             {detail.message.attachments.length}{" "}
-                            {detail.message.attachments.length === 1 ? "attachment" : "attachments"}
+                            {detail.message.attachments.length === 1 ? t("attachment") : t("attachments")}
                           </div>
                           <div className="flex flex-wrap gap-2">
                             {detail.message.attachments.map((att) => {
@@ -5804,7 +5690,7 @@ export function WebmailApp({
                       {smartReplies.length > 0 && !/^mailer-daemon@/i.test(detail.message.from_email) && (
                         <div className="zq-no-print mt-4 @3xl:ml-[52px] flex flex-wrap items-center gap-1.5">
                           <span className="basis-full text-[12px] font-medium text-[var(--env-muted)] mb-0.5">
-                            {t.smartReplies}
+                            {t("smartReplies")}
                           </span>
                           {smartReplies.map((sr, idx) => (
                             <button
@@ -5839,7 +5725,7 @@ export function WebmailApp({
                           className="px-5 pt-3 flex items-center gap-2 text-[13px] text-[var(--env-muted)]"
                         >
                           <Reply className="h-3.5 w-3.5 shrink-0" />
-                          <span>Reply to</span>
+                          <span>{t("replyTo")}</span>
                           <span className="truncate font-medium text-[var(--sl-ink-secondary,inherit)]">
                             {detail.message.from_email.toLowerCase() === user.email.toLowerCase()
                               ? detail.message.to_emails[0]
@@ -5850,7 +5736,7 @@ export function WebmailApp({
                           rows={3}
                           value={quickReply}
                           onChange={(e) => setQuickReply(e.target.value)}
-                          placeholder="Write a reply…"
+                          placeholder={t("writeAReply")}
                           className="w-full px-5 py-3 bg-transparent text-[14px] resize-none focus:outline-none leading-relaxed"
                         />
                         <div className="px-3 pb-2.5 flex items-center justify-between gap-2">
@@ -5858,16 +5744,14 @@ export function WebmailApp({
                             type="button"
                             onClick={() => openReply(detail.message, false, composePrefs.defaultReplyMode === "reply_all")}
                             className="h-9 px-3.5 rounded-full text-sm font-medium text-[var(--sl-ink-secondary,var(--env-muted))] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer transition"
-                          >
-                            Open full editor
-                          </button>
+                          >{t("openFullEditor")}</button>
                           <button
                             type="submit"
                             disabled={sendingQuickReply || !quickReply.trim()}
                             className="sl-bg-brand h-9 px-4 rounded-full disabled:opacity-40 disabled:shadow-none text-sm font-medium flex items-center gap-2 transition-all duration-200 hover:brightness-110 active:scale-95 cursor-pointer"
                           >
                             <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            {sendingQuickReply ? "Sending…" : "Send"}
+                            {sendingQuickReply ? t("sending") : t("send")}
                           </button>
                         </div>
                       </form>
@@ -5880,7 +5764,7 @@ export function WebmailApp({
           </div>
           {/* Right shortcut rail (desktop, hidden by default) */}
           {rightRailOpen && (
-          <nav aria-label="Zinq apps" className="hidden lg:flex w-12 shrink-0 flex-col items-center gap-1 pt-1">
+          <nav aria-label={t("zinqApps")} className="hidden lg:flex w-12 shrink-0 flex-col items-center gap-1 pt-1">
             {appTools.map(({ key, label, Icon, href, onClick }) =>
               href ? (
                 <Link
@@ -5972,7 +5856,7 @@ export function WebmailApp({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Keyboard shortcuts"
+            aria-label={t("keyboardShortcuts")}
             tabIndex={-1}
             ref={(el) => el?.focus()}
             onClick={(e) => e.stopPropagation()}
@@ -5980,13 +5864,13 @@ export function WebmailApp({
             className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-xl border p-5 shadow-[0_8px_24px_rgba(17,24,39,0.18)] text-[var(--env-text)] outline-none"
           >
             <div className="flex items-center justify-between mb-3">
-              <div className="text-[15px] font-semibold">Keyboard shortcuts</div>
+              <div className="text-[15px] font-semibold">{t("keyboardShortcuts")}</div>
               <button
                 type="button"
                 onClick={() => setShortcutHelpOpen(false)}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-                aria-label="Close"
-                title="Close"
+                aria-label={t("close")}
+                title={t("close")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -6006,9 +5890,7 @@ export function WebmailApp({
                 </div>
               ))}
             </div>
-            <p className="mt-4 text-[12px] text-[var(--env-muted)]">
-              You can turn shortcuts off in Settings, Keyboard shortcuts.
-            </p>
+            <p className="mt-4 text-[12px] text-[var(--env-muted)]">{t("youCanTurnShortcutsOff")}</p>
           </div>
         </div>
       )}
@@ -6021,7 +5903,7 @@ export function WebmailApp({
           <form
             role="dialog"
             aria-modal="true"
-            aria-label={timePicker.mode === "snooze" ? "Snooze until" : "Remind me"}
+            aria-label={timePicker.mode === "snooze" ? t("snoozeUntil") : t("remindMe")}
             onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
@@ -6039,7 +5921,7 @@ export function WebmailApp({
             className="w-full max-w-sm rounded-xl border p-5 shadow-[0_8px_24px_rgba(17,24,39,0.18)] text-[var(--env-text)] space-y-4"
           >
             <div className="text-[15px] font-semibold">
-              {timePicker.mode === "snooze" ? "Snooze until" : "Remind me"}
+              {timePicker.mode === "snooze" ? t("snoozeUntil") : t("remindMe")}
             </div>
             <input
               type="datetime-local"
@@ -6056,14 +5938,12 @@ export function WebmailApp({
                 type="button"
                 onClick={() => setTimePicker(null)}
                 className="px-3 py-1.5 rounded-lg text-sm font-medium text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-              >
-                Cancel
-              </button>
+              >{t("cancel")}</button>
               <button
                 type="submit"
                 className="px-3.5 py-1.5 rounded-lg btn-zinq-primary text-sm font-semibold cursor-pointer"
               >
-                {timePicker.mode === "snooze" ? "Snooze" : "Set reminder"}
+                {timePicker.mode === "snooze" ? t("snooze") : t("setReminder")}
               </button>
             </div>
           </form>
@@ -6095,17 +5975,13 @@ export function WebmailApp({
 
       {undoState && (
         <div className="fixed bottom-20 md:bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg flex items-center gap-3">
-          <span>
-            Sending to {undoState.to[0]} in {undoState.remaining}s...
-          </span>
+          <span>{t("sendingToToInRemaining", { to: undoState.to[0], remaining: undoState.remaining })}</span>
           <button
             type="button"
             onClick={() => void handleUndoSend()}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8693A] text-[#11151B] font-semibold hover:bg-[#D2582B]"
           >
-            <Undo2 className="w-3.5 h-3.5" />
-            Undo
-          </button>
+            <Undo2 className="w-3.5 h-3.5" />{t("undo")}</button>
         </div>
       )}
 
@@ -6217,8 +6093,8 @@ export function WebmailApp({
           return (
             <RowContextMenu x={rowMenu.x} y={rowMenu.y} items={items} onClose={closeRowMenu}>
               {rowMenu.view === "snooze" ? (
-                <div role="group" aria-label="Snooze until">
-                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">Snooze until</div>
+                <div role="group" aria-label={t("snoozeUntil")}>
+                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">{t("snoozeUntil")}</div>
                   {snoozeChoices().map((choice) => (
                     <button
                       key={choice.id}
@@ -6250,7 +6126,7 @@ export function WebmailApp({
                     className="w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-left cursor-pointer hover:bg-[var(--env-row-hover)] focus-visible:bg-[var(--env-row-hover)] outline-none"
                   >
                     <CalendarClock className="h-4 w-4 opacity-70" />
-                    <span>Pick date and time</span>
+                    <span>{t("pickDateAndTime")}</span>
                   </button>
                 </div>
               ) : rowMenu.view === "move" || rowMenu.view === "label" ? (
@@ -6308,10 +6184,10 @@ export function WebmailApp({
             setComposeOpen(true);
           }}
           className="md:hidden fixed right-4 bottom-20 z-30 h-14 pl-4 pr-5 rounded-xl btn-zinq-primary shadow-lg flex items-center gap-2 font-semibold text-sm cursor-pointer"
-          aria-label="New message"
+          aria-label={t("newMessage")}
         >
           <PenSquare className="h-5 w-5" />
-          <span>New</span>
+          <span>{t("new")}</span>
         </button>
       )}
 
@@ -6329,7 +6205,7 @@ export function WebmailApp({
           className="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
         >
           <Menu className="h-5 w-5" />
-          <span>Folders</span>
+          <span>{t("folders")}</span>
         </button>
         <button
           type="button"
@@ -6341,7 +6217,7 @@ export function WebmailApp({
           }`}
         >
           <Inbox className="h-5 w-5" />
-          <span>Inbox</span>
+          <span>{t("inbox")}</span>
         </button>
         <button
           type="button"
@@ -6349,14 +6225,14 @@ export function WebmailApp({
           className="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
         >
           <Search className="h-5 w-5" />
-          <span>Search</span>
+          <span>{t("search")}</span>
         </button>
         <a
           href="/settings"
           className="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
         >
           <Settings className="h-5 w-5" />
-          <span>Settings</span>
+          <span>{t("settings")}</span>
         </a>
       </nav>
     </div>

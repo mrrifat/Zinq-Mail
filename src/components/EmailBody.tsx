@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-html";
@@ -433,6 +434,7 @@ export function EmailBody({
   warnTrackedLinks = true,
   onStopWarningTrackedLinks,
 }: EmailBodyProps) {
+  const t = useTranslations("reader");
   const frameRef = useRef<HTMLIFrameElement>(null);
   const measuringRef = useRef(false);
   const [height, setHeight] = useState(40);
@@ -613,7 +615,7 @@ export function EmailBody({
                 type="button"
                 onClick={() => setShowTrackerList((v) => !v)}
                 aria-expanded={showTrackerList}
-                title="See who was tracking this email"
+                title={t("seeWhoWasTrackingThis")}
                 className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 text-[11px] font-medium cursor-pointer hover:bg-emerald-500/15"
               >
                 {privacy.blockedTrackers > 0
@@ -626,9 +628,7 @@ export function EmailBody({
               </button>
             )}
             {remote && !showRemote && (
-              <span>
-                External images are hidden to protect your privacy.
-              </span>
+              <span>{t("externalImagesAreHiddenTo")}</span>
             )}
           </div>
           {remote && !showRemote && (
@@ -637,9 +637,7 @@ export function EmailBody({
                 type="button"
                 onClick={() => setRemoteAllowedFor(htmlBody)}
                 className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
-              >
-                Show images via proxy
-              </button>
+              >{t("showImagesViaProxy")}</button>
               {onAlwaysShowRemote && (
                 <button
                   type="button"
@@ -648,9 +646,7 @@ export function EmailBody({
                     onAlwaysShowRemote();
                   }}
                   className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
-                >
-                  Always show from this sender
-                </button>
+                >{t("alwaysShowFromThisSender")}</button>
               )}
             </div>
           )}
@@ -679,13 +675,8 @@ export function EmailBody({
             className="w-full max-w-sm rounded-xl bg-[var(--env-card-bg)] ring-1 ring-[var(--env-card-border)] p-5 text-[var(--env-text,inherit)] shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="zq-tracked-link-title" className="text-[15px] font-semibold">
-              This link is tracked
-            </h2>
-            <p className="mt-2 text-[13px] text-[var(--env-muted)]">
-              It goes through {pendingLink.company}&apos;s click tracker first, so the sender will know you clicked it.
-              Zinq can&apos;t see where it leads until it is opened.
-            </p>
+            <h2 id="zq-tracked-link-title" className="text-[15px] font-semibold">{t("thisLinkIsTracked")}</h2>
+            <p className="mt-2 text-[13px] text-[var(--env-muted)]">{t("itGoesThroughCompanyS", { company: pendingLink.company })}</p>
             {(() => {
               const { host, rest } = shortLinkParts(pendingLink.href);
               return (
@@ -703,7 +694,7 @@ export function EmailBody({
                     onClick={() => setShowFullLink((v) => !v)}
                     className="mt-1 text-[12px] text-[var(--env-accent)] hover:underline cursor-pointer"
                   >
-                    {showFullLink ? "Hide full link" : "Show full link"}
+                    {showFullLink ? t("hideFullLink") : t("showFullLink")}
                   </button>
                 </div>
               );
@@ -715,9 +706,7 @@ export function EmailBody({
                   checked={dontAskAgain}
                   onChange={(e) => setDontAskAgain(e.target.checked)}
                   className="h-4 w-4 accent-[var(--env-accent)]"
-                />
-                Don&apos;t ask again
-              </label>
+                />{t("donTAskAgain")}</label>
             )}
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -725,9 +714,7 @@ export function EmailBody({
                 autoFocus
                 onClick={() => setPendingLink(null)}
                 className="rounded-lg px-3 py-1.5 text-[13px] font-medium hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-              >
-                Don&apos;t open
-              </button>
+              >{t("donTOpen")}</button>
               <button
                 type="button"
                 onClick={() => {
@@ -736,9 +723,7 @@ export function EmailBody({
                   setPendingLink(null);
                 }}
                 className="rounded-lg bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] px-3 py-1.5 text-[13px] font-medium text-white cursor-pointer"
-              >
-                Open anyway
-              </button>
+              >{t("openAnyway")}</button>
             </div>
           </div>
         </div>
@@ -746,7 +731,7 @@ export function EmailBody({
       <iframe
         key={showRemote ? "remote" : "blocked"}
         ref={frameRef}
-        title="Email content"
+        title={t("emailContent")}
         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
         srcDoc={srcDoc}
         style={{ height }}
@@ -757,8 +742,8 @@ export function EmailBody({
           type="button"
           onClick={() => setQuotedOpenFor(showQuoted ? null : htmlBody || textBody)}
           aria-expanded={showQuoted}
-          title={showQuoted ? "Hide earlier messages" : "Show earlier messages"}
-          aria-label={showQuoted ? "Hide earlier messages" : "Show earlier messages"}
+          title={showQuoted ? t("hideEarlierMessages") : t("showEarlierMessages")}
+          aria-label={showQuoted ? t("hideEarlierMessages") : t("showEarlierMessages")}
           className="mt-1 inline-flex h-5 items-center rounded-full bg-[var(--env-row-hover)] px-2 text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer transition-colors"
         >
           <MoreHorizontal className="h-4 w-4" />

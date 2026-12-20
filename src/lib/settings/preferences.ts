@@ -1,3 +1,4 @@
+import { LOCALE_CODES } from "../../i18n/locales";
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
 
@@ -24,7 +25,7 @@ export const signatureItemSchema = z.object({
 export const userPreferencesSchema = z.object({
   // 1. Account
   timezone: z.string().min(1).max(80).default("UTC"),
-  language: z.enum(["en", "zh", "ar"]).default("en"),
+  language: z.enum(LOCALE_CODES).default("en"),
   dateFormat: z.enum(["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"]).default("YYYY-MM-DD"),
   timeFormat: z.enum(["12h", "24h"]).default("12h"),
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useRef, useState } from "react";
 import { ZinqSelect } from "./ZinqSelect";
 import {
@@ -148,6 +149,7 @@ export function ComposeModal({
   onSent,
   onUndoPending,
 }: ComposeModalProps) {
+  const t = useTranslations("compose");
   const [minimized, setMinimized] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [showFormatting, setShowFormatting] = useState(false);
@@ -727,7 +729,7 @@ export function ComposeModal({
       >
         <span className="min-w-0">
           <span className="text-sm font-semibold truncate block">
-            {subject.trim() || "New message"}
+            {subject.trim() || t("newMessage")}
           </span>
         </span>
         <div className="flex items-center gap-1 text-[var(--env-muted)]">
@@ -739,8 +741,8 @@ export function ComposeModal({
               setExpanded(false);
             }}
             className="p-1.5 rounded-md hover:bg-[var(--env-row-hover)] hover:text-[var(--env-fg)] transition cursor-pointer"
-            title="Minimize"
-            aria-label="Minimize"
+            title={t("minimize")}
+            aria-label={t("minimize")}
           >
             <Minimize2 className="h-3.5 w-3.5" />
           </button>
@@ -752,8 +754,8 @@ export function ComposeModal({
               setMinimized(false);
             }}
             className="p-1.5 rounded-md hover:bg-[var(--env-row-hover)] hover:text-[var(--env-fg)] transition cursor-pointer"
-            title="Expand"
-            aria-label="Expand"
+            title={t("expand")}
+            aria-label={t("expand")}
           >
             <Maximize2 className="h-3.5 w-3.5" />
           </button>
@@ -764,8 +766,8 @@ export function ComposeModal({
               closeAndSave();
             }}
             className="p-1.5 rounded-md hover:bg-[var(--env-row-hover)] hover:text-[var(--env-fg)] transition cursor-pointer"
-            title="Close and save draft"
-            aria-label="Close"
+            title={t("closeAndSaveDraft")}
+            aria-label={t("close")}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -780,10 +782,10 @@ export function ComposeModal({
             className="divide-y divide-[var(--env-card-border)] text-sm border-b"
           >
             <div className="px-4 py-2 flex items-center gap-2 text-xs text-[var(--env-muted)]">
-              <span className="w-11 shrink-0 font-medium">From</span>
+              <span className="w-11 shrink-0 font-medium">{t("from")}</span>
               {addresses.length > 1 ? (
                 <ZinqSelect
-                  aria-label="Send from address"
+                  aria-label={t("sendFromAddress")}
                   size="xs"
                   className="min-w-[220px]"
                   value={selectedFrom}
@@ -801,9 +803,7 @@ export function ComposeModal({
             </div>
 
             <div className="px-4 py-2 flex items-center gap-2">
-              <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">
-                To
-              </span>
+              <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">{t("to")}</span>
               <EmailAutocompleteInput
                 ariaLabel="To recipients"
                 value={to}
@@ -815,17 +815,13 @@ export function ComposeModal({
                 type="button"
                 onClick={() => setShowCcBcc(!showCcBcc)}
                 className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-accent-ink)] shrink-0 cursor-pointer transition"
-              >
-                Cc/Bcc
-              </button>
+              >{t("ccBcc")}</button>
             </div>
 
             {showCcBcc && (
               <>
                 <div className="px-4 py-2 flex items-center gap-2">
-                  <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">
-                    Cc
-                  </span>
+                  <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">{t("cc")}</span>
                   <EmailAutocompleteInput
                     ariaLabel="Cc recipients"
                     value={cc}
@@ -835,9 +831,7 @@ export function ComposeModal({
                   />
                 </div>
                 <div className="px-4 py-2 flex items-center gap-2">
-                  <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">
-                    Bcc
-                  </span>
+                  <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">{t("bcc")}</span>
                   <EmailAutocompleteInput
                     ariaLabel="Bcc recipients"
                     value={bcc}
@@ -854,20 +848,18 @@ export function ComposeModal({
                 type="text"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="Subject"
+                placeholder={t("subject")}
                 className="flex-1 bg-transparent text-[14px] font-semibold text-[var(--env-text)] dark:text-white focus:outline-none"
               />
               {pgpWillEncrypt && (
                 <span
-                  title="Every recipient has a PGP key, so this message will be encrypted. The subject line is not encrypted."
+                  title={t("everyRecipientHasAPgp")}
                   className="inline-flex items-center gap-1 shrink-0 text-[12px] font-medium text-emerald-700 dark:text-emerald-400"
                 >
                   <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                     <rect x="4" y="11" width="16" height="10" rx="2" />
                     <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                  </svg>
-                  Encrypted
-                </span>
+                  </svg>{t("encrypted")}</span>
               )}
             </div>
           </div>
@@ -885,16 +877,12 @@ export function ComposeModal({
             >
               <span>{sendCheck.message}</span>
               <span className="flex items-center gap-3">
-                <button type="button" onClick={() => setSendCheck(null)} className="font-medium underline cursor-pointer">
-                  Go back
-                </button>
+                <button type="button" onClick={() => setSendCheck(null)} className="font-medium underline cursor-pointer">{t("goBack")}</button>
                 <button
                   type="button"
                   onClick={() => void handleSubmit(false, sendCheck.sendAt, true)}
                   className="font-semibold underline cursor-pointer"
-                >
-                  Send anyway
-                </button>
+                >{t("sendAnyway")}</button>
               </span>
             </div>
           )}
@@ -916,7 +904,7 @@ export function ComposeModal({
                 void handleSubmit(false);
               }
             }}
-            placeholder="Write your message"
+            placeholder={t("writeYourMessage")}
             className="flex-1 w-full p-4 bg-transparent text-sm text-[var(--env-text)] resize-none focus:outline-none leading-relaxed"
           />
 
@@ -926,7 +914,7 @@ export function ComposeModal({
                 <span
                   key={u.key}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-xs text-slate-700 dark:text-zinc-200"
-                  title="Too big to attach, so it's sent as a download link"
+                  title={t("tooBigToAttachSo")}
                 >
                   <LinkIcon className="h-3 w-3 text-slate-400" />
                   <span className="max-w-[140px] truncate">{u.filename}</span>
@@ -939,7 +927,7 @@ export function ComposeModal({
                       setBigUploads((prev) => prev.filter((x) => x.key !== u.key))
                     }
                     className="text-slate-400 hover:text-red-500"
-                    title="Cancel upload"
+                    title={t("cancelUpload")}
                     aria-label={`Cancel upload of ${u.filename}`}
                   >
                     <X className="h-3 w-3" />
@@ -983,8 +971,8 @@ export function ComposeModal({
                 type="button"
                 onClick={() => applyWrap("**")}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                title="Bold"
-                aria-label="Bold"
+                title={t("bold")}
+                aria-label={t("bold")}
               >
                 <Bold className="h-3.5 w-3.5" />
               </button>
@@ -992,8 +980,8 @@ export function ComposeModal({
                 type="button"
                 onClick={() => applyWrap("_")}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                title="Italic"
-                aria-label="Italic"
+                title={t("italic")}
+                aria-label={t("italic")}
               >
                 <Italic className="h-3.5 w-3.5" />
               </button>
@@ -1001,8 +989,8 @@ export function ComposeModal({
                 type="button"
                 onClick={() => applyWrap("\n• ", "")}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                title="Bullet list"
-                aria-label="Bullet list"
+                title={t("bulletList")}
+                aria-label={t("bulletList")}
               >
                 <List className="h-3.5 w-3.5" />
               </button>
@@ -1010,8 +998,8 @@ export function ComposeModal({
                 type="button"
                 onClick={() => applyWrap("\n> ", "")}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                title="Quote"
-                aria-label="Quote"
+                title={t("quote")}
+                aria-label={t("quote")}
               >
                 <Quote className="h-3.5 w-3.5" />
               </button>
@@ -1019,8 +1007,8 @@ export function ComposeModal({
                 type="button"
                 onClick={() => applyWrap("[", "](https://)")}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                title="Insert link"
-                aria-label="Insert link"
+                title={t("insertLink")}
+                aria-label={t("insertLink")}
               >
                 <Link2 className="h-3.5 w-3.5" />
               </button>
@@ -1058,11 +1046,11 @@ export function ComposeModal({
                   type="button"
                   disabled={sending}
                   onClick={() => handleSubmit(false)}
-                  title="Send (⌘/Ctrl + Enter)"
+                  title={t("sendCtrlEnter")}
                   className="h-9 px-3.5 rounded-l-md btn-zinq-primary text-[13px] font-medium flex items-center gap-1.5 transition cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  {sending ? "Sending..." : "Send"}
+                  {sending ? t("sending") : t("send")}
                 </button>
                 <button
                   type="button"
@@ -1071,8 +1059,8 @@ export function ComposeModal({
                     setShowScheduleMenu((v) => !v);
                     setShowTemplatesMenu(false);
                   }}
-                  title="Send options"
-                  aria-label="Send options"
+                  title={t("sendOptions")}
+                  aria-label={t("sendOptions")}
                   className="h-9 px-2 rounded-r-md btn-zinq-primary border-l border-black/15 transition cursor-pointer"
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -1087,13 +1075,9 @@ export function ComposeModal({
                     className="absolute left-0 bottom-full mb-2 w-64 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-2 z-50 space-y-1"
                   >
                     <div className="px-2 py-1 text-[12px] font-medium text-[var(--env-muted)] flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5" />
-                      Schedule send
-                    </div>
+                      <Clock className="w-3.5 h-3.5" />{t("scheduleSend")}</div>
                     {showTheirTime && (
-                      <div className="px-2 pb-1 text-[11.5px] text-[var(--env-muted)]">
-                        It&apos;s {clockAtOffset(new Date(), theirOffset!)} for {firstRecipient}
-                      </div>
+                      <div className="px-2 pb-1 text-[11.5px] text-[var(--env-muted)]">{t("itS")}{" "}{clockAtOffset(new Date(), theirOffset!)}{" "}{t("forFirstrecipient", { firstRecipient: firstRecipient })}</div>
                     )}
                     {showTheirTime && theirMorning && (
                       <button
@@ -1102,11 +1086,9 @@ export function ComposeModal({
                         className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer"
                       >
                         <span className="flex items-center gap-1.5">
-                          <Globe className="h-3.5 w-3.5 text-[var(--env-muted)]" />
-                          Their morning, 9:00 AM
-                        </span>
+                          <Globe className="h-3.5 w-3.5 text-[var(--env-muted)]" />{t("theirMorning900Am")}</span>
                         <span className="block text-[11.5px] text-[var(--env-muted)] pl-5">
-                          {theirMorning.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })} your time ·{" "}
+                          {theirMorning.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}{" "}{t("yourTime")}{" "}
                           {formatOffset(theirOffset!)}
                         </span>
                       </button>
@@ -1138,17 +1120,13 @@ export function ComposeModal({
                           }
                         }}
                         className="w-full py-1.5 rounded-md btn-zinq-primary text-xs font-medium cursor-pointer"
-                      >
-                        Schedule custom time
-                      </button>
+                      >{t("scheduleCustomTime")}</button>
                     </div>
                     {followUpAllowed && (
                       <div className="pt-1.5 mt-1.5 border-t border-[var(--env-card-border)] px-1 space-y-1">
-                        <div className="px-1 text-[12px] font-medium text-[var(--env-muted)]">
-                          Follow-up reminder
-                        </div>
+                        <div className="px-1 text-[12px] font-medium text-[var(--env-muted)]">{t("followUpReminder")}</div>
                         <ZinqSelect
-                          aria-label="Remind if no reply"
+                          aria-label={t("remindIfNoReply")}
                           size="xs"
                           align="right"
                           className="w-full"
@@ -1173,11 +1151,10 @@ export function ComposeModal({
                   type="button"
                   onClick={() => setShowScheduleMenu(true)}
                   className="h-8 px-2 rounded-md text-[12px] text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] inline-flex items-center gap-1 cursor-pointer"
-                  title="Schedule it for their morning"
+                  title={t("scheduleItForTheirMorning")}
                 >
                   <Globe className="h-3.5 w-3.5" />
-                  {clockAtOffset(new Date(), theirOffset!)} for them
-                </button>
+                  {clockAtOffset(new Date(), theirOffset!)}{" "}{t("forThem")}</button>
               )}
 
               <button
@@ -1188,12 +1165,10 @@ export function ComposeModal({
                     ? "bg-[var(--env-row-hover)] text-current"
                     : "text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                 }`}
-                title="Formatting options"
-                aria-label="Formatting options"
+                title={t("formattingOptions")}
+                aria-label={t("formattingOptions")}
                 aria-pressed={showFormatting}
-              >
-                Aa
-              </button>
+              >{t("aa")}</button>
 
               {aiStatus?.available && (
                 <button
@@ -1204,12 +1179,12 @@ export function ComposeModal({
                       ? "bg-[var(--env-row-hover)] text-current"
                       : "text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
                   }`}
-                  title={initial?.inReplyTo ? "Help me reply" : "Help me write"}
-                  aria-label={initial?.inReplyTo ? "Help me reply" : "Help me write"}
+                  title={initial?.inReplyTo ? t("helpMeReply") : t("helpMeWrite")}
+                  aria-label={initial?.inReplyTo ? t("helpMeReply") : t("helpMeWrite")}
                   aria-pressed={showAiWriter}
                 >
                   <PenLine className="h-4 w-4" />
-                  <span className="hidden sm:inline">Write with AI</span>
+                  <span className="hidden sm:inline">{t("writeWithAi")}</span>
                 </button>
               )}
 
@@ -1224,8 +1199,8 @@ export function ComposeModal({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                title="Attach files"
-                aria-label="Attach files"
+                title={t("attachFiles")}
+                aria-label={t("attachFiles")}
               >
                 <Paperclip className="h-4 w-4" />
               </button>
@@ -1235,8 +1210,8 @@ export function ComposeModal({
                 disabled={sending}
                 onClick={() => handleSubmit(true)}
                 className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                title="Save as draft"
-                aria-label="Save as draft"
+                title={t("saveAsDraft")}
+                aria-label={t("saveAsDraft")}
               >
                 <Save className="h-4 w-4" />
               </button>
@@ -1250,8 +1225,8 @@ export function ComposeModal({
                     setShowScheduleMenu(false);
                   }}
                   className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                  title="Email templates"
-                  aria-label="Email templates"
+                  title={t("emailTemplates")}
+                  aria-label={t("emailTemplates")}
                 >
                   <FileText className="h-4 w-4" />
                 </button>
@@ -1265,14 +1240,10 @@ export function ComposeModal({
                   >
                     {selectedSharedAddress && (
                       <>
-                        <div className="px-2 py-1 text-[12px] font-medium text-[var(--env-accent-ink)]">
-                          Shared responses ({selectedSharedAddress.address})
-                        </div>
+                        <div className="px-2 py-1 text-[12px] font-medium text-[var(--env-accent-ink)]">{t("sharedResponsesAddress", { address: selectedSharedAddress.address })}</div>
                         <div className="max-h-32 overflow-y-auto space-y-0.5">
                           {sharedTemplates.length === 0 ? (
-                            <p className="px-2 py-1.5 text-xs text-[var(--env-muted)]">
-                              No shared responses yet.
-                            </p>
+                            <p className="px-2 py-1.5 text-xs text-[var(--env-muted)]">{t("noSharedResponsesYet")}</p>
                           ) : (
                             sharedTemplates.map((tpl) => (
                               <button
@@ -1292,14 +1263,10 @@ export function ComposeModal({
                         <div className="border-t border-[var(--env-card-border)] my-1" />
                       </>
                     )}
-                    <div className="px-2 py-1 text-[12px] font-medium text-[var(--env-muted)]">
-                      Insert template
-                    </div>
+                    <div className="px-2 py-1 text-[12px] font-medium text-[var(--env-muted)]">{t("insertTemplate")}</div>
                     <div className="max-h-40 overflow-y-auto space-y-0.5">
                       {templates.length === 0 ? (
-                        <p className="px-2 py-2 text-xs text-[var(--env-muted)]">
-                          No templates saved yet.
-                        </p>
+                        <p className="px-2 py-2 text-xs text-[var(--env-muted)]">{t("noTemplatesSavedYet")}</p>
                       ) : (
                         templates.map((tpl) => (
                           <button
@@ -1318,7 +1285,7 @@ export function ComposeModal({
                         type="text"
                         value={newTemplateName}
                         onChange={(e) => setNewTemplateName(e.target.value)}
-                        placeholder="Save draft as template..."
+                        placeholder={t("saveDraftAsTemplate")}
                         className="flex-1 min-w-0 px-2 py-1 rounded-md border border-[var(--env-card-border)] bg-transparent text-xs"
                       />
                       <button
@@ -1326,8 +1293,8 @@ export function ComposeModal({
                         disabled={savingTemplate || !newTemplateName.trim()}
                         onClick={() => void handleSaveAsTemplate()}
                         className="p-1.5 rounded-md btn-zinq-primary"
-                        title="Save template"
-                        aria-label="Save template"
+                        title={t("saveTemplate")}
+                        aria-label={t("saveTemplate")}
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -1341,8 +1308,8 @@ export function ComposeModal({
               type="button"
               onClick={onClose}
               className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition cursor-pointer"
-              title="Discard"
-              aria-label="Discard"
+              title={t("discard")}
+              aria-label={t("discard")}
             >
               <Trash2 className="h-4 w-4" />
             </button>

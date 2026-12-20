@@ -1,5 +1,6 @@
 "use client";
 
+import { syncLocaleCookie } from "@/i18n/client";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -263,6 +264,7 @@ function SettingsPageInner() {
         if (prefRes.ok) {
           const d = await prefRes.json();
           if (active && d.preferences) {
+            syncLocaleCookie(d.preferences.language);
             // Match the inbox's device appearance rather than an older account preference.
             const deviceAppearance = localStorage.getItem("zinq_theme_id")
               ? { themeId: resolveActiveTheme(), followSystemDark: resolveStarlightMode() === "system" }
@@ -357,6 +359,7 @@ function SettingsPageInner() {
         applyMotion(data.preferences.motion);
         setSavedPrefs(data.preferences);
         setDraftPrefs(data.preferences);
+        syncLocaleCookie(data.preferences.language);
         localStorage.setItem("zinq_density", data.preferences.density);
         localStorage.setItem(
           "zinq_layout",
