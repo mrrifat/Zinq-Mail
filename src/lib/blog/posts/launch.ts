@@ -11,7 +11,7 @@ export const launchPost: BlogPost = {
     "Zinq Mail is now open: open-source business email on your own domain at one flat price, not per user. Here is why we built it and what you get.",
   tag: "news",
   date: "2026-12-12",
-  author: "The Zinq Mail Team",
+  author: "Zinq Mail team",
   readMinutes: 5,
   faq: [
     { q: "What is Zinq Mail?", a: "Zinq Mail is business email on your own domain, with one flat price for a band of mailboxes instead of a fee per person. It's open source (AGPL-3.0), so you can use our hosted Zinq Cloud or run it on your own server." },

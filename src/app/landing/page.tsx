@@ -15,7 +15,6 @@ import {
 import { COMPARISONS } from "@/lib/marketing/comparisons";
 import { FREE_MAIL_ENABLED } from "@/lib/marketing/flags";
 import { SITE_URL } from "@/lib/marketing/site";
-import { LEGAL_OPERATOR } from "@/lib/legal/content";
 
 const SITE = SITE_URL;
 
@@ -371,31 +370,30 @@ export default function LandingPage() {
         </section>
 
         {/* ---------------------------------------------------------- */}
-        {/* Privacy and security                                       */}
+        {/* Inbox features and security                                */}
         {/* ---------------------------------------------------------- */}
-        <section aria-labelledby="privacy-heading" className="border-t border-[#E5E7EB] bg-white py-16 sm:py-24">
+        <section aria-labelledby="inbox-heading" className="border-t border-[#E5E7EB] bg-white py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <h2
-                id="privacy-heading"
+                id="inbox-heading"
                 className="font-display text-[32px] font-semibold leading-[1.18] tracking-[-0.015em]"
               >
-                Paid for by customers, not by ads
+                Less noise, more control
               </h2>
               <p className="mt-3 text-[16px] leading-relaxed text-[#4B5563]">
-                Your plan is our only income, so there is no reason to read,
-                profile or sell your mail. Protection is on from the first day.
+                The inbox tools people ask for most, built into Zinq webmail.
               </p>
             </div>
 
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
-                ["No ads, no profiling", "No ads in webmail or in your emails. Your mail is never used for advertising or to train AI."],
-                ["Servers in the EU", "Zinq runs on servers in Denmark. New teams keep stored mail in the EU unless they pick the US."],
-                ["Trackers blocked", "Images load through our servers so senders don't see your IP address, and known tracking pixels are removed."],
-                ["Passkeys and 2FA", "Sign in with Face ID, Touch ID or a security key, and get an alert for every new device."],
-                ["Phishing and virus checks", "Every message and attachment is scanned, and mail that fakes its sender gets a clear warning."],
-                ["PGP in one click", "Turn on encryption and Zinq handles the keys. It works with Proton, Thunderbird and other OpenPGP apps."],
+                ["Screener for new senders", "Turn it on and mail from someone new waits until you say yes. Say no and their mail goes straight to Spam."],
+                ["Inbox sorted into tabs", "Primary, Updates, Promotions, Social and Newsletters. Replies to your own threads always stay in Primary."],
+                ["Snooze and reminders", "Hide a message until later today, tomorrow morning or next week, and it comes back to the top on time."],
+                ["Undo send and send later", "Take back a message in the first seconds, or schedule it for when the other person is at their desk."],
+                ["Follow-up nudges", "If nobody answers something you sent, Zinq reminds you to follow up."],
+                ["Search that finds it", "Search by sender, subject, folder, label or file name, and save the searches you use every week."],
               ].map(([t, d]) => (
                 <li key={t} className="rounded-3xl mk-card bg-[#F8F9FB] p-6">
                   <h3 className="text-[15px] font-semibold text-[#111827]">{t}</h3>
@@ -403,6 +401,19 @@ export default function LandingPage() {
                 </li>
               ))}
             </ul>
+
+            <dl className="mt-14 grid gap-x-8 gap-y-8 sm:grid-cols-3">
+              {[
+                ["Passkeys and 2FA", "Sign in with Face ID, Touch ID or a security key, and get an alert for every new device."],
+                ["Phishing and virus checks", "Every message and attachment is scanned, and mail that fakes its sender gets a clear warning."],
+                ["PGP in one click", "Turn on encryption and Zinq handles the keys. It works with Proton, Thunderbird and other OpenPGP apps."],
+              ].map(([t, d]) => (
+                <div key={t} className="border-t border-[#E5E7EB] pt-5">
+                  <dt className="text-[15px] font-semibold text-[#111827]">{t}</dt>
+                  <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">{d}</dd>
+                </div>
+              ))}
+            </dl>
 
             <p className="mt-8 text-[14px] text-[#4B5563]">
               We only list what is in place today.{" "}
@@ -635,13 +646,6 @@ export default function LandingPage() {
                 </dd>
               </div>
               <div className="border-t border-[#E5E7EB] pt-5">
-                <dt className="text-[15px] font-semibold text-[#111827]">Leave whenever you want</dt>
-                <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
-                  Your mail stays in standard formats. Download your whole
-                  mailbox from Settings at any time, on every plan.
-                </dd>
-              </div>
-              <div className="border-t border-[#E5E7EB] pt-5">
                 <dt className="text-[15px] font-semibold text-[#111827]">Try before you pay</dt>
                 <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
                   14 days free with no card. Nothing is charged unless you
@@ -652,19 +656,23 @@ export default function LandingPage() {
                 </dd>
               </div>
               <div className="border-t border-[#E5E7EB] pt-5">
-                <dt className="text-[15px] font-semibold text-[#111827]">Know who runs it</dt>
+                <dt className="text-[15px] font-semibold text-[#111827]">Check that it&apos;s up</dt>
                 <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
-                  Zinq Mail is built and run by {LEGAL_OPERATOR} in Dhaka,
-                  Bangladesh, named in our{" "}
-                  <Link href="/terms" className="font-medium text-[#B4481C] hover:underline">
-                    Terms
-                  </Link>
-                  . You can
-                  see whether the service is up on the{" "}
+                  Our{" "}
                   <Link href="/status" className="font-medium text-[#B4481C] hover:underline">
                     status page
-                  </Link>
-                  .
+                  </Link>{" "}
+                  shows live service health, so you never have to guess.
+                </dd>
+              </div>
+              <div className="border-t border-[#E5E7EB] pt-5">
+                <dt className="text-[15px] font-semibold text-[#111827]">Talk to the team</dt>
+                <dd className="mt-1.5 text-[14px] leading-relaxed text-[#4B5563]">
+                  Questions go to{" "}
+                  <a href="mailto:support@zinqmail.com" className="font-medium text-[#B4481C] hover:underline">
+                    support@zinqmail.com
+                  </a>
+                  , and the Zinq Mail team answers.
                 </dd>
               </div>
             </dl>
