@@ -247,6 +247,42 @@ test("Screener: holds only first-time senders, and only when switched on", () =>
   assert.equal(screener.screenerCounts(db, userId).total, 0);
 });
 
+test("Screener: mail apps don't see waiting mail, and get a new UID when it is let in", () => {
+  const { db, userId } = seedUser();
+  const uidOf = (id: string) =>
+    (db.prepare("SELECT imap_uid FROM messages WHERE id = ?").get(id) as { imap_uid: number }).imap_uid;
+  // Screener off: nothing is hidden from INBOX.
+  assert.equal(screener.imapScreenerFilterSql(db, userId, "inbox"), "");
+  saveUserPreferences(db, userId, { screenerEnabled: true });
+  const filter = screener.imapScreenerFilterSql(db, userId, "inbox");
+  assert.ok(filter.includes("NOT EXISTS"));
+  assert.equal(screener.imapScreenerFilterSql(db, userId, "archive"), "");
+
+  const waiting = addMessage(db, userId, { fromEmail: "first@new.io" });
+  const { ensureMailbox } = require("../src/lib/mail/imap-store") as typeof import("../src/lib/mail/imap-store");
+  ensureMailbox(db, userId, "inbox");
+  addMessage(db, userId, { fromEmail: "later@known.io" });
+  ensureMailbox(db, userId, "inbox"); // a later message got a higher UID
+  const firstUid = uidOf(waiting);
+  assert.ok(firstUid > 0);
+  screener.screenIncomingMessage(db, userId, waiting, "first@new.io");
+  const visible = () =>
+    (db.prepare(`SELECT m.id FROM messages m WHERE m.user_id = ? AND m.folder = 'inbox'${filter}`).all(userId) as Array<{ id: string }>).map((r) => r.id);
+  assert.equal(visible().includes(waiting), false);
+
+  screener.decideScreenerSender(db, userId, "first@new.io", "allow");
+  assert.equal(visible().includes(waiting), true);
+  assert.ok(uidOf(waiting) > firstUid + 1, "let-in mail gets a newer UID than mail that came after it");
+
+  // Switching the Screener off lets everything waiting in.
+  const other = addMessage(db, userId, { fromEmail: "second@new.io" });
+  screener.screenIncomingMessage(db, userId, other, "second@new.io");
+  const before = uidOf(other);
+  assert.equal(screener.releaseAllScreenerPending(db, userId), 1);
+  assert.equal(screener.screenerCounts(db, userId).total, 0);
+  assert.ok(uidOf(other) > before);
+});
+
 test("Download as .eml: safe file names", () => {
   assert.equal(emlFilename("Re: Q4 invoice / final?"), "Re Q4 invoice final.eml");
   assert.equal(emlFilename(""), "message.eml");

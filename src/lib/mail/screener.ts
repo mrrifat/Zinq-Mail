@@ -1,16 +1,17 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { getUserPreferences } from "../settings/preferences";
-import { notifyMailboxChange } from "./imap-store";
+import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 
 /**
  * The Screener: with it switched on, mail from someone writing for the first
  * time waits in "Screener" instead of the inbox until the person says yes
  * (their mail goes to the inbox from now on) or no (blocked, to Spam).
  *
- * Mail stays in the inbox folder in the database, so mail apps (IMAP) still
- * see it; only the webmail inbox holds it back. A row in screener_pending is
- * what marks a message as waiting.
+ * Mail stays in the inbox folder in the database; a row in screener_pending
+ * is what marks a message as waiting. Mail apps (IMAP) hide waiting mail from
+ * INBOX too, and a message gets a new IMAP UID when it is let in, so mail
+ * apps that only fetch "new" UIDs still see it arrive.
  */
 let screenerTablesReady = false;
 export function ensureScreenerTables(db: DatabaseSync): void {
@@ -120,6 +121,45 @@ export const SCREENER_PENDING_SQL =
   "EXISTS (SELECT 1 FROM screener_pending sp WHERE sp.message_id = m.id)";
 
 /**
+ * Extra WHERE clause (alias m) that hides mail waiting in the Screener from a
+ * mail app's INBOX, or "" when nothing is hidden.
+ */
+export function imapScreenerFilterSql(db: DatabaseSync, userId: string, dbFolder: string): string {
+  if (dbFolder !== "inbox") return "";
+  if (!getUserPreferences(db, userId).screenerEnabled) return "";
+  ensureScreenerTables(db);
+  return ` AND NOT ${SCREENER_PENDING_SQL}`;
+}
+
+/** Give messages a fresh UID in their folder so mail apps fetch them as new. */
+function renumberForImap(db: DatabaseSync, userId: string, ids: string[], folder: string): void {
+  const upd = db.prepare("UPDATE messages SET imap_uid = ? WHERE id = ? AND user_id = ? AND folder = ?");
+  for (const id of ids) {
+    upd.run(allocateImapUid(db, userId, folder), id, userId, folder);
+  }
+}
+
+/**
+ * Let all waiting mail into the inbox (used when the Screener is switched
+ * off), so the webmail and mail apps show the same thing.
+ */
+export function releaseAllScreenerPending(db: DatabaseSync, userId: string): number {
+  ensureScreenerTables(db);
+  const rows = db
+    .prepare(
+      `SELECT sp.message_id FROM screener_pending sp JOIN messages m ON m.id = sp.message_id
+       WHERE sp.user_id = ? AND m.folder = 'inbox'`
+    )
+    .all(userId) as Array<{ message_id: string }>;
+  db.prepare("DELETE FROM screener_pending WHERE user_id = ?").run(userId);
+  if (rows.length) {
+    renumberForImap(db, userId, rows.map((r) => r.message_id), "inbox");
+    notifyMailboxChange(userId, "inbox");
+  }
+  return rows.length;
+}
+
+/**
  * The person's answer for a sender. "allow": their waiting mail goes to the
  * inbox and later mail skips the Screener. "block": the sender joins the
  * blocked list and their waiting mail moves to Spam.
@@ -151,14 +191,15 @@ export function decideScreenerSender(
     ).run(crypto.randomUUID(), userId, sender);
     for (const row of pending) {
       db.prepare(
-        "UPDATE messages SET folder = 'spam' WHERE id = ? AND user_id = ? AND folder = 'inbox'"
-      ).run(row.message_id, userId);
+        "UPDATE messages SET folder = 'spam', imap_uid = ? WHERE id = ? AND user_id = ? AND folder = 'inbox'"
+      ).run(allocateImapUid(db, userId, "spam"), row.message_id, userId);
     }
     if (pending.length) {
       notifyMailboxChange(userId, "inbox");
       notifyMailboxChange(userId, "spam");
     }
   } else if (pending.length) {
+    renumberForImap(db, userId, pending.map((r) => r.message_id), "inbox");
     notifyMailboxChange(userId, "inbox");
   }
   return { moved: pending.length };

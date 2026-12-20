@@ -6,6 +6,7 @@ import {
   parsePreferencesPatch,
   saveUserPreferences,
 } from "@/lib/settings/preferences";
+import { releaseAllScreenerPending } from "@/lib/mail/screener";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -47,6 +48,9 @@ export async function PUT(req: NextRequest) {
   const { recoveryEmail: _ignored, ...patch } = parsed.data;
   void _ignored;
   const db = getDb();
+  const wasScreening = getUserPreferences(db, user.id).screenerEnabled;
   const preferences = saveUserPreferences(db, user.id, patch);
+  // Screener switched off: let the waiting mail in, for mail apps too.
+  if (wasScreening && !preferences.screenerEnabled) releaseAllScreenerPending(db, user.id);
   return NextResponse.json({ preferences });
 }

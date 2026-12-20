@@ -25,6 +25,7 @@ import { permanentlyDeleteMessage } from "../lib/mail/message-cleanup";
 import { scanRawMessage } from "../lib/mail/clamav";
 import { readProxyHeader, streamWithPrefix } from "../lib/mail/proxy-protocol";
 import { learnFromMove } from "../lib/mail/spam-learn";
+import { imapScreenerFilterSql } from "../lib/mail/screener";
 
 export interface ImapServerOptions {
   tls?: { key: Buffer; cert: Buffer } | null;
@@ -457,11 +458,13 @@ class ImapSession {
     if (!this.user || !this.selectedFolder) return [];
     const db = getDb();
     ensureMailbox(db, this.user.id, this.selectedFolder.dbFolder);
+    // Mail waiting in the Screener stays out of INBOX until it is let in.
+    const screenerSql = imapScreenerFilterSql(db, this.user.id, this.selectedFolder.dbFolder);
     const rows = db
       .prepare(
-        `SELECT * FROM messages
-         WHERE user_id = ? AND folder = ? AND shared_alias_id = ''
-         ORDER BY imap_uid ASC`
+        `SELECT m.* FROM messages m
+         WHERE m.user_id = ? AND m.folder = ? AND m.shared_alias_id = ''${screenerSql}
+         ORDER BY m.imap_uid ASC`
       )
       .all(this.user.id, this.selectedFolder.dbFolder) as unknown as StoredMessageRow[];
 
@@ -811,8 +814,8 @@ class ImapSession {
         `SELECT
           COUNT(*) as total,
           SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END) as unseen
-         FROM messages
-         WHERE user_id = ? AND folder = ? AND shared_alias_id = ''`
+         FROM messages m
+         WHERE m.user_id = ? AND m.folder = ? AND m.shared_alias_id = ''${imapScreenerFilterSql(db, this.user.id, folderDef.dbFolder)}`
       )
       .get(this.user.id, folderDef.dbFolder) as {
       total: number;
