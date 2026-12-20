@@ -128,6 +128,18 @@ export function SectionPrivacy({
           />
         </SettingRow>
         <SettingRow
+          label="Ask before opening tracked links"
+          htmlFor="privacy-warn-tracked-links"
+          description="Some links can't be cleaned because they go through the sender's click tracker. Zinq warns you first, so you can choose not to open them."
+        >
+          <ToggleSwitch
+            id="privacy-warn-tracked-links"
+            label="Ask before opening tracked links"
+            checked={prefs.warnTrackedLinks}
+            onChange={(v) => onChange({ warnTrackedLinks: v })}
+          />
+        </SettingRow>
+        <SettingRow
           label="Load images automatically"
           htmlFor="privacy-load-images"
           description="Images load through Zinq's private image server, so senders never see your IP address or device. Turn off to be asked first. Images in Spam always wait for you."

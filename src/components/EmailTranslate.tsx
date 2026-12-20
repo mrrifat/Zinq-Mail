@@ -177,6 +177,8 @@ export function TranslatableEmailBody({
   autoShowRemote,
   onAlwaysShowRemote,
   blockTrackers,
+  warnTrackedLinks,
+  onStopWarningTrackedLinks,
 }: {
   messageId: string;
   subject?: string;
@@ -190,6 +192,8 @@ export function TranslatableEmailBody({
   autoShowRemote?: boolean;
   onAlwaysShowRemote?: () => void;
   blockTrackers?: boolean;
+  warnTrackedLinks?: boolean;
+  onStopWarningTrackedLinks?: () => void;
 }) {
   const [languages, setLanguages] = useState<TranslateLanguage[]>([]);
   const [target, setTarget] = useState("");
@@ -482,6 +486,8 @@ export function TranslatableEmailBody({
           autoShowRemote={autoShowRemote}
           onAlwaysShowRemote={onAlwaysShowRemote}
           blockTrackers={blockTrackers}
+          warnTrackedLinks={warnTrackedLinks}
+          onStopWarningTrackedLinks={onStopWarningTrackedLinks}
         />
       </div>
     </>

@@ -19,6 +19,21 @@ interface EmailBodyProps {
   onAlwaysShowRemote?: () => void;
   /** Remove tracking pixels and clean tracked links. On unless the reader turned it off. */
   blockTrackers?: boolean;
+  /** Ask before opening a link that still goes through a click tracker. On unless the reader turned it off. */
+  warnTrackedLinks?: boolean;
+  /** The reader ticked "Don't ask again" on the tracked-link warning. */
+  onStopWarningTrackedLinks?: () => void;
+}
+
+/** A long tracker link shown short: the site, then a trimmed path. */
+export function shortLinkParts(href: string): { host: string; rest: string } {
+  try {
+    const url = new URL(href);
+    const rest = url.pathname === "/" && !url.search ? "" : url.pathname + (url.search ? "?…" : "");
+    return { host: url.hostname.replace(/^www\./, ""), rest: rest.length > 40 ? rest.slice(0, 39) + "…" : rest };
+  } catch {
+    return { host: href.length > 60 ? href.slice(0, 59) + "…" : href, rest: "" };
+  }
 }
 
 function describeHit(hit: TrackerHit): string {
@@ -415,6 +430,8 @@ export function EmailBody({
   autoShowRemote = false,
   onAlwaysShowRemote,
   blockTrackers = true,
+  warnTrackedLinks = true,
+  onStopWarningTrackedLinks,
 }: EmailBodyProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const measuringRef = useRef(false);
@@ -427,6 +444,13 @@ export function EmailBody({
   const [quotedOpenFor, setQuotedOpenFor] = useState<string | null>(null);
   // A link that still goes through a click tracker, waiting for the reader's OK.
   const [pendingLink, setPendingLink] = useState<{ href: string; company: string } | null>(null);
+  const [showFullLink, setShowFullLink] = useState(false);
+  const [dontAskAgain, setDontAskAgain] = useState(false);
+  // Read inside the frame's click listener, which is set up once per load.
+  const warnTrackedLinksRef = useRef(warnTrackedLinks);
+  useEffect(() => {
+    warnTrackedLinksRef.current = warnTrackedLinks;
+  }, [warnTrackedLinks]);
 
   // Size the frame to its content and proportionally scale fixed-width tables/banners
   // that still exceed narrow mobile or split-pane widths so nothing clips on the right.
@@ -510,6 +534,12 @@ export function EmailBody({
         const link = target?.closest?.(`a[${TRACKED_LINK_ATTR}]`) as HTMLAnchorElement | null;
         if (!link || !/^https?:/i.test(link.href)) return;
         event.preventDefault();
+        if (!warnTrackedLinksRef.current) {
+          window.open(link.href, "_blank", "noopener,noreferrer");
+          return;
+        }
+        setShowFullLink(false);
+        setDontAskAgain(false);
         setPendingLink({ href: link.href, company: link.getAttribute(TRACKED_LINK_ATTR) || "a tracker" });
       });
 
@@ -656,7 +686,39 @@ export function EmailBody({
               It goes through {pendingLink.company}&apos;s click tracker first, so the sender will know you clicked it.
               Zinq can&apos;t see where it leads until it is opened.
             </p>
-            <p className="mt-2 break-all text-[12px] text-[var(--env-muted)]">{pendingLink.href}</p>
+            {(() => {
+              const { host, rest } = shortLinkParts(pendingLink.href);
+              return (
+                <div className="mt-3 rounded-lg bg-black/5 dark:bg-white/5 px-3 py-2 text-[12px]">
+                  {showFullLink ? (
+                    <p className="max-h-32 overflow-y-auto break-all text-[var(--env-muted)]">{pendingLink.href}</p>
+                  ) : (
+                    <p className="truncate" title={pendingLink.href}>
+                      <span className="font-medium">{host}</span>
+                      <span className="text-[var(--env-muted)]">{rest}</span>
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowFullLink((v) => !v)}
+                    className="mt-1 text-[12px] text-[var(--env-accent)] hover:underline cursor-pointer"
+                  >
+                    {showFullLink ? "Hide full link" : "Show full link"}
+                  </button>
+                </div>
+              );
+            })()}
+            {onStopWarningTrackedLinks && (
+              <label className="mt-3 flex items-center gap-2 text-[13px] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={dontAskAgain}
+                  onChange={(e) => setDontAskAgain(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--env-accent)]"
+                />
+                Don&apos;t ask again
+              </label>
+            )}
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
@@ -670,6 +732,7 @@ export function EmailBody({
                 type="button"
                 onClick={() => {
                   window.open(pendingLink.href, "_blank", "noopener,noreferrer");
+                  if (dontAskAgain) onStopWarningTrackedLinks?.();
                   setPendingLink(null);
                 }}
                 className="rounded-lg bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] px-3 py-1.5 text-[13px] font-medium text-white cursor-pointer"

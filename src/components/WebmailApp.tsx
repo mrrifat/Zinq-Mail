@@ -396,6 +396,7 @@ export function WebmailApp({
   // Images load through Zinq's private proxy unless the reader asked to be asked first.
   const [autoLoadImages, setAutoLoadImages] = useState(true);
   const [blockTrackers, setBlockTrackers] = useState(true);
+  const [warnTrackedLinks, setWarnTrackedLinks] = useState(true);
   const [pinnedThreadIds, setPinnedThreadIds] = useState<string[]>([]);
   const [mutedThreadIds, setMutedThreadIds] = useState<string[]>([]);
   const t = getTranslations(language);
@@ -1191,6 +1192,17 @@ export function WebmailApp({
     }).catch(() => {});
   }
 
+  // "Don't ask again" on the tracked-link warning. Settings > Privacy turns it back on.
+  function stopWarningTrackedLinks() {
+    setWarnTrackedLinks(false);
+    void fetch("/api/settings/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ warnTrackedLinks: false }),
+    }).catch(() => {});
+    showToast("Tracked links will open without asking. Turn this back on in Settings > Privacy.");
+  }
+
   // Saved searches live in the person's preferences.
   function persistSavedSearches(next: SavedSearch[]) {
     setSavedSearches(next);
@@ -1242,6 +1254,7 @@ export function WebmailApp({
           setScreenerEnabled(d.preferences.screenerEnabled === true);
           setAutoLoadImages(d.preferences.proxyExternalImages !== false);
           setBlockTrackers(d.preferences.blockEmailTrackers !== false);
+          setWarnTrackedLinks(d.preferences.warnTrackedLinks !== false);
           if (d.preferences.timeFormat === "12h" || d.preferences.timeFormat === "24h") {
             setTimeFormat(d.preferences.timeFormat);
           }
@@ -5531,6 +5544,8 @@ export function WebmailApp({
                                 shouldAutoShowImages(imageTrustedSenders, msg.from_email, msg.auth_dmarc)
                               }
                               blockTrackers={blockTrackers}
+                              warnTrackedLinks={warnTrackedLinks}
+                              onStopWarningTrackedLinks={stopWarningTrackedLinks}
                               onAlwaysShowRemote={
                                 msg.auth_dmarc === "pass" && msg.folder !== "spam"
                                   ? () => trustImageSender(msg.from_email)

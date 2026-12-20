@@ -86,6 +86,8 @@ export const userPreferencesSchema = z.object({
   aiAssist: z.boolean().default(false),
   // Privacy: remove read pixels and clean tracked links in webmail.
   blockEmailTrackers: z.boolean().default(true),
+  // Ask before opening a link that still goes through a click tracker.
+  warnTrackedLinks: z.boolean().default(true),
   // Load images automatically through Zinq's image proxy (off: ask first).
   proxyExternalImages: z.boolean().default(true),
   // Searches saved from the search bar, re-run with one click.
