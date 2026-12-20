@@ -19,7 +19,8 @@ const LOCALES = {
   zh: "Simplified Chinese",
   ar: "Arabic",
 };
-const BATCH = 60;
+const BATCH = 25;
+const TRIES = 3;
 
 // DeepSeek (DEEPSEEK_API_KEY) is used when set; otherwise the app's own AI key.
 const deepseek = (process.env.DEEPSEEK_API_KEY || "").trim();
@@ -65,7 +66,13 @@ async function ask(prompt) {
       style === "anthropic"
         ? { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" }
         : { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, max_tokens: 8000, messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({
+      model,
+      max_tokens: 8000,
+      messages: [{ role: "user", content: prompt }],
+      // Plain JSON back, so long replies don't break mid-string.
+      ...(style === "anthropic" ? {} : { response_format: { type: "json_object" } }),
+    }),
   });
   if (!res.ok) throw new Error(`AI request failed: ${res.status} ${(await res.text()).slice(0, 300)}`);
   const data = await res.json();
@@ -92,7 +99,18 @@ const source = read(".source.json");
 let failed = 0;
 let sent = 0;
 
-for (const [code, language] of Object.entries(LOCALES)) {
+async function askWithRetry(language, batch) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ask(promptFor(language, batch));
+    } catch (e) {
+      if (attempt >= TRIES) throw e;
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
+    }
+  }
+}
+
+async function translateLocale(code, language) {
   const current = flatten(read(`${code}.json`));
   const known = source[code] || {};
   const next = {};
@@ -102,14 +120,10 @@ for (const [code, language] of Object.entries(LOCALES)) {
     else todo[k] = v;
   }
   const keys = Object.keys(todo);
-  if (keys.length && !apiKey) {
-    console.error("DEEPSEEK_API_KEY / ZINQ_AI_API_KEY is not set; cannot translate. Missing text shows in English.");
-    process.exit(1);
-  }
   for (let i = 0; i < keys.length; i += BATCH) {
     const batch = Object.fromEntries(keys.slice(i, i + BATCH).map((k) => [k, todo[k]]));
     try {
-      const out = await ask(promptFor(language, batch));
+      const out = await askWithRetry(language, batch);
       sent++;
       for (const [k, v] of Object.entries(batch)) {
         const t = out[k];
@@ -127,6 +141,14 @@ for (const [code, language] of Object.entries(LOCALES)) {
   source[code] = Object.fromEntries(Object.keys(ordered).map((k) => [k, en[k]]));
   console.log(`${code}: ${keys.length} new or changed, ${Object.keys(ordered).length}/${Object.keys(en).length} translated`);
 }
+
+const needed = Object.keys(en).length;
+if (!apiKey && needed) {
+  console.error("DEEPSEEK_API_KEY / ZINQ_AI_API_KEY is not set; cannot translate. Missing text shows in English.");
+  process.exit(1);
+}
+// All languages at once: a run takes minutes, not half an hour.
+await Promise.all(Object.entries(LOCALES).map(([code, language]) => translateLocale(code, language)));
 
 write(".source.json", source);
 console.log(`${sent} AI requests, ${failed} strings left in English`);
