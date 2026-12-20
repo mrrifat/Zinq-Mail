@@ -30,7 +30,15 @@ const TONE = {
 // Bump this when the instructions below change: every string is then
 // translated again once.
 const PROMPT_VERSION = 2;
-const BATCH = 25;
+const BATCH = 40;
+// Free tiers allow only a few requests a minute: space them out.
+const GAP_MS = Number(process.env.I18N_GAP_MS || 7000);
+let nextSlot = 0;
+async function throttle() {
+  const wait = nextSlot - Date.now();
+  nextSlot = Math.max(Date.now(), nextSlot) + GAP_MS;
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+}
 const TRIES = 4;
 
 // AI services, tried in this order; a batch moves to the next one if a
@@ -63,7 +71,7 @@ const PROVIDERS = [
     };
   })(),
 ].filter(Boolean);
-let active = 0; // index of the first provider that still works
+const disabled = new Set(); // services with no balance or a bad key
 
 const read = (f) => (fs.existsSync(path.join(DIR, f)) ? JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")) : {});
 const write = (f, obj) => fs.writeFileSync(path.join(DIR, f), JSON.stringify(obj, null, 2) + "\n");
@@ -155,14 +163,16 @@ async function askWithRetry(code, language, batch) {
 
 async function askRaw(prompt) {
   let last;
-  for (let i = active; i < PROVIDERS.length; i++) {
+  for (let i = 0; i < PROVIDERS.length; i++) {
+    if (disabled.has(i)) continue;
     for (let attempt = 1; attempt <= TRIES; attempt++) {
       try {
+        await throttle();
         return await askOne(PROVIDERS[i], prompt);
       } catch (e) {
         last = e;
         if (e.status === 401 || e.status === 402 || e.status === 403) {
-          active = Math.max(active, i + 1); // no balance or bad key: stop using it
+          disabled.add(i); // no balance or bad key: stop using it
           break;
         }
         // Free tiers limit requests per minute: wait longer after a 429.
@@ -240,8 +250,8 @@ if (!PROVIDERS.length && needed) {
   console.error("No AI key set (GEMINI_API_KEY, DEEPSEEK_API_KEY or ZINQ_AI_API_KEY); cannot translate. Missing text shows in English.");
   process.exit(1);
 }
-// All languages at once: a run takes minutes, not half an hour.
-await Promise.all(Object.entries(LOCALES).map(([code, language]) => translateLocale(code, language)));
+// One language at a time; requests are spaced out by throttle().
+for (const [code, language] of Object.entries(LOCALES)) await translateLocale(code, language);
 
 source._version = PROMPT_VERSION;
 write(".source.json", source);
