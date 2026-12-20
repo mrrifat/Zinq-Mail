@@ -2112,8 +2112,9 @@ export function WebmailApp({
       : []),
   ];
 
-  const navRowBase =
-    "relative w-full h-10 px-3 rounded-xl text-sm flex items-center gap-3 transition-all duration-200 cursor-pointer";
+  // Density: "comfortable" (default) is already tighter than before; "compact" packs the most in.
+  const dense = density === "compact";
+  const navRowBase = `relative w-full ${dense ? "h-7 text-[13px] gap-2.5" : "h-8 text-sm gap-3"} px-3 rounded-xl flex items-center transition-all duration-200 cursor-pointer`;
 
   return (
     <div
@@ -2131,7 +2132,7 @@ export function WebmailApp({
       className="flex flex-col overflow-hidden transition-colors duration-300"
     >
       {/* ── App bar (full width) ── */}
-      <header className="h-16 shrink-0 flex items-center gap-2 px-4">
+      <header className={`${dense ? "h-12" : "h-14"} shrink-0 flex items-center gap-2 px-4`}>
         <div className="flex items-center gap-1 lg:w-55 shrink-0">
           <button
             type="button"
@@ -2260,7 +2261,7 @@ export function WebmailApp({
             backgroundColor: "color-mix(in oklab, var(--sl-card, var(--env-card-bg)) 82%, transparent)",
             boxShadow: "var(--sl-shadow-soft)",
           }}
-          className="relative flex h-11 min-w-0 max-w-2xl flex-1 items-center gap-2.5 rounded-full pl-4 pr-2 text-[var(--env-muted)] backdrop-blur transition-shadow duration-200 focus-within:bg-[var(--env-card-bg)] focus-within:ring-4 focus-within:ring-[var(--env-accent)]/15"
+          className={`relative flex ${dense ? "h-9" : "h-10"} min-w-0 max-w-2xl flex-1 items-center gap-2.5 rounded-full pl-4 pr-2 text-[var(--env-muted)] backdrop-blur transition-shadow duration-200 focus-within:bg-[var(--env-card-bg)] focus-within:ring-4 focus-within:ring-[var(--env-accent)]/15`}
         >
           <Search className="h-4 w-4 shrink-0" />
           <input
@@ -2724,7 +2725,7 @@ export function WebmailApp({
         {/* Starlight left workspace rail (desktop) */}
         <nav
           aria-label="Workspace"
-          className={`hidden ${readerWide && selectedId ? "" : leftHidden ? "md:flex lg:hidden" : "md:flex"} w-18 shrink-0 flex-col justify-start gap-1 py-4 pl-2 pr-0`}
+          className={`hidden ${readerWide && selectedId ? "" : leftHidden ? "md:flex lg:hidden" : "md:flex"} w-16 ${dense ? "py-1" : "py-2"} shrink-0 flex-col justify-start gap-0.5 pl-1.5 pr-0`}
         >
           <button
             type="button"
@@ -2849,7 +2850,7 @@ export function WebmailApp({
             </button>
           </div>
 
-          <div className="pt-1 pb-4">
+          <div className={dense ? "pb-2" : "pb-3"}>
             <button
               type="button"
               onClick={() => {
@@ -2857,7 +2858,7 @@ export function WebmailApp({
                 setComposeOpen(true);
                 setSidebarOpen(false);
               }}
-              className="sl-bg-brand w-full h-11 rounded-2xl font-semibold text-sm tracking-[-0.01em] inline-flex items-center justify-center gap-2 transition-all duration-200 hover:brightness-110 active:scale-[0.98] active:brightness-95 cursor-pointer"
+              className={`sl-bg-brand w-full ${dense ? "h-9" : "h-10"} rounded-2xl font-semibold text-sm tracking-[-0.01em] inline-flex items-center justify-center gap-2 transition-all duration-200 hover:brightness-110 active:scale-[0.98] active:brightness-95 cursor-pointer`}
               title="New message"
             >
               <PenSquare className="h-4 w-4" strokeWidth={1.75} />
@@ -2917,7 +2918,7 @@ export function WebmailApp({
                     } ${dropTarget === `folder:${f.key}` ? "ring-2 ring-inset ring-[var(--env-accent)]" : ""}`}
                   >
                     <Icon
-                      className={`h-[18px] w-[18px] shrink-0 ${active ? "text-[var(--env-accent-ink)]" : "opacity-70"}`}
+                      className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-accent-ink)]" : "opacity-70"}`}
                     />
                     <span className="flex-1 text-left truncate">{f.label}</span>
                     {badge > 0 && (
@@ -2982,7 +2983,7 @@ export function WebmailApp({
             </div>
 
             {/* Labels */}
-            <div className="mt-5 mb-1 pl-2.5 pr-1.5 flex items-center justify-between">
+            <div className={`${dense ? "mt-3" : "mt-4"} mb-0.5 pl-2.5 pr-1.5 flex items-center justify-between`}>
               <span className="text-[11px] font-medium text-[var(--env-sidebar-muted)]">
                 Labels
               </span>
@@ -3333,7 +3334,7 @@ export function WebmailApp({
                     ? "hidden"
                     : "hidden md:flex"
                   : "flex"
-              } flex-col min-w-0 overflow-hidden rounded-3xl ${
+              } @container/list flex-col min-w-0 overflow-hidden rounded-3xl ${
                 layoutMode === "row"
                   ? "flex-1 w-full"
                   : "w-full md:w-80 xl:w-100 shrink-0"
@@ -3342,7 +3343,7 @@ export function WebmailApp({
             >
               {/* List header */}
               <div
-                className="h-16 px-4 shrink-0 flex items-center justify-between gap-2"
+                className={`${dense ? "h-11" : "h-13"} px-3 shrink-0 flex items-center justify-between gap-2`}
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <button
@@ -3443,7 +3444,7 @@ export function WebmailApp({
                   ) : (
                     <>
                       <h1
-                        className="text-xl leading-7 font-semibold tracking-[-0.02em] whitespace-nowrap truncate min-w-0"
+                        className="text-lg leading-7 font-semibold tracking-[-0.02em] whitespace-nowrap truncate min-w-0"
                         title={typeof currentTitle === "string" ? currentTitle : undefined}
                       >
                         {currentTitle}
@@ -3640,7 +3641,7 @@ export function WebmailApp({
                   role="tablist"
                   aria-label="Inbox tabs"
                   style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
-                  className="mx-4 mb-2 flex shrink-0 gap-1 self-start rounded-full p-1 max-w-[calc(100%-2rem)] overflow-x-auto [scrollbar-width:none]"
+                  className="mx-3 mb-1.5 flex shrink-0 gap-0.5 self-start rounded-full p-0.5 max-w-[calc(100%-1.5rem)] overflow-x-auto [scrollbar-width:none]"
                 >
                   {(
                     [
@@ -3650,7 +3651,7 @@ export function WebmailApp({
                       ["social", "Social", Users],
                       ["newsletters", "Newsletters", Newspaper],
                     ] as const
-                  ).map(([key, label]) => {
+                  ).map(([key, label, TabIcon]) => {
                     const active = inboxTab === key;
                     const unreadInTab = inboxTabUnread[key];
                     return (
@@ -3659,6 +3660,8 @@ export function WebmailApp({
                         type="button"
                         role="tab"
                         aria-selected={active}
+                        aria-label={unreadInTab > 0 ? `${label}, ${unreadInTab} unread` : label}
+                        title={label}
                         onClick={() => {
                           setInboxTab(key);
                           setCheckedIds([]);
@@ -3671,13 +3674,15 @@ export function WebmailApp({
                               }
                             : undefined
                         }
-                        className={`h-7 rounded-full px-3.5 shrink-0 flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer transition-all duration-200 ${
+                        className={`h-7 rounded-full shrink-0 flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer transition-all duration-200 ${
                           active
-                            ? "font-medium text-[var(--env-text)]"
-                            : "text-[var(--env-muted)] hover:text-[var(--env-text)]"
+                            ? "px-3 font-medium text-[var(--env-text)]"
+                            : "px-2.5 @lg/list:px-3 text-[var(--env-muted)] hover:text-[var(--env-text)]"
                         }`}
                       >
-                        {label}
+                        {/* Narrow list: only the open tab shows its name, the others show an icon. */}
+                        <TabIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+                        <span className={active ? "" : "hidden @lg/list:inline"}>{label}</span>
                         {unreadInTab > 0 && (
                           <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--env-row-hover)] text-[11px] font-semibold tabular-nums flex items-center justify-center">
                             {unreadInTab}
@@ -3978,11 +3983,11 @@ export function WebmailApp({
                     return (
                       <React.Fragment key={msg.id}>
                       {showBucket && (
-                        <div className="sticky top-0 z-[1] px-3 pt-3 pb-1 text-[12px] font-medium text-[var(--env-muted)] bg-[var(--env-card-bg)]">
+                        <div className="sticky top-0 z-[1] px-3 pt-2 pb-0.5 text-[12px] font-medium text-[var(--env-muted)] bg-[var(--env-card-bg)]">
                           {bucket}
                         </div>
                       )}
-                      <div className="relative mb-0.5 [content-visibility:auto] [contain-intrinsic-size:auto_64px]">
+                      <div className="relative mb-0.5 [content-visibility:auto] [contain-intrinsic-size:auto_58px]">
                       <div
                         aria-hidden="true"
                         style={{ opacity: 0 }}
@@ -4027,7 +4032,7 @@ export function WebmailApp({
                             : undefined
                         }
                         className={`group relative rounded-2xl px-3 touch-pan-y ${
-                          density === "compact" ? "py-2" : wide ? "py-2" : "py-3"
+                          dense ? "py-1.5" : wide ? "py-2" : "py-2.5"
                         } flex items-center gap-3 cursor-pointer transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
                           isSelected || isChecked ? "" : "hover:bg-[var(--env-row-hover)]"
                         }`}
@@ -4534,7 +4539,7 @@ export function WebmailApp({
                 <>
                   {/* Reading toolbar */}
                   <div
-                    className="@container min-h-14 px-3 py-2 flex items-center justify-between gap-2 shrink-0 border-b border-[var(--env-border-subtle)]"
+                    className="@container min-h-12 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0 border-b border-[var(--env-border-subtle)]"
                   >
                     <div className="flex items-center gap-1 min-w-0">
                       <button
@@ -5071,8 +5076,8 @@ export function WebmailApp({
 
                   <div ref={readingScrollRef} className="@container zq-print-area flex-1 overflow-y-auto overflow-x-hidden">
                     <div className="mx-auto max-w-3xl px-4 @2xl:px-7 pt-2 pb-24 md:pb-8">
-                      <div className="flex flex-wrap items-center gap-2 mb-5">
-                        <h2 className="text-2xl leading-8 font-semibold tracking-[-0.02em] mr-1">
+                      <div className={`flex flex-wrap items-center gap-2 ${dense ? "mb-1" : "mb-2"}`}>
+                        <h2 className="text-xl leading-7 font-semibold tracking-[-0.02em] mr-1">
                           <TranslatedSubject
                             messageId={detail.message.id}
                             subject={detail.message.subject || "(No subject)"}
@@ -5203,22 +5208,22 @@ export function WebmailApp({
                         <article
                           key={msg.id}
                           style={{ borderColor: "var(--env-card-border)" }}
-                          className={`py-5 ${idx < detail.thread.length - 1 ? "border-b" : ""}`}
+                          className={`${dense ? "py-2" : "py-3"} ${idx < detail.thread.length - 1 ? "border-b" : ""}`}
                         >
-                          <header className="flex items-start gap-3 mb-4">
+                          <header className={`flex items-start gap-3 ${dense ? "mb-2" : "mb-3"}`}>
                             {idx === detail.thread.length - 1 && detail.senderBrandLogo ? (
                               /* eslint-disable-next-line @next/next/no-img-element */
                               <img
                                 src={detail.senderBrandLogo}
                                 alt={msg.from_name || msg.from_email}
-                                className="h-10 w-10 rounded-full object-cover ring-1 ring-black/5 dark:ring-white/10 shrink-0 bg-white"
+                                className="h-9 w-9 rounded-full object-cover ring-1 ring-black/5 dark:ring-white/10 shrink-0 bg-white"
                               />
                             ) : (
                               <SenderAvatar
                                 name={msg.from_name}
                                 email={msg.from_email}
                                 verified={msg.folder === "sent" || msg.auth_dmarc === "pass"}
-                                className="h-10 w-10 text-[13px] ring-1 ring-black/5 dark:ring-white/10 shrink-0"
+                                className="h-9 w-9 text-[13px] ring-1 ring-black/5 dark:ring-white/10 shrink-0"
                               />
                             )}
                             <div className="min-w-0 flex-1">
@@ -5250,17 +5255,16 @@ export function WebmailApp({
                                   )}
                                 {(msg.auth_dkim === "pass" || msg.auth_dmarc === "pass") && (
                                   <span
-                                    title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
+                                    title={`Verified sender. SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
                                     style={{
                                       backgroundColor: "var(--sl-success-soft, rgba(16,185,129,0.12))",
                                       color: "var(--sl-success, #10b981)",
                                     }}
-                                    className="inline-flex items-center gap-1 px-2 rounded-full text-[12px] font-medium leading-5"
+                                    role="img"
+                                    aria-label={`${[msg.auth_dkim === "pass" && "DKIM", msg.auth_dmarc === "pass" && "DMARC"].filter(Boolean).join(" / ")} verified`}
+                                    className="inline-flex size-5 shrink-0 items-center justify-center self-center rounded-full"
                                   >
-                                    <ShieldCheck className="h-3 w-3" strokeWidth={1.75} />
-                                    <span>
-                                      {[msg.auth_dkim === "pass" && "DKIM", msg.auth_dmarc === "pass" && "DMARC"].filter(Boolean).join(" / ")} verified
-                                    </span>
+                                    <ShieldCheck className="h-3 w-3" strokeWidth={2} />
                                   </span>
                                 )}
                                 {(msg.auth_dmarc === "fail" || msg.auth_spf === "fail") && (
@@ -5294,7 +5298,7 @@ export function WebmailApp({
                             </time>
                           </header>
 
-                          <div className="@3xl:pl-[52px]">
+                          <div className="@3xl:pl-12">
                             <MessageSecurityNotice msg={msg} />
                             <TranslatableEmailBody
                               messageId={msg.id}

@@ -571,7 +571,12 @@ export function EmailBody({
   return (
     <>
       {((remote && !showRemote) || privacy.trackers.length > 0) && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-black/10 dark:border-white/15 px-3 py-2 text-[12.5px] text-[var(--env-muted)]">
+        <div
+          className={`mb-2 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--env-muted)] ${
+            // Only the tracker pill: show it on its own, without a box around it.
+            remote && !showRemote ? "rounded-lg border border-black/10 dark:border-white/15 px-3 py-2" : ""
+          }`}
+        >
           <div className="flex flex-wrap items-center gap-2">
             {privacy.trackers.length > 0 && (
               <button

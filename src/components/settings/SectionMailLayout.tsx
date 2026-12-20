@@ -57,11 +57,11 @@ export function SectionMailLayout({
         </SettingRow>
 
         <SettingRow
-          label="Message list density"
-          description="Compact fits more messages on screen."
+          label="Density"
+          description="Compact fits more on screen: smaller rows, menus and headers, and no pictures in the message list."
         >
           <SegmentedControl
-            ariaLabel="Message list density"
+            ariaLabel="Density"
             value={prefs.density}
             onChange={(val) => onChange({ density: val })}
             options={[

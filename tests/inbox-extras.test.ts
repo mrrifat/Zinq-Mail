@@ -300,6 +300,17 @@ test("reader: sign-in codes are found", async () => {
   assert.equal(findOneTimeCode({ subject: "Your login", textBody: "Your code is: A7K29Q" }), "A7K29Q");
   assert.equal(findOneTimeCode({ subject: "Sign in to Slack", textBody: "Your confirmation code is below\n\nA7K-29Q\n" }), null);
   assert.equal(findOneTimeCode({ subject: "Your security code", textBody: "Use code 2026 to..." }), null);
+  // Bluesky: letters and digits in two groups, in an HTML email with a "Email Confirmation" subject
+  assert.equal(
+    findOneTimeCode({
+      subject: "Email Confirmation",
+      htmlBody:
+        "<h1>Confirm your email</h1><p>To confirm this email for your account, please enter the code below in the app or <a href='#'>click here.</a></p><div><code>FQGPY-6ZYQY</code></div><p>If you didn't request an email confirmation, you can safely ignore this email.</p>",
+    }),
+    "FQGPY-6ZYQY"
+  );
+  assert.equal(findOneTimeCode({ subject: "Your login code", textBody: "Your code is FQGPY-6ZYQY" }), "FQGPY-6ZYQY");
+  assert.equal(findOneTimeCode({ subject: "Your order", textBody: "Order ABCD-12345 has shipped" }), null);
   // Not code emails
   assert.equal(findOneTimeCode({ subject: "Black Friday is here", textBody: "Use code SAVE20 for 20% off" }), null);
   assert.equal(findOneTimeCode({ subject: "Your promo code inside", textBody: "Code: SAVE20" }), null);

@@ -14,15 +14,26 @@ const SIGN_IN_CONTEXT =
 /** Discount codes are not sign-in codes. */
 const PROMO_WORDS = /\b(promo|discount|coupon|voucher|gift card)\b|\d+\s?% off/i;
 
-/** 4 to 8 digits, also written "123 456" or "123-456"; or 6 to 8 capitals and digits. */
-const CANDIDATE = /(?<![\w#$€£.,:/-])(\d{3}[ -]\d{3}|\d{4,8}|(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,8})(?![\w%.,:/-]|\.\d)/g;
+/**
+ * 4 to 8 digits, also written "123 456" or "123-456"; 6 to 8 capitals and
+ * digits; or two groups of capitals and digits joined by a dash ("FQGPY-6ZYQY").
+ */
+const CODE_BODY =
+  "\\d{3}[ -]\\d{3}|\\d{4,8}|(?=[A-Z0-9-]*\\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{4,6}-[A-Z0-9]{4,6}|(?=[A-Z0-9]*\\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,8}";
+const CANDIDATE = new RegExp(`(?<![\\w#$€£.,:/-])(${CODE_BODY})(?![\\w%.,:/-]|\\.\\d)`, "g");
+const CODE_LINE = new RegExp(`^(${CODE_BODY})$`);
+const INLINE_CODE = new RegExp(
+  // Case-sensitive on purpose: a code in letters is written in capitals.
+  `\\b(?:[Cc]ode|[Pp]asscode|OTP|otp|PIN|pin)\\b(?:\\s+is)?\\s*[:-]?\\s*(${CODE_BODY})(?![\\w%])`
+);
 
 function looksLikeYear(code: string): boolean {
   return /^(19|20)\d{2}$/.test(code);
 }
 
+/** "123 456" becomes "123456"; a letter code keeps its dash, as the site shows it. */
 function clean(code: string): string {
-  return code.replace(/[ -]/g, "");
+  return /[A-Z]/.test(code) ? code : code.replace(/[ -]/g, "");
 }
 
 function firstCandidate(text: string): string | null {
@@ -70,18 +81,15 @@ export function findOneTimeCode(input: {
   // A line that holds only the code, near a line that talks about a code.
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    if (!line || line.length > 12) continue;
-    const m = line.match(/^(\d{3}[ -]\d{3}|\d{4,8}|(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,8})$/);
+    if (!line || line.length > 13) continue;
+    const m = line.match(CODE_LINE);
     if (!m || looksLikeYear(clean(m[1]))) continue;
     const near = lines.slice(Math.max(0, i - 4), i + 3).join(" ");
     if (STRONG_CODE_WORDS.test(near) || CODE_WORDS.test(subject)) return clean(m[1]);
   }
 
   // "Your verification code is 276957" / "code: 276957"
-  // Case-sensitive on purpose: a code in letters is written in capitals.
-  const inline = body.match(
-    /\b(?:[Cc]ode|[Pp]asscode|OTP|otp|PIN|pin)\b(?:\s+is)?\s*[:-]?\s*(\d{3}[ -]\d{3}|\d{4,8}|(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,8})(?![\w%])/
-  );
+  const inline = body.match(INLINE_CODE);
   if (inline && !looksLikeYear(clean(inline[1]))) return clean(inline[1]);
   const before = body.match(/(?<![\w#$])(\d{4,8})\s+is\s+your\b[^.\n]{0,40}\b(?:code|passcode|otp|pin)\b/i);
   if (before) return before[1];
