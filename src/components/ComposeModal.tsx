@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { clockAtOffset, formatOffset, isNightAt, nextHourAtOffset } from "@/lib/mail/recipient-time";
 import { formatFileSize } from "@/lib/mail/files-view";
-import { composeTextToHtml, initialComposeBody, pickSignature, quoteStart, swapSignature } from "@/lib/mail/quote";
+import { composeForwardHtml, composeTextToHtml, initialComposeBody, pickSignature, quoteStart, swapSignature } from "@/lib/mail/quote";
 import { signatureHtml, type SignatureDesign } from "@/lib/mail/signature-design";
 import { AiWriterPanel, splitComposeBody, useAiWriterStatus } from "./AiWriterPanel";
 import { EmailAutocompleteInput } from "./EmailAutocompleteInput";
@@ -40,6 +40,10 @@ export interface ComposeInitialData {
   textBody?: string;
   /** Quoted earlier email of a reply or forward; the signature goes above it. */
   quotedText?: string;
+  /** Forward only: the original email as HTML, sent while the quoted text is left as it is. */
+  forwardHtml?: string;
+  /** Forward only: the original email's files, added to the new email. */
+  forwardAttachments?: Array<{ filename: string; contentType: string; size: number; url: string }>;
   inReplyTo?: string;
   threadId?: string;
   draftId?: string;
@@ -195,6 +199,46 @@ export function ComposeModal({
   const [attachments, setAttachments] = useState<AttachmentDraft[]>(initial?.attachments || []);
   // The draft this compose window saves into; set by the first save.
   const draftIdRef = useRef<string | undefined>(initial?.draftId);
+  // Files carried over from a forwarded email; they don't make the draft "changed".
+  const [forwardedFiles, setForwardedFiles] = useState<AttachmentDraft[]>([]);
+  const [loadingForwardFiles, setLoadingForwardFiles] = useState(
+    Boolean(initial?.forwardAttachments?.length && !initial?.draftId)
+  );
+  useEffect(() => {
+    const files = initial?.forwardAttachments;
+    if (!files?.length || initial?.draftId) return;
+    let cancelled = false;
+    (async () => {
+      const loaded: AttachmentDraft[] = [];
+      const skipped: string[] = [];
+      for (const f of files) {
+        if (f.size > 10 * 1024 * 1024) {
+          skipped.push(f.filename);
+          continue;
+        }
+        try {
+          const res = await fetch(f.url);
+          if (!res.ok) throw new Error();
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          let binary = "";
+          for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+          loaded.push({ filename: f.filename, contentType: f.contentType, size: bytes.byteLength, contentBase64: btoa(binary) });
+        } catch {
+          skipped.push(f.filename);
+        }
+      }
+      if (cancelled) return;
+      setForwardedFiles(loaded);
+      setAttachments((prev) => [...loaded, ...prev]);
+      setLoadingForwardFiles(false);
+      if (skipped.length) setError(`Could not add ${skipped.join(", ")} to the forward. Download and attach it yourself.`);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Runs once, when the forward opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Files over the attachment limit upload as download links (big files).
   const [bigUploads, setBigUploads] = useState<
     Array<{ key: string; filename: string; size: number; progress: number; id?: string; cancelled?: boolean }>
@@ -473,7 +517,8 @@ export function ComposeModal({
     bcc.trim() !== (initial?.bcc || "").trim() ||
     subject.trim() !== (initial?.subject || "").trim() ||
     body.trim() !== initialBody.trim() ||
-    attachments.length > 0;
+    attachments.length !== forwardedFiles.length ||
+    attachments.some((a, i) => a !== forwardedFiles[i]);
 
   // Autosave: a few seconds after typing stops, the work is kept in Drafts,
   // so a closed tab or crash loses nothing. Files are sent only when changed.
@@ -542,6 +587,10 @@ export function ComposeModal({
       setError("Wait for the file upload to finish, then send.");
       return;
     }
+    if (!isDraft && loadingForwardFiles) {
+      setError("Still adding the forwarded files. Send again in a moment.");
+      return;
+    }
     const toList = parseEmailList(to);
     if (!isDraft && toList.length === 0) {
       setError("Please enter at least one valid recipient email");
@@ -570,7 +619,11 @@ export function ComposeModal({
       const sigText = lastAppliedSigRef.current;
       const designedSig = signatures.find((s) => s.design && s.design.style !== "plain" && s.content.trim() === sigText);
       const designedHtml = signatureHtml(designedSig?.design);
-      const htmlBody = composeTextToHtml(body, designedHtml ? { text: sigText, html: designedHtml } : undefined);
+      const designed = designedHtml ? { text: sigText, html: designedHtml } : undefined;
+      const htmlBody =
+        (initial?.forwardHtml && initial.quotedText
+          ? composeForwardHtml(body, { quotedText: initial.quotedText, html: initial.forwardHtml }, designed)
+          : null) ?? composeTextToHtml(body, designed);
 
       const useUndo = !isDraft && !sendAt && undoSendSeconds > 0 && Boolean(onUndoPending);
 

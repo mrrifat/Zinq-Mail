@@ -5,6 +5,7 @@ import "./globals.css";
 import { SITE_URL } from "@/lib/marketing/site";
 import { PwaManager } from "@/components/PwaManager";
 import { MotionProvider } from "@/components/MotionProvider";
+import { HoverHints } from "@/components/HoverHints";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -116,6 +117,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col font-sans bg-[#F7F8F4] text-[#11151B] dark:bg-[#0D1014] dark:text-[#EEF1EA]">
         <MotionProvider />
         <PwaManager />
+        <HoverHints />
         {children}
       </body>
     </html>

@@ -231,3 +231,36 @@ test("designed signature: sent as HTML, typed text kept, nothing unsafe gets thr
   assert.ok(!composeTextToHtml(edited, { text, html }).includes("<table"));
   assert.ok(composeTextToHtml(edited, { text, html }).includes("Chief Tea Maker"));
 });
+
+test("forward: the original HTML and header go out while the quoted text is untouched", async () => {
+  const { buildForwardBody, buildForwardHtml, composeForwardHtml, initialComposeBody } = await import("../src/lib/mail/quote");
+  const source = {
+    fromName: "Goodstack",
+    fromEmail: "hello@goodstack.org",
+    toEmails: ["me@example.com"],
+    subject: "Review <done>",
+    htmlBody:
+      '<html><head><title>x</title><style>p{}</style></head><body><table><tr><td><a href="https://e.org/a" onclick="x()">Link</a><img src="https://e.org/i.png"><script>bad()</script></td></tr></table></body></html>',
+    textBody: "Link",
+    dateText: "Sun, Dec 20, 9:12 PM",
+  };
+  const quotedText = buildForwardBody(source);
+  const html = buildForwardHtml(source);
+  assert.match(html, /<strong>Goodstack<\/strong> &lt;hello@goodstack\.org&gt;/);
+  assert.match(html, /Subject: Review &lt;done&gt;/);
+  assert.match(html, /<table><tr><td><a href="https:\/\/e\.org\/a">Link<\/a><img src="https:\/\/e\.org\/i\.png">/);
+  assert.doesNotMatch(html, /script|onclick|<title|<html|<body/);
+
+  const body = `Please look at this.${initialComposeBody("", quotedText)}`;
+  const sent = composeForwardHtml(body, { quotedText, html });
+  assert.ok(sent);
+  assert.ok(sent.startsWith("Please look at this."));
+  assert.ok(sent.endsWith(html));
+
+  // An edited forward block is sent as edited (null = use the plain-text path).
+  assert.equal(composeForwardHtml(body.replace("Link", "Changed"), { quotedText, html }), null);
+
+  // No HTML in the original: the plain text is kept, escaped, line by line.
+  const plain = buildForwardHtml({ ...source, htmlBody: "", textBody: "a <b>\nsecond" });
+  assert.match(plain, /a &lt;b&gt;<br\/>second/);
+});

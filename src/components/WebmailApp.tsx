@@ -2,7 +2,7 @@
 
 import { openZkDetail, useZkMailbox, ZkUnlockDialog } from "./ZkMailbox";
 import { openPreview } from "@/lib/crypto/zk-client";
-import { buildForwardBody, buildReplyBody } from "@/lib/mail/quote";
+import { buildForwardBody, buildForwardHtml, buildReplyBody } from "@/lib/mail/quote";
 import { ConversationSummary } from "./ConversationSummary";
 import type { SignatureDesign } from "@/lib/mail/signature-design";
 import type { InboxTab } from "@/lib/mail/inbox-tabs";
@@ -1910,7 +1910,7 @@ export function WebmailApp({
       }
       fetchMessages();
       if (selectedId === id && !payload.folder) {
-        const refreshed = await fetch(`/api/messages/${id}`);
+        const refreshed = await fetch(`/api/messages/${id}?peek=1`);
         if (refreshed.ok) setDetail(await refreshed.json());
       }
     }
@@ -2087,6 +2087,20 @@ export function WebmailApp({
           ? msg.subject
           : `Re: ${msg.subject}`,
       quotedText: (forward ? buildForwardBody : buildReplyBody)(quoteSource),
+      // A forward sends the original email's HTML and carries its files along.
+      ...(forward
+        ? {
+            forwardHtml: buildForwardHtml(quoteSource),
+            forwardAttachments: (msg.attachments || [])
+              .filter((a) => !a.sealed || a.url)
+              .map((a) => ({
+                filename: a.filename,
+                contentType: a.content_type,
+                size: a.size,
+                url: a.url || `/api/attachments/${a.id}`,
+              })),
+          }
+        : {}),
       inReplyTo: forward ? undefined : msg.message_id_header,
       threadId: forward ? undefined : msg.thread_id,
     });
@@ -3630,12 +3644,16 @@ export function WebmailApp({
                       )}
                       <button
                         type="button"
-                        onClick={() => moveRowsTo(checkedIds, "archive", "Archived")}
+                        onClick={() =>
+                          folder === "archive"
+                            ? moveRowsTo(checkedIds, "inbox", "Moved to Inbox")
+                            : moveRowsTo(checkedIds, "archive", "Archived")
+                        }
                         className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title="Archive"
-                        aria-label="Archive"
+                        title={folder === "archive" ? "Move to Inbox" : "Archive"}
+                        aria-label={folder === "archive" ? "Move to Inbox" : "Archive"}
                       >
-                        <Archive className="h-4 w-4" />
+                        {folder === "archive" ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                       </button>
                       <button
                         type="button"
@@ -4465,12 +4483,13 @@ export function WebmailApp({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  void moveRowsTo([msg.id], "archive", "Archived");
+                                  if (msg.folder === "archive") void moveRowsTo([msg.id], "inbox", "Moved to Inbox");
+                                  else void moveRowsTo([msg.id], "archive", "Archived");
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
-                                title="Archive"
+                                title={msg.folder === "archive" ? "Move to Inbox" : "Archive"}
                               >
-                                <Archive className="h-3.5 w-3.5" />
+                                {msg.folder === "archive" ? <Inbox className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
                               </button>
                               <button
                                 type="button"
@@ -4755,7 +4774,9 @@ export function WebmailApp({
                           ? ([[MailOpen, "Mark as read", () => runBulkAction({ isRead: true }, "Marked read")]] as const)
                           : []),
                         [Mail, "Mark as unread", () => runBulkAction({ isRead: false }, "Marked unread")],
-                        [Archive, "Archive", () => moveRowsTo(checkedIds, "archive", "Archived")],
+                        folder === "archive"
+                          ? ([Inbox, "Move to Inbox", () => moveRowsTo(checkedIds, "inbox", "Moved to Inbox")] as const)
+                          : ([Archive, "Archive", () => moveRowsTo(checkedIds, "archive", "Archived")] as const),
                         [Trash2, "Delete", () => moveRowsTo(checkedIds, "trash", "Moved to Trash")],
                       ] as const
                     ).map(([Icon, label, run]) => (
@@ -4888,14 +4909,16 @@ export function WebmailApp({
                       <button
                         type="button"
                         onClick={() =>
-                          moveRowsTo([detail.message.id], "archive", "Moved to Archive")
+                          detail.message.folder === "archive"
+                            ? moveRowsTo([detail.message.id], "inbox", "Moved to Inbox")
+                            : moveRowsTo([detail.message.id], "archive", "Moved to Archive")
                         }
                         className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title="Archive"
-                        aria-label="Archive"
+                        title={detail.message.folder === "archive" ? "Move to Inbox" : "Archive"}
+                        aria-label={detail.message.folder === "archive" ? "Move to Inbox" : "Archive"}
                       >
-                        <Archive className="h-4 w-4" />
-                        <span className="hidden @xl:inline">Archive</span>
+                        {detail.message.folder === "archive" ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                        <span className="hidden @xl:inline">{detail.message.folder === "archive" ? "To Inbox" : "Archive"}</span>
                       </button>
                       {detail.message.folder === "trash" ? (
                         <button

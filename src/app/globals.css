@@ -287,6 +287,20 @@
   animation: zinqPopoverIn 150ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
+/* Quick button labels (HoverHints.tsx), in the current theme's colours. */
+@keyframes zqHintIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.zq-hint {
+  background: var(--env-card-bg, #ffffff);
+  color: var(--env-text, #111827);
+  border: 1px solid var(--env-card-border, #e5e7eb);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
+  animation: zqHintIn 90ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="subtle"]) .zinq-popover {
     animation: none;

@@ -3,6 +3,8 @@
  * compose body. Kept free of React so it can be tested.
  */
 
+import { sanitizeEmailHtml } from "../sanitize-html";
+
 export type QuoteSource = {
   fromName?: string | null;
   fromEmail: string;
@@ -97,6 +99,60 @@ export function buildForwardBody(source: QuoteSource): string {
     ...(source.toEmails?.length ? [`To: ${source.toEmails.join(", ")}`] : []),
   ].join("\n");
   return `\n\n${head}\n\n${cleanQuotedText(source)}`;
+}
+
+/** The earlier email's own HTML for a forward: body content only, with scripts and handlers removed. */
+function forwardedContentHtml(html: string): string {
+  const body = /<body\b[^>]*>([\s\S]*?)(?:<\/body>|$)/i.exec(html);
+  const inner = (body ? body[1] : html)
+    .replace(/<(head|title)\b[\s\S]*?<\/\1>/gi, "")
+    .replace(/<\/?(html|body|!doctype)\b[^>]*>/gi, "");
+  return sanitizeEmailHtml(inner);
+}
+
+/**
+ * HTML of the forwarded part: the header block, then the earlier email as it
+ * looked (layout, links and images kept), so the recipient reads the original
+ * and not a flattened text copy.
+ */
+export function buildForwardHtml(source: QuoteSource): string {
+  const name = (source.fromName || "").trim();
+  const from =
+    name && name.toLowerCase() !== source.fromEmail.toLowerCase()
+      ? `<strong>${escapeHtml(name)}</strong> &lt;${escapeHtml(source.fromEmail)}&gt;`
+      : escapeHtml(source.fromEmail);
+  const rows = [
+    `From: ${from}`,
+    `Date: ${escapeHtml(source.dateText)}`,
+    `Subject: ${escapeHtml(source.subject || "(No subject)")}`,
+    ...(source.toEmails?.length ? [`To: ${escapeHtml(source.toEmails.join(", "))}`] : []),
+  ];
+  const original = (source.htmlBody || "").trim()
+    ? forwardedContentHtml(source.htmlBody || "")
+    : cleanQuotedText(source)
+        .split("\n")
+        .map((l) => inlineHtml(l, false))
+        .join("<br/>");
+  return (
+    `<div class="zinq_forward" style="margin-top:16px">` +
+    `<div style="color:#4b5563">${escapeHtml(FORWARD_MARKER)}<br/>${rows.join("<br/>")}</div><br/>` +
+    `<div>${original}</div></div>`
+  );
+}
+
+/**
+ * The HTML to send for a forward. The body is what the person typed followed
+ * by the plain-text forward block; while that block is still untouched it is
+ * sent as the original email's HTML. If they edited it, their edit is sent.
+ */
+export function composeForwardHtml(
+  body: string,
+  forward: { quotedText: string; html: string },
+  designed?: { text: string; html: string }
+): string | null {
+  if (!forward.quotedText || !forward.html || !body.endsWith(forward.quotedText)) return null;
+  const own = body.slice(0, body.length - forward.quotedText.length).replace(/\n+$/, "");
+  return `${own ? composeTextToHtml(own, designed) : ""}${forward.html}`;
 }
 
 function sigBlock(sig: string): string {

@@ -125,7 +125,7 @@ export function EmailAutocompleteInput({
         autoComplete="off"
       />
       {open && suggestions.length > 0 && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-[var(--env-card-border)] bg-white shadow-xl overflow-hidden max-h-60 overflow-y-auto">
+        <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[var(--env-text)] shadow-xl overflow-hidden max-h-60 overflow-y-auto">
           {suggestions.map((s, idx) => (
             <button
               key={s.email}

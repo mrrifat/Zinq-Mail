@@ -26,7 +26,7 @@ import { findWritableMessage } from "@/lib/mail/message-access";
 import { ensureScreenerTables } from "@/lib/mail/screener";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const user = await getSessionUser();
@@ -65,8 +65,10 @@ export async function GET(
   const mailboxUserId = String(msg.user_id || user.id);
   const isDelegate = mailboxUserId !== user.id && !msg.shared_alias_id;
 
-  // Mark as read automatically when opened
-  if (msg.is_read === 0 && !isDelegate) {
+  // Mark as read automatically when opened, but not on a refresh after
+  // "Mark as unread" (?peek=1), which would undo it at once.
+  const peek = new URL(req.url).searchParams.get("peek") === "1";
+  if (msg.is_read === 0 && !isDelegate && !peek) {
     db.prepare("UPDATE messages SET is_read = 1 WHERE id = ?").run(id);
     msg.is_read = 1;
   }
