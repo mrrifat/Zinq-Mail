@@ -49,6 +49,10 @@ export function ensureZkTables(db: DatabaseSync): void {
       attachment_id TEXT PRIMARY KEY,
       message_id TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS zk_turning_off (
+      user_id TEXT PRIMARY KEY,
+      started_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
     CREATE TABLE IF NOT EXISTS zk_session_keys (
       session_id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
@@ -222,6 +226,7 @@ export async function sealMessage(db: DatabaseSync, messageId: string): Promise<
       }
     | undefined;
   if (!row || row.shared_alias_id) return false;
+  if (isZkTurningOff(db, row.user_id)) return false;
   const key = await publicKeyFor(db, row.user_id);
   if (!key) return false;
   // A send still waiting to retry reads this message's stored attachments; seal after it.
@@ -332,6 +337,7 @@ export async function sealPendingMessages(db: DatabaseSync, limit = 50): Promise
        JOIN zk_keys k ON k.user_id = m.user_id
        LEFT JOIN zk_messages z ON z.message_id = m.id
        WHERE COALESCE(m.shared_alias_id, '') = ''
+         AND NOT EXISTS (SELECT 1 FROM zk_turning_off t WHERE t.user_id = m.user_id)
          AND NOT EXISTS (
            SELECT 1 FROM outbound_queue q WHERE q.sent_message_id = m.id AND q.status IN ('pending', 'processing')
          )
@@ -384,4 +390,176 @@ export function sealedAttachmentIds(db: DatabaseSync, messageId: string): Set<st
       attachment_id: string;
     }>).map((r) => r.attachment_id)
   );
+}
+
+// ---------- Turning it off ----------
+//
+// The server can't open sealed mail, so the browser does it: it fetches each
+// sealed message, opens it with the key, and hands back the readable copy.
+// While that runs, nothing new is sealed. When no sealed mail is left, the
+// keys are deleted and the mailbox is back to normal.
+
+export function isZkTurningOff(db: DatabaseSync, userId: string): boolean {
+  ensureZkTables(db);
+  return Boolean(db.prepare("SELECT 1 AS ok FROM zk_turning_off WHERE user_id = ?").get(userId));
+}
+
+export function startZkTurnOff(db: DatabaseSync, userId: string): void {
+  ensureZkTables(db);
+  db.prepare("INSERT OR IGNORE INTO zk_turning_off (user_id) VALUES (?)").run(userId);
+}
+
+export function countSealedMessages(db: DatabaseSync, userId: string): number {
+  ensureZkTables(db);
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM messages m
+       WHERE m.user_id = ? AND (
+         EXISTS (SELECT 1 FROM zk_messages z WHERE z.message_id = m.id)
+         OR EXISTS (SELECT 1 FROM zk_attachments za JOIN attachments a ON a.id = za.attachment_id WHERE a.message_id = m.id)
+       )`
+    )
+    .get(userId) as { n: number | string };
+  return Number(row.n);
+}
+
+export interface SealedMessageForBrowser {
+  id: string;
+  payload: string;
+  hasRaw: boolean;
+  attachments: Array<{ id: string; contentType: string }>;
+}
+
+/** The next sealed messages of this mailbox, for the browser to open. */
+export function nextSealedMessages(db: DatabaseSync, userId: string, limit = 10): SealedMessageForBrowser[] {
+  ensureZkTables(db);
+  const rows = db
+    .prepare(
+      `SELECT m.id, COALESCE(z.payload, '') AS payload, COALESCE(z.raw_sealed, 0) AS raw_sealed
+       FROM messages m
+       LEFT JOIN zk_messages z ON z.message_id = m.id
+       WHERE m.user_id = ? AND (
+         z.message_id IS NOT NULL
+         OR EXISTS (SELECT 1 FROM zk_attachments za JOIN attachments a ON a.id = za.attachment_id WHERE a.message_id = m.id)
+       )
+       ORDER BY m.id
+       LIMIT ?`
+    )
+    .all(userId, limit) as Array<{ id: string; payload: string; raw_sealed: number | string }>;
+  return rows.map((r) => ({
+    id: r.id,
+    payload: r.payload,
+    hasRaw: Number(r.raw_sealed) === 1,
+    attachments: (
+      db
+        .prepare(
+          `SELECT a.id, a.content_type FROM attachments a
+           JOIN zk_attachments za ON za.attachment_id = a.id WHERE a.message_id = ?`
+        )
+        .all(r.id) as Array<{ id: string; content_type: string }>
+    ).map((a) => ({ id: a.id, contentType: a.content_type })),
+  }));
+}
+
+/** The sealed original .eml of one of this mailbox's messages. */
+export async function readSealedRaw(db: DatabaseSync, userId: string, messageId: string): Promise<Buffer | null> {
+  ensureZkTables(db);
+  const row = db
+    .prepare(
+      `SELECT m.raw_storage_key FROM messages m JOIN zk_messages z ON z.message_id = m.id
+       WHERE m.id = ? AND m.user_id = ? AND z.raw_sealed = 1`
+    )
+    .get(messageId, userId) as { raw_storage_key: string } | undefined;
+  if (!row?.raw_storage_key) return null;
+  return getBlobStorage().get(row.raw_storage_key);
+}
+
+/**
+ * Stores the readable copy the browser opened and removes the sealed one.
+ * Only for a mailbox that is turning off, and only for its own mail.
+ */
+export async function restoreOpenedMessage(
+  db: DatabaseSync,
+  userId: string,
+  input: {
+    messageId: string;
+    body?: { text: string; html: string; snippet: string };
+    raw?: Buffer;
+    attachments?: Array<{ id: string; data: Buffer }>;
+  }
+): Promise<boolean> {
+  ensureZkTables(db);
+  if (!isZkTurningOff(db, userId)) return false;
+  const msg = db
+    .prepare("SELECT id, raw_storage_key FROM messages WHERE id = ? AND user_id = ?")
+    .get(input.messageId, userId) as { id: string; raw_storage_key: string | null } | undefined;
+  if (!msg) return false;
+  const sealed = db
+    .prepare("SELECT raw_sealed FROM zk_messages WHERE message_id = ?")
+    .get(msg.id) as { raw_sealed: number | string } | undefined;
+  const blob = blobForUser(db, userId);
+  const readBlob = getBlobStorage();
+
+  for (const att of input.attachments || []) {
+    const owned = db
+      .prepare(
+        `SELECT a.storage_key FROM attachments a JOIN zk_attachments za ON za.attachment_id = a.id
+         WHERE a.id = ? AND a.message_id = ?`
+      )
+      .get(att.id, msg.id) as { storage_key: string | null } | undefined;
+    if (!owned) continue;
+    const plainKey = `attachments/${msg.id}/${att.id}`;
+    await blob.put(plainKey, att.data);
+    db.prepare("UPDATE attachments SET storage_key = ? WHERE id = ?").run(plainKey, att.id);
+    db.prepare("DELETE FROM zk_attachments WHERE attachment_id = ?").run(att.id);
+    if (owned.storage_key && owned.storage_key !== plainKey) await readBlob.delete(owned.storage_key).catch(() => {});
+  }
+
+  if (sealed) {
+    if (Number(sealed.raw_sealed) === 1 && !input.raw && msg.raw_storage_key) {
+      // The sealed file is gone from storage: nothing to bring back.
+      const exists = await readBlob.get(msg.raw_storage_key).catch(() => null);
+      if (!exists) {
+        db.prepare("UPDATE messages SET raw_storage_key = '' WHERE id = ?").run(msg.id);
+        db.prepare("UPDATE zk_messages SET raw_sealed = 0 WHERE message_id = ?").run(msg.id);
+      }
+    }
+    if (Number(sealed.raw_sealed) === 1 && input.raw && msg.raw_storage_key) {
+      const plainKey = msg.raw_storage_key.replace(/\.zk$/, "");
+      await blob.put(plainKey, input.raw, "message/rfc822");
+      db.prepare("UPDATE messages SET raw_storage_key = ? WHERE id = ?").run(plainKey, msg.id);
+      if (plainKey !== msg.raw_storage_key) await readBlob.delete(msg.raw_storage_key).catch(() => {});
+      db.prepare("UPDATE zk_messages SET raw_sealed = 0 WHERE message_id = ?").run(msg.id);
+    }
+    if (input.body) {
+      db.prepare("UPDATE messages SET text_body = ?, html_body = ?, snippet = ? WHERE id = ?").run(
+        input.body.text,
+        input.body.html,
+        input.body.snippet,
+        msg.id
+      );
+      // The raw file must be back too before the sealed record can go.
+      const left = db.prepare("SELECT raw_sealed FROM zk_messages WHERE message_id = ?").get(msg.id) as
+        | { raw_sealed: number | string }
+        | undefined;
+      if (left && Number(left.raw_sealed) !== 1) {
+        db.prepare("DELETE FROM zk_messages WHERE message_id = ?").run(msg.id);
+      }
+    }
+  }
+  return true;
+}
+
+/** Ends zero-knowledge mode once no sealed mail is left. */
+export function finishZkTurnOff(db: DatabaseSync, userId: string): { ok: boolean; remaining: number } {
+  ensureZkTables(db);
+  if (!isZkTurningOff(db, userId)) return { ok: false, remaining: 0 };
+  const remaining = countSealedMessages(db, userId);
+  if (remaining > 0) return { ok: false, remaining };
+  db.prepare("DELETE FROM zk_keys WHERE user_id = ?").run(userId);
+  db.prepare("DELETE FROM zk_session_keys WHERE user_id = ?").run(userId);
+  db.prepare("DELETE FROM zk_messages WHERE user_id = ?").run(userId);
+  db.prepare("DELETE FROM zk_turning_off WHERE user_id = ?").run(userId);
+  publicKeyCache.delete(userId);
+  return { ok: true, remaining: 0 };
 }

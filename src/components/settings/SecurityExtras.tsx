@@ -42,6 +42,7 @@ const EVENT_LABELS: Record<string, string> = {
   "pgp.enabled": "PGP encryption turned on",
   "zk.enabled": "Zero-knowledge encryption turned on",
   "zk.key_updated": "Encryption key re-locked with the current password",
+  "zk.disabled": "Zero-knowledge encryption turned off",
   "pgp.disabled": "PGP encryption turned off",
   "pgp.key_exported": "PGP private key downloaded",
   "mail.legal_export": "Mailbox copied by an owner for a legal hold",

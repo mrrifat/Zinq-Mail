@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { getSessionUser, verifyPassword } from "@/lib/auth";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { getSessionUser } from "@/lib/auth";
+import { getClientIp } from "@/lib/rate-limit";
+import { checkZkPassword as checkPassword } from "@/lib/crypto/zk-password";
 import { logSecurityEvent } from "@/lib/security/events";
 import {
+  countSealedMessages,
   getZkKeys,
+  isZkTurningOff,
   replaceZkPasswordCopy,
   saveZkKeys,
   validateZkUpload,
@@ -24,27 +27,17 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const keys = getZkKeys(getDb(), user.id);
   if (!keys) return NextResponse.json({ enabled: false });
+  const db = getDb();
+  const turningOff = isZkTurningOff(db, user.id);
   return NextResponse.json({
     enabled: true,
+    turningOff,
+    remaining: turningOff ? countSealedMessages(db, user.id) : undefined,
     fingerprint: keys.fingerprint,
     publicKey: keys.publicKey,
     privateKeyPassword: keys.privateKeyPassword,
     privateKeyPhrase: keys.privateKeyPhrase,
   });
-}
-
-async function checkPassword(req: NextRequest, userId: string, password: string): Promise<NextResponse | null> {
-  const rl = checkRateLimit(`zk-password:${userId}:${getClientIp(req.headers)}`, 10, 10 * 60_000);
-  if (!rl.allowed) {
-    return NextResponse.json({ error: `Too many attempts. Retry in ${rl.retryAfterSec}s.` }, { status: 429 });
-  }
-  const row = getDb().prepare("SELECT password_hash FROM users WHERE id = ?").get(userId) as
-    | { password_hash: string }
-    | undefined;
-  if (!row?.password_hash || !(await verifyPassword(password, row.password_hash))) {
-    return NextResponse.json({ error: "That password is not right." }, { status: 403 });
-  }
-  return null;
 }
 
 const armored = z.string().min(100).max(20_000);

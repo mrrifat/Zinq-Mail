@@ -17,6 +17,8 @@ export interface ZkStatus {
   publicKey?: string;
   privateKeyPassword?: string;
   privateKeyPhrase?: string;
+  turningOff?: boolean;
+  remaining?: number;
 }
 
 /** 12 words; 128 words means each byte maps without bias. */
@@ -194,4 +196,88 @@ export async function openSealedAttachment(
   } catch {
     return null;
   }
+}
+
+// ---------- Turning it off ----------
+
+async function openBytes(key: openpgp.PrivateKey, bytes: Uint8Array): Promise<Uint8Array> {
+  const { data } = await openpgp.decrypt({
+    message: await openpgp.readMessage({ binaryMessage: bytes }),
+    decryptionKeys: key,
+    format: "binary",
+  });
+  return data as Uint8Array;
+}
+
+function bytesToB64(bytes: Uint8Array): string {
+  let s = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    s += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(s);
+}
+
+interface SealedItem {
+  id: string;
+  payload: string;
+  hasRaw: boolean;
+  attachments: Array<{ id: string; contentType: string }>;
+}
+
+/**
+ * Opens every sealed email of this mailbox in the browser and sends the
+ * readable copy back, a few at a time. Returns how many could not be opened.
+ */
+export async function unsealAll(
+  key: openpgp.PrivateKey,
+  onProgress: (done: number, total: number) => void
+): Promise<{ failed: number }> {
+  const failed = new Set<string>();
+  const processed = new Set<string>();
+  let done = 0;
+  let total = 0;
+  for (;;) {
+    const res = await fetch("/api/zk/unseal", { cache: "no-store" });
+    if (!res.ok) throw new Error("Could not load encrypted mail.");
+    const data = (await res.json()) as { remaining: number; messages: SealedItem[] };
+    if (!total) total = data.remaining;
+    const todo = data.messages.filter((m) => !failed.has(m.id));
+    if (!todo.length) break;
+    for (const m of todo) {
+      // Came back after being sent: part of it could not be restored.
+      if (processed.has(m.id)) {
+        failed.add(m.id);
+        done = Math.max(0, done - 1);
+        continue;
+      }
+      processed.add(m.id);
+      try {
+        const body = m.payload ? await openPayload(key, m.payload) : undefined;
+        if (m.payload && !body) throw new Error("open failed");
+        let raw: string | undefined;
+        if (m.hasRaw) {
+          const r = await fetch(`/api/zk/unseal?raw=${encodeURIComponent(m.id)}`, { cache: "no-store" });
+          if (r.ok) raw = bytesToB64(await openBytes(key, new Uint8Array(await r.arrayBuffer())));
+        }
+        const attachments: Array<{ id: string; data: string }> = [];
+        for (const a of m.attachments) {
+          const r = await fetch(`/api/attachments/${encodeURIComponent(a.id)}`);
+          if (!r.ok) continue;
+          attachments.push({ id: a.id, data: bytesToB64(await openBytes(key, new Uint8Array(await r.arrayBuffer()))) });
+        }
+        const saved = await fetch("/api/zk/unseal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messageId: m.id, body: body || undefined, raw, attachments }),
+        });
+        if (!saved.ok) throw new Error("save failed");
+        done++;
+      } catch {
+        failed.add(m.id);
+      }
+      onProgress(done, Math.max(total, done));
+    }
+  }
+  return { failed: failed.size };
 }

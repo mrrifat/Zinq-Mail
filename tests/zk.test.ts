@@ -18,6 +18,14 @@ import { verifyMailCredentials } from "../src/lib/mail/mail-auth";
 import { aiBlockReason } from "../src/lib/ai/provider";
 import { saveUserPreferences } from "../src/lib/settings/preferences";
 import {
+  countSealedMessages,
+  finishZkTurnOff,
+  isZkTurningOff,
+  nextSealedMessages,
+  readSealedRaw,
+  restoreOpenedMessage,
+  startZkTurnOff,
+  getZkKeys,
   getZkPayloads,
   isZkEnabled,
   saveZkKeys,
@@ -123,4 +131,57 @@ test("zk: mail apps and AI are off for a zero-knowledge mailbox", async () => {
   saveUserPreferences(db, "max", { aiAssist: true });
   assert.equal(aiBlockReason({ id: "zoe", org_id: "org-z" }, db), "zero_knowledge");
   assert.equal(aiBlockReason({ id: "max", org_id: "org-z" }, db), null);
+});
+
+test("zk: turning off brings back readable mail, then removes the keys", async () => {
+  const db = await setup();
+  const keys = getZkKeys(db, "zoe")!;
+  const key = (await openLockedKey(keys.privateKeyPassword, "correct horse battery"))!;
+  // Restoring is refused until turning off has started.
+  assert.equal(await restoreOpenedMessage(db, "zoe", { messageId: "m-zoe" }), false);
+  assert.equal(finishZkTurnOff(db, "zoe").ok, false);
+
+  startZkTurnOff(db, "zoe");
+  assert.equal(isZkTurningOff(db, "zoe"), true);
+  // New mail is not sealed while turning off.
+  await storeMessage(db, "zoe", "m-zoe-new");
+  assert.equal(await sealPendingMessages(db), 0);
+  assert.equal(countSealedMessages(db, "zoe"), 1);
+
+  const [item] = nextSealedMessages(db, "zoe");
+  assert.equal(item.id, "m-zoe");
+  assert.equal(item.hasRaw, true);
+  assert.deepEqual(item.attachments.map((a) => a.id), ["a-m-zoe"]);
+  // Another mailbox can't read or restore it.
+  assert.equal(await readSealedRaw(db, "max", "m-zoe"), null);
+  assert.equal(await restoreOpenedMessage(db, "max", { messageId: "m-zoe" }), false);
+
+  const open = async (bytes: Buffer) =>
+    Buffer.from(
+      (await openpgp.decrypt({ message: await openpgp.readMessage({ binaryMessage: new Uint8Array(bytes) }), decryptionKeys: key, format: "binary" }))
+        .data as Uint8Array
+    );
+  const body = JSON.parse(String((await openpgp.decrypt({ message: await openpgp.readMessage({ armoredMessage: item.payload }), decryptionKeys: key })).data));
+  const raw = await open((await readSealedRaw(db, "zoe", "m-zoe"))!);
+  const att = db.prepare("SELECT storage_key FROM attachments WHERE id = 'a-m-zoe'").get() as { storage_key: string };
+  const attData = await open((await getBlobStorage().get(att.storage_key))!);
+  assert.ok(
+    await restoreOpenedMessage(db, "zoe", {
+      messageId: "m-zoe",
+      body: { text: body.text, html: body.html, snippet: body.snippet },
+      raw,
+      attachments: [{ id: "a-m-zoe", data: attData }],
+    })
+  );
+  const row = db.prepare("SELECT text_body, raw_storage_key FROM messages WHERE id = 'm-zoe'").get() as Record<string, string>;
+  assert.equal(row.text_body, "Edited draft");
+  assert.equal(row.raw_storage_key, "raw/m-zoe.eml");
+  assert.equal(String(await getBlobStorage().get("raw/m-zoe.eml")), "Subject: Hi\r\n\r\nSecret plan");
+  const restoredAtt = db.prepare("SELECT storage_key FROM attachments WHERE id = 'a-m-zoe'").get() as { storage_key: string };
+  assert.equal(String(await getBlobStorage().get(restoredAtt.storage_key)), "attachment bytes");
+  assert.equal(countSealedMessages(db, "zoe"), 0);
+
+  assert.equal(finishZkTurnOff(db, "zoe").ok, true);
+  assert.equal(isZkEnabled(db, "zoe"), false);
+  assert.ok(await verifyMailCredentials(db, "zoe@z.test", "correct horse battery", { service: "imap" }));
 });

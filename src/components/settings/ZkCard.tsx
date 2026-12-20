@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createZkKeys, rememberOpenedKey } from "@/lib/crypto/zk-client";
+import {
+  type ZkStatus,
+  createZkKeys,
+  forgetOpenedKey,
+  loadOpenedKey,
+  normalizePhrase,
+  openLockedKey,
+  rememberOpenedKey,
+  unsealAll,
+} from "@/lib/crypto/zk-client";
 import { ActionButton, Notice, SettingCard, StatusPill, fieldClass, fieldLabelClass } from "./SettingsUi";
 
 type Step = "idle" | "confirm" | "phrase";
@@ -32,6 +41,10 @@ export function ZkCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<ZkStatus | null>(null);
+  const [offOpen, setOffOpen] = useState(false);
+  const [offSecret, setOffSecret] = useState("");
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -43,6 +56,7 @@ export function ZkCard() {
         if (!active) return;
         setEnabled(Boolean(zk?.enabled));
         setFingerprint(zk?.fingerprint || "");
+        setStatus(zk);
         if (meData?.user) setMe({ id: meData.user.id, email: meData.user.email });
       })
       .catch(() => active && setEnabled(false));
@@ -97,6 +111,66 @@ export function ZkCard() {
     }
   }
 
+  async function turnOff(e: React.FormEvent) {
+    e.preventDefault();
+    if (!me || !status?.privateKeyPassword || !status.privateKeyPhrase) return;
+    setBusy(true);
+    setError("");
+    try {
+      // The key: already open in this browser, or opened with the password or phrase typed here.
+      const key =
+        (await loadOpenedKey(me.id)) ||
+        (await openLockedKey(status.privateKeyPassword, offSecret)) ||
+        (await openLockedKey(status.privateKeyPhrase, normalizePhrase(offSecret)));
+      if (!key) {
+        setError("That password or recovery phrase doesn't open your encrypted mail.");
+        return;
+      }
+      if (!status.turningOff) {
+        const res = await fetch("/api/zk/turn-off", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: offSecret }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError(
+            res.status === 403
+              ? "Enter your current account password to turn this off."
+              : data.error || "Could not start. Try again."
+          );
+          return;
+        }
+        setStatus({ ...status, turningOff: true, remaining: data.remaining });
+      }
+      setProgress({ done: 0, total: status.remaining || 0 });
+      const { failed } = await unsealAll(key, (done, total) => setProgress({ done, total }));
+      if (failed) {
+        setError(
+          `${failed} ${failed === 1 ? "email" : "emails"} could not be decrypted, so encryption stays on for now. Try again later.`
+        );
+        return;
+      }
+      const fin = await fetch("/api/zk/turn-off", { method: "DELETE" });
+      if (!fin.ok) {
+        setError("Some mail is still encrypted. Try again to finish.");
+        return;
+      }
+      forgetOpenedKey(me.id);
+      setEnabled(false);
+      setStatus({ enabled: false });
+      setOffOpen(false);
+      setOffSecret("");
+      setStep("idle");
+      window.dispatchEvent(new Event("zinq:security-changed"));
+    } catch {
+      setError("Something went wrong. Keep this page open and try again to continue where it stopped.");
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
   async function copyPhrase() {
     if (!made) return;
     try {
@@ -129,6 +203,61 @@ export function ZkCard() {
               Key fingerprint: <span className="font-mono text-[12px] break-all">{fingerprint.toUpperCase()}</span>
             </p>
           )}
+          {status?.turningOff && !offOpen && (
+            <Notice tone="warn">
+              Turning off was started but isn&apos;t finished. New mail is no longer encrypted; older mail still is.
+            </Notice>
+          )}
+          {!offOpen ? (
+            <ActionButton onClick={() => setOffOpen(true)}>
+              {status?.turningOff ? "Finish turning off" : "Turn off"}
+            </ActionButton>
+          ) : (
+            <form onSubmit={turnOff} className="space-y-3 pt-1">
+              <p>
+                Your browser will decrypt your stored mail and save it readable again. AI help, search inside email text
+                and mail apps come back when it finishes. Keep this page open until then.
+              </p>
+              <div>
+                <label htmlFor="zk-off-password" className={fieldLabelClass}>
+                  {status?.turningOff ? "Your password or recovery phrase" : "Your password"}
+                </label>
+                <input
+                  id="zk-off-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  autoFocus
+                  value={offSecret}
+                  onChange={(e) => setOffSecret(e.target.value)}
+                  disabled={busy}
+                  className={`${fieldClass} w-full sm:w-72`}
+                />
+              </div>
+              {progress && (
+                <p className="text-[var(--env-muted)] tabular-nums" role="status">
+                  Decrypting {progress.done.toLocaleString()} of {progress.total.toLocaleString()}…
+                </p>
+              )}
+              {error && <Notice tone="err">{error}</Notice>}
+              <div className="flex gap-2">
+                <ActionButton type="submit" variant="danger" disabled={busy || !offSecret}>
+                  {busy ? "Turning off…" : "Turn off zero-knowledge encryption"}
+                </ActionButton>
+                {!busy && (
+                  <ActionButton
+                    variant="ghost"
+                    onClick={() => {
+                      setOffOpen(false);
+                      setError("");
+                    }}
+                  >
+                    Cancel
+                  </ActionButton>
+                )}
+              </div>
+            </form>
+          )}
         </div>
       ) : step === "idle" ? (
         <div className="space-y-3 py-3 text-[13px]">
@@ -142,7 +271,8 @@ export function ZkCard() {
             ))}
           </ul>
           <p className="text-[var(--env-muted)]">
-            Sender, recipients, subject and dates stay readable. Once on, this can&apos;t be turned off yet.
+            Sender, recipients, subject and dates stay readable. You can turn it off later: your browser then decrypts
+            your mail and saves it readable again.
           </p>
           <ActionButton onClick={() => setStep("confirm")} disabled={!me}>
             Set up zero-knowledge encryption
