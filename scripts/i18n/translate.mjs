@@ -125,12 +125,16 @@ async function translateLocale(code, language) {
   for (let i = 0; i < keys.length; i += BATCH) {
     const batch = Object.fromEntries(keys.slice(i, i + BATCH).map((k) => [k, todo[k]]));
     try {
-      const out = await askWithRetry(language, batch);
+      // Some models nest "a.b" keys as { a: { b } }; flatten either shape.
+      const out = flatten(await askWithRetry(language, batch));
       sent++;
       for (const [k, v] of Object.entries(batch)) {
         const t = out[k];
         if (typeof t === "string" && t.trim() && placeholders(t) === placeholders(v)) next[k] = t;
-        else failed++;
+        else {
+          failed++;
+          console.error(`${code}: skipped ${k} (${typeof t === "string" ? "placeholders changed" : "missing in reply"})`);
+        }
       }
     } catch (e) {
       console.error(`${code}: ${e.message}`);
