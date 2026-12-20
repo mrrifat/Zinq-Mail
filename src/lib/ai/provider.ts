@@ -14,6 +14,7 @@
  *   ZINQ_AI_BASE_URL   the ".../v1" prefix; defaults to the OpenCode gateway
  *   ZINQ_AI_MODEL      default claude-haiku-5-5
  */
+import { isZkEnabled } from "../crypto/zk";
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { getDb } from "../db";
@@ -134,6 +135,7 @@ export function getAiSpend(db: DatabaseSync = getDb()) {
 export type AiBlockReason =
   | "not_configured"
   | "not_opted_in"
+  | "zero_knowledge"
   | "monthly_budget"
   | "user_daily_limit"
   | "org_daily_limit";
@@ -146,6 +148,7 @@ export function aiBlockReason(
   const cfg = getAiConfig();
   if (!cfg.apiKey) return "not_configured";
   if (!getUserPreferences(db, user.id).aiAssist) return "not_opted_in";
+  if (isZkEnabled(db, user.id)) return "zero_knowledge";
   ensureAiTables(db);
   const spend = getAiSpend(db);
   if (spend.monthCostUsd >= cfg.monthlyBudgetUsd) return "monthly_budget";

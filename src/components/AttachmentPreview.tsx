@@ -9,6 +9,8 @@ export interface PreviewAttachment {
   filename: string;
   content_type: string;
   size: number;
+  /** Zero-knowledge mailbox: the file opened in this browser. */
+  url?: string;
 }
 
 /**
@@ -54,8 +56,8 @@ export function AttachmentPreview({
   }, [index, hasPrev, hasNext, onClose, onIndexChange]);
 
   if (!att || !kind) return null;
-  const inlineUrl = `/api/attachments/${att.id}?inline=1`;
-  const downloadUrl = `/api/attachments/${att.id}`;
+  const inlineUrl = att.url || `/api/attachments/${att.id}?inline=1`;
+  const downloadUrl = att.url || `/api/attachments/${att.id}`;
 
   return (
     <div
@@ -89,6 +91,7 @@ export function AttachmentPreview({
         </a>
         <a
           href={downloadUrl}
+          download={att.url ? att.filename : undefined}
           className="rounded-lg p-2 hover:bg-white/10"
           title="Download"
           aria-label="Download"
@@ -136,6 +139,8 @@ export function AttachmentPreview({
             key={att.id}
             src={inlineUrl}
             title={att.filename}
+            // A file opened in this browser shares the app's origin: text runs nothing.
+            sandbox={att.url && kind === "text" ? "" : undefined}
             onClick={(e) => e.stopPropagation()}
             className={`h-full w-full max-w-5xl rounded-md shadow-2xl ${
               kind === "text" ? "bg-white" : "bg-neutral-800"

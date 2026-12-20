@@ -41,6 +41,8 @@ export type SecurityEventType =
   | "pgp.enabled"
   | "pgp.disabled"
   | "pgp.key_exported"
+  | "zk.enabled"
+  | "zk.key_updated"
   | "mail.legal_export";
 
 export interface SecurityEvent {

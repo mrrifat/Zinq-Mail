@@ -1,3 +1,4 @@
+import { isZkEnabled } from "../crypto/zk";
 import crypto from "node:crypto";
 import { getIndividualTier, TIER_LIMITS } from "../free/personal";
 import type { DatabaseSync } from "node:sqlite";
@@ -95,6 +96,12 @@ export async function verifyMailCredentials(
   // allow them today; sending limits still apply through sendEmail.
   const tier = getIndividualTier(db, user);
   if ((options.service === "imap" || options.service === "smtp") && tier && !TIER_LIMITS[tier].mailApps) {
+    return null;
+  }
+
+  // Zero-knowledge mailboxes are webmail only: mail apps would need the server
+  // to read stored mail.
+  if ((options.service === "imap" || options.service === "smtp") && isZkEnabled(db, user.id)) {
     return null;
   }
 

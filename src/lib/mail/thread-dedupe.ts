@@ -14,7 +14,7 @@ export function dedupeThreadMessages<T extends Record<string, unknown>>(
     const mid = String(m.message_id_header || "").trim().toLowerCase();
     if (mid) return `mid:${mid}`;
     const minute = String(m.created_at || "").slice(0, 16);
-    const body = String(m.text_body || m.html_body || "").replace(/\s+/g, " ").trim().slice(0, 500);
+    const body = String(m.text_body || m.html_body || m.zk_payload || "").replace(/\s+/g, " ").trim().slice(0, 500);
     return `raw:${String(m.from_email || "").toLowerCase()}|${minute}|${body}`;
   };
   const chosen = new Map<string, T>();

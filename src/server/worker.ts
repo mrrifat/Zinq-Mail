@@ -1,3 +1,4 @@
+import { pruneZkSessionSecrets, sealPendingMessages } from "../lib/crypto/zk";
 import { getDb } from "../lib/db";
 import { processDueFollowUpNudges } from "../lib/mail/followups";
 import {
@@ -96,6 +97,8 @@ async function main() {
     tickCount++;
     try {
       await runStep("jobs", () => processNextJobs(20, workerId));
+      // Zero-knowledge mailboxes: lock any stored mail that is still readable.
+      await runStep("zero-knowledge sealing", () => sealPendingMessages(getDb(), 50));
       if (!MAINTENANCE_ONLY) {
         await runStep("unsnooze", () => unsnoozeDueMessages());
         await runStep("follow-up nudges", () => processDueFollowUpNudges(getDb()));
@@ -116,6 +119,7 @@ async function main() {
       // Every ~10 minutes: purge accounts whose grace period is over.
       if (tickCount % 120 === 1) {
         await runStep("account purge", () => purgeDueAccountDeletions(getDb()));
+        await runStep("zero-knowledge sessions", () => pruneZkSessionSecrets(getDb()));
         await runStep("org purge", () => purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain));
       }
       // Every hour in the first week of a month: monthly privacy emails (each sent once).

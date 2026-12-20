@@ -23,6 +23,7 @@ const schema = z.discriminatedUnion("mode", [
 const BLOCK_MESSAGES: Record<string, string> = {
   not_configured: "AI writing isn't available on this server.",
   not_opted_in: "Turn on AI help to use the writer.",
+  zero_knowledge: "AI writing is off because this mailbox uses zero-knowledge encryption.",
   monthly_budget: "AI writing is paused for now. Please try again later.",
   user_daily_limit: "You've reached today's AI limit. Please try again tomorrow.",
   org_daily_limit: "Your organisation has reached today's AI limit. Please try again tomorrow.",

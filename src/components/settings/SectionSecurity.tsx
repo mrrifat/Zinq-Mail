@@ -16,6 +16,7 @@ import {
 } from "./SettingsUi";
 import { SecurityExtras } from "./SecurityExtras";
 import { RecoveryEmailCard } from "./RecoveryEmailCard";
+import { ZkCard } from "./ZkCard";
 import { TwoStepCard } from "./TwoStepCard";
 import { SecurityCheckup, type SecurityTab } from "./SecurityCheckup";
 import { describeUserAgent } from "@/lib/security/user-agent";
@@ -577,7 +578,12 @@ export function SectionSecurity({
         </div>
       )}
 
-      {tab === "encryption" && <PgpWkdCard />}
+      {tab === "encryption" && (
+        <div className="space-y-6">
+          <ZkCard />
+          <PgpWkdCard />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { getZkPayloads, sealedAttachmentIds } from "@/lib/crypto/zk";
 import { NextRequest, NextResponse } from "next/server";
 import { ensureDelegationTable } from "@/lib/mail/delegation";
 import { z } from "zod";
@@ -125,7 +126,11 @@ export async function GET(
        ORDER BY created_at ASC`
     )
     .all(msg.thread_id as string, isDelegate ? mailboxUserId : user.id) as Array<Record<string, unknown>>;
+  // Zero-knowledge mailboxes: the bodies are sealed; the browser opens them.
+  const zkPayloads = getZkPayloads(db, [id, ...allThreadMessages.map((t) => String(t.id))]);
+  for (const t of allThreadMessages) t.zk_payload = zkPayloads.get(String(t.id)) || "";
   const threadMessages = dedupeThreadMessages(allThreadMessages, id);
+  const sealedAtts = sealedAttachmentIds(db, id);
 
   // Phishing warning and S/MIME status for every message shown.
   const ownDomains = new Set<string>([(user.email.split("@")[1] || "").toLowerCase()]);
@@ -183,8 +188,12 @@ export async function GET(
       to_emails: JSON.parse((msg.to_emails as string) || "[]"),
       cc_emails: JSON.parse((msg.cc_emails as string) || "[]"),
       bcc_emails: JSON.parse((msg.bcc_emails as string) || "[]"),
-      attachments,
+      attachments: (attachments as Array<Record<string, unknown>>).map((a) => ({
+        ...a,
+        sealed: sealedAtts.has(String(a.id)),
+      })),
       labels,
+      zk_payload: zkPayloads.get(id) || "",
     },
     sharedCollab,
     // Shown on the newest message of the thread, and only when that message

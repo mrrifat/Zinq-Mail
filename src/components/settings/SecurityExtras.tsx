@@ -40,6 +40,8 @@ const EVENT_LABELS: Record<string, string> = {
   "org.deletion_scheduled": "Organisation deletion requested",
   "org.deletion_cancelled": "Organisation deletion cancelled",
   "pgp.enabled": "PGP encryption turned on",
+  "zk.enabled": "Zero-knowledge encryption turned on",
+  "zk.key_updated": "Encryption key re-locked with the current password",
   "pgp.disabled": "PGP encryption turned off",
   "pgp.key_exported": "PGP private key downloaded",
   "mail.legal_export": "Mailbox copied by an owner for a legal hold",

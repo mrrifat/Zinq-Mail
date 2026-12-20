@@ -1,3 +1,4 @@
+import { isZkEnabled, ZK_FEATURE_OFF } from "@/lib/crypto/zk";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
@@ -176,6 +177,9 @@ export async function POST(req: NextRequest) {
           .get(msgId, principal.userId) as Record<string, unknown> | undefined;
         if (!row) {
           return toolError(id, "Message not found.");
+        }
+        if (isZkEnabled(db, principal.userId)) {
+          return toolError(id, ZK_FEATURE_OFF);
         }
         return jsonRpcResult(id, {
           content: [{ type: "text", text: JSON.stringify(row, null, 2) }],

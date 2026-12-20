@@ -10,7 +10,7 @@ export async function GET() {
   const reason = aiBlockReason(user);
   return NextResponse.json({
     available: isAiConfigured(),
-    enabled: reason === null || (reason !== "not_configured" && reason !== "not_opted_in"),
+    enabled: reason === null || (reason !== "not_configured" && reason !== "not_opted_in" && reason !== "zero_knowledge"),
     // Limits reached: features keep working with the built-in versions.
     limited:
       reason === "monthly_budget" ||

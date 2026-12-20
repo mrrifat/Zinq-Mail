@@ -1,5 +1,6 @@
 "use client";
 
+import { openZkDetail, useZkMailbox, ZkUnlockDialog } from "./ZkMailbox";
 import { buildForwardBody, buildReplyBody } from "@/lib/mail/quote";
 import { ConversationSummary } from "./ConversationSummary";
 import type { SignatureDesign } from "@/lib/mail/signature-design";
@@ -332,12 +333,39 @@ export function WebmailApp({
   }, [messages]);
 
   const [selectedId, setSelectedId] = useState<string>("");
-  const [detail, setDetail] = useState<{
+  type OpenDetail = {
     message: MessageDetail;
     thread: MessageDetail[];
     sharedCollab?: SharedThreadCollab | null;
     senderBrandLogo?: string;
-  } | null>(null);
+  };
+  const [detail, setDetailState] = useState<OpenDetail | null>(null);
+  // Zero-knowledge mailbox: sealed bodies are opened here, in the browser.
+  const zk = useZkMailbox(user.id);
+  const zkKeyRef = useRef(zk.key);
+  const detailSeq = useRef(0);
+  const setDetail = useCallback(
+    (next: OpenDetail | null | ((prev: OpenDetail | null) => OpenDetail | null)) => {
+      const seq = ++detailSeq.current;
+      if (typeof next === "function" || !next) {
+        setDetailState(next);
+        return;
+      }
+      void openZkDetail(zkKeyRef.current, next).then((opened) => {
+        if (seq === detailSeq.current) setDetailState(opened);
+      });
+    },
+    []
+  );
+  const detailRef = useRef(detail);
+  useEffect(() => {
+    detailRef.current = detail;
+  }, [detail]);
+  useEffect(() => {
+    zkKeyRef.current = zk.key;
+    // Unlocked after an email was already open: open it again with the key.
+    if (zk.key && detailRef.current) setDetail(detailRef.current);
+  }, [zk.key, setDetail]);
   const [unsubscribing, setUnsubscribing] = useState(false);
   // Older read messages in a conversation start collapsed; the person opens them one by one.
   // Kept per open conversation, so switching emails starts collapsed again.
@@ -1502,7 +1530,11 @@ export function WebmailApp({
       setLoadingDetail(false);
       if (res.ok) {
         const data = await res.json();
-        const m: MessageDetail = data.message;
+        const m: MessageDetail = (await openZkDetail(zk.key, { message: data.message, thread: [] })).message;
+        if (m.zk_locked) {
+          showToast("This draft is encrypted. Unlock your mail to open it.");
+          return;
+        }
         setComposeInitial({
           to: m.to_emails.join(", "),
           cc: m.cc_emails.join(", "),
@@ -5480,6 +5512,11 @@ export function WebmailApp({
 
                           <div className="@3xl:pl-12">
                             <MessageSecurityNotice msg={msg} />
+                            {msg.zk_locked && (
+                              <p className="mb-3 text-[13px] text-[var(--env-muted)]">
+                                This email is encrypted. Unlock your mail to read it.
+                              </p>
+                            )}
                             <TranslatableEmailBody
                               messageId={msg.id}
                               subject={msg.subject}
@@ -5544,7 +5581,8 @@ export function WebmailApp({
                               return (
                               <a
                                 key={att.id}
-                                href={`/api/attachments/${att.id}`}
+                                href={att.url || `/api/attachments/${att.id}`}
+                                download={att.url ? att.filename : undefined}
                                 onClick={(e) => {
                                   // Photos, PDFs and text open in the viewer; a modifier
                                   // click still downloads, like any link.
@@ -5566,7 +5604,7 @@ export function WebmailApp({
                                   {/^image\/(png|jpe?g|gif|webp)$/i.test(att.content_type || "") ? (
                                     /* eslint-disable-next-line @next/next/no-img-element */
                                     <img
-                                      src={`/api/attachments/${att.id}`}
+                                      src={att.url || `/api/attachments/${att.id}`}
                                       alt=""
                                       loading="lazy"
                                       className="h-full w-full object-cover"
@@ -5593,7 +5631,8 @@ export function WebmailApp({
                                     e.preventDefault();
                                     e.stopPropagation();
                                     const link = document.createElement("a");
-                                    link.href = `/api/attachments/${att.id}`;
+                                    link.href = att.url || `/api/attachments/${att.id}`;
+                                    if (att.url) link.download = att.filename;
                                     link.click();
                                   }}
                                   title={`Download ${att.filename}`}
@@ -5743,6 +5782,10 @@ export function WebmailApp({
       </div>
 
       {/* Modals */}
+      {zk.state === "locked" && zk.status && (
+        <ZkUnlockDialog userId={user.id} status={zk.status} onOpened={zk.onOpened} />
+      )}
+
       {composeOpen && (
         <ComposeModal
           fromName={user.name}

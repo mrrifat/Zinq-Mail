@@ -1,3 +1,4 @@
+import { isZkEnabled, ZK_FEATURE_OFF } from "@/lib/crypto/zk";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
@@ -46,6 +47,9 @@ export async function GET(
     return NextResponse.json({ error: "Message not found" }, { status: 404 });
   }
 
+  if (isZkEnabled(db, msg.user_id)) {
+    return NextResponse.json({ error: ZK_FEATURE_OFF }, { status: 409 });
+  }
   const raw = await getRawMessageBuffer(db, getBlobStorage(), msg);
   const download = req.nextUrl.searchParams.get("download") === "1";
   if (download) {

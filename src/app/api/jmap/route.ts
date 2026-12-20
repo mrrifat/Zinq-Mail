@@ -1,3 +1,4 @@
+import { isZkEnabled, ZK_FEATURE_OFF } from "@/lib/crypto/zk";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -19,6 +20,9 @@ export async function POST(req: NextRequest) {
   }
 
   const db = getDb();
+  if (isZkEnabled(db, user.id)) {
+    return NextResponse.json({ error: ZK_FEATURE_OFF }, { status: 409 });
+  }
   const gate = canUseCloudFeature(db, user, "jmap_sync");
   if (!gate.allowed) {
     return NextResponse.json(

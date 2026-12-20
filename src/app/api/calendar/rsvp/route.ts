@@ -1,3 +1,4 @@
+import { isAttachmentSealed } from "@/lib/crypto/zk";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -55,6 +56,8 @@ async function loadUserIcsAttachment(attachmentId: string, userId: string) {
     | undefined;
 
   if (!att) return null;
+  // Zero-knowledge mailbox: the invite file is encrypted.
+  if (isAttachmentSealed(db, att.id)) return null;
 
   let buffer: Buffer | null = null;
   if (att.storage_key) {

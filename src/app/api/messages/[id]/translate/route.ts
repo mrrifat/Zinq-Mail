@@ -1,3 +1,4 @@
+import { isZkEnabled, ZK_FEATURE_OFF } from "@/lib/crypto/zk";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
@@ -25,7 +26,7 @@ type MessageRow = {
 };
 
 /** The message, only when the caller owns it or is a member of its shared inbox. */
-function loadOwnMessage(id: string, userId: string): MessageRow | "missing" | "forbidden" {
+function loadOwnMessage(id: string, userId: string): MessageRow | "missing" | "forbidden" | "sealed" {
   const db = getDb();
   const msg = db
     .prepare(
@@ -35,7 +36,7 @@ function loadOwnMessage(id: string, userId: string): MessageRow | "missing" | "f
     )
     .get(id) as MessageRow | undefined;
   if (!msg) return "missing";
-  if (msg.user_id === userId) return msg;
+  if (msg.user_id === userId) return isZkEnabled(db, userId) ? "sealed" : msg;
   if (msg.shared_alias_id) {
     const member = db
       .prepare("SELECT 1 FROM shared_inbox_members WHERE alias_id = ? AND user_id = ?")
@@ -45,7 +46,8 @@ function loadOwnMessage(id: string, userId: string): MessageRow | "missing" | "f
   return "forbidden";
 }
 
-function deny(result: "missing" | "forbidden") {
+function deny(result: "missing" | "forbidden" | "sealed") {
+  if (result === "sealed") return NextResponse.json({ error: ZK_FEATURE_OFF }, { status: 409 });
   return result === "missing"
     ? NextResponse.json({ error: "Message not found" }, { status: 404 })
     : NextResponse.json({ error: "Forbidden" }, { status: 403 });

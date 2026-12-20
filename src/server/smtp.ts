@@ -1,3 +1,4 @@
+import { sealIfZk } from "../lib/crypto/zk";
 import { folderForDelivery } from "../lib/mail/mutes";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -611,6 +612,8 @@ return new SMTPServer({
 
             addStorageUsage(db, targetUserId, rawBuffer.length);
             clearFollowUpOnReply(db, targetUserId, threadId);
+            // Zero-knowledge mailbox: every check above has run; lock it now.
+            if (!target.sharedAliasId) await sealIfZk(db, targetUserId, msgId);
           }
 
           console.log(

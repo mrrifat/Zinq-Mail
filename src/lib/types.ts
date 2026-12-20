@@ -113,7 +113,15 @@ export interface MessageDetail extends MessageSummary {
     filename: string;
     content_type: string;
     size: number;
+    /** Zero-knowledge mailbox: the stored file is encrypted. */
+    sealed?: boolean;
+    /** Opened in the browser: a local link to the readable file. */
+    url?: string;
   }>;
+  /** Zero-knowledge mailbox: the sealed body; the browser opens it. */
+  zk_payload?: string;
+  /** Zero-knowledge mailbox: the body could not be opened in this browser. */
+  zk_locked?: boolean;
   unsubscribe?: {
     available: boolean;
     oneClick: boolean;

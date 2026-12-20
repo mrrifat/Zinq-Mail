@@ -1,3 +1,4 @@
+import { isAttachmentSealed } from "@/lib/crypto/zk";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
@@ -63,6 +64,19 @@ export async function GET(
       { error: "Attachment file missing from storage" },
       { status: 404 }
     );
+  }
+
+  // Zero-knowledge mailbox: the file is encrypted; the browser opens it.
+  if (isAttachmentSealed(db, id)) {
+    return new NextResponse(new Uint8Array(buffer), {
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": `attachment; filename="${encodeURIComponent(att.filename)}.pgp"`,
+        "X-Zinq-Sealed": "1",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'",
+      },
+    });
   }
 
   // ?inline=1 opens safe types (images, PDF, plain text) in the preview; every
