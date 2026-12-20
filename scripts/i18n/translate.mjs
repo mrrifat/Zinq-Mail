@@ -235,7 +235,8 @@ async function translateLocale(code, language) {
   // run) if the English is unchanged; otherwise English shows instead.
   const retry = new Set();
   for (const k of keys) {
-    if (!(k in next) && k in current && (oldSource[k] === undefined || oldSource[k] === en[k])) {
+    // null = an older failed run already kept this one; keep it again.
+    if (!(k in next) && k in current && (oldSource[k] == null || oldSource[k] === en[k])) {
       next[k] = current[k];
       retry.add(k);
     }
