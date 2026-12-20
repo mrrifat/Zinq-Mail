@@ -3,9 +3,10 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { ensureDelegationTable } from "@/lib/mail/delegation";
+import { attachmentPreviewKind, previewContentType } from "@/lib/mail/attachment-preview";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const user = await getSessionUser();
@@ -64,10 +65,32 @@ export async function GET(
     );
   }
 
+  // ?inline=1 opens safe types (images, PDF, plain text) in the preview; every
+  // other type still downloads, whatever the request asks.
+  const wantsInline = req.nextUrl.searchParams.get("inline") === "1";
+  const previewKind = wantsInline ? attachmentPreviewKind(att.content_type, att.filename) : null;
+  const encodedName = encodeURIComponent(att.filename);
+  if (previewKind) {
+    return new NextResponse(new Uint8Array(buffer), {
+      headers: {
+        "Content-Type": previewContentType(previewKind, att.filename),
+        "Content-Disposition": `inline; filename="${encodedName}"; filename*=UTF-8''${encodedName}`,
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, max-age=300",
+        // Images and text get a policy that runs nothing; the PDF viewer needs
+        // to run inside the frame, so it only gets the sandbox-free basics.
+        "Content-Security-Policy":
+          previewKind === "pdf"
+            ? "default-src 'none'; frame-ancestors 'self'; object-src 'self'"
+            : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'; sandbox",
+      },
+    });
+  }
+
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type": att.content_type || "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${encodeURIComponent(att.filename)}"`,
+      "Content-Disposition": `attachment; filename="${encodedName}"`,
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'",
     },

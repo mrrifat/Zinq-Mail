@@ -14,7 +14,14 @@ import { ensureSharedCollabTables } from "@/lib/mail/shared-collab";
 import { canUseCloudFeature } from "@/lib/cloud/feature-gate";
 import { scheduleFollowUpNudge } from "@/lib/mail/followups";
 import { recordContactInteraction } from "@/lib/contacts";
-import { buildFtsMatchQuery, parseSearchFilters } from "@/lib/mail/search";
+import {
+  buildFtsMatchQuery,
+  buildPgTsQuery,
+  hasSearchCriteria,
+  parseSearchFilters,
+  PG_SEARCH_INDEX_SQL,
+  PG_SEARCH_VECTOR_SQL,
+} from "@/lib/mail/search";
 import { ensureLabelSystemTables } from "@/lib/labels/schema";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { cleanSnippet } from "@/lib/mail/snippet";
@@ -26,6 +33,18 @@ import {
   scheduleOutgoingMessage,
   unsnoozeDueMessages,
 } from "@/lib/mail/scheduler";
+
+// Postgres: build the search index once per process, in the background, so
+// search stops reading every message. CONCURRENTLY keeps mail flowing while it
+// builds; until it exists, search still works, just slower.
+let pgSearchIndexStarted = false;
+function ensurePgSearchIndex(adapter: ReturnType<typeof getDbAdapter>) {
+  if (pgSearchIndexStarted) return;
+  pgSearchIndexStarted = true;
+  adapter.executeAsync(PG_SEARCH_INDEX_SQL).catch((err: unknown) => {
+    console.warn("[Messages GET] Search index build failed:", (err as Error)?.message);
+  });
+}
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
@@ -70,6 +89,12 @@ export async function GET(req: NextRequest) {
     after: explicitAfter,
     before: explicitBefore,
   });
+
+  // Searching from the inbox looks through all mail (not Trash or Spam), like
+  // other mail apps; in:<folder> picks one folder; other folders stay scoped.
+  const searching = hasSearchCriteria(parsedSearch);
+  const searchFolder =
+    parsedSearch.inFolder || (searching && folder === "inbox" ? "all" : folder);
 
   const db = getDb();
   const adapter = getDbAdapter();
@@ -133,14 +158,14 @@ export async function GET(req: NextRequest) {
       );
       params.push(labelId);
       conditions.push("m.folder NOT IN ('trash', 'spam')");
-    } else if (folder === "starred") {
+    } else if (searchFolder === "starred") {
       conditions.push("m.is_starred = 1");
       conditions.push("m.folder NOT IN ('trash', 'spam')");
-    } else if (folder === "all") {
+    } else if (searchFolder === "all") {
       conditions.push("m.folder NOT IN ('trash', 'spam')");
     } else {
       conditions.push("m.folder = ?");
-      params.push(folder);
+      params.push(searchFolder);
     }
   }
 
@@ -150,6 +175,32 @@ export async function GET(req: NextRequest) {
       "(LOWER(m.from_email) LIKE ? OR LOWER(m.from_name) LIKE ?)"
     );
     params.push(fromLike, fromLike);
+  }
+
+  if (parsedSearch.to) {
+    const toLike = `%${parsedSearch.to.toLowerCase()}%`;
+    conditions.push("(LOWER(m.to_emails) LIKE ? OR LOWER(m.cc_emails) LIKE ?)");
+    params.push(toLike, toLike);
+  }
+
+  if (parsedSearch.subject) {
+    conditions.push("LOWER(m.subject) LIKE ?");
+    params.push(`%${parsedSearch.subject.toLowerCase()}%`);
+  }
+
+  if (parsedSearch.label) {
+    ensureLabelSystemTables(db);
+    conditions.push(
+      "EXISTS (SELECT 1 FROM message_labels ml JOIN labels l ON l.id = ml.label_id WHERE ml.message_id = m.id AND l.user_id = ? AND LOWER(l.name) = ?)"
+    );
+    params.push(user.id, parsedSearch.label.toLowerCase());
+  }
+
+  if (parsedSearch.filename) {
+    conditions.push(
+      "EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id AND LOWER(a.filename) LIKE ?)"
+    );
+    params.push(`%${parsedSearch.filename.toLowerCase()}%`);
   }
 
   if (parsedSearch.hasAttachment) {
@@ -176,6 +227,10 @@ export async function GET(req: NextRequest) {
     conditions.push("m.is_read = 0");
   }
 
+  if (parsedSearch.isRead) {
+    conditions.push("m.is_read = 1");
+  }
+
   if (parsedSearch.isStarred) {
     conditions.push("m.is_starred = 1");
   }
@@ -198,11 +253,11 @@ export async function GET(req: NextRequest) {
   }
 
   if (parsedSearch.text && !useFts) {
-    if (getDatabaseDriver() === "postgres") {
-      conditions.push(
-        "to_tsvector('english', COALESCE(m.subject, '') || ' ' || COALESCE(m.from_email, '') || ' ' || COALESCE(m.from_name, '') || ' ' || COALESCE(m.to_emails, '') || ' ' || COALESCE(m.text_body, '')) @@ plainto_tsquery('english', ?)"
-      );
-      params.push(parsedSearch.text);
+    const tsQuery = getDatabaseDriver() === "postgres" ? buildPgTsQuery(parsedSearch.text) : "";
+    if (tsQuery) {
+      ensurePgSearchIndex(adapter);
+      conditions.push(`${PG_SEARCH_VECTOR_SQL} @@ to_tsquery('simple'::regconfig, ?)`);
+      params.push(tsQuery);
     } else {
       // LOWER() on both sides: Postgres LIKE is case-sensitive, SQLite's isn't.
       conditions.push(

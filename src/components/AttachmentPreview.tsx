@@ -1,0 +1,163 @@
+"use client";
+
+import { useEffect } from "react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, X } from "lucide-react";
+import { attachmentPreviewKind } from "@/lib/mail/attachment-preview";
+
+export interface PreviewAttachment {
+  id: string;
+  filename: string;
+  content_type: string;
+  size: number;
+}
+
+/**
+ * Full-window viewer for photos, PDFs and text files, so people can look at
+ * an attachment without downloading it. Arrow keys move between previewable
+ * attachments of the same email; Escape closes.
+ */
+export function AttachmentPreview({
+  attachments,
+  index,
+  onIndexChange,
+  onClose,
+}: {
+  attachments: PreviewAttachment[];
+  index: number;
+  onIndexChange: (next: number) => void;
+  onClose: () => void;
+}) {
+  const att = attachments[index];
+  const kind = att ? attachmentPreviewKind(att.content_type, att.filename) : null;
+  const hasPrev = index > 0;
+  const hasNext = index < attachments.length - 1;
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      } else if (e.key === "ArrowLeft" && hasPrev) {
+        e.preventDefault();
+        e.stopPropagation();
+        onIndexChange(index - 1);
+      } else if (e.key === "ArrowRight" && hasNext) {
+        e.preventDefault();
+        e.stopPropagation();
+        onIndexChange(index + 1);
+      }
+    }
+    // Capture phase, so the inbox's own shortcuts don't also fire.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [index, hasPrev, hasNext, onClose, onIndexChange]);
+
+  if (!att || !kind) return null;
+  const inlineUrl = `/api/attachments/${att.id}?inline=1`;
+  const downloadUrl = `/api/attachments/${att.id}`;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Preview of ${att.filename}`}
+      className="fixed inset-0 z-[100] flex flex-col bg-black/80 text-white"
+      onClick={onClose}
+    >
+      <div
+        className="flex h-14 shrink-0 items-center gap-3 px-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">{att.filename}</div>
+          {attachments.length > 1 && (
+            <div className="text-[12px] text-white/70 tabular-nums">
+              {index + 1} of {attachments.length}
+            </div>
+          )}
+        </div>
+        <a
+          href={inlineUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-lg p-2 hover:bg-white/10"
+          title="Open in new tab"
+          aria-label="Open in new tab"
+        >
+          <ExternalLink className="h-5 w-5" />
+        </a>
+        <a
+          href={downloadUrl}
+          className="rounded-lg p-2 hover:bg-white/10"
+          title="Download"
+          aria-label="Download"
+        >
+          <Download className="h-5 w-5" />
+        </a>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg p-2 hover:bg-white/10 cursor-pointer"
+          title="Close"
+          aria-label="Close preview"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-4 sm:px-16">
+        {hasPrev && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onIndexChange(index - 1);
+            }}
+            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-2 hover:bg-black/60 cursor-pointer"
+            title="Previous attachment"
+            aria-label="Previous attachment"
+          >
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+        )}
+
+        {kind === "image" ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            key={att.id}
+            src={inlineUrl}
+            alt={att.filename}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-full max-w-full rounded-md object-contain shadow-2xl"
+          />
+        ) : (
+          <iframe
+            key={att.id}
+            src={inlineUrl}
+            title={att.filename}
+            onClick={(e) => e.stopPropagation()}
+            className={`h-full w-full max-w-5xl rounded-md shadow-2xl ${
+              kind === "text" ? "bg-white" : "bg-neutral-800"
+            }`}
+          />
+        )}
+
+        {hasNext && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onIndexChange(index + 1);
+            }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-2 hover:bg-black/60 cursor-pointer"
+            title="Next attachment"
+            aria-label="Next attachment"
+          >
+            <ChevronRight className="h-6 w-6" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -70,6 +70,11 @@ export async function POST(req: NextRequest) {
 
   const normalized = parsed.data.entry.toLowerCase();
   const db = getDb();
+  // An address is on one list at a time: the safe list wins over blocked, so
+  // blocking someone marked safe would otherwise do nothing.
+  db.prepare(
+    "DELETE FROM sender_lists WHERE user_id = ? AND entry = ? AND list_type != ?"
+  ).run(user.id, normalized, parsed.data.listType);
   db.prepare(
     `INSERT OR IGNORE INTO sender_lists (id, user_id, list_type, entry)
      VALUES (?, ?, ?, ?)`

@@ -24,7 +24,18 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/(.*)",
+        // Attachments set their own, stricter Content-Security-Policy (a
+        // header here would replace it), so they get everything but that.
+        source: "/api/attachments/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+      {
+        source: "/((?!api/attachments/).*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           // Browsers only honour this over HTTPS; it stops downgrade attacks.

@@ -1,0 +1,198 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "zinq-inbox-extras-"));
+process.env.ZINQ_DB_PATH = path.join(tmpDir, "zinq.db");
+process.env.ZINQ_MAIL_DIR = path.join(tmpDir, "mail");
+process.env.ZINQ_VAPID_PATH = path.join(tmpDir, "vapid.json");
+process.env.ZINQ_JWT_SECRET = "test-secret-key-for-inbox-extras";
+
+/* eslint-disable @typescript-eslint/no-require-imports */
+const { getDb } = require("../src/lib/db") as typeof import("../src/lib/db");
+const search = require("../src/lib/mail/search") as typeof import("../src/lib/mail/search");
+const { snoozeChoices, toLocalInputValue } =
+  require("../src/lib/mail/snooze-times") as typeof import("../src/lib/mail/snooze-times");
+const { attachmentPreviewKind, previewContentType } =
+  require("../src/lib/mail/attachment-preview") as typeof import("../src/lib/mail/attachment-preview");
+const { markAllRead, emptyFolder } =
+  require("../src/lib/mail/bulk-actions") as typeof import("../src/lib/mail/bulk-actions");
+const { getBlobStorage } = require("../src/lib/storage/blob") as typeof import("../src/lib/storage/blob");
+const { userPreferencesSchema } =
+  require("../src/lib/settings/preferences") as typeof import("../src/lib/settings/preferences");
+
+function seedUser() {
+  const db = getDb();
+  const domain = db.prepare("SELECT id, org_id, name FROM domains LIMIT 1").get() as {
+    id: string;
+    org_id: string;
+    name: string;
+  };
+  const userId = crypto.randomUUID();
+  db.prepare(
+    `INSERT INTO users (id, email, name, password_hash, domain_id, org_id, role)
+     VALUES (?, ?, 'Tess', 'hash', ?, ?, 'member')`
+  ).run(userId, `tess-${userId.slice(0, 8)}@${domain.name}`, domain.id, domain.org_id);
+  return { db, userId };
+}
+
+function addMessage(
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  opts: { folder?: string; fromEmail?: string; isRead?: number; shared?: string } = {}
+) {
+  const id = crypto.randomUUID();
+  db.prepare(
+    `INSERT INTO messages (id, user_id, thread_id, folder, from_email, subject, text_body, is_read, shared_alias_id)
+     VALUES (?, ?, ?, ?, ?, 'Hello', 'Body', ?, ?)`
+  ).run(
+    id,
+    userId,
+    crypto.randomUUID(),
+    opts.folder || "inbox",
+    opts.fromEmail || "friend@example.com",
+    opts.isRead ?? 0,
+    opts.shared || ""
+  );
+  return id;
+}
+
+test("Search: new operators, quoted values and folder aliases", () => {
+  const p = search.parseSearchFilters(
+    'from:"Jane Doe" to:bob@acme.com subject:invoice in:junk label:Work filename:pdf is:read "project plan" budget'
+  );
+  assert.equal(p.from, "Jane Doe");
+  assert.equal(p.to, "bob@acme.com");
+  assert.equal(p.subject, "invoice");
+  assert.equal(p.inFolder, "spam");
+  assert.equal(p.label, "Work");
+  assert.equal(p.filename, "pdf");
+  assert.equal(p.isRead, true);
+  assert.equal(p.text, "project plan budget");
+  assert.equal(search.hasSearchCriteria(p), true);
+
+  // Unknown folder stays as plain text; an empty query has no criteria.
+  assert.equal(search.parseSearchFilters("in:nowhere").text, "in:nowhere");
+  assert.equal(search.hasSearchCriteria(search.parseSearchFilters("")), false);
+  // An in: on its own is a folder switch, not a search.
+  assert.equal(search.hasSearchCriteria(search.parseSearchFilters("in:sent")), false);
+});
+
+test("Search: Postgres query is safe and uses prefix matching", () => {
+  assert.equal(search.buildPgTsQuery("Invoice  Q4"), "'invoice':* & 'q4':*");
+  assert.equal(search.buildPgTsQuery("john.smith@acme.com"), "'john.smith@acme.com':*");
+  // tsquery syntax characters are removed, quotes can't break out.
+  assert.equal(search.buildPgTsQuery("a&b | !c (d) it's"), "'a' & 'b' & 'c' & 'd' & 'it':* & 's'");
+  assert.equal(search.buildPgTsQuery("!!! ()"), "");
+  // Bengali and other scripts are kept.
+  assert.equal(search.buildPgTsQuery("চালান"), "'চালান':*");
+  // The index is built on the same expression the search uses.
+  assert.ok(search.PG_SEARCH_INDEX_SQL.includes("to_tsvector('simple'::regconfig, COALESCE(subject"));
+  assert.ok(!search.PG_SEARCH_INDEX_SQL.includes("m."));
+});
+
+test("Search: saved searches fold filters into one query", () => {
+  assert.equal(
+    search.combineSearchQuery("report", { from: "Jane Doe", hasAttachment: true, after: "2026-01-01" }),
+    'report from:"Jane Doe" has:attachment after:2026-01-01'
+  );
+  const roundTrip = search.parseSearchFilters(
+    search.combineSearchQuery("", { from: "a@b.com", before: "2026-02-01" })
+  );
+  assert.equal(roundTrip.from, "a@b.com");
+  assert.equal(roundTrip.before, "2026-02-01");
+  // Preferences accept and cap saved searches.
+  const prefs = userPreferencesSchema.parse({ savedSearches: [{ id: "1", name: "Bills", query: "invoice" }] });
+  assert.equal(prefs.savedSearches.length, 1);
+  assert.equal(userPreferencesSchema.parse({}).savedSearches.length, 0);
+});
+
+test("Snooze: choices follow the local day of the week", () => {
+  // Monday 10:00 local
+  const monday = new Date(2026, 11, 21, 10, 0, 0);
+  const m = snoozeChoices(monday);
+  assert.deepEqual(m.map((c) => c.id), ["later", "tomorrow", "weekend", "nextweek"]);
+  assert.equal(m[0].at.getHours(), 13);
+  assert.equal(m[1].at.getDate(), 22);
+  assert.equal(m[1].at.getHours(), 8);
+  assert.equal(m[2].at.getDay(), 6);
+  assert.equal(m[3].at.getDay(), 1);
+  assert.equal(m[3].at.getDate(), 28);
+
+  // Friday 19:00: no "later today" past 9 PM, no "this weekend".
+  const fridayEvening = new Date(2026, 11, 25, 19, 30, 0);
+  assert.deepEqual(snoozeChoices(fridayEvening).map((c) => c.id), ["tomorrow", "nextweek"]);
+
+  // Saturday morning: next week is Monday.
+  const saturday = new Date(2026, 11, 26, 9, 0, 0);
+  const s = snoozeChoices(saturday);
+  assert.ok(!s.some((c) => c.id === "weekend"));
+  assert.equal(s.find((c) => c.id === "nextweek")!.at.getDate(), 28);
+
+  // Every choice is in the future.
+  for (const c of [...m, ...s]) assert.ok(c.at.getTime() > monday.getTime() || c.at > saturday);
+  assert.equal(toLocalInputValue(new Date(2026, 0, 5, 7, 3)), "2026-01-05T07:03");
+});
+
+test("Attachment preview: only safe types open inline", () => {
+  assert.equal(attachmentPreviewKind("image/png", "a.png"), "image");
+  assert.equal(attachmentPreviewKind("image/jpeg; name=x", "x.jpg"), "image");
+  assert.equal(attachmentPreviewKind("application/pdf", "a.pdf"), "pdf");
+  assert.equal(attachmentPreviewKind("text/plain", "a.txt"), "text");
+  assert.equal(attachmentPreviewKind("application/octet-stream", "scan.PDF"), "pdf");
+  assert.equal(attachmentPreviewKind("image/svg+xml", "logo.svg"), null);
+  assert.equal(attachmentPreviewKind("text/html", "page.html"), null);
+  assert.equal(attachmentPreviewKind("application/octet-stream", "page.html"), null);
+  assert.equal(attachmentPreviewKind("application/zip", "a.zip"), null);
+  assert.equal(previewContentType("image", "photo.JPG"), "image/jpeg");
+  assert.equal(previewContentType("text", "a.txt"), "text/plain; charset=utf-8");
+});
+
+test("Mark all as read: whole folder, own mail only, per inbox tab", () => {
+  const { db, userId } = seedUser();
+  const other = seedUser();
+  const a = addMessage(db, userId);
+  const b = addMessage(db, userId, { fromEmail: "notifications@service.com" });
+  const archived = addMessage(db, userId, { folder: "archive" });
+  const shared = addMessage(db, userId, { shared: "alias-1" });
+  const theirs = addMessage(db, other.userId);
+
+  // Updates tab only.
+  assert.equal(markAllRead(db, userId, { folder: "inbox", tab: "updates" }), 1);
+  const read = (id: string) =>
+    (db.prepare("SELECT is_read FROM messages WHERE id = ?").get(id) as { is_read: number }).is_read;
+  assert.equal(read(b), 1);
+  assert.equal(read(a), 0);
+
+  assert.equal(markAllRead(db, userId, { folder: "inbox" }), 1);
+  assert.equal(read(a), 1);
+  assert.equal(read(archived), 0, "other folders untouched");
+  assert.equal(read(shared), 0, "shared inbox mail untouched");
+  assert.equal(read(theirs), 0, "other people's mail untouched");
+  assert.equal(markAllRead(db, userId, { folder: "inbox" }), 0);
+});
+
+test("Empty Trash: deletes only the person's own trash", async () => {
+  const { db, userId } = seedUser();
+  const other = seedUser();
+  const t1 = addMessage(db, userId, { folder: "trash" });
+  const t2 = addMessage(db, userId, { folder: "trash" });
+  const keep = addMessage(db, userId, { folder: "inbox" });
+  const spam = addMessage(db, userId, { folder: "spam" });
+  const theirs = addMessage(db, other.userId, { folder: "trash" });
+
+  const res = await emptyFolder(db, getBlobStorage(), userId, "trash");
+  assert.deepEqual(res, { deleted: 2, remaining: 0, legalHold: false });
+  const exists = (id: string) => Boolean(db.prepare("SELECT 1 FROM messages WHERE id = ?").get(id));
+  assert.equal(exists(t1), false);
+  assert.equal(exists(t2), false);
+  assert.equal(exists(keep), true);
+  assert.equal(exists(spam), true);
+  assert.equal(exists(theirs), true);
+
+  const spamRes = await emptyFolder(db, getBlobStorage(), userId, "spam");
+  assert.equal(spamRes.deleted, 1);
+});

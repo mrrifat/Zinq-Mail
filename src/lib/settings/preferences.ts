@@ -84,6 +84,17 @@ export const userPreferencesSchema = z.object({
   aiAssist: z.boolean().default(false),
   blockEmailTrackers: z.boolean().default(true),
   proxyExternalImages: z.boolean().default(true),
+  // Searches saved from the search bar, re-run with one click.
+  savedSearches: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(64),
+        name: z.string().trim().min(1).max(60),
+        query: z.string().trim().min(1).max(500),
+      })
+    )
+    .max(30)
+    .default([]),
   sidebarPrefs: z
     .record(
       z.string(),

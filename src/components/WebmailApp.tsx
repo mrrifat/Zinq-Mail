@@ -17,6 +17,7 @@ import {
   Archive,
   AlertOctagon,
   Trash2,
+  CheckCheck,
   FolderOpen,
   Search,
   RefreshCw,
@@ -59,6 +60,8 @@ import {
   CalendarClock,
   SlidersHorizontal,
   BellRing,
+  Ban,
+  ShieldAlert,
   UserPlus,
   Undo2,
   Calendar,
@@ -114,10 +117,14 @@ import { getTranslations } from "@/lib/i18n/translations";
 import { DomainsModal } from "./DomainsModal";
 import { MessageSecurityNotice } from "./MessageSecurityNotice";
 import { addTrustedImageSender, shouldAutoShowImages } from "@/lib/mail/trusted-images";
+import { combineSearchQuery, type SavedSearch } from "@/lib/mail/search";
+import { formatChoiceTime, snoozeChoices, toLocalInputValue } from "@/lib/mail/snooze-times";
 import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
 import { SharedCollabBar, SharedInternalNotes } from "./SharedCollabPanel";
 import type { SharedThreadCollab } from "@/lib/mail/shared-collab";
 import { HelpPanel } from "./HelpPanel";
+import { AttachmentPreview } from "./AttachmentPreview";
+import { attachmentPreviewKind } from "@/lib/mail/attachment-preview";
 
 interface WebmailAppProps {
   user: UserProfile;
@@ -371,6 +378,10 @@ export function WebmailApp({
   const [filterHasAttachment, setFilterHasAttachment] = useState(false);
   const [filterAfter, setFilterAfter] = useState("");
   const [filterBefore, setFilterBefore] = useState("");
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  // Attachment viewer: index into the open email's previewable attachments.
+  // Tied to the message it was opened from, so opening another email closes it.
+  const [preview, setPreview] = useState<{ messageId: string; index: number } | null>(null);
 
   // Scheduled, Undo Send, Snooze, Reminders, Prefs
   const [scheduledItems, setScheduledItems] = useState<
@@ -401,6 +412,12 @@ export function WebmailApp({
   >([]);
   const [snoozeMenuOpen, setSnoozeMenuOpen] = useState(false);
   const [reminderMenuOpen, setReminderMenuOpen] = useState(false);
+  // "Pick date and time" dialog for snooze or a reminder.
+  const [timePicker, setTimePicker] = useState<{
+    mode: "snooze" | "remind";
+    messageId: string;
+    value: string;
+  } | null>(null);
   const [composePrefs, setComposePrefs] = useState<{
     perAddressSignatures: Record<string, string>;
     defaultFromAddress: string;
@@ -629,32 +646,30 @@ export function WebmailApp({
     }
   }
 
-  async function handleSnooze(messageId: string, hours: number) {
+  async function handleSnooze(messageId: string, dt: Date) {
     setSnoozeMenuOpen(false);
-    const dt = new Date(Date.now() + hours * 3600 * 1000);
     const res = await fetch(`/api/messages/${messageId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ snoozedUntil: dt.toISOString() }),
     });
     if (res.ok) {
-      showToast(`Snoozed until ${dt.toLocaleString()}`);
+      showToast(`Snoozed until ${formatChoiceTime(dt, new Date(), timeFormat !== "24h")}`);
       setSelectedId("");
       setDetail(null);
       void fetchMessages();
     }
   }
 
-  async function handleSetReminder(messageId: string, hours: number) {
+  async function handleSetReminder(messageId: string, dt: Date) {
     setReminderMenuOpen(false);
-    const dt = new Date(Date.now() + hours * 3600 * 1000);
     const res = await fetch(`/api/messages/${messageId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ remindAt: dt.toISOString() }),
     });
     if (res.ok) {
-      showToast(`Reminder set for ${dt.toLocaleString()}`);
+      showToast(`Reminder set for ${formatChoiceTime(dt, new Date(), timeFormat !== "24h")}`);
       void fetchMessages();
     }
   }
@@ -985,6 +1000,44 @@ export function WebmailApp({
     }).catch(() => {});
   }
 
+  // Saved searches live in the person's preferences.
+  function persistSavedSearches(next: SavedSearch[]) {
+    setSavedSearches(next);
+    void fetch("/api/settings/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ savedSearches: next }),
+    }).catch(() => {});
+  }
+  function saveCurrentSearch() {
+    const query = combineSearchQuery(searchQuery, {
+      from: filterFrom,
+      hasAttachment: filterHasAttachment,
+      after: filterAfter,
+      before: filterBefore,
+    }).slice(0, 500);
+    if (!query) return;
+    if (savedSearches.some((s) => s.query === query)) {
+      showToast("This search is already saved");
+      return;
+    }
+    if (savedSearches.length >= 30) {
+      showToast("You can save up to 30 searches");
+      return;
+    }
+    const name = query.length > 60 ? `${query.slice(0, 57)}...` : query;
+    persistSavedSearches([...savedSearches, { id: crypto.randomUUID(), name, query }]);
+    showToast("Search saved");
+  }
+  function runSavedSearch(saved: SavedSearch) {
+    setFilterFrom("");
+    setFilterHasAttachment(false);
+    setFilterAfter("");
+    setFilterBefore("");
+    setSearchQuery(saved.query);
+    setSearchFiltersOpen(false);
+  }
+
   useEffect(() => {
     fetch("/api/settings/preferences")
       .then((r) => (r.ok ? r.json() : null))
@@ -994,6 +1047,7 @@ export function WebmailApp({
           shortcutsEnabledRef.current = d.preferences.shortcutsEnabled !== false;
           setLanguage(d.preferences.language || "en");
           setImageTrustedSenders(Array.isArray(d.preferences.imageTrustedSenders) ? d.preferences.imageTrustedSenders : []);
+          setSavedSearches(Array.isArray(d.preferences.savedSearches) ? d.preferences.savedSearches : []);
           if (d.preferences.timeFormat === "12h" || d.preferences.timeFormat === "24h") {
             setTimeFormat(d.preferences.timeFormat);
           }
@@ -1300,6 +1354,29 @@ export function WebmailApp({
     }
   }
 
+  // Block a sender (future mail goes to Spam) and move this conversation to
+  // Spam, which also teaches the spam filter. Report phishing does the same.
+  async function blockSender(msg: { id: string; from_email: string }, reason: "block" | "phishing") {
+    const sender = (msg.from_email || "").trim().toLowerCase();
+    if (!sender) return;
+    const res = await fetch("/api/settings/sender-lists", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ listType: "blocked", entry: sender }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      showToast("Could not block this sender");
+      return;
+    }
+    await patchMessage(
+      msg.id,
+      { folder: "spam" },
+      reason === "phishing"
+        ? `Reported as phishing. ${sender} is blocked and the message moved to Spam.`
+        : `Blocked ${sender}. Their mail will go to Spam.`
+    );
+  }
+
   async function patchMessage(
     id: string,
     payload: Record<string, unknown>,
@@ -1331,6 +1408,63 @@ export function WebmailApp({
         const refreshed = await fetch(`/api/messages/${id}`);
         if (refreshed.ok) setDetail(await refreshed.json());
       }
+    }
+  }
+
+  // "Mark all as read" for the open folder or label (whole folder on the
+  // server, not just the loaded rows); in the inbox with tabs, the open tab.
+  async function markAllAsRead() {
+    const body: Record<string, string> = { action: "markAllRead" };
+    if (activeLabelId) body.labelId = activeLabelId;
+    else body.folder = folder;
+    if (showInboxTabs) body.tab = inboxTab;
+    const res = await fetch("/api/messages/bulk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      showToast("Could not mark messages as read");
+      return;
+    }
+    const data = await res.json();
+    showToast(data.updated ? `Marked ${data.updated} as read` : "Everything here is already read");
+    void fetchMessages();
+  }
+
+  // "Empty Trash" / "Empty Spam": permanent, so it asks first (emptyConfirm).
+  // Holds the folder the question was asked in, so switching folders drops it.
+  const [emptyConfirmFolder, setEmptyConfirmFolder] = useState("");
+  const emptyConfirm = emptyConfirmFolder === folder;
+  const [emptying, setEmptying] = useState(false);
+  async function emptyCurrentFolder() {
+    if (folder !== "trash" && folder !== "spam") return;
+    setEmptying(true);
+    try {
+      let deleted = 0;
+      // The server removes up to 2000 at a time; keep going until it's empty.
+      for (let round = 0; round < 50; round++) {
+        const res = await fetch("/api/messages/bulk", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "empty", folder }),
+        }).catch(() => null);
+        if (!res || !res.ok) {
+          const err = res ? await res.json().catch(() => null) : null;
+          showToast(err?.error || "Could not empty this folder");
+          break;
+        }
+        const data = await res.json();
+        deleted += data.deleted || 0;
+        if (!data.remaining || !data.deleted) break;
+      }
+      if (deleted) showToast(`Deleted ${deleted} ${deleted === 1 ? "message" : "messages"} forever`);
+      setSelectedId("");
+      setDetail(null);
+      void fetchMessages();
+    } finally {
+      setEmptying(false);
+      setEmptyConfirmFolder("");
     }
   }
 
@@ -1446,7 +1580,11 @@ export function WebmailApp({
     !activeOrgLabelId &&
     !activeSharedId &&
     !activeDelegateId &&
-    !searchQuery.trim();
+    !searchQuery.trim() &&
+    !filterFrom.trim() &&
+    !filterHasAttachment &&
+    !filterAfter &&
+    !filterBefore;
   const inboxTabUnread = useMemo(() => {
     const out = { primary: 0, updates: 0, newsletters: 0 };
     for (const m of messages) {
@@ -1879,7 +2017,48 @@ export function WebmailApp({
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-1 border-t border-[var(--env-card-border)]">
+              <p className="text-[12px] leading-5 text-[var(--env-muted)]">
+                You can also type to:, subject:, in:sent, label:, filename:, is:unread or is:read in the search box. Searching from the inbox looks through all mail except Spam and Trash.
+              </p>
+              {savedSearches.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-medium text-[var(--env-muted)]">Saved searches</div>
+                  <ul className="space-y-0.5">
+                    {savedSearches.map((saved) => (
+                      <li key={saved.id} className="group/saved flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => runSavedSearch(saved)}
+                          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-[var(--env-row-hover)] cursor-pointer"
+                          title={saved.query}
+                        >
+                          <Search className="h-3.5 w-3.5 shrink-0 text-[var(--env-muted)]" />
+                          <span className="truncate">{saved.name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => persistSavedSearches(savedSearches.filter((x) => x.id !== saved.id))}
+                          className="rounded-md p-1 text-[var(--env-muted)] opacity-60 hover:opacity-100 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                          aria-label={`Remove saved search ${saved.name}`}
+                          title="Remove saved search"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="flex items-center justify-end gap-2 pt-1 border-t border-[var(--env-card-border)]">
+                {(searchQuery.trim() || filterFrom.trim() || filterHasAttachment || filterAfter || filterBefore) && (
+                  <button
+                    type="button"
+                    onClick={saveCurrentSearch}
+                    className="mr-auto px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
+                  >
+                    Save this search
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -2976,6 +3155,62 @@ export function WebmailApp({
                   >
                     <RefreshCw className={`h-4 w-4 ${loadingList ? "animate-spin" : ""}`} />
                   </button>
+                  {!activeSharedId &&
+                    !activeDelegateId &&
+                    !activeOrgLabelId &&
+                    !searchQuery.trim() &&
+                    folder !== "sent" &&
+                    folder !== "drafts" &&
+                    filteredMessages.some((m) => m.is_read === 0) && (
+                      <button
+                        type="button"
+                        onClick={() => void markAllAsRead()}
+                        className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        title={showInboxTabs ? "Mark all in this tab as read" : "Mark all as read"}
+                        aria-label="Mark all as read"
+                      >
+                        <CheckCheck className="h-4 w-4" />
+                      </button>
+                    )}
+                  {(folder === "trash" || folder === "spam") &&
+                    !activeLabelId &&
+                    !activeOrgLabelId &&
+                    !activeSharedId &&
+                    !activeDelegateId &&
+                    messages.length > 0 &&
+                    (emptyConfirm ? (
+                      <span className="inline-flex items-center gap-1">
+                        <span className="hidden sm:inline text-[12px] text-[var(--env-muted)] whitespace-nowrap">
+                          Delete {counts[folder]?.total ?? messages.length} forever?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={emptying}
+                          onClick={() => void emptyCurrentFolder()}
+                          className="h-7 px-2 rounded-md text-[12.5px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                        >
+                          {emptying ? "Deleting..." : "Delete"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={emptying}
+                          onClick={() => setEmptyConfirmFolder("")}
+                          className="h-7 px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setEmptyConfirmFolder(folder)}
+                        className="h-7 px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        title={folder === "trash" ? "Delete everything in Trash forever" : "Delete everything in Spam forever"}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        <span className="hidden sm:inline">{folder === "trash" ? "Empty Trash" : "Empty Spam"}</span>
+                      </button>
+                    ))}
                   <button
                     type="button"
                     onClick={() => void handleSummarizeInbox()}
@@ -3616,6 +3851,16 @@ export function WebmailApp({
                                 {msg.shared_assignee_name ? ` (${msg.shared_assignee_name})` : ""}
                               </span>
                             )}
+                            {!activeSharedId &&
+                              !activeLabelId &&
+                              msg.folder &&
+                              msg.folder !== folder &&
+                              msg.folder !== "inbox" &&
+                              ["sent", "archive", "drafts", "snoozed", "spam", "trash"].includes(msg.folder) && (
+                                <span className="shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium capitalize bg-black/[0.06] dark:bg-white/[0.08] text-[var(--env-muted)]">
+                                  {msg.folder}
+                                </span>
+                              )}
                             {msg.attachment_count > 0 && (
                               <Paperclip className="h-3.5 w-3.5 text-[var(--env-muted)] shrink-0" />
                             )}
@@ -3955,7 +4200,7 @@ export function WebmailApp({
                                 backgroundColor: "var(--env-card-bg)",
                                 borderColor: "var(--env-card-border)",
                               }}
-                              className="absolute right-0 top-full mt-1 w-56 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50 text-[13px]"
+                              className="absolute right-0 top-full mt-1 w-64 max-h-[75vh] overflow-y-auto rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50 text-[13px]"
                               role="menu"
                             >
                               <button
@@ -4048,6 +4293,39 @@ export function WebmailApp({
                                 <Printer className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>Print</span>
                               </button>
+                              {!activeSharedId &&
+                                !activeDelegateId &&
+                                detail.message.folder !== "sent" &&
+                                detail.message.folder !== "drafts" &&
+                                detail.message.from_email &&
+                                detail.message.from_email.toLowerCase() !== (user.email || "").toLowerCase() && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setMoreMenuOpen(false);
+                                        void blockSender(detail.message, "block");
+                                      }}
+                                      className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                    >
+                                      <Ban className="h-4 w-4 text-[var(--env-muted)]" />
+                                      <span className="truncate">Block {detail.message.from_name || detail.message.from_email}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setMoreMenuOpen(false);
+                                        void blockSender(detail.message, "phishing");
+                                      }}
+                                      className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                    >
+                                      <ShieldAlert className="h-4 w-4 text-[var(--env-muted)]" />
+                                      <span>Report phishing</span>
+                                    </button>
+                                  </>
+                                )}
                               {detail.message.folder !== "spam" ? (
                                 <button
                                   type="button"
@@ -4078,43 +4356,72 @@ export function WebmailApp({
 
                               <div className="my-1 border-t border-[var(--env-card-border)]" />
                               <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
-                                Snooze
+                                Snooze until
                               </div>
+                              {snoozeChoices().map((choice) => (
+                                <button
+                                  key={choice.id}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMoreMenuOpen(false);
+                                    void handleSnooze(detail.message.id, choice.at);
+                                  }}
+                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                >
+                                  <Clock className="h-4 w-4 text-[var(--env-muted)]" />
+                                  <span className="flex-1">{choice.label}</span>
+                                  <span className="text-[12px] text-[var(--env-muted)] tabular-nums">
+                                    {formatChoiceTime(choice.at, new Date(), timeFormat !== "24h")}
+                                  </span>
+                                </button>
+                              ))}
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => {
                                   setMoreMenuOpen(false);
-                                  void handleSnooze(detail.message.id, 3);
+                                  setTimePicker({
+                                    mode: "snooze",
+                                    messageId: detail.message.id,
+                                    value: toLocalInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
+                                  });
                                 }}
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
-                                <Clock className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Later today (+3h)</span>
+                                <CalendarClock className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Pick date and time</span>
                               </button>
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => {
                                   setMoreMenuOpen(false);
-                                  void handleSnooze(detail.message.id, 24);
-                                }}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
-                              >
-                                <Clock className="h-4 w-4 text-[var(--env-muted)]" />
-                                <span>Tomorrow (+24h)</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMoreMenuOpen(false);
-                                  void handleSetReminder(detail.message.id, 24);
+                                  void handleSetReminder(
+                                    detail.message.id,
+                                    snoozeChoices().find((c) => c.id === "tomorrow")!.at
+                                  );
                                 }}
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
                                 <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>Remind me tomorrow</span>
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setMoreMenuOpen(false);
+                                  setTimePicker({
+                                    mode: "remind",
+                                    messageId: detail.message.id,
+                                    value: toLocalInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
+                                  });
+                                }}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Remind me at a date and time</span>
                               </button>
 
                               <button
@@ -4460,10 +4767,23 @@ export function WebmailApp({
                             {detail.message.attachments.length === 1 ? "attachment" : "attachments"}
                           </div>
                           <div className="flex flex-wrap gap-2">
-                            {detail.message.attachments.map((att) => (
+                            {detail.message.attachments.map((att) => {
+                              const previewable = detail.message.attachments.filter((a) =>
+                                attachmentPreviewKind(a.content_type, a.filename)
+                              );
+                              const previewAt = previewable.findIndex((a) => a.id === att.id);
+                              return (
                               <a
                                 key={att.id}
                                 href={`/api/attachments/${att.id}`}
+                                onClick={(e) => {
+                                  // Photos, PDFs and text open in the viewer; a modifier
+                                  // click still downloads, like any link.
+                                  if (previewAt < 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+                                  e.preventDefault();
+                                  setPreview({ messageId: detail.message.id, index: previewAt });
+                                }}
+                                title={previewAt >= 0 ? `Preview ${att.filename}` : `Download ${att.filename}`}
                                 style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
                                 className="group/att min-w-[210px] max-w-[260px] flex items-center gap-3 py-2 pl-2 pr-4 rounded-2xl transition-all duration-200 hover:bg-[var(--env-row-hover)]"
                               >
@@ -4496,11 +4816,38 @@ export function WebmailApp({
                                     {formatSize(att.size)}
                                   </span>
                                 </span>
-                                <Download className="h-4 w-4 text-[var(--env-muted)] group-hover/att:text-current shrink-0 transition" />
+                                <span
+                                  role="button"
+                                  tabIndex={-1}
+                                  onClick={(e) => {
+                                    // The card opens the viewer; this icon always downloads.
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    const link = document.createElement("a");
+                                    link.href = `/api/attachments/${att.id}`;
+                                    link.click();
+                                  }}
+                                  title={`Download ${att.filename}`}
+                                  aria-label={`Download ${att.filename}`}
+                                  className="-m-1 p-1 rounded-md hover:bg-[var(--env-card-bg)] cursor-pointer"
+                                >
+                                  <Download className="h-4 w-4 text-[var(--env-muted)] group-hover/att:text-current shrink-0 transition" />
+                                </span>
                               </a>
-                            ))}
+                              );
+                            })}
                           </div>
                         </div>
+                      )}
+                      {preview && preview.messageId === detail.message.id && (
+                        <AttachmentPreview
+                          attachments={detail.message.attachments.filter((a) =>
+                            attachmentPreviewKind(a.content_type, a.filename)
+                          )}
+                          index={preview.index}
+                          onIndexChange={(index) => setPreview({ messageId: detail.message.id, index })}
+                          onClose={() => setPreview(null)}
+                        />
                       )}
 
                       {detail.sharedCollab && (
@@ -4674,6 +5021,63 @@ export function WebmailApp({
             void fetchMessages();
           }}
         />
+      )}
+
+      {timePicker && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setTimePicker(null)}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label={timePicker.mode === "snooze" ? "Snooze until" : "Remind me"}
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const at = new Date(timePicker.value);
+              if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) {
+                showToast("Pick a time in the future");
+                return;
+              }
+              const { mode, messageId } = timePicker;
+              setTimePicker(null);
+              if (mode === "snooze") void handleSnooze(messageId, at);
+              else void handleSetReminder(messageId, at);
+            }}
+            style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+            className="w-full max-w-sm rounded-xl border p-5 shadow-[0_8px_24px_rgba(17,24,39,0.18)] text-[var(--env-text)] space-y-4"
+          >
+            <div className="text-[15px] font-semibold">
+              {timePicker.mode === "snooze" ? "Snooze until" : "Remind me"}
+            </div>
+            <input
+              type="datetime-local"
+              required
+              autoFocus
+              value={timePicker.value}
+              min={toLocalInputValue(new Date())}
+              onChange={(e) => setTimePicker({ ...timePicker, value: e.target.value })}
+              style={{ borderColor: "var(--env-card-border)" }}
+              className="w-full px-3 py-2 rounded-lg border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setTimePicker(null)}
+                className="px-3 py-1.5 rounded-lg text-sm font-medium text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 rounded-lg btn-zinq-primary text-sm font-semibold cursor-pointer"
+              >
+                {timePicker.mode === "snooze" ? "Snooze" : "Set reminder"}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {filterModalMsg && (
