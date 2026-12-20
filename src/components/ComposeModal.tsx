@@ -41,7 +41,7 @@ export interface ComposeInitialData {
   textBody?: string;
   /** Quoted earlier email of a reply or forward; the signature goes above it. */
   quotedText?: string;
-  /** Forward only: the original email as HTML, sent while the quoted text is left as it is. */
+  /** Reply or forward: the original email as HTML, sent while the quoted text is left as it is. */
   forwardHtml?: string;
   /** Forward only: the original email's files, added to the new email. */
   forwardAttachments?: Array<{ filename: string; contentType: string; size: number; url: string }>;

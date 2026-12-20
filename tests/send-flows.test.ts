@@ -139,3 +139,22 @@ test("send: a reply carries the whole References chain", async () => {
   };
   assert.equal(row.references_header, "<a@out.test> <b@out.test>");
 });
+
+test("reply: the quote keeps the original email's links and layout", () => {
+  const q = require("../src/lib/mail/quote") as typeof import("../src/lib/mail/quote");
+  const html = q.buildReplyHtml({
+    fromName: "Ann",
+    fromEmail: "ann@out.test",
+    subject: "Hi",
+    textBody: "See site",
+    htmlBody: '<p>See <a href="https://example.com">site</a></p>',
+    dateText: "Dec 20",
+  });
+  assert.match(html, /wrote:/);
+  assert.match(html, /<blockquote[^>]*>.*href="https:\/\/example\.com"/s);
+  const body = `Thanks!${q.buildReplyBody({ fromName: "Ann", fromEmail: "ann@out.test", subject: "Hi", textBody: "See site", dateText: "Dec 20" })}`;
+  const quoted = body.slice(7);
+  const out = q.composeForwardHtml(body, { quotedText: quoted, html });
+  assert.ok(out?.startsWith("Thanks!"));
+  assert.ok(out?.includes("example.com"));
+});

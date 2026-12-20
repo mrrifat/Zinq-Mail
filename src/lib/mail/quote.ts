@@ -140,6 +140,21 @@ export function buildForwardHtml(source: QuoteSource): string {
   );
 }
 
+/** HTML for a reply's quote: "On ..., X wrote:" and the original email's HTML, quoted. */
+export function buildReplyHtml(source: QuoteSource): string {
+  const original = (source.htmlBody || "").trim()
+    ? forwardedContentHtml(source.htmlBody || "")
+    : cleanQuotedText(source)
+        .split("\n")
+        .map((l) => inlineHtml(l, false))
+        .join("<br/>");
+  return (
+    `<div class="zinq_quote" style="margin-top:16px">` +
+    `<div style="color:#4b5563">On ${escapeHtml(source.dateText)}, ${escapeHtml(sender(source))} wrote:</div>` +
+    `<blockquote style="${QUOTE_STYLE}">${original}</blockquote></div>`
+  );
+}
+
 /**
  * The HTML to send for a forward. The body is what the person typed followed
  * by the plain-text forward block; while that block is still untouched it is

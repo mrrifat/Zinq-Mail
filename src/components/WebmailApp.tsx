@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { openZkDetail, useZkMailbox, ZkUnlockDialog } from "./ZkMailbox";
 import { openPreview } from "@/lib/crypto/zk-client";
-import { buildForwardBody, buildForwardHtml, buildReplyBody } from "@/lib/mail/quote";
+import { buildForwardBody, buildForwardHtml, buildReplyBody, buildReplyHtml } from "@/lib/mail/quote";
 import { ConversationSummary } from "./ConversationSummary";
 import type { SignatureDesign } from "@/lib/mail/signature-design";
 import type { InboxTab } from "@/lib/mail/inbox-tabs";
@@ -2103,7 +2103,8 @@ export function WebmailApp({
                 url: a.url || `/api/attachments/${a.id}`,
               })),
           }
-        : {}),
+        : // A reply quotes the original email with its layout and links.
+          { forwardHtml: buildReplyHtml(quoteSource) }),
       inReplyTo: forward ? undefined : msg.message_id_header,
       threadId: forward ? undefined : msg.thread_id,
     });
