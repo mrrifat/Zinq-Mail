@@ -20,7 +20,7 @@ const LOCALES = {
   ar: "Arabic",
 };
 const BATCH = 25;
-const TRIES = 3;
+const TRIES = 4;
 
 // DeepSeek (DEEPSEEK_API_KEY) is used when set; otherwise the app's own AI key.
 const deepseek = (process.env.DEEPSEEK_API_KEY || "").trim();
@@ -62,6 +62,8 @@ const placeholders = (s) => [...String(s).matchAll(/\{(\w+)/g)].map((m) => m[1])
 async function ask(prompt) {
   const res = await fetch(style === "anthropic" ? `${base}/messages` : `${base}/chat/completions`, {
     method: "POST",
+    // A stuck request fails and is retried instead of holding the run.
+    signal: AbortSignal.timeout(180_000),
     headers:
       style === "anthropic"
         ? { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" }
