@@ -350,15 +350,11 @@ export default function LandingPage() {
 
             <dl className="mt-14 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {[
-                ["Shared inboxes included", "Create support@, hello@, and billing@ for the whole team without extra seat charges."],
                 ["Any mail app", "Use webmail, or connect Apple Mail, Outlook, Thunderbird, and phone apps over IMAP and SMTP."],
                 ["Calendar and contacts", "Sync events and address books across your devices with CalDAV and CardDAV."],
                 ["Move in an afternoon", "Import existing mail from Gmail, Outlook, or Zoho in the background without downtime."],
-                ["Aliases don't count", "Aliases and shared inboxes never count as mailboxes, so they never raise your price."],
-                ["US or EU storage", "Choose United States or European Union data residency when you create your organization."],
-                ["Translate in place", "Read mail in your own language. Translation runs on your device or on our own servers, never at an outside company."],
-                ["Tasks and booking page", "Turn an email into a to-do, and share a link where people pick a free time in your calendar."],
-                ["Throwaway addresses", "Make an extra address for a sign-up and switch it off when it starts getting spam."],
+                ["Tasks from email", "Turn any message into a to-do with a due date, right from the reader."],
+                ["Booking page", "Share a link where people pick a free time in your calendar, with no extra app."],
               ].map(([t, d]) => (
                 <div key={t}>
                   <dt className="text-[15px] font-semibold text-[#111827]">{t}</dt>
@@ -379,21 +375,22 @@ export default function LandingPage() {
                 id="inbox-heading"
                 className="font-display text-[32px] font-semibold leading-[1.18] tracking-[-0.015em]"
               >
-                Less noise, more control
+                What you won&apos;t get from Gmail or Outlook
               </h2>
               <p className="mt-3 text-[16px] leading-relaxed text-[#4B5563]">
-                The inbox tools people ask for most, built into Zinq webmail.
+                Every email host has an inbox, a calendar and spam filtering.
+                These are the reasons to pick Zinq.
               </p>
             </div>
 
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
-                ["Screener for new senders", "Turn it on and mail from someone new waits until you say yes. Say no and their mail goes straight to Spam."],
-                ["Inbox sorted into tabs", "Primary, Updates, Promotions, Social and Newsletters. Replies to your own threads always stay in Primary."],
-                ["Snooze and reminders", "Hide a message until later today, tomorrow morning or next week, and it comes back to the top on time."],
-                ["Undo send and send later", "Take back a message in the first seconds, or schedule it for when the other person is at their desk."],
-                ["Follow-up nudges", "If nobody answers something you sent, Zinq reminds you to follow up."],
-                ["Search that finds it", "Search by sender, subject, folder, label or file name, and save the searches you use every week."],
+                ["Your email inside Claude", "Ask Claude to find a thread, sum up your week or draft a reply, and it works with your Zinq mailbox directly. You approve the connection, and you can switch it off any time."],
+                ["A Screener for strangers", "Turn it on and mail from someone new waits until you say yes. Say no and they go to Spam for good. Gmail, Outlook and Proton have nothing like it."],
+                ["Shared inboxes cost nothing", "support@, sales@ and every alias are free. Google and Microsoft charge a full seat for most of them."],
+                ["Throwaway addresses on your domain", "Make an extra address for a sign-up, and switch it off the day it starts getting spam."],
+                ["Translation that stays private", "Read mail in any language. It is translated on your device or on our own servers, never sent to Google or another outside company."],
+                ["You pick where mail is stored", "Choose the United States or the European Union when you set up your organization, on every plan."],
               ].map(([t, d]) => (
                 <li key={t} className="rounded-3xl mk-card bg-[#F8F9FB] p-6">
                   <h3 className="text-[15px] font-semibold text-[#111827]">{t}</h3>
