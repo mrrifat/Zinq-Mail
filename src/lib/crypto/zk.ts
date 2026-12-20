@@ -49,6 +49,10 @@ export function ensureZkTables(db: DatabaseSync): void {
       attachment_id TEXT PRIMARY KEY,
       message_id TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS zk_snippets (
+      message_id TEXT PRIMARY KEY,
+      payload TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS zk_turning_off (
       user_id TEXT PRIMARY KEY,
       started_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -254,6 +258,15 @@ export async function sealMessage(db: DatabaseSync, messageId: string): Promise<
       )
       .run(messageId, row.text_body, row.html_body, row.snippet) as { changes?: number | bigint };
     if (Number(res.changes ?? 0) === 0) return false;
+    // A short sealed preview, so the inbox list can show it once the browser opens it.
+    const preview = (row.snippet || row.text_body || "").replace(/\s+/g, " ").trim().slice(0, 160);
+    db.prepare("DELETE FROM zk_snippets WHERE message_id = ?").run(messageId);
+    if (preview) {
+      db.prepare("INSERT INTO zk_snippets (message_id, payload) VALUES (?, ?)").run(
+        messageId,
+        await encryptTextForKey(key, preview)
+      );
+    }
     if (existing) {
       db.prepare("UPDATE zk_messages SET payload = ?, sealed_at = datetime('now') WHERE message_id = ?").run(
         payload,
@@ -362,6 +375,20 @@ export async function sealPendingMessages(db: DatabaseSync, limit = 50): Promise
     }
   }
   return sealed;
+}
+
+/** Sealed inbox previews, by message id. */
+export function getZkSnippets(db: DatabaseSync, messageIds: string[]): Map<string, string> {
+  ensureZkTables(db);
+  const out = new Map<string, string>();
+  if (!messageIds.length) return out;
+  const placeholders = messageIds.map(() => "?").join(",");
+  for (const r of db
+    .prepare(`SELECT message_id, payload FROM zk_snippets WHERE message_id IN (${placeholders})`)
+    .all(...messageIds) as Array<{ message_id: string; payload: string }>) {
+    out.set(r.message_id, r.payload);
+  }
+  return out;
 }
 
 /** Sealed payloads and attachment flags for the webmail, by message id. */
@@ -545,6 +572,7 @@ export async function restoreOpenedMessage(
       if (left && Number(left.raw_sealed) !== 1) {
         db.prepare("DELETE FROM zk_messages WHERE message_id = ?").run(msg.id);
       }
+      db.prepare("DELETE FROM zk_snippets WHERE message_id = ?").run(msg.id);
     }
   }
   return true;
@@ -558,6 +586,9 @@ export function finishZkTurnOff(db: DatabaseSync, userId: string): { ok: boolean
   if (remaining > 0) return { ok: false, remaining };
   db.prepare("DELETE FROM zk_keys WHERE user_id = ?").run(userId);
   db.prepare("DELETE FROM zk_session_keys WHERE user_id = ?").run(userId);
+  db.prepare(
+    "DELETE FROM zk_snippets WHERE message_id IN (SELECT id FROM messages WHERE user_id = ?)"
+  ).run(userId);
   db.prepare("DELETE FROM zk_messages WHERE user_id = ?").run(userId);
   db.prepare("DELETE FROM zk_turning_off WHERE user_id = ?").run(userId);
   publicKeyCache.delete(userId);

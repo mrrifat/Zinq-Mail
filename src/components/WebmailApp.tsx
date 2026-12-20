@@ -1,6 +1,7 @@
 "use client";
 
 import { openZkDetail, useZkMailbox, ZkUnlockDialog } from "./ZkMailbox";
+import { openPreview } from "@/lib/crypto/zk-client";
 import { buildForwardBody, buildReplyBody } from "@/lib/mail/quote";
 import { ConversationSummary } from "./ConversationSummary";
 import type { SignatureDesign } from "@/lib/mail/signature-design";
@@ -357,6 +358,33 @@ export function WebmailApp({
     },
     []
   );
+  // Sealed inbox previews: opened here once, then kept for this page.
+  const zkPreviewCache = useRef(new Map<string, string>());
+  useEffect(() => {
+    const key = zk.key;
+    if (!key) return;
+    const missing = messages.filter((m) => m.zk_snippet && !m.snippet);
+    if (!missing.length) return;
+    let active = true;
+    void (async () => {
+      for (const m of missing) {
+        if (!zkPreviewCache.current.has(m.id)) {
+          zkPreviewCache.current.set(m.id, await openPreview(key, m.zk_snippet!));
+        }
+      }
+      if (!active) return;
+      setMessages((prev) =>
+        prev.map((m) => {
+          const preview = m.zk_snippet && !m.snippet ? zkPreviewCache.current.get(m.id) : "";
+          return preview ? { ...m, snippet: preview } : m;
+        })
+      );
+    })();
+    return () => {
+      active = false;
+    };
+  }, [messages, zk.key]);
+
   const detailRef = useRef(detail);
   useEffect(() => {
     detailRef.current = detail;
@@ -5588,7 +5616,9 @@ export function WebmailApp({
                             <MessageSecurityNotice msg={msg} />
                             {msg.zk_locked && (
                               <p className="mb-3 text-[13px] text-[var(--env-muted)]">
-                                This email is encrypted. Unlock your mail to read it.
+                                {detail.message.zk_delegate
+                                  ? "This mailbox uses zero-knowledge encryption, so only its owner can read this email."
+                                  : "This email is encrypted. Unlock your mail to read it."}
                               </p>
                             )}
                             <TranslatableEmailBody

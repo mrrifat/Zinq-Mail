@@ -1,3 +1,4 @@
+import { getZkSnippets } from "@/lib/crypto/zk";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
@@ -486,10 +487,13 @@ export async function GET(req: NextRequest) {
     };
   }
 
+  // Zero-knowledge mailboxes: sealed previews, opened in the browser.
+  const zkSnippets = getZkSnippets(db, messages.map((m) => m.id));
   return NextResponse.json({
     messages: messages.map((m) => ({
       ...m,
       snippet: cleanSnippet(String(m.snippet || "")),
+      zk_snippet: zkSnippets.get(m.id) || undefined,
       to_emails: JSON.parse(m.to_emails || "[]"),
       cc_emails: JSON.parse(m.cc_emails || "[]"),
       labels: labelsByMsg[m.id] || [],

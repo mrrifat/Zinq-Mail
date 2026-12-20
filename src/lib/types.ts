@@ -51,6 +51,8 @@ export interface LabelItem {
 
 export interface MessageSummary {
   id: string;
+  /** Zero-knowledge mailbox: sealed inbox preview, opened in the browser. */
+  zk_snippet?: string;
   thread_id: string;
   folder: string;
   from_email: string;
@@ -124,6 +126,8 @@ export interface MessageDetail extends MessageSummary {
   zk_payload?: string;
   /** Zero-knowledge mailbox: the body could not be opened in this browser. */
   zk_locked?: boolean;
+  /** Read by a delegate: sealed with the owner's key, so it can't be opened. */
+  zk_delegate?: boolean;
   unsubscribe?: {
     available: boolean;
     oneClick: boolean;

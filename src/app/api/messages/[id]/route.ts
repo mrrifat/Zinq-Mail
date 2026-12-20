@@ -194,6 +194,8 @@ export async function GET(
       })),
       labels,
       zk_payload: zkPayloads.get(id) || "",
+      // A delegate can't open mail sealed with the owner's key.
+      zk_delegate: isDelegate && zkPayloads.has(id),
     },
     sharedCollab,
     // Shown on the newest message of the thread, and only when that message

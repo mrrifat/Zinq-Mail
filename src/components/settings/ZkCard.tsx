@@ -270,6 +270,9 @@ export function ZkCard() {
               <li key={t}>{t}</li>
             ))}
           </ul>
+          <Notice tone="warn">
+            People you have given access to your mailbox won&apos;t be able to read encrypted mail. Only you can.
+          </Notice>
           <p className="text-[var(--env-muted)]">
             Sender, recipients, subject and dates stay readable. You can turn it off later: your browser then decrypts
             your mail and saves it readable again.

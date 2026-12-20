@@ -173,6 +173,19 @@ export async function openPayload(key: openpgp.PrivateKey, armored: string): Pro
   }
 }
 
+/** Opens a sealed inbox preview; empty when it can't. */
+export async function openPreview(key: openpgp.PrivateKey, armored: string): Promise<string> {
+  try {
+    const { data } = await openpgp.decrypt({
+      message: await openpgp.readMessage({ armoredMessage: armored }),
+      decryptionKeys: key,
+    });
+    return String(data);
+  } catch {
+    return "";
+  }
+}
+
 // Only types that can't run anything in the app's own origin keep their type.
 const SAFE_BLOB_TYPES = /^(image\/(png|jpe?g|gif|webp)|application\/pdf|text\/plain|text\/calendar)$/i;
 

@@ -27,6 +27,7 @@ import {
   startZkTurnOff,
   getZkKeys,
   getZkPayloads,
+  getZkSnippets,
   isZkEnabled,
   saveZkKeys,
   sealPendingMessages,
@@ -102,6 +103,10 @@ test("zk: stored mail is sealed, readable copies removed, only the key opens it"
   const { data } = await openpgp.decrypt({ message: await openpgp.readMessage({ armoredMessage: payload }), decryptionKeys: key });
   assert.deepEqual(JSON.parse(String(data)), { v: 1, text: "Secret plan", html: "<p>Secret plan</p>", snippet: "Secret plan" });
 
+  const preview = getZkSnippets(db, ["m-zoe", "m-max"]);
+  assert.equal(preview.has("m-max"), false);
+  const pv = await openpgp.decrypt({ message: await openpgp.readMessage({ armoredMessage: preview.get("m-zoe")! }), decryptionKeys: key });
+  assert.equal(String(pv.data), "Secret plan");
   assert.ok(sealedAttachmentIds(db, "m-zoe").has("a-m-zoe"));
   const att = db.prepare("SELECT storage_key FROM attachments WHERE id = 'a-m-zoe'").get() as { storage_key: string };
   const sealedBytes = (await getBlobStorage().get(att.storage_key))!;
@@ -181,6 +186,7 @@ test("zk: turning off brings back readable mail, then removes the keys", async (
   assert.equal(String(await getBlobStorage().get(restoredAtt.storage_key)), "attachment bytes");
   assert.equal(countSealedMessages(db, "zoe"), 0);
 
+  assert.equal(getZkSnippets(db, ["m-zoe"]).size, 0);
   assert.equal(finishZkTurnOff(db, "zoe").ok, true);
   assert.equal(isZkEnabled(db, "zoe"), false);
   assert.ok(await verifyMailCredentials(db, "zoe@z.test", "correct horse battery", { service: "imap" }));
