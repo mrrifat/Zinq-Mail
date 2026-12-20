@@ -137,7 +137,8 @@ async function translateLocale(code, language) {
         }
       }
     } catch (e) {
-      console.error(`${code}: ${e.message}`);
+      // ::warning:: shows the reason on the GitHub run page.
+      console.error(`::warning::${code}: ${String(e.message).slice(0, 300)}`);
       failed += Object.keys(batch).length;
     }
   }
