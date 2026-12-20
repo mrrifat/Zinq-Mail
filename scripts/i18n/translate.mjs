@@ -114,7 +114,7 @@ async function askOne(p, prompt) {
     }),
   });
   if (!res.ok) {
-    const err = new Error(`${p.name} ${res.status} ${(await res.text()).slice(0, 200)}`);
+    const err = new Error(`${p.name} ${res.status} ${(await res.text()).slice(0, 600)}`);
     err.status = res.status;
     throw err;
   }
@@ -171,7 +171,9 @@ async function askRaw(prompt) {
         return await askOne(PROVIDERS[i], prompt);
       } catch (e) {
         last = e;
-        if (e.status === 401 || e.status === 402 || e.status === 403) {
+        // Daily free quota used up: no point retrying today.
+        const daily = e.status === 429 && /per ?day|PerDay|daily/i.test(e.message);
+        if (e.status === 401 || e.status === 402 || e.status === 403 || daily) {
           disabled.add(i); // no balance or bad key: stop using it
           break;
         }
