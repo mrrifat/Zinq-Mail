@@ -1023,6 +1023,14 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "messages", "reply_to", "TEXT NOT NULL DEFAULT ''");
     },
   },
+  {
+    version: 20,
+    name: "020_message_references",
+    up(db) {
+      // The References header, so replies carry the whole conversation chain.
+      addColumnIfMissing(db, "messages", "references_header", "TEXT NOT NULL DEFAULT ''");
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {

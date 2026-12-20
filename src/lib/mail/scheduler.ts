@@ -77,6 +77,7 @@ export function cancelScheduledMessage(
     fromEmail: string;
     inReplyTo: string;
     threadId: string;
+    attachments: NonNullable<ScheduleInput["attachments"]>;
   };
 } {
   const db = getDb();
@@ -107,6 +108,7 @@ export function cancelScheduledMessage(
       fromEmail: (row.from_email as string) || "",
       inReplyTo: (row.in_reply_to as string) || "",
       threadId: (row.thread_id as string) || "",
+      attachments: JSON.parse((row.attachments_json as string) || "[]") as NonNullable<ScheduleInput["attachments"]>,
     },
   };
 }

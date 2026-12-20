@@ -753,6 +753,7 @@ export function WebmailApp({
             textBody: r.textBody,
             inReplyTo: r.inReplyTo,
             threadId: r.threadId,
+            attachments: r.attachments,
           });
           setComposeOpen(true);
         }
@@ -1164,6 +1165,33 @@ export function WebmailApp({
       .catch(() => {});
   }, []);
 
+  // An email link clicked elsewhere (/?mailto=mailto:...) opens a new email.
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get("mailto");
+    if (!raw || !/^mailto:/i.test(raw)) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    const rest = raw.slice(7);
+    const q = rest.indexOf("?");
+    const params = new URLSearchParams(q === -1 ? "" : rest.slice(q + 1));
+    const dec = (v: string | null) => {
+      try {
+        return v ? decodeURIComponent(v) : "";
+      } catch {
+        return v || "";
+      }
+    };
+    const to = [dec(q === -1 ? rest : rest.slice(0, q)), params.get("to") || ""].filter(Boolean).join(", ");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setComposeInitial({
+      to,
+      cc: params.get("cc") || undefined,
+      bcc: params.get("bcc") || undefined,
+      subject: params.get("subject") || "",
+      ...(params.get("body") ? { textBody: params.get("body") || "" } : {}),
+    });
+    setComposeOpen(true);
+  }, []);
+
   // Pin or unpin a conversation; pinned ones sit at the top of the inbox.
   async function togglePinned(threadId: string) {
     const pinned = !pinnedThreadIds.includes(threadId);
@@ -1548,12 +1576,28 @@ export function WebmailApp({
           showToast("This draft is encrypted. Unlock your mail to open it.");
           return;
         }
+        // Files kept with the draft come back into the editor.
+        const files = await Promise.all(
+          (m.attachments || []).map(async (a) => {
+            const r = await fetch(a.url || `/api/attachments/${a.id}`).catch(() => null);
+            if (!r?.ok) return null;
+            const bytes = new Uint8Array(await r.arrayBuffer());
+            let bin = "";
+            for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return { filename: a.filename, contentType: a.content_type, size: bytes.length, contentBase64: btoa(bin) };
+          })
+        );
         setComposeInitial({
+          fromEmail: m.from_email,
           to: m.to_emails.join(", "),
           cc: m.cc_emails.join(", "),
+          bcc: (m.bcc_emails || []).join(", "),
           subject: m.subject === "(No subject)" ? "" : m.subject,
           textBody: m.text_body,
+          inReplyTo: m.in_reply_to || undefined,
+          threadId: m.thread_id,
           draftId: m.id,
+          attachments: files.filter((f): f is NonNullable<typeof f> => Boolean(f)),
         });
         setComposeOpen(true);
       }
@@ -1945,6 +1989,16 @@ export function WebmailApp({
   }
 
   // Other accounts signed in on this browser (account switching).
+  // Every address this mailbox sends from, so Reply all never includes yourself.
+  const myAddressesRef = useRef<Set<string>>(new Set([user.email.toLowerCase()]));
+  useEffect(() => {
+    fetch("/api/settings/addresses")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { addresses?: Array<{ address: string }> } | null) => {
+        for (const a of d?.addresses || []) myAddressesRef.current.add(a.address.toLowerCase());
+      })
+      .catch(() => undefined);
+  }, []);
   const [otherAccounts, setOtherAccounts] = useState<Array<{ userId: string; email: string; name: string; avatarColor: string }>>([]);
   useEffect(() => {
     fetch("/api/auth/accounts")
@@ -1970,12 +2024,11 @@ export function WebmailApp({
   }
 
   function openReply(msg: MessageDetail, forward = false, all = false) {
-    const me = user.email.toLowerCase();
     const others = all
       ? [...msg.to_emails, ...(msg.cc_emails || [])].filter(
           (e, i, arr) =>
             e &&
-            e.toLowerCase() !== me &&
+            !myAddressesRef.current.has(e.toLowerCase()) &&
             e.toLowerCase() !== msg.from_email.toLowerCase() &&
             arr.findIndex((x) => x.toLowerCase() === e.toLowerCase()) === i
         )
@@ -1991,7 +2044,7 @@ export function WebmailApp({
     };
     // Reply goes to the Reply-To address when the sender set one; replying to
     // your own sent email goes to the people it was sent to.
-    const fromMe = msg.from_email.toLowerCase() === me;
+    const fromMe = myAddressesRef.current.has(msg.from_email.toLowerCase());
     const replyTarget = fromMe ? msg.to_emails.join(", ") : msg.reply_to || msg.from_email;
     if (fromMe) {
       const inTo = new Set(msg.to_emails.map((e) => e.toLowerCase()));
@@ -2002,7 +2055,7 @@ export function WebmailApp({
       cc: others.length ? others.join(", ") : undefined,
       subject: forward
         ? `Fwd: ${msg.subject}`
-        : msg.subject.startsWith("Re:")
+        : /^re:/i.test(msg.subject)
           ? msg.subject
           : `Re: ${msg.subject}`,
       quotedText: (forward ? buildForwardBody : buildReplyBody)(quoteSource),
@@ -2185,7 +2238,7 @@ export function WebmailApp({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           to: [target],
-          subject: detail.message.subject.startsWith("Re:")
+          subject: /^re:/i.test(detail.message.subject)
             ? detail.message.subject
             : `Re: ${detail.message.subject}`,
           textBody: quickReply.trim(),

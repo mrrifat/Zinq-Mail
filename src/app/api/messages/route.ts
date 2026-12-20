@@ -7,6 +7,8 @@ import { z } from "zod";
 import { getDatabaseDriver, getDb, getDbAdapter } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail/sender";
+import { getBlobStorage } from "@/lib/storage/blob";
+import { sealIfZk } from "@/lib/crypto/zk";
 import { canSendAs } from "@/lib/mail/mail-auth";
 import { canSendAsDelegate, getDelegation } from "@/lib/mail/delegation";
 import { recordSenderMeta } from "@/lib/mail/sender-meta";
@@ -588,7 +590,8 @@ export async function POST(req: NextRequest) {
       if (data.draftId) {
         db.prepare(
           `UPDATE messages
-           SET from_email = ?, to_emails = ?, cc_emails = ?, bcc_emails = ?, subject = ?, snippet = ?, text_body = ?, html_body = ?
+           SET from_email = ?, to_emails = ?, cc_emails = ?, bcc_emails = ?, subject = ?, snippet = ?, text_body = ?, html_body = ?,
+               in_reply_to = ?
            WHERE id = ? AND user_id = ? AND folder = 'drafts' AND COALESCE(shared_alias_id, '') = ''`
         ).run(
           effectiveFrom,
@@ -599,6 +602,7 @@ export async function POST(req: NextRequest) {
           snippet,
           data.textBody,
           data.htmlBody,
+          data.inReplyTo || "",
           draftId,
           user.id
         );
@@ -607,8 +611,8 @@ export async function POST(req: NextRequest) {
           `INSERT INTO messages (
             id, user_id, thread_id, folder, from_email, from_name,
             to_emails, cc_emails, bcc_emails, subject, snippet,
-            text_body, html_body, is_read, is_starred
-          ) VALUES (?, ?, ?, 'drafts', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0)`
+            text_body, html_body, is_read, is_starred, in_reply_to
+          ) VALUES (?, ?, ?, 'drafts', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)`
         ).run(
           draftId,
           user.id,
@@ -621,9 +625,13 @@ export async function POST(req: NextRequest) {
           data.subject || "(No subject)",
           snippet,
           data.textBody,
-          data.htmlBody
+          data.htmlBody,
+          data.inReplyTo || ""
         );
       }
+      // Files go with the draft when the editor sends them (only when they changed).
+      if (data.attachments) await replaceDraftAttachments(db, draftId, data.attachments);
+      await sealIfZk(db, user.id, draftId);
 
       return NextResponse.json({ draftId });
     }
@@ -639,6 +647,10 @@ export async function POST(req: NextRequest) {
     // so a failed send never loses the email.
     const removeDraft = () => {
       if (!data.draftId) return;
+      const own = db
+        .prepare("SELECT 1 AS ok FROM messages WHERE id = ? AND user_id = ? AND folder = 'drafts'")
+        .get(data.draftId, user.id);
+      if (own) void replaceDraftAttachments(db, data.draftId, []).catch(() => undefined);
       db.prepare(
         "DELETE FROM messages WHERE id = ? AND user_id = ? AND folder = 'drafts' AND COALESCE(shared_alias_id, '') = ''"
       ).run(data.draftId, user.id);
@@ -763,5 +775,29 @@ export async function POST(req: NextRequest) {
       { error: "Failed to send email" },
       { status: 500 }
     );
+  }
+}
+
+/** Replaces the files kept with a draft (an empty list removes them). */
+async function replaceDraftAttachments(
+  db: ReturnType<typeof getDb>,
+  draftId: string,
+  files: Array<{ filename: string; contentType: string; size: number; contentBase64: string }>
+): Promise<void> {
+  const blob = getBlobStorage();
+  const old = db
+    .prepare("SELECT id, storage_key FROM attachments WHERE message_id = ?")
+    .all(draftId) as Array<{ id: string; storage_key: string | null }>;
+  db.prepare("DELETE FROM attachments WHERE message_id = ?").run(draftId);
+  for (const o of old) if (o.storage_key) await blob.delete(o.storage_key).catch(() => undefined);
+  const stmt = db.prepare(
+    `INSERT INTO attachments (id, message_id, filename, content_type, size, content_base64, storage_key)
+     VALUES (?, ?, ?, ?, ?, '', ?)`
+  );
+  for (const f of files) {
+    const id = crypto.randomUUID();
+    const key = `attachments/${draftId}/${id}`;
+    await blob.put(key, Buffer.from(f.contentBase64, "base64"), f.contentType);
+    stmt.run(id, draftId, f.filename, f.contentType, f.size, key);
   }
 }

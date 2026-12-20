@@ -103,3 +103,39 @@ test("send: a queued send that fails goes back to Drafts with a notice", async (
   assert.ok(notice, "sender is told in their inbox");
   assert.equal(db.prepare("SELECT 1 FROM scheduled_messages WHERE id = ?").get(s.id), undefined);
 });
+
+test("send: a reply carries the whole References chain", async () => {
+  const db = getDb();
+  const { sendEmail } = require("../src/lib/mail/sender") as typeof import("../src/lib/mail/sender");
+  const domain = db.prepare("SELECT id, org_id, name FROM domains LIMIT 1").get() as {
+    id: string;
+    org_id: string;
+    name: string;
+  };
+  const userId = crypto.randomUUID();
+  const email = `ref-${userId.slice(0, 8)}@${domain.name}`;
+  db.prepare(
+    `INSERT INTO users (id, email, name, password_hash, domain_id, org_id, role)
+     VALUES (?, ?, 'Ref', 'hash', ?, ?, 'member')`
+  ).run(userId, email, domain.id, domain.org_id);
+  db.prepare(
+    `INSERT INTO messages (id, user_id, thread_id, folder, from_email, from_name, to_emails, cc_emails, bcc_emails,
+      subject, snippet, text_body, html_body, is_read, is_starred, message_id_header, references_header)
+     VALUES (?, ?, 't1', 'inbox', 'x@out.test', 'X', '[]', '[]', '[]', 'Hi', '', '', '', 1, 0, '<b@out.test>', '<a@out.test>')`
+  ).run(crypto.randomUUID(), userId);
+  const res = await sendEmail({
+    senderUserId: userId,
+    fromEmail: email,
+    fromName: "Ref",
+    to: [email],
+    subject: "Re: Hi",
+    textBody: "Thanks",
+    htmlBody: "",
+    inReplyTo: "<b@out.test>",
+    threadId: "t1",
+  });
+  const row = db.prepare("SELECT references_header FROM messages WHERE id = ?").get(res.messageId) as {
+    references_header: string;
+  };
+  assert.equal(row.references_header, "<a@out.test> <b@out.test>");
+});

@@ -120,6 +120,12 @@ async function main() {
       if (tickCount % 120 === 1) {
         await runStep("account purge", () => purgeDueAccountDeletions(getDb()));
         await runStep("zero-knowledge sessions", () => pruneZkSessionSecrets(getDb()));
+        // Expired big-file links free the sender's storage.
+        await runStep("big-file cleanup", async () => {
+          const { cleanupBigFiles } = await import("../lib/mail/big-files");
+          const { getBlobStorage } = await import("../lib/storage/blob");
+          await cleanupBigFiles(getDb(), getBlobStorage());
+        });
         await runStep("org purge", () => purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain));
       }
       // Every hour in the first week of a month: monthly privacy emails (each sent once).

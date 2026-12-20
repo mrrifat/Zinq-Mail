@@ -17,9 +17,8 @@ import {
 } from "./routing";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { applyAutoLabelsForMessage } from "../labels/auto-label";
-import { sendWebPushToUser } from "../push";
+import { pushNewMail } from "./new-mail-push";
 import { getUserPreferences } from "../settings/preferences";
-import { isDoorbellSender } from "./doorbell";
 import { poolForPlan, selectSendingIpForPlan } from "./ip-pools";
 import { dispatchWebhookEvent } from "../api/webhooks";
 import { checkAndRecordOutboundSend, senderOnTrial, TRIAL_FOOTER_HTML, TRIAL_FOOTER_TEXT } from "../cloud/plans";
@@ -61,6 +60,8 @@ export interface SendMailInput {
   textBody: string;
   htmlBody: string;
   inReplyTo?: string;
+  /** Reply-To; when not given, the sender's "Replies go to" setting is used. */
+  replyTo?: string;
   /** References header from a mail app; webmail replies fall back to In-Reply-To. */
   references?: string;
   threadId?: string;
@@ -295,6 +296,21 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
       }
     | undefined;
 
+  // References: the parent's chain plus the parent, so every mail app keeps
+  // the conversation together (webmail replies only know In-Reply-To).
+  if (!input.references && input.inReplyTo) {
+    const parent = db
+      .prepare(
+        "SELECT COALESCE(references_header, '') AS refs FROM messages WHERE user_id = ? AND message_id_header = ? LIMIT 1"
+      )
+      .get(input.senderUserId, input.inReplyTo) as { refs: string } | undefined;
+    const chain = `${parent?.refs || ""} ${input.inReplyTo}`.split(/\s+/).filter(Boolean);
+    input.references = Array.from(new Set(chain)).slice(-30).join(" ");
+  }
+  if (input.replyTo === undefined && !input.rawMessage) {
+    const want = getUserPreferences(db, input.senderUserId).replyToAddress;
+    if (want && want.toLowerCase() !== input.fromEmail.toLowerCase()) input.replyTo = want;
+  }
   const messageIdHeader =
     input.messageIdHeader ||
     `<${crypto.randomUUID()}@${senderDomainName || "zinq.local"}>`;
@@ -323,8 +339,8 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
       id, user_id, thread_id, folder, from_email, from_name,
       to_emails, cc_emails, bcc_emails, subject, snippet,
       text_body, html_body, is_read, is_starred, imap_uid,
-      message_id_header, in_reply_to, raw_storage_key
-    ) VALUES (?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?)`
+      message_id_header, in_reply_to, raw_storage_key, references_header
+    ) VALUES (?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?)`
   ).run(
     sentMsgId,
     input.senderUserId,
@@ -341,7 +357,8 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
     sentUid,
     messageIdHeader,
     input.inReplyTo || "",
-    sentRawKey
+    sentRawKey,
+    input.references || ""
   );
   notifyMailboxChange(input.senderUserId, "sent");
 
@@ -448,8 +465,8 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             id, user_id, thread_id, folder, from_email, from_name,
             to_emails, cc_emails, bcc_emails, subject, snippet,
             text_body, html_body, is_read, is_starred, imap_uid, message_id_header,
-            in_reply_to, raw_storage_key, shared_alias_id, auth_spf, auth_dkim, auth_dmarc
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, 'pass', 'pass', 'pass')`
+            in_reply_to, raw_storage_key, shared_alias_id, auth_spf, auth_dkim, auth_dmarc, references_header
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, 'pass', 'pass', 'pass', ?)`
         ).run(
           inboxMsgId,
           target.userId,
@@ -467,7 +484,8 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
           messageIdHeader,
           input.inReplyTo || "",
           inboxRawKey,
-          target.sharedAliasId || ""
+          target.sharedAliasId || "",
+          input.references || ""
         );
         if (target.sharedAliasId) {
           try {
@@ -477,16 +495,14 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
           }
         } else {
           notifyMailboxChange(target.userId, inboxFolder);
-          const pushPrefs = inboxFolder === "inbox" ? getUserPreferences(db, target.userId) : null;
-          const ringsDoorbell =
-            pushPrefs?.notifyScope !== "doorbell" ||
-            isDoorbellSender(pushPrefs.doorbellSenders, input.fromEmail);
-          if (inboxFolder === "inbox" && ringsDoorbell) void sendWebPushToUser(target.userId, {
-            title: input.fromName || input.fromEmail,
-            body: input.subject || "(No subject)",
-            url: "/",
-            tag: `msg-${inboxMsgId}`,
-          }).catch(() => {});
+          if (inboxFolder === "inbox") {
+            pushNewMail(db, target.userId, {
+              id: inboxMsgId,
+              fromEmail: input.fromEmail,
+              fromName: input.fromName,
+              subject: input.subject,
+            });
+          }
           void dispatchWebhookEvent(target.userId, "message.received", {
             messageId: inboxMsgId,
             from: input.fromEmail,
@@ -742,6 +758,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
           messageIdHeader,
           inReplyTo: input.inReplyTo,
           references: input.references,
+          replyTo: input.replyTo,
           rawMime: rawForDelivery,
           attachments: nodemailerAttachments,
           dkim: dkimConfig,
@@ -776,6 +793,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             messageIdHeader,
             inReplyTo: input.inReplyTo,
             references: input.references,
+            replyTo: input.replyTo,
             rawMime: rawForDelivery,
             attachments: nodemailerAttachments,
             dkim: dkimConfig,

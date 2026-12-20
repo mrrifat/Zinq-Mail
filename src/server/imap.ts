@@ -921,6 +921,21 @@ class ImapSession {
     const db = getDb();
     const blob = getBlobStorage();
 
+    // A mail app saving its copy of a message it just sent through Zinq: Zinq
+    // already filed it in Sent, so answer with that copy instead of a duplicate.
+    if (folderDef.dbFolder === "sent" && parsed.messageId) {
+      const existing = db
+        .prepare(
+          "SELECT imap_uid FROM messages WHERE user_id = ? AND folder = 'sent' AND message_id_header = ? AND imap_uid > 0 LIMIT 1"
+        )
+        .get(this.user.id, parsed.messageId) as { imap_uid: number } | undefined;
+      if (existing) {
+        const sentBox = ensureMailbox(db, this.user.id, "sent");
+        this.sendLine(`${tag} OK [APPENDUID ${sentBox.uidvalidity} ${existing.imap_uid}] APPEND completed`);
+        return;
+      }
+    }
+
     const msgId = crypto.randomUUID();
     const rawKey = `raw/${msgId}.eml`;
     await blob.put(rawKey, rawBuffer, "message/rfc822");

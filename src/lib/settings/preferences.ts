@@ -49,6 +49,8 @@ export const userPreferencesSchema = z.object({
   // Put the signature into replies and forwards when they open, above the quoted email.
   signatureOnReply: z.boolean().default(true),
   defaultReplyMode: z.enum(["reply", "reply_all"]).default("reply"),
+  // Where people's replies go, when not the sending address. Empty = the sending address.
+  replyToAddress: z.union([z.literal(""), z.string().trim().email().max(254)]).default(""),
   undoSendSeconds: z
     .union([z.literal(5), z.literal(10), z.literal(20), z.literal(30)])
     .default(5),

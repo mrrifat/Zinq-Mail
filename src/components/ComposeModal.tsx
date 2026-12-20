@@ -43,6 +43,8 @@ export interface ComposeInitialData {
   inReplyTo?: string;
   threadId?: string;
   draftId?: string;
+  /** Files to start with (a reopened draft, or a send that was undone). */
+  attachments?: Array<{ filename: string; contentType: string; size: number; contentBase64: string }>;
 }
 
 export interface UndoPendingPayload {
@@ -190,7 +192,9 @@ export function ComposeModal({
   );
   const lastAppliedSigRef = useRef<string>(initialSig);
 
-  const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
+  const [attachments, setAttachments] = useState<AttachmentDraft[]>(initial?.attachments || []);
+  // The draft this compose window saves into; set by the first save.
+  const draftIdRef = useRef<string | undefined>(initial?.draftId);
   // Files over the attachment limit upload as download links (big files).
   const [bigUploads, setBigUploads] = useState<
     Array<{ key: string; filename: string; size: number; progress: number; id?: string; cancelled?: boolean }>
@@ -343,6 +347,13 @@ export function ComposeModal({
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    await addFiles(files);
+  }
+
+  // Files dropped on the window or pasted into the message are attached too.
+  const [dragOver, setDragOver] = useState(false);
+  async function addFiles(files: File[]) {
     const loaded: AttachmentDraft[] = [];
 
     for (const file of files) {
@@ -364,7 +375,6 @@ export function ComposeModal({
       });
     }
     setAttachments((prev) => [...prev, ...loaded]);
-    e.target.value = "";
   }
 
   // Uploads a big file in parts and adds its download link to the message.
@@ -465,6 +475,51 @@ export function ComposeModal({
     body.trim() !== initialBody.trim() ||
     attachments.length > 0;
 
+  // Autosave: a few seconds after typing stops, the work is kept in Drafts,
+  // so a closed tab or crash loses nothing. Files are sent only when changed.
+  const autosaveRef = useRef<Promise<void> | null>(null);
+  const savedFilesKeyRef = useRef(attachments.map((a) => `${a.filename}:${a.size}`).join("|"));
+  const sendingRef = useRef(false);
+  useEffect(() => {
+    if (!isDirty || sending) return;
+    const timer = window.setTimeout(() => {
+      if (sendingRef.current || autosaveRef.current) return;
+      const filesKey = attachments.map((a) => `${a.filename}:${a.size}`).join("|");
+      const filesChanged = filesKey !== savedFilesKeyRef.current;
+      const run = fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fromEmail: selectedFrom,
+          to: parseEmailList(to),
+          cc: parseEmailList(cc),
+          bcc: parseEmailList(bcc),
+          subject: subject.trim() || "(No subject)",
+          textBody: body,
+          htmlBody: "",
+          inReplyTo: initial?.inReplyTo,
+          threadId: initial?.threadId,
+          draftId: draftIdRef.current,
+          isDraft: true,
+          ...(filesChanged ? { attachments } : {}),
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const data = await res.json().catch(() => ({}));
+          if (data?.draftId) draftIdRef.current = data.draftId;
+          if (filesChanged) savedFilesKeyRef.current = filesKey;
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          autosaveRef.current = null;
+        });
+      autosaveRef.current = run;
+    }, 5000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to, cc, bcc, subject, body, attachments, selectedFrom, sending]);
+
   function closeAndSave() {
     if (sending) return;
     if (isDirty) void handleSubmit(true);
@@ -507,7 +562,9 @@ export function ComposeModal({
     }
 
     setSending(true);
+    sendingRef.current = true;
     setShowScheduleMenu(false);
+    if (autosaveRef.current) await autosaveRef.current;
     try {
       // A designed signature goes out as its HTML when its text is still in the body untouched.
       const sigText = lastAppliedSigRef.current;
@@ -530,7 +587,7 @@ export function ComposeModal({
           htmlBody: `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6">${htmlBody}</div>`,
           inReplyTo: initial?.inReplyTo,
           threadId: initial?.threadId,
-          draftId: initial?.draftId,
+          draftId: draftIdRef.current,
           isDraft,
           sendAt,
           undoSeconds: useUndo ? undoSendSeconds : 0,
@@ -574,6 +631,7 @@ export function ComposeModal({
       setError("Network error while sending");
     } finally {
       setSending(false);
+      sendingRef.current = false;
     }
   }
 
@@ -589,7 +647,21 @@ export function ComposeModal({
           : minimized
             ? "bottom-0 right-6 w-80 rounded-t-xl"
             : "bottom-0 right-4 sm:right-8 w-[calc(100vw-2rem)] sm:w-[600px] h-[560px] rounded-t-xl"
-      }`}
+      } ${dragOver ? "ring-2 ring-[var(--env-accent)]" : ""}`}
+      onDragOver={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        setDragOver(false);
+        void addFiles(Array.from(e.dataTransfer.files));
+      }}
     >
       {/* Header */}
       <div
@@ -777,6 +849,12 @@ export function ComposeModal({
           {/* Body */}
           <textarea
             ref={textareaRef}
+            onPaste={(e) => {
+              const files = Array.from(e.clipboardData.files || []);
+              if (!files.length) return;
+              e.preventDefault();
+              void addFiles(files);
+            }}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             onKeyDown={(e) => {

@@ -19,6 +19,7 @@ import type { SignatureItem, UserPreferences } from "@/lib/settings/preferences"
 import {
   SectionHeader,
   buttonClass,
+  ActionButton,
   fieldClass,
   fieldLabelClass,
   SegmentedControl,
@@ -450,6 +451,37 @@ export function SectionComposeReply({
               { value: "reply", label: "Reply" },
               { value: "reply_all", label: "Reply all" },
             ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="Email links"
+          description="Open mailto: links on websites in Zinq (this browser only)."
+        >
+          <ActionButton
+            onClick={() => {
+              try {
+                navigator.registerProtocolHandler("mailto", `${window.location.origin}/?mailto=%s`);
+              } catch {
+                /* the browser shows its own prompt or says no */
+              }
+            }}
+          >
+            Use Zinq for email links
+          </ActionButton>
+        </SettingRow>
+
+        <SettingRow
+          label="Replies go to"
+          description="Leave empty and replies come to the address you send from."
+        >
+          <input
+            type="email"
+            value={prefs.replyToAddress}
+            onChange={(e) => onChange({ replyToAddress: e.target.value.trim() })}
+            placeholder="Same as sending address"
+            aria-label="Reply-To address"
+            className={`${fieldClass} w-64 max-w-full`}
           />
         </SettingRow>
 

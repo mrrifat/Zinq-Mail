@@ -1,4 +1,5 @@
 import { sealIfZk } from "../lib/crypto/zk";
+import { pushNewMail } from "../lib/mail/new-mail-push";
 import { folderForDelivery } from "../lib/mail/mutes";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -296,6 +297,10 @@ return new SMTPServer({
         const messageIdHeader =
           parsed.messageId || `<${crypto.randomUUID()}@zinq>`;
         const inReplyTo = parsed.inReplyTo || "";
+        const referenceIds = (
+          Array.isArray(parsed.references) ? parsed.references : parsed.references ? [parsed.references] : []
+        ).flatMap((r) => r.split(/\s+/)).filter(Boolean).slice(-50);
+        const referencesHeader = referenceIds.join(" ").slice(0, 4000);
 
         const recipients = session.envelope.rcptTo.map((r) =>
           r.address.toLowerCase()
@@ -421,17 +426,17 @@ return new SMTPServer({
               console.warn("[Zinq PGP] inbound handling failed:", err);
             }
 
+            // Join the conversation: the message it answers, else any
+            // earlier message it references (newest first).
             let threadId: string = crypto.randomUUID();
-            if (inReplyTo) {
-              const parent = db
-                .prepare(
-                  "SELECT thread_id FROM messages WHERE user_id = ? AND message_id_header = ? LIMIT 1"
-                )
-                .get(targetUserId, inReplyTo) as
-                | { thread_id: string }
-                | undefined;
+            const findParent = db.prepare(
+              "SELECT thread_id FROM messages WHERE user_id = ? AND message_id_header = ? LIMIT 1"
+            );
+            for (const ref of [inReplyTo, ...[...referenceIds].reverse()].filter(Boolean)) {
+              const parent = findParent.get(targetUserId, ref) as { thread_id: string } | undefined;
               if (parent) {
                 threadId = parent.thread_id;
+                break;
               }
             }
 
@@ -504,8 +509,8 @@ return new SMTPServer({
                 to_emails, cc_emails, bcc_emails, subject, snippet,
                 text_body, html_body, is_read, is_starred, imap_uid,
                 message_id_header, in_reply_to, raw_storage_key,
-                shared_alias_id, auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons, reply_to
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                shared_alias_id, auth_spf, auth_dkim, auth_dmarc, spam_score, spam_reasons, reply_to, references_header
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             ).run(
               msgId,
               targetUserId,
@@ -531,7 +536,8 @@ return new SMTPServer({
               auth.dmarc,
               spam.score,
               JSON.stringify(spam.reasons),
-              replyToAddress
+              replyToAddress,
+              referencesHeader
             );
             if (!target.sharedAliasId) {
               recordTrackersForMessage(db, targetUserId, tHtml, msgId);
@@ -590,6 +596,9 @@ return new SMTPServer({
               }
             } else {
               notifyMailboxChange(targetUserId, targetFolder);
+              if (targetFolder === "inbox") {
+                pushNewMail(db, targetUserId, { id: msgId, fromEmail, fromName, subject });
+              }
             }
 
             if (tAttachments.length) {
