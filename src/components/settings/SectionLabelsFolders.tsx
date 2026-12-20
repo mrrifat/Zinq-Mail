@@ -55,6 +55,8 @@ const SYSTEM_FOLDERS = [
   { key: "spam", label: "Spam" },
   { key: "trash", label: "Trash" },
   { key: "all", label: "All mail" },
+  { key: "files", label: "Files" },
+  { key: "subscriptions", label: "Subscriptions" },
 ];
 
 export function SectionLabelsFolders({

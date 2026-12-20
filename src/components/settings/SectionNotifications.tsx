@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, Smartphone, Download } from "lucide-react";
+import { Bell, BellRing, Smartphone, Download, X } from "lucide-react";
+import { normalizeDoorbellEntry, DOORBELL_MAX } from "@/lib/mail/doorbell";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
   Notice,
   SectionHeader,
   buttonClass,
+  fieldClass,
   SegmentedControl,
   SettingCard,
   SettingRow,
@@ -482,7 +484,7 @@ export function SectionNotifications({
 
         <SettingRow
           label="Notify me for"
-          description="All new inbox mail, or only mail marked important."
+          description="All new inbox mail, only mail marked important, or only the people on your Doorbell."
         >
           <SegmentedControl
             ariaLabel="Notification scope"
@@ -490,11 +492,18 @@ export function SectionNotifications({
             onChange={(val) => onChange({ notifyScope: val })}
             options={[
               { value: "all", label: "All mail" },
-              { value: "important", label: "Important only" },
+              { value: "important", label: "Important" },
+              { value: "doorbell", label: "Doorbell only" },
             ]}
           />
         </SettingRow>
       </SettingCard>
+
+      <DoorbellCard
+        senders={prefs.doorbellSenders}
+        active={prefs.notifyScope === "doorbell"}
+        onChange={(doorbellSenders) => onChange({ doorbellSenders })}
+      />
 
       <SettingCard
         title="Email digests"
@@ -514,5 +523,90 @@ export function SectionNotifications({
         </SettingRow>
       </SettingCard>
     </div>
+  );
+}
+
+/**
+ * Doorbell: the people (or whole domains) allowed to ring you. With "Doorbell
+ * only" notifications, everyone else lands quietly in the inbox.
+ */
+function DoorbellCard({
+  senders,
+  active,
+  onChange,
+}: {
+  senders: string[];
+  active: boolean;
+  onChange: (next: string[]) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+
+  function add(e: React.FormEvent) {
+    e.preventDefault();
+    const entry = normalizeDoorbellEntry(draft);
+    if (!entry) {
+      setError("Enter an email address or a domain like example.com");
+      return;
+    }
+    if (senders.length >= DOORBELL_MAX) {
+      setError(`Doorbell holds up to ${DOORBELL_MAX} entries`);
+      return;
+    }
+    setError("");
+    setDraft("");
+    if (!senders.includes(entry)) onChange([...senders, entry]);
+  }
+
+  return (
+    <SettingCard
+      title="Doorbell"
+      description={
+        active
+          ? "Only these people can ring you. Everyone else waits quietly in your inbox."
+          : 'The people who can ring you. Choose "Doorbell only" above to mute everyone else.'
+      }
+    >
+      <div className="py-3.5 first:pt-1 space-y-3">
+        <form onSubmit={add} className="flex flex-wrap gap-2">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="name@example.com or example.com"
+            aria-label="Add to Doorbell"
+            className={`${fieldClass} flex-1 min-w-[220px]`}
+          />
+          <button type="submit" className={buttonClass("secondary")}>
+            <BellRing /> Add
+          </button>
+        </form>
+        {error && <p className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
+        {senders.length === 0 ? (
+          <p className="text-[13px] text-[var(--env-muted)]">
+            No one yet. You can also add someone from the card that opens on their name in an email.
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-1.5">
+            {senders.map((entry) => (
+              <li
+                key={entry}
+                className="inline-flex items-center gap-1 h-7 pl-2.5 pr-1 rounded-full bg-[var(--env-row-hover)] text-[12.5px]"
+              >
+                <span className="max-w-[240px] truncate">{entry}</span>
+                <button
+                  type="button"
+                  onClick={() => onChange(senders.filter((s) => s !== entry))}
+                  className="h-5 w-5 rounded-full flex items-center justify-center text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  title={`Remove ${entry}`}
+                  aria-label={`Remove ${entry}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </SettingCard>
   );
 }

@@ -30,6 +30,7 @@ export function MovePicker({
   onToggleLabel,
   onClose,
   align = "right",
+  inline = false,
 }: {
   mode: "move" | "label";
   labels: PickerLabel[];
@@ -39,6 +40,8 @@ export function MovePicker({
   onToggleLabel: (labelId: string, apply: boolean, name: string) => void;
   onClose: () => void;
   align?: "left" | "right";
+  /** Inside another menu (right-click menu): no backdrop, no own frame. */
+  inline?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -83,12 +86,16 @@ export function MovePicker({
 
   return (
     <>
-      <div className="fixed inset-0 z-40" onClick={onClose} />
+      {!inline && <div className="fixed inset-0 z-40" onClick={onClose} />}
       <div
         role="dialog"
         aria-label={mode === "move" ? "Move to" : "Label as"}
-        style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
-        className={`absolute ${align === "right" ? "right-0" : "left-0"} top-full mt-1 w-60 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50 text-[13px] text-[var(--env-text)]`}
+        style={inline ? undefined : { backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+        className={
+          inline
+            ? "w-60 text-[13px] text-[var(--env-text)]"
+            : `absolute ${align === "right" ? "right-0" : "left-0"} top-full mt-1 w-60 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50 text-[13px] text-[var(--env-text)]`
+        }
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();

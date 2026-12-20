@@ -29,6 +29,7 @@ import { FREE_ORG_ID } from "@/lib/free/constants";
 import { cleanSnippet } from "@/lib/mail/snippet";
 import { inboxTabSql } from "@/lib/mail/inbox-tabs";
 import { ensureUnsubscribeTables } from "@/lib/mail/unsubscribe";
+import { clearReplyLaterForThread, ensurePileTables, pileCounts, pileSql } from "@/lib/mail/piles";
 import {
   ensureBackgroundScheduler,
   processDueScheduledMessages,
@@ -166,6 +167,10 @@ export async function GET(req: NextRequest) {
       ensureScreenerTables(db);
       conditions.push("m.folder = 'inbox'");
       conditions.push(SCREENER_PENDING_SQL);
+    } else if (searchFolder === "reply_later" || searchFolder === "set_aside") {
+      ensurePileTables(db);
+      conditions.push(pileSql(searchFolder));
+      conditions.push("m.folder NOT IN ('trash', 'spam')");
     } else if (searchFolder === "starred") {
       conditions.push("m.is_starred = 1");
       conditions.push("m.folder NOT IN ('trash', 'spam')");
@@ -177,6 +182,11 @@ export async function GET(req: NextRequest) {
       if (searchFolder === "inbox" && screenerOn) {
         ensureScreenerTables(db);
         conditions.push(`NOT ${SCREENER_PENDING_SQL}`);
+      }
+      if (searchFolder === "inbox" && !searching) {
+        // Mail put in a pile waits there, not in the inbox.
+        ensurePileTables(db);
+        conditions.push(`NOT ${pileSql()}`);
       }
     }
   }
@@ -307,6 +317,7 @@ export async function GET(req: NextRequest) {
 
   const whereClause = conditions.join(" AND ");
   ensureUnsubscribeTables(db);
+  ensurePileTables(db);
   const messages = await adapter.queryAllAsync<{
     id: string;
     thread_id: string;
@@ -337,6 +348,7 @@ export async function GET(req: NextRequest) {
       m.is_read, m.is_starred, m.created_at, m.auth_dmarc, m.tracker_count,
       m.snoozed_until, m.remind_at, m.reminder_note, m.reminder_triggered,
       (SELECT COUNT(*) FROM attachments a WHERE a.message_id = m.id) as attachment_count,
+      (SELECT mp.pile FROM message_piles mp WHERE mp.message_id = m.id) as pile,
       ${inboxTabSql()} as inbox_tab
       ${sharedSelect}
      FROM messages m
@@ -459,6 +471,18 @@ export async function GET(req: NextRequest) {
     };
   }
   counts.scheduled = { total: scheduledCount, unread: 0 };
+  const piles = pileCounts(db, user.id);
+  counts.reply_later = { total: piles.reply_later.total, unread: piles.reply_later.unread };
+  counts.set_aside = { total: piles.set_aside.total, unread: piles.set_aside.unread };
+  if (counts.inbox) {
+    counts.inbox = {
+      total: Math.max(0, Number(counts.inbox.total) - piles.reply_later.inInbox - piles.set_aside.inInbox),
+      unread: Math.max(
+        0,
+        Number(counts.inbox.unread) - piles.reply_later.unreadInInbox - piles.set_aside.unreadInInbox
+      ),
+    };
+  }
 
   return NextResponse.json({
     messages: messages.map((m) => ({
@@ -617,6 +641,9 @@ export async function POST(req: NextRequest) {
         "DELETE FROM messages WHERE id = ? AND user_id = ? AND folder = 'drafts' AND COALESCE(shared_alias_id, '') = ''"
       ).run(data.draftId, user.id);
     }
+
+    // Answering a conversation takes it out of "Reply later".
+    if (data.threadId) clearReplyLaterForThread(db, user.id, data.threadId);
 
     const htmlBody =
       data.htmlBody || `<p>${data.textBody.replace(/\n/g, "<br/>")}</p>`;

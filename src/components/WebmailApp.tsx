@@ -81,6 +81,7 @@ import {
   PanelLeft,
   ArrowUpCircle,
   ListChecks,
+  Layers,
 } from "lucide-react";
 import Link from "next/link";
 import type {
@@ -131,6 +132,10 @@ import { HelpPanel } from "./HelpPanel";
 import { AttachmentPreview } from "./AttachmentPreview";
 import { MovePicker } from "./MovePicker";
 import { SenderCard } from "./SenderCard";
+import { FilesView } from "./FilesView";
+import { SubscriptionsView } from "./SubscriptionsView";
+import { RowContextMenu, type ContextMenuItem } from "./RowContextMenu";
+import { shouldNotifyFor, toggleDoorbell, isDoorbellSender } from "@/lib/mail/doorbell";
 import { attachmentPreviewKind } from "@/lib/mail/attachment-preview";
 
 interface WebmailAppProps {
@@ -158,6 +163,8 @@ const FOLDERS: Array<{
 }> = [
   { key: "inbox", label: "Inbox", icon: Inbox },
   { key: "screener", label: "Screener", icon: UserCheck },
+  { key: "reply_later", label: "Reply later", icon: Reply },
+  { key: "set_aside", label: "Set aside", icon: Layers },
   { key: "starred", label: "Starred", icon: Star },
   { key: "snoozed", label: "Snoozed", icon: Clock },
   { key: "scheduled", label: "Scheduled", icon: CalendarClock },
@@ -167,6 +174,8 @@ const FOLDERS: Array<{
   { key: "spam", label: "Spam", icon: AlertOctagon },
   { key: "trash", label: "Trash", icon: Trash2 },
   { key: "all", label: "All mail", icon: FolderOpen },
+  { key: "files", label: "Files", icon: Paperclip },
+  { key: "subscriptions", label: "Subscriptions", icon: Newspaper },
 ];
 
 const READING_FONTS = [
@@ -310,11 +319,13 @@ export function WebmailApp({
   const notifPrefsRef = React.useRef<{
     desktopNotifications: boolean;
     notificationSound: boolean;
-    notifyScope: "all" | "important";
+    notifyScope: "all" | "important" | "doorbell";
+    doorbellSenders: string[];
   }>({
     desktopNotifications: false,
     notificationSound: true,
     notifyScope: "all",
+    doorbellSenders: [],
   });
   useEffect(() => {
     messagesLengthRef.current = messages.length;
@@ -391,6 +402,30 @@ export function WebmailApp({
   const [filterBefore, setFilterBefore] = useState("");
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
   const [screenerEnabled, setScreenerEnabled] = useState(false);
+  // Doorbell: senders who may notify when notifications are "Doorbell only".
+  const [doorbellSenders, setDoorbellSenders] = useState<string[]>([]);
+  async function toggleDoorbellSender(email: string) {
+    const next = toggleDoorbell(doorbellSenders, email);
+    const added = next.length > doorbellSenders.length;
+    setDoorbellSenders(next);
+    notifPrefsRef.current = { ...notifPrefsRef.current, doorbellSenders: next };
+    const res = await fetch("/api/settings/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ doorbellSenders: next }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      showToast("Could not save Doorbell");
+      return;
+    }
+    showToast(
+      added
+        ? notifPrefsRef.current.notifyScope === "doorbell"
+          ? `${email} can now ring your Doorbell`
+          : `${email} added to Doorbell. Turn on "Doorbell only" in Settings > Notifications.`
+        : `${email} removed from Doorbell`
+    );
+  }
   async function setScreener(enabled: boolean) {
     setScreenerEnabled(enabled);
     await fetch("/api/settings/preferences", {
@@ -827,14 +862,9 @@ export function WebmailApp({
             );
             for (const m of firstPage) seenInboxIdsRef.current.add(m.id);
 
-            const { desktopNotifications, notificationSound, notifyScope } =
+            const { desktopNotifications, notificationSound, notifyScope, doorbellSenders: ringers } =
               notifPrefsRef.current;
-            const eligible =
-              notifyScope === "important"
-                ? newUnread.filter((m) =>
-                    m.labels?.some((l) => l.name.toLowerCase() === "important")
-                  )
-                : newUnread;
+            const eligible = newUnread.filter((m) => shouldNotifyFor(notifyScope, ringers, m));
 
             if (eligible.length > 0) {
               const latest = eligible[0];
@@ -1194,8 +1224,12 @@ export function WebmailApp({
             desktopNotifications: Boolean(d.preferences.desktopNotifications),
             notificationSound: d.preferences.notificationSound !== false,
             notifyScope:
-              d.preferences.notifyScope === "important" ? "important" : "all",
+              d.preferences.notifyScope === "important" || d.preferences.notifyScope === "doorbell"
+                ? d.preferences.notifyScope
+                : "all",
+            doorbellSenders: Array.isArray(d.preferences.doorbellSenders) ? d.preferences.doorbellSenders : [],
           };
+          setDoorbellSenders(Array.isArray(d.preferences.doorbellSenders) ? d.preferences.doorbellSenders : []);
           setComposePrefs({
             perAddressSignatures: d.preferences.perAddressSignatures || {},
             defaultFromAddress: d.preferences.defaultFromAddress || "",
@@ -1447,6 +1481,20 @@ export function WebmailApp({
     fetchMessages();
   }
 
+  // Opens a message that may not be in the loaded list (Files view).
+  async function openMessageById(id: string) {
+    setSelectedId(id);
+    setSmartReplies([]);
+    setLoadingDetail(true);
+    try {
+      const res = await fetch(`/api/messages/${id}`);
+      if (res.ok) setDetail(await res.json());
+      else showToast("Could not open that email");
+    } finally {
+      setLoadingDetail(false);
+    }
+  }
+
   async function openMessage(msg: MessageSummary) {
     if (msg.folder === "drafts") {
       setLoadingDetail(true);
@@ -1605,6 +1653,55 @@ export function WebmailApp({
     lastMoveRef.current = previous;
   }
   const lastMoveRef = useRef<Record<string, string> | null>(null);
+
+  // "Reply later" / "Set aside": the conversation leaves the inbox and waits
+  // in its pile; pile null takes it out again.
+  async function setRowsPile(rowIdList: string[], pile: "reply_later" | "set_aside" | null) {
+    const ids = Array.from(new Set(rowIdList.flatMap((id) => rowIds(id))));
+    if (ids.length === 0) return;
+    const before = messages.find((m) => m.id === rowIdList[0])?.pile ?? null;
+    const res = await fetch("/api/piles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids, pile }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      showToast("Could not update the pile");
+      return;
+    }
+    if (ids.includes(selectedId) && (pile || folder === "reply_later" || folder === "set_aside")) {
+      setSelectedId("");
+      setDetail(null);
+    }
+    setCheckedIds((prev) => prev.filter((id) => !ids.includes(id)));
+    void fetchMessages();
+    const count = rowIdList.length;
+    const text =
+      pile === "reply_later"
+        ? "Moved to Reply later"
+        : pile === "set_aside"
+          ? "Set aside"
+          : "Back in the inbox";
+    showToast(count > 1 ? `${text} (${count})` : text, {
+      label: "Undo",
+      run: () => {
+        void fetch("/api/piles", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids, pile: before }),
+        }).then(() => fetchMessages());
+      },
+    });
+  }
+
+  // Right-click menu on list rows.
+  const [rowMenu, setRowMenu] = useState<{
+    x: number;
+    y: number;
+    id: string;
+    view: "main" | "snooze" | "move" | "label";
+  } | null>(null);
+  const closeRowMenu = useCallback(() => setRowMenu(null), []);
   // "Move to" / "Label as" menu: for the open message or the checked rows.
   const [picker, setPicker] = useState<{ mode: "move" | "label"; where: "detail" | "bulk" } | null>(null);
   // Drag rows onto a sidebar folder or label.
@@ -2872,6 +2969,8 @@ export function WebmailApp({
                 (f) =>
                   f.key === "screener"
                     ? screenerEnabled || (counts.screener?.total || 0) > 0
+                    : f.key === "reply_later" || f.key === "set_aside"
+                      ? (counts[f.key]?.total || 0) > 0 || folder === f.key
                     : f.key === "inbox" || f.key === "starred" || sidebarPrefs[f.key]?.hidden !== true
               ).map((f) => {
                 const active = !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId && folder === f.key;
@@ -2882,7 +2981,7 @@ export function WebmailApp({
                   ? 0
                   : f.key === "inbox" || f.key === "spam"
                     ? unread
-                    : f.key === "drafts" || f.key === "scheduled" || f.key === "screener"
+                    : f.key === "drafts" || f.key === "scheduled" || f.key === "screener" || f.key === "reply_later" || f.key === "set_aside"
                       ? counts[f.key]?.total || 0
                       : 0;
                 const Icon = f.icon;
@@ -2891,9 +2990,11 @@ export function WebmailApp({
                     key={f.key}
                     type="button"
                     onClick={() => goToFolder(f.key)}
-                    {...(!activeSharedId && !activeDelegateId && ["inbox", "archive", "spam", "trash", "starred"].includes(f.key)
+                    {...(!activeSharedId && !activeDelegateId && ["inbox", "archive", "spam", "trash", "starred", "reply_later", "set_aside"].includes(f.key)
                       ? dropHandlers(`folder:${f.key}`, (ids) => {
-                          if (f.key === "starred") {
+                          if (f.key === "reply_later" || f.key === "set_aside") {
+                            void setRowsPile(ids, f.key);
+                          } else if (f.key === "starred") {
                             void Promise.all(ids.map((id) => patchMessage(id, { isStarred: true }))).then(() =>
                               showToast(ids.length > 1 ? `Starred (${ids.length})` : "Starred")
                             );
@@ -3636,6 +3737,24 @@ export function WebmailApp({
                 </div>
               )}
 
+              {(folder === "reply_later" || folder === "set_aside") && !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId && (
+                <div className="mx-4 mb-2 flex items-start gap-3 rounded-lg border border-[var(--env-card-border)] px-3 py-2.5 text-[12.5px]">
+                  {folder === "reply_later" ? (
+                    <Reply className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-muted)]" />
+                  ) : (
+                    <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-muted)]" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[var(--env-text)]">
+                      {folder === "reply_later"
+                        ? "Emails you want to answer when you have time. Replying takes them off this list."
+                        : "Emails to keep at hand, like tickets, receipts or plans, out of the way of your inbox."}
+                    </div>
+                    <div className="text-[var(--env-muted)]">Right-click an email and choose &quot;Back to inbox&quot; to return it.</div>
+                  </div>
+                </div>
+              )}
+
               {showInboxTabs && (
                 <div
                   role="tablist"
@@ -3876,7 +3995,22 @@ export function WebmailApp({
                     </div>
                   </div>
                 )}
-                {folder === "scheduled" && !activeLabelId && !activeSharedId && !activeDelegateId ? (
+                {folder === "files" && !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId ? (
+                  <FilesView
+                    formatDate={(iso) => formatListDate(iso, timeFormat)}
+                    onOpenMessage={(id) => void openMessageById(id)}
+                  />
+                ) : folder === "subscriptions" && !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId ? (
+                  <SubscriptionsView
+                    formatDate={(iso) => formatListDate(iso, timeFormat)}
+                    onToast={(text) => showToast(text)}
+                    onChanged={() => void fetchMessages()}
+                    onShowMail={(sender) => {
+                      goToFolder("inbox");
+                      setSearchQuery(`from:${sender}`);
+                    }}
+                  />
+                ) : folder === "scheduled" && !activeLabelId && !activeSharedId && !activeDelegateId ? (
                   scheduledItems.length === 0 ? (
                     <div className="h-full min-h-[260px] flex flex-col items-center justify-center px-6 text-center">
                       <CalendarClock className="h-7 w-7 opacity-40 mb-2" />
@@ -4018,6 +4152,12 @@ export function WebmailApp({
                           e.dataTransfer.effectAllowed = "move";
                         }}
                         onDragEnd={() => setDropTarget("")}
+                        onContextMenu={(e) => {
+                          if (activeSharedId || activeDelegateId) return;
+                          e.preventDefault();
+                          setPicker(null);
+                          setRowMenu({ x: e.clientX, y: e.clientY, id: msg.id, view: "main" });
+                        }}
                         onClick={() => {
                           // A finished swipe is not a tap.
                           if (Date.now() - swipedAtRef.current < 400) return;
@@ -4877,6 +5017,40 @@ export function WebmailApp({
                                 </button>
                               )}
 
+                              {!activeSharedId && !activeDelegateId && detail.message.folder !== "sent" && detail.message.folder !== "drafts" && (() => {
+                                const pile = messages.find((m) => m.id === detail.message.id)?.pile ?? null;
+                                return (
+                                  <>
+                                    <div className="my-1 border-t border-[var(--env-card-border)]" />
+                                    {(["reply_later", "set_aside"] as const).map((p) => (
+                                      <button
+                                        key={p}
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => {
+                                          setMoreMenuOpen(false);
+                                          void setRowsPile([detail.message.id], pile === p ? null : p);
+                                        }}
+                                        className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                      >
+                                        {p === "reply_later" ? (
+                                          <Reply className="h-4 w-4 text-[var(--env-muted)]" />
+                                        ) : (
+                                          <Layers className="h-4 w-4 text-[var(--env-muted)]" />
+                                        )}
+                                        <span>
+                                          {pile === p
+                                            ? "Back to inbox"
+                                            : p === "reply_later"
+                                              ? "Reply later"
+                                              : "Set aside"}
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </>
+                                );
+                              })()}
+
                               {followUpAllowed && detail.message.folder === "sent" && !activeSharedId && !activeDelegateId && (
                                 <>
                                   <div className="my-1 border-t border-[var(--env-card-border)]" />
@@ -5241,6 +5415,12 @@ export function WebmailApp({
                                     setDetail(null);
                                     setSearchQuery(`from:${email}`);
                                   }}
+                                  inDoorbell={msg.folder !== "sent" && isDoorbellSender(doorbellSenders, msg.from_email)}
+                                  onDoorbell={
+                                    msg.folder === "sent" || activeSharedId || activeDelegateId
+                                      ? undefined
+                                      : (email) => void toggleDoorbellSender(email.toLowerCase())
+                                  }
                                 />
                                 {msg.from_name &&
                                   msg.from_name.trim().toLowerCase() !== msg.from_email.trim().toLowerCase() && (
@@ -5756,6 +5936,173 @@ export function WebmailApp({
           </button>
         </div>
       )}
+
+      {rowMenu &&
+        (() => {
+          const row = listRows.find((r) => r.id === rowMenu.id) || messages.find((m) => m.id === rowMenu.id);
+          if (!row) return null;
+          const unread = row.is_read === 0;
+          const targets = checkedIds.includes(row.id) && checkedIds.length > 1 ? checkedIds : [row.id];
+          const many = targets.length > 1;
+          const muted = mutedThreadIds.includes(row.thread_id || row.id);
+          const goSub = (view: "snooze" | "move" | "label") => setRowMenu((m) => (m ? { ...m, view } : m));
+          const items: ContextMenuItem[] = [
+            ...(many
+              ? []
+              : [
+                  { key: "open", label: "Open", icon: Mail, onSelect: () => void openMessage(row) },
+                  {
+                    key: "reply",
+                    label: "Reply",
+                    icon: Reply,
+                    hint: "r",
+                    onSelect: async () => {
+                      const res = await fetch(`/api/messages/${row.id}`);
+                      if (res.ok) openReply((await res.json()).message, false, composePrefs.defaultReplyMode === "reply_all");
+                    },
+                  },
+                  {
+                    key: "forward",
+                    label: "Forward",
+                    icon: Forward,
+                    hint: "f",
+                    onSelect: async () => {
+                      const res = await fetch(`/api/messages/${row.id}`);
+                      if (res.ok) openReply((await res.json()).message, true);
+                    },
+                  },
+                ]),
+            {
+              key: "read",
+              label: unread ? "Mark as read" : "Mark as unread",
+              icon: MailOpen,
+              separatorBefore: !many,
+              onSelect: () =>
+                void Promise.all(targets.map((id) => patchMessage(id, { isRead: unread }))).then(() =>
+                  showToast(unread ? "Marked read" : "Marked unread")
+                ),
+            },
+            {
+              key: "star",
+              label: row.is_starred ? "Unstar" : "Star",
+              icon: Star,
+              hint: "s",
+              onSelect: () =>
+                void Promise.all(targets.map((id) => patchMessage(id, { isStarred: !row.is_starred }))),
+            },
+            {
+              key: "reply_later",
+              label: row.pile === "reply_later" ? "Back to inbox" : "Reply later",
+              icon: Reply,
+              onSelect: () => void setRowsPile(targets, row.pile === "reply_later" ? null : "reply_later"),
+            },
+            {
+              key: "set_aside",
+              label: row.pile === "set_aside" ? "Back to inbox" : "Set aside",
+              icon: Layers,
+              onSelect: () => void setRowsPile(targets, row.pile === "set_aside" ? null : "set_aside"),
+            },
+            ...(many
+              ? []
+              : [{ key: "snooze", label: "Snooze…", icon: Clock, keepOpen: true, onSelect: () => goSub("snooze") }]),
+            { key: "move", label: "Move to…", icon: FolderInput, hint: "v", keepOpen: true, separatorBefore: true, onSelect: () => goSub("move") },
+            { key: "label", label: "Label as…", icon: Tag, hint: "l", keepOpen: true, onSelect: () => goSub("label") },
+            ...(row.folder !== "archive"
+              ? [{ key: "archive", label: "Archive", icon: Archive, hint: "e", onSelect: () => void moveRowsTo(targets, "archive", "Archived") }]
+              : []),
+            ...(many
+              ? []
+              : [
+                  {
+                    key: "mute",
+                    label: muted ? "Unmute conversation" : "Mute conversation",
+                    icon: BellOff,
+                    onSelect: () => void toggleMuted(row.thread_id || row.id),
+                  },
+                  ...(row.folder !== "sent" && row.folder !== "drafts"
+                    ? [
+                        {
+                          key: "doorbell",
+                          label: isDoorbellSender(doorbellSenders, row.from_email)
+                            ? "Remove from Doorbell"
+                            : "Add sender to Doorbell",
+                          icon: BellRing,
+                          onSelect: () => void toggleDoorbellSender(row.from_email.toLowerCase()),
+                        },
+                        {
+                          key: "block",
+                          label: `Block ${row.from_name || row.from_email}`,
+                          icon: Ban,
+                          onSelect: () => void blockSender(row, "block"),
+                        },
+                      ]
+                    : []),
+                ]),
+            row.folder === "trash"
+              ? { key: "delete", label: "Delete forever", icon: Trash2, danger: true, separatorBefore: true, onSelect: () => void deleteForever(row.id) }
+              : { key: "delete", label: many ? `Delete ${targets.length}` : "Delete", icon: Trash2, hint: "#", danger: true, separatorBefore: true, onSelect: () => void moveRowsTo(targets, "trash", "Moved to Trash") },
+          ];
+          return (
+            <RowContextMenu x={rowMenu.x} y={rowMenu.y} items={items} onClose={closeRowMenu}>
+              {rowMenu.view === "snooze" ? (
+                <div role="group" aria-label="Snooze until">
+                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">Snooze until</div>
+                  {snoozeChoices().map((choice) => (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      autoFocus={choice === snoozeChoices()[0]}
+                      onClick={() => {
+                        closeRowMenu();
+                        void handleSnooze(row.id, choice.at);
+                      }}
+                      className="w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-left cursor-pointer hover:bg-[var(--env-row-hover)] focus-visible:bg-[var(--env-row-hover)] outline-none"
+                    >
+                      <Clock className="h-4 w-4 opacity-70" />
+                      <span className="flex-1">{choice.label}</span>
+                      <span className="text-[11px] text-[var(--env-muted)]">
+                        {formatChoiceTime(choice.at, new Date(), timeFormat !== "24h")}
+                      </span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeRowMenu();
+                      setTimePicker({
+                        mode: "snooze",
+                        messageId: row.id,
+                        value: toLocalInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
+                      });
+                    }}
+                    className="w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-left cursor-pointer hover:bg-[var(--env-row-hover)] focus-visible:bg-[var(--env-row-hover)] outline-none"
+                  >
+                    <CalendarClock className="h-4 w-4 opacity-70" />
+                    <span>Pick date and time</span>
+                  </button>
+                </div>
+              ) : rowMenu.view === "move" || rowMenu.view === "label" ? (
+                <MovePicker
+                  mode={rowMenu.view}
+                  labels={labels}
+                  currentFolder={row.folder}
+                  appliedLabelIds={many ? [] : row.labels.map((l) => l.id)}
+                  align="left"
+                  inline
+                  onMove={(target, name) => {
+                    closeRowMenu();
+                    void moveRowsTo(targets, target, `Moved to ${name}`);
+                  }}
+                  onToggleLabel={(labelId, apply, name) => {
+                    closeRowMenu();
+                    void labelRows(targets, labelId, apply, name);
+                  }}
+                  onClose={closeRowMenu}
+                />
+              ) : null}
+            </RowContextMenu>
+          );
+        })()}
 
       {toast && !undoState && (
         <div

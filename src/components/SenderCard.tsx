@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Copy, Mail, Search, UserPlus, Check } from "lucide-react";
+import { BellRing, Copy, Mail, Search, UserPlus, Check } from "lucide-react";
 import { SenderAvatar } from "./SenderAvatar";
 
 interface Lookup {
@@ -22,6 +22,8 @@ export function SenderCard({
   verified,
   onCompose,
   onSearch,
+  onDoorbell,
+  inDoorbell = false,
   className = "",
 }: {
   name: string;
@@ -29,6 +31,9 @@ export function SenderCard({
   verified: boolean;
   onCompose: (email: string, name: string) => void;
   onSearch: (email: string) => void;
+  /** Add or remove the sender from Doorbell (who may notify). */
+  onDoorbell?: (email: string) => void;
+  inDoorbell?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -171,6 +176,17 @@ export function SenderCard({
               {copied ? <Check className="h-4 w-4 text-[var(--env-muted)]" /> : <Copy className="h-4 w-4 text-[var(--env-muted)]" />}
               <span>{copied ? "Copied" : "Copy address"}</span>
             </button>
+            {onDoorbell && (
+              <button
+                type="button"
+                className={actionClass}
+                onClick={() => onDoorbell(email)}
+                title="Doorbell senders can notify you even when other mail stays quiet"
+              >
+                <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
+                <span>{inDoorbell ? "Remove from Doorbell" : "Add to Doorbell"}</span>
+              </button>
+            )}
             {info && !info.contact && (
               <button type="button" className={actionClass} onClick={() => void saveContact()} disabled={saved}>
                 {saved ? <Check className="h-4 w-4 text-[var(--env-muted)]" /> : <UserPlus className="h-4 w-4 text-[var(--env-muted)]" />}

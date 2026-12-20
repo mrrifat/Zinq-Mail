@@ -116,7 +116,9 @@ export const userPreferencesSchema = z.object({
   // 10. Notifications
   desktopNotifications: z.boolean().default(false),
   notificationSound: z.boolean().default(true),
-  notifyScope: z.enum(["all", "important"]).default("all"),
+  notifyScope: z.enum(["all", "important", "doorbell"]).default("all"),
+  // Doorbell: senders (addresses or domains) who may notify with "Doorbell only".
+  doorbellSenders: z.array(z.string().max(254)).max(200).default([]),
   dailyDigest: z.boolean().default(false),
 
   // 11. Security

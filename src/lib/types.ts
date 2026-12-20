@@ -77,6 +77,8 @@ export interface MessageSummary {
   shared_status?: "open" | "pending" | "resolved";
   shared_assignee_id?: string;
   shared_assignee_name?: string;
+  /** "Reply later" / "Set aside" pile the message waits in, if any. */
+  pile?: "reply_later" | "set_aside" | null;
 }
 
 export interface MessageDetail extends MessageSummary {
@@ -124,6 +126,8 @@ export interface MessageDetail extends MessageSummary {
 export type FolderKey =
   | "inbox"
   | "screener"
+  | "reply_later"
+  | "set_aside"
   | "starred"
   | "snoozed"
   | "scheduled"
@@ -132,7 +136,9 @@ export type FolderKey =
   | "archive"
   | "spam"
   | "trash"
-  | "all";
+  | "all"
+  | "files"
+  | "subscriptions";
 
 export interface ContactItem {
   id: string;

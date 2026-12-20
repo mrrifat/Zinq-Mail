@@ -18,6 +18,8 @@ import {
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { applyAutoLabelsForMessage } from "../labels/auto-label";
 import { sendWebPushToUser } from "../push";
+import { getUserPreferences } from "../settings/preferences";
+import { isDoorbellSender } from "./doorbell";
 import { poolForPlan, selectSendingIpForPlan } from "./ip-pools";
 import { dispatchWebhookEvent } from "../api/webhooks";
 import { checkAndRecordOutboundSend, senderOnTrial, TRIAL_FOOTER_HTML, TRIAL_FOOTER_TEXT } from "../cloud/plans";
@@ -467,7 +469,11 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
           }
         } else {
           notifyMailboxChange(target.userId, inboxFolder);
-          if (inboxFolder === "inbox") void sendWebPushToUser(target.userId, {
+          const pushPrefs = inboxFolder === "inbox" ? getUserPreferences(db, target.userId) : null;
+          const ringsDoorbell =
+            pushPrefs?.notifyScope !== "doorbell" ||
+            isDoorbellSender(pushPrefs.doorbellSenders, input.fromEmail);
+          if (inboxFolder === "inbox" && ringsDoorbell) void sendWebPushToUser(target.userId, {
             title: input.fromName || input.fromEmail,
             body: input.subject || "(No subject)",
             url: "/",

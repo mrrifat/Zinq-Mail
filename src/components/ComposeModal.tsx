@@ -20,7 +20,11 @@ import {
   FileText,
   Plus,
   PenLine,
+  Globe,
+  Link as LinkIcon,
 } from "lucide-react";
+import { clockAtOffset, formatOffset, isNightAt, nextHourAtOffset } from "@/lib/mail/recipient-time";
+import { formatFileSize } from "@/lib/mail/files-view";
 import { composeTextToHtml, initialComposeBody, pickSignature, quoteStart, swapSignature } from "@/lib/mail/quote";
 import { signatureHtml, type SignatureDesign } from "@/lib/mail/signature-design";
 import { AiWriterPanel, splitComposeBody, useAiWriterStatus } from "./AiWriterPanel";
@@ -187,6 +191,14 @@ export function ComposeModal({
   const lastAppliedSigRef = useRef<string>(initialSig);
 
   const [attachments, setAttachments] = useState<AttachmentDraft[]>([]);
+  // Files over the attachment limit upload as download links (big files).
+  const [bigUploads, setBigUploads] = useState<
+    Array<{ key: string; filename: string; size: number; progress: number; id?: string; cancelled?: boolean }>
+  >([]);
+  const bigUploadsRef = useRef(bigUploads);
+  useEffect(() => {
+    bigUploadsRef.current = bigUploads;
+  });
   const [pgpWillEncrypt, setPgpWillEncrypt] = useState(false);
 
   // Easy PGP: show a lock when every recipient has a key and the sender has
@@ -335,7 +347,7 @@ export function ComposeModal({
 
     for (const file of files) {
       if (file.size > 10 * 1024 * 1024) {
-        setError(`"${file.name}" exceeds 10MB attachment limit`);
+        void uploadBigFile(file);
         continue;
       }
       const buffer = await file.arrayBuffer();
@@ -354,6 +366,83 @@ export function ComposeModal({
     setAttachments((prev) => [...prev, ...loaded]);
     e.target.value = "";
   }
+
+  // Uploads a big file in parts and adds its download link to the message.
+  async function uploadBigFile(file: File) {
+    const key = `${file.name}-${file.size}-${Date.now()}`;
+    setBigUploads((prev) => [...prev, { key, filename: file.name, size: file.size, progress: 0 }]);
+    const update = (patch: Partial<(typeof bigUploads)[number]>) =>
+      setBigUploads((prev) => prev.map((u) => (u.key === key ? { ...u, ...patch } : u)));
+    const cancelled = () => !bigUploadsRef.current.some((u) => u.key === key && !u.cancelled);
+    const fail = (msg: string) => {
+      setBigUploads((prev) => prev.filter((u) => u.key !== key));
+      setError(msg);
+    };
+    try {
+      const start = await fetch("/api/big-files", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: file.name, size: file.size, contentType: file.type }),
+      });
+      const started = await start.json().catch(() => ({}));
+      if (!start.ok) return fail(started.error || `Could not upload "${file.name}"`);
+      update({ id: started.id });
+      for (let part = 0; part < started.parts; part++) {
+        if (cancelled()) {
+          void fetch(`/api/big-files/${started.id}`, { method: "DELETE" });
+          return;
+        }
+        const chunk = file.slice(part * started.partBytes, (part + 1) * started.partBytes);
+        let ok = false;
+        for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+          const res = await fetch(`/api/big-files/${started.id}?part=${part}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: chunk,
+          }).catch(() => null);
+          ok = Boolean(res && res.ok);
+        }
+        if (!ok) {
+          void fetch(`/api/big-files/${started.id}`, { method: "DELETE" });
+          return fail(`Upload of "${file.name}" stopped. Check your connection and try again.`);
+        }
+        update({ progress: Math.round(((part + 1) / started.parts) * 100) });
+      }
+      const done = await fetch(`/api/big-files/${started.id}`, { method: "POST" });
+      const link = await done.json().catch(() => ({}));
+      if (!done.ok || !link.url) return fail(link.error || `Could not finish "${file.name}"`);
+      setBigUploads((prev) => prev.filter((u) => u.key !== key));
+      const until = new Date(link.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      const line = `${link.filename} (${formatFileSize(link.size)}): ${link.url}\nDownload link, works until ${until}.`;
+      setBody((prev) => {
+        const { own, tail } = splitComposeBody(prev);
+        return `${own.replace(/\s+$/, "")}${own.trim() ? "\n\n" : ""}${line}${tail}`;
+      });
+    } catch {
+      fail(`Could not upload "${file.name}"`);
+    }
+  }
+
+  // The first recipient's local time, from the mail they sent before.
+  const firstRecipient = parseEmailList(to)[0]?.toLowerCase() || "";
+  const [recipientOffset, setRecipientOffset] = useState<{ email: string; offset: number | null } | null>(null);
+  useEffect(() => {
+    if (!firstRecipient) return;
+    const t = setTimeout(() => {
+      fetch(`/api/contacts/timezone?email=${encodeURIComponent(firstRecipient)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setRecipientOffset({ email: firstRecipient, offset: d.offsetMinutes ?? null }))
+        .catch(() => {});
+    }, 600);
+    return () => clearTimeout(t);
+  }, [firstRecipient]);
+  const theirOffset =
+    recipientOffset && recipientOffset.email === firstRecipient && recipientOffset.offset !== null
+      ? recipientOffset.offset
+      : null;
+  // Only worth showing when they live in another time zone.
+  const showTheirTime = theirOffset !== null && theirOffset !== -new Date().getTimezoneOffset();
+  const theirMorning = showTheirTime ? nextHourAtOffset(theirOffset, 9) : null;
 
   function applyWrap(prefix: string, suffix = prefix) {
     const el = textareaRef.current;
@@ -394,6 +483,10 @@ export function ComposeModal({
   async function handleSubmit(isDraft = false, sendAt?: string, skipChecks = false) {
     setError("");
     setSendCheck(null);
+    if (!isDraft && bigUploadsRef.current.some((u) => !u.cancelled)) {
+      setError("Wait for the file upload to finish, then send.");
+      return;
+    }
     const toList = parseEmailList(to);
     if (!isDraft && toList.length === 0) {
       setError("Please enter at least one valid recipient email");
@@ -696,6 +789,35 @@ export function ComposeModal({
             className="flex-1 w-full p-4 bg-transparent text-sm text-slate-800 dark:text-zinc-100 resize-none focus:outline-none leading-relaxed"
           />
 
+          {bigUploads.length > 0 && (
+            <div className="px-4 py-2 flex flex-wrap gap-2 border-t border-slate-100 dark:border-zinc-800">
+              {bigUploads.map((u) => (
+                <span
+                  key={u.key}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-xs text-slate-700 dark:text-zinc-200"
+                  title="Too big to attach, so it's sent as a download link"
+                >
+                  <LinkIcon className="h-3 w-3 text-slate-400" />
+                  <span className="max-w-[140px] truncate">{u.filename}</span>
+                  <span className="tabular-nums text-slate-500 dark:text-zinc-400">
+                    {formatFileSize(u.size)} · {u.progress}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBigUploads((prev) => prev.filter((x) => x.key !== u.key))
+                    }
+                    className="text-slate-400 hover:text-red-500"
+                    title="Cancel upload"
+                    aria-label={`Cancel upload of ${u.filename}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
           {/* Attachments */}
           {attachments.length > 0 && (
             <div className="px-4 py-2 flex flex-wrap gap-2 border-t border-slate-100 dark:border-zinc-800">
@@ -837,6 +959,27 @@ export function ComposeModal({
                       <Clock className="w-3.5 h-3.5" />
                       Schedule send
                     </div>
+                    {showTheirTime && (
+                      <div className="px-2 pb-1 text-[11.5px] text-[var(--env-muted)]">
+                        It&apos;s {clockAtOffset(new Date(), theirOffset!)} for {firstRecipient}
+                      </div>
+                    )}
+                    {showTheirTime && theirMorning && (
+                      <button
+                        type="button"
+                        onClick={() => void handleSubmit(false, theirMorning.toISOString())}
+                        className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Globe className="h-3.5 w-3.5 text-[var(--env-muted)]" />
+                          Their morning, 9:00 AM
+                        </span>
+                        <span className="block text-[11.5px] text-[var(--env-muted)] pl-5">
+                          {theirMorning.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })} your time ·{" "}
+                          {formatOffset(theirOffset!)}
+                        </span>
+                      </button>
+                    )}
                     {nextSchedulePresets().map((preset) => (
                       <button
                         key={preset.label}
@@ -893,6 +1036,18 @@ export function ComposeModal({
                   </div>
                 )}
               </div>
+
+              {showTheirTime && isNightAt(theirOffset!) && !showScheduleMenu && (
+                <button
+                  type="button"
+                  onClick={() => setShowScheduleMenu(true)}
+                  className="h-8 px-2 rounded-md text-[12px] text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] inline-flex items-center gap-1 cursor-pointer"
+                  title="Schedule it for their morning"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  {clockAtOffset(new Date(), theirOffset!)} for them
+                </button>
+              )}
 
               <button
                 type="button"
