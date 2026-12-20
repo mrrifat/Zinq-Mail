@@ -375,21 +375,21 @@ export default function LandingPage() {
                 id="inbox-heading"
                 className="font-display text-[32px] font-semibold leading-[1.18] tracking-[-0.015em]"
               >
-                What you won&apos;t get from Gmail or Outlook
+                Why people choose Zinq
               </h2>
               <p className="mt-3 text-[16px] leading-relaxed text-[#4B5563]">
                 Every email host has an inbox, a calendar and spam filtering.
-                These are the reasons to pick Zinq.
+                These are the things that make Zinq different.
               </p>
             </div>
 
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
-                ["Your email inside Claude", "Ask Claude to find a thread, sum up your week or draft a reply, and it works with your Zinq mailbox directly. You approve the connection, and you can switch it off any time."],
-                ["A Screener for strangers", "Turn it on and mail from someone new waits until you say yes. Say no and they go to Spam for good. Gmail, Outlook and Proton have nothing like it."],
-                ["Shared inboxes cost nothing", "support@, sales@ and every alias are free. Google and Microsoft charge a full seat for most of them."],
+                ["Use the AI you choose, or none", "Connect Claude, ChatGPT or another AI app to your mailbox. Built-in AI help is off until you turn it on, you can switch it off any time, and your mail is never used to train AI."],
+                ["A Screener for strangers", "Turn it on and mail from someone new waits until you say yes. Say no and they go to Spam for good."],
+                ["Shared inboxes cost nothing", "support@, sales@ and every alias are free. They never count as a mailbox, so they never raise your price."],
                 ["Throwaway addresses on your domain", "Make an extra address for a sign-up, and switch it off the day it starts getting spam."],
-                ["Translation that stays private", "Read mail in any language. It is translated on your device or on our own servers, never sent to Google or another outside company."],
+                ["Translation that stays private", "Read mail in any language. It is translated on your device or on our own servers, never sent to an outside company."],
                 ["You pick where mail is stored", "Choose the United States or the European Union when you set up your organization, on every plan."],
               ].map(([t, d]) => (
                 <li key={t} className="rounded-3xl mk-card bg-[#F8F9FB] p-6">
