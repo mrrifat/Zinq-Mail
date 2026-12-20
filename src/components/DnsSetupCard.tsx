@@ -806,7 +806,7 @@ export function DnsSetupCard({
       {checklist}
 
       {sendingStatus === "error" && (
-        <div className="rounded-xl border border-[var(--env-card-border)] bg-[var(--env-row-hover)] px-4 py-3 text-[13px] leading-[1.5] text-[var(--env-muted)]" role="status">
+        <div className="rounded-lg border border-[var(--env-card-border)] bg-[var(--env-row-hover)] px-4 py-3 text-[13px] leading-[1.5] text-[var(--env-muted)]" role="status">
           <p>
             <span className="font-medium text-[var(--env-text)]">One sending record is still being prepared.</span>{" "}
             Our sending service hasn&apos;t issued this domain&apos;s signing record yet. It will appear in the list

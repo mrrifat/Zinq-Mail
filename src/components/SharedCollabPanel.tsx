@@ -256,7 +256,7 @@ export function SharedInternalNotes({
             backgroundColor: "var(--env-accent)",
             color: "var(--env-on-accent)",
           }}
-          className="h-8 px-3 rounded-lg text-[12px] font-semibold disabled:opacity-50 cursor-pointer"
+          className="h-8 px-3 rounded-full text-[12px] font-semibold disabled:opacity-50 cursor-pointer"
         >
           Add note
         </button>

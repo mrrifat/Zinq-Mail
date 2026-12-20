@@ -109,7 +109,7 @@ const SECTIONS: SectionDef[] = [
   { id: "autoreply", label: "Automatic replies", group: "Mail & Workflow", keywords: "vacation out of office responder", icon: PlaneTakeoff },
   { id: "forwarding", label: "Forwarding", group: "Mail & Workflow", keywords: "forward copy archive delete verify", icon: Forward },
   { id: "rules", label: "Filters & rules", group: "Mail & Workflow", keywords: "sieve filter condition action folder label star", icon: Filter },
-  { id: "blockedsafe", label: "Blocked & safe senders", group: "Mail & Workflow", keywords: "spam block allow safe domain sensitivity", icon: Ban },
+  { id: "blockedsafe", label: "Blocked & safe senders", group: "Mail & Workflow", keywords: "spam block allow safe domain sensitivity screener first-time new senders", icon: Ban },
   { id: "security", label: "Security", group: "Security & Apps", keywords: "password 2fa totp passkey app passwords sessions activity recovery", icon: Shield },
   { id: "privacy", label: "Privacy", group: "Security & Apps", keywords: "trackers tracking pixels images proxy report spy links clicks", icon: EyeOff },
   { id: "apps", label: "Email apps", group: "Security & Apps", keywords: "imap smtp autoconfig mobileconfig qr caldav carddav apple mail thunderbird outlook phone desktop app password personal upgrade", icon: Smartphone },

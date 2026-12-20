@@ -178,7 +178,7 @@ export default function TasksPage() {
         </Link>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/zinq-mark.svg" alt="" className="h-5 w-5 shrink-0 rounded-lg" />
-        <h1 className="font-[family-name:var(--font-display)] text-sm font-semibold tracking-[-0.01em]">Tasks</h1>
+        <h1 className="text-sm font-semibold tracking-[-0.01em]">Tasks</h1>
         <Link href="/calendar" className="ml-auto text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]">
           Calendar
         </Link>

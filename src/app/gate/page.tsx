@@ -16,17 +16,17 @@ export default async function GatePage({
     e === "wrong" ? "That password isn't right." : e === "wait" ? "Too many tries. Please wait 10 minutes." : "";
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[#F8F9FB] px-4 text-[#111827]">
+    <main className="min-h-screen flex items-center justify-center bg-[var(--env-canvas-bg)] px-4 text-[var(--env-text)]">
       <form
         method="post"
         action="/api/gate"
-        className="w-full max-w-sm space-y-4 rounded-xl border border-[#E5E7EB] bg-white p-6"
+        className="w-full max-w-sm space-y-4 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-6"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/zinq-logo.svg" alt="Zinq Mail" width={296} height={72} className="h-6 w-auto" />
         <div>
           <h1 className="text-lg font-semibold">We&apos;re doing some maintenance</h1>
-          <p className="mt-1 text-sm text-[#4B5563]">
+          <p className="mt-1 text-sm text-[var(--env-muted)]">
             The site is closed for now. Mail apps keep working as normal.
           </p>
         </div>
@@ -38,12 +38,12 @@ export default async function GatePage({
           autoFocus
           placeholder="Password"
           aria-label="Password"
-          className="w-full h-9 rounded-md border border-[#E5E7EB] bg-white px-3 text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
+          className="w-full h-9 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-sm text-[var(--env-text)] placeholder:text-[var(--env-muted)] zinq-input-focus"
         />
         {error && <p className="text-xs text-[#C0262D]">{error}</p>}
         <button
           type="submit"
-          className="h-9 w-full rounded-md bg-[#C94A1E] text-sm font-medium text-white hover:bg-[#B13D16] transition cursor-pointer"
+          className="h-9 w-full rounded-md text-sm font-medium transition cursor-pointer sl-btn-primary"
         >
           Enter
         </button>

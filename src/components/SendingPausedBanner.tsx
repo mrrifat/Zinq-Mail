@@ -98,7 +98,7 @@ export function SendingPausedBanner({ variant = "bar" }: { variant?: "bar" | "ca
           rows={3}
           maxLength={3000}
           placeholder="For example: a contact list was out of date. We removed the old addresses."
-          className="w-full px-3 py-2 rounded-xl border border-[var(--env-card-border,#E5E7EB)] bg-[var(--env-card-bg,#fff)] text-[13px] text-[var(--env-text,#111827)] placeholder:text-[var(--env-muted,#6B7280)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent,#C94A1E)]/20"
+          className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border,#E5E7EB)] bg-[var(--env-card-bg,#fff)] text-[13px] text-[var(--env-text,#111827)] placeholder:text-[var(--env-muted,#6B7280)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent,#C94A1E)]/20"
         />
       </label>
       {error && <p className="text-[12.5px] text-[#B42318] dark:text-[#FDA29B]">{error}</p>}

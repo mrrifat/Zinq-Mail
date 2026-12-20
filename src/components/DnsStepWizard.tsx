@@ -121,18 +121,18 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
   function CopyField({ k, label, value, mono = true }: { k: string; label: string; value: string; mono?: boolean }) {
     return (
       <div className="min-w-0">
-        <div className="text-[12px] text-slate-400 mb-1">{label}</div>
+        <div className="text-[12px] text-[var(--env-muted)] mb-1">{label}</div>
         <button
           type="button"
           onClick={() => copy(k, value)}
           title="Copy"
-          className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] dark:bg-zinc-900 text-left hover:border-slate-300 dark:hover:border-zinc-600 cursor-pointer"
+          className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-left hover:border-[var(--env-card-border)] cursor-pointer"
         >
-          <span className={`${mono ? "font-mono" : ""} text-[11px] text-slate-800 dark:text-zinc-200 break-all`}>{value}</span>
+          <span className={`${mono ? "font-mono" : ""} text-[11px] text-[var(--env-text)] break-all`}>{value}</span>
           {copied === k ? (
             <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
           ) : (
-            <Copy className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-slate-600" />
+            <Copy className="h-3.5 w-3.5 shrink-0 text-[var(--env-muted)] group-hover:text-[var(--env-muted)]" />
           )}
         </button>
       </div>
@@ -147,7 +147,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
   return (
     <div className="rounded-xl border border-[var(--env-card-border)] overflow-hidden">
       {/* Step tabs */}
-      <div className="flex overflow-x-auto border-b border-[var(--env-card-border)] bg-slate-50/70 dark:bg-zinc-950/60">
+      <div className="flex overflow-x-auto border-b border-[var(--env-card-border)] bg-[var(--env-row-hover)]">
         {steps.map((s, i) => {
           const st = statusOf(s.id);
           return (
@@ -157,8 +157,8 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
               onClick={() => setActive(i)}
               className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold whitespace-nowrap border-b-2 cursor-pointer ${
                 i === active
-                  ? "border-[#B4481C] dark:border-[var(--env-accent)] text-slate-900 dark:text-white"
-                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200"
+                  ? "border-[#B4481C] dark:border-[var(--env-accent)] text-[var(--env-text)] dark:text-white"
+                  : "border-transparent text-[var(--env-muted)] hover:text-[var(--env-text)]"
               }`}
             >
               {st === "ok" ? (
@@ -166,7 +166,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
               ) : st === "missing" ? (
                 <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
               ) : (
-                <Circle className="h-3.5 w-3.5 text-slate-300 dark:text-zinc-600" />
+                <Circle className="h-3.5 w-3.5 text-[var(--env-muted)]" />
               )}
               <span>
                 {i + 1}. {s.label}
@@ -179,8 +179,8 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
       <div className="p-4 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="max-w-xl">
-            <div className="text-sm font-semibold text-slate-900 dark:text-white">{step.title}</div>
-            <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">{step.why}</p>
+            <div className="text-sm font-semibold text-[var(--env-text)] dark:text-white">{step.title}</div>
+            <p className="text-xs text-[var(--env-muted)] mt-1">{step.why}</p>
           </div>
           {status === "ok" && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
@@ -206,7 +206,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
           return (
             <div
               key={k}
-              className="grid gap-2 sm:grid-cols-[92px_minmax(0,1fr)_minmax(0,2fr)] p-3 rounded-xl bg-[var(--env-card-bg)] dark:bg-[#0D1014]/60 border border-slate-100 dark:border-zinc-800"
+              className="grid gap-2 sm:grid-cols-[92px_minmax(0,1fr)_minmax(0,2fr)] p-3 rounded-xl bg-[var(--env-card-bg)] dark:bg-[#0D1014]/60 border border-[var(--env-card-border)]"
             >
               <CopyField k={`${k}-type`} label="Type" value={r.type} />
               <CopyField k={`${k}-host`} label="Name / Host" value={r.host} />
@@ -234,19 +234,19 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
           </p>
         )}
         {step.id === "dkim" && (domain.sendingStatus === "unverified" || domain.sendingStatus === "pending") && (
-          <p className="text-[11px] text-slate-600 dark:text-zinc-300">
+          <p className="text-[11px] text-[var(--env-muted)]">
             Our sending service is waiting to see these records. Until then your mail is still sent, signed
             with the Zinq key above.
           </p>
         )}
         {step.id === "dkim" && domain.sendingStatus === "error" && (
-          <p className="text-[11px] text-slate-600 dark:text-zinc-300">
+          <p className="text-[11px] text-[var(--env-muted)]">
             One more signing record from our sending service will be added to this step. It isn&apos;t ready yet,
             so there is nothing more to add here for now.
           </p>
         )}
 
-        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+        <p className="text-[11px] text-[var(--env-muted)]">
           {step.tip ? `${step.tip} ` : ""}
           &quot;@&quot; means {domain.name} itself. Some providers want the full name instead, for example{" "}
           <span className="font-mono">
@@ -270,7 +270,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
                 type="button"
                 onClick={onVerify}
                 disabled={verifying}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${verifying ? "animate-spin" : ""}`} />
                 {verifying ? "Checking..." : "Check this step"}

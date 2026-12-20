@@ -113,24 +113,24 @@ export default function AcceptInvitePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#0D0F13] text-[#111827] dark:text-[#EEF1EA] flex items-center justify-center p-4">
-      <div className="w-full max-w-[440px] bg-white dark:bg-[#161920] border border-[#E5E7EB] dark:border-[#262B34] rounded-2xl p-6 sm:p-7">
+    <div className="min-h-screen bg-[var(--env-canvas-bg)] text-[var(--env-text)] flex items-center justify-center p-4">
+      <div className="w-full max-w-[440px] bg-[var(--env-card-bg)] border border-[var(--env-card-border)] rounded-2xl p-6 sm:p-7">
         <div className="mb-6">
           <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-7 dark:hidden" />
           <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-7 hidden dark:block" />
         </div>
 
         {loading ? (
-          <p className="text-[14px] text-[#6B7280] dark:text-[#9AA3AE]">
+          <p className="text-[14px] text-[var(--env-muted)]">
             Checking invitation...
           </p>
         ) : recoveryCodes ? (
           <div className="space-y-4">
             <h1 className="text-[18px] font-semibold">Save your recovery codes</h1>
-            <p className="text-[13.5px] text-[#4B5563] dark:text-[#B4BBC4]">
+            <p className="text-[13.5px] text-[var(--env-muted)]">
               Your mailbox is active with two-factor authentication. Keep these single-use backup codes in a safe place.
             </p>
-            <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#F3F4F6] dark:bg-[#11141A] border border-[#E5E7EB] dark:border-[#262B34] font-mono text-[13px]">
+            <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[var(--env-canvas-bg)] border border-[var(--env-card-border)] font-mono text-[13px]">
               {recoveryCodes.map((c) => (
                 <div key={c}>{c}</div>
               ))}
@@ -138,7 +138,7 @@ export default function AcceptInvitePage() {
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="w-full h-9 rounded-full bg-[#C94A1E] hover:bg-[#B13D16] text-white text-[14px] font-medium transition cursor-pointer"
+              className="w-full h-9 rounded-full text-[14px] font-medium transition cursor-pointer sl-btn-primary"
             >
               Open inbox
             </button>
@@ -149,7 +149,7 @@ export default function AcceptInvitePage() {
             <p className="text-[14px] text-[#C0262D] dark:text-[#F87171]">
               {error || "This invitation is invalid or has expired."}
             </p>
-            <p className="text-[13px] text-[#6B7280] dark:text-[#9AA3AE]">
+            <p className="text-[13px] text-[var(--env-muted)]">
               Ask your administrator to send a new invitation.
             </p>
           </div>
@@ -159,9 +159,9 @@ export default function AcceptInvitePage() {
               <h1 className="text-[18px] font-semibold tracking-[-0.01em]">
                 Activate your mailbox
               </h1>
-              <p className="mt-1 text-[13.5px] text-[#4B5563] dark:text-[#B4BBC4]">
+              <p className="mt-1 text-[13.5px] text-[var(--env-muted)]">
                 You have been invited to {invite.orgName} as{" "}
-                <span className="font-medium text-[#111827] dark:text-[#EEF1EA]">
+                <span className="font-medium text-[var(--env-text)]">
                   {invite.email}
                 </span>
                 .
@@ -175,7 +175,7 @@ export default function AcceptInvitePage() {
             )}
 
             <div>
-              <label className="block text-[13px] font-medium text-[#4B5563] dark:text-[#B4BBC4] mb-1">
+              <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                 Password
               </label>
               <input
@@ -186,12 +186,12 @@ export default function AcceptInvitePage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 10 characters"
-                className="w-full h-9 px-3 rounded-xl border border-[#E5E7EB] dark:border-[#262B34] bg-[#F8F9FB] dark:bg-[#0D0F13] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#C94A1E]"
+                className="w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
               />
             </div>
 
             <div>
-              <label className="block text-[13px] font-medium text-[#4B5563] dark:text-[#B4BBC4] mb-1">
+              <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                 Confirm password
               </label>
               <input
@@ -201,34 +201,34 @@ export default function AcceptInvitePage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Repeat your password"
-                className="w-full h-9 px-3 rounded-xl border border-[#E5E7EB] dark:border-[#262B34] bg-[#F8F9FB] dark:bg-[#0D0F13] text-[14px] focus:outline-none focus:ring-2 focus:ring-[#C94A1E]"
+                className="w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
               />
             </div>
 
-            <div className="pt-2 border-t border-[#EEF0F4] dark:border-[#1E222A]">
+            <div className="pt-2 border-t border-[var(--env-card-border)]">
               <label className="flex items-center gap-2.5 text-[13.5px] font-medium cursor-pointer">
                 <input
                   type="checkbox"
                   checked={enable2fa}
                   onChange={(e) => setEnable2fa(e.target.checked)}
-                  className="rounded border-[#E5E7EB] dark:border-[#262B34]"
+                  className="rounded border-[var(--env-card-border)]"
                 />
                 Set up two-factor authentication now (optional)
               </label>
 
               {enable2fa && totp && (
-                <div className="mt-3 p-3.5 rounded-xl bg-[#F8F9FB] dark:bg-[#0D0F13] border border-[#E5E7EB] dark:border-[#262B34] space-y-3">
-                  <p className="text-[12.5px] text-[#4B5563] dark:text-[#B4BBC4]">
+                <div className="mt-3 p-3.5 rounded-xl bg-[var(--env-canvas-bg)] border border-[var(--env-card-border)] space-y-3">
+                  <p className="text-[12.5px] text-[var(--env-muted)]">
                     Scan this code with your authenticator app, then enter the 6-digit code below.
                   </p>
                   {qrUrl && (
                     <div className="flex justify-center">
-                      <img src={qrUrl} alt="2FA QR code" className="w-36 h-36 rounded-lg bg-white p-1.5" />
+                      <img src={qrUrl} alt="2FA QR code" className="w-36 h-36 rounded-lg bg-[var(--env-card-bg)] p-1.5" />
                     </div>
                   )}
-                  <div className="text-[12px] text-[#6B7280] dark:text-[#9AA3AE]">
+                  <div className="text-[12px] text-[var(--env-muted)]">
                     Manual key:{" "}
-                    <code className="font-mono text-[#111827] dark:text-[#EEF1EA] select-all">
+                    <code className="font-mono text-[var(--env-text)] select-all">
                       {totp.secret}
                     </code>
                   </div>
@@ -239,7 +239,7 @@ export default function AcceptInvitePage() {
                     value={totpCode}
                     onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
                     placeholder="6-digit code"
-                    className="w-full h-9 px-3 rounded-xl border border-[#E5E7EB] dark:border-[#262B34] bg-white dark:bg-[#161920] text-[14px] font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[#C94A1E]"
+                    className="w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[14px] font-mono focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
                   />
                 </div>
               )}
@@ -248,7 +248,7 @@ export default function AcceptInvitePage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full h-9 rounded-full bg-[#C94A1E] hover:bg-[#B13D16] text-white text-[14px] font-medium transition disabled:opacity-50 cursor-pointer"
+              className="w-full h-9 rounded-full text-[14px] font-medium transition disabled:opacity-50 cursor-pointer sl-btn-primary"
             >
               {submitting ? "Activating..." : "Activate mailbox"}
             </button>

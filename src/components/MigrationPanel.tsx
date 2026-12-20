@@ -275,8 +275,8 @@ export function MigrationPanel({
               onClick={() => selectPreset(p.id)}
               className={`px-3 py-2 rounded-2xl border text-xs font-semibold text-left transition cursor-pointer ${
                 provider === p.id
-                  ? "border-[#11151B] dark:border-[var(--env-accent)] bg-[var(--sl-muted)] dark:bg-zinc-800"
-                  : "border-[var(--env-card-border)] hover:bg-slate-50 dark:hover:bg-zinc-800/50"
+                  ? "border-[#11151B] dark:border-[var(--env-accent)] bg-[var(--sl-muted)]"
+                  : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
               }`}
             >
               {p.label}
@@ -284,7 +284,7 @@ export function MigrationPanel({
           ))}
         </div>
 
-        <p className="text-xs text-slate-500 dark:text-zinc-400">{activePreset.hint}</p>
+        <p className="text-xs text-[var(--env-muted)]">{activePreset.hint}</p>
 
         <div className="grid sm:grid-cols-3 gap-3">
           <ZinqSelect
@@ -312,7 +312,7 @@ export function MigrationPanel({
               onChange={(e) => setPort(Number(e.target.value))}
               className="w-24 px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
             />
-            <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-300">
+            <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
               <input
                 type="checkbox"
                 checked={secure}
@@ -397,20 +397,20 @@ export function MigrationPanel({
       {/* 3. Migration Jobs Progress */}
       {jobs.length > 0 && (
         <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between">
-            <h3 className="text-[12px] font-medium text-slate-500">
+          <div className="px-5 py-3 border-b border-[var(--env-card-border)] flex items-center justify-between">
+            <h3 className="text-[12px] font-medium text-[var(--env-muted)]">
               Migration Jobs ({jobs.length})
             </h3>
             <button
               type="button"
               onClick={loadJobs}
-              className="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center gap-1 cursor-pointer"
+              className="text-xs text-[var(--env-muted)] hover:text-[var(--env-text)] dark:hover:text-white flex items-center gap-1 cursor-pointer"
             >
               <RefreshCw className="h-3 w-3" />
               Refresh
             </button>
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-zinc-800">
+          <div className="divide-y divide-[var(--env-card-border)]">
             {jobs.map((job) => {
               const pct =
                 job.total_messages > 0
@@ -429,16 +429,16 @@ export function MigrationPanel({
                 <div key={job.id} className="p-4 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="font-semibold text-slate-900 dark:text-white">
+                      <span className="font-semibold text-[var(--env-text)] dark:text-white">
                         {job.username}
                       </span>
-                      <span className="text-slate-400"> → {job.target_email}</span>
-                      <span className="ml-2 px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 font-mono text-[10px]">
+                      <span className="text-[var(--env-muted)]"> → {job.target_email}</span>
+                      <span className="ml-2 px-2 py-0.5 rounded bg-[var(--env-row-hover)] font-mono text-[10px]">
                         {job.provider}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-slate-500">
+                      <span className="font-mono text-[11px] text-[var(--env-muted)]">
                         {job.imported_messages} imported · {job.skipped_messages} skipped ·{" "}
                         {job.failed_messages} failed
                       </span>
@@ -446,7 +446,7 @@ export function MigrationPanel({
                         <button
                           type="button"
                           onClick={() => handlePause(job.id)}
-                          className="p-1 rounded hover:bg-slate-100 dark:hover:bg-zinc-800"
+                          className="p-1 rounded hover:bg-[var(--env-row-hover)]"
                           title="Pause"
                         >
                           <Pause className="h-3.5 w-3.5" />
@@ -456,7 +456,7 @@ export function MigrationPanel({
                         <button
                           type="button"
                           onClick={(e) => handleStartImap(e, job)}
-                          className="p-1 rounded hover:bg-slate-100 dark:hover:bg-zinc-800 text-emerald-600"
+                          className="p-1 rounded hover:bg-[var(--env-row-hover)] text-emerald-600"
                           title="Resume / Retry"
                         >
                           <Play className="h-3.5 w-3.5" />
@@ -472,7 +472,7 @@ export function MigrationPanel({
                       </button>
                     </div>
                   </div>
-                  <div className="h-1.5 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-[var(--env-row-hover)] overflow-hidden">
                     <div
                       className="h-full bg-[var(--env-accent)] transition-all"
                       style={{ width: `${pct}%` }}
@@ -493,7 +493,7 @@ export function MigrationPanel({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold">DNS Cutover Checklist</h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
+            <p className="text-xs text-[var(--env-muted)]">
               Verify mailboxes, mail import, SPF/DKIM/DMARC, and MX readiness before switching.
             </p>
           </div>
@@ -514,7 +514,7 @@ export function MigrationPanel({
               type="button"
               onClick={checkCutover}
               disabled={checkingCutover || !effectiveCutoverDomainId}
-              className="px-3.5 py-1.5 rounded-xl sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-full sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {checkingCutover ? "Checking..." : "Check Readiness"}
             </button>
@@ -526,7 +526,7 @@ export function MigrationPanel({
             {cutoverData.checklist.map((item) => (
               <div
                 key={item.id}
-                className="p-3 rounded-2xl border border-slate-100 dark:border-zinc-800 flex items-start gap-3 text-xs"
+                className="p-3 rounded-2xl border border-[var(--env-card-border)] flex items-start gap-3 text-xs"
               >
                 {item.done ? (
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -534,10 +534,10 @@ export function MigrationPanel({
                   <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
                 )}
                 <div>
-                  <div className="font-semibold text-slate-900 dark:text-white">
+                  <div className="font-semibold text-[var(--env-text)] dark:text-white">
                     {item.title}
                   </div>
-                  <div className="text-slate-500 dark:text-zinc-400">{item.detail}</div>
+                  <div className="text-[var(--env-muted)]">{item.detail}</div>
                 </div>
               </div>
             ))}

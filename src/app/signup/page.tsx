@@ -220,32 +220,32 @@ export default function CloudSignupPage() {
   }
 
   const inputClass =
-    "w-full h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus";
+    "w-full h-9 px-3 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] focus:bg-[var(--env-card-bg)] text-sm text-[var(--env-text)] placeholder:text-[var(--env-muted)] zinq-input-focus";
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-[#111827] py-10 px-4">
+    <div className="min-h-screen bg-[var(--env-canvas-bg)] text-[var(--env-text)] py-10 px-4">
       <div className="max-w-lg mx-auto space-y-6">
         <div className="flex items-center justify-between">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
-          <Link href="/login" prefetch={false} className="text-[13px] font-medium text-[#B4481C] hover:underline">
+          <Link href="/login" prefetch={false} className="text-[13px] font-medium text-[var(--env-accent-ink)] hover:underline">
             Already have an account? Sign in
           </Link>
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-6">
+        <div className="rounded-3xl bg-[var(--env-card-bg)] sl-shadow-soft p-6 sm:p-8 space-y-6">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
                 {claim ? "Set up your team" : "Start your 14-day free trial"}
               </h1>
-              <p className="text-[13px] text-[#6B7280] mt-1">
+              <p className="text-[13px] text-[var(--env-muted)] mt-1">
                 {claim
                   ? `Your ${claimPlan || "Zinq Mail"} payment is waiting. Create your team and it is added right away.`
                   : "One flat price per company. No card required during trial."}
               </p>
             </div>
-            <span className="text-[13px] text-[#6B7280] tabular-nums shrink-0">
+            <span className="text-[13px] text-[var(--env-muted)] tabular-nums shrink-0">
               Step {step} of 3
             </span>
           </div>
@@ -254,7 +254,7 @@ export default function CloudSignupPage() {
             <form onSubmit={codeSent ? verifyCode : sendCode} className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     Your name
                   </label>
                   <input
@@ -269,7 +269,7 @@ export default function CloudSignupPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     Current email
                   </label>
                   <input
@@ -284,13 +284,13 @@ export default function CloudSignupPage() {
                   />
                 </div>
               </div>
-              <p className="text-[13px] text-[#6B7280] -mt-2">
+              <p className="text-[13px] text-[var(--env-muted)] -mt-2">
                 We use this address to confirm it&apos;s you, for password resets and for billing until your new mailbox is ready.
               </p>
 
               {codeSent && (
                 <div>
-                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     6-digit code sent to {contactEmail.trim()}
                   </label>
                   <input
@@ -310,7 +310,7 @@ export default function CloudSignupPage() {
                       type="button"
                       onClick={() => void sendCode()}
                       disabled={loading || (Boolean(siteKey) && !turnstileToken)}
-                      className="font-medium text-[#B4481C] hover:underline cursor-pointer disabled:opacity-50"
+                      className="font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer disabled:opacity-50"
                     >
                       Send a new code
                     </button>
@@ -321,7 +321,7 @@ export default function CloudSignupPage() {
                         setCode("");
                         setError("");
                       }}
-                      className="text-[#6B7280] hover:text-[#111827] cursor-pointer"
+                      className="text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer"
                     >
                       Use a different email
                     </button>
@@ -357,7 +357,7 @@ export default function CloudSignupPage() {
             <form onSubmit={handleNextStep} className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     Company name
                   </label>
                   <input
@@ -370,7 +370,7 @@ export default function CloudSignupPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     Your domain
                   </label>
                   <input
@@ -385,15 +385,15 @@ export default function CloudSignupPage() {
 
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-medium text-[#4B5563]">Plan</span>
-                  <div className="inline-flex rounded-lg border border-[#E5E7EB] p-0.5 bg-[#F3F4F6] text-[12.5px]">
+                  <span className="text-[13px] font-medium text-[var(--env-muted)]">Plan</span>
+                  <div className="inline-flex rounded-lg border border-[var(--env-card-border)] p-0.5 bg-[var(--env-canvas-bg)] text-[12.5px]">
                     <button
                       type="button"
                       onClick={() => setBillingCycle("yearly")}
                       className={`px-2.5 py-1 rounded-full font-medium cursor-pointer transition ${
                         billingCycle === "yearly"
-                          ? "bg-white text-[#111827]"
-                          : "text-[#6B7280] hover:text-[#111827]"
+                          ? "bg-[var(--env-card-bg)] text-[var(--env-text)]"
+                          : "text-[var(--env-muted)] hover:text-[var(--env-text)]"
                       }`}
                     >
                       Yearly, save 17%
@@ -403,8 +403,8 @@ export default function CloudSignupPage() {
                       onClick={() => setBillingCycle("monthly")}
                       className={`px-2.5 py-1 rounded-full font-medium cursor-pointer transition ${
                         billingCycle === "monthly"
-                          ? "bg-white text-[#111827]"
-                          : "text-[#6B7280] hover:text-[#111827]"
+                          ? "bg-[var(--env-card-bg)] text-[var(--env-text)]"
+                          : "text-[var(--env-muted)] hover:text-[var(--env-text)]"
                       }`}
                     >
                       Monthly
@@ -423,15 +423,15 @@ export default function CloudSignupPage() {
                         onClick={() => setPlanId(p.id)}
                         className={`w-full px-3.5 py-2.5 rounded-lg text-left text-[14px] flex items-center justify-between transition cursor-pointer ${
                           active
-                            ? "border-[1.5px] border-[#C94A1E] bg-[#FBEEE8]/40"
-                            : "border border-[#E5E7EB] bg-white hover:bg-[#F8F9FB]"
+                            ? "border-[1.5px] border-[var(--env-accent)] bg-[var(--env-row-selected)]"
+                            : "border border-[var(--env-card-border)] bg-[var(--env-card-bg)] hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
                         <span>
-                          <span className="font-semibold text-[#111827]">{p.name}</span>
-                          <span className="text-[#6B7280]"> · {p.people}</span>
+                          <span className="font-semibold text-[var(--env-text)]">{p.name}</span>
+                          <span className="text-[var(--env-muted)]"> · {p.people}</span>
                         </span>
-                        <span className="font-semibold tabular-nums text-[#111827]">
+                        <span className="font-semibold tabular-nums text-[var(--env-text)]">
                           {price}/mo
                         </span>
                       </button>
@@ -456,27 +456,27 @@ export default function CloudSignupPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                   Your new email address
                 </label>
-                <div className="flex items-center rounded-xl border border-[#E5E7EB] bg-white zinq-input-focus">
+                <div className="flex items-center rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] zinq-input-focus">
                   <input
                     required
                     autoFocus
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="you"
-                    className="flex-1 min-w-0 h-9 px-3 bg-transparent text-sm text-[#111827] placeholder:text-[#6B7280] outline-none"
+                    className="flex-1 min-w-0 h-9 px-3 bg-transparent text-sm text-[var(--env-text)] placeholder:text-[var(--env-muted)] outline-none"
                   />
-                  <span className="pr-3 text-sm text-[#6B7280] truncate">@{domainName.trim().toLowerCase()}</span>
+                  <span className="pr-3 text-sm text-[var(--env-muted)] truncate">@{domainName.trim().toLowerCase()}</span>
                 </div>
-                <p className="text-[12.5px] text-[#6B7280] mt-1">
+                <p className="text-[12.5px] text-[var(--env-muted)] mt-1">
                   Verified contact: {verifiedEmail}
                 </p>
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+                <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                   Password
                 </label>
                 <PasswordInputWithGenerator
@@ -488,7 +488,7 @@ export default function CloudSignupPage() {
               </div>
 
               <div className="space-y-2">
-                <span className="block text-[13px] font-medium text-[#4B5563]">
+                <span className="block text-[13px] font-medium text-[var(--env-muted)]">
                   Data region
                 </span>
                 <div className="grid sm:grid-cols-2 gap-2.5">
@@ -504,8 +504,8 @@ export default function CloudSignupPage() {
                         onClick={() => setDataRegion(r.id)}
                         className={`text-left px-3.5 py-2.5 rounded-lg text-[13.5px] font-medium transition cursor-pointer ${
                           active
-                            ? "border-[1.5px] border-[#C94A1E] bg-[#FBEEE8]/40 text-[#111827]"
-                            : "border border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F8F9FB]"
+                            ? "border-[1.5px] border-[var(--env-accent)] bg-[var(--env-row-selected)] text-[var(--env-text)]"
+                            : "border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[var(--env-muted)] hover:bg-[var(--env-row-hover)]"
                         }`}
                       >
                         {r.label}
@@ -528,7 +528,7 @@ export default function CloudSignupPage() {
                     setError("");
                     setStep(2);
                   }}
-                  className="h-9 px-4 rounded-full border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] cursor-pointer"
+                  className="h-9 px-4 rounded-full border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-sm font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] cursor-pointer"
                 >
                   Back
                 </button>
@@ -540,7 +540,7 @@ export default function CloudSignupPage() {
                   {loading ? "Creating workspace..." : "Start free trial"}
                 </button>
               </div>
-              <p className="text-center text-xs text-[#6B7280]">
+              <p className="text-center text-xs text-[var(--env-muted)]">
                 By continuing you agree to our{" "}
                 <Link href="/terms" className="underline">Terms</Link> and{" "}
                 <Link href="/privacy" className="underline">Privacy Policy</Link>.

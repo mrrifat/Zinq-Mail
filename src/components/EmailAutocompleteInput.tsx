@@ -125,7 +125,7 @@ export function EmailAutocompleteInput({
         autoComplete="off"
       />
       {open && suggestions.length > 0 && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl overflow-hidden max-h-60 overflow-y-auto">
+        <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-[var(--env-card-border)] bg-white shadow-xl overflow-hidden max-h-60 overflow-y-auto">
           {suggestions.map((s, idx) => (
             <button
               key={s.email}
@@ -136,11 +136,11 @@ export function EmailAutocompleteInput({
               }}
               className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs transition ${
                 idx === activeIndex
-                  ? "bg-copper-50 dark:bg-copper-950/60 text-copper-900 dark:text-copper-100"
-                  : "hover:bg-zinc-50 dark:hover:bg-zinc-800/70 text-zinc-800 dark:text-zinc-200"
+                  ? "bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
+                  : "hover:bg-[var(--env-row-hover)] text-[var(--env-text)]"
               }`}
             >
-              <div className="w-7 h-7 rounded-full bg-copper-100 dark:bg-copper-900/60 text-copper-700 dark:text-copper-200 flex items-center justify-center font-semibold text-[11px] shrink-0">
+              <div className="w-7 h-7 rounded-full bg-[var(--env-row-selected)] text-[var(--env-accent-ink)] flex items-center justify-center font-semibold text-[11px] shrink-0">
                 {(s.name || s.email)[0]?.toUpperCase() || "?"}
               </div>
               <div className="min-w-0 flex-1">
@@ -148,12 +148,12 @@ export function EmailAutocompleteInput({
                   {s.name || s.email}
                 </div>
                 {s.name && (
-                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate font-mono">
+                  <div className="text-[11px] text-[var(--env-muted)] truncate font-mono">
                     {s.email}
                   </div>
                 )}
               </div>
-              <span className="text-[10px] text-zinc-400 flex items-center gap-1 shrink-0">
+              <span className="text-[10px] text-[var(--env-muted)] flex items-center gap-1 shrink-0">
                 {s.is_favorite ? (
                   <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
                 ) : s.source === "directory" ? (

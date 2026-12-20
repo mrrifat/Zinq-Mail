@@ -74,13 +74,13 @@ function DnsHelperInner() {
 
   if (!payload) {
     return (
-      <div className="min-h-screen bg-[#F7F8F4] text-[#11151B] flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-xl bg-white border border-[#E3E6DE] p-6 text-center space-y-2">
-          <Globe className="h-7 w-7 mx-auto text-[#5A6370]" />
+      <div className="min-h-screen bg-[var(--env-canvas-bg)] text-[var(--env-text)] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl bg-[var(--env-card-bg)] sl-shadow-soft p-6 text-center space-y-2">
+          <Globe className="h-7 w-7 mx-auto text-[var(--env-muted)]" />
           <h1 className="font-[family-name:var(--font-display)] text-lg font-semibold">
             DNS Helper link is incomplete
           </h1>
-          <p className="text-xs text-[#5A6370]">
+          <p className="text-xs text-[var(--env-muted)]">
             Ask the domain owner to generate a fresh DNS helper link from the Zinq Mail Admin Console.
           </p>
         </div>
@@ -89,29 +89,29 @@ function DnsHelperInner() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F8F4] text-[#11151B] py-10 px-4">
+    <div className="min-h-screen bg-[var(--env-canvas-bg)] text-[var(--env-text)] py-10 px-4">
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <img src="/zinq-logo.svg" alt="zinq mail" className="h-7 w-auto" />
-          <span className="px-2.5 py-1 rounded-md border border-[#E3E6DE] bg-white font-mono text-[11px] text-[#5A6370]">
+          <span className="px-2.5 py-1 rounded-md border border-[var(--env-card-border)] bg-[var(--env-card-bg)] font-mono text-[11px] text-[var(--env-muted)]">
             DNS helper
           </span>
         </div>
 
-        <div className="rounded-xl bg-white border border-[#E3E6DE] p-6 space-y-4">
+        <div className="rounded-3xl bg-[var(--env-card-bg)] sl-shadow-soft p-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em]">
                 Add DNS records for {payload.domain}
               </h1>
-              <p className="text-sm text-[#5A6370] mt-1">
+              <p className="text-sm text-[var(--env-muted)] mt-1">
                 No console login needed. Add these {payload.records.length} records at your DNS provider.
               </p>
             </div>
             <button
               type="button"
               onClick={downloadZone}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E3E6DE] bg-[#F7F8F4] text-xs font-semibold hover:bg-[#EEF1E8] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-xs font-semibold hover:bg-[var(--env-row-hover)] cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               Download .zone
@@ -119,15 +119,15 @@ function DnsHelperInner() {
           </div>
 
           {payload.note && (
-            <div className="p-3 rounded-xl bg-[#F7F8F4] border border-[#E3E6DE] text-xs text-[#11151B]">
+            <div className="p-3 rounded-xl bg-[var(--env-canvas-bg)] border border-[var(--env-card-border)] text-xs text-[var(--env-text)]">
               <span className="font-semibold">Note from owner: </span>
               {payload.note}
             </div>
           )}
 
-          <div className="rounded-xl border border-[#E3E6DE] overflow-x-auto">
+          <div className="rounded-xl border border-[var(--env-card-border)] overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F7F8F4] border-b border-[#E3E6DE] text-[#5A6370]">
+              <thead className="bg-[var(--env-canvas-bg)] border-b border-[var(--env-card-border)] text-[var(--env-muted)]">
                 <tr>
                   <th className="px-3.5 py-2.5">Type</th>
                   <th className="px-3.5 py-2.5">Host / Name</th>
@@ -135,7 +135,7 @@ function DnsHelperInner() {
                   <th className="px-3.5 py-2.5 text-right">Copy</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F2EC]">
+              <tbody className="divide-y divide-[var(--env-card-border)]">
                 {payload.records.map((rec, i) => {
                   const key = `rec-${i}`;
                   return (
@@ -143,7 +143,7 @@ function DnsHelperInner() {
                       <td className="px-3.5 py-2.5 font-mono font-semibold">
                         {rec.type}
                       </td>
-                      <td className="px-3.5 py-2.5 font-mono text-[#5A6370]">
+                      <td className="px-3.5 py-2.5 font-mono text-[var(--env-muted)]">
                         {rec.host}
                       </td>
                       <td className="px-3.5 py-2.5 font-mono text-[11px] break-all">
@@ -154,13 +154,13 @@ function DnsHelperInner() {
                         <button
                           type="button"
                           onClick={() => copyVal(key, rec.value)}
-                          className="p-1.5 rounded-md hover:bg-[#F0F2EC] cursor-pointer"
+                          className="p-1.5 rounded-md hover:bg-[var(--env-row-hover)] cursor-pointer"
                           title="Copy value"
                         >
                           {copiedKey === key ? (
                             <Check className="h-3.5 w-3.5 text-[#1E7A3C]" />
                           ) : (
-                            <Copy className="h-3.5 w-3.5 text-[#5A6370]" />
+                            <Copy className="h-3.5 w-3.5 text-[var(--env-muted)]" />
                           )}
                         </button>
                       </td>
@@ -178,7 +178,7 @@ function DnsHelperInner() {
 
 export default function DnsHelperPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#F7F8F4]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--env-canvas-bg)]" />}>
       <DnsHelperInner />
     </Suspense>
   );

@@ -107,7 +107,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
         aria-label="Help"
         onClick={(e) => e.stopPropagation()}
         style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
-        className="w-full max-w-lg max-h-[88vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden text-[var(--env-text)] "
+        className="w-full max-w-lg max-h-[88vh] rounded-2xl border shadow-[var(--sl-shadow-float)] flex flex-col overflow-hidden text-[var(--env-text)] "
       >
         <div className="px-5 py-3.5 border-b border-[var(--env-card-border)] flex items-center gap-2">
           {view === "contact" && (

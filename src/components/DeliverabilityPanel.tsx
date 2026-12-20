@@ -100,30 +100,30 @@ function BlockedRecipients() {
   }
 
   return (
-    <section className="rounded-2xl border border-[var(--env-card-border)] dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 overflow-hidden">
-      <div className="px-5 py-4 border-b border-[var(--env-card-border)] dark:border-zinc-800">
-        <h3 className="text-sm font-semibold text-[var(--env-text)] dark:text-zinc-100">Blocked recipients</h3>
-        <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+    <section className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] overflow-hidden">
+      <div className="px-5 py-4 border-b border-[var(--env-card-border)]">
+        <h3 className="text-sm font-semibold text-[var(--env-text)]">Blocked recipients</h3>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--env-muted)]">
           We stop sending to an address after mail to it bounces because it doesn&apos;t exist, or after the person marks your
           mail as spam. This protects your domain&apos;s reputation. Full mailboxes and temporary problems never block an address.
         </p>
       </div>
       {note && (
-        <div role="status" className="px-5 py-2.5 text-xs text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-800/60 border-b border-[var(--env-card-border)] dark:border-zinc-800">
+        <div role="status" className="px-5 py-2.5 text-xs text-[var(--env-text)] bg-[var(--env-row-hover)] border-b border-[var(--env-card-border)]">
           {note}
         </div>
       )}
       {items === null ? (
-        <div className="px-5 py-4 text-xs text-zinc-500">Loading...</div>
+        <div className="px-5 py-4 text-xs text-[var(--env-muted)]">Loading...</div>
       ) : items.length === 0 ? (
-        <div className="px-5 py-6 text-xs text-zinc-500 dark:text-zinc-400">No blocked addresses. Everyone your team writes to can receive mail.</div>
+        <div className="px-5 py-6 text-xs text-[var(--env-muted)]">No blocked addresses. Everyone your team writes to can receive mail.</div>
       ) : (
-        <ul className="divide-y divide-[var(--env-border-subtle)] dark:divide-zinc-800">
+        <ul className="divide-y divide-[var(--env-border-subtle)]">
           {items.map((e) => (
             <li key={`${e.email}|${e.senderDomain}`} className="px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
               <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-medium text-[var(--env-text)] dark:text-zinc-100 truncate">{e.email}</div>
-                <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                <div className="text-[13px] font-medium text-[var(--env-text)] truncate">{e.email}</div>
+                <div className="mt-0.5 text-xs text-[var(--env-muted)] truncate">
                   {e.reason === "complaint" ? "Marked your mail as spam" : "Address doesn't exist"}
                   {" · "}from {e.senderDomain}
                   {formatDay(e.createdAt) ? ` · ${formatDay(e.createdAt)}` : ""}
@@ -134,7 +134,7 @@ function BlockedRecipients() {
                 onClick={() => void remove(e.email)}
                 disabled={busy === e.email}
                 title={`Allow mail to ${e.email} again`}
-                className="self-start sm:self-auto shrink-0 rounded-xl border border-[var(--env-card-border)] dark:border-zinc-700 bg-[var(--env-card-bg)] dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-[var(--env-text)] dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-60 cursor-pointer"
+                className="self-start sm:self-auto shrink-0 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 py-1.5 text-xs font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-60 cursor-pointer"
               >
                 {busy === e.email ? "Removing..." : "Remove"}
               </button>
@@ -194,7 +194,7 @@ function DeliverabilityReport() {
 
   if (loading && !data) {
     return (
-      <div className="rounded-2xl border border-[var(--env-card-border)] dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-6 text-xs text-zinc-500">
+      <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-6 text-xs text-[var(--env-muted)]">
         Loading deliverability metrics...
       </div>
     );
@@ -202,7 +202,7 @@ function DeliverabilityReport() {
 
   if (error) {
     return (
-      <div className="rounded-2xl border border-[var(--env-card-border)] dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-6 text-xs text-zinc-600 dark:text-zinc-300">
+      <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-6 text-xs text-[var(--env-muted)]">
         {error}
       </div>
     );
@@ -223,7 +223,7 @@ function DeliverabilityReport() {
         <button
           type="button"
           onClick={() => void load()}
-          className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--env-card-border)] dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 py-1.5 text-xs font-medium cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh
@@ -234,22 +234,22 @@ function DeliverabilityReport() {
         {cards.map((c) => (
           <div
             key={c.label}
-            className="rounded-2xl border border-[var(--env-card-border)] dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-4"
+            className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-4"
           >
-            <div className="text-[11px] font-medium text-zinc-500">{c.label}</div>
-            <div className="text-2xl font-bold mt-1">{c.value}</div>
+            <div className="text-[11px] font-medium text-[var(--env-muted)]">{c.label}</div>
+            <div className="text-xl font-semibold tabular-nums mt-1">{c.value}</div>
           </div>
         ))}
       </div>
 
-      <div className="rounded-2xl border border-[var(--env-card-border)] dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 overflow-hidden">
-        <div className="px-5 py-3 border-b border-[var(--env-card-border)] dark:border-zinc-800 text-xs font-semibold">
+      <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] overflow-hidden">
+        <div className="px-5 py-3 border-b border-[var(--env-card-border)] text-xs font-semibold">
           Domain Authentication Health
         </div>
         {data.domains.length === 0 ? (
-          <div className="p-5 text-xs text-zinc-500">No domains configured yet.</div>
+          <div className="p-5 text-xs text-[var(--env-muted)]">No domains configured yet.</div>
         ) : (
-          <div className="divide-y divide-[var(--env-border-subtle)] dark:divide-zinc-800">
+          <div className="divide-y divide-[var(--env-border-subtle)]">
             {data.domains.map((d) => (
               <div key={d.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-medium">{d.domain}</span>
@@ -269,27 +269,27 @@ function DeliverabilityReport() {
         )}
       </div>
 
-      <div className="rounded-2xl border border-[var(--env-card-border)] dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 overflow-hidden">
-        <div className="px-5 py-3 border-b border-[var(--env-card-border)] dark:border-zinc-800 text-xs font-semibold">
+      <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] overflow-hidden">
+        <div className="px-5 py-3 border-b border-[var(--env-card-border)] text-xs font-semibold">
           Recent Outbound Queue &amp; Retries ({data.recentQueue.length})
         </div>
         {data.recentQueue.length === 0 ? (
-          <div className="p-5 text-xs text-zinc-500">
+          <div className="p-5 text-xs text-[var(--env-muted)]">
             No queued or retried deliveries recorded.
           </div>
         ) : (
-          <div className="divide-y divide-[var(--env-border-subtle)] dark:divide-zinc-800">
+          <div className="divide-y divide-[var(--env-border-subtle)]">
             {data.recentQueue.map((q) => (
               <div key={q.id} className="px-5 py-3 text-xs space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium truncate">
                     {q.from_email} → {q.recipient}
                   </span>
-                  <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px]">
+                  <span className="rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[11px]">
                     {q.status} ({q.attempts}/{q.max_attempts})
                   </span>
                 </div>
-                <div className="text-zinc-500 truncate">{q.subject}</div>
+                <div className="text-[var(--env-muted)] truncate">{q.subject}</div>
                 {q.last_error && (
                   <div className="text-[11px] text-red-600 dark:text-red-400 font-mono truncate">
                     {q.last_smtp_code ? `[${q.last_smtp_code}] ` : ""}

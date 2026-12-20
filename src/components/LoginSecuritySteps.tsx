@@ -6,7 +6,7 @@ import { Fingerprint, ShieldCheck } from "lucide-react";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 
 const inputClass =
-  "w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-copper-500";
+  "w-full px-3.5 py-2.5 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-row-hover)] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-copper-500";
 
 /** Shown when the user's organisation requires 2FA and they haven't set it up yet. */
 export function TwoFactorSetupPanel({
@@ -75,7 +75,7 @@ export function TwoFactorSetupPanel({
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="flex items-start gap-2 text-sm">
-        <ShieldCheck className="h-5 w-5 shrink-0 text-copper-600" aria-hidden />
+        <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--env-accent-ink)]" aria-hidden />
         <p>
           Your organisation requires two-factor authentication. Scan this code with an authenticator app (Google
           Authenticator, Microsoft Authenticator, 1Password...), then enter the 6-digit code it shows.
@@ -88,7 +88,7 @@ export function TwoFactorSetupPanel({
         <div className="flex flex-col items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={qr} alt="Two-factor setup QR code" width={180} height={180} className="rounded-xl bg-white p-1" />
-          <code className="text-[11px] break-all text-slate-500 dark:text-zinc-400">{secret}</code>
+          <code className="text-[11px] break-all text-[var(--env-muted)]">{secret}</code>
         </div>
       )}
       <input
@@ -110,7 +110,7 @@ export function TwoFactorSetupPanel({
       >
         {loading ? "Checking..." : "Turn on 2FA and sign in"}
       </button>
-      <button type="button" onClick={onCancel} className="w-full text-xs text-slate-500 underline cursor-pointer">
+      <button type="button" onClick={onCancel} className="w-full text-xs text-[var(--env-muted)] underline cursor-pointer">
         Back to sign in
       </button>
     </form>
@@ -161,7 +161,7 @@ export function PasskeySignInButton({ onSuccess, onError }: { onSuccess: () => v
       type="button"
       onClick={signIn}
       disabled={loading}
-      className="w-full py-2.5 rounded-2xl border border-slate-200 dark:border-zinc-700 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50 dark:hover:bg-zinc-800 disabled:opacity-60"
+      className="w-full py-2.5 rounded-2xl border border-[var(--env-card-border)] text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-[var(--env-row-hover)] disabled:opacity-60"
     >
       <Fingerprint className="h-4 w-4" aria-hidden />
       {loading ? "Waiting for your device..." : "Sign in with a passkey"}

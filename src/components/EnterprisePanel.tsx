@@ -192,7 +192,7 @@ export function EnterprisePanel({
 
   if (loading) {
     return (
-      <div className="p-8 text-center text-xs text-slate-400">
+      <div className="p-8 text-center text-xs text-[var(--env-muted)]">
         Loading Enterprise status...
       </div>
     );
@@ -213,7 +213,7 @@ export function EnterprisePanel({
               <Lock className="h-5 w-5 text-[var(--env-muted)]" strokeWidth={1.75} />
             </span>
             <div>
-              <h2 className="font-[family-name:var(--font-display)] text-[17px] font-semibold">Not included in your plan</h2>
+              <h2 className="text-[17px] font-semibold">Not included in your plan</h2>
               <p className="text-[13px] text-[var(--env-muted)]">
                 {edition === "cloud"
                   ? "These come with the Scale and Enterprise plans."
@@ -255,7 +255,7 @@ export function EnterprisePanel({
             <div className="text-sm font-bold capitalize">
               Zinq {data.status.plan} License Active
             </div>
-            <div className="text-xs text-slate-500">
+            <div className="text-xs text-[var(--env-muted)]">
               {data.status.license
                 ? `${data.status.license.org} · Expires ${data.status.license.expiresAt.slice(0, 10)}`
                 : "Included with Zinq Cloud plan"}
@@ -275,13 +275,13 @@ export function EnterprisePanel({
           ].map(([label, val]) => (
             <div
               key={label}
-              className="rounded-2xl bg-[var(--env-card-bg)] dark:bg-zinc-900 border border-[var(--env-card-border)] p-4"
+              className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-4"
             >
-              <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+              <div className="text-[11px] text-[var(--env-muted)] flex items-center gap-1.5">
                 <BarChart3 className="h-3 w-3" />
                 {label}
               </div>
-              <div className="font-[family-name:var(--font-display)] text-lg font-semibold mt-1">
+              <div className="text-lg font-semibold mt-1">
                 {val}
               </div>
             </div>
@@ -391,7 +391,7 @@ export function EnterprisePanel({
 
         {exportOpen && (
           <div className="rounded-xl border border-[var(--env-card-border)] p-3 space-y-2">
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-[var(--env-muted)]">
               Owners only. Legal hold must be on and cover this mailbox. Shared inbox mail is
               not included. The export and your reason are saved in the audit log, and the
               person sees it in their security log.
@@ -403,7 +403,7 @@ export function EnterprisePanel({
                 onChange={(e) => setExportEmail(e.target.value)}
                 placeholder="Mailbox address"
                 aria-label="Mailbox address"
-                className="w-full px-3 py-2 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
               />
               <input
                 value={exportReason}
@@ -411,7 +411,7 @@ export function EnterprisePanel({
                 placeholder="Reason, for example a court request reference"
                 aria-label="Reason"
                 maxLength={500}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
               />
             </div>
             <div className="flex justify-end">
@@ -419,7 +419,7 @@ export function EnterprisePanel({
                 type="button"
                 onClick={exportMailbox}
                 disabled={exporting || !exportEmail.trim() || exportReason.trim().length < 10}
-                className="px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-3 py-1.5 rounded-full border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {exporting ? "Exporting..." : "Download export"}
               </button>
@@ -429,7 +429,7 @@ export function EnterprisePanel({
 
         <div className="grid sm:grid-cols-3 gap-3 items-center">
           <div>
-            <label className="block text-[11px] text-slate-500 mb-1">
+            <label className="block text-[11px] text-[var(--env-muted)] mb-1">
               Retention (days)
             </label>
             <input
@@ -442,7 +442,7 @@ export function EnterprisePanel({
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-[11px] text-slate-500 mb-1">
+            <label className="block text-[11px] text-[var(--env-muted)] mb-1">
               Legal hold mailboxes (comma-separated)
             </label>
             <input
@@ -474,25 +474,25 @@ export function EnterprisePanel({
 
       {/* Audit Logs */}
       <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-100 dark:border-zinc-800 text-[12px] font-medium text-slate-500">
+        <div className="px-5 py-3 border-b border-[var(--env-card-border)] text-[12px] font-medium text-[var(--env-muted)]">
           Audit Log ({data.auditLogs?.length || 0})
         </div>
-        <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-72 overflow-y-auto text-xs">
+        <div className="divide-y divide-[var(--env-card-border)] max-h-72 overflow-y-auto text-xs">
           {(data.auditLogs || []).map((log) => (
             <div key={log.id} className="px-5 py-2.5 flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <span className="font-mono font-semibold">{log.action}</span>
-                <span className="text-slate-500 ml-2">
+                <span className="text-[var(--env-muted)] ml-2">
                   {log.actor_email || "system"} → {log.target || "-"}
                 </span>
               </div>
-              <span className="font-mono text-[11px] text-slate-400 shrink-0">
+              <span className="font-mono text-[11px] text-[var(--env-muted)] shrink-0">
                 {log.created_at}
               </span>
             </div>
           ))}
           {(!data.auditLogs || data.auditLogs.length === 0) && (
-            <div className="p-6 text-center text-slate-400">
+            <div className="p-6 text-center text-[var(--env-muted)]">
               No audit events recorded yet.
             </div>
           )}

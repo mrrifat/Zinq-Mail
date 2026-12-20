@@ -67,14 +67,14 @@ export default function WelcomeRecoveryPhrasePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-[#111827] py-10 px-4">
+    <div className="min-h-screen bg-[var(--env-canvas-bg)] text-[var(--env-text)] py-10 px-4">
       <div className="max-w-lg mx-auto space-y-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
-        <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 sm:p-8 space-y-5">
+        <div className="rounded-3xl bg-[var(--env-card-bg)] sl-shadow-soft p-6 sm:p-8 space-y-5">
           <div>
             <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">Save your recovery phrase</h1>
-            <p className="text-[13px] text-[#6B7280] mt-1">
+            <p className="text-[13px] text-[var(--env-muted)] mt-1">
               If you forget your password, these 12 words are the only way back into your account until you add a recovery email. We can&apos;t show them again.
             </p>
           </div>
@@ -83,10 +83,10 @@ export default function WelcomeRecoveryPhrasePage() {
             {words.map((w, i) => (
               <li
                 key={i}
-                className="flex items-baseline gap-2 rounded-lg border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-[14px]"
+                className="flex items-baseline gap-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] px-3 py-2 text-[14px]"
               >
-                <span className="text-[12px] text-[#6B7280] tabular-nums w-4 text-right">{i + 1}</span>
-                <span className="font-mono text-[#111827]">{w}</span>
+                <span className="text-[12px] text-[var(--env-muted)] tabular-nums w-4 text-right">{i + 1}</span>
+                <span className="font-mono text-[var(--env-text)]">{w}</span>
               </li>
             ))}
           </ol>
@@ -95,7 +95,7 @@ export default function WelcomeRecoveryPhrasePage() {
             <button
               type="button"
               onClick={copy}
-              className="h-9 px-3 rounded-full border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3 rounded-full border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-sm font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               {copied ? <Check size={15} /> : <Copy size={15} />}
               {copied ? "Copied" : "Copy"}
@@ -103,19 +103,19 @@ export default function WelcomeRecoveryPhrasePage() {
             <button
               type="button"
               onClick={download}
-              className="h-9 px-3 rounded-full border border-[#E5E7EB] bg-white text-sm font-medium text-[#111827] hover:bg-[#F8F9FB] inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3 rounded-full border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-sm font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download size={15} />
               Download as text file
             </button>
           </div>
 
-          <label className="flex items-start gap-2.5 text-[13px] text-[#4B5563] cursor-pointer">
+          <label className="flex items-start gap-2.5 text-[13px] text-[var(--env-muted)] cursor-pointer">
             <input
               type="checkbox"
               checked={saved}
               onChange={(e) => setSaved(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#C94A1E]"
+              className="mt-0.5 h-4 w-4 accent-[var(--env-accent)]"
             />
             I&apos;ve saved these words somewhere safe, like a password manager or on paper.
           </label>
@@ -128,7 +128,7 @@ export default function WelcomeRecoveryPhrasePage() {
           >
             Go to my inbox
           </button>
-          <p className="text-[12.5px] text-[#6B7280]">
+          <p className="text-[12.5px] text-[var(--env-muted)]">
             You can add a recovery email or make a new phrase any time in Settings, Security.
           </p>
         </div>

@@ -3757,7 +3757,7 @@ export function WebmailApp({
                         ? "People writing to you for the first time wait here. Open one to let them in or block them."
                         : "The Screener is off, so new senders go straight to your inbox."}
                     </div>
-                    <div className="text-[var(--env-muted)]">Mail apps on your phone or computer still show these emails in the inbox.</div>
+                    <div className="text-[var(--env-muted)]">Mail apps on your phone or computer wait for your answer too.</div>
                   </div>
                   <button
                     type="button"

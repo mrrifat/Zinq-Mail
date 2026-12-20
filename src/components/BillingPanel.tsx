@@ -122,7 +122,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
 
   if (!info) {
     return (
-      <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-6 text-sm text-slate-500">
+      <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-6 text-sm text-[var(--env-muted)]">
         {error || "Loading billing…"}
       </div>
     );
@@ -137,19 +137,19 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
         className={`rounded-2xl border p-5 ${
           alert
             ? "border-red-200 bg-red-50 dark:border-red-900/50 dark:bg-red-950/30"
-            : "border-slate-200 bg-[var(--env-card-bg)] dark:border-zinc-800 dark:bg-zinc-900"
+            : "border-[var(--env-card-border)] bg-[var(--env-card-bg)]"
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="text-[12px] font-medium text-slate-500">Current plan</div>
+            <div className="text-[12px] font-medium text-[var(--env-muted)]">Current plan</div>
             <div className="mt-1 text-xl font-bold capitalize">
               {info.currentPlan || "—"}{" "}
-              <span className="ml-1 rounded-full bg-slate-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+              <span className="ml-1 rounded-full bg-[var(--env-row-hover)] px-2.5 py-0.5 align-middle text-xs font-semibold text-[var(--env-text)]">
                 {STATE_LABEL[access.state]}
               </span>
             </div>
-            <div className="mt-2 text-sm text-slate-600 dark:text-zinc-400">
+            <div className="mt-2 text-sm text-[var(--env-muted)]">
               {access.state === "trialing" && access.trialDaysLeft !== null && (
                 <>Trial ends in {access.trialDaysLeft} day{access.trialDaysLeft === 1 ? "" : "s"}. No card needed until then.</>
               )}
@@ -162,7 +162,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
               {access.message && <div className={alert ? "font-semibold text-red-700 dark:text-red-300" : ""}>{access.message}</div>}
             </div>
             {info.usage && (
-              <div className="mt-2 text-xs text-slate-500">
+              <div className="mt-2 text-xs text-[var(--env-muted)]">
                 {info.usage.mailboxCount} of {info.usage.maxMailboxes > 0 ? info.usage.maxMailboxes : "unlimited"} mailboxes ·{" "}
                 {info.usage.domainCount} of {info.usage.maxDomains >= 0 ? info.usage.maxDomains : "unlimited"} domains
               </div>
@@ -173,7 +173,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
               type="button"
               onClick={() => void openPortal()}
               disabled={busy === "portal"}
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-300 bg-[var(--env-card-bg)] px-4 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+              className="inline-flex items-center gap-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-4 py-2 text-sm font-semibold hover:bg-[var(--env-row-hover)] disabled:opacity-60"
             >
               {busy === "portal" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
               Invoices, card &amp; cancel
@@ -184,14 +184,14 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
       </div>
 
       {access.state === "exempt" && (
-        <div className="rounded-2xl border border-slate-200 bg-[var(--env-card-bg)] p-5 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+        <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-5 text-sm text-[var(--env-muted)]">
           <p>
             This is the platform account, so it never pays and has no plans to pick. Customers see
             &quot;Choose a plan&quot; and &quot;Change plan&quot; here.
           </p>
           <a
             href="/superadmin"
-            className="mt-3 inline-flex items-center gap-2 rounded-2xl border border-slate-300 bg-[var(--env-card-bg)] px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            className="mt-3 inline-flex items-center gap-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-4 py-2 text-sm font-semibold text-[var(--env-text)] hover:bg-[var(--env-row-hover)]"
           >
             Manage every customer in Platform admin
             <ExternalLink className="h-3.5 w-3.5 opacity-60" />
@@ -200,16 +200,16 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
       )}
 
       {access.state !== "exempt" && info.isOwner === false && (
-        <div className="rounded-2xl border border-slate-200 bg-[var(--env-card-bg)] p-5 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+        <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-5 text-sm text-[var(--env-muted)]">
           Only an organization owner can change the plan or payment details. Ask your owner if something needs to change.
         </div>
       )}
 
       {access.state !== "exempt" && info.isOwner !== false && (
-        <div className="rounded-2xl border border-slate-200 bg-[var(--env-card-bg)] p-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold">{info.hasSubscription && access.state === "active" ? "Change plan" : "Choose a plan"}</h2>
-            <div className="inline-flex rounded-full border border-slate-200 p-1 text-xs dark:border-zinc-700">
+            <div className="inline-flex rounded-full border border-[var(--env-card-border)] p-1 text-xs">
               {(["yearly", "monthly", "once"] as const)
                 .filter((c) => c !== "once" || info.plans.some((p) => p.available.once))
                 .map((c) => (
@@ -243,20 +243,20 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
                   className={`flex flex-col rounded-2xl border p-4 ${isCurrent ? "border-[#11151B] dark:border-white" : "border-[var(--env-card-border)]"}`}
                 >
                   <div className="text-sm font-bold">{p.name}</div>
-                  <div className="mt-1 text-2xl font-bold">
+                  <div className="mt-1 text-xl font-semibold tabular-nums">
                     {cycle === "once" ? (
                       <>
                         ${p.oneTimeYearPriceUsd ?? price * 12}
-                        <span className="text-xs font-medium text-slate-500"> /year</span>
+                        <span className="text-xs font-medium text-[var(--env-muted)]"> /year</span>
                       </>
                     ) : (
                       <>
                         ${price}
-                        <span className="text-xs font-medium text-slate-500">/mo</span>
+                        <span className="text-xs font-medium text-[var(--env-muted)]">/mo</span>
                       </>
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-[11px] text-[var(--env-muted)]">
                     {cycle === "yearly"
                       ? `$${price * 12} billed yearly`
                       : cycle === "once"
@@ -264,7 +264,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
                         : "billed monthly"}{" "}
                     · whole team
                   </div>
-                  <ul className="mt-3 flex-1 space-y-1 text-xs text-slate-600 dark:text-zinc-400">
+                  <ul className="mt-3 flex-1 space-y-1 text-xs text-[var(--env-muted)]">
                     <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />Up to {p.maxMailboxes} mailboxes</li>
                     <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{p.maxDomains < 0 ? "Unlimited" : p.maxDomains} domain{p.maxDomains === 1 ? "" : "s"}</li>
                     <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{storage(p.pooledStorageBytes)} pooled storage</li>
@@ -288,7 +288,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
               );
             })}
           </div>
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-4 text-xs text-[var(--env-muted)]">
             Payments are handled by Creem, who also charge any sales tax or VAT.{" "}
             {cycle === "once"
               ? "Pay once by card or Alipay (where available) for 12 months. It doesn't renew, so pay again before it ends."

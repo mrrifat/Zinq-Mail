@@ -1,20 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
+import { ShieldAlert, Upload, Inbox, Globe, RefreshCw, CheckCircle2, XCircle } from "lucide-react";
+import { AppPageShell } from "@/components/AppPageShell";
 import {
-  ShieldCheck,
-  ShieldAlert,
-  Upload,
-  Inbox,
-  ArrowLeft,
-  Globe,
-  RefreshCw,
-  CheckCircle2,
-  XCircle,
-  Server,
-} from "lucide-react";
+  buttonClass,
+  fieldClass,
+  Notice,
+  SectionHeader,
+  SettingCard,
+  StatusPill,
+} from "@/components/settings/SettingsUi";
 
 interface DmarcReportRow {
   id: string;
@@ -139,10 +136,10 @@ export default function DmarcPage() {
       if (!res.ok) {
         setUploadMsg(data.error || "Failed to import DMARC report");
       } else if (data.duplicate) {
-        setUploadMsg("Report already imported.");
+        setUploadMsg("This report is already here.");
       } else {
         setUploadMsg(
-          `Imported report ${data.parsed?.reportId || ""} (${data.parsed?.domain || ""}).`
+          `Report added for ${data.parsed?.domain || "your domain"}.`
         );
         setSelectedReportId(data.id);
         await loadReports(data.id);
@@ -165,7 +162,7 @@ export default function DmarcPage() {
       const data = await res.json();
       if (res.ok) {
         setUploadMsg(
-          `Scanned ${data.scanned} attachment(s): imported ${data.imported} new report(s), ${data.duplicates} already present.`
+          `Checked ${data.scanned} ${data.scanned === 1 ? "attachment" : "attachments"}: ${data.imported} new ${data.imported === 1 ? "report" : "reports"}, ${data.duplicates} already here.`
         );
         await loadReports("");
       } else {
@@ -181,338 +178,155 @@ export default function DmarcPage() {
       ? Math.round((summary.passMessages / summary.totalMessages) * 100)
       : 100;
 
+  const pill = (ok: boolean, text: string) => (
+    <StatusPill tone={ok ? "ok" : "err"}>{text}</StatusPill>
+  );
+
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
-      <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back to Mail
-            </Link>
-            <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800" />
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-copper-700 dark:text-copper-400" />
-              <h1 className="text-sm sm:text-base font-semibold">
-                DMARC Reports (rua) & Sending IP Reputation
-              </h1>
-            </div>
-          </div>
+    <AppPageShell
+      title="DMARC reports"
+      applyTheme={false}
+      actions={
+        <>
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => void handleScanInbox()}
+            className={buttonClass("secondary", "md", "hidden sm:inline-flex")}
+          >
+            <Inbox />
+            Scan inbox
+          </button>
+          <label className={buttonClass("primary", "md")}>
+            <Upload />
+            Upload report
+            <input
+              type="file"
+              accept=".xml,.gz,.zip"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+          </label>
+        </>
+      }
+    >
+      <div className="space-y-8">
+        <SectionHeader
+          title="Who sends mail as your domain"
+          description="Mail providers like Google send daily reports of every server that used your domain, and whether it passed the checks. Upload a report (.xml, .gz or .zip) or let Zinq find them in your inbox."
+        />
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={uploading}
-              onClick={() => void handleScanInbox()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-[var(--env-card-bg)] dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-xs font-medium disabled:opacity-50"
-            >
-              <Inbox className="w-3.5 h-3.5" />
-              Scan Inbox
-            </button>
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-copper-500 hover:bg-copper-600 text-[var(--env-text)] text-xs font-semibold cursor-pointer">
-              <Upload className="w-3.5 h-3.5" />
-              Upload RUA (.xml / .gz / .zip)
-              <input
-                type="file"
-                accept=".xml,.gz,.zip"
-                onChange={handleFileUpload}
-                className="hidden"
-              />
-            </label>
-          </div>
-        </div>
-      </header>
+        {uploadMsg && <Notice>{uploadMsg}</Notice>}
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {uploadMsg && (
-          <div className="rounded-2xl border border-copper-200 dark:border-copper-800 bg-copper-50/70 dark:bg-copper-950/30 px-4 py-2.5 text-xs text-copper-800 dark:text-copper-200">
-            {uploadMsg}
-          </div>
-        )}
-
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-4">
-            <div className="text-xs text-zinc-500">DMARC Reports</div>
-            <div className="text-2xl font-bold mt-1">{summary.totalReports}</div>
-          </div>
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-4">
-            <div className="text-xs text-zinc-500">Messages Covered</div>
-            <div className="text-2xl font-bold mt-1">{summary.totalMessages}</div>
-          </div>
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-4">
-            <div className="text-xs text-zinc-500">DMARC Pass Rate</div>
-            <div className="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">
-              {passRate}%
-            </div>
-          </div>
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-4">
-            <div className="text-xs text-zinc-500">Failed Alignment</div>
-            <div className="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">
-              {summary.failMessages}
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-[var(--env-muted)]">
+          <span>
+            <span className="font-semibold text-[var(--env-text)] tabular-nums">{summary.totalReports}</span>{" "}
+            {summary.totalReports === 1 ? "report" : "reports"}
+          </span>
+          <span>
+            <span className="font-semibold text-[var(--env-text)] tabular-nums">{summary.totalMessages}</span>{" "}
+            {summary.totalMessages === 1 ? "message" : "messages"} covered
+          </span>
+          <span>
+            <span className="font-semibold text-[var(--env-text)] tabular-nums">{passRate}%</span> passed
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="font-semibold text-[var(--env-text)] tabular-nums">{summary.failMessages}</span> failed
+            {summary.failMessages > 0 && <StatusPill tone="warn">Check below</StatusPill>}
+          </span>
         </div>
 
-        {/* Sending IP Reputation Monitor */}
-        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold flex items-center gap-2">
-                <Server className="w-4 h-4 text-copper-700 dark:text-copper-400" />
-                IP blocklist check
-              </h2>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                Your mail is sent through Mailgun, which looks after its own sending addresses. Use this to check
-                any IP from your DMARC reports (click one below) against Spamhaus, SpamCop, Barracuda and SORBS.
-              </p>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void checkIp(ipInput);
-              }}
-              className="flex items-center gap-2"
-            >
-              <input
-                type="text"
-                value={ipInput}
-                onChange={(e) => setIpInput(e.target.value)}
-                placeholder="e.g. 203.0.113.10"
-                className="px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-xs font-mono w-44"
-              />
-              <button
-                type="submit"
-                disabled={ipLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${ipLoading ? "animate-spin" : ""}`}
-                />
-                Check IP
-              </button>
-            </form>
-          </div>
-
-          {ipError && (
-            <p className="text-xs text-red-600 dark:text-red-400">{ipError}</p>
-          )}
-
-          {ipRep && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3.5">
-                <div className="text-[11px] text-zinc-500">Target IP & PTR</div>
-                <div className="text-sm font-mono font-semibold mt-1">
-                  {ipRep.ip}
-                </div>
-                <div className="text-xs text-zinc-500 mt-1 flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5" />
-                  {ipRep.ptr || "No PTR record found"}
-                </div>
-              </div>
-
-              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3.5">
-                <div className="text-[11px] text-zinc-500">Overall Status</div>
-                <div className="mt-1.5 flex items-center gap-2">
-                  {ipRep.status === "clean" ? (
-                    <>
-                      <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                      <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                        Clean (Not Listed)
-                      </span>
-                    </>
-                  ) : ipRep.status === "listed" ? (
-                    <>
-                      <ShieldAlert className="w-5 h-5 text-red-500" />
-                      <span className="text-sm font-semibold text-red-600 dark:text-red-400">
-                        Listed on {ipRep.listedOn.length} DNSBL(s)
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-sm font-semibold text-zinc-500">
-                      Private / Local IP
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-3.5">
-                <div className="text-[11px] text-zinc-500 mb-1.5">
-                  DNSBL Checks
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {ipRep.listedOn.map((b) => (
-                    <span
-                      key={b.zone}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-[11px] font-medium"
-                    >
-                      <XCircle className="w-3 h-3" />
-                      {b.name}
-                    </span>
-                  ))}
-                  {ipRep.cleanOn.map((b) => (
-                    <span
-                      key={b.zone}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium"
-                    >
-                      <CheckCircle2 className="w-3 h-3" />
-                      {b.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {topIps.length > 0 && (
-            <div className="pt-2">
-              <div className="text-[12px] font-medium text-zinc-500 mb-2">
-                Sending IPs seen in DMARC reports (click to check reputation)
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {topIps.map((item) => (
-                  <button
-                    key={item.source_ip}
-                    type="button"
-                    onClick={() => {
-                      setIpInput(item.source_ip);
-                      void checkIp(item.source_ip);
-                    }}
-                    className="px-2.5 py-1 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-mono hover:bg-copper-50 dark:hover:bg-copper-950/40"
-                  >
-                    {item.source_ip}{" "}
-                    <span className="text-zinc-400">
-                      ({item.pass_count}/{item.total_count} pass)
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Reports + Records */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          <section className="lg:col-span-2 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 overflow-hidden">
-            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 text-[12px] font-medium text-zinc-500">
-              Aggregate Reports
-            </div>
-            <div className="divide-y divide-zinc-100 dark:divide-zinc-800 max-h-[460px] overflow-y-auto">
+          <section className="lg:col-span-2 min-w-0">
+            <h3 className="text-[15px] font-semibold mb-2">Reports</h3>
+            <div className="max-h-[460px] overflow-y-auto -mx-2">
               {reports.length === 0 ? (
-                <div className="p-8 text-center text-xs text-zinc-500">
-                  No DMARC reports yet. Upload a .xml/.gz/.zip RUA file or click &ldquo;Scan Inbox&rdquo;.
-                </div>
+                <p className="px-2 py-6 text-[13px] text-[var(--env-muted)]">
+                  No reports yet. Upload one, or click Scan inbox.
+                </p>
               ) : (
-                reports.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedReportId(r.id);
-                      void loadReports(r.id);
-                    }}
-                    className={`w-full text-left px-4 py-3 transition ${
-                      selectedReportId === r.id
-                        ? "bg-copper-50/70 dark:bg-copper-950/40"
-                        : "hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold truncate">
-                        {r.reporter_org || "Unknown Reporter"}
-                      </span>
-                      <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800">
-                        p={r.policy_p}
-                      </span>
-                    </div>
-                    <div className="text-xs text-zinc-500 font-mono mt-0.5">
-                      {r.domain}
-                    </div>
-                    <div className="flex items-center justify-between mt-1.5 text-[11px] text-zinc-500">
-                      <span>{new Date(r.date_end).toLocaleDateString()}</span>
-                      <span>
-                        <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                          {r.pass_count} pass
-                        </span>{" "}
-                        /{" "}
-                        <span className="text-amber-600 dark:text-amber-400 font-medium">
-                          {r.fail_count} fail
+                reports.map((r) => {
+                  const active = selectedReportId === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedReportId(r.id);
+                        void loadReports(r.id);
+                      }}
+                      style={active ? { backgroundColor: "var(--env-row-selected)" } : undefined}
+                      className={`w-full text-left rounded-xl px-3 py-2.5 transition-colors cursor-pointer ${
+                        active ? "" : "hover:bg-[var(--env-row-hover)]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium truncate">
+                          {r.reporter_org || "Unknown sender"}
                         </span>
-                      </span>
-                    </div>
-                  </button>
-                ))
+                        <span className="shrink-0 text-[12px] text-[var(--env-muted)] tabular-nums">
+                          {new Date(r.date_end).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[12.5px] text-[var(--env-muted)]">
+                        <span className="truncate">
+                          {r.domain} · policy {r.policy_p}
+                        </span>
+                        <span className="shrink-0 tabular-nums">
+                          {r.pass_count} passed
+                          {r.fail_count > 0 && (
+                            <span className="text-amber-700 dark:text-amber-300"> · {r.fail_count} failed</span>
+                          )}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
               )}
             </div>
           </section>
 
-          <section className="lg:col-span-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[var(--env-card-bg)] dark:bg-zinc-900 overflow-hidden">
-            <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 text-[12px] font-medium text-zinc-500">
-              Source IP Breakdown
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-zinc-50 dark:bg-zinc-950 text-zinc-500">
-                  <tr>
-                    <th className="text-left px-4 py-2.5 font-medium">Source IP</th>
-                    <th className="text-left px-4 py-2.5 font-medium">Count</th>
-                    <th className="text-left px-4 py-2.5 font-medium">DKIM</th>
-                    <th className="text-left px-4 py-2.5 font-medium">SPF</th>
-                    <th className="text-left px-4 py-2.5 font-medium">Disposition</th>
-                    <th className="text-left px-4 py-2.5 font-medium">Header From</th>
+          <section className="lg:col-span-3 min-w-0">
+            <h3 className="text-[15px] font-semibold mb-2">Sending servers in this report</h3>
+            <div className="overflow-x-auto rounded-xl ring-1 ring-inset ring-[var(--env-card-border)]">
+              <table className="w-full text-[13px]">
+                <thead className="text-[var(--env-muted)] text-left">
+                  <tr className="border-b border-[var(--env-card-border)]">
+                    <th className="px-3 py-2 font-medium">Server IP</th>
+                    <th className="px-3 py-2 font-medium">Emails</th>
+                    <th className="px-3 py-2 font-medium">DKIM</th>
+                    <th className="px-3 py-2 font-medium">SPF</th>
+                    <th className="px-3 py-2 font-medium">Action taken</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                <tbody className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
                   {records.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="p-8 text-center text-zinc-500">
-                        Select a report to view per-IP authentication records.
+                      <td colSpan={5} className="px-3 py-8 text-center text-[var(--env-muted)]">
+                        Pick a report to see the servers in it.
                       </td>
                     </tr>
                   ) : (
                     records.map((rec) => (
-                      <tr key={rec.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/30">
-                        <td className="px-4 py-2.5 font-mono">
+                      <tr key={rec.id} className="hover:bg-[var(--env-row-hover)]">
+                        <td className="px-3 py-2">
                           <button
                             type="button"
                             onClick={() => {
                               setIpInput(rec.source_ip);
                               void checkIp(rec.source_ip);
                             }}
-                            className="text-copper-700 dark:text-copper-400 hover:underline"
+                            title="Check this IP on blocklists"
+                            className="font-mono text-[12.5px] hover:underline underline-offset-2 cursor-pointer"
                           >
                             {rec.source_ip}
                           </button>
                         </td>
-                        <td className="px-4 py-2.5 font-semibold">{rec.count}</td>
-                        <td className="px-4 py-2.5">
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${
-                              rec.dkim_result === "pass"
-                                ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-                                : "bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300"
-                            }`}
-                          >
-                            {rec.dkim_result}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${
-                              rec.spf_result === "pass"
-                                ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-                                : "bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300"
-                            }`}
-                          >
-                            {rec.spf_result}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2.5 font-mono">{rec.disposition}</td>
-                        <td className="px-4 py-2.5 font-mono text-zinc-500">
-                          {rec.header_from}
+                        <td className="px-3 py-2 tabular-nums">{rec.count}</td>
+                        <td className="px-3 py-2">{pill(rec.dkim_result === "pass", rec.dkim_result)}</td>
+                        <td className="px-3 py-2">{pill(rec.spf_result === "pass", rec.spf_result)}</td>
+                        <td className="px-3 py-2 text-[var(--env-muted)]">
+                          {rec.disposition === "none" ? "Delivered" : rec.disposition}
                         </td>
                       </tr>
                     ))
@@ -522,7 +336,99 @@ export default function DmarcPage() {
             </div>
           </section>
         </div>
-      </main>
-    </div>
+
+        <SettingCard
+          title="Check a server on blocklists"
+          description="Your mail is sent through Mailgun, which looks after its own servers. Use this for any server in your reports: it checks Spamhaus, SpamCop, Barracuda and SORBS."
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (ipInput.trim()) void checkIp(ipInput);
+            }}
+            className="flex flex-wrap items-center gap-2 py-1"
+          >
+            <input
+              type="text"
+              value={ipInput}
+              onChange={(e) => setIpInput(e.target.value)}
+              placeholder="IP address, for example 203.0.113.10"
+              aria-label="IP address"
+              className={`${fieldClass} font-mono w-64 max-w-full`}
+            />
+            <button
+              type="submit"
+              disabled={ipLoading || !ipInput.trim()}
+              className={buttonClass("secondary", "md")}
+            >
+              <RefreshCw className={ipLoading ? "animate-spin" : ""} />
+              Check
+            </button>
+          </form>
+
+          {topIps.length > 0 && (
+            <div className="py-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-[13px] text-[var(--env-muted)] mr-1">From your reports:</span>
+              {topIps.map((item) => (
+                <button
+                  key={item.source_ip}
+                  type="button"
+                  onClick={() => {
+                    setIpInput(item.source_ip);
+                    void checkIp(item.source_ip);
+                  }}
+                  className={buttonClass("ghost", "sm", "font-mono")}
+                  title={`${item.pass_count} of ${item.total_count} passed`}
+                >
+                  {item.source_ip}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {ipError && (
+            <div className="py-3">
+              <Notice tone="err">{ipError}</Notice>
+            </div>
+          )}
+
+          {ipRep && (
+            <div className="py-3 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-sm font-medium">{ipRep.ip}</span>
+                {ipRep.status === "clean" ? (
+                  <StatusPill tone="ok">
+                    <CheckCircle2 className="size-3.5" /> Not on any blocklist
+                  </StatusPill>
+                ) : ipRep.status === "listed" ? (
+                  <StatusPill tone="err">
+                    <ShieldAlert className="size-3.5" /> On {ipRep.listedOn.length}{" "}
+                    {ipRep.listedOn.length === 1 ? "blocklist" : "blocklists"}
+                  </StatusPill>
+                ) : (
+                  <StatusPill>Private address</StatusPill>
+                )}
+              </div>
+              <div className="text-[13px] text-[var(--env-muted)] flex items-center gap-1.5">
+                <Globe className="size-3.5" />
+                {ipRep.ptr || "No reverse name (PTR) set"}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {ipRep.listedOn.map((b) => (
+                  <StatusPill key={b.zone} tone="err">
+                    <XCircle className="size-3" /> {b.name}
+                  </StatusPill>
+                ))}
+                {ipRep.cleanOn.map((b) => (
+                  <StatusPill key={b.zone} tone="ok">
+                    <CheckCircle2 className="size-3" /> {b.name}
+                  </StatusPill>
+                ))}
+              </div>
+            </div>
+          )}
+        </SettingCard>
+      </div>
+    </AppPageShell>
   );
 }

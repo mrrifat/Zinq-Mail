@@ -1257,7 +1257,7 @@ export function AdminConsole() {
         </div>
       )}
 
-      <div className="px-4 py-3 rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-3 text-[13.5px] tabular-nums">
+      <div className="px-4 py-3 rounded-lg bg-[var(--env-card-bg)] border border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-3 text-[13.5px] tabular-nums">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--env-muted)]">
           <button type="button" onClick={() => setTab("users")} className="hover:text-[var(--env-text)] cursor-pointer">
             <span className="font-semibold text-[var(--env-text)]">{mailboxCount}</span>
@@ -3101,7 +3101,7 @@ export function AdminConsole() {
           <form
             onSubmit={handleOffboardSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-6 space-y-4 shadow-xl"
+            className="w-full max-w-md rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-6 space-y-4 shadow-[var(--sl-shadow-float)]"
           >
             <div className="flex items-start justify-between gap-2">
               <div>

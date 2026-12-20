@@ -91,7 +91,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
           backgroundColor: "var(--env-card-bg)",
           borderColor: "var(--env-card-border)",
         }}
-        className="w-full max-w-3xl max-h-[88vh] rounded-xl border shadow-2xl flex flex-col overflow-hidden text-[var(--env-text)]"
+        className="w-full max-w-3xl max-h-[88vh] rounded-xl border shadow-[var(--sl-shadow-float)] flex flex-col overflow-hidden text-[var(--env-text)]"
       >
         <div
           style={{ borderColor: "var(--env-card-border)" }}
@@ -123,7 +123,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
           <DomainAddForm onAdd={handleAddDomain} />
 
           {loading ? (
-            <div className="py-8 text-center text-sm text-slate-400">
+            <div className="py-8 text-center text-sm text-[var(--env-muted)]">
               Loading domains...
             </div>
           ) : (

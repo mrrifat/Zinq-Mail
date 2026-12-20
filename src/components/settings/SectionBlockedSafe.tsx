@@ -96,7 +96,7 @@ export function SectionBlockedSafe({
       >
         <SettingRow
           label="Screen first-time senders"
-          description="Contacts, people you've written to and senders you already get mail from skip the Screener. Mail apps still show screened mail in the inbox."
+          description="Contacts, people you've written to and senders you already get mail from skip the Screener. Your mail apps hold their mail back too."
           htmlFor="toggle-screener"
         >
           <ToggleSwitch

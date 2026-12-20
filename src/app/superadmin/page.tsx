@@ -717,7 +717,7 @@ export default function SuperAdminPage() {
               <div className="h-64 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)]" />
             </div>
           ) : blockedReason ? (
-            <div className="max-w-xl px-5 py-4 rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] space-y-2">
+            <div className="max-w-xl px-5 py-4 rounded-lg bg-[var(--env-card-bg)] border border-[var(--env-card-border)] space-y-2">
               <h2 className="text-[15px] font-semibold text-[var(--env-text)]">
                 {blockedReason === "2fa" ? "Turn on two-step sign-in to open Platform admin" : "Platform admin is closed to this network"}
               </h2>
@@ -1627,7 +1627,7 @@ export default function SuperAdminPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="w-full max-w-sm rounded-2xl border p-5 shadow-[0_8px_24px_rgba(17,24,39,0.12)] space-y-4"
+            className="w-full max-w-sm rounded-2xl border p-5 shadow-[var(--sl-shadow-float)] space-y-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="confirm-dialog-title"

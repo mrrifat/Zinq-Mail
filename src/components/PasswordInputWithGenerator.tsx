@@ -133,7 +133,7 @@ export function PasswordInputWithGenerator({
               type="button"
               onClick={handleGenerate}
               title="Generate strong password"
-              className="ml-0.5 px-2 py-1 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.09] dark:hover:bg-white/[0.12] text-[11px] font-medium inline-flex items-center cursor-pointer"
+              className="ml-0.5 px-2 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.09] dark:hover:bg-white/[0.12] text-[11px] font-medium inline-flex items-center cursor-pointer"
             >
               <span>Generate</span>
             </button>

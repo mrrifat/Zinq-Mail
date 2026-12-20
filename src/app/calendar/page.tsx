@@ -441,7 +441,7 @@ export default function CalendarPage() {
           </Link>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/zinq-mark.svg" alt="" className="h-5 w-5 rounded-lg hidden sm:block shrink-0" />
-          <span className="font-[family-name:var(--font-display)] font-semibold text-sm tracking-[-0.01em] hidden md:inline">
+          <span className="font-semibold text-sm tracking-[-0.01em] hidden md:inline">
             Calendar
           </span>
 
@@ -650,7 +650,7 @@ export default function CalendarPage() {
             <div className="text-[12px] font-medium text-[var(--env-muted)] px-1">
               Calendars
             </div>
-            <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
+            <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-full hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
               <input
                 type="checkbox"
                 checked={showMine}
@@ -667,7 +667,7 @@ export default function CalendarPage() {
               </span>
             </label>
             {sharedAllowed && (
-              <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
+              <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-full hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
                 <input
                   type="checkbox"
                   checked={showShared}
@@ -1160,11 +1160,11 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="zinq-popover w-full max-w-md rounded-2xl border shadow-2xl p-5 space-y-4"
+            className="zinq-popover w-full max-w-md rounded-2xl border shadow-[var(--sl-shadow-float)] p-5 space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold leading-snug">
+                <h2 className="text-lg font-semibold leading-snug">
                   {selectedEvent.summary}
                 </h2>
                 {selectedEvent.owner_email && (
@@ -1255,10 +1255,10 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="zinq-popover w-full max-w-md rounded-2xl border shadow-2xl p-5 space-y-3.5"
+            className="zinq-popover w-full max-w-md rounded-2xl border shadow-[var(--sl-shadow-float)] p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-[family-name:var(--font-display)] text-base font-semibold">
+              <h2 className="text-base font-semibold">
                 {editingId ? "Edit event" : "New event"}
               </h2>
               <button

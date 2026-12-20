@@ -669,7 +669,7 @@ export function ComposeModal({
                   }))}
                 />
               ) : (
-                <span className="text-[13px] text-slate-800 dark:text-zinc-200">
+                <span className="text-[13px] text-[var(--env-text)]">
                   {fromName ? `${fromName} <${selectedFrom}>` : selectedFrom}
                 </span>
               )}
@@ -684,7 +684,7 @@ export function ComposeModal({
                 value={to}
                 onChange={setTo}
                 placeholder="recipient@example.com"
-                className="w-full bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
+                className="w-full bg-transparent text-sm text-[var(--env-text)] dark:text-white focus:outline-none"
               />
               <button
                 type="button"
@@ -706,7 +706,7 @@ export function ComposeModal({
                     value={cc}
                     onChange={setCc}
                     placeholder="cc@example.com"
-                    className="w-full bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
+                    className="w-full bg-transparent text-sm text-[var(--env-text)] dark:text-white focus:outline-none"
                   />
                 </div>
                 <div className="px-4 py-2 flex items-center gap-2">
@@ -718,7 +718,7 @@ export function ComposeModal({
                     value={bcc}
                     onChange={setBcc}
                     placeholder="bcc@example.com"
-                    className="w-full bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
+                    className="w-full bg-transparent text-sm text-[var(--env-text)] dark:text-white focus:outline-none"
                   />
                 </div>
               </>
@@ -730,7 +730,7 @@ export function ComposeModal({
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Subject"
-                className="flex-1 bg-transparent text-[14px] font-semibold text-slate-900 dark:text-white focus:outline-none"
+                className="flex-1 bg-transparent text-[14px] font-semibold text-[var(--env-text)] dark:text-white focus:outline-none"
               />
               {pgpWillEncrypt && (
                 <span
@@ -786,7 +786,7 @@ export function ComposeModal({
               }
             }}
             placeholder="Write your message"
-            className="flex-1 w-full p-4 bg-transparent text-sm text-slate-800 dark:text-zinc-100 resize-none focus:outline-none leading-relaxed"
+            className="flex-1 w-full p-4 bg-transparent text-sm text-[var(--env-text)] resize-none focus:outline-none leading-relaxed"
           />
 
           {bigUploads.length > 0 && (
@@ -820,20 +820,20 @@ export function ComposeModal({
 
           {/* Attachments */}
           {attachments.length > 0 && (
-            <div className="px-4 py-2 flex flex-wrap gap-2 border-t border-slate-100 dark:border-zinc-800">
+            <div className="px-4 py-2 flex flex-wrap gap-2 border-t border-[var(--env-card-border)]">
               {attachments.map((att, idx) => (
                 <span
                   key={`${att.filename}-${idx}`}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-xs text-slate-700 dark:text-zinc-200"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--env-row-hover)] text-xs text-[var(--env-text)]"
                 >
-                  <Paperclip className="h-3 w-3 text-slate-400" />
+                  <Paperclip className="h-3 w-3 text-[var(--env-muted)]" />
                   <span className="max-w-[140px] truncate">{att.filename}</span>
                   <button
                     type="button"
                     onClick={() =>
                       setAttachments((prev) => prev.filter((_, i) => i !== idx))
                     }
-                    className="text-slate-400 hover:text-red-500"
+                    className="text-[var(--env-muted)] hover:text-red-500"
                   >
                     <X className="h-3 w-3" />
                   </button>

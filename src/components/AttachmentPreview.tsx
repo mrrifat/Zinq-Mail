@@ -132,7 +132,7 @@ export function AttachmentPreview({
             src={inlineUrl}
             alt={att.filename}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-full max-w-full rounded-md object-contain shadow-2xl"
+            className="max-h-full max-w-full rounded-md object-contain shadow-[var(--sl-shadow-float)]"
           />
         ) : (
           <iframe
