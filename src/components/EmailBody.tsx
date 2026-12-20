@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MoreHorizontal } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-html";
 import { linkifyEmailHtml, plainTextEmailHtml } from "@/lib/mail/linkify";
+import { trimQuotedHtml, trimQuotedText } from "@/lib/mail/quoted-history";
 import { rewriteEmailHtmlForPrivacy, TRACKED_LINK_ATTR, type TrackerHit } from "@/lib/mail/tracker-proxy";
 import type { ThemeId } from "@/lib/themes";
 
@@ -421,6 +423,8 @@ export function EmailBody({
   const [remoteAllowedFor, setRemoteAllowedFor] = useState<string | null>(null);
   const showRemote = autoShowRemote || remoteAllowedFor === htmlBody;
   const [showTrackerList, setShowTrackerList] = useState(false);
+  // Which email's earlier conversation the reader unfolded.
+  const [quotedOpenFor, setQuotedOpenFor] = useState<string | null>(null);
   // A link that still goes through a click tracker, waiting for the reader's OK.
   const [pendingLink, setPendingLink] = useState<{ href: string; company: string } | null>(null);
 
@@ -532,11 +536,30 @@ export function EmailBody({
       frame.removeEventListener("load", onLoad);
       observer?.disconnect();
     };
-  }, [measure, htmlBody, isDark, showRemote, themeId]);
+  }, [measure, htmlBody, isDark, showRemote, themeId, quotedOpenFor]);
 
+  // Fold the earlier conversation pasted under a reply behind a "•••" button.
+  const trimmed = useMemo(
+    () =>
+      htmlBody
+        ? trimQuotedHtml(
+            sanitizeEmailHtml(htmlBody),
+            typeof DOMParser === "undefined"
+              ? undefined
+              : (h) => new DOMParser().parseFromString(h, "text/html")
+          )
+        : trimQuotedText(textBody),
+    [htmlBody, textBody]
+  );
+  const showQuoted = !trimmed.hasQuoted || quotedOpenFor === (htmlBody || textBody);
+  const shownBody = showQuoted
+    ? htmlBody
+      ? sanitizeEmailHtml(htmlBody)
+      : textBody
+    : trimmed.fresh;
   const sanitized = htmlBody
-    ? linkifyEmailHtml(sanitizeEmailHtml(htmlBody))
-    : plainTextEmailHtml(textBody);
+    ? linkifyEmailHtml(shownBody)
+    : plainTextEmailHtml(shownBody);
   const privacy = rewriteEmailHtmlForPrivacy(sanitized, {
     blockTrackers,
     proxyImages: showRemote,
@@ -661,6 +684,18 @@ export function EmailBody({
         style={{ height }}
         className="w-full border-0 bg-transparent block"
       />
+      {trimmed.hasQuoted && (
+        <button
+          type="button"
+          onClick={() => setQuotedOpenFor(showQuoted ? null : htmlBody || textBody)}
+          aria-expanded={showQuoted}
+          title={showQuoted ? "Hide earlier messages" : "Show earlier messages"}
+          aria-label={showQuoted ? "Hide earlier messages" : "Show earlier messages"}
+          className="mt-1 inline-flex h-5 items-center rounded-full bg-[var(--env-row-hover)] px-2 text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer transition-colors"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
+      )}
     </>
   );
 }

@@ -5,6 +5,7 @@ import { Check, ChevronDown, Languages, Loader2, RotateCcw, X } from "lucide-rea
 import { emailTextForTranslation, type TranslateLanguage } from "@/lib/i18n/translate";
 import { detectLanguageInBrowser, translateEmailInBrowser } from "@/lib/i18n/browser-translate";
 import { EmailBody } from "./EmailBody";
+import { OneTimeCodeCard } from "./OneTimeCodeCard";
 import type { ThemeId } from "@/lib/themes";
 
 /** Toolbar "Translate" button: window.dispatchEvent(new CustomEvent(TRANSLATE_EVENT, { detail: messageId })) */
@@ -468,6 +469,7 @@ export function TranslatableEmailBody({
   return (
     <>
       {banner}
+      <OneTimeCodeCard subject={subject} textBody={textBody} htmlBody={htmlBody} />
       <div
         className={phase === "loading" ? "opacity-40 transition-opacity" : "transition-opacity"}
         aria-busy={phase === "loading"}

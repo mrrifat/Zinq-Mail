@@ -375,16 +375,56 @@ test("Auto-label: respects autoLabelMessages=false preference and applies outbou
 
 test("inbox tabs: newsletters, updates and primary", async () => {
   const { classifyInboxTab, inboxTabSql } = await import("../src/lib/mail/inbox-tabs");
-  assert.equal(classifyInboxTab({ fromEmail: "news@x.com", hasListUnsubscribe: true }), "newsletters");
-  assert.equal(classifyInboxTab({ fromEmail: "no-reply@accounts.google.com" }), "updates");
-  assert.equal(classifyInboxTab({ fromEmail: "notifications@github.com" }), "updates");
-  assert.equal(classifyInboxTab({ fromEmail: "ana@ribeiro.pt" }), "primary");
-  // The SQL runs on SQLite (and avoids INSTR, which Postgres lacks).
+  const tab = classifyInboxTab;
+  // Newsletters
+  assert.equal(tab({ fromEmail: "news@example.com", hasListUnsubscribe: true }), "newsletters");
+  assert.equal(tab({ fromEmail: "newsletter@shop.com" }), "newsletters");
+  assert.equal(tab({ fromEmail: "writer@substack.com", hasListUnsubscribe: true }), "newsletters");
+  assert.equal(tab({ fromEmail: "team@blog.com", subject: "The weekly roundup", hasListUnsubscribe: true }), "newsletters");
+  // Promotions: other list mail, marketing senders, sale subjects
+  assert.equal(tab({ fromEmail: "support@apollo.io", subject: "Save this search once", hasListUnsubscribe: true }), "promotions");
+  assert.equal(tab({ fromEmail: "hello@mail.apollo.io", subject: "How can I help you get started?", hasListUnsubscribe: true }), "promotions");
+  assert.equal(tab({ fromEmail: "info@mailer.netflix.com", subject: "Rokon, we just added a new show", hasListUnsubscribe: true }), "promotions");
+  assert.equal(tab({ fromEmail: "no-reply@proton.me", subject: "Win a Proton Lifetime Account", hasListUnsubscribe: true }), "promotions");
+  assert.equal(tab({ fromEmail: "marketing@shop.com" }), "promotions");
+  // Social: social networks, but their codes go to Updates
+  assert.equal(tab({ fromEmail: "notification@facebookmail.com", subject: "Your Ad Account has 3 new notifications" }), "social");
+  assert.equal(tab({ fromEmail: "messages-noreply@linkedin.com", subject: "Ana sent you a message", hasListUnsubscribe: true }), "social");
+  assert.equal(tab({ fromEmail: "security-noreply@linkedin.com", subject: "Your LinkedIn verification code" }), "updates");
+  // Updates: automatic senders, even when they add List-Unsubscribe
+  assert.equal(tab({ fromEmail: "no-reply@accounts.google.com" }), "updates");
+  assert.equal(tab({ fromEmail: "notifications@github.com", hasListUnsubscribe: true }), "updates");
+  assert.equal(tab({ fromEmail: "health@aws.com" }), "updates");
+  assert.equal(tab({ fromEmail: "fraud-prevention@aws.com" }), "updates");
+  assert.equal(tab({ fromEmail: "billing-subscriptions@aws.com" }), "updates");
+  assert.equal(tab({ fromEmail: "account-security-noreply@accountprotection.microsoft.com" }), "updates");
+  // Updates: list mail about an account, judged by subject
+  assert.equal(tab({ fromEmail: "support@apollo.io", subject: "Activate your account: verify your email", hasListUnsubscribe: true }), "updates");
+  assert.equal(tab({ fromEmail: "team@shop.com", subject: "Your order has shipped", hasListUnsubscribe: true }), "updates");
+  // Primary: people, replies, bounces
+  assert.equal(tab({ fromEmail: "ana@ribeiro.pt" }), "primary");
+  assert.equal(tab({ fromEmail: "ana@ribeiro.pt", subject: "Invoice for March" }), "primary");
+  assert.equal(tab({ fromEmail: "author@books.com" }), "primary");
+  assert.equal(tab({ fromEmail: "directory@mail.anthropic.com", subject: "Re: follow-up", hasListUnsubscribe: true, youReplied: true }), "primary");
+  assert.equal(tab({ fromEmail: "mailer-daemon@zinqmail.com" }), "primary");
+
+  // The SQL runs on SQLite (and avoids INSTR, which Postgres lacks) and
+  // agrees with the TypeScript rule.
   const db = getDb();
   db.exec("CREATE TABLE IF NOT EXISTS message_unsubscribe_meta (message_id TEXT PRIMARY KEY, list_unsubscribe TEXT NOT NULL DEFAULT '', list_unsubscribe_post TEXT NOT NULL DEFAULT '')");
   assert.ok(!/INSTR/i.test(inboxTabSql()));
-  const row = db
-    .prepare(`SELECT ${inboxTabSql()} AS tab FROM (SELECT 'x' AS id, 'noreply@x.com' AS from_email, 0 AS is_newsletter) m`)
-    .get() as { tab: string };
-  assert.equal(row.tab, "updates");
+  const sqlTab = (fromEmail: string, subject = "", threadId = "") =>
+    (db
+      .prepare(
+        `SELECT ${inboxTabSql()} AS tab FROM (SELECT 'tab-test' AS id, 'tab-user' AS user_id, ? AS thread_id, ? AS from_email, ? AS subject) m`
+      )
+      .get(threadId, fromEmail, subject) as { tab: string }).tab;
+  assert.equal(sqlTab("noreply@example.com"), "updates");
+  assert.equal(sqlTab("health@aws.com"), "updates");
+  assert.equal(sqlTab("newsletter@shop.com"), "newsletters");
+  assert.equal(sqlTab("notification@facebookmail.com", "New notifications"), "social");
+  assert.equal(sqlTab("security-noreply@linkedin.com", "Your verification code"), "updates");
+  assert.equal(sqlTab("marketing@shop.com"), "promotions");
+  assert.equal(sqlTab("ana@ribeiro.pt", "Invoice for March"), "primary");
+  assert.equal(sqlTab("author@books.com"), "primary");
 });

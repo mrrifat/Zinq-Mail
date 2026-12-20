@@ -66,7 +66,7 @@ export interface MessageSummary {
   /** Trackers Zinq removed from this received email. */
   tracker_count?: number;
   /** Inbox tab worked out on the server: primary, updates or newsletters. */
-  inbox_tab?: "primary" | "updates" | "newsletters";
+  inbox_tab?: "primary" | "updates" | "promotions" | "social" | "newsletters";
   /** DMARC result of incoming mail; "pass" means the From domain is proven. */
   auth_dmarc?: string;
   labels: LabelItem[];

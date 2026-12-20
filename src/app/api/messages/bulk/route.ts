@@ -12,7 +12,7 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("markAllRead"),
     folder: z.enum(MARK_ALL_FOLDERS).optional(),
     labelId: z.string().min(1).max(64).optional(),
-    tab: z.enum(["primary", "updates", "newsletters"]).optional(),
+    tab: z.enum(["primary", "updates", "promotions", "social", "newsletters"]).optional(),
   }),
   z.object({
     action: z.literal("empty"),

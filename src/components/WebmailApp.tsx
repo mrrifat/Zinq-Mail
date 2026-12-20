@@ -3,6 +3,7 @@
 import { buildForwardBody, buildReplyBody } from "@/lib/mail/quote";
 import { ConversationSummary } from "./ConversationSummary";
 import type { SignatureDesign } from "@/lib/mail/signature-design";
+import type { InboxTab } from "@/lib/mail/inbox-tabs";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarInviteCard } from "./CalendarInviteCard";
 import { DetectedEventBanner } from "./DetectedEventBanner";
@@ -540,7 +541,7 @@ export function WebmailApp({
       return true;
     }
   });
-  const [inboxTab, setInboxTab] = useState<"primary" | "updates" | "newsletters">("primary");
+  const [inboxTab, setInboxTab] = useState<InboxTab>("primary");
   function updateInboxTabsOn(next: boolean) {
     setInboxTabsOn(next);
     try {
@@ -1876,7 +1877,13 @@ export function WebmailApp({
     !filterAfter &&
     !filterBefore;
   const inboxTabUnread = useMemo(() => {
-    const out = { primary: 0, updates: 0, newsletters: 0 };
+    const out: Record<InboxTab, number> = {
+      primary: 0,
+      updates: 0,
+      promotions: 0,
+      social: 0,
+      newsletters: 0,
+    };
     for (const m of messages) {
       if (m.is_read === 0) out[m.inbox_tab || "primary"] += 1;
     }
@@ -3633,12 +3640,14 @@ export function WebmailApp({
                   role="tablist"
                   aria-label="Inbox tabs"
                   style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
-                  className="mx-4 mb-2 flex shrink-0 gap-1 self-start rounded-full p-1"
+                  className="mx-4 mb-2 flex shrink-0 gap-1 self-start rounded-full p-1 max-w-[calc(100%-2rem)] overflow-x-auto [scrollbar-width:none]"
                 >
                   {(
                     [
                       ["primary", "Primary", Inbox],
                       ["updates", "Updates", BellRing],
+                      ["promotions", "Promotions", Tag],
+                      ["social", "Social", Users],
                       ["newsletters", "Newsletters", Newspaper],
                     ] as const
                   ).map(([key, label]) => {

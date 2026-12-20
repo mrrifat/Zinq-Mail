@@ -259,3 +259,51 @@ test("Shortcuts: one list, unique keys", () => {
   for (const k of ["a", "f", "s", "z", "v", "l", "u", "x"]) assert.ok(keys.includes(k), k);
   assert.equal(GO_TO_KEYS.i, "inbox");
 });
+
+test("reader: earlier conversation under a reply is folded", async () => {
+  const { trimQuotedText, trimQuotedHtml } = await import("../src/lib/mail/quoted-history");
+  const outlook = [
+    "Yes, I received it.",
+    "",
+    "________________________________",
+    "From: rokon@zinqmail.com <rokon@zinqmail.com> on behalf of Md Rokonuzzaman Rifat",
+    "Sent: Saturday, December 19, 2026 11:43 PM",
+    "To: afidahossain@outlook.com",
+    "Subject: Test email from Zinq Mail",
+    "",
+    "Hi,",
+  ].join("\n");
+  assert.deepEqual(trimQuotedText(outlook), { fresh: "Yes, I received it.", hasQuoted: true });
+  const gmail = "Thanks, see you then.\n\nOn Sat, Dec 19, 2026 at 9:44 PM Ana <ana@x.com>\nwrote:\n> Lunch at 1?\n";
+  assert.deepEqual(trimQuotedText(gmail), { fresh: "Thanks, see you then.", hasQuoted: true });
+  const zinq = "Sounds good.\n\nOn Dec 19, 2026, Ana <ana@x.com> wrote:\n> Lunch at 1?";
+  assert.equal(trimQuotedText(zinq).fresh, "Sounds good.");
+  // Nothing above the quote, a forward, or no quote at all: shown whole.
+  assert.equal(trimQuotedText("> only a quote").hasQuoted, false);
+  assert.equal(trimQuotedText("FYI\n\n---------- Forwarded message ---------\nFrom: a@b.com\nDate: today").hasQuoted, false);
+  assert.equal(trimQuotedText("Just a note.\nNo quote here.").hasQuoted, false);
+  // Without a parser (server side) HTML is shown whole.
+  assert.equal(trimQuotedHtml("<p>Hi</p><div class=\"gmail_quote\">old</div>").hasQuoted, false);
+});
+
+test("reader: sign-in codes are found", async () => {
+  const { findOneTimeCode } = await import("../src/lib/mail/one-time-code");
+  assert.equal(findOneTimeCode({ subject: "596647 is your one-time Whop sign-in code" }), "596647");
+  assert.equal(
+    findOneTimeCode({ subject: "276957 is your verification code.", textBody: "Here is your email verification code.\n\n276957\n\nThis code expires in 5 minutes." }),
+    "276957"
+  );
+  assert.equal(
+    findOneTimeCode({ subject: "Verify your identity", textBody: "Please enter this code to verify your identity and complete your sign-in to AWS.\n\nVerification code:\n\n482 913\n" }),
+    "482913"
+  );
+  assert.equal(findOneTimeCode({ subject: "Your login", textBody: "Your code is: A7K29Q" }), "A7K29Q");
+  assert.equal(findOneTimeCode({ subject: "Sign in to Slack", textBody: "Your confirmation code is below\n\nA7K-29Q\n" }), null);
+  assert.equal(findOneTimeCode({ subject: "Your security code", textBody: "Use code 2026 to..." }), null);
+  // Not code emails
+  assert.equal(findOneTimeCode({ subject: "Black Friday is here", textBody: "Use code SAVE20 for 20% off" }), null);
+  assert.equal(findOneTimeCode({ subject: "Your promo code inside", textBody: "Code: SAVE20" }), null);
+  assert.equal(findOneTimeCode({ subject: "[Case 179715375300880] New correspondence added", textBody: "A new correspondence was added to case 179715375300880" }), null);
+  assert.equal(findOneTimeCode({ subject: "Invoice 4821 for March", textBody: "Total due 1200" }), null);
+  assert.equal(findOneTimeCode({ subject: "Lunch?", textBody: "Meet at 1230 near gate 4" }), null);
+});
