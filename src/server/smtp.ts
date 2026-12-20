@@ -33,6 +33,7 @@ import {
 import { hasStorageCapacity } from "../lib/mail/message-cleanup";
 import { ingestDmarcForOwner, ingestDmarcFromMail } from "../lib/mail/dmarc-reports";
 import { clearFollowUpOnReply } from "../lib/mail/followups";
+import { screenIncomingMessage } from "../lib/mail/screener";
 import { checkSenderListStatus, evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
 import { computeAutoLabelIds } from "../lib/labels/auto-label";
 import { saveMessageUnsubscribeMeta } from "../lib/mail/unsubscribe";
@@ -527,6 +528,14 @@ return new SMTPServer({
             );
             if (!target.sharedAliasId) {
               recordTrackersForMessage(db, targetUserId, tHtml, msgId);
+            }
+            // Screener: hold first-time senders back from the webmail inbox.
+            if (!target.sharedAliasId && targetFolder === "inbox" && ruleOutcome.listOverride !== "safe") {
+              try {
+                screenIncomingMessage(db, targetUserId, msgId, fromEmail);
+              } catch (err) {
+                console.warn("[Zinq SMTP] screener check skipped:", err);
+              }
             }
             if (tHtml && targetFolder !== "spam" && targetFolder !== "trash") {
               // Download images now, in the background, so opening the email later reveals nothing.

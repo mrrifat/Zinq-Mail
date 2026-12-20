@@ -12,6 +12,7 @@ import {
   SegmentedControl,
   SettingCard,
   SettingRow,
+  ToggleSwitch,
 } from "./SettingsUi";
 
 interface SenderEntry {
@@ -88,6 +89,24 @@ export function SectionBlockedSafe({
       {errorMsg && (
         <Notice tone="err">{errorMsg}</Notice>
       )}
+
+      <SettingCard
+        title="Screener"
+        description="Mail from people writing to you for the first time waits in Screener until you let them in or block them."
+      >
+        <SettingRow
+          label="Screen first-time senders"
+          description="Contacts, people you've written to and senders you already get mail from skip the Screener. Mail apps still show screened mail in the inbox."
+          htmlFor="toggle-screener"
+        >
+          <ToggleSwitch
+            id="toggle-screener"
+            label="Screen first-time senders"
+            checked={prefs.screenerEnabled}
+            onChange={(val) => onChange({ screenerEnabled: val })}
+          />
+        </SettingRow>
+      </SettingCard>
 
       <SettingCard
         title="Spam filtering sensitivity"

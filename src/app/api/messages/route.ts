@@ -23,6 +23,8 @@ import {
   PG_SEARCH_VECTOR_SQL,
 } from "@/lib/mail/search";
 import { ensureLabelSystemTables } from "@/lib/labels/schema";
+import { ensureScreenerTables, SCREENER_PENDING_SQL, screenerCounts } from "@/lib/mail/screener";
+import { getUserPreferences } from "@/lib/settings/preferences";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { cleanSnippet } from "@/lib/mail/snippet";
 import { inboxTabSql } from "@/lib/mail/inbox-tabs";
@@ -98,6 +100,7 @@ export async function GET(req: NextRequest) {
 
   const db = getDb();
   const adapter = getDbAdapter();
+  const screenerOn = getUserPreferences(db, user.id).screenerEnabled;
 
   const conditions: string[] = [];
   const params: (string | number)[] = [];
@@ -158,6 +161,11 @@ export async function GET(req: NextRequest) {
       );
       params.push(labelId);
       conditions.push("m.folder NOT IN ('trash', 'spam')");
+    } else if (searchFolder === "screener") {
+      // First-time senders waiting for a yes or no (see lib/mail/screener.ts).
+      ensureScreenerTables(db);
+      conditions.push("m.folder = 'inbox'");
+      conditions.push(SCREENER_PENDING_SQL);
     } else if (searchFolder === "starred") {
       conditions.push("m.is_starred = 1");
       conditions.push("m.folder NOT IN ('trash', 'spam')");
@@ -166,6 +174,10 @@ export async function GET(req: NextRequest) {
     } else {
       conditions.push("m.folder = ?");
       params.push(searchFolder);
+      if (searchFolder === "inbox" && screenerOn) {
+        ensureScreenerTables(db);
+        conditions.push(`NOT ${SCREENER_PENDING_SQL}`);
+      }
     }
   }
 
@@ -438,6 +450,14 @@ export async function GET(req: NextRequest) {
     counts[r.folder] = { total: r.total, unread: r.unread || 0 };
   }
   counts.starred = { total: starredCount, unread: 0 };
+  const screener = screenerCounts(db, user.id);
+  counts.screener = screener;
+  if (screenerOn && counts.inbox) {
+    counts.inbox = {
+      total: Math.max(0, Number(counts.inbox.total) - screener.total),
+      unread: Math.max(0, Number(counts.inbox.unread) - screener.unread),
+    };
+  }
   counts.scheduled = { total: scheduledCount, unread: 0 };
 
   return NextResponse.json({

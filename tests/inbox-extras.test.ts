@@ -196,3 +196,66 @@ test("Empty Trash: deletes only the person's own trash", async () => {
   const spamRes = await emptyFolder(db, getBlobStorage(), userId, "spam");
   assert.equal(spamRes.deleted, 1);
 });
+
+const screener = require("../src/lib/mail/screener") as typeof import("../src/lib/mail/screener");
+const { emlFilename } = require("../src/lib/mail/eml") as typeof import("../src/lib/mail/eml");
+const { SHORTCUTS, GO_TO_KEYS } = require("../src/lib/mail/shortcuts") as typeof import("../src/lib/mail/shortcuts");
+const { saveUserPreferences } =
+  require("../src/lib/settings/preferences") as typeof import("../src/lib/settings/preferences");
+
+test("Screener: holds only first-time senders, and only when switched on", () => {
+  const { db, userId } = seedUser();
+  const first = addMessage(db, userId, { fromEmail: "new@stranger.com" });
+  // Off by default: nothing is held.
+  assert.equal(screener.screenIncomingMessage(db, userId, first, "new@stranger.com"), false);
+
+  saveUserPreferences(db, userId, { screenerEnabled: true });
+  assert.equal(screener.screenIncomingMessage(db, userId, first, "New@Stranger.com"), true);
+  // A second message from the same new sender is held too.
+  const second = addMessage(db, userId, { fromEmail: "new@stranger.com" });
+  assert.equal(screener.screenIncomingMessage(db, userId, second, "new@stranger.com"), true);
+  assert.equal(screener.screenerCounts(db, userId).total, 2);
+
+  // Someone with earlier (unscreened) mail, a contact, or someone we wrote to is known.
+  addMessage(db, userId, { fromEmail: "old@friend.com" });
+  const fromFriend = addMessage(db, userId, { fromEmail: "old@friend.com" });
+  assert.equal(screener.screenIncomingMessage(db, userId, fromFriend, "old@friend.com"), false);
+  db.prepare("INSERT INTO contacts (id, user_id, email, name) VALUES (?, ?, 'pal@x.com', 'Pal')").run(
+    crypto.randomUUID(),
+    userId
+  );
+  assert.equal(screener.isFirstTimeSender(db, userId, "pal@x.com"), false);
+  db.prepare(
+    `INSERT INTO messages (id, user_id, thread_id, folder, from_email, to_emails, subject, text_body)
+     VALUES (?, ?, ?, 'sent', 'me@x.com', '["boss@corp.com"]', 'Hi', 'x')`
+  ).run(crypto.randomUUID(), userId, crypto.randomUUID());
+  assert.equal(screener.isFirstTimeSender(db, userId, "boss@corp.com"), false);
+
+  // "No" blocks and moves the waiting mail to Spam; later mail isn't held again.
+  assert.deepEqual(screener.decideScreenerSender(db, userId, "new@stranger.com", "block"), { moved: 2 });
+  const folderOf = (id: string) =>
+    (db.prepare("SELECT folder FROM messages WHERE id = ?").get(id) as { folder: string }).folder;
+  assert.equal(folderOf(first), "spam");
+  assert.ok(db.prepare("SELECT 1 FROM sender_lists WHERE user_id = ? AND entry = 'new@stranger.com' AND list_type = 'blocked'").get(userId));
+  assert.equal(screener.isFirstTimeSender(db, userId, "new@stranger.com"), false);
+
+  // "Yes" lets the waiting mail into the inbox.
+  const another = addMessage(db, userId, { fromEmail: "hello@new.org" });
+  screener.screenIncomingMessage(db, userId, another, "hello@new.org");
+  assert.deepEqual(screener.decideScreenerSender(db, userId, "hello@new.org", "allow"), { moved: 1 });
+  assert.equal(folderOf(another), "inbox");
+  assert.equal(screener.screenerCounts(db, userId).total, 0);
+});
+
+test("Download as .eml: safe file names", () => {
+  assert.equal(emlFilename("Re: Q4 invoice / final?"), "Re Q4 invoice final.eml");
+  assert.equal(emlFilename(""), "message.eml");
+  assert.equal(emlFilename("a".repeat(200)).length, 84);
+});
+
+test("Shortcuts: one list, unique keys", () => {
+  const keys = SHORTCUTS.map((s) => s.keys);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const k of ["a", "f", "s", "z", "v", "l", "u", "x"]) assert.ok(keys.includes(k), k);
+  assert.equal(GO_TO_KEYS.i, "inbox");
+});

@@ -42,6 +42,9 @@ import {
   Maximize2,
   Minimize2,
   Tag,
+  FolderInput,
+  UserCheck,
+  Code2,
   Download,
   ShieldCheck,
   CheckSquare,
@@ -118,12 +121,15 @@ import { DomainsModal } from "./DomainsModal";
 import { MessageSecurityNotice } from "./MessageSecurityNotice";
 import { addTrustedImageSender, shouldAutoShowImages } from "@/lib/mail/trusted-images";
 import { combineSearchQuery, type SavedSearch } from "@/lib/mail/search";
+import { GO_TO_KEYS, SHORTCUTS } from "@/lib/mail/shortcuts";
 import { formatChoiceTime, snoozeChoices, toLocalInputValue } from "@/lib/mail/snooze-times";
 import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
 import { SharedCollabBar, SharedInternalNotes } from "./SharedCollabPanel";
 import type { SharedThreadCollab } from "@/lib/mail/shared-collab";
 import { HelpPanel } from "./HelpPanel";
 import { AttachmentPreview } from "./AttachmentPreview";
+import { MovePicker } from "./MovePicker";
+import { SenderCard } from "./SenderCard";
 import { attachmentPreviewKind } from "@/lib/mail/attachment-preview";
 
 interface WebmailAppProps {
@@ -150,6 +156,7 @@ const FOLDERS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { key: "inbox", label: "Inbox", icon: Inbox },
+  { key: "screener", label: "Screener", icon: UserCheck },
   { key: "starred", label: "Starred", icon: Star },
   { key: "snoozed", label: "Snoozed", icon: Clock },
   { key: "scheduled", label: "Scheduled", icon: CalendarClock },
@@ -382,6 +389,36 @@ export function WebmailApp({
   const [filterAfter, setFilterAfter] = useState("");
   const [filterBefore, setFilterBefore] = useState("");
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  const [screenerEnabled, setScreenerEnabled] = useState(false);
+  async function setScreener(enabled: boolean) {
+    setScreenerEnabled(enabled);
+    await fetch("/api/settings/preferences", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ screenerEnabled: enabled }),
+    }).catch(() => {});
+    showToast(enabled ? "Screener is on. New senders will wait here." : "Screener is off");
+    void fetchMessages();
+  }
+  async function decideScreener(sender: string, decision: "allow" | "block") {
+    const res = await fetch("/api/screener", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sender, decision }),
+    }).catch(() => null);
+    if (!res || !res.ok) {
+      showToast("Could not save your answer");
+      return;
+    }
+    setSelectedId("");
+    setDetail(null);
+    showToast(
+      decision === "allow"
+        ? `${sender} can now reach your inbox`
+        : `${sender} is blocked. Their mail goes to Spam.`
+    );
+    void fetchMessages();
+  }
   // Attachment viewer: index into the open email's previewable attachments.
   // Tied to the message it was opened from, so opening another email closes it.
   const [preview, setPreview] = useState<{ messageId: string; index: number } | null>(null);
@@ -600,9 +637,21 @@ export function WebmailApp({
   const searchInputRef = React.useRef<HTMLInputElement>(null);
 
 
-  function showToast(msg: string) {
+  // A toast can carry one action (e.g. Undo). A newer toast replaces the
+  // older one and its timer, so a quick second action never hides early.
+  const [toastAction, setToastAction] = useState<{ label: string; run: () => void } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function showToast(msg: string, action?: { label: string; run: () => void }) {
     setToast(msg);
-    setTimeout(() => setToast(""), 4000);
+    setToastAction(action || null);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(
+      () => {
+        setToast("");
+        setToastAction(null);
+      },
+      action ? 6000 : 4000
+    );
   }
 
   async function handleSummarizeInbox() {
@@ -865,6 +914,7 @@ export function WebmailApp({
       const remRes = await fetch("/api/reminders");
       if (remRes.ok) {
         const remData = await remRes.json();
+        setFollowUpAllowed(remData.followUpAllowed === true);
         const nowIso = new Date().toISOString();
         setDueReminders(
           (remData.reminders || []).filter(
@@ -891,6 +941,82 @@ export function WebmailApp({
     listFilter,
   ]);
 
+  // Swipe a row on a phone: right archives, left deletes.
+  const swipeRef = useRef<{
+    x: number;
+    y: number;
+    id: string;
+    el: HTMLElement;
+    active: boolean;
+    dx: number;
+  } | null>(null);
+  const swipedAtRef = useRef(0);
+  const SWIPE_DISTANCE = 96;
+  function swipeLayer(el: HTMLElement): HTMLElement | null {
+    const prev = el.previousElementSibling;
+    return prev instanceof HTMLElement ? prev : null;
+  }
+  function resetSwipe(el: HTMLElement) {
+    el.style.transition = "transform 180ms ease-out";
+    el.style.transform = "";
+    const layer = swipeLayer(el);
+    if (layer) layer.style.opacity = "0";
+    setTimeout(() => {
+      el.style.transition = "";
+      el.style.backgroundColor = "";
+    }, 200);
+  }
+  function onRowTouchStart(e: React.TouchEvent<HTMLElement>, id: string) {
+    if (activeSharedId || activeDelegateId || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    swipeRef.current = { x: t.clientX, y: t.clientY, id, el: e.currentTarget, active: false, dx: 0 };
+  }
+  function onRowTouchMove(e: React.TouchEvent<HTMLElement>) {
+    const sw = swipeRef.current;
+    if (!sw) return;
+    const t = e.touches[0];
+    const dx = t.clientX - sw.x;
+    const dy = t.clientY - sw.y;
+    if (!sw.active) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        swipeRef.current = null; // a scroll, not a swipe
+        return;
+      }
+      if (Math.abs(dx) < 12) return;
+      sw.active = true;
+      sw.el.style.transition = "none";
+      sw.el.style.backgroundColor = "var(--env-card-bg)";
+    }
+    sw.dx = dx;
+    sw.el.style.transform = `translateX(${dx}px)`;
+    const layer = swipeLayer(sw.el);
+    if (layer) {
+      layer.style.opacity = Math.abs(dx) > 24 ? "1" : "0";
+      layer.style.backgroundColor = dx > 0 ? "#15803d" : "#dc2626";
+      layer.dataset.dir = dx > 0 ? "right" : "left";
+    }
+  }
+  function onRowTouchEnd() {
+    const sw = swipeRef.current;
+    swipeRef.current = null;
+    if (!sw || !sw.active) return;
+    swipedAtRef.current = Date.now();
+    if (Math.abs(sw.dx) < SWIPE_DISTANCE) {
+      resetSwipe(sw.el);
+      return;
+    }
+    const toRight = sw.dx > 0;
+    sw.el.style.transition = "transform 160ms ease-in";
+    sw.el.style.transform = `translateX(${toRight ? "100%" : "-100%"})`;
+    setTimeout(() => {
+      resetSwipe(sw.el);
+      if (toRight) void moveRowsTo([sw.id], "archive", "Archived");
+      else void moveRowsTo([sw.id], "trash", "Moved to Trash");
+    }, 170);
+  }
+
+  const loadMoreObserverRef = useRef<IntersectionObserver | null>(null);
+  const loadMoreRef = useRef<() => Promise<void>>(async () => {});
   const loadMoreMessages = useCallback(async () => {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
@@ -911,6 +1037,9 @@ export function WebmailApp({
       setLoadingMore(false);
     }
   }, [nextCursor, loadingMore]);
+  useEffect(() => {
+    loadMoreRef.current = loadMoreMessages;
+  }, [loadMoreMessages]);
 
   useEffect(() => {
     fetch("/api/messages/pins")
@@ -1051,6 +1180,7 @@ export function WebmailApp({
           setLanguage(d.preferences.language || "en");
           setImageTrustedSenders(Array.isArray(d.preferences.imageTrustedSenders) ? d.preferences.imageTrustedSenders : []);
           setSavedSearches(Array.isArray(d.preferences.savedSearches) ? d.preferences.savedSearches : []);
+          setScreenerEnabled(d.preferences.screenerEnabled === true);
           setAutoLoadImages(d.preferences.proxyExternalImages !== false);
           setBlockTrackers(d.preferences.blockEmailTrackers !== false);
           if (d.preferences.timeFormat === "12h" || d.preferences.timeFormat === "24h") {
@@ -1156,8 +1286,27 @@ export function WebmailApp({
     open: (msg: MessageSummary) => void;
     archive: (id: string) => void;
     trash: (id: string) => void;
+    // The rest act on the open message (or the current row).
+    act: (action: "spam" | "star" | "read" | "unread" | "select" | "undo" | "move" | "label" | "back" | "replyAll" | "forward" | "goto", arg?: string) => void;
   } | null>(null);
   const shortcutsEnabledRef = useRef(true);
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
+  // "Remind me if no reply" on sent mail (Zinq Personal and paid plans).
+  const [followUpAllowed, setFollowUpAllowed] = useState(false);
+  async function setFollowUp(messageId: string, days: number) {
+    const res = await fetch(`/api/messages/${messageId}/follow-up`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ days }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => null) : null;
+    if (!res || !res.ok) {
+      showToast(data?.error || "Could not set the reminder");
+      return;
+    }
+    showToast(`We'll remind you in ${days} days if nobody replies`);
+  }
+  const goPendingRef = useRef(0);
 
   // Keyboard shortcuts (c = compose, / = search, r = reply, j/k = next/previous,
   // e = archive, # = trash, ? = shortcut list, Esc = close). Off when the person turns them off.
@@ -1171,6 +1320,10 @@ export function WebmailApp({
           target.tagName === "SELECT" ||
           target.isContentEditable);
 
+      if (shortcutHelpOpen) {
+        if (e.key === "Escape" || e.key === "?") setShortcutHelpOpen(false);
+        return;
+      }
       if (e.key === "Escape") {
         if (accountMenuOpen) return setAccountMenuOpen(false);
         if (composeOpen) {
@@ -1191,6 +1344,20 @@ export function WebmailApp({
       if (!shortcutsEnabledRef.current) return;
 
       const ctx = shortcutCtxRef.current;
+      // "g" then a letter jumps to a folder (within 1.5 seconds).
+      if (goPendingRef.current && Date.now() - goPendingRef.current < 1500) {
+        goPendingRef.current = 0;
+        const target = GO_TO_KEYS[e.key];
+        if (target && ctx) {
+          e.preventDefault();
+          ctx.act("goto", target);
+          return;
+        }
+      }
+      if (e.key === "g") {
+        goPendingRef.current = Date.now();
+        return;
+      }
       if ((e.key === "j" || e.key === "k") && ctx && ctx.rows.length > 0) {
         e.preventDefault();
         const step = e.key === "j" ? 1 : -1;
@@ -1218,15 +1385,34 @@ export function WebmailApp({
         searchInputRef.current?.focus();
       } else if (e.key === "?") {
         e.preventDefault();
-        window.location.href = "/settings?tab=shortcuts";
+        setShortcutHelpOpen(true);
       } else if (e.key === "r" && detail?.message) {
         e.preventDefault();
         openReply(detail.message, false, composePrefs.defaultReplyMode === "reply_all");
+      } else if (ctx) {
+        const simple: Record<string, Parameters<NonNullable<typeof ctx>["act"]>[0]> = {
+          a: "replyAll",
+          f: "forward",
+          s: "star",
+          "!": "spam",
+          x: "select",
+          z: "undo",
+          v: "move",
+          l: "label",
+          u: "back",
+          I: "read",
+          U: "unread",
+        };
+        const action = simple[e.key];
+        if (action) {
+          e.preventDefault();
+          ctx.act(action);
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [accountMenuOpen, composeOpen, domainsOpen, selectedId, detail, readerWide]);
+  }, [accountMenuOpen, composeOpen, domainsOpen, selectedId, detail, readerWide, shortcutHelpOpen]);
 
   function toggleChecked(id: string) {
     const ids = rowIds(id);
@@ -1380,6 +1566,105 @@ export function WebmailApp({
         ? `Reported as phishing. ${sender} is blocked and the message moved to Spam.`
         : `Blocked ${sender}. Their mail will go to Spam.`
     );
+  }
+
+  // Moves list rows (each row's whole conversation) to a folder, and offers
+  // Undo, which puts every message back where it was.
+  async function moveRowsTo(rowIdList: string[], target: string, label: string) {
+    const ids = Array.from(new Set(rowIdList.flatMap((id) => rowIds(id))));
+    if (ids.length === 0) return;
+    const previous: Record<string, string> = {};
+    for (const id of ids) {
+      previous[id] = messages.find((m) => m.id === id)?.folder || folder;
+    }
+    const results = await Promise.all(
+      ids.map((id) =>
+        fetch(`/api/messages/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ folder: target }),
+        }).catch(() => null)
+      )
+    );
+    if (!results.some((r) => r && r.ok)) {
+      showToast("Could not move the message");
+      return;
+    }
+    if (ids.includes(selectedId)) {
+      setSelectedId("");
+      setDetail(null);
+    }
+    setCheckedIds((prev) => prev.filter((id) => !ids.includes(id)));
+    void fetchMessages();
+    const count = rowIdList.length;
+    showToast(count > 1 ? `${label} (${count})` : label, {
+      label: "Undo",
+      run: () => void undoMove(previous),
+    });
+    lastMoveRef.current = previous;
+  }
+  const lastMoveRef = useRef<Record<string, string> | null>(null);
+  // "Move to" / "Label as" menu: for the open message or the checked rows.
+  const [picker, setPicker] = useState<{ mode: "move" | "label"; where: "detail" | "bulk" } | null>(null);
+  // Drag rows onto a sidebar folder or label.
+  const ROW_DRAG_TYPE = "application/x-zinq-rows";
+  const [dropTarget, setDropTarget] = useState("");
+  function dropHandlers(key: string, onDropRows: (ids: string[]) => void) {
+    return {
+      onDragOver: (e: React.DragEvent) => {
+        if (!e.dataTransfer.types.includes(ROW_DRAG_TYPE)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (dropTarget !== key) setDropTarget(key);
+      },
+      onDragLeave: () => setDropTarget((cur) => (cur === key ? "" : cur)),
+      onDrop: (e: React.DragEvent) => {
+        const raw = e.dataTransfer.getData(ROW_DRAG_TYPE);
+        setDropTarget("");
+        if (!raw) return;
+        e.preventDefault();
+        try {
+          const ids = JSON.parse(raw);
+          if (Array.isArray(ids) && ids.length) onDropRows(ids.map(String));
+        } catch {
+          /* not our data */
+        }
+      },
+    };
+  }
+
+  async function labelRows(rowIdList: string[], labelId: string, apply: boolean, name: string) {
+    const ids = rowIdList.length === 1 ? [rowIdList[0]] : rowIdList;
+    await Promise.all(
+      ids.map((id) =>
+        fetch(`/api/messages/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(apply ? { addLabelId: labelId } : { removeLabelId: labelId }),
+        }).catch(() => null)
+      )
+    );
+    showToast(apply ? `Labelled ${name}` : `Removed ${name}`);
+    void fetchMessages();
+    if (detail?.message && ids.includes(detail.message.id)) {
+      const refreshed = await fetch(`/api/messages/${detail.message.id}`);
+      if (refreshed.ok) setDetail(await refreshed.json());
+    }
+  }
+  async function undoMove(previous: Record<string, string> | null = lastMoveRef.current) {
+    if (!previous || Object.keys(previous).length === 0) return;
+    lastMoveRef.current = null;
+    await Promise.all(
+      Object.entries(previous).map(([id, prevFolder]) =>
+        fetch(`/api/messages/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ folder: prevFolder }),
+        }).catch(() => null)
+      )
+    );
+    showToast("Undone");
+    void fetchMessages();
   }
 
   async function patchMessage(
@@ -1662,6 +1947,8 @@ export function WebmailApp({
     : unpinnedOrderRows;
   const rowBucket = (m: { thread_id?: string; id: string; created_at: string }) =>
     isPinnedRow(m) ? "Pinned" : dateBucket(m.created_at);
+  // Worked out once per render, not once per row (that was slow in big folders).
+  const listAllToday = listRows.every((m) => rowBucket(m) === "Today");
 
   // Whether the selection has unread mail: decides Mark as read vs Mark as unread.
   const checkedHasUnread = listRows.some(
@@ -1680,8 +1967,50 @@ export function WebmailApp({
         ? listRows.findIndex((r) => r.id === selectedId || rowIds(r.id).includes(selectedId))
         : -1,
       open: (msg) => void openMessage(msg),
-      archive: (id) => void patchMessage(id, { folder: "archive" }, "Archived"),
-      trash: (id) => void patchMessage(id, { folder: "trash" }, "Moved to Trash"),
+      archive: (id) => void moveRowsTo([id], "archive", "Archived"),
+      trash: (id) => void moveRowsTo([id], "trash", "Moved to Trash"),
+      act: (action, arg) => {
+        const current =
+          selectedId
+            ? listRows.find((r) => r.id === selectedId || rowIds(r.id).includes(selectedId))
+            : undefined;
+        const target = current?.id || detail?.message?.id || "";
+        const readOnly = Boolean(activeSharedId || activeDelegateId);
+        switch (action) {
+          case "goto":
+            if (arg) goToFolder(arg as FolderKey);
+            return;
+          case "undo":
+            void undoMove();
+            return;
+          case "back":
+            setSelectedId("");
+            setDetail(null);
+            return;
+          case "select":
+            if (target) toggleChecked(target);
+            return;
+          case "replyAll":
+            if (detail?.message) openReply(detail.message, false, true);
+            return;
+          case "forward":
+            if (detail?.message) openReply(detail.message, true, false);
+            return;
+        }
+        if (!target) return;
+        if (action === "star") {
+          const starred = detail?.message?.id === target ? detail.message.is_starred : current?.is_starred;
+          void patchMessage(target, { isStarred: !starred }, starred ? "Unstarred" : "Starred");
+        } else if (action === "read" || action === "unread") {
+          void patchMessage(target, { isRead: action === "read" }, action === "read" ? "Marked as read" : "Marked as unread");
+        } else if (readOnly) {
+          return;
+        } else if (action === "spam") {
+          void moveRowsTo([target], "spam", "Moved to Spam");
+        } else if (action === "move" || action === "label") {
+          if (detail?.message) setPicker({ mode: action, where: "detail" });
+        }
+      },
     };
   });
 
@@ -2532,7 +2861,10 @@ export function WebmailApp({
           <nav className="flex-1 overflow-y-auto px-2 pb-3" aria-label="Folders">
             <div className="space-y-px">
               {FOLDERS.filter(
-                (f) => f.key === "inbox" || f.key === "starred" || sidebarPrefs[f.key]?.hidden !== true
+                (f) =>
+                  f.key === "screener"
+                    ? screenerEnabled || (counts.screener?.total || 0) > 0
+                    : f.key === "inbox" || f.key === "starred" || sidebarPrefs[f.key]?.hidden !== true
               ).map((f) => {
                 const active = !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId && folder === f.key;
                 const unread = counts[f.key]?.unread || 0;
@@ -2542,7 +2874,7 @@ export function WebmailApp({
                   ? 0
                   : f.key === "inbox" || f.key === "spam"
                     ? unread
-                    : f.key === "drafts" || f.key === "scheduled"
+                    : f.key === "drafts" || f.key === "scheduled" || f.key === "screener"
                       ? counts[f.key]?.total || 0
                       : 0;
                 const Icon = f.icon;
@@ -2551,6 +2883,17 @@ export function WebmailApp({
                     key={f.key}
                     type="button"
                     onClick={() => goToFolder(f.key)}
+                    {...(!activeSharedId && !activeDelegateId && ["inbox", "archive", "spam", "trash", "starred"].includes(f.key)
+                      ? dropHandlers(`folder:${f.key}`, (ids) => {
+                          if (f.key === "starred") {
+                            void Promise.all(ids.map((id) => patchMessage(id, { isStarred: true }))).then(() =>
+                              showToast(ids.length > 1 ? `Starred (${ids.length})` : "Starred")
+                            );
+                          } else {
+                            void moveRowsTo(ids, f.key, `Moved to ${f.label}`);
+                          }
+                        })
+                      : {})}
                     style={
                       active
                         ? {
@@ -2564,7 +2907,7 @@ export function WebmailApp({
                       active
                         ? "font-medium text-[var(--env-accent-ink)]"
                         : "hover:bg-[var(--env-sidebar-hover)] hover:pl-3.5"
-                    }`}
+                    } ${dropTarget === `folder:${f.key}` ? "ring-2 ring-inset ring-[var(--env-accent)]" : ""}`}
                   >
                     <Icon
                       className={`h-[18px] w-[18px] shrink-0 ${active ? "text-[var(--env-accent-ink)]" : "opacity-70"}`}
@@ -2733,6 +3076,7 @@ export function WebmailApp({
                         )}
                         <button
                           type="button"
+                          {...dropHandlers(`label:${lbl.id}`, (ids) => void labelRows(ids, lbl.id, true, displayName))}
                           onClick={() => {
                             setActiveLabelId(lbl.id);
                             setActiveOrgLabelId("");
@@ -2750,7 +3094,7 @@ export function WebmailApp({
                           }
                           className={`${navRowBase} flex-1 min-w-0 ${
                             active ? "font-semibold" : "hover:bg-[var(--env-sidebar-hover)]"
-                          }`}
+                          } ${dropTarget === `label:${lbl.id}` ? "ring-2 ring-inset ring-[var(--env-accent)]" : ""}`}
                         >
                           <span
                             style={{ backgroundColor: getLabelDotColor(lbl.color) }}
@@ -3043,7 +3387,7 @@ export function WebmailApp({
                       )}
                       <button
                         type="button"
-                        onClick={() => runBulkAction({ folder: "archive" }, "Archived")}
+                        onClick={() => moveRowsTo(checkedIds, "archive", "Archived")}
                         className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
                         title="Archive"
                         aria-label="Archive"
@@ -3052,13 +3396,42 @@ export function WebmailApp({
                       </button>
                       <button
                         type="button"
-                        onClick={() => runBulkAction({ folder: "trash" }, "Moved to Trash")}
+                        onClick={() => moveRowsTo(checkedIds, "trash", "Moved to Trash")}
                         className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 cursor-pointer"
                         title="Delete"
                         aria-label="Delete"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
+                      {!activeSharedId && !activeDelegateId && (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPicker((cur) => (cur?.where === "bulk" ? null : { mode: "move", where: "bulk" }))
+                            }
+                            className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
+                            title="Move to"
+                            aria-label="Move to"
+                            aria-haspopup="dialog"
+                          >
+                            <FolderInput className="h-4 w-4" />
+                          </button>
+                          {picker?.where === "bulk" && (
+                            <MovePicker
+                              mode={picker.mode}
+                              labels={labels}
+                              currentFolder={folder}
+                              align="left"
+                              onMove={(target, name) => void moveRowsTo(checkedIds, target, `Moved to ${name}`)}
+                              onToggleLabel={(labelId, apply, name) =>
+                                void labelRows(checkedIds, labelId, apply, name)
+                              }
+                              onClose={() => setPicker(null)}
+                            />
+                          )}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <>
@@ -3167,6 +3540,7 @@ export function WebmailApp({
                     !searchQuery.trim() &&
                     folder !== "sent" &&
                     folder !== "drafts" &&
+                    folder !== "screener" &&
                     filteredMessages.some((m) => m.is_read === 0) && (
                       <button
                         type="button"
@@ -3232,6 +3606,27 @@ export function WebmailApp({
                 </div>
                 )}
               </div>
+
+              {folder === "screener" && !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId && (
+                <div className="mx-4 mb-2 flex items-start gap-3 rounded-lg border border-[var(--env-card-border)] px-3 py-2.5 text-[12.5px]">
+                  <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-muted)]" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[var(--env-text)]">
+                      {screenerEnabled
+                        ? "People writing to you for the first time wait here. Open one to let them in or block them."
+                        : "The Screener is off, so new senders go straight to your inbox."}
+                    </div>
+                    <div className="text-[var(--env-muted)]">Mail apps on your phone or computer still show these emails in the inbox.</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void setScreener(!screenerEnabled)}
+                    className="shrink-0 h-7 px-2.5 rounded-md text-[12.5px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer border border-[var(--env-card-border)]"
+                  >
+                    {screenerEnabled ? "Turn off" : "Turn on"}
+                  </button>
+                </div>
+              )}
 
               {showInboxTabs && (
                 <div
@@ -3560,10 +3955,10 @@ export function WebmailApp({
                 ) : (
                   listRows.map((msg, rowIndex) => {
                     const isSelected = selectedId === msg.id;
+                    const allToday = listAllToday;
                     const isChecked = checkedIds.includes(msg.id);
                     const unread = msg.is_read === 0;
                     const showCheckbox = isChecked || checkedIds.length > 0;
-                    const allToday = listRows.every((m) => rowBucket(m) === "Today");
                     const bucket = rowBucket(msg);
                     const showBucket =
                       !allToday &&
@@ -3578,10 +3973,42 @@ export function WebmailApp({
                           {bucket}
                         </div>
                       )}
+                      <div className="relative mb-0.5 [content-visibility:auto] [contain-intrinsic-size:auto_64px]">
+                      <div
+                        aria-hidden="true"
+                        style={{ opacity: 0 }}
+                        className="absolute inset-0 rounded-2xl flex items-center justify-between px-5 text-white pointer-events-none transition-opacity duration-150"
+                      >
+                        <span className="flex items-center gap-2 text-[13px] font-semibold">
+                          <Archive className="h-5 w-5" /> Archive
+                        </span>
+                        <span className="flex items-center gap-2 text-[13px] font-semibold">
+                          Delete <Trash2 className="h-5 w-5" />
+                        </span>
+                      </div>
                       <div
                         role="button"
                         tabIndex={0}
-                        onClick={() => openMessage(msg)}
+                        onTouchStart={(e) => onRowTouchStart(e, msg.id)}
+                        onTouchMove={onRowTouchMove}
+                        onTouchEnd={onRowTouchEnd}
+                        onTouchCancel={onRowTouchEnd}
+                        draggable={!activeSharedId && !activeDelegateId}
+                        onDragStart={(e) => {
+                          // Drag the checked rows when this row is one of them, otherwise just this row.
+                          const ids = isChecked
+                            ? listRows.filter((r) => checkedIds.includes(r.id)).map((r) => r.id)
+                            : [msg.id];
+                          e.dataTransfer.setData(ROW_DRAG_TYPE, JSON.stringify(ids));
+                          e.dataTransfer.setData("text/plain", ids.length > 1 ? `${ids.length} conversations` : msg.subject || "");
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                        onDragEnd={() => setDropTarget("")}
+                        onClick={() => {
+                          // A finished swipe is not a tap.
+                          if (Date.now() - swipedAtRef.current < 400) return;
+                          openMessage(msg);
+                        }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") openMessage(msg);
                         }}
@@ -3590,7 +4017,7 @@ export function WebmailApp({
                             ? { backgroundColor: "var(--env-row-selected)" }
                             : undefined
                         }
-                        className={`group relative mb-0.5 rounded-2xl px-3 ${
+                        className={`group relative rounded-2xl px-3 touch-pan-y ${
                           density === "compact" ? "py-2" : wide ? "py-2" : "py-3"
                         } flex items-center gap-3 cursor-pointer transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--env-accent)] ${
                           isSelected || isChecked ? "" : "hover:bg-[var(--env-row-hover)]"
@@ -3750,7 +4177,7 @@ export function WebmailApp({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  void patchMessage(msg.id, { folder: "archive" }, "Archived");
+                                  void moveRowsTo([msg.id], "archive", "Archived");
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
                                 title="Archive"
@@ -3761,7 +4188,7 @@ export function WebmailApp({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  void patchMessage(msg.id, { folder: "trash" }, "Moved to Trash");
+                                  void moveRowsTo([msg.id], "trash", "Moved to Trash");
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
                                 title="Delete"
@@ -3904,12 +4331,28 @@ export function WebmailApp({
                           </div>
                         </div>
                       </div>
+                      </div>
                       </React.Fragment>
                     );
                   })
                 )}
                 {nextCursor && listFilter !== "priority" && messages.length > 0 && (
-                  <div className="p-3.5 flex justify-center">
+                  <div
+                    className="p-3.5 flex justify-center"
+                    ref={(el) => {
+                      // Load older mail on its own when the end of the list scrolls into view.
+                      loadMoreObserverRef.current?.disconnect();
+                      if (!el || typeof IntersectionObserver === "undefined") return;
+                      const observer = new IntersectionObserver(
+                        (entries) => {
+                          if (entries.some((en) => en.isIntersecting)) void loadMoreRef.current();
+                        },
+                        { rootMargin: "600px 0px" }
+                      );
+                      observer.observe(el);
+                      loadMoreObserverRef.current = observer;
+                    }}
+                  >
                     <button
                       type="button"
                       onClick={() => void loadMoreMessages()}
@@ -4024,8 +4467,8 @@ export function WebmailApp({
                           ? ([[MailOpen, "Mark as read", () => runBulkAction({ isRead: true }, "Marked read")]] as const)
                           : []),
                         [Mail, "Mark as unread", () => runBulkAction({ isRead: false }, "Marked unread")],
-                        [Archive, "Archive", () => runBulkAction({ folder: "archive" }, "Archived")],
-                        [Trash2, "Delete", () => runBulkAction({ folder: "trash" }, "Moved to Trash")],
+                        [Archive, "Archive", () => moveRowsTo(checkedIds, "archive", "Archived")],
+                        [Trash2, "Delete", () => moveRowsTo(checkedIds, "trash", "Moved to Trash")],
                       ] as const
                     ).map(([Icon, label, run]) => (
                       <button
@@ -4157,7 +4600,7 @@ export function WebmailApp({
                       <button
                         type="button"
                         onClick={() =>
-                          patchMessage(detail.message.id, { folder: "archive" }, "Moved to Archive")
+                          moveRowsTo([detail.message.id], "archive", "Moved to Archive")
                         }
                         className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                         title="Archive"
@@ -4178,7 +4621,7 @@ export function WebmailApp({
                         <button
                           type="button"
                           onClick={() =>
-                            patchMessage(detail.message.id, { folder: "trash" }, "Moved to Trash")
+                            moveRowsTo([detail.message.id], "trash", "Moved to Trash")
                           }
                           className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
                           title="Delete"
@@ -4187,6 +4630,37 @@ export function WebmailApp({
                           <Trash2 className="h-4 w-4" />
                           <span className="hidden @xl:inline">Delete</span>
                         </button>
+                      )}
+
+                      {!activeSharedId && !activeDelegateId && (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPicker((cur) => (cur?.where === "detail" ? null : { mode: "move", where: "detail" }))
+                            }
+                            className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                            title="Move to"
+                            aria-label="Move to"
+                            aria-haspopup="dialog"
+                          >
+                            <FolderInput className="h-4 w-4" />
+                            <span className="hidden @2xl:inline">Move</span>
+                          </button>
+                          {picker?.where === "detail" && (
+                            <MovePicker
+                              mode={picker.mode}
+                              labels={labels}
+                              currentFolder={detail.message.folder}
+                              appliedLabelIds={detail.message.labels.map((l) => l.id)}
+                              onMove={(target, name) => void moveRowsTo([detail.message.id], target, `Moved to ${name}`)}
+                              onToggleLabel={(labelId, apply, name) =>
+                                void labelRows([detail.message.id], labelId, apply, name)
+                              }
+                              onClose={() => setPicker(null)}
+                            />
+                          )}
+                        </div>
                       )}
 
                       <div className="relative">
@@ -4308,6 +4782,26 @@ export function WebmailApp({
                                 <Printer className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>Print</span>
                               </button>
+                              <a
+                                role="menuitem"
+                                href={`/api/messages/${detail.message.id}/raw`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => setMoreMenuOpen(false)}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <Code2 className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Show original</span>
+                              </a>
+                              <a
+                                role="menuitem"
+                                href={`/api/messages/${detail.message.id}/raw?download=1`}
+                                onClick={() => setMoreMenuOpen(false)}
+                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                              >
+                                <Download className="h-4 w-4 text-[var(--env-muted)]" />
+                                <span>Download as .eml</span>
+                              </a>
                               {!activeSharedId &&
                                 !activeDelegateId &&
                                 detail.message.folder !== "sent" &&
@@ -4347,7 +4841,7 @@ export function WebmailApp({
                                   role="menuitem"
                                   onClick={() => {
                                     setMoreMenuOpen(false);
-                                    void patchMessage(detail.message.id, { folder: "spam" }, "Moved to Spam");
+                                    void moveRowsTo([detail.message.id], "spam", "Moved to Spam");
                                   }}
                                   className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
@@ -4360,7 +4854,7 @@ export function WebmailApp({
                                   role="menuitem"
                                   onClick={() => {
                                     setMoreMenuOpen(false);
-                                    void patchMessage(detail.message.id, { folder: "inbox" }, "Moved to Inbox");
+                                    void moveRowsTo([detail.message.id], "inbox", "Moved to Inbox");
                                   }}
                                   className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
@@ -4369,6 +4863,29 @@ export function WebmailApp({
                                 </button>
                               )}
 
+                              {followUpAllowed && detail.message.folder === "sent" && !activeSharedId && !activeDelegateId && (
+                                <>
+                                  <div className="my-1 border-t border-[var(--env-card-border)]" />
+                                  <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
+                                    Remind me if no reply
+                                  </div>
+                                  {[2, 3, 7].map((days) => (
+                                    <button
+                                      key={days}
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setMoreMenuOpen(false);
+                                        void setFollowUp(detail.message.id, days);
+                                      }}
+                                      className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                    >
+                                      <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
+                                      <span>In {days} days</span>
+                                    </button>
+                                  ))}
+                                </>
+                              )}
                               <div className="my-1 border-t border-[var(--env-card-border)]" />
                               <div className="px-2.5 py-1 text-[12px] font-medium text-[var(--env-muted)]">
                                 Snooze until
@@ -4623,6 +5140,35 @@ export function WebmailApp({
                         />
                       )}
 
+                      {folder === "screener" && !activeLabelId && !activeSharedId && !activeDelegateId && (
+                        <div
+                          style={{ borderColor: "var(--env-card-border)", backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
+                          className="mt-4 rounded-lg border p-3.5 flex flex-wrap items-center gap-3"
+                        >
+                          <UserCheck className="h-5 w-5 text-[var(--env-muted)] shrink-0" />
+                          <div className="min-w-0 flex-1 text-[13px]">
+                            <div className="font-semibold">First email from {detail.message.from_name || detail.message.from_email}</div>
+                            <div className="text-[var(--env-muted)]">Do you want mail from {detail.message.from_email} in your inbox?</div>
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void decideScreener(detail.message.from_email, "block")}
+                              className="h-8 px-3 rounded-lg text-[13px] font-medium border border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                            >
+                              No, block
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void decideScreener(detail.message.from_email, "allow")}
+                              className="h-8 px-3 rounded-lg btn-zinq-primary text-[13px] font-semibold cursor-pointer"
+                            >
+                              Yes, let them in
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
                       {detail.thread.map((msg, idx) =>
                         idx < detail.thread.length - 1 &&
                         msg.is_read !== 0 &&
@@ -4668,9 +5214,20 @@ export function WebmailApp({
                             )}
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
-                                <span className="text-[14px] font-semibold truncate max-w-full">
-                                  {msg.from_name || msg.from_email}
-                                </span>
+                                <SenderCard
+                                  name={msg.from_name}
+                                  email={msg.from_email}
+                                  verified={msg.folder === "sent" || msg.auth_dmarc === "pass"}
+                                  onCompose={(email) => {
+                                    setComposeInitial({ to: email });
+                                    setComposeOpen(true);
+                                  }}
+                                  onSearch={(email) => {
+                                    setSelectedId("");
+                                    setDetail(null);
+                                    setSearchQuery(`from:${email}`);
+                                  }}
+                                />
                                 {msg.from_name &&
                                   msg.from_name.trim().toLowerCase() !== msg.from_email.trim().toLowerCase() && (
                                     <span
@@ -5042,6 +5599,55 @@ export function WebmailApp({
         />
       )}
 
+      {shortcutHelpOpen && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setShortcutHelpOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Keyboard shortcuts"
+            tabIndex={-1}
+            ref={(el) => el?.focus()}
+            onClick={(e) => e.stopPropagation()}
+            style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+            className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-xl border p-5 shadow-[0_8px_24px_rgba(17,24,39,0.18)] text-[var(--env-text)] outline-none"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="text-[15px] font-semibold">Keyboard shortcuts</div>
+              <button
+                type="button"
+                onClick={() => setShortcutHelpOpen(false)}
+                className="p-1.5 rounded-md text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                aria-label="Close"
+                title="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+              {(["Move around", "Act on mail", "Go to"] as const).map((group) => (
+                <div key={group}>
+                  <div className="mb-1 text-[12px] font-medium text-[var(--env-muted)]">{group}</div>
+                  {SHORTCUTS.filter((sc) => sc.group === group).map((sc) => (
+                    <div key={sc.keys} className="flex items-center justify-between gap-3 py-1 text-[13px]">
+                      <span>{sc.desc}</span>
+                      <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-[var(--env-card-border)] border-b-2 px-1.5 text-[12px] font-semibold whitespace-nowrap">
+                        {sc.keys}
+                      </kbd>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-[12px] text-[var(--env-muted)]">
+              You can turn shortcuts off in Settings, Keyboard shortcuts.
+            </p>
+          </div>
+        </div>
+      )}
+
       {timePicker && (
         <div
           className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
@@ -5139,8 +5745,25 @@ export function WebmailApp({
       )}
 
       {toast && !undoState && (
-        <div className="fixed bottom-20 md:bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg">
-          {toast}
+        <div
+          role="status"
+          className="fixed bottom-20 md:bottom-5 left-5 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg"
+        >
+          <span>{toast}</span>
+          {toastAction && (
+            <button
+              type="button"
+              onClick={() => {
+                const run = toastAction.run;
+                setToast("");
+                setToastAction(null);
+                run();
+              }}
+              className="-my-1 px-2 py-1 rounded-md font-semibold underline underline-offset-2 hover:bg-white/10 cursor-pointer"
+            >
+              {toastAction.label}
+            </button>
+          )}
         </div>
       )}
 

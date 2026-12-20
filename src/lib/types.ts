@@ -123,6 +123,7 @@ export interface MessageDetail extends MessageSummary {
 
 export type FolderKey =
   | "inbox"
+  | "screener"
   | "starred"
   | "snoozed"
   | "scheduled"

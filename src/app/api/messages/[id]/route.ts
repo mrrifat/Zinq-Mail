@@ -22,6 +22,7 @@ import {
 } from "@/lib/labels/auto-label";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { findWritableMessage } from "@/lib/mail/message-access";
+import { ensureScreenerTables } from "@/lib/mail/screener";
 
 export async function GET(
   _req: NextRequest,
@@ -276,6 +277,9 @@ export async function PATCH(
   }
   if (folder) {
     db.prepare("UPDATE messages SET folder = ? WHERE id = ?").run(folder, id);
+    // Moving a message by hand answers the Screener for that message.
+    ensureScreenerTables(db);
+    db.prepare("DELETE FROM screener_pending WHERE message_id = ?").run(id);
     // "Mark as spam" / "Not spam" teaches the spam filter.
     learnFromMove(existing.raw_storage_key, existing.folder, folder);
     if (folder !== "snoozed") {
