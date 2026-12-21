@@ -1631,6 +1631,7 @@ export function WebmailApp({
           bcc: (m.bcc_emails || []).join(", "),
           subject: m.subject === "(No subject)" ? "" : m.subject,
           textBody: m.text_body,
+          htmlBody: m.html_body || undefined,
           inReplyTo: m.in_reply_to || undefined,
           threadId: m.thread_id,
           draftId: m.id,

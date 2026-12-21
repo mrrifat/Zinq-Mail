@@ -25,6 +25,22 @@ import {
   Link as LinkIcon,
   Image as ImageIcon,
   Lock,
+  Underline,
+  Strikethrough,
+  ListOrdered,
+  IndentIncrease,
+  IndentDecrease,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  RemoveFormatting,
+  Undo2,
+  Redo2,
+  Smile,
+  Palette,
+  Highlighter,
+  Minus,
+  Table as TableIcon,
 } from "lucide-react";
 import { clockAtOffset, formatOffset, isNightAt, nextHourAtOffset } from "@/lib/mail/recipient-time";
 import { formatFileSize } from "@/lib/mail/files-view";
@@ -45,7 +61,8 @@ import {
 import { signatureHtml, type SignatureDesign } from "@/lib/mail/signature-design";
 import { AiWriterPanel, splitComposeBody, useAiWriterStatus } from "./AiWriterPanel";
 import { EmailAutocompleteInput } from "./EmailAutocompleteInput";
-import { VisualEditor, type VisualEditorHandle } from "./VisualEditor";
+import { VisualEditor, type FormatKind, type VisualEditorHandle } from "./VisualEditor";
+import { OWN_END, OWN_START, extractOwnHtml } from "@/lib/mail/rich-html";
 import type { EmailTemplateItem } from "@/lib/types";
 
 export interface ComposeInitialData {
@@ -55,6 +72,8 @@ export interface ComposeInitialData {
   fromEmail?: string;
   subject?: string;
   textBody?: string;
+  /** A reopened draft's HTML, so its formatting comes back. */
+  htmlBody?: string;
   /** Quoted earlier email of a reply or forward; the signature goes above it. */
   quotedText?: string;
   /** Reply or forward: the original email as HTML, sent while the quoted text is left as it is. */
@@ -174,6 +193,10 @@ export function ComposeModal({
   const [minimized, setMinimized] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [showFormatting, setShowFormatting] = useState(false);
+  const [formatMenu, setFormatMenu] = useState<"" | "emoji" | "color" | "highlight">("");
+  // The visual editor's formatted HTML of what was typed, with the text it belongs to.
+  const richRef = useRef<{ text: string; html: string } | null>(null);
+  const [draftOwnHtml] = useState(() => extractOwnHtml(initial?.htmlBody));
   const [showAiWriter, setShowAiWriter] = useState(false);
   // Kept here, not in the panel, so closing or minimizing never loses them.
   const [aiNote, setAiNote] = useState("");
@@ -583,6 +606,12 @@ export function ComposeModal({
   const shownBody = hiddenSig ? hiddenSig.shown : body;
   const setShownBody = (next: string) => setBody(hiddenSig ? hiddenSig.restore(next) : next);
 
+  function insertAtCursor(text: string) {
+    const el = textareaRef.current;
+    const at = el ? el.selectionStart : shownBody.length;
+    setShownBody(shownBody.slice(0, at) + text + shownBody.slice(at));
+  }
+
   function applyWrap(prefix: string, suffix = prefix) {
     const el = textareaRef.current;
     if (!el) return;
@@ -716,10 +745,19 @@ export function ComposeModal({
       const designedSig = signatures.find((s) => s.design && s.design.style !== "plain" && s.content.trim() === sigText);
       const designedHtml = signatureHtml(designedSig?.design);
       const designed = designedHtml ? { text: sigText, html: designedHtml } : undefined;
-      const htmlBody = applyInlineImagesHtml(
+      // Formatting from the visual editor is used when its text is still what is in the message.
+      const rich =
+        visualEditor && richRef.current && richRef.current.text === visualOwnText && body.startsWith(visualOwnText)
+          ? richRef.current.html
+          : "";
+      const ownLen = rich ? visualOwnText.length : 0;
+      const rest = body.slice(ownLen);
+      const restHtml =
         (initial?.forwardHtml && initial.quotedText
-          ? composeForwardHtml(body, { quotedText: initial.quotedText, html: initial.forwardHtml }, designed)
-          : null) ?? composeTextToHtml(body, designed),
+          ? composeForwardHtml(rest, { quotedText: initial.quotedText, html: initial.forwardHtml }, designed)
+          : null) ?? composeTextToHtml(rest, designed);
+      const htmlBody = applyInlineImagesHtml(
+        rich ? `${OWN_START}${rich}${OWN_END}${restHtml}` : restHtml,
         inlineImages
       );
 
@@ -993,6 +1031,10 @@ export function ComposeModal({
                 ref={editorRef}
                 value={visualOwnText}
                 onChange={(text) => setShownBody(text.replace(/\n+$/, "") + (visualQuoted ? `\n\n${visualQuoted}` : ""))}
+                onRichChange={(text, html) => {
+                  richRef.current = { text: text.replace(/\n+$/, ""), html };
+                }}
+                initialHtml={draftOwnHtml || undefined}
                 images={inlineImages}
                 placeholder={t("writeYourMessage")}
                 linkPrompt={t("insertLink")}
@@ -1140,7 +1182,7 @@ export function ComposeModal({
           {showFormatting && (
             <div
               style={{ borderColor: "var(--env-card-border)" }}
-              className="px-4 py-1.5 border-t flex items-center gap-1 bg-[var(--env-card-bg)]"
+              className="px-4 py-1.5 border-t flex items-center gap-1 overflow-x-auto bg-[var(--env-card-bg)]"
             >
               <button
                 type="button"
@@ -1196,6 +1238,95 @@ export function ComposeModal({
               >
                 <ImageIcon className="h-3.5 w-3.5" />
               </button>
+              {visualEditor && (
+                <>
+                  {(
+                    [
+                      ["underline", Underline, "underline"],
+                      ["strike", Strikethrough, "strikethrough"],
+                      ["numbered", ListOrdered, "numberedList"],
+                      ["outdent", IndentDecrease, "outdent"],
+                      ["indent", IndentIncrease, "indent"],
+                      ["alignLeft", AlignLeft, "alignLeft"],
+                      ["alignCenter", AlignCenter, "alignCenter"],
+                      ["alignRight", AlignRight, "alignRight"],
+                      ["line", Minus, "insertLine"],
+                      ["table", TableIcon, "insertTable"],
+                      ["clear", RemoveFormatting, "clearFormatting"],
+                      ["undo", Undo2, "undo"],
+                      ["redo", Redo2, "redo"],
+                    ] as Array<[FormatKind, typeof Bold, string]>
+                  ).map(([kind, Icon, label]) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => editorRef.current?.format(kind)}
+                      className="shrink-0 p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title={t(label)}
+                      aria-label={t(label)}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </button>
+                  ))}
+                  <select
+                    aria-label={t("font")}
+                    title={t("font")}
+                    value=""
+                    onChange={(e) => e.target.value && editorRef.current?.style("font", e.target.value)}
+                    className="shrink-0 h-7 rounded-md border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
+                  >
+                    <option value="">{t("font")}</option>
+                    <option value="Arial, Helvetica, sans-serif">Sans</option>
+                    <option value="Georgia, 'Times New Roman', serif">Serif</option>
+                    <option value="Verdana, Geneva, sans-serif">Wide</option>
+                    <option value="'Courier New', Courier, monospace">Mono</option>
+                  </select>
+                  <select
+                    aria-label={t("textSize")}
+                    title={t("textSize")}
+                    value=""
+                    onChange={(e) => e.target.value && editorRef.current?.style("size", e.target.value)}
+                    className="shrink-0 h-7 rounded-md border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
+                  >
+                    <option value="">{t("textSize")}</option>
+                    <option value="2">{t("sizeSmall")}</option>
+                    <option value="3">{t("sizeNormal")}</option>
+                    <option value="5">{t("sizeLarge")}</option>
+                    <option value="6">{t("sizeHuge")}</option>
+                  </select>
+                  {(
+                    [
+                      ["color", Palette, "textColor"],
+                      ["highlight", Highlighter, "highlight"],
+                    ] as const
+                  ).map(([menu, Icon, label]) => (
+                    <button
+                      key={menu}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setFormatMenu((m) => (m === menu ? "" : menu))}
+                      aria-expanded={formatMenu === menu}
+                      className="shrink-0 p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      title={t(label)}
+                      aria-label={t(label)}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </button>
+                  ))}
+                </>
+              )}
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setFormatMenu((m) => (m === "emoji" ? "" : "emoji"))}
+                aria-expanded={formatMenu === "emoji"}
+                className="shrink-0 p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                title={t("emoji")}
+                aria-label={t("emoji")}
+              >
+                <Smile className="h-3.5 w-3.5" />
+              </button>
               <input
                 ref={pictureInputRef}
                 type="file"
@@ -1208,6 +1339,44 @@ export function ComposeModal({
                   void insertPictures(files);
                 }}
               />
+            </div>
+          )}
+
+          {showFormatting && formatMenu && (
+            <div
+              style={{ borderColor: "var(--env-card-border)" }}
+              className="px-4 py-2 border-t flex flex-wrap gap-1 bg-[var(--env-card-bg)]"
+            >
+              {formatMenu === "emoji"
+                ? EMOJIS.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        if (visualEditor) editorRef.current?.insertText(em);
+                        else insertAtCursor(em);
+                      }}
+                      className="size-8 rounded-md text-lg leading-none hover:bg-[var(--env-row-hover)] cursor-pointer"
+                    >
+                      {em}
+                    </button>
+                  ))
+                : (formatMenu === "color" ? TEXT_COLORS : HIGHLIGHTS).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        editorRef.current?.style(formatMenu === "color" ? "color" : "highlight", c);
+                        setFormatMenu("");
+                      }}
+                      style={{ backgroundColor: c }}
+                      className="size-7 rounded-full border border-[var(--env-card-border)] cursor-pointer"
+                      title={c}
+                      aria-label={c}
+                    />
+                  ))}
             </div>
           )}
 
@@ -1558,3 +1727,7 @@ function SignaturePreview({ html, onRemove, label }: { html: string; onRemove: (
     </div>
   );
 }
+
+const EMOJIS = ["😀", "😊", "😂", "🙂", "😉", "😍", "🤔", "😅", "😢", "😮", "🙏", "👍", "👎", "👏", "🙌", "💪", "👋", "🎉", "❤️", "🔥", "✅", "❌", "⭐", "💡", "📎", "📅", "⏰", "🚀", "☕", "🌟", "🤝", "📧"];
+const TEXT_COLORS = ["#111827", "#6B7280", "#B91C1C", "#C2410C", "#B45309", "#15803D", "#1D4ED8", "#7E22CE"];
+const HIGHLIGHTS = ["#FEF08A", "#BBF7D0", "#BFDBFE", "#FBCFE8", "#FED7AA", "#E5E7EB"];

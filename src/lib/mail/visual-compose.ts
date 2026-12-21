@@ -30,7 +30,7 @@ export interface EditorNode {
   getAttribute?: (name: string) => string | null;
 }
 
-const BLOCKS = new Set(["DIV", "P", "LI", "UL", "OL", "BLOCKQUOTE", "H1", "H2", "H3"]);
+const BLOCKS = new Set(["DIV", "P", "LI", "UL", "OL", "BLOCKQUOTE", "H1", "H2", "H3", "TABLE", "TBODY", "THEAD", "TR", "HR", "PRE"]);
 
 /** Turns what the visual editor holds back into the message text. */
 export function editorDomToText(root: EditorNode): string {
@@ -55,6 +55,7 @@ export function editorDomToText(root: EditorNode): string {
     if (node.nodeType !== 1) return "";
     const name = node.nodeName.toUpperCase();
     if (name === "BR") return "\n";
+    if (name === "TD" || name === "TH") return `${inline(node)}\t`;
     if (name === "IMG") {
       const n = node.getAttribute?.("data-zinq-img");
       const alt = node.getAttribute?.("alt") || "picture";
@@ -81,13 +82,21 @@ export function editorDomToText(root: EditorNode): string {
   function walk(node: EditorNode, prefix: string): void {
     for (const child of Array.from(node.childNodes)) {
       const name = child.nodeType === 1 ? child.nodeName.toUpperCase() : "";
-      if (name === "UL" || name === "OL") {
+      if (name === "UL" || name === "OL" || name === "TABLE" || name === "TBODY" || name === "THEAD") {
         walk(child, prefix);
+        continue;
+      }
+      if (name === "HR") {
+        ensureLineStart();
+        push(`${prefix}———`);
+        newline();
         continue;
       }
       if (name === "LI") {
         ensureLineStart();
-        push(`${prefix}• `);
+        const parent = node.nodeType === 1 ? node.nodeName.toUpperCase() : "";
+        const items = Array.from(node.childNodes).filter((c) => c.nodeType === 1 && c.nodeName.toUpperCase() === "LI");
+        push(parent === "OL" ? `${prefix}${items.indexOf(child) + 1}. ` : `${prefix}• `);
         walkInline(child, prefix);
         newline();
         continue;
@@ -102,6 +111,7 @@ export function editorDomToText(root: EditorNode): string {
         ensureLineStart();
         if (prefix) push(prefix);
         walkInline(child, prefix);
+        if (name === "TR") lines[lines.length - 1] = lines[lines.length - 1].replace(/\t+$/, "").replace(/\t/g, " | ");
         newline();
         continue;
       }

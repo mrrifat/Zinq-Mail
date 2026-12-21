@@ -2,10 +2,20 @@
 
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { editorDomToText, textToEditorHtml, type EditorNode } from "@/lib/mail/visual-compose";
+import { sanitizeRichHtml } from "@/lib/mail/rich-html";
+
+export type FormatKind =
+  | "bold" | "italic" | "underline" | "strike" | "list" | "numbered" | "quote" | "link"
+  | "indent" | "outdent" | "alignLeft" | "alignCenter" | "alignRight" | "clear" | "undo" | "redo"
+  | "line" | "table";
 
 export interface VisualEditorHandle {
-  /** Bold, italic, list, quote or link on the selection. */
-  format(kind: "bold" | "italic" | "list" | "quote" | "link"): void;
+  /** A formatting command on the selection. */
+  format(kind: FormatKind): void;
+  /** Font, text size, text colour or highlight on the selection. */
+  style(kind: "font" | "size" | "color" | "highlight", value: string): void;
+  /** Types text (an emoji) where the cursor is. */
+  insertText(text: string): void;
   /** Puts a picture where the cursor is. */
   insertImage(n: number, alt: string, src: string): void;
   focus(): void;
@@ -21,23 +31,53 @@ export const VisualEditor = forwardRef<
   {
     value: string;
     onChange: (text: string) => void;
+    /** The same content as clean HTML, with its formatting. */
+    onRichChange?: (text: string, html: string) => void;
+    /** Formatted text to start with (a reopened draft). */
+    initialHtml?: string;
     images: Map<number, { contentType: string; contentBase64: string }>;
     placeholder: string;
     linkPrompt: string;
     onPasteFiles: (files: File[]) => void;
     onSubmitShortcut: () => void;
   }
->(function VisualEditor({ value, onChange, images, placeholder, linkPrompt, onPasteFiles, onSubmitShortcut }, ref) {
+>(function VisualEditor(
+  { value, onChange, onRichChange, initialHtml, images, placeholder, linkPrompt, onPasteFiles, onSubmitShortcut },
+  ref
+) {
   const elRef = useRef<HTMLDivElement>(null);
   const lastText = useRef<string | null>(null);
+  // Menus and colour pickers take focus away; the selection is put back before a command.
+  const savedRange = useRef<Range | null>(null);
+  const usedInitialHtml = useRef(false);
+
+  useEffect(() => {
+    const onSelection = () => {
+      const sel = document.getSelection();
+      const el = elRef.current;
+      if (!sel || sel.rangeCount === 0 || !el) return;
+      const range = sel.getRangeAt(0);
+      if (el.contains(range.commonAncestorContainer)) savedRange.current = range.cloneRange();
+    };
+    document.addEventListener("selectionchange", onSelection);
+    return () => document.removeEventListener("selectionchange", onSelection);
+  }, []);
 
   // Redraw only when the text changed from outside (template, signature, AI),
   // never while typing, so the cursor stays put.
   useEffect(() => {
     const el = elRef.current;
     if (!el || value === lastText.current) return;
+    if (initialHtml && !usedInitialHtml.current) {
+      usedInitialHtml.current = true;
+      el.innerHTML = sanitizeRichHtml(initialHtml);
+      lastText.current = value;
+      onRichChange?.(value, el.innerHTML);
+      return;
+    }
     el.innerHTML = textToEditorHtml(value, images);
     lastText.current = value;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, images]);
 
   const emit = () => {
@@ -46,19 +86,75 @@ export const VisualEditor = forwardRef<
     const text = editorDomToText(el as unknown as EditorNode);
     lastText.current = text;
     onChange(text);
+    onRichChange?.(text, sanitizeRichHtml(el.innerHTML));
+  };
+
+  const restore = () => {
+    const el = elRef.current;
+    if (!el) return;
+    el.focus();
+    const range = savedRange.current;
+    const sel = document.getSelection();
+    if (range && sel && el.contains(range.commonAncestorContainer)) {
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  };
+
+  const COMMANDS: Partial<Record<FormatKind, [string, string?]>> = {
+    bold: ["bold"],
+    italic: ["italic"],
+    underline: ["underline"],
+    strike: ["strikeThrough"],
+    list: ["insertUnorderedList"],
+    numbered: ["insertOrderedList"],
+    quote: ["formatBlock", "blockquote"],
+    indent: ["indent"],
+    outdent: ["outdent"],
+    alignLeft: ["justifyLeft"],
+    alignCenter: ["justifyCenter"],
+    alignRight: ["justifyRight"],
+    undo: ["undo"],
+    redo: ["redo"],
+    line: ["insertHorizontalRule"],
   };
 
   useImperativeHandle(ref, () => ({
     format(kind) {
-      elRef.current?.focus();
-      if (kind === "bold") document.execCommand("bold");
-      else if (kind === "italic") document.execCommand("italic");
-      else if (kind === "list") document.execCommand("insertUnorderedList");
-      else if (kind === "quote") document.execCommand("formatBlock", false, "blockquote");
-      else if (kind === "link") {
+      restore();
+      document.execCommand("styleWithCSS", false, "true");
+      const cmd = COMMANDS[kind];
+      if (cmd) document.execCommand(cmd[0], false, cmd[1]);
+      else if (kind === "clear") {
+        document.execCommand("removeFormat");
+        document.execCommand("unlink");
+        document.execCommand("formatBlock", false, "div");
+      } else if (kind === "table") {
+        const cell = '<td style="border:1px solid #D1D5DB;padding:6px;width:50%">&nbsp;</td>';
+        const row = `<tr>${cell}${cell}</tr>`;
+        document.execCommand(
+          "insertHTML",
+          false,
+          `<table style="border-collapse:collapse;width:100%"><tbody>${row}${row}</tbody></table><div><br></div>`
+        );
+      } else if (kind === "link") {
         const url = window.prompt(linkPrompt, "https://");
-        if (url && /^https?:\/\/\S+$/i.test(url)) document.execCommand("createLink", false, url);
+        if (url && /^(https?:\/\/|mailto:)\S+$/i.test(url)) document.execCommand("createLink", false, url);
       }
+      emit();
+    },
+    style(kind, value) {
+      restore();
+      document.execCommand("styleWithCSS", false, "true");
+      if (kind === "font") document.execCommand("fontName", false, value);
+      else if (kind === "size") document.execCommand("fontSize", false, value);
+      else if (kind === "color") document.execCommand("foreColor", false, value);
+      else document.execCommand("hiliteColor", false, value);
+      emit();
+    },
+    insertText(text) {
+      restore();
+      document.execCommand("insertText", false, text);
       emit();
     },
     insertImage(n, alt, src) {
@@ -94,8 +190,10 @@ export const VisualEditor = forwardRef<
           onPasteFiles(files);
           return;
         }
-        // Paste as plain text so outside styling doesn't come along.
-        document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+        // Formatting from Word, Google Docs or a web page comes along, cleaned.
+        const html = e.clipboardData.getData("text/html");
+        if (html) document.execCommand("insertHTML", false, sanitizeRichHtml(html));
+        else document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
         emit();
       }}
       onKeyDown={(e) => {
@@ -104,7 +202,7 @@ export const VisualEditor = forwardRef<
           onSubmitShortcut();
         }
       }}
-      className="zinq-visual-editor min-h-[8rem] w-full p-4 text-sm text-[var(--env-text)] leading-relaxed focus:outline-none overflow-y-auto [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--env-card-border)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--env-muted)] [&_ul]:list-disc [&_ul]:pl-5 [&_a]:underline [&_a]:text-[var(--env-accent-ink)]"
+      className="zinq-visual-editor min-h-[8rem] w-full p-4 text-sm text-[var(--env-text)] leading-relaxed focus:outline-none overflow-y-auto [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--env-card-border)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--env-muted)] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_hr]:my-2 [&_hr]:border-[var(--env-card-border)] [&_td]:border [&_td]:border-[var(--env-card-border)] [&_td]:p-1.5 [&_table]:w-full [&_table]:border-collapse [&_a]:underline [&_a]:text-[var(--env-accent-ink)]"
     />
   );
 });
