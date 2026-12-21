@@ -15,6 +15,16 @@ import { checkOrgIpPolicy, getOrgSecurityPolicy } from "@/lib/security/org-polic
 import { getSsoConfig } from "@ee/sso";
 import { getScheduledDeletion } from "@/lib/account/deletion";
 
+/**
+ * A bcrypt hash of a throwaway value, checked when the account doesn't exist
+ * so the answer takes as long as a real wrong password. Without it, a fast
+ * "Invalid email or password" tells an attacker which addresses are real.
+ */
+const TIMING_HASH = "$2b$10$5FWS8I3cdDAOZPIQZzIEz.fwpgdSCVP.xBtQiCpArW6gysjedcxP6";
+
+/** Failed sign-ins for addresses that don't exist, kept apart from every organisation. */
+const UNKNOWN_ACCOUNT_ORG = "none";
+
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
@@ -60,6 +70,15 @@ export async function POST(req: NextRequest) {
     );
 
     if (!user) {
+      await verifyPassword(parsed.data.password, TIMING_HASH);
+      // Seen on the platform Security page: one address trying many made-up accounts.
+      logSecurityEvent(db, {
+        orgId: UNKNOWN_ACCOUNT_ORG,
+        actorEmail: parsed.data.email.toLowerCase(),
+        type: "login.failed",
+        ...requestMeta(req),
+        detail: "no such account",
+      });
       return NextResponse.json(
         { error: "Invalid email or password" },
         { status: 401 }
@@ -69,6 +88,14 @@ export async function POST(req: NextRequest) {
     if (user.status === "suspended") {
       // Only someone who knows the password learns that the mailbox is suspended.
       if (!(await verifyPassword(parsed.data.password, user.password_hash))) {
+        logSecurityEvent(db, {
+          orgId: user.org_id || "org-default",
+          userId: user.id,
+          actorEmail: user.email,
+          type: "login.failed",
+          ...requestMeta(req),
+          detail: "wrong password (suspended mailbox)",
+        });
         return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
       }
       // Scheduled for deletion: after the right password, offer to cancel.

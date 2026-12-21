@@ -8,6 +8,7 @@ interface OrgSecurityData {
   passwordPolicy?: { minLength: number; requireMixed: boolean };
   yourIp: string;
   usersWithout2fa: string[];
+  signInRisks?: Array<{ email: string; failures: number; addresses: number; lastAt: string; succeededSince: boolean }>;
   events: Array<{
     id: string;
     type: string;
@@ -96,6 +97,36 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
               </a>
             </>
           )}
+        </div>
+      )}
+
+      {(data.signInRisks || []).length > 0 && (
+        <div className={`${card} p-5`}>
+          <h3 className="text-[15px] font-semibold">Failed sign-ins, last 7 days</h3>
+          <p className="mt-1 text-[13px] text-[var(--env-muted)]">
+            Wrong passwords or codes on these mailboxes. A few are normal typos. Many failures with no sign-in after, or from many
+            places, can mean someone is guessing the password: sign them out and reset the password in Mailboxes.
+          </p>
+          <ul className="mt-3 divide-y divide-[var(--env-card-border)] text-[13px]">
+            {(data.signInRisks || []).map((r) => {
+              const risky = !r.succeededSince && (r.failures >= 5 || r.addresses >= 3);
+              return (
+                <li key={r.email} className="py-2 flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="font-medium break-all">{r.email}</span>
+                  <span className="text-[12.5px] text-[var(--env-muted)]">
+                    {r.failures} failed from {r.addresses} {r.addresses === 1 ? "place" : "places"} · last {formatEventTime(r.lastAt)} ·{" "}
+                    {r.succeededSince ? (
+                      <span>signed in fine since</span>
+                    ) : (
+                      <span className={risky ? "font-medium text-[#A15C07] dark:text-[#FBBF24]" : ""}>
+                        {risky ? "worth a look" : "no sign-in since"}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
 

@@ -23,6 +23,8 @@ import {
   MailSearch,
   Plus,
   RefreshCw,
+  Rocket,
+  ShieldAlert,
   Search,
   Server,
   ShieldCheck,
@@ -34,6 +36,7 @@ import { UsersPanel } from "@/components/superadmin/UsersPanel";
 import { RevenuePanel } from "@/components/superadmin/RevenuePanel";
 import { SendingHealthPanel } from "@/components/superadmin/SendingHealthPanel";
 import { DeliveryPanel } from "@/components/superadmin/DeliveryPanel";
+import { OnboardingPanel, SecurityPanel } from "@/components/superadmin/InsightsPanels";
 import { DomainHealthPanel } from "@/components/superadmin/DomainHealthPanel";
 import { FreeControlsPanel } from "@/components/superadmin/FreeControlsPanel";
 import { SystemPanel } from "@/components/superadmin/SystemPanel";
@@ -139,6 +142,8 @@ type SuperTab =
   | "revenue"
   | "sending"
   | "delivery"
+  | "onboarding"
+  | "security"
   | "domains"
   | "free"
   | "abuse"
@@ -499,9 +504,11 @@ export default function SuperAdminPage() {
   }> = [
     { key: "orgs", label: "Organisations", Icon: Building2, badge: String(orgs.length), allowed: true },
     { key: "users", label: "Users", Icon: UserSearch, allowed: !me || can("orgs:read") },
+    { key: "onboarding", label: "Onboarding", Icon: Rocket, allowed: !me || can("orgs:read") },
     { key: "revenue", label: "Revenue", Icon: CircleDollarSign, allowed: !me || can("billing:read") },
     { key: "sending", label: "Sending health", Icon: Send, allowed: !me || can("abuse:read") },
     { key: "delivery", label: "Email log", Icon: MailSearch, allowed: !me || can("abuse:read") },
+    { key: "security", label: "Security", Icon: ShieldAlert, allowed: !me || can("abuse:read") },
     { key: "domains", label: "Domains & blocklists", Icon: Globe, allowed: !me || can("ops:read") },
     { key: "free", label: "Free mail", Icon: Ban, allowed: !me || can("abuse:read") },
     {
@@ -1309,6 +1316,8 @@ export default function SuperAdminPage() {
               {tab === "revenue" && me && <RevenuePanel />}
               {tab === "sending" && me && <SendingHealthPanel canWrite={can("abuse:write")} />}
               {tab === "delivery" && me && <DeliveryPanel canWrite={can("abuse:write")} />}
+              {tab === "onboarding" && me && <OnboardingPanel />}
+              {tab === "security" && me && <SecurityPanel />}
               {tab === "domains" && me && <DomainHealthPanel />}
               {tab === "free" && me && (
                 <FreeControlsPanel

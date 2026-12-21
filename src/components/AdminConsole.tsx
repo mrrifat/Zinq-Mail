@@ -43,6 +43,7 @@ import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { DnsSetupCard } from "./DnsSetupCard";
 import { DomainAddForm } from "./DomainAddForm";
 import { MigrationPanel } from "./MigrationPanel";
+import { mailboxesToCsv } from "@/lib/admin/mailbox-csv";
 import { EnterprisePanel } from "./EnterprisePanel";
 import { OrgSecurityPanel } from "./OrgSecurityPanel";
 import { AdminAddressRequests } from "@/components/AdminAddressRequests";
@@ -1692,6 +1693,23 @@ export function AdminConsole() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              const blob = new Blob([mailboxesToCsv(users)], { type: "text/csv;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `mailboxes-${new Date().toISOString().slice(0, 10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            disabled={users.length === 0}
+            className="h-9 px-3.5 rounded-full border border-[var(--env-card-border)] text-[12.5px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50"
+            title="Download every mailbox with storage, 2FA and last activity"
+          >
+            Export CSV
+          </button>
         </div>
         {selectedUserIds.length > 0 && (
           <div className="px-4 py-2.5 bg-[var(--env-accent-soft)] border-b border-[#E8693A]/30 flex flex-wrap items-center gap-2 text-[12.5px]">

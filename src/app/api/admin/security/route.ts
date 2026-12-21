@@ -5,6 +5,7 @@ import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getClientIp } from "@/lib/rate-limit";
 import { ensurePasskeysTable, hasSecondFactor, NO_SECOND_FACTOR_SQL } from "@/lib/security/passkeys";
 import { listOrgSecurityEvents, logUserEvent } from "@/lib/security/events";
+import { getOrgSignInRisks } from "@/lib/security/sign-in-risks";
 import {
   getOrgSecurityPolicy,
   isIpAllowed,
@@ -44,6 +45,7 @@ export async function GET(req: NextRequest) {
     yourIp: getClientIp(req.headers),
     usersWithout2fa: without2fa.map((u) => u.email),
     events: listOrgSecurityEvents(db, orgId, 200),
+    signInRisks: getOrgSignInRisks(db, orgId, 7),
   });
 }
 
