@@ -309,6 +309,7 @@ function SettingsPageInner() {
   // Each section opens at its top, not where the last one was scrolled to.
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
   }, [activeSection]);
 
   useEffect(() => {
@@ -451,7 +452,7 @@ function SettingsPageInner() {
   return (
     <div
       style={{ backgroundColor: "var(--env-canvas-bg)" }}
-      className="h-dvh flex flex-col text-[var(--env-text)] overflow-hidden"
+      className="min-h-dvh md:h-dvh flex flex-col text-[var(--env-text)] md:overflow-hidden"
     >
       {/* Top Bar */}
       <header className="h-16 px-3 md:px-6 flex items-center justify-between gap-3 shrink-0">
@@ -508,12 +509,12 @@ function SettingsPageInner() {
       </header>
 
       {/* Main 2-Column Settings Shell */}
-      <div className="flex-1 w-full flex flex-col md:flex-row gap-3 px-3 pb-3 min-h-0">
+      <div className="flex-1 w-full flex flex-col md:flex-row gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:min-h-0">
         {/* Left Navigation Column */}
         <aside
           className={`${
             mobileDrillIn ? "hidden md:flex" : "flex"
-          } w-full md:w-60 shrink-0 flex-col gap-3 min-h-0`}
+          } w-full md:w-60 shrink-0 flex-col gap-3 md:min-h-0`}
         >
           <div
             className="relative flex h-10 shrink-0 items-center gap-2 rounded-full border border-transparent bg-[var(--sl-muted,var(--env-row-hover))] px-3.5 text-[var(--env-muted)] focus-within:border-[var(--env-accent)]/45 focus-within:bg-[var(--env-card-bg)] focus-within:ring-3 focus-within:ring-[var(--env-accent)]/15 transition-all duration-200"
@@ -548,7 +549,7 @@ function SettingsPageInner() {
             )}
           </div>
 
-          <nav aria-label={t("settingsSections")} className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-1 -mx-1 py-0.5 pb-4">
+          <nav aria-label={t("settingsSections")} className="flex flex-col gap-1 md:flex-1 md:min-h-0 md:overflow-y-auto overflow-x-hidden px-1 -mx-1 py-0.5 pb-4">
             {(searchQuery.trim() ? [null] : SECTION_GROUPS).map((group) => {
               const items = group
                 ? filteredSections.filter((s) => s.group === group)
@@ -616,7 +617,7 @@ function SettingsPageInner() {
           }}
           className={`${
             mobileDrillIn ? "flex" : "hidden md:flex"
-          } flex-col flex-1 min-w-0 min-h-0 rounded-3xl overflow-y-auto overscroll-contain`}
+          } flex-col flex-1 min-w-0 md:min-h-0 rounded-3xl md:overflow-y-auto md:overscroll-contain`}
         >
           <div className="zinq-surface-enter mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-8 md:px-8 md:pt-8" key={activeSection}>
           <div className="md:hidden mb-3">
