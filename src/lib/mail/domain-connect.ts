@@ -55,7 +55,8 @@ function keyHost(): string {
 }
 
 export function domainConnectEnabled(): boolean {
-  const mailHost = (process.env.ZINQ_MAIL_HOST || "").trim().toLowerCase();
+  // "MAIL.zinqmail.com." is the same host: don't switch one-click off over a dot or capital.
+  const mailHost = (process.env.ZINQ_MAIL_HOST || "").trim().toLowerCase().replace(/\.$/, "");
   return Boolean(privateKey()) && (!mailHost || mailHost === DC_MAIL_HOST);
 }
 
@@ -166,10 +167,14 @@ export function buildApplyUrl(
   domain: string,
   params: { vars: Record<string, string>; groups: string[] },
   pem: string,
-  state?: string
+  opts: { host?: string; state?: string } = {}
 ): string {
-  const qs = new URLSearchParams({ domain, ...params.vars, groupId: params.groups.join(",") });
-  if (state) qs.set("state", state);
+  const qs = new URLSearchParams({ domain });
+  // A subdomain (mail.acme.com) is applied to its zone (acme.com) with host=mail.
+  if (opts.host) qs.set("host", opts.host);
+  for (const [k, v] of Object.entries(params.vars)) qs.set(k, v);
+  qs.set("groupId", params.groups.join(","));
+  if (opts.state) qs.set("state", opts.state);
   const query = qs.toString();
   const sig = signQuery(query, pem);
   const signed = `${query}&sig=${encodeURIComponent(sig)}&key=${encodeURIComponent(keyHost())}`;
@@ -218,18 +223,30 @@ export function identifyDnsHost(nameservers: string[]): DnsHostInfo | null {
   return null;
 }
 
-/** Nameservers of the domain, or of its parent when the domain is a subdomain. */
-async function lookupNameservers(domain: string): Promise<string[]> {
+/**
+ * The DNS zone that holds the domain and its nameservers. For a subdomain
+ * (mail.acme.com) that is usually the parent zone (acme.com).
+ */
+export async function lookupZone(
+  domain: string,
+  resolveNs: (name: string) => Promise<string[]> = (name) => dns.resolveNs(name)
+): Promise<{ zone: string; nameservers: string[] }> {
   const labels = domain.split(".");
   for (let i = 0; i < labels.length - 1; i++) {
+    const zone = labels.slice(i).join(".");
     try {
-      const ns = await dns.resolveNs(labels.slice(i).join("."));
-      if (ns.length) return ns;
+      const ns = await resolveNs(zone);
+      if (ns.length) return { zone, nameservers: ns };
     } catch {
       /* try the parent */
     }
   }
-  return [];
+  return { zone: domain, nameservers: [] };
+}
+
+/** The host part of a domain inside its zone: "mail" for mail.acme.com in acme.com, "" at the zone itself. */
+export function hostInZone(domain: string, zone: string): string {
+  return domain === zone || !domain.endsWith(`.${zone}`) ? "" : domain.slice(0, -(zone.length + 1));
 }
 
 /** Decide what the "Connect automatically" button should do for this domain. */
@@ -239,10 +256,9 @@ export async function planDomainConnect(domain: {
   dkim_public_key: string;
 }): Promise<DomainConnectPlan> {
   const name = domain.name.toLowerCase();
-  const [settings, nameservers] = await Promise.all([
-    domainConnectEnabled() ? discoverDomainConnect(name) : Promise.resolve(null),
-    lookupNameservers(name),
-  ]);
+  // Domain Connect is published on the zone (acme.com), not on a subdomain of it.
+  const { zone, nameservers } = await lookupZone(name);
+  const settings = domainConnectEnabled() ? await discoverDomainConnect(zone) : null;
   const host = identifyDnsHost(nameservers);
   const pem = privateKey();
 
@@ -251,7 +267,7 @@ export async function planDomainConnect(domain: {
     return {
       mode: "domain-connect",
       provider: settings.providerDisplayName || settings.providerName,
-      applyUrl: buildApplyUrl(settings, name, params, pem),
+      applyUrl: buildApplyUrl(settings, zone, params, pem, { host: hostInZone(name, zone) }),
     };
   }
   if (host?.name === "Cloudflare") {

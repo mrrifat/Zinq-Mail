@@ -198,6 +198,11 @@ export function DnsSetupCard({
       checkNow();
       return;
     }
+    // Open the tab now, while the click still counts: browsers (Safari above
+    // all) block a window opened after waiting for the network.
+    const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    let usedTab = false;
     setPlanLoading(true);
     setPlanError("");
     try {
@@ -209,7 +214,10 @@ export function DnsSetupCard({
       }
       setPlan(data as ConnectPlan);
       if (data.mode === "domain-connect") {
-        window.open(data.applyUrl, "_blank", "noopener");
+        if (tab) {
+          tab.location.href = data.applyUrl;
+          usedTab = true;
+        }
         setWaitingForProvider(true);
         checkNow();
       } else if (data.mode === "cloudflare-token") {
@@ -218,6 +226,7 @@ export function DnsSetupCard({
     } catch {
       setPlanError("We couldn't look up your DNS provider. Please try again.");
     } finally {
+      if (tab && !usedTab) tab.close();
       setPlanLoading(false);
     }
   }

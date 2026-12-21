@@ -6,7 +6,10 @@ import path from "node:path";
 import {
   buildApplyUrl,
   buildTemplateParams,
+  domainConnectEnabled,
+  hostInZone,
   identifyDnsHost,
+  lookupZone,
   publicKeyTxtRecords,
 } from "../src/lib/mail/domain-connect";
 
@@ -197,4 +200,56 @@ test("the signing row is not ticked until the sending service's own records are 
   assert.equal(row("active").state, "ok");
   // Without sending-service records there is nothing more to wait for.
   assert.equal(summarizeDns(lookups, recs.slice(0, 1), "zinq", "error").find((r) => r.id === "dkim")!.state, "ok");
+});
+
+test("domain connect: a subdomain is applied to its zone with host=", async () => {
+  const zones: Record<string, string[]> = { "acme.co.uk": ["ns1.ui-dns.com"] };
+  const resolveNs = async (name: string) => {
+    if (zones[name]) return zones[name];
+    throw Object.assign(new Error("no NS"), { code: "ENODATA" });
+  };
+  assert.deepEqual(await lookupZone("mail.acme.co.uk", resolveNs), { zone: "acme.co.uk", nameservers: ["ns1.ui-dns.com"] });
+  assert.deepEqual(await lookupZone("acme.co.uk", resolveNs), { zone: "acme.co.uk", nameservers: ["ns1.ui-dns.com"] });
+  // Nothing answers: fall back to the domain itself, as before.
+  assert.deepEqual(await lookupZone("lost.test", resolveNs), { zone: "lost.test", nameservers: [] });
+
+  assert.equal(hostInZone("mail.acme.co.uk", "acme.co.uk"), "mail");
+  assert.equal(hostInZone("a.b.acme.com", "acme.com"), "a.b");
+  assert.equal(hostInZone("acme.com", "acme.com"), "");
+  assert.equal(hostInZone("acme.com", "other.com"), "");
+
+  const params = buildTemplateParams("mail.acme.co.uk", "zinq", publicKey, []);
+  const url = new URL(
+    buildApplyUrl({ urlSyncUX: "https://dc.provider.test" }, "acme.co.uk", params, privateKey, { host: "mail" })
+  );
+  assert.equal(url.searchParams.get("domain"), "acme.co.uk");
+  assert.equal(url.searchParams.get("host"), "mail");
+  // host is part of the signed query, so the provider accepts it.
+  const raw = url.search.slice(1);
+  const signed = raw.slice(0, raw.indexOf("&sig="));
+  assert.ok(signed.includes("host=mail"));
+  assert.ok(crypto.createVerify("RSA-SHA256").update(signed).verify(publicKey, url.searchParams.get("sig")!, "base64"));
+  // The root domain sends no host at all.
+  const rootUrl = new URL(buildApplyUrl({ urlSyncUX: "https://dc.provider.test" }, "acme.co.uk", params, privateKey));
+  assert.equal(rootUrl.searchParams.has("host"), false);
+});
+
+test("domain connect: on only with a key, and only for the hosted mail host", () => {
+  const saved = { key: process.env.DOMAIN_CONNECT_PRIVATE_KEY, host: process.env.ZINQ_MAIL_HOST };
+  try {
+    delete process.env.DOMAIN_CONNECT_PRIVATE_KEY;
+    delete process.env.ZINQ_MAIL_HOST;
+    assert.equal(domainConnectEnabled(), false);
+    process.env.DOMAIN_CONNECT_PRIVATE_KEY = privateKey.replace(/\n/g, "\\n");
+    assert.equal(domainConnectEnabled(), true);
+    process.env.ZINQ_MAIL_HOST = "MAIL.zinqmail.com.";
+    assert.equal(domainConnectEnabled(), true);
+    process.env.ZINQ_MAIL_HOST = "mail.example.org";
+    assert.equal(domainConnectEnabled(), false);
+  } finally {
+    if (saved.key === undefined) delete process.env.DOMAIN_CONNECT_PRIVATE_KEY;
+    else process.env.DOMAIN_CONNECT_PRIVATE_KEY = saved.key;
+    if (saved.host === undefined) delete process.env.ZINQ_MAIL_HOST;
+    else process.env.ZINQ_MAIL_HOST = saved.host;
+  }
 });
