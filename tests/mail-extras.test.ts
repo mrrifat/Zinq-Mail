@@ -264,3 +264,22 @@ test("forward: the original HTML and header go out while the quoted text is unto
   const plain = buildForwardHtml({ ...source, htmlBody: "", textBody: "a <b>\nsecond" });
   assert.match(plain, /a &lt;b&gt;<br\/>second/);
 });
+
+test("a designed signature is hidden from the editor and put back in place", async () => {
+  const { hideSignature, initialComposeBody } = await import("../src/lib/mail/quote");
+  const sig = "Rokon\nFounder";
+  const fresh = initialComposeBody(sig);
+  const h = hideSignature(fresh, sig);
+  assert.ok(h);
+  assert.equal(h.shown, "");
+  assert.equal(h.restore("Hello"), "Hello\n\n--\nRokon\nFounder");
+
+  const quote = "\n\nOn Mon, Sam <sam@example.com> wrote:\n> hi";
+  const reply = initialComposeBody(sig, quote);
+  const r = hideSignature(reply, sig);
+  assert.ok(r);
+  assert.equal(r.shown, quote);
+  assert.equal(r.restore(`Thanks${r.shown}`), `Thanks\n\n--\nRokon\nFounder${quote}`);
+
+  assert.equal(hideSignature("Hello\n\n--\nRokon edited", sig), null);
+});

@@ -32,6 +32,7 @@ import {
   applyInlineImagesHtml,
   composeForwardHtml,
   composeTextToHtml,
+  hideSignature,
   initialComposeBody,
   inlineImagesAsText,
   inlineImagesToDraftFiles,
@@ -567,21 +568,36 @@ export function ComposeModal({
   const showTheirTime = theirOffset !== null && theirOffset !== -new Date().getTimezoneOffset();
   const theirMorning = showTheirTime ? nextHourAtOffset(theirOffset, 9) : null;
 
+  // A designed signature shows as it will look, under the message, not as its plain text.
+  let sigPreviewHtml = "";
+  let hiddenSig: ReturnType<typeof hideSignature> = null;
+  for (const s of signatures) {
+    const html = s.design && s.design.style !== "plain" ? signatureHtml(s.design) : "";
+    const found = html ? hideSignature(body, s.content.trim()) : null;
+    if (found) {
+      sigPreviewHtml = html;
+      hiddenSig = found;
+      break;
+    }
+  }
+  const shownBody = hiddenSig ? hiddenSig.shown : body;
+  const setShownBody = (next: string) => setBody(hiddenSig ? hiddenSig.restore(next) : next);
+
   function applyWrap(prefix: string, suffix = prefix) {
     const el = textareaRef.current;
     if (!el) return;
     const start = el.selectionStart;
     const end = el.selectionEnd;
-    const selected = body.slice(start, end) || "text";
+    const selected = shownBody.slice(start, end) || "text";
     const next =
-      body.slice(0, start) + prefix + selected + suffix + body.slice(end);
-    setBody(next);
+      shownBody.slice(0, start) + prefix + selected + suffix + shownBody.slice(end);
+    setShownBody(next);
   }
 
   // The visual editor edits what you write; the quoted earlier email stays as it is below.
-  const visualQuoteAt = quoteStart(body);
-  const visualOwnText = (visualQuoteAt === -1 ? body : body.slice(0, visualQuoteAt)).replace(/\n+$/, "");
-  const visualQuoted = visualQuoteAt === -1 ? "" : body.slice(visualQuoteAt);
+  const visualQuoteAt = quoteStart(shownBody);
+  const visualOwnText = (visualQuoteAt === -1 ? shownBody : shownBody.slice(0, visualQuoteAt)).replace(/\n+$/, "");
+  const visualQuoted = visualQuoteAt === -1 ? "" : shownBody.slice(visualQuoteAt);
 
   // Closing with the X or Escape keeps the work: anything typed is saved to Drafts.
   const [initialBody] = useState(body);
@@ -976,13 +992,16 @@ export function ComposeModal({
               <VisualEditor
                 ref={editorRef}
                 value={visualOwnText}
-                onChange={(text) => setBody(text.replace(/\n+$/, "") + (visualQuoted ? `\n\n${visualQuoted}` : ""))}
+                onChange={(text) => setShownBody(text.replace(/\n+$/, "") + (visualQuoted ? `\n\n${visualQuoted}` : ""))}
                 images={inlineImages}
                 placeholder={t("writeYourMessage")}
                 linkPrompt={t("insertLink")}
                 onPasteFiles={(files) => void insertPictures(files)}
                 onSubmitShortcut={() => void handleSubmit(false)}
               />
+              {sigPreviewHtml && (
+                <SignaturePreview html={sigPreviewHtml} onRemove={() => setBody(shownBody)} label={t("removeSignature")} />
+              )}
               {visualQuoted && (
                 <div
                   contentEditable={false}
@@ -1000,8 +1019,8 @@ export function ComposeModal({
               e.preventDefault();
               void insertPictures(files);
             }}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
+            value={shownBody}
+            onChange={(e) => setShownBody(e.target.value)}
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();
@@ -1011,6 +1030,9 @@ export function ComposeModal({
             placeholder={t("writeYourMessage")}
             className="flex-1 w-full p-4 bg-transparent text-sm text-[var(--env-text)] resize-none focus:outline-none leading-relaxed"
           />
+          )}
+          {!visualEditor && sigPreviewHtml && (
+            <SignaturePreview html={sigPreviewHtml} onRemove={() => setBody(shownBody)} label={t("removeSignature")} />
           )}
 
           {bigUploads.length > 0 && (
@@ -1504,6 +1526,35 @@ export function ComposeModal({
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** The designed signature as the recipient will see it. Rendered in a sandbox: no scripts run. */
+function SignaturePreview({ html, onRemove, label }: { html: string; onRemove: () => void; label: string }) {
+  const [height, setHeight] = useState(80);
+  return (
+    <div className="relative mx-4 mb-3 shrink-0 rounded-xl border border-[var(--env-card-border)] bg-white px-3 pt-2">
+      <iframe
+        title={label}
+        sandbox="allow-same-origin"
+        srcDoc={`<!doctype html><html><body style="margin:0;padding:0 0 8px;background:#fff">${html}</body></html>`}
+        onLoad={(e) => {
+          const doc = e.currentTarget.contentDocument;
+          if (doc) setHeight(Math.min(400, Math.max(40, doc.documentElement.scrollHeight)));
+        }}
+        style={{ height }}
+        className="block w-full border-0"
+      />
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={label}
+        title={label}
+        className="absolute right-1.5 top-1.5 rounded-full p-1 text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] cursor-pointer"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
     </div>
   );
 }

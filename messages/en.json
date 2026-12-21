@@ -272,7 +272,8 @@
     "days30": "30 days",
     "protectNote": "People outside Zinq get a link and need this password to read the email and its files. Share the password another way, like a call or text.",
     "protectNeedsPassword": "Enter a password of at least 8 characters, or turn off password protection.",
-    "protectRestored": "This email was password-protected. Enter the password again to keep it protected."
+    "protectRestored": "This email was password-protected. Enter the password again to keep it protected.",
+    "removeSignature": "Remove signature"
   },
   "reader": {
     "seeWhoWasTrackingThis": "See who was tracking this email",

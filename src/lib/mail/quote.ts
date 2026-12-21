@@ -288,6 +288,34 @@ function composeQuoteHtml(lines: string[]): string {
 
 
 /** First compose body: the signature, then the quoted earlier email when replying or forwarding. */
+/**
+ * Takes a designed signature out of the text the person edits, so the compose
+ * window can show it as it will look instead. `restore` puts it back where it
+ * was: after what they wrote and above any quoted email. Null when the
+ * signature is not in the body untouched (then it goes out as plain text).
+ */
+export function hideSignature(
+  body: string,
+  sig: string
+): { shown: string; restore: (shown: string) => string } | null {
+  if (!sig) return null;
+  const marker = sigBlock(sig);
+  const at = body.indexOf(marker);
+  const q = quoteStart(body);
+  const after = at === -1 ? "" : body.slice(at + marker.length);
+  if (at === -1 || (q !== -1 && at > q) || (after !== "" && !after.startsWith("\n\n"))) return null;
+  const shown = body.slice(0, at) + after;
+  const restore = (next: string) => {
+    if (after === "") return next.replace(/\n+$/, "") + marker;
+    const nq = quoteStart(next);
+    if (nq === -1) return next.replace(/\n+$/, "") + marker;
+    let cut = nq;
+    while (cut > 0 && next[cut - 1] === "\n") cut--;
+    return `${next.slice(0, cut)}${marker}\n\n${next.slice(nq)}`;
+  };
+  return { shown, restore };
+}
+
 export function initialComposeBody(signature: string, quotedText?: string): string {
   return `${sigBlock(signature)}${quotedText || ""}`;
 }
