@@ -326,3 +326,17 @@ test("visual editor: what you see turns back into the same message text", () => 
   assert.match(html, /<strong>Sam<\/strong>/);
   assert.match(html, /data-zinq-img="3"[^>]*src="data:image\/png;base64,AAAA"/);
 });
+
+test("draft keeps in-text pictures as zinq-inline files and gets them back", async () => {
+  const { inlineImageToken, inlineImagesToDraftFiles, splitDraftFiles } = await import("../src/lib/mail/quote");
+  const images = new Map([
+    [1, { contentType: "image/png", contentBase64: "iVBORw0KGgo=" }],
+    [2, { contentType: "image/jpeg", contentBase64: "/9j/4AAQ" }],
+  ]);
+  const body = `Hi\n${inlineImageToken("cat.png", 1)}\nbye`;
+  const files = inlineImagesToDraftFiles(body, images);
+  assert.deepEqual(files.map((f) => f.filename), ["zinq-inline-1.png"]);
+  const back = splitDraftFiles([...files, { filename: "report.pdf", contentType: "application/pdf", contentBase64: "JVBE" }]);
+  assert.deepEqual(back.files.map((f) => f.filename), ["report.pdf"]);
+  assert.equal(back.images.get(1)?.contentBase64, "iVBORw0KGgo=");
+});

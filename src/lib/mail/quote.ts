@@ -354,3 +354,37 @@ export function applyInlineImagesHtml(html: string, images: Map<number, { conten
 export function inlineImagesAsText(body: string): string {
   return body.replace(INLINE_IMAGE, (_w, alt: string) => `[image: ${alt || "picture"}]`);
 }
+
+type InlineImage = { contentType: string; contentBase64: string };
+const INLINE_DRAFT_FILE = /^zinq-inline-(\d+)\.(png|jpe?g|gif|webp)$/i;
+
+/** Pictures inside a draft are kept as draft files named zinq-inline-N.ext (only those still in the text). */
+export function inlineImagesToDraftFiles(
+  body: string,
+  images: Map<number, InlineImage>
+): Array<{ filename: string; contentType: string; size: number; contentBase64: string }> {
+  const used = new Set([...body.matchAll(INLINE_IMAGE)].map((m) => Number(m[2])));
+  return [...images]
+    .filter(([n]) => used.has(n))
+    .map(([n, img]) => ({
+      filename: `zinq-inline-${n}.${(img.contentType.split("/")[1] || "png").replace("jpeg", "jpg")}`,
+      contentType: img.contentType,
+      size: Math.floor((img.contentBase64.length * 3) / 4),
+      contentBase64: img.contentBase64,
+    }));
+}
+
+/** Splits a reopened draft's files into normal files and its in-text pictures. */
+export function splitDraftFiles<T extends { filename: string; contentType: string; contentBase64: string }>(
+  files: T[]
+): { files: T[]; images: Map<number, InlineImage> } {
+  const images = new Map<number, InlineImage>();
+  const rest: T[] = [];
+  for (const f of files) {
+    const m = INLINE_DRAFT_FILE.exec(f.filename);
+    if (m && /^image\//i.test(f.contentType) && f.contentBase64) {
+      images.set(Number(m[1]), { contentType: f.contentType, contentBase64: f.contentBase64 });
+    } else rest.push(f);
+  }
+  return { files: rest, images };
+}

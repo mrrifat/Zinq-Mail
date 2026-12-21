@@ -34,6 +34,8 @@ import {
   composeTextToHtml,
   initialComposeBody,
   inlineImagesAsText,
+  inlineImagesToDraftFiles,
+  splitDraftFiles,
   inlineImageToken,
   pickSignature,
   quoteStart,
@@ -216,7 +218,9 @@ export function ComposeModal({
   );
   const lastAppliedSigRef = useRef<string>(initialSig);
 
-  const [attachments, setAttachments] = useState<AttachmentDraft[]>(initial?.attachments || []);
+  // A reopened draft's in-text pictures come back as zinq-inline-N files.
+  const [draftSplit] = useState(() => splitDraftFiles(initial?.attachments || []));
+  const [attachments, setAttachments] = useState<AttachmentDraft[]>(draftSplit.files);
   // The draft this compose window saves into; set by the first save.
   const draftIdRef = useRef<string | undefined>(initial?.draftId);
   // Files carried over from a forwarded email; they don't make the draft "changed".
@@ -423,9 +427,9 @@ export function ComposeModal({
 
   // Pictures inside the message: kept here, written into the text as tokens.
   const [inlineImages, setInlineImages] = useState<Map<number, { contentType: string; contentBase64: string }>>(
-    () => new Map()
+    () => draftSplit.images
   );
-  const nextImageRef = useRef(1);
+  const nextImageRef = useRef(Math.max(0, ...draftSplit.images.keys()) + 1);
   const pictureInputRef = useRef<HTMLInputElement>(null);
   async function insertPictures(files: File[]) {
     const others: File[] = [];
@@ -593,13 +597,15 @@ export function ComposeModal({
   // Autosave: a few seconds after typing stops, the work is kept in Drafts,
   // so a closed tab or crash loses nothing. Files are sent only when changed.
   const autosaveRef = useRef<Promise<void> | null>(null);
-  const savedFilesKeyRef = useRef(attachments.map((a) => `${a.filename}:${a.size}`).join("|"));
+  const draftFiles = () => [...attachments, ...inlineImagesToDraftFiles(body, inlineImages)];
+  const savedFilesKeyRef = useRef(draftFiles().map((a) => `${a.filename}:${a.size}`).join("|"));
   const sendingRef = useRef(false);
   useEffect(() => {
     if (!isDirty || sending) return;
     const timer = window.setTimeout(() => {
       if (sendingRef.current || autosaveRef.current) return;
-      const filesKey = attachments.map((a) => `${a.filename}:${a.size}`).join("|");
+      const files = draftFiles();
+      const filesKey = files.map((a) => `${a.filename}:${a.size}`).join("|");
       const filesChanged = filesKey !== savedFilesKeyRef.current;
       const run = fetch("/api/messages", {
         method: "POST",
@@ -616,7 +622,7 @@ export function ComposeModal({
           threadId: initial?.threadId,
           draftId: draftIdRef.current,
           isDraft: true,
-          ...(filesChanged ? { attachments } : {}),
+          ...(filesChanged ? { attachments: files } : {}),
         }),
       })
         .then(async (res) => {
@@ -633,7 +639,7 @@ export function ComposeModal({
     }, 5000);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [to, cc, bcc, subject, body, attachments, selectedFrom, sending]);
+  }, [to, cc, bcc, subject, body, attachments, inlineImages, selectedFrom, sending]);
 
   function closeAndSave() {
     if (sending) return;
@@ -712,7 +718,7 @@ export function ComposeModal({
           cc: parseEmailList(cc),
           bcc: parseEmailList(bcc),
           subject: subject.trim() || "(No subject)",
-          textBody: inlineImagesAsText(body),
+          textBody: isDraft ? body : inlineImagesAsText(body),
           htmlBody: `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6">${htmlBody}</div>`,
           inReplyTo: initial?.inReplyTo,
           threadId: initial?.threadId,
@@ -724,7 +730,7 @@ export function ComposeModal({
           ...(protectOn && !isDraft
             ? { protect: { password: protectPassword, hint: protectHint.trim() || undefined, days: protectDays } }
             : {}),
-          attachments,
+          attachments: isDraft ? draftFiles() : attachments,
         }),
       });
 
