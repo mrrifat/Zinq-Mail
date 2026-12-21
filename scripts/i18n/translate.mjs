@@ -30,7 +30,7 @@ const TONE = {
 // Bump this when the instructions below change: every string is then
 // translated again once.
 const PROMPT_VERSION = 2;
-const BATCH = 40;
+const BATCH = 80;
 // Free tiers allow only a few requests a minute: space them out.
 const GAP_MS = Number(process.env.I18N_GAP_MS || 7000);
 let nextSlot = 0;
@@ -107,7 +107,7 @@ async function askOne(p, prompt) {
         : { "content-type": "application/json", authorization: `Bearer ${p.key}` },
     body: JSON.stringify({
       model: p.model,
-      max_tokens: 8000,
+      max_tokens: 16000,
       messages: [{ role: "user", content: prompt }],
       // Plain JSON back, so long replies don't break mid-string.
       ...(p.style === "anthropic" ? {} : { response_format: { type: "json_object" } }),
@@ -161,25 +161,38 @@ async function askWithRetry(code, language, batch) {
   return askRaw(promptFor(code, language, batch));
 }
 
+const busyStreak = new Map(); // provider index -> batches lost to 429 in a row
+
 async function askRaw(prompt) {
   let last;
   for (let i = 0; i < PROVIDERS.length; i++) {
     if (disabled.has(i)) continue;
+    let limited = false;
     for (let attempt = 1; attempt <= TRIES; attempt++) {
       try {
         await throttle();
-        return await askOne(PROVIDERS[i], prompt);
+        const out = await askOne(PROVIDERS[i], prompt);
+        busyStreak.set(i, 0);
+        return out;
       } catch (e) {
         last = e;
-        // Daily free quota used up: no point retrying today.
-        const daily = e.status === 429 && /per ?day|PerDay|daily/i.test(e.message);
-        if (e.status === 401 || e.status === 402 || e.status === 403 || daily) {
+        if (e.status === 401 || e.status === 402 || e.status === 403) {
           disabled.add(i); // no balance or bad key: stop using it
           break;
         }
-        // Free tiers limit requests per minute: wait longer after a 429.
-        await new Promise((r) => setTimeout(r, (e.status === 429 ? 20000 : 2000) * attempt));
+        limited = e.status === 429;
+        // Gemini says how long to wait ("retryDelay": "37s"); default 20s.
+        const hint = Number(String(e.message).match(/retryDelay"?\s*:\s*"(\d+)/)?.[1] || 0);
+        const wait = limited ? Math.min(Math.max(hint + 1, 20) * 1000, 120000) : 2000 * attempt;
+        await new Promise((r) => setTimeout(r, wait));
       }
+    }
+    if (limited) {
+      // Rate limited through every retry twice running: the daily quota is
+      // probably used up, so stop asking this service in this run.
+      const streak = (busyStreak.get(i) || 0) + 1;
+      busyStreak.set(i, streak);
+      if (streak >= 2) disabled.add(i);
     }
   }
   throw last || new Error("no AI service available");
