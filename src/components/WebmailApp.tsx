@@ -784,6 +784,7 @@ export function WebmailApp({
             inReplyTo: r.inReplyTo,
             threadId: r.threadId,
             attachments: r.attachments,
+            protect: Boolean(r.protected),
           });
           setComposeOpen(true);
         }

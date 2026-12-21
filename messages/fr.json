@@ -252,7 +252,19 @@
     "noTemplatesSavedYet": "Aucun modèle enregistré pour l'instant.",
     "saveDraftAsTemplate": "Enregistrer le brouillon comme modèle...",
     "saveTemplate": "Enregistrer le modèle",
-    "discard": "Abandonner"
+    "discard": "Abandonner",
+    "insertPicture": "Insérer une image",
+    "protect": "Protéger par mot de passe",
+    "protectTitle": "Protéger par mot de passe pour les personnes hors de Zinq",
+    "protectPassword": "Mot de passe (8 caractères min.)",
+    "protectHint": "Indice (facultatif)",
+    "protectDays": "Le lien dure",
+    "days1": "1 jour",
+    "days7": "7 jours",
+    "days30": "30 jours",
+    "protectNote": "Les personnes hors de Zinq reçoivent un lien et ont besoin de ce mot de passe. Partagez-le autrement, par appel ou SMS.",
+    "protectNeedsPassword": "Saisissez un mot de passe d'au moins 8 caractères ou désactivez la protection.",
+    "protectRestored": "Cet e-mail était protégé. Saisissez à nouveau le mot de passe pour le garder protégé."
   },
   "reader": {
     "seeWhoWasTrackingThis": "Voir qui suivait cet e-mail",
@@ -269,5 +281,33 @@
     "emailContent": "Contenu de l'e-mail",
     "hideEarlierMessages": "Masquer les messages précédents",
     "showEarlierMessages": "Afficher les messages précédents"
+  },
+  "protectedMail": {
+    "title": "E-mail protégé par mot de passe",
+    "sentBy": "{from} vous a envoyé cet e-mail. Saisissez le mot de passe reçu pour l'ouvrir.",
+    "hint": "Indice : {hint}",
+    "expires": "Le lien fonctionne jusqu'au {date}.",
+    "password": "Mot de passe",
+    "open": "Ouvrir l'e-mail",
+    "wrongPassword": "Mot de passe incorrect. Encore {left} essais.",
+    "locked": "Trop d'essais incorrects. Réessayez dans une heure.",
+    "networkError": "Impossible de joindre Zinq Mail. Vérifiez votre connexion.",
+    "goneTitle": "Ce lien ne fonctionne plus",
+    "goneText": "L'e-mail a peut-être expiré ou été supprimé. Demandez à l'expéditeur de le renvoyer.",
+    "from": "De",
+    "replyNote": "Pour répondre, écrivez à {email} depuis votre propre e-mail."
+  },
+  "contactGroups": {
+    "title": "Groupes",
+    "help": "Tapez le nom d'un groupe dans À pour ajouter tout le monde.",
+    "newGroup": "Nouveau groupe",
+    "name": "Nom du groupe",
+    "emails": "Adresses e-mail, séparées par des virgules",
+    "cancel": "Annuler",
+    "save": "Enregistrer le groupe",
+    "saveFailed": "Impossible d'enregistrer le groupe. Vérifiez le nom.",
+    "emailGroup": "Écrire à ce groupe",
+    "edit": "Modifier le groupe",
+    "delete": "Supprimer le groupe"
   }
 }

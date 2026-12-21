@@ -60,6 +60,8 @@ export interface SendMailInput {
   textBody: string;
   htmlBody: string;
   inReplyTo?: string;
+  /** Password-protected email: outside recipients get this short notice with the link instead. */
+  protectedNotice?: { text: string; html: string };
   /** Reply-To; when not given, the sender's "Replies go to" setting is used. */
   replyTo?: string;
   /** References header from a mail app; webmail replies fall back to In-Reply-To. */
@@ -270,7 +272,9 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
     }
   }
   const rawForDelivery =
-    input.rawMessage && `${input.textBody}\u0000${input.htmlBody}` === bodiesBeforePolicy
+    input.rawMessage &&
+    `${input.textBody}\u0000${input.htmlBody}` === bodiesBeforePolicy &&
+    hasSingleSenderIdentity(input.rawMessage)
       ? input.rawMessage
       : undefined;
   const estBytes =
@@ -687,7 +691,11 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
         }
       : undefined;
 
-    const nodemailerAttachments = (input.attachments || []).map((a) => ({
+    // Password-protected: outside recipients get only the notice with the link.
+    const outText = input.protectedNotice ? input.protectedNotice.text : input.textBody;
+    const outHtml = input.protectedNotice ? input.protectedNotice.html : input.htmlBody;
+    const outRaw = input.protectedNotice ? undefined : rawForDelivery;
+    const nodemailerAttachments = (input.protectedNotice ? [] : input.attachments || []).map((a) => ({
       filename: a.filename,
       content: Buffer.from(a.contentBase64, "base64"),
       contentType: a.contentType,
@@ -709,11 +717,11 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             toEmails: input.to,
             ccEmails: cc,
             subject: input.subject || "(No subject)",
-            textBody: input.textBody,
-            htmlBody: input.htmlBody,
+            textBody: outText,
+            htmlBody: outHtml,
             messageIdHeader,
             inReplyTo: input.inReplyTo,
-            attachments: sentAttachmentRefs,
+            attachments: input.protectedNotice ? [] : sentAttachmentRefs,
             lastError: classified.message,
             lastSmtpCode: classified.smtpCode,
           });
@@ -753,13 +761,13 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
           cc,
           bcc,
           subject: input.subject || "(No subject)",
-          textBody: input.textBody,
-          htmlBody: input.htmlBody,
+          textBody: outText,
+          htmlBody: outHtml,
           messageIdHeader,
           inReplyTo: input.inReplyTo,
           references: input.references,
           replyTo: input.replyTo,
-          rawMime: rawForDelivery,
+          rawMime: outRaw,
           attachments: nodemailerAttachments,
           dkim: dkimConfig,
           localAddress: selectedIp?.ip_address,
@@ -788,13 +796,13 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             cc,
             bcc: [],
             subject: input.subject || "(No subject)",
-            textBody: input.textBody,
-            htmlBody: input.htmlBody,
+            textBody: outText,
+            htmlBody: outHtml,
             messageIdHeader,
             inReplyTo: input.inReplyTo,
             references: input.references,
             replyTo: input.replyTo,
-            rawMime: rawForDelivery,
+            rawMime: outRaw,
             attachments: nodemailerAttachments,
             dkim: dkimConfig,
             localAddress: selectedIp?.ip_address,
@@ -814,4 +822,17 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
   }
 
   return { messageId: sentMsgId, threadId, outcomes };
+}
+
+/**
+ * A mail app's message is passed on as written only when its headers name one
+ * sender: exactly one From and no Sender or Resent-From that could show
+ * recipients a different, unchecked address. Otherwise Zinq rebuilds it.
+ */
+export function hasSingleSenderIdentity(raw: Buffer): boolean {
+  const text = raw.toString("latin1", 0, Math.min(raw.length, 256 * 1024));
+  const end = text.search(/\r?\n\r?\n/);
+  const head = end === -1 ? text : text.slice(0, end);
+  const froms = head.match(/^from[ \t]*:/gim) || [];
+  return froms.length === 1 && !/^(sender|resent-from|resent-sender)[ \t]*:/im.test(head);
 }

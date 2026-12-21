@@ -252,7 +252,19 @@
     "noTemplatesSavedYet": "暂无已保存的模板。",
     "saveDraftAsTemplate": "将草稿另存为模板…",
     "saveTemplate": "保存模板",
-    "discard": "舍弃"
+    "discard": "舍弃",
+    "insertPicture": "插入图片",
+    "protect": "密码保护",
+    "protectTitle": "为 Zinq 以外的收件人设置密码保护",
+    "protectPassword": "密码（至少 8 个字符）",
+    "protectHint": "提示（可选）",
+    "protectDays": "链接有效期",
+    "days1": "1 天",
+    "days7": "7 天",
+    "days30": "30 天",
+    "protectNote": "Zinq 以外的收件人会收到一个链接，需要此密码才能阅读邮件和附件。请通过电话或短信等其他方式告知密码。",
+    "protectNeedsPassword": "请输入至少 8 个字符的密码，或关闭密码保护。",
+    "protectRestored": "这封邮件曾设置密码保护。请重新输入密码以保持保护。"
   },
   "reader": {
     "seeWhoWasTrackingThis": "查看谁在追踪此邮件",
@@ -269,5 +281,33 @@
     "emailContent": "邮件正文",
     "hideEarlierMessages": "隐藏较早的消息",
     "showEarlierMessages": "显示较早的消息"
+  },
+  "protectedMail": {
+    "title": "密码保护的邮件",
+    "sentBy": "{from} 给你发送了这封邮件。请输入对方告诉你的密码来打开。",
+    "hint": "提示：{hint}",
+    "expires": "链接有效期至 {date}。",
+    "password": "密码",
+    "open": "打开邮件",
+    "wrongPassword": "密码不正确。还剩 {left} 次机会。",
+    "locked": "错误次数过多。请一小时后再试。",
+    "networkError": "无法连接 Zinq Mail。请检查网络。",
+    "goneTitle": "此链接已失效",
+    "goneText": "邮件可能已过期或被删除。请让发件人重新发送。",
+    "from": "发件人",
+    "replyNote": "如需回复，请用你自己的邮箱写信给 {email}。"
+  },
+  "contactGroups": {
+    "title": "群组",
+    "help": "在收件人中输入群组名称即可添加所有人。",
+    "newGroup": "新建群组",
+    "name": "群组名称",
+    "emails": "邮箱地址，用逗号分隔",
+    "cancel": "取消",
+    "save": "保存群组",
+    "saveFailed": "无法保存群组，请检查名称。",
+    "emailGroup": "给此群组写邮件",
+    "edit": "编辑群组",
+    "delete": "删除群组"
   }
 }

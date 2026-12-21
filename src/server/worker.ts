@@ -126,6 +126,12 @@ async function main() {
           const { getBlobStorage } = await import("../lib/storage/blob");
           await cleanupBigFiles(getDb(), getBlobStorage());
         });
+        // Expired password-protected emails are deleted.
+        await runStep("protected-mail cleanup", async () => {
+          const { cleanupProtectedMessages } = await import("../lib/mail/protected-mail");
+          const { getBlobStorage } = await import("../lib/storage/blob");
+          await cleanupProtectedMessages(getDb(), getBlobStorage());
+        });
         await runStep("org purge", () => purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain));
       }
       // Every hour in the first week of a month: monthly privacy emails (each sent once).

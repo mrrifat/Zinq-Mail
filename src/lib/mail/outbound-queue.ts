@@ -214,18 +214,20 @@ export async function deliverViaTransport(
       raw = Buffer.concat([Buffer.from(`${folded}\r\n`, "latin1"), raw]);
     }
   } else {
+    // Pictures placed in the message go out as embedded images, not data URLs.
+    const embedded = embedDataImages(payload.htmlBody || "");
     raw = await new MailComposer({
       from: payload.fromName ? `"${payload.fromName}" <${payload.fromEmail}>` : payload.fromEmail,
       to: payload.to.length ? payload.to : payload.cc.length ? undefined : payload.recipients,
       cc: payload.cc.length ? payload.cc : undefined,
       subject: payload.subject || "(No subject)",
       text: payload.textBody,
-      html: payload.htmlBody || undefined,
+      html: embedded.html || undefined,
       messageId: payload.messageIdHeader,
       inReplyTo: payload.inReplyTo || undefined,
       references: payload.references || payload.inReplyTo || undefined,
       replyTo: payload.replyTo || undefined,
-      attachments: payload.attachments,
+      attachments: [...payload.attachments, ...embedded.attachments],
       headers: extraHeaders,
     })
       .compile()
@@ -251,6 +253,29 @@ export async function deliverViaTransport(
   }
 
   return deliverRawMime(payload, raw, route, relayHost, encrypted);
+}
+
+/** Moves data-URL pictures out of the HTML into embedded (cid) attachments. */
+export function embedDataImages(html: string): {
+  html: string;
+  attachments: Array<{ filename: string; content: Buffer; contentType: string; cid: string }>;
+} {
+  const attachments: Array<{ filename: string; content: Buffer; contentType: string; cid: string }> = [];
+  const out = html.replace(
+    /(<img\b[^>]*?\bsrc=)(["'])data:(image\/(?:png|jpe?g|gif|webp));base64,([A-Za-z0-9+/=\s]+)\2/gi,
+    (_whole, pre: string, q: string, type: string, data: string) => {
+      const cid = `${crypto.randomUUID()}@zinq`;
+      const ext = type.split("/")[1].replace("jpeg", "jpg");
+      attachments.push({
+        filename: `picture-${attachments.length + 1}.${ext}`,
+        content: Buffer.from(data.replace(/\s+/g, ""), "base64"),
+        contentType: type,
+        cid,
+      });
+      return `${pre}${q}cid:${cid}${q}`;
+    }
+  );
+  return { html: out, attachments };
 }
 
 /** Removes the Bcc header from a finished message so hidden recipients stay hidden. */

@@ -25,7 +25,18 @@ export async function DELETE(
     );
   }
 
-  return NextResponse.json({ ok: true, restored: result.message });
+  // An undone password-protected email: its stored copy goes too.
+  if (result.message?.protectedToken) {
+    const { deleteProtectedByToken } = await import("@/lib/mail/protected-mail");
+    const { getBlobStorage } = await import("@/lib/storage/blob");
+    await deleteProtectedByToken(getDb(), getBlobStorage(), user.id, result.message.protectedToken);
+  }
+  const { protectedToken: _token, ...restored } = result.message || ({} as NonNullable<typeof result.message>);
+  void _token;
+  return NextResponse.json({
+    ok: true,
+    restored: result.message ? { ...restored, protected: Boolean(result.message.protectedToken) } : undefined,
+  });
 }
 
 const patchSchema = z.object({

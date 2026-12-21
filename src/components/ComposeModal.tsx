@@ -23,10 +23,22 @@ import {
   PenLine,
   Globe,
   Link as LinkIcon,
+  Image as ImageIcon,
+  Lock,
 } from "lucide-react";
 import { clockAtOffset, formatOffset, isNightAt, nextHourAtOffset } from "@/lib/mail/recipient-time";
 import { formatFileSize } from "@/lib/mail/files-view";
-import { composeForwardHtml, composeTextToHtml, initialComposeBody, pickSignature, quoteStart, swapSignature } from "@/lib/mail/quote";
+import {
+  applyInlineImagesHtml,
+  composeForwardHtml,
+  composeTextToHtml,
+  initialComposeBody,
+  inlineImagesAsText,
+  inlineImageToken,
+  pickSignature,
+  quoteStart,
+  swapSignature,
+} from "@/lib/mail/quote";
 import { signatureHtml, type SignatureDesign } from "@/lib/mail/signature-design";
 import { AiWriterPanel, splitComposeBody, useAiWriterStatus } from "./AiWriterPanel";
 import { EmailAutocompleteInput } from "./EmailAutocompleteInput";
@@ -48,6 +60,8 @@ export interface ComposeInitialData {
   inReplyTo?: string;
   threadId?: string;
   draftId?: string;
+  /** An undone send that was password-protected: ask for the password again. */
+  protect?: boolean;
   /** Files to start with (a reopened draft, or a send that was undone). */
   attachments?: Array<{ filename: string; contentType: string; size: number; contentBase64: string }>;
 }
@@ -283,6 +297,11 @@ export function ComposeModal({
   const [showScheduleMenu, setShowScheduleMenu] = useState(false);
   const [customSendAt, setCustomSendAt] = useState("");
   const [followUpDays, setFollowUpDays] = useState<number>(0);
+  // Password protection for people outside Zinq.
+  const [protectOn, setProtectOn] = useState(Boolean(initial?.protect));
+  const [protectPassword, setProtectPassword] = useState("");
+  const [protectHint, setProtectHint] = useState("");
+  const [protectDays, setProtectDays] = useState<1 | 7 | 30>(7);
   const [followUpAllowed, setFollowUpAllowed] = useState(false);
 
   // Templates menu
@@ -395,6 +414,38 @@ export function ComposeModal({
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     await addFiles(files);
+  }
+
+  // Pictures inside the message: kept here, written into the text as tokens.
+  const [inlineImages, setInlineImages] = useState<Map<number, { contentType: string; contentBase64: string }>>(
+    () => new Map()
+  );
+  const nextImageRef = useRef(1);
+  const pictureInputRef = useRef<HTMLInputElement>(null);
+  async function insertPictures(files: File[]) {
+    const others: File[] = [];
+    const tokens: string[] = [];
+    const added: Array<[number, { contentType: string; contentBase64: string }]> = [];
+    for (const file of files) {
+      if (!/^image\/(png|jpe?g|gif|webp)$/i.test(file.type) || file.size > 3 * 1024 * 1024) {
+        others.push(file);
+        continue;
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const n = nextImageRef.current++;
+      added.push([n, { contentType: file.type, contentBase64: btoa(bin) }]);
+      tokens.push(inlineImageToken(file.name || "picture", n));
+    }
+    if (added.length) {
+      setInlineImages((prev) => new Map([...prev, ...added]));
+      const el = textareaRef.current;
+      const at = el ? el.selectionStart : body.length;
+      const insert = `\n${tokens.join("\n")}\n`;
+      setBody((prev) => prev.slice(0, at) + insert + prev.slice(at));
+    }
+    if (others.length) await addFiles(others);
   }
 
   // Files dropped on the window or pasted into the message are attached too.
@@ -594,6 +645,10 @@ export function ComposeModal({
       return;
     }
     const toList = parseEmailList(to);
+    if (!isDraft && protectOn && protectPassword.length < 8) {
+      setError(t("protectNeedsPassword"));
+      return;
+    }
     if (!isDraft && toList.length === 0) {
       setError("Please enter at least one valid recipient email");
       return;
@@ -622,10 +677,12 @@ export function ComposeModal({
       const designedSig = signatures.find((s) => s.design && s.design.style !== "plain" && s.content.trim() === sigText);
       const designedHtml = signatureHtml(designedSig?.design);
       const designed = designedHtml ? { text: sigText, html: designedHtml } : undefined;
-      const htmlBody =
+      const htmlBody = applyInlineImagesHtml(
         (initial?.forwardHtml && initial.quotedText
           ? composeForwardHtml(body, { quotedText: initial.quotedText, html: initial.forwardHtml }, designed)
-          : null) ?? composeTextToHtml(body, designed);
+          : null) ?? composeTextToHtml(body, designed),
+        inlineImages
+      );
 
       const useUndo = !isDraft && !sendAt && undoSendSeconds > 0 && Boolean(onUndoPending);
 
@@ -638,7 +695,7 @@ export function ComposeModal({
           cc: parseEmailList(cc),
           bcc: parseEmailList(bcc),
           subject: subject.trim() || "(No subject)",
-          textBody: body,
+          textBody: inlineImagesAsText(body),
           htmlBody: `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6">${htmlBody}</div>`,
           inReplyTo: initial?.inReplyTo,
           threadId: initial?.threadId,
@@ -647,6 +704,9 @@ export function ComposeModal({
           sendAt,
           undoSeconds: useUndo ? undoSendSeconds : 0,
           ...(followUpDays > 0 && !isDraft ? { followUpDays } : {}),
+          ...(protectOn && !isDraft
+            ? { protect: { password: protectPassword, hint: protectHint.trim() || undefined, days: protectDays } }
+            : {}),
           attachments,
         }),
       });
@@ -894,7 +954,7 @@ export function ComposeModal({
               const files = Array.from(e.clipboardData.files || []);
               if (!files.length) return;
               e.preventDefault();
-              void addFiles(files);
+              void insertPictures(files);
             }}
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -961,6 +1021,54 @@ export function ComposeModal({
             </div>
           )}
 
+          {/* Password protection for people outside Zinq */}
+          {protectOn && (
+            <div
+              style={{ borderColor: "var(--env-card-border)" }}
+              className="px-4 py-2 border-t space-y-2 bg-[var(--env-card-bg)] text-[12px]"
+            >
+              <div className="font-medium inline-flex items-center gap-1.5">
+                <Lock className="h-3.5 w-3.5" /> {t("protectTitle")}
+              </div>
+              {initial?.protect && !protectPassword && (
+                <div className="text-[#B45309]">{t("protectRestored")}</div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={protectPassword}
+                  onChange={(e) => setProtectPassword(e.target.value)}
+                  placeholder={t("protectPassword")}
+                  aria-label={t("protectPassword")}
+                  className="h-8 flex-1 min-w-[10rem] rounded-md border border-[var(--env-card-border)] bg-transparent px-2 zinq-input-focus"
+                />
+                <input
+                  type="text"
+                  value={protectHint}
+                  maxLength={120}
+                  onChange={(e) => setProtectHint(e.target.value)}
+                  placeholder={t("protectHint")}
+                  aria-label={t("protectHint")}
+                  className="h-8 flex-1 min-w-[8rem] rounded-md border border-[var(--env-card-border)] bg-transparent px-2 zinq-input-focus"
+                />
+                <label className="inline-flex items-center gap-1 text-[var(--env-muted)]">
+                  {t("protectDays")}
+                  <select
+                    value={protectDays}
+                    onChange={(e) => setProtectDays(Number(e.target.value) as 1 | 7 | 30)}
+                    className="h-8 rounded-md border border-[var(--env-card-border)] bg-transparent px-1 text-current"
+                  >
+                    <option value={1}>{t("days1")}</option>
+                    <option value={7}>{t("days7")}</option>
+                    <option value={30}>{t("days30")}</option>
+                  </select>
+                </label>
+              </div>
+              <div className="text-[var(--env-muted)]">{t("protectNote")}</div>
+            </div>
+          )}
+
           {/* Formatting row (hidden by default, toggled by Aa) */}
           {showFormatting && (
             <div
@@ -1012,6 +1120,27 @@ export function ComposeModal({
               >
                 <Link2 className="h-3.5 w-3.5" />
               </button>
+              <button
+                type="button"
+                onClick={() => pictureInputRef.current?.click()}
+                className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                title={t("insertPicture")}
+                aria-label={t("insertPicture")}
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+              </button>
+              <input
+                ref={pictureInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/gif,image/webp"
+                multiple
+                hidden
+                onChange={(e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  void insertPictures(files);
+                }}
+              />
             </div>
           )}
 
@@ -1168,6 +1297,21 @@ export function ComposeModal({
                 aria-label={t("formattingOptions")}
                 aria-pressed={showFormatting}
               >{t("aa")}</button>
+
+              <button
+                type="button"
+                onClick={() => setProtectOn((v) => !v)}
+                className={`h-8 px-2 rounded-md transition cursor-pointer ${
+                  protectOn
+                    ? "bg-[var(--env-row-hover)] text-current"
+                    : "text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)]"
+                }`}
+                title={t("protect")}
+                aria-label={t("protect")}
+                aria-pressed={protectOn}
+              >
+                <Lock className="h-3.5 w-3.5" />
+              </button>
 
               {aiStatus?.available && (
                 <button

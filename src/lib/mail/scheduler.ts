@@ -25,6 +25,9 @@ export interface ScheduleInput {
   }>;
   sendAt: string;
   kind: "scheduled" | "undo";
+  /** Password-protected email: its link token and the notice outside recipients get. */
+  protectedToken?: string;
+  protectedNotice?: { text: string; html: string };
 }
 
 export function scheduleOutgoingMessage(input: ScheduleInput): {
@@ -40,8 +43,8 @@ export function scheduleOutgoingMessage(input: ScheduleInput): {
     `INSERT INTO scheduled_messages (
       id, user_id, from_email, from_name, to_emails, cc_emails, bcc_emails,
       subject, text_body, html_body, in_reply_to, thread_id, attachments_json,
-      send_at, kind, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`
+      send_at, kind, status, protected_token, protected_text, protected_html
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
   ).run(
     id,
     input.userId,
@@ -57,7 +60,10 @@ export function scheduleOutgoingMessage(input: ScheduleInput): {
     input.threadId || "",
     JSON.stringify(input.attachments || []),
     sendAtIso,
-    input.kind
+    input.kind,
+    input.protectedToken || "",
+    input.protectedNotice?.text || "",
+    input.protectedNotice?.html || ""
   );
 
   return { id, sendAt: sendAtIso, kind: input.kind };
@@ -78,6 +84,7 @@ export function cancelScheduledMessage(
     inReplyTo: string;
     threadId: string;
     attachments: NonNullable<ScheduleInput["attachments"]>;
+    protectedToken: string;
   };
 } {
   const db = getDb();
@@ -109,6 +116,7 @@ export function cancelScheduledMessage(
       inReplyTo: (row.in_reply_to as string) || "",
       threadId: (row.thread_id as string) || "",
       attachments: JSON.parse((row.attachments_json as string) || "[]") as NonNullable<ScheduleInput["attachments"]>,
+      protectedToken: String(row.protected_token || ""),
     },
   };
 }
@@ -248,6 +256,14 @@ export async function processDueScheduledMessages(limit = 20): Promise<number> {
           inReplyTo: (row.in_reply_to as string) || undefined,
           threadId: (row.thread_id as string) || undefined,
           attachments: attachments.length > 0 ? attachments : undefined,
+          ...(row.protected_token
+            ? {
+                protectedNotice: {
+                  text: String(row.protected_text || ""),
+                  html: String(row.protected_html || ""),
+                },
+              }
+            : {}),
         });
 
         for (const addr of [...to, ...cc, ...bcc]) {

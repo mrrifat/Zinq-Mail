@@ -10,6 +10,9 @@ import { getSessionUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail/sender";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { sealIfZk } from "@/lib/crypto/zk";
+import { hasStorageCapacity } from "@/lib/mail/message-cleanup";
+import { createProtectedMessage, protectedNotice as protectedNoticeFor } from "@/lib/mail/protected-mail";
+import { publicOrigin } from "@/lib/site/gate";
 import { canSendAs } from "@/lib/mail/mail-auth";
 import { canSendAsDelegate, getDelegation } from "@/lib/mail/delegation";
 import { recordSenderMeta } from "@/lib/mail/sender-meta";
@@ -519,6 +522,14 @@ const sendSchema = z.object({
   sendAt: z.string().optional(),
   undoSeconds: z.number().int().min(0).max(30).optional(),
   followUpDays: z.number().int().min(1).max(30).optional(),
+  /** Password-protect the email for people outside Zinq. */
+  protect: z
+    .object({
+      password: z.string().min(8).max(200),
+      hint: z.string().max(120).optional(),
+      days: z.union([z.literal(1), z.literal(7), z.literal(30)]).default(7),
+    })
+    .optional(),
   attachments: z
     .array(
       z.object({
@@ -585,14 +596,16 @@ export async function POST(req: NextRequest) {
     }
 
     if (data.isDraft) {
-      const draftId = data.draftId || crypto.randomUUID();
+      let draftId = data.draftId || crypto.randomUUID();
       const snippet = (
         data.textBody.trim() ||
         data.htmlBody.replace(/<[^>]+>/g, " ").trim()
       ).slice(0, 140);
 
+      // Only your own draft can be updated; an unknown id starts a new draft.
+      let updated = false;
       if (data.draftId) {
-        db.prepare(
+        const res = db.prepare(
           `UPDATE messages
            SET from_email = ?, to_emails = ?, cc_emails = ?, bcc_emails = ?, subject = ?, snippet = ?, text_body = ?, html_body = ?,
                in_reply_to = ?
@@ -609,8 +622,11 @@ export async function POST(req: NextRequest) {
           data.inReplyTo || "",
           draftId,
           user.id
-        );
-      } else {
+        ) as { changes?: number | bigint };
+        updated = Number(res.changes ?? 0) > 0;
+        if (!updated) draftId = crypto.randomUUID();
+      }
+      if (!updated) {
         db.prepare(
           `INSERT INTO messages (
             id, user_id, thread_id, folder, from_email, from_name,
@@ -633,8 +649,19 @@ export async function POST(req: NextRequest) {
           data.inReplyTo || ""
         );
       }
-      // Files go with the draft when the editor sends them (only when they changed).
-      if (data.attachments) await replaceDraftAttachments(db, draftId, data.attachments);
+      // Files go with the draft when the editor sends them (only when they changed),
+      // within the same size and storage limits as sending.
+      if (data.attachments) {
+        const bytes = data.attachments.reduce((n, a) => n + Math.floor((a.contentBase64.length * 3) / 4), 0);
+        const room = hasStorageCapacity(db, user.id, bytes);
+        if (bytes > 25 * 1024 * 1024 || !room.ok) {
+          return NextResponse.json(
+            { draftId, error: room.ok ? "Draft saved without its files: they are over 25 MB." : room.reason },
+            { status: 200 }
+          );
+        }
+        await replaceDraftAttachments(db, draftId, data.attachments);
+      }
       await sealIfZk(db, user.id, draftId);
 
       return NextResponse.json({ draftId });
@@ -666,6 +693,39 @@ export async function POST(req: NextRequest) {
     const htmlBody =
       data.htmlBody || `<p>${data.textBody.replace(/\n/g, "<br/>")}</p>`;
 
+    // Password-protected: store the real email encrypted with the password;
+    // people outside Zinq get a short email with a link to open it.
+    let protectedToken = "";
+    let protectedNotice: { text: string; html: string } | undefined;
+    if (data.protect) {
+      const made = await createProtectedMessage(db, getBlobStorage(), {
+        userId: user.id,
+        password: data.protect.password,
+        hint: data.protect.hint,
+        days: data.protect.days,
+        content: {
+          subject: data.subject || "(No subject)",
+          fromEmail: effectiveFrom,
+          fromName: user.name,
+          text: data.textBody,
+          html: htmlBody,
+          attachments: (data.attachments || []).map((a) => ({
+            filename: a.filename,
+            contentType: a.contentType,
+            contentBase64: a.contentBase64,
+          })),
+        },
+      });
+      protectedToken = made.token;
+      protectedNotice = protectedNoticeFor({
+        link: `${publicOrigin(req)}/s/${made.token}`,
+        fromName: user.name,
+        fromEmail: effectiveFrom,
+        hint: data.protect.hint,
+        expiresAt: made.expiresAt,
+      });
+    }
+
     // Scheduled Send
     if (data.sendAt) {
       const dt = new Date(data.sendAt);
@@ -691,6 +751,8 @@ export async function POST(req: NextRequest) {
           attachments: data.attachments,
           sendAt: dt.toISOString(),
           kind: "scheduled",
+          protectedToken,
+          protectedNotice,
         });
         removeDraft();
         return NextResponse.json({
@@ -721,6 +783,8 @@ export async function POST(req: NextRequest) {
         attachments: data.attachments,
         sendAt,
         kind: "undo",
+        protectedToken,
+        protectedNotice,
       });
       removeDraft();
       return NextResponse.json({
@@ -744,6 +808,7 @@ export async function POST(req: NextRequest) {
       inReplyTo: data.inReplyTo,
       threadId: data.threadId,
       attachments: data.attachments,
+      protectedNotice,
     });
     removeDraft();
 

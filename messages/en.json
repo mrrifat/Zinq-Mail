@@ -259,7 +259,19 @@
     "discard": "Discard",
     "timeForRecipient": "It's {time} for {name}",
     "yourTimeWithOffset": "{time} your time · {offset}",
-    "timeForThem": "{time} for them"
+    "timeForThem": "{time} for them",
+    "insertPicture": "Insert picture",
+    "protect": "Password-protect",
+    "protectTitle": "Password-protect for people outside Zinq",
+    "protectPassword": "Password (8+ characters)",
+    "protectHint": "Hint (optional)",
+    "protectDays": "Link works for",
+    "days1": "1 day",
+    "days7": "7 days",
+    "days30": "30 days",
+    "protectNote": "People outside Zinq get a link and need this password to read the email and its files. Share the password another way, like a call or text.",
+    "protectNeedsPassword": "Enter a password of at least 8 characters, or turn off password protection.",
+    "protectRestored": "This email was password-protected. Enter the password again to keep it protected."
   },
   "reader": {
     "seeWhoWasTrackingThis": "See who was tracking this email",
@@ -920,5 +932,33 @@
       "securityApps": "Security and apps",
       "dataDevelopers": "Data and developers"
     }
+  },
+  "protectedMail": {
+    "title": "Password-protected email",
+    "sentBy": "{from} sent you this email. Enter the password they gave you to open it.",
+    "hint": "Hint: {hint}",
+    "expires": "The link works until {date}.",
+    "password": "Password",
+    "open": "Open email",
+    "wrongPassword": "That password isn't right. {left} tries left.",
+    "locked": "Too many wrong tries. Try again in an hour.",
+    "networkError": "Couldn't reach Zinq Mail. Check your connection and try again.",
+    "goneTitle": "This link doesn't work anymore",
+    "goneText": "The email may have expired or been removed. Ask the sender to send it again.",
+    "from": "From",
+    "replyNote": "To reply, write to {email} from your own email."
+  },
+  "contactGroups": {
+    "title": "Groups",
+    "help": "Type a group's name in To to add everyone.",
+    "newGroup": "New group",
+    "name": "Group name",
+    "emails": "Email addresses, separated by commas",
+    "cancel": "Cancel",
+    "save": "Save group",
+    "saveFailed": "Couldn't save the group. Check the name and try again.",
+    "emailGroup": "Email this group",
+    "edit": "Edit group",
+    "delete": "Delete group"
   }
 }

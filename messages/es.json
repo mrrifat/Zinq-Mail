@@ -252,7 +252,19 @@
     "noTemplatesSavedYet": "Aún no hay plantillas guardadas.",
     "saveDraftAsTemplate": "Guardar borrador como plantilla...",
     "saveTemplate": "Guardar plantilla",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "insertPicture": "Insertar imagen",
+    "protect": "Proteger con contraseña",
+    "protectTitle": "Proteger con contraseña para personas fuera de Zinq",
+    "protectPassword": "Contraseña (8+ caracteres)",
+    "protectHint": "Pista (opcional)",
+    "protectDays": "El enlace dura",
+    "days1": "1 día",
+    "days7": "7 días",
+    "days30": "30 días",
+    "protectNote": "Las personas fuera de Zinq reciben un enlace y necesitan esta contraseña. Compártela por otro medio, como una llamada o un SMS.",
+    "protectNeedsPassword": "Escribe una contraseña de al menos 8 caracteres o desactiva la protección.",
+    "protectRestored": "Este correo estaba protegido. Escribe de nuevo la contraseña para mantenerlo protegido."
   },
   "reader": {
     "seeWhoWasTrackingThis": "Ver quién estaba rastreando este correo",
@@ -269,5 +281,33 @@
     "emailContent": "Contenido del correo",
     "hideEarlierMessages": "Ocultar mensajes anteriores",
     "showEarlierMessages": "Mostrar mensajes anteriores"
+  },
+  "protectedMail": {
+    "title": "Correo protegido con contraseña",
+    "sentBy": "{from} te envió este correo. Escribe la contraseña que te dieron para abrirlo.",
+    "hint": "Pista: {hint}",
+    "expires": "El enlace funciona hasta {date}.",
+    "password": "Contraseña",
+    "open": "Abrir correo",
+    "wrongPassword": "La contraseña no es correcta. Quedan {left} intentos.",
+    "locked": "Demasiados intentos fallidos. Vuelve a intentarlo en una hora.",
+    "networkError": "No se pudo conectar con Zinq Mail. Revisa tu conexión.",
+    "goneTitle": "Este enlace ya no funciona",
+    "goneText": "Puede que el correo haya caducado o se haya eliminado. Pide al remitente que lo envíe de nuevo.",
+    "from": "De",
+    "replyNote": "Para responder, escribe a {email} desde tu propio correo."
+  },
+  "contactGroups": {
+    "title": "Grupos",
+    "help": "Escribe el nombre de un grupo en Para para añadir a todos.",
+    "newGroup": "Nuevo grupo",
+    "name": "Nombre del grupo",
+    "emails": "Direcciones de correo, separadas por comas",
+    "cancel": "Cancelar",
+    "save": "Guardar grupo",
+    "saveFailed": "No se pudo guardar el grupo. Revisa el nombre.",
+    "emailGroup": "Escribir a este grupo",
+    "edit": "Editar grupo",
+    "delete": "Eliminar grupo"
   }
 }

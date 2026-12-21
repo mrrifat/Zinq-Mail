@@ -15,6 +15,7 @@ import {
   Phone,
 } from "lucide-react";
 import type { ContactItem } from "@/lib/types";
+import { ContactGroupsPanel } from "./ContactGroupsPanel";
 
 interface ContactsModalProps {
   onClose: () => void;
@@ -324,6 +325,8 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
             </div>
           </form>
         )}
+
+        <ContactGroupsPanel onComposeTo={(emails) => onComposeTo(emails)} />
 
         {/* List */}
         <div className="flex-1 overflow-y-auto divide-y divide-[var(--env-card-border)]">

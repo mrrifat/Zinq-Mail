@@ -1031,6 +1031,16 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "messages", "references_header", "TEXT NOT NULL DEFAULT ''");
     },
   },
+  {
+    version: 21,
+    name: "021_scheduled_protected_notice",
+    up(db) {
+      // A password-protected email waiting to send keeps the notice outside people get.
+      addColumnIfMissing(db, "scheduled_messages", "protected_token", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(db, "scheduled_messages", "protected_text", "TEXT NOT NULL DEFAULT ''");
+      addColumnIfMissing(db, "scheduled_messages", "protected_html", "TEXT NOT NULL DEFAULT ''");
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {

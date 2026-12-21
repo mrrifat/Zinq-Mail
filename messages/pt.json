@@ -252,7 +252,19 @@
     "noTemplatesSavedYet": "Nenhum modelo salvo ainda.",
     "saveDraftAsTemplate": "Salvar rascunho como modelo...",
     "saveTemplate": "Salvar modelo",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "insertPicture": "Inserir imagem",
+    "protect": "Proteger com senha",
+    "protectTitle": "Proteger com senha para pessoas fora do Zinq",
+    "protectPassword": "Senha (8+ caracteres)",
+    "protectHint": "Dica (opcional)",
+    "protectDays": "O link dura",
+    "days1": "1 dia",
+    "days7": "7 dias",
+    "days30": "30 dias",
+    "protectNote": "Pessoas fora do Zinq recebem um link e precisam desta senha. Compartilhe a senha por outro meio, como ligação ou SMS.",
+    "protectNeedsPassword": "Digite uma senha com pelo menos 8 caracteres ou desative a proteção.",
+    "protectRestored": "Este e-mail estava protegido. Digite a senha de novo para mantê-lo protegido."
   },
   "reader": {
     "seeWhoWasTrackingThis": "Ver quem estava rastreando este e-mail",
@@ -269,5 +281,33 @@
     "emailContent": "Conteúdo do e-mail",
     "hideEarlierMessages": "Ocultar mensagens anteriores",
     "showEarlierMessages": "Mostrar mensagens anteriores"
+  },
+  "protectedMail": {
+    "title": "E-mail protegido por senha",
+    "sentBy": "{from} enviou este e-mail. Digite a senha que recebeu para abri-lo.",
+    "hint": "Dica: {hint}",
+    "expires": "O link funciona até {date}.",
+    "password": "Senha",
+    "open": "Abrir e-mail",
+    "wrongPassword": "Senha incorreta. Restam {left} tentativas.",
+    "locked": "Muitas tentativas erradas. Tente novamente em uma hora.",
+    "networkError": "Não foi possível acessar o Zinq Mail. Verifique sua conexão.",
+    "goneTitle": "Este link não funciona mais",
+    "goneText": "O e-mail pode ter expirado ou sido removido. Peça ao remetente para enviar de novo.",
+    "from": "De",
+    "replyNote": "Para responder, escreva para {email} a partir do seu próprio e-mail."
+  },
+  "contactGroups": {
+    "title": "Grupos",
+    "help": "Digite o nome de um grupo em Para para adicionar todos.",
+    "newGroup": "Novo grupo",
+    "name": "Nome do grupo",
+    "emails": "Endereços de e-mail, separados por vírgulas",
+    "cancel": "Cancelar",
+    "save": "Salvar grupo",
+    "saveFailed": "Não foi possível salvar o grupo. Verifique o nome.",
+    "emailGroup": "Escrever para este grupo",
+    "edit": "Editar grupo",
+    "delete": "Excluir grupo"
   }
 }

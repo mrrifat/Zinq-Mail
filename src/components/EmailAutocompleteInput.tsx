@@ -6,8 +6,10 @@ import { Star, Users, Clock } from "lucide-react";
 interface Suggestion {
   email: string;
   name: string;
-  source: "contact" | "directory" | "recent";
+  source: "contact" | "directory" | "recent" | "group";
   is_favorite?: number;
+  /** A contact group: every address it fills in. */
+  members?: string[];
 }
 
 interface EmailAutocompleteInputProps {
@@ -83,7 +85,9 @@ export function EmailAutocompleteInput({
 
   function selectSuggestion(s: Suggestion) {
     const prefix = parts.slice(0, -1).map((p) => p.trim()).filter(Boolean);
-    const next = [...prefix, s.email].join(", ") + ", ";
+    const picked = s.source === "group" ? s.members || [] : [s.email];
+    const have = new Set(prefix.map((p) => p.toLowerCase()));
+    const next = [...prefix, ...picked.filter((e) => !have.has(e.toLowerCase()))].join(", ") + ", ";
     onChange(next);
     setOpen(false);
   }
@@ -147,7 +151,11 @@ export function EmailAutocompleteInput({
                 <div className="font-medium truncate">
                   {s.name || s.email}
                 </div>
-                {s.name && (
+                {s.source === "group" ? (
+                  <div className="text-[11px] text-[var(--env-muted)] truncate">
+                    {(s.members || []).join(", ")}
+                  </div>
+                ) : s.name && (
                   <div className="text-[11px] text-[var(--env-muted)] truncate font-mono">
                     {s.email}
                   </div>
@@ -156,12 +164,12 @@ export function EmailAutocompleteInput({
               <span className="text-[10px] text-[var(--env-muted)] flex items-center gap-1 shrink-0">
                 {s.is_favorite ? (
                   <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                ) : s.source === "directory" ? (
+                ) : s.source === "directory" || s.source === "group" ? (
                   <Users className="w-3 h-3" />
                 ) : s.source === "recent" ? (
                   <Clock className="w-3 h-3" />
                 ) : null}
-                {s.source}
+                {s.source === "group" ? (s.members || []).length : s.source}
               </span>
             </button>
           ))}

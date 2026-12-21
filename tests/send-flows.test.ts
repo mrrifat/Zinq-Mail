@@ -158,3 +158,142 @@ test("reply: the quote keeps the original email's links and layout", () => {
   assert.ok(out?.startsWith("Thanks!"));
   assert.ok(out?.includes("example.com"));
 });
+
+test("compose: pictures in the message become embedded images", async () => {
+  const q = require("../src/lib/mail/quote") as typeof import("../src/lib/mail/quote");
+  const png = Buffer.from("89504e470d0a1a0a", "hex").toString("base64");
+  const body = `Look:\n${q.inlineImageToken("cat.png", 1)}\nBye`;
+  const html = q.applyInlineImagesHtml(q.composeTextToHtml(body), new Map([[1, { contentType: "image/png", contentBase64: png }]]));
+  assert.match(html, /<img src="data:image\/png;base64,/);
+  assert.equal(q.inlineImagesAsText(body), "Look:\n[image: cat.png]\nBye");
+  assert.ok(!q.applyInlineImagesHtml(q.composeTextToHtml(body), new Map()).includes("zinq-img"));
+
+  process.env.MAILGUN_API_KEY = "key-test";
+  const realFetch = globalThis.fetch;
+  let mime = "";
+  globalThis.fetch = (async (_url: string, init: { body: FormData }) => {
+    mime = await (init.body.get("message") as Blob).text();
+    return new Response("{}", { status: 200 });
+  }) as unknown as typeof fetch;
+  try {
+    await oq.deliverViaTransport({
+      fromEmail: "me@zinq.test",
+      fromName: "Me",
+      recipients: ["out@gmail.test"],
+      to: ["out@gmail.test"],
+      cc: [],
+      bcc: [],
+      subject: "Pic",
+      textBody: "Look",
+      htmlBody: html,
+      messageIdHeader: "<p1@zinq.test>",
+      attachments: [],
+    });
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.MAILGUN_API_KEY;
+  }
+  assert.ok(!mime.includes("data:image/png"));
+  assert.match(mime, /src=(3D)?"cid:/);
+  assert.match(mime, /Content-ID: </i);
+});
+
+test("send: a mail app's message with two senders is rebuilt, not passed on", () => {
+  const { hasSingleSenderIdentity } = require("../src/lib/mail/sender") as typeof import("../src/lib/mail/sender");
+  assert.equal(hasSingleSenderIdentity(Buffer.from("From: a@x.test\r\nTo: b@y.test\r\n\r\nhi")), true);
+  assert.equal(hasSingleSenderIdentity(Buffer.from("From: a@x.test\r\nFrom: ceo@bank.test\r\n\r\nhi")), false);
+  assert.equal(hasSingleSenderIdentity(Buffer.from("From: a@x.test\r\nSender: ceo@bank.test\r\n\r\nhi")), false);
+});
+
+test("protected mail: opens only with the password, locks after ten wrong tries", async () => {
+  const pm = require("../src/lib/mail/protected-mail") as typeof import("../src/lib/mail/protected-mail");
+  const { getBlobStorage } = require("../src/lib/storage/blob") as typeof import("../src/lib/storage/blob");
+  const db = getDb();
+  const blob = getBlobStorage();
+  const made = await pm.createProtectedMessage(db, blob, {
+    userId: "u-protect",
+    password: "correct horse",
+    hint: "our song",
+    days: 7,
+    content: {
+      subject: "Contract",
+      fromEmail: "me@zinq.test",
+      fromName: "Me",
+      text: "Secret terms",
+      html: "<p>Secret terms</p>",
+      attachments: [{ filename: "c.pdf", contentType: "application/pdf", contentBase64: "JVBERg==" }],
+    },
+  });
+  const stored = await blob.get(`protected/u-protect/${made.id}`);
+  assert.ok(stored && !stored.toString("latin1").includes("Secret terms"), "stored encrypted");
+  assert.equal(pm.getProtectedInfo(db, made.token)?.hint, "our song");
+  const ok = await pm.openProtectedMessage(db, blob, made.token, "correct horse");
+  assert.ok(ok.ok && ok.content.text === "Secret terms" && ok.content.attachments.length === 1);
+  let last: Awaited<ReturnType<typeof pm.openProtectedMessage>> | undefined;
+  for (let i = 0; i < 10; i++) last = await pm.openProtectedMessage(db, blob, made.token, "wrong guess");
+  assert.ok(last && !last.ok && last.reason === "locked");
+  const lockedRight = await pm.openProtectedMessage(db, blob, made.token, "correct horse");
+  assert.ok(!lockedRight.ok && lockedRight.reason === "locked");
+  const later = await pm.openProtectedMessage(db, blob, made.token, "correct horse", new Date(Date.now() + 2 * 3600_000));
+  assert.ok(later.ok);
+  assert.equal(await pm.cleanupProtectedMessages(db, blob, new Date(Date.now() + 8 * 86400_000)), 1);
+  assert.equal(pm.getProtectedInfo(db, made.token), null);
+});
+
+test("protected mail: people outside Zinq get only the notice, no content or files", async () => {
+  process.env.MAILGUN_API_KEY = "key-test";
+  const { sendEmail } = require("../src/lib/mail/sender") as typeof import("../src/lib/mail/sender");
+  const db = getDb();
+  const domain = db.prepare("SELECT id, org_id, name FROM domains LIMIT 1").get() as {
+    id: string;
+    org_id: string;
+    name: string;
+  };
+  const userId = crypto.randomUUID();
+  const email = `pro-${userId.slice(0, 8)}@${domain.name}`;
+  db.prepare(
+    `INSERT INTO users (id, email, name, password_hash, domain_id, org_id, role)
+     VALUES (?, ?, 'Pro', 'hash', ?, ?, 'member')`
+  ).run(userId, email, domain.id, domain.org_id);
+  const realFetch = globalThis.fetch;
+  let mime = "";
+  globalThis.fetch = (async (_url: string, init: { body: FormData }) => {
+    mime = await (init.body.get("message") as Blob).text();
+    return new Response("{}", { status: 200 });
+  }) as unknown as typeof fetch;
+  try {
+    await sendEmail({
+      senderUserId: userId,
+      fromEmail: email,
+      fromName: "Pro",
+      to: ["client@outside.test"],
+      subject: "Contract",
+      textBody: "Secret terms",
+      htmlBody: "<p>Secret terms</p>",
+      attachments: [{ filename: "c.pdf", contentType: "application/pdf", size: 4, contentBase64: "JVBERg==" }],
+      protectedNotice: { text: "Open it here: https://x/s/abc", html: "<p>Open it here</p>" },
+    });
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.MAILGUN_API_KEY;
+  }
+  assert.ok(mime.includes("Open it here"));
+  assert.ok(!mime.includes("Secret terms"));
+  assert.ok(!mime.includes("c.pdf"));
+  const sent = db.prepare("SELECT text_body FROM messages WHERE user_id = ? AND folder = 'sent'").get(userId) as {
+    text_body: string;
+  };
+  assert.equal(sent.text_body.startsWith("Secret terms"), true, "your Sent copy keeps the real email");
+});
+
+test("contact groups: one name fills in everyone, only for its owner", () => {
+  const cg = require("../src/lib/contact-groups") as typeof import("../src/lib/contact-groups");
+  const db = getDb();
+  const g = cg.saveContactGroup(db, "owner-1", { name: "Team", emails: ["A@x.test", "b@x.test", "not-an-email", "a@x.test"] });
+  assert.deepEqual(g?.emails, ["a@x.test", "b@x.test"]);
+  assert.equal(cg.listContactGroups(db, "owner-1", "tea")[0]?.emails.length, 2);
+  assert.equal(cg.listContactGroups(db, "someone-else", "tea").length, 0);
+  assert.equal(cg.saveContactGroup(db, "someone-else", { id: g!.id, name: "Mine", emails: [] }), null);
+  assert.equal(cg.deleteContactGroup(db, "someone-else", g!.id), false);
+  assert.equal(cg.deleteContactGroup(db, "owner-1", g!.id), true);
+});

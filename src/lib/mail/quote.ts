@@ -333,3 +333,24 @@ export function pickSignature(choice: SignatureChoice, isReply: boolean): string
   if (isReply && choice.defaultReplySignatureId) return byId(choice.defaultReplySignatureId);
   return byId(choice.defaultNewSignatureId);
 }
+
+/** A picture placed inside the message text: `![name](zinq-img:N)`. */
+const INLINE_IMAGE = /!\[([^\]\n]*)\]\(zinq-img:(\d+)\)/g;
+
+export function inlineImageToken(name: string, n: number): string {
+  return `![${name.replace(/[\]\n]/g, " ")}](zinq-img:${n})`;
+}
+
+/** Turns picture tokens in composed HTML into real pictures (data URLs; sent as embedded images). */
+export function applyInlineImagesHtml(html: string, images: Map<number, { contentType: string; contentBase64: string }>): string {
+  return html.replace(INLINE_IMAGE, (whole, alt: string, n: string) => {
+    const img = images.get(Number(n));
+    if (!img || !/^image\/(png|jpe?g|gif|webp)$/i.test(img.contentType)) return "";
+    return `<img src="data:${img.contentType};base64,${img.contentBase64}" alt="${alt}" style="max-width:100%;height:auto" />`;
+  });
+}
+
+/** The plain-text part shows a short note where each picture sits. */
+export function inlineImagesAsText(body: string): string {
+  return body.replace(INLINE_IMAGE, (_w, alt: string) => `[image: ${alt || "picture"}]`);
+}

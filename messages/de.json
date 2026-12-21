@@ -252,7 +252,19 @@
     "noTemplatesSavedYet": "Noch keine Vorlagen gespeichert.",
     "saveDraftAsTemplate": "Entwurf als Vorlage speichern...",
     "saveTemplate": "Vorlage speichern",
-    "discard": "Verwerfen"
+    "discard": "Verwerfen",
+    "insertPicture": "Bild einfügen",
+    "protect": "Mit Passwort schützen",
+    "protectTitle": "Für Empfänger außerhalb von Zinq mit Passwort schützen",
+    "protectPassword": "Passwort (mind. 8 Zeichen)",
+    "protectHint": "Hinweis (optional)",
+    "protectDays": "Link gültig für",
+    "days1": "1 Tag",
+    "days7": "7 Tage",
+    "days30": "30 Tage",
+    "protectNote": "Empfänger außerhalb von Zinq bekommen einen Link und brauchen dieses Passwort. Teile das Passwort auf anderem Weg, z. B. per Anruf oder SMS.",
+    "protectNeedsPassword": "Gib ein Passwort mit mindestens 8 Zeichen ein oder schalte den Passwortschutz aus.",
+    "protectRestored": "Diese E-Mail war passwortgeschützt. Gib das Passwort erneut ein, um sie geschützt zu lassen."
   },
   "reader": {
     "seeWhoWasTrackingThis": "Sehen, wer diese E-Mail getrackt hat",
@@ -269,5 +281,33 @@
     "emailContent": "E-Mail-Inhalt",
     "hideEarlierMessages": "Frühere Nachrichten ausblenden",
     "showEarlierMessages": "Frühere Nachrichten anzeigen"
+  },
+  "protectedMail": {
+    "title": "Passwortgeschützte E-Mail",
+    "sentBy": "{from} hat dir diese E-Mail geschickt. Gib das Passwort ein, das du bekommen hast.",
+    "hint": "Hinweis: {hint}",
+    "expires": "Der Link funktioniert bis {date}.",
+    "password": "Passwort",
+    "open": "E-Mail öffnen",
+    "wrongPassword": "Das Passwort stimmt nicht. Noch {left} Versuche.",
+    "locked": "Zu viele falsche Versuche. Versuch es in einer Stunde wieder.",
+    "networkError": "Zinq Mail ist nicht erreichbar. Prüfe deine Verbindung.",
+    "goneTitle": "Dieser Link funktioniert nicht mehr",
+    "goneText": "Die E-Mail ist abgelaufen oder wurde entfernt. Bitte den Absender, sie erneut zu senden.",
+    "from": "Von",
+    "replyNote": "Zum Antworten schreib von deiner eigenen E-Mail an {email}."
+  },
+  "contactGroups": {
+    "title": "Gruppen",
+    "help": "Gib den Gruppennamen bei An ein, um alle hinzuzufügen.",
+    "newGroup": "Neue Gruppe",
+    "name": "Gruppenname",
+    "emails": "E-Mail-Adressen, durch Kommas getrennt",
+    "cancel": "Abbrechen",
+    "save": "Gruppe speichern",
+    "saveFailed": "Gruppe konnte nicht gespeichert werden. Prüfe den Namen.",
+    "emailGroup": "E-Mail an diese Gruppe",
+    "edit": "Gruppe bearbeiten",
+    "delete": "Gruppe löschen"
   }
 }

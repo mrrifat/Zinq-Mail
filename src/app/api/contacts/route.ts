@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { searchAutocompleteContacts } from "@/lib/contacts";
+import { listContactGroups } from "@/lib/contact-groups";
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
@@ -22,7 +23,16 @@ export async function GET(req: NextRequest) {
       q,
       10
     );
-    return NextResponse.json({ suggestions });
+    // Groups come first: picking one fills in all its addresses.
+    const groups = q
+      ? listContactGroups(getDb(), user.id, q).map((g) => ({
+          email: `group:${g.id}`,
+          name: g.name,
+          source: "group" as const,
+          members: g.emails,
+        }))
+      : [];
+    return NextResponse.json({ suggestions: [...groups, ...suggestions] });
   }
 
   const db = getDb();
