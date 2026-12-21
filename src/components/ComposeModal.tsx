@@ -42,6 +42,7 @@ import {
 import { signatureHtml, type SignatureDesign } from "@/lib/mail/signature-design";
 import { AiWriterPanel, splitComposeBody, useAiWriterStatus } from "./AiWriterPanel";
 import { EmailAutocompleteInput } from "./EmailAutocompleteInput";
+import { VisualEditor, type VisualEditorHandle } from "./VisualEditor";
 import type { EmailTemplateItem } from "@/lib/types";
 
 export interface ComposeInitialData {
@@ -99,6 +100,8 @@ interface ComposeModalProps {
   alwaysShowCcBcc?: boolean;
   askNoSubject?: boolean;
   askMissingAttachment?: boolean;
+  /** See-as-you-type editor (Settings > Compose: Rich text). */
+  visualEditor?: boolean;
   perAddressSignatures?: Record<string, string>;
   defaultFromAddress?: string;
   undoSendSeconds?: number;
@@ -155,6 +158,7 @@ export function ComposeModal({
   alwaysShowCcBcc = false,
   askNoSubject = true,
   askMissingAttachment = true,
+  visualEditor = false,
   perAddressSignatures = {},
   defaultFromAddress,
   undoSendSeconds = 5,
@@ -292,6 +296,7 @@ export function ComposeModal({
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<VisualEditorHandle>(null);
 
   // Schedule menu
   const [showScheduleMenu, setShowScheduleMenu] = useState(false);
@@ -425,6 +430,7 @@ export function ComposeModal({
   async function insertPictures(files: File[]) {
     const others: File[] = [];
     const tokens: string[] = [];
+    const names: string[] = [];
     const added: Array<[number, { contentType: string; contentBase64: string }]> = [];
     for (const file of files) {
       if (!/^image\/(png|jpe?g|gif|webp)$/i.test(file.type) || file.size > 3 * 1024 * 1024) {
@@ -437,8 +443,14 @@ export function ComposeModal({
       const n = nextImageRef.current++;
       added.push([n, { contentType: file.type, contentBase64: btoa(bin) }]);
       tokens.push(inlineImageToken(file.name || "picture", n));
+      names.push(file.name || "picture");
     }
-    if (added.length) {
+    if (added.length && visualEditor && editorRef.current) {
+      setInlineImages((prev) => new Map([...prev, ...added]));
+      added.forEach(([n, img], i) =>
+        editorRef.current?.insertImage(n, names[i], `data:${img.contentType};base64,${img.contentBase64}`)
+      );
+    } else if (added.length) {
       setInlineImages((prev) => new Map([...prev, ...added]));
       const el = textareaRef.current;
       const at = el ? el.selectionStart : body.length;
@@ -561,6 +573,11 @@ export function ComposeModal({
       body.slice(0, start) + prefix + selected + suffix + body.slice(end);
     setBody(next);
   }
+
+  // The visual editor edits what you write; the quoted earlier email stays as it is below.
+  const visualQuoteAt = quoteStart(body);
+  const visualOwnText = (visualQuoteAt === -1 ? body : body.slice(0, visualQuoteAt)).replace(/\n+$/, "");
+  const visualQuoted = visualQuoteAt === -1 ? "" : body.slice(visualQuoteAt);
 
   // Closing with the X or Escape keeps the work: anything typed is saved to Drafts.
   const [initialBody] = useState(body);
@@ -948,6 +965,27 @@ export function ComposeModal({
           )}
 
           {/* Body */}
+          {visualEditor ? (
+            <div className="flex-1 w-full overflow-y-auto">
+              <VisualEditor
+                ref={editorRef}
+                value={visualOwnText}
+                onChange={(text) => setBody(text.replace(/\n+$/, "") + (visualQuoted ? `\n\n${visualQuoted}` : ""))}
+                images={inlineImages}
+                placeholder={t("writeYourMessage")}
+                linkPrompt={t("insertLink")}
+                onPasteFiles={(files) => void insertPictures(files)}
+                onSubmitShortcut={() => void handleSubmit(false)}
+              />
+              {visualQuoted && (
+                <div
+                  contentEditable={false}
+                  className="mx-4 mb-4 text-[13px] text-[var(--env-muted)] [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--env-card-border)] [&_blockquote]:pl-3"
+                  dangerouslySetInnerHTML={{ __html: composeTextToHtml(visualQuoted) }}
+                />
+              )}
+            </div>
+          ) : (
           <textarea
             ref={textareaRef}
             onPaste={(e) => {
@@ -967,6 +1005,7 @@ export function ComposeModal({
             placeholder={t("writeYourMessage")}
             className="flex-1 w-full p-4 bg-transparent text-sm text-[var(--env-text)] resize-none focus:outline-none leading-relaxed"
           />
+          )}
 
           {bigUploads.length > 0 && (
             <div className="px-4 py-2 flex flex-wrap gap-2 border-t border-slate-100 dark:border-zinc-800">
@@ -1077,7 +1116,7 @@ export function ComposeModal({
             >
               <button
                 type="button"
-                onClick={() => applyWrap("**")}
+                onClick={() => (visualEditor ? editorRef.current?.format("bold") : applyWrap("**"))}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                 title={t("bold")}
                 aria-label={t("bold")}
@@ -1086,7 +1125,7 @@ export function ComposeModal({
               </button>
               <button
                 type="button"
-                onClick={() => applyWrap("_")}
+                onClick={() => (visualEditor ? editorRef.current?.format("italic") : applyWrap("_"))}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                 title={t("italic")}
                 aria-label={t("italic")}
@@ -1095,7 +1134,7 @@ export function ComposeModal({
               </button>
               <button
                 type="button"
-                onClick={() => applyWrap("\n• ", "")}
+                onClick={() => (visualEditor ? editorRef.current?.format("list") : applyWrap("\n• ", ""))}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                 title={t("bulletList")}
                 aria-label={t("bulletList")}
@@ -1104,7 +1143,7 @@ export function ComposeModal({
               </button>
               <button
                 type="button"
-                onClick={() => applyWrap("\n> ", "")}
+                onClick={() => (visualEditor ? editorRef.current?.format("quote") : applyWrap("\n> ", ""))}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                 title={t("quote")}
                 aria-label={t("quote")}
@@ -1113,7 +1152,7 @@ export function ComposeModal({
               </button>
               <button
                 type="button"
-                onClick={() => applyWrap("[", "](https://)")}
+                onClick={() => (visualEditor ? editorRef.current?.format("link") : applyWrap("[", "](https://)"))}
                 className="p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                 title={t("insertLink")}
                 aria-label={t("insertLink")}

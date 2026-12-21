@@ -565,6 +565,7 @@ export function WebmailApp({
     askNoSubject: boolean;
     askMissingAttachment: boolean;
     defaultReplyMode: "reply" | "reply_all";
+    visualEditor?: boolean;
   }>({
     alwaysShowCcBcc: false,
     askNoSubject: true,
@@ -1343,6 +1344,7 @@ export function WebmailApp({
             askNoSubject: d.preferences.askNoSubject !== false,
             askMissingAttachment: d.preferences.askMissingAttachment !== false,
             defaultReplyMode: d.preferences.defaultReplyMode === "reply_all" ? "reply_all" : "reply",
+            visualEditor: d.preferences.composeFormat !== "plain",
           });
         }
       })
@@ -5810,6 +5812,7 @@ export function WebmailApp({
           defaultReplySignatureId={composePrefs.defaultReplySignatureId}
           signatureOnReply={composePrefs.signatureOnReply}
           alwaysShowCcBcc={composePrefs.alwaysShowCcBcc}
+          visualEditor={Boolean(composePrefs.visualEditor)}
           askNoSubject={composePrefs.askNoSubject}
           askMissingAttachment={composePrefs.askMissingAttachment}
           perAddressSignatures={composePrefs.perAddressSignatures}

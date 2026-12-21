@@ -297,3 +297,32 @@ test("contact groups: one name fills in everyone, only for its owner", () => {
   assert.equal(cg.deleteContactGroup(db, "someone-else", g!.id), false);
   assert.equal(cg.deleteContactGroup(db, "owner-1", g!.id), true);
 });
+
+test("visual editor: what you see turns back into the same message text", () => {
+  const vc = require("../src/lib/mail/visual-compose") as typeof import("../src/lib/mail/visual-compose");
+  type N = import("../src/lib/mail/visual-compose").EditorNode;
+  const txt = (t: string): N => ({ nodeType: 3, nodeName: "#text", textContent: t, childNodes: [] });
+  const el = (name: string, kids: N[], attrs: Record<string, string> = {}): N => ({
+    nodeType: 1,
+    nodeName: name,
+    textContent: null,
+    childNodes: kids,
+    getAttribute: (a: string) => attrs[a] ?? null,
+  });
+  const root = el("DIV", [
+    txt("Hi "),
+    el("B", [txt("Sam")]),
+    txt(","),
+    el("DIV", [txt("See "), el("A", [txt("the plan")], { href: "https://x.test/p" }), txt(" and "), el("I", [txt("soon")])]),
+    el("UL", [el("LI", [txt("one")]), el("LI", [txt("two")])]),
+    el("DIV", [el("IMG", [], { "data-zinq-img": "3", alt: "cat.png" })]),
+    el("BLOCKQUOTE", [txt("old line")]),
+  ]);
+  assert.equal(
+    vc.editorDomToText(root),
+    "Hi **Sam**,\nSee [the plan](https://x.test/p) and _soon_\n• one\n• two\n![cat.png](zinq-img:3)\n> old line"
+  );
+  const html = vc.textToEditorHtml("Hi **Sam**\n![cat.png](zinq-img:3)", new Map([[3, { contentType: "image/png", contentBase64: "AAAA" }]]));
+  assert.match(html, /<strong>Sam<\/strong>/);
+  assert.match(html, /data-zinq-img="3"[^>]*src="data:image\/png;base64,AAAA"/);
+});

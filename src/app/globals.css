@@ -749,3 +749,10 @@ select {
   :root:not([data-motion="subtle"]) :is(.sl-btn-primary, .mk-btn-primary, .btn-zinq-primary, .zinq-press):active,
   :root:not([data-motion="subtle"]) [class*="scale-"]:is(:hover, :active) { transform: none !important; scale: none !important; }
 }
+
+/* Visual compose editor: placeholder while empty. */
+.zinq-visual-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--env-muted);
+  pointer-events: none;
+}
