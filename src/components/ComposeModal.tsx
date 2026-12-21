@@ -1055,6 +1055,8 @@ export function ComposeModal({
           ) : (
           <textarea
             ref={textareaRef}
+            spellCheck
+            autoCapitalize="sentences"
             onPaste={(e) => {
               const files = Array.from(e.clipboardData.files || []);
               if (!files.length) return;

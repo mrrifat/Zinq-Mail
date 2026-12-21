@@ -164,7 +164,7 @@ test("compose: pictures in the message become embedded images", async () => {
   const png = Buffer.from("89504e470d0a1a0a", "hex").toString("base64");
   const body = `Look:\n${q.inlineImageToken("cat.png", 1)}\nBye`;
   const html = q.applyInlineImagesHtml(q.composeTextToHtml(body), new Map([[1, { contentType: "image/png", contentBase64: png }]]));
-  assert.match(html, /<img src="data:image\/png;base64,/);
+  assert.match(html, /<img data-zinq-img="\d+" src="data:image\/png;base64,/);
   assert.equal(q.inlineImagesAsText(body), "Look:\n[image: cat.png]\nBye");
   assert.ok(!q.applyInlineImagesHtml(q.composeTextToHtml(body), new Map()).includes("zinq-img"));
 

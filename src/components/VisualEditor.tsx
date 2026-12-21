@@ -1,7 +1,7 @@
 "use client";
 
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { editorDomToText, textToEditorHtml, type EditorNode } from "@/lib/mail/visual-compose";
+import { editorDomToText, textToEditorHtml, tokensToImages, type EditorNode } from "@/lib/mail/visual-compose";
 import { sanitizeRichHtml } from "@/lib/mail/rich-html";
 
 export type FormatKind =
@@ -70,9 +70,9 @@ export const VisualEditor = forwardRef<
     if (!el || value === lastText.current) return;
     if (initialHtml && !usedInitialHtml.current) {
       usedInitialHtml.current = true;
-      el.innerHTML = sanitizeRichHtml(initialHtml);
+      el.innerHTML = tokensToImages(sanitizeRichHtml(initialHtml), images);
       lastText.current = value;
-      onRichChange?.(value, el.innerHTML);
+      onRichChange?.(value, sanitizeRichHtml(el.innerHTML));
       return;
     }
     el.innerHTML = textToEditorHtml(value, images);
@@ -122,7 +122,9 @@ export const VisualEditor = forwardRef<
   useImperativeHandle(ref, () => ({
     format(kind) {
       restore();
-      document.execCommand("styleWithCSS", false, "true");
+      // Bold, italic, underline and strikethrough as tags, so mail apps that show only text still get *bold* and _italic_.
+      const asTag = kind === "bold" || kind === "italic" || kind === "underline" || kind === "strike";
+      document.execCommand("styleWithCSS", false, asTag ? "false" : "true");
       const cmd = COMMANDS[kind];
       if (cmd) document.execCommand(cmd[0], false, cmd[1]);
       else if (kind === "clear") {
@@ -178,6 +180,9 @@ export const VisualEditor = forwardRef<
       contentEditable
       suppressContentEditableWarning
       role="textbox"
+      spellCheck
+      autoCapitalize="sentences"
+      autoCorrect="on"
       aria-multiline="true"
       aria-label={placeholder}
       data-placeholder={placeholder}

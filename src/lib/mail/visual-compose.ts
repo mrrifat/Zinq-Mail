@@ -14,7 +14,15 @@ export function textToEditorHtml(
   text: string,
   images: Map<number, { contentType: string; contentBase64: string }>
 ): string {
-  return composeTextToHtml(text).replace(TOKEN, (_w, alt: string, n: string) => {
+  return tokensToImages(composeTextToHtml(text), images);
+}
+
+/** Picture tokens in editor HTML shown as the real pictures. */
+export function tokensToImages(
+  html: string,
+  images: Map<number, { contentType: string; contentBase64: string }>
+): string {
+  return html.replace(TOKEN, (_w, alt: string, n: string) => {
     const img = images.get(Number(n));
     const src = img ? `data:${img.contentType};base64,${img.contentBase64}` : "";
     return `<img data-zinq-img="${n}" alt="${alt.replace(/"/g, "&quot;")}" src="${src}" style="max-width:100%;height:auto" />`;
@@ -62,6 +70,10 @@ export function editorDomToText(root: EditorNode): string {
       return n ? `![${alt}](zinq-img:${n})` : "";
     }
     if (name === "B" || name === "STRONG") {
+      const inner = inline(node);
+      return inner.trim() ? `**${inner}**` : inner;
+    }
+    if (name === "SPAN" && /font-weight\s*:\s*(bold|[6-9]00)/i.test(node.getAttribute?.("style") || "")) {
       const inner = inline(node);
       return inner.trim() ? `**${inner}**` : inner;
     }

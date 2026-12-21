@@ -374,7 +374,7 @@ export function applyInlineImagesHtml(html: string, images: Map<number, { conten
   return html.replace(INLINE_IMAGE, (whole, alt: string, n: string) => {
     const img = images.get(Number(n));
     if (!img || !/^image\/(png|jpe?g|gif|webp)$/i.test(img.contentType)) return "";
-    return `<img src="data:${img.contentType};base64,${img.contentBase64}" alt="${alt}" style="max-width:100%;height:auto" />`;
+    return `<img data-zinq-img="${n}" src="data:${img.contentType};base64,${img.contentBase64}" alt="${alt}" style="max-width:100%;height:auto" />`;
   });
 }
 

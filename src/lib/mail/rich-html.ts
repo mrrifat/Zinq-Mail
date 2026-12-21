@@ -125,12 +125,11 @@ function copyChildren(from: Node, to: Node, doc: Document): void {
   }
 }
 
-/** The person's own formatted text inside a saved draft's HTML, or "" when it has none or holds pictures. */
+/** The person's own formatted text inside a saved draft's HTML, or "" when it has none. */
 export function extractOwnHtml(html: string | null | undefined): string {
   if (!html) return "";
   const a = html.indexOf(OWN_START);
   const b = html.indexOf(OWN_END);
   if (a === -1 || b < a) return "";
-  const own = html.slice(a + OWN_START.length, b);
-  return /<img\b/i.test(own) ? "" : own;
+  return html.slice(a + OWN_START.length, b);
 }
