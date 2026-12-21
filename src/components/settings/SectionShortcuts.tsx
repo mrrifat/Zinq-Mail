@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
   SectionHeader,
@@ -18,22 +19,23 @@ export function SectionShortcuts({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Keyboard shortcuts"
-        description="Move through your inbox with single keys. They work whenever you're not typing in a box."
+        title={t("keyboardShortcuts")}
+        description={t("moveThroughYourInboxWith")}
       />
 
-      <SettingCard title="Shortcuts">
+      <SettingCard title={t("shortcuts")}>
         <SettingRow
-          label="Enable keyboard shortcuts"
-          description="Turn this off if you press keys by accident."
+          label={t("enableKeyboardShortcuts")}
+          description={t("turnThisOffIfYou")}
           htmlFor="toggle-shortcuts"
         >
           <ToggleSwitch
             id="toggle-shortcuts"
-            label="Enable keyboard shortcuts"
+            label={t("enableKeyboardShortcuts")}
             checked={prefs.shortcutsEnabled}
             onChange={(val) => onChange({ shortcutsEnabled: val })}
           />
@@ -41,7 +43,7 @@ export function SectionShortcuts({
       </SettingCard>
 
       <SettingCard
-        title="All shortcuts"
+        title={t("allShortcuts")}
       >
         {SHORTCUTS.map((s) => (
           <div

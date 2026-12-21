@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   SIGNATURE_HTML_MAX,
   SIGNATURE_LAYOUTS,
@@ -50,6 +51,7 @@ export function SectionComposeReply({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const [selectedSigId, setSelectedSigId] = useState<string>(
     prefs.signatures[0]?.id || ""
   );
@@ -134,17 +136,17 @@ export function SectionComposeReply({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Compose & reply"
-        description="How new emails and replies start, your signatures, and checks before sending."
+        title={t("composeReply")}
+        description={t("howNewEmailsAndReplies")}
       />
 
       <SettingCard
-        title="Writing"
-        description="Used for every new email and reply."
+        title={t("writing")}
+        description={t("usedForEveryNewEmail")}
       >
         <SettingRow
-          label="Compose format"
-          description="Rich text allows bold, lists and links. Plain text sends words only."
+          label={t("composeFormat")}
+          description={t("richTextAllowsBoldLists")}
         >
           <SegmentedControl
             ariaLabel="Compose format"
@@ -158,12 +160,12 @@ export function SectionComposeReply({
         </SettingRow>
 
         <SettingRow
-          label="Default font & size"
-          description="Font family and size used in the composer."
+          label={t("defaultFontSize")}
+          description={t("fontFamilyAndSizeUsed")}
         >
           <div className="flex flex-wrap items-center gap-2">
             <ZinqSelect
-              aria-label="Default font"
+              aria-label={t("defaultFont")}
               size="xs"
               className="min-w-[130px]"
               value={prefs.defaultFont}
@@ -175,7 +177,7 @@ export function SectionComposeReply({
               options={FONTS.map((f) => ({ value: f, label: f }))}
             />
             <ZinqSelect
-              aria-label="Default font size"
+              aria-label={t("defaultFontSize2")}
               size="xs"
               align="right"
               className="w-24"
@@ -191,13 +193,13 @@ export function SectionComposeReply({
         </SettingRow>
 
         <SettingRow
-          label="Always show Cc & Bcc"
-          description="Keep Cc and Bcc recipient fields expanded in the composer."
+          label={t("alwaysShowCcBcc")}
+          description={t("keepCcAndBccRecipient")}
           htmlFor="toggle-ccbcc"
         >
           <ToggleSwitch
             id="toggle-ccbcc"
-            label="Always show Cc and Bcc"
+            label={t("alwaysShowCcAndBcc")}
             checked={prefs.alwaysShowCcBcc}
             onChange={(val) => onChange({ alwaysShowCcBcc: val })}
           />
@@ -205,8 +207,8 @@ export function SectionComposeReply({
       </SettingCard>
 
       <SettingCard
-        title="Email signatures"
-        description="Make one or more, then choose which is used for new emails and for replies."
+        title={t("emailSignatures")}
+        description={t("makeOneOrMoreThen")}
       >
         <div className="py-2 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -235,9 +237,7 @@ export function SectionComposeReply({
               onClick={addSignature}
               className={buttonClass("secondary", "sm")}
             >
-              <Plus strokeWidth={1.75} />
-              New signature
-            </button>
+              <Plus strokeWidth={1.75} />{t("newSignature")}</button>
           </div>
 
           {activeSig ? (
@@ -245,7 +245,7 @@ export function SectionComposeReply({
               <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  aria-label="Signature name"
+                  aria-label={t("signatureName")}
                   value={activeSig.name}
                   onChange={(e) =>
                     updateSignature(activeSig.id, { name: e.target.value })
@@ -255,8 +255,8 @@ export function SectionComposeReply({
                 <button
                   type="button"
                   onClick={() => removeSignature(activeSig.id)}
-                  aria-label="Delete signature"
-                  title="Delete signature"
+                  aria-label={t("deleteSignature")}
+                  title={t("deleteSignature")}
                   className="shrink-0 size-11 sm:size-9 inline-flex items-center justify-center rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" strokeWidth={1.75} />
@@ -287,12 +287,12 @@ export function SectionComposeReply({
               {sigKind === "text" && (
                 <textarea
                   rows={4}
-                  aria-label="Signature text"
+                  aria-label={t("signatureText")}
                   value={activeSig.content}
                   onChange={(e) =>
                     updateSignature(activeSig.id, { content: e.target.value })
                   }
-                  placeholder="Best regards,&#10;Your name"
+                  placeholder={t("bestRegardsYourName")}
                   className={`${fieldClass} w-full py-2.5 leading-relaxed resize-y`}
                 />
               )}
@@ -342,9 +342,7 @@ export function SectionComposeReply({
                         value={activeSig.design.accent}
                         onChange={(e) => updateDesign(activeSig, { accent: e.target.value })}
                         className="size-8 rounded-full border border-[var(--env-card-border)] bg-transparent p-0.5 cursor-pointer [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
-                      />
-                      Colour
-                    </label>
+                      />{t("colour")}</label>
                   </div>
                 </div>
               )}
@@ -353,7 +351,7 @@ export function SectionComposeReply({
                 <div>
                   <textarea
                     rows={6}
-                    aria-label="Signature HTML"
+                    aria-label={t("signatureHtml")}
                     spellCheck={false}
                     value={activeSig.design.html || ""}
                     maxLength={SIGNATURE_HTML_MAX}
@@ -361,42 +359,38 @@ export function SectionComposeReply({
                     placeholder={'<table>\n  <tr><td><strong>Your name</strong></td></tr>\n</table>'}
                     className={`${fieldClass} w-full py-2.5 font-mono text-[12px] leading-relaxed resize-y`}
                   />
-                  <p className="mt-1.5 text-xs text-[var(--env-muted)]">
-                    Paste HTML from a signature maker or another email app. Scripts and forms are removed. Images must be web links (https).
-                  </p>
+                  <p className="mt-1.5 text-xs text-[var(--env-muted)]">{t("pasteHtmlFromASignature")}</p>
                 </div>
               )}
 
               {sigKind !== "text" && (
                 <div>
-                  <p className={fieldLabelClass}>Preview</p>
+                  <p className={fieldLabelClass}>{t("preview")}</p>
                   {/* Emails are read on a white page, so the preview is white in dark mode too.
                       A sandboxed frame, like every other preview of mail HTML in the app. */}
                   {signatureHtml(activeSig.design) ? (
                     <iframe
                       sandbox=""
-                      title="Signature preview"
+                      title={t("signaturePreview")}
                       srcDoc={`<!doctype html><html><body style="margin:0;padding:0 16px 14px;background:#fff">${signatureHtml(activeSig.design)}</body></html>`}
                       className={`${sigKind === "html" ? "h-[180px]" : "h-[124px]"} w-full rounded-xl border border-[#E5E7EB] bg-white`}
                     />
                   ) : (
                     <p className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 text-xs text-[#6B7280]">
-                      {sigKind === "html" ? "Paste your HTML to see it here." : "Type your name to see it here."}
+                      {sigKind === "html" ? t("pasteYourHtmlToSee") : t("typeYourNameToSee")}
                     </p>
                   )}
                 </div>
               )}
             </div>
           ) : (
-            <p className="text-[13px] text-[var(--env-muted)]">
-              No signatures yet. Add one and it&apos;s put in your emails for you.
-            </p>
+            <p className="text-[13px] text-[var(--env-muted)]">{t("noSignaturesYetAddOne")}</p>
           )}
         </div>
 
-        <SettingRow label="For new messages" description="Default signature on new drafts.">
+        <SettingRow label={t("forNewMessages")} description={t("defaultSignatureOnNewDrafts")}>
           <ZinqSelect
-            aria-label="Default signature for new messages"
+            aria-label={t("defaultSignatureForNewMessages")}
             size="xs"
             align="right"
             className="min-w-[150px]"
@@ -410,21 +404,21 @@ export function SectionComposeReply({
         </SettingRow>
 
         <SettingRow
-          label="Add my signature to replies"
-          description="When you open a reply or forward, your signature is already in it, above the earlier email."
+          label={t("addMySignatureToReplies")}
+          description={t("whenYouOpenAReply")}
           htmlFor="toggle-signature-reply"
         >
           <ToggleSwitch
             id="toggle-signature-reply"
-            label="Add my signature to replies"
+            label={t("addMySignatureToReplies")}
             checked={prefs.signatureOnReply}
             onChange={(val) => onChange({ signatureOnReply: val })}
           />
         </SettingRow>
 
-        <SettingRow label="For replies & forwards" description="Which signature replies and forwards use.">
+        <SettingRow label={t("forRepliesForwards")} description={t("whichSignatureRepliesAndForwards")}>
           <ZinqSelect
-            aria-label="Default signature for replies"
+            aria-label={t("defaultSignatureForReplies")}
             size="xs"
             align="right"
             className="min-w-[150px]"
@@ -439,10 +433,10 @@ export function SectionComposeReply({
       </SettingCard>
 
       <SettingCard
-        title="Sending"
-        description="Reply defaults, a moment to undo, and checks before an email goes."
+        title={t("sending")}
+        description={t("replyDefaultsAMomentTo")}
       >
-        <SettingRow label="Default reply action">
+        <SettingRow label={t("defaultReplyAction")}>
           <SegmentedControl
             ariaLabel="Default reply action"
             value={prefs.defaultReplyMode}
@@ -455,8 +449,8 @@ export function SectionComposeReply({
         </SettingRow>
 
         <SettingRow
-          label="Email links"
-          description="Open mailto: links on websites in Zinq (this browser only)."
+          label={t("emailLinks")}
+          description={t("openMailtoLinksOnWebsites")}
         >
           <ActionButton
             onClick={() => {
@@ -466,28 +460,26 @@ export function SectionComposeReply({
                 /* the browser shows its own prompt or says no */
               }
             }}
-          >
-            Use Zinq for email links
-          </ActionButton>
+          >{t("useZinqForEmailLinks")}</ActionButton>
         </SettingRow>
 
         <SettingRow
-          label="Replies go to"
-          description="Leave empty and replies come to the address you send from."
+          label={t("repliesGoTo")}
+          description={t("leaveEmptyAndRepliesCome")}
         >
           <input
             type="email"
             value={prefs.replyToAddress}
             onChange={(e) => onChange({ replyToAddress: e.target.value.trim() })}
-            placeholder="Same as sending address"
-            aria-label="Reply-To address"
+            placeholder={t("sameAsSendingAddress")}
+            aria-label={t("replyToAddress")}
             className={`${fieldClass} w-64 max-w-full`}
           />
         </SettingRow>
 
         <SettingRow
-          label="Undo send delay"
-          description="How long you have to take back an email after pressing Send."
+          label={t("undoSendDelay")}
+          description={t("howLongYouHaveTo")}
         >
           <SegmentedControl
             ariaLabel="Undo send delay"
@@ -503,11 +495,11 @@ export function SectionComposeReply({
         </SettingRow>
 
         <SettingRow
-          label="Send later suggestion"
-          description="The first time offered in the Send later menu."
+          label={t("sendLaterSuggestion")}
+          description={t("theFirstTimeOfferedIn")}
         >
           <ZinqSelect
-            aria-label="Send later default preset"
+            aria-label={t("sendLaterDefaultPreset")}
             size="xs"
             align="right"
             className="min-w-[175px]"
@@ -526,25 +518,25 @@ export function SectionComposeReply({
         </SettingRow>
 
         <SettingRow
-          label="Ask before sending without a subject"
+          label={t("askBeforeSendingWithoutA")}
           htmlFor="toggle-no-subject"
         >
           <ToggleSwitch
             id="toggle-no-subject"
-            label="Ask before sending without a subject"
+            label={t("askBeforeSendingWithoutA")}
             checked={prefs.askNoSubject}
             onChange={(val) => onChange({ askNoSubject: val })}
           />
         </SettingRow>
 
         <SettingRow
-          label="Remind me about attachments"
-          description='Ask before sending if the email says "attached" but has no file.'
+          label={t("remindMeAboutAttachments")}
+          description={t("askBeforeSendingIfThe")}
           htmlFor="toggle-missing-attach"
         >
           <ToggleSwitch
             id="toggle-missing-attach"
-            label="Remind me about attachments"
+            label={t("remindMeAboutAttachments")}
             checked={prefs.askMissingAttachment}
             onChange={(val) => onChange({ askMissingAttachment: val })}
           />

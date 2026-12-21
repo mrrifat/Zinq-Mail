@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { SettingCard } from "./SettingsUi";
 
@@ -8,6 +9,7 @@ import { SettingCard } from "./SettingsUi";
  * the user types the 6-digit code we send to it.
  */
 export function RecoveryEmailCard() {
+  const t = useTranslations("settings");
   const [current, setCurrent] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [email, setEmail] = useState("");
@@ -88,8 +90,8 @@ export function RecoveryEmailCard() {
 
   return (
     <SettingCard
-      title="Recovery email"
-      description="Where we send password resets and security alerts. Use an address outside this mailbox."
+      title={t("recoveryEmail")}
+      description={t("whereWeSendPasswordResets")}
     >
       {current === null ? null : !editing ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -97,20 +99,18 @@ export function RecoveryEmailCard() {
             {current ? (
               <>
                 <span className="font-medium">{current}</span>
-                <span className="text-[var(--env-muted)]"> · verified</span>
+                <span className="text-[var(--env-muted)]">{" "}{t("verified")}</span>
               </>
             ) : (
-              <span className="text-[var(--env-muted)]">No recovery email yet.</span>
+              <span className="text-[var(--env-muted)]">{t("noRecoveryEmailYet")}</span>
             )}
           </div>
           <div className="flex gap-2">
             <button type="button" className={secondary} onClick={() => setEditing(true)}>
-              {current ? "Change" : "Add recovery email"}
+              {current ? t("change") : t("addRecoveryEmail")}
             </button>
             {current && (
-              <button type="button" className={secondary} onClick={remove} disabled={busy}>
-                Remove
-              </button>
+              <button type="button" className={secondary} onClick={remove} disabled={busy}>{t("remove")}</button>
             )}
           </div>
         </div>
@@ -125,7 +125,7 @@ export function RecoveryEmailCard() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              aria-label="Recovery email address"
+              aria-label={t("recoveryEmailAddress")}
               className={input}
             />
             {codeSent && (
@@ -137,24 +137,21 @@ export function RecoveryEmailCard() {
                 maxLength={7}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="6-digit code"
-                aria-label="Verification code"
+                placeholder={t("n6DigitCode")}
+                aria-label={t("verificationCode")}
                 className={`${input} sm:w-36 tabular-nums tracking-[0.15em]`}
               />
             )}
           </div>
           {codeSent && (
-            <p className="text-[13px] text-[var(--env-muted)]">
-              We sent a code to {email.trim()}. It expires in 15 minutes.{" "}
-              <button type="button" onClick={() => void sendCode()} disabled={busy} className="underline cursor-pointer">
-                Send a new code
-              </button>
+            <p className="text-[13px] text-[var(--env-muted)]">{t("weSentACodeTo", { trim: email.trim() })}{" "}
+              <button type="button" onClick={() => void sendCode()} disabled={busy} className="underline cursor-pointer">{t("sendANewCode")}</button>
             </p>
           )}
           {error && <p className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={busy} className="h-9 px-4 rounded-md btn-zinq-primary text-sm font-medium cursor-pointer">
-              {busy ? "Please wait..." : codeSent ? "Verify" : "Send code"}
+              {busy ? t("pleaseWait") : codeSent ? t("verify") : t("sendCode")}
             </button>
             <button
               type="button"
@@ -165,9 +162,7 @@ export function RecoveryEmailCard() {
                 setError("");
                 setCode("");
               }}
-            >
-              Cancel
-            </button>
+            >{t("cancel")}</button>
           </div>
         </form>
       )}

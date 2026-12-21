@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Columns2, Rows3, PanelBottom } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
@@ -17,20 +18,21 @@ export function SectionMailLayout({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Mail layout"
-        description="How your message list looks and what happens when you open or remove mail."
+        title={t("mailLayout")}
+        description={t("howYourMessageListLooks")}
       />
 
       <SettingCard
-        title="Message list"
-        description="Where messages open and how much fits on screen."
+        title={t("messageList")}
+        description={t("whereMessagesOpenAndHow")}
       >
         <SettingRow
-          label="Reading pane"
-          description="Show the open message beside the list, below it, or full width."
+          label={t("readingPane")}
+          description={t("showTheOpenMessageBeside")}
         >
           <SegmentedControl
             ariaLabel="Reading pane position"
@@ -57,8 +59,8 @@ export function SectionMailLayout({
         </SettingRow>
 
         <SettingRow
-          label="Density"
-          description="Compact fits more on screen: smaller rows, menus and headers, and no pictures in the message list."
+          label={t("density")}
+          description={t("compactFitsMoreOnScreen")}
         >
           <SegmentedControl
             ariaLabel="Density"
@@ -72,8 +74,8 @@ export function SectionMailLayout({
         </SettingRow>
 
         <SettingRow
-          label="Message preview lines"
-          description="Lines of message text shown under each subject."
+          label={t("messagePreviewLines")}
+          description={t("linesOfMessageTextShown")}
         >
           <SegmentedControl
             ariaLabel="Message preview lines"
@@ -88,13 +90,13 @@ export function SectionMailLayout({
         </SettingRow>
 
         <SettingRow
-          label="Show sender avatars"
-          description="Show a photo or initials next to each message."
+          label={t("showSenderAvatars")}
+          description={t("showAPhotoOrInitials")}
           htmlFor="toggle-avatars"
         >
           <ToggleSwitch
             id="toggle-avatars"
-            label="Show sender avatars"
+            label={t("showSenderAvatars")}
             checked={prefs.showAvatars}
             onChange={(val) => onChange({ showAvatars: val })}
           />
@@ -102,25 +104,25 @@ export function SectionMailLayout({
       </SettingCard>
 
       <SettingCard
-        title="Reading"
-        description="Grouping, read status, and where you land after removing a message."
+        title={t("reading")}
+        description={t("groupingReadStatusAndWhere")}
       >
         <SettingRow
-          label="Conversation view"
-          description="Group replies to the same email into one conversation."
+          label={t("conversationView")}
+          description={t("groupRepliesToTheSame")}
           htmlFor="toggle-conversation"
         >
           <ToggleSwitch
             id="toggle-conversation"
-            label="Conversation view"
+            label={t("conversationView")}
             checked={prefs.conversationView}
             onChange={(val) => onChange({ conversationView: val })}
           />
         </SettingRow>
 
         <SettingRow
-          label="Mark as read"
-          description="When an opened message stops counting as unread."
+          label={t("markAsRead")}
+          description={t("whenAnOpenedMessageStops")}
         >
           <SegmentedControl
             ariaLabel="Mark as read timing"
@@ -135,8 +137,8 @@ export function SectionMailLayout({
         </SettingRow>
 
         <SettingRow
-          label="After deleting or archiving"
-          description="What opens after you archive or delete the open message."
+          label={t("afterDeletingOrArchiving")}
+          description={t("whatOpensAfterYouArchive")}
         >
           <SegmentedControl
             ariaLabel="After delete or archive"

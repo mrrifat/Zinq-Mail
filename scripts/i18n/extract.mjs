@@ -28,7 +28,7 @@ const byText = new Map(Object.entries(bucket).map(([k, v]) => [v, k]));
 const src = fs.readFileSync(file, "utf8");
 const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
-const ATTRS = new Set(["placeholder", "title", "aria-label", "alt", "label", "aria-description"]);
+const ATTRS = new Set(["placeholder", "title", "aria-label", "alt", "label", "aria-description", "description", "hint", "confirmLabel"]);
 const SKIP_TAGS = new Set(["code", "kbd", "pre", "style", "script"]);
 
 function keyFor(text) {
@@ -107,7 +107,9 @@ if (!comp || !comp.body || !ts.isBlock(comp.body)) {
 }
 
 const edits = [];
-const call = (key) => `t(${JSON.stringify(key)})`;
+// Use "tr" when the component already has its own variable called t.
+const T = /\b(?:const|let|var)\s+t\b|\(\s*t\s*[,):]/.test(comp.body.getText(sf)) ? "tr" : "t";
+const call = (key) => `${T}(${JSON.stringify(key)})`;
 
 function insideSkipTag(n) {
   for (let p = n.parent; p; p = p.parent) {
@@ -168,7 +170,7 @@ function mergeRuns(children) {
         const lead = /^\s*\n/.test(first) ? "" : /^\s/.test(first) ? '{" "}' : "";
         const trail = /\n\s*$/.test(last) ? "" : /\s$/.test(last) ? '{" "}' : "";
         const key = keyFor(msg.trim());
-        edits.push([run[0].getFullStart(), run[run.length - 1].getEnd(), `${lead}{t(${JSON.stringify(key)}, { ${args.join(", ")} })}${trail}`]);
+        edits.push([run[0].getFullStart(), run[run.length - 1].getEnd(), `${lead}{${T}(${JSON.stringify(key)}, { ${args.join(", ")} })}${trail}`]);
         run.forEach((c) => merged.add(c));
       }
     }
@@ -217,7 +219,7 @@ for (const [s, e, rep] of edits) out = out.slice(0, s) + rep + out.slice(e);
 const bodyStart = comp.body.getStart(sf) + 1;
 const shift = edits.filter(([s]) => s < bodyStart).reduce((d, [s, e, rep]) => d + rep.length - (e - s), 0);
 const at = bodyStart + shift;
-out = out.slice(0, at) + `\n  const t = useTranslations(${JSON.stringify(ns)});` + out.slice(at);
+out = out.slice(0, at) + `\n  const ${T} = useTranslations(${JSON.stringify(ns)});` + out.slice(at);
 if (!/from "next-intl"/.test(out)) {
   const m = out.match(/^(["']use client["'];?\s*\n)/);
   const pos = m ? m[0].length : 0;

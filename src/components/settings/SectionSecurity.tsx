@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Check, Copy, Laptop, Lock, Trash2 } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
@@ -54,6 +55,7 @@ export function SectionSecurity({
   prefs: UserPreferences;
   onPrefsChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -185,13 +187,13 @@ export function SectionSecurity({
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Security"
-        description="How you sign in, how you get back in, and where you're signed in."
+        title={t("security")}
+        description={t("howYouSignInHow")}
       />
 
       <SecurityCheckup initialTotpEnabled={initialTotpEnabled} loginAlerts={prefs.loginAlerts} onGo={go} />
 
-      <div role="tablist" aria-label="Security sections" className="flex gap-1 overflow-x-auto border-b border-[var(--env-card-border)]">
+      <div role="tablist" aria-label={t("securitySections")} className="flex gap-1 overflow-x-auto border-b border-[var(--env-card-border)]">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -228,8 +230,8 @@ export function SectionSecurity({
       <section id="password" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-[var(--env-text)]">Password</h3>
-            <p className="mt-0.5 text-xs text-[var(--env-muted)]">Use a strong password you don&apos;t use anywhere else.</p>
+            <h3 className="text-sm font-semibold text-[var(--env-text)]">{t("password")}</h3>
+            <p className="mt-0.5 text-xs text-[var(--env-muted)]">{t("useAStrongPasswordYou")}</p>
           </div>
           {!pwOpen && (
             <button
@@ -237,60 +239,50 @@ export function SectionSecurity({
               onClick={() => setPwOpen(true)}
               style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
               className="min-h-[44px] sm:min-h-[34px] rounded-md border px-3 text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
-            >
-              Change password
-            </button>
+            >{t("changePassword")}</button>
           )}
         </div>
         {pwOpen && (
           <div className="border-l-2 border-[var(--env-card-border)] pl-4">
             <form onSubmit={handleChangePassword} className="py-2 space-y-3.5 max-w-md">
           <div>
-            <label className={fieldLabelClass}>
-              Current password
-            </label>
+            <label className={fieldLabelClass}>{t("currentPassword")}</label>
             <PasswordInputWithGenerator
               value={currentPassword}
               onChange={setCurrentPassword}
               minLength={1}
-              placeholder="Enter current password"
+              placeholder={t("enterCurrentPassword")}
               ariaLabel="Current password"
               showStrength={false}
               allowGenerate={false}
             />
           </div>
           <div>
-            <label className={fieldLabelClass}>
-              New password
-            </label>
+            <label className={fieldLabelClass}>{t("newPassword")}</label>
             <PasswordInputWithGenerator
               value={newPassword}
               onChange={setNewPassword}
               onGenerated={(pw) => setConfirmPassword(pw)}
               minLength={8}
-              placeholder="Min 8 characters"
+              placeholder={t("min8Characters")}
               ariaLabel="New password"
               showStrength
               allowGenerate
             />
           </div>
           <div>
-            <label className={fieldLabelClass}>
-              Confirm new password
-            </label>
+            <label className={fieldLabelClass}>{t("confirmNewPassword")}</label>
             <PasswordInputWithGenerator
               value={confirmPassword}
               onChange={setConfirmPassword}
               minLength={8}
-              placeholder="Re-enter new password"
+              placeholder={t("reEnterNewPassword")}
               ariaLabel="Confirm new password"
               showStrength={false}
               allowGenerate={false}
             />
             {confirmPassword.length > 0 && newPassword !== confirmPassword && (
-              <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
-                Passwords do not match.
-              </p>
+              <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{t("passwordsDoNotMatch")}</p>
             )}
           </div>
           <label className="flex items-center gap-2.5 text-[13px] cursor-pointer">
@@ -299,20 +291,16 @@ export function SectionSecurity({
               checked={revokeOthers}
               onChange={(e) => setRevokeOthers(e.target.checked)}
               className="size-4 accent-[var(--env-accent)] rounded cursor-pointer"
-            />
-            Sign out all other devices
-          </label>
+            />{t("signOutAllOtherDevices")}</label>
           <button
             type="submit"
             disabled={pwSaving || (confirmPassword.length > 0 && newPassword !== confirmPassword)}
             className={buttonClass("primary")}
           >
-            {pwSaving ? "Updating..." : "Update password"}
+            {pwSaving ? t("updating") : t("updatePassword")}
           </button>
         </form>
-            <button type="button" onClick={() => setPwOpen(false)} className={buttonClass("ghost", "sm", "mt-2 -ml-3")}>
-              Cancel
-            </button>
+            <button type="button" onClick={() => setPwOpen(false)} className={buttonClass("ghost", "sm", "mt-2 -ml-3")}>{t("cancel")}</button>
           </div>
         )}
       </section>
@@ -332,15 +320,15 @@ export function SectionSecurity({
           </div>
           <div id="recovery-phrase" className="scroll-mt-6">
       <SettingCard
-        title="12-word recovery phrase"
-        description="Reset your password offline if you ever forget it, even without a recovery email."
+        title={t("n12WordRecoveryPhrase")}
+        description={t("resetYourPasswordOfflineIf")}
       >
         <div className="py-2 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-[var(--env-muted)]">
               {phraseConfigured
-                ? "A 12-word recovery phrase is active on your account."
-                : "No recovery phrase generated yet."}
+                ? t("a12WordRecoveryPhrase")
+                : t("noRecoveryPhraseGeneratedYet")}
             </div>
             <form
               onSubmit={async (e) => {
@@ -374,7 +362,7 @@ export function SectionSecurity({
                 required
                 value={phrasePw}
                 onChange={(e) => setPhrasePw(e.target.value)}
-                placeholder="Confirm password"
+                placeholder={t("confirmPassword")}
                 className={`${fieldClass} w-40`}
               />
               <button
@@ -384,10 +372,10 @@ export function SectionSecurity({
                 className="h-9 px-3.5 rounded-lg border text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50"
               >
                 {phraseSaving
-                  ? "Generating..."
+                  ? t("generating")
                   : phraseConfigured
-                    ? "Regenerate phrase"
-                    : "Generate 12-word phrase"}
+                    ? t("regeneratePhrase")
+                    : t("generate12WordPhrase")}
               </button>
             </form>
           </div>
@@ -395,9 +383,7 @@ export function SectionSecurity({
           {generatedPhrase && (
             <div className="zinq-surface-enter rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[13px] font-semibold">
-                  Save this 12-word recovery phrase now. It is shown only once.
-                </span>
+                <span className="text-[13px] font-semibold">{t("saveThis12WordRecovery")}</span>
                 <div className="flex gap-1.5">
                   <button
                     type="button"
@@ -406,9 +392,7 @@ export function SectionSecurity({
                       setMsg({ type: "ok", text: "Recovery phrase copied." });
                     }}
                     className={buttonClass("secondary", "sm")}
-                  >
-                    Copy
-                  </button>
+                  >{t("copy")}</button>
                   <button
                     type="button"
                     onClick={() => {
@@ -426,9 +410,7 @@ export function SectionSecurity({
                       URL.revokeObjectURL(url);
                     }}
                     className={buttonClass("secondary", "sm")}
-                  >
-                    Download .txt
-                  </button>
+                  >{t("downloadTxt")}</button>
                 </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono text-[13px]">
@@ -453,8 +435,8 @@ export function SectionSecurity({
       {tab === "devices" && (
         <div className="space-y-6">
       <SettingCard
-        title="Where you're signed in"
-        description="Browsers signed in to your mailbox. If you don't recognise one, sign it out and change your password."
+        title={t("whereYouReSignedIn")}
+        description={t("browsersSignedInToYour")}
       >
         <div className="py-2 space-y-2">
           {sessions.some((s) => !s.isCurrent) && (
@@ -463,9 +445,7 @@ export function SectionSecurity({
                 type="button"
                 onClick={signOutOtherSessions}
                 className={buttonClass("danger", "sm")}
-              >
-                Sign out all other devices
-              </button>
+              >{t("signOutAllOtherDevices")}</button>
             </div>
           )}
           {(showAllSessions ? sessions : sessions.slice(0, 5)).map((s) => (
@@ -476,13 +456,13 @@ export function SectionSecurity({
               <span className="size-9 shrink-0 rounded-full bg-[var(--env-row-hover)] flex items-center justify-center text-[var(--env-muted)]"><Laptop className="w-4 h-4" strokeWidth={1.75} /></span>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium truncate">
-                  {describeUserAgent(s.user_agent || "") === "an unknown device" ? "Web browser" : describeUserAgent(s.user_agent || "")}{" "}
+                  {describeUserAgent(s.user_agent || "") === "an unknown device" ? t("webBrowser") : describeUserAgent(s.user_agent || "")}{" "}
                   {s.isCurrent && (
-                    <span className="ml-1.5 align-middle"><StatusPill tone="ok">This device</StatusPill></span>
+                    <span className="ml-1.5 align-middle"><StatusPill tone="ok">{t("thisDevice2")}</StatusPill></span>
                   )}
                 </div>
                 <div className="text-[12px] text-[var(--env-muted)] tabular-nums truncate">
-                  IP {s.ip || "unknown"} · Signed in {formatSessionTime(s.created_at)} · Last seen{" "}
+                  IP {s.ip || t("unknown")}{" "}{t("signedInFormatsessiontimeLastSeen", { formatSessionTime: formatSessionTime(s.created_at) })}{" "}
                   {formatSessionTime(s.last_seen_at)}
                 </div>
               </div>
@@ -494,23 +474,21 @@ export function SectionSecurity({
               onClick={() => setShowAllSessions((v) => !v)}
               className={buttonClass("ghost", "sm", "-ml-3")}
             >
-              {showAllSessions ? "Show fewer" : `Show all ${sessions.length} sessions`}
+              {showAllSessions ? t("showFewer") : `Show all ${sessions.length} sessions`}
             </button>
           )}
         </div>
       </SettingCard>
 
       <SettingCard
-        title="App passwords"
-        description="Separate passwords for mail apps like Apple Mail, Outlook or Thunderbird. Each one can be removed on its own."
+        title={t("appPasswords")}
+        description={t("separatePasswordsForMailApps")}
       >
         <div className="py-2 space-y-3">
           {createdSecret && (
             <div className="zinq-surface-enter rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[13px] font-semibold">
-                  Copy this password now. It is shown only once.
-                </div>
+                <div className="text-[13px] font-semibold">{t("copyThisPasswordNowIt")}</div>
                 <code className="mt-1 block text-sm font-mono break-all">{createdSecret}</code>
               </div>
               <button
@@ -527,7 +505,7 @@ export function SectionSecurity({
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
-                {copiedSecret ? "Copied" : "Copy"}
+                {copiedSecret ? t("copied") : t("copy")}
               </button>
             </div>
           )}
@@ -537,16 +515,14 @@ export function SectionSecurity({
               type="text"
               value={newAppLabel}
               onChange={(e) => setNewAppLabel(e.target.value)}
-              placeholder="Name it, for example Apple Mail on iPhone"
-              aria-label="App password label"
+              placeholder={t("nameItForExampleApple")}
+              aria-label={t("appPasswordLabel")}
               className={`${fieldClass} flex-1`}
             />
             <button
               type="submit"
               className={buttonClass("secondary")}
-            >
-              Create password
-            </button>
+            >{t("createPassword")}</button>
           </form>
 
           {appPasswords.map((ap) => (
@@ -556,9 +532,7 @@ export function SectionSecurity({
             >
               <div>
                 <div className="text-sm font-medium">{ap.label}</div>
-                <div className="text-xs text-[var(--env-muted)] tabular-nums">
-                  Created {ap.created_at}
-                </div>
+                <div className="text-xs text-[var(--env-muted)] tabular-nums">{t("createdCreatedat", { createdat: ap.created_at })}</div>
               </div>
               <button
                 type="button"

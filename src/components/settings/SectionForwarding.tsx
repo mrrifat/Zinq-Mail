@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { CheckCircle2, MailCheck } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
@@ -25,6 +26,7 @@ export function SectionForwarding({
   prefs: UserPreferences;
   onPrefsChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"idle" | "sent">("idle");
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(
@@ -75,8 +77,8 @@ export function SectionForwarding({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Forwarding"
-        description="Send a copy of incoming mail to another address. We email that address a code first, to check it's yours."
+        title={t("forwarding")}
+        description={t("sendACopyOfIncoming")}
       />
 
       {msg && (
@@ -84,8 +86,8 @@ export function SectionForwarding({
       )}
 
       <SettingCard
-        title="Forwarding destination"
-        description="Verification is required before forwarding activates."
+        title={t("forwardingDestination")}
+        description={t("verificationIsRequiredBeforeForwarding")}
       >
         <div className="py-2 space-y-3">
           <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
@@ -94,7 +96,7 @@ export function SectionForwarding({
               value={forwardTo}
               onChange={(e) => onForwardChange(e.target.value)}
               placeholder="forward@example.com"
-              aria-label="Forwarding email address"
+              aria-label={t("forwardingEmailAddress")}
               autoComplete="email"
               className={`${fieldClass} flex-1 min-w-0`}
             />
@@ -104,16 +106,12 @@ export function SectionForwarding({
               onClick={sendVerification}
               className={buttonClass("secondary")}
             >
-              <MailCheck strokeWidth={1.75} />
-              Send verification email
-            </button>
+              <MailCheck strokeWidth={1.75} />{t("sendVerificationEmail")}</button>
           </div>
 
           {prefs.forwardVerified && forwardTo && (
             <StatusPill tone="ok">
-              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2} />
-              Verified for {forwardTo}
-            </StatusPill>
+              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2} />{t("verifiedForForwardto", { forwardTo: forwardTo })}</StatusPill>
           )}
 
           {step === "sent" && (
@@ -124,8 +122,8 @@ export function SectionForwarding({
                 maxLength={6}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="6-digit code"
-                aria-label="Verification code"
+                placeholder={t("n6DigitCode")}
+                aria-label={t("verificationCode")}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 className={`${fieldClass} w-40 tabular-nums tracking-widest`}
@@ -133,16 +131,14 @@ export function SectionForwarding({
               <button
                 type="submit"
                 className={buttonClass("primary")}
-              >
-                Verify code
-              </button>
+              >{t("verifyCode")}</button>
             </form>
           )}
         </div>
 
         <SettingRow
-          label="After forwarding a message"
-          description="Choose what happens to the original copy in your mailbox."
+          label={t("afterForwardingAMessage")}
+          description={t("chooseWhatHappensToThe")}
         >
           <SegmentedControl
             ariaLabel="Action after forwarding"

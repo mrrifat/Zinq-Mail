@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, QrCode } from "lucide-react";
 import QRCode from "qrcode";
@@ -7,6 +8,7 @@ import Link from "next/link";
 import { SectionHeader, SettingCard, SettingRow, buttonClass } from "./SettingsUi";
 
 export function SectionEmailApps({ userEmail }: { userEmail: string }) {
+  const t = useTranslations("settings");
   const [copied, setCopied] = useState<string | null>(null);
   const [qrUrl, setQrUrl] = useState<string>("");
 
@@ -46,7 +48,7 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
           type="button"
           onClick={() => copyText(id, value)}
           aria-label={`Copy ${label}`}
-          title={done ? "Copied" : `Copy ${label}`}
+          title={done ? t("copied") : `Copy ${label}`}
           className="shrink-0 rounded-full p-1.5 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)] transition-colors cursor-pointer"
         >
           {done ? (
@@ -67,20 +69,20 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Email apps"
-        description="Use Zinq Mail in Apple Mail, Outlook, Thunderbird or the mail app on your phone."
+        title={t("emailApps")}
+        description={t("useZinqMailInApple")}
       />
 
       <SettingCard
-        title="Set up on your phone"
-        description="The quickest way on iPhone, iPad and Mac: the profile fills in everything for you."
+        title={t("setUpOnYourPhone")}
+        description={t("theQuickestWayOnIphone")}
       >
         <div className="py-3 flex flex-col sm:flex-row sm:items-center gap-4">
           {qrUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={qrUrl}
-              alt="QR code that opens the setup profile on your phone"
+              alt={t("qrCodeThatOpensThe")}
               className="size-32 shrink-0 rounded-xl border border-[var(--env-card-border)] bg-white p-1.5"
             />
           ) : (
@@ -89,49 +91,43 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
             </div>
           )}
           <div className="space-y-3 min-w-0">
-            <p className="text-[13px] text-[var(--env-muted)] max-w-sm">
-              Scan the code with your phone&apos;s camera and install the profile it opens. On this computer, download it instead.
-            </p>
+            <p className="text-[13px] text-[var(--env-muted)] max-w-sm">{t("scanTheCodeWithYour")}</p>
             <a
               href={`/api/autoconfig/mobileconfig?email=${encodeURIComponent(userEmail)}`}
               className={buttonClass("secondary")}
             >
-              <Download strokeWidth={1.75} />
-              Download setup profile
-            </a>
+              <Download strokeWidth={1.75} />{t("downloadSetupProfile")}</a>
           </div>
         </div>
       </SettingCard>
 
       <SettingCard
-        title="Set up by hand"
-        description="Most apps find these on their own from your email address. If yours asks, use these."
+        title={t("setUpByHand")}
+        description={t("mostAppsFindTheseOn")}
       >
         <div className="py-3 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
           {servers.map((item) => (
             <dl key={item.key} className="space-y-2 min-w-0">
               <dt className="text-sm font-medium text-[var(--env-text)]">{item.title}</dt>
               <dd className="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-y-1.5 text-[13px]">
-                <span className="text-[var(--env-muted)]">Server</span>
+                <span className="text-[var(--env-muted)]">{t("server")}</span>
                 <CopyValue id={`${item.key}-host`} value={mailHost} label={`${item.title} server`} />
-                <span className="text-[var(--env-muted)]">Port</span>
+                <span className="text-[var(--env-muted)]">{t("port")}</span>
                 <span>
                   <span className="font-mono">{item.port}</span>{" "}
                   <span className="text-[var(--env-muted)]">({item.security}, {item.alt})</span>
                 </span>
-                <span className="text-[var(--env-muted)]">Username</span>
-                <CopyValue id={`${item.key}-user`} value={userEmail} label="username" />
+                <span className="text-[var(--env-muted)]">{t("username")}</span>
+                <CopyValue id={`${item.key}-user`} value={userEmail} label={t("username2")} />
               </dd>
             </dl>
           ))}
         </div>
         <SettingRow
-          label="Password"
-          description="Use an app password, not your sign-in password. You need one if two-step sign-in is on."
+          label={t("password")}
+          description={t("useAnAppPasswordNot")}
         >
-          <Link href="/settings?tab=security" className={buttonClass("secondary", "sm")}>
-            Create an app password
-          </Link>
+          <Link href="/settings?tab=security" className={buttonClass("secondary", "sm")}>{t("createAnAppPassword")}</Link>
         </SettingRow>
       </SettingCard>
     </div>

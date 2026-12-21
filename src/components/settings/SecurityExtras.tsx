@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import { SettingCard, SettingRow, ToggleSwitch } from "./SettingsUi";
@@ -71,6 +72,7 @@ export function SecurityExtras({
   prefs: UserPreferences;
   onPrefsChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const [events, setEvents] = useState<SecurityEventItem[]>([]);
   const [orgRequires2fa, setOrgRequires2fa] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -92,11 +94,11 @@ export function SecurityExtras({
     return (
       <>
       <SettingCard
-        title="Security log"
-        description="Sign-ins and security changes on your account, newest first. If you see something you don't recognise, change your password."
+        title={t("securityLog")}
+        description={t("signInsAndSecurityChanges")}
       >
         <div className="py-2">
-          {events.length === 0 && <p className="text-xs text-[var(--env-muted)]">Nothing recorded yet.</p>}
+          {events.length === 0 && <p className="text-xs text-[var(--env-muted)]">{t("nothingRecordedYet")}</p>}
           {visibleEvents.map((e) => (
             <div
               key={e.id}
@@ -108,7 +110,7 @@ export function SecurityExtras({
                   {e.detail ? <span className="font-normal text-[var(--env-muted)]"> · {e.detail}</span> : null}
                 </div>
                 <div className="text-xs tabular-nums text-[var(--env-muted)] truncate">
-                  {e.ip || "unknown IP"}
+                  {e.ip || t("unknownIp")}
                 </div>
               </div>
               <time className="text-xs text-[var(--env-muted)] shrink-0">{formatEventTime(e.created_at)}</time>
@@ -120,7 +122,7 @@ export function SecurityExtras({
               onClick={() => setShowAll((v) => !v)}
               className="mt-2 text-xs font-medium underline cursor-pointer"
             >
-              {showAll ? "Show less" : `Show all ${events.length}`}
+              {showAll ? t("showLess") : `Show all ${events.length}`}
             </button>
           )}
         </div>
@@ -132,21 +134,19 @@ export function SecurityExtras({
   return (
     <>
       {orgRequires2fa && (
-        <div className="rounded-lg border border-[var(--env-card-border)] p-3 text-xs">
-          Your organisation requires two-factor authentication for every account.
-        </div>
+        <div className="rounded-lg border border-[var(--env-card-border)] p-3 text-xs">{t("yourOrganisationRequiresTwoFactor")}</div>
       )}
 
       <SettingCard
-        title="Sign-in alerts"
-        description="Get an alert in your inbox, and at your recovery email, when someone signs in from a new device or network."
+        title={t("signInAlerts")}
+        description={t("getAnAlertInYour")}
       >
-        <SettingRow label="Alert me about new sign-ins" htmlFor="login-alerts-toggle">
+        <SettingRow label={t("alertMeAboutNewSign")} htmlFor="login-alerts-toggle">
           <ToggleSwitch
             id="login-alerts-toggle"
             checked={prefs.loginAlerts}
             onChange={(v) => onPrefsChange({ loginAlerts: v })}
-            label="Alert me about new sign-ins"
+            label={t("alertMeAboutNewSign")}
           />
         </SettingRow>
       </SettingCard>

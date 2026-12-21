@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { LOCALES, type Locale } from "@/i18n/locales";
 import { useEffect, useState } from "react";
 import { Check, Copy, ImagePlus } from "lucide-react";
@@ -74,6 +75,7 @@ export function SectionAccount({
   prefs: UserPreferences;
   onPrefsChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const isAdmin = user.role === "owner" || user.role === "admin";
   const used = isAdmin ? orgStorage.usedBytes : user.storage_used_bytes;
   const quota = isAdmin ? orgStorage.quotaBytes : user.storage_quota_bytes;
@@ -143,8 +145,8 @@ export function SectionAccount({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Account"
-        description="Your profile and how Zinq Mail talks to you."
+        title={t("account")}
+        description={t("yourProfileAndHowZinq")}
       />
 
       <div
@@ -176,7 +178,7 @@ export function SectionAccount({
         <div className="flex items-center gap-2">
           <label className={buttonClass("secondary", "sm", photoBusy ? "opacity-60 pointer-events-none" : "")}>
             <ImagePlus strokeWidth={1.75} />
-            {photoBusy ? "Saving..." : photoUrl ? "Change photo" : "Add photo"}
+            {photoBusy ? t("saving") : photoUrl ? t("changePhoto") : t("addPhoto")}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
@@ -190,19 +192,17 @@ export function SectionAccount({
               variant="ghost"
               disabled={photoBusy}
               onClick={() => void savePhoto("")}
-            >
-              Remove
-            </ActionButton>
+            >{t("remove")}</ActionButton>
           )}
         </div>
       </div>
       {photoError && <Notice tone="err">{photoError}</Notice>}
 
       <SettingCard
-        title="Profile"
-        description="How your name and initials appear across Zinq Mail and to the people you write to."
+        title={t("profile")}
+        description={t("howYourNameAndInitials")}
       >
-        <SettingRow label="Primary address" description="Your sign-in address. It can't be changed.">
+        <SettingRow label={t("primaryAddress")} description={t("yourSignInAddressIt")}>
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="truncate text-sm text-[var(--env-text)]">
               {user.email}
@@ -211,16 +211,16 @@ export function SectionAccount({
               size="sm"
               variant="ghost"
               onClick={copyEmail}
-              aria-label="Copy email address"
-              title="Copy email address"
+              aria-label={t("copyEmailAddress")}
+              title={t("copyEmailAddress")}
             >
               {copied ? <Check strokeWidth={2} /> : <Copy strokeWidth={1.75} />}
-              {copied ? "Copied" : "Copy"}
+              {copied ? t("copied") : t("copy")}
             </ActionButton>
           </div>
         </SettingRow>
 
-        <SettingRow label="Display name" htmlFor="account-display-name">
+        <SettingRow label={t("displayName")} htmlFor="account-display-name">
           <input
             id="account-display-name"
             type="text"
@@ -232,10 +232,10 @@ export function SectionAccount({
         </SettingRow>
 
         <SettingRow
-          label="Initials colour"
-          description={photoUrl ? "Shown wherever your photo can't be." : "The colour behind your initials."}
+          label={t("initialsColour")}
+          description={photoUrl ? t("shownWhereverYourPhotoCan") : t("theColourBehindYourInitials")}
         >
-          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Initials colour">
+          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t("initialsColour")}>
             {AVATAR_COLORS.map((c, i) => {
               const selected = avatarBg.toLowerCase() === c.toLowerCase();
               return (
@@ -261,10 +261,10 @@ export function SectionAccount({
       </SettingCard>
 
       <SettingCard
-        title="Regional & time format"
-        description="Controls timestamps in the message list and headers."
+        title={t("regionalTimeFormat")}
+        description={t("controlsTimestampsInTheMessage")}
       >
-        <SettingRow label="Time zone" htmlFor="account-timezone">
+        <SettingRow label={t("timeZone")} htmlFor="account-timezone">
           <ZinqSelect
             id="account-timezone"
             size="xs"
@@ -277,8 +277,8 @@ export function SectionAccount({
         </SettingRow>
 
         <SettingRow
-          label="Language"
-          description="Language used for menus and buttons. Mail you receive is not changed."
+          label={t("language")}
+          description={t("languageUsedForMenusAnd")}
           htmlFor="account-language"
         >
           <ZinqSelect
@@ -295,7 +295,7 @@ export function SectionAccount({
           />
         </SettingRow>
 
-        <SettingRow label="Date format">
+        <SettingRow label={t("dateFormat")}>
           <SegmentedControl
             ariaLabel="Date format"
             value={prefs.dateFormat}
@@ -308,7 +308,7 @@ export function SectionAccount({
           />
         </SettingRow>
 
-        <SettingRow label="Time format">
+        <SettingRow label={t("timeFormat")}>
           <SegmentedControl
             ariaLabel="Time format"
             value={prefs.timeFormat}
@@ -322,39 +322,33 @@ export function SectionAccount({
       </SettingCard>
 
       <SettingCard
-        title="Plan & storage"
+        title={t("planStorage")}
         description={
           isAdmin
-            ? "Your organization's plan and the storage shared by all mailboxes."
-            : "Your plan and how much space you've used."
+            ? t("yourOrganizationSPlanAnd")
+            : t("yourPlanAndHowMuch")
         }
       >
-        <SettingRow label="Plan">
+        <SettingRow label={t("plan")}>
           <div className="flex items-center gap-2">
             <StatusPill>{planLabel || `Zinq ${edition}`}</StatusPill>
             {individualTier === "free" && (
               <Link
                 href="/settings?tab=addresses"
                 className={buttonClass("primary", "sm")}
-              >
-                Upgrade
-              </Link>
+              >{t("upgrade")}</Link>
             )}
           </div>
         </SettingRow>
         {individualTier === "free" && (
-          <div className="py-3 text-[13px] text-[var(--env-muted)]">
-            Need more space? Personal is $2/month for 10 GB, with no footer and extra addresses.
-          </div>
+          <div className="py-3 text-[13px] text-[var(--env-muted)]">{t("needMoreSpacePersonalIs")}</div>
         )}
         <div className="py-3.5 space-y-2">
           <div className="flex items-center justify-between gap-3 text-[13px]">
             <span className="font-medium">
-              {isAdmin ? "Storage shared by your organisation" : "Mailbox storage"}
+              {isAdmin ? t("storageSharedByYourOrganisation") : t("mailboxStorage")}
             </span>
-            <span className="tabular-nums text-[var(--env-muted)]">
-              {formatBytes(used)} of {formatBytes(quota)} ({pct}%)
-            </span>
+            <span className="tabular-nums text-[var(--env-muted)]">{t("formatbytesOfFormatbytes2Pct", { formatBytes: formatBytes(used), formatBytes2: formatBytes(quota), pct: pct })}</span>
           </div>
           <div
             className="h-2 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden"
@@ -362,7 +356,7 @@ export function SectionAccount({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}
-            aria-label="Storage used"
+            aria-label={t("storageUsed")}
           >
             <div
               style={{

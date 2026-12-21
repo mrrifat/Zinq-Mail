@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import type { TrackerReport } from "@/lib/mail/tracker-stats";
@@ -18,6 +19,7 @@ export function SectionPrivacy({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const [report, setReport] = useState<TrackerReport | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -42,22 +44,22 @@ export function SectionPrivacy({
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Privacy"
-        description="Many emails carry hidden trackers that tell the sender when you opened them, where you were and what you clicked. Zinq removes them."
+        title={t("privacy")}
+        description={t("manyEmailsCarryHiddenTrackers")}
       />
 
       <SettingCard
-        title="Privacy report"
+        title={t("privacyReport")}
         description={
           report
             ? `What Zinq blocked in emails you received in ${monthName(report.month)}.`
-            : "What Zinq blocked in emails you received this month."
+            : t("whatZinqBlockedInEmails")
         }
       >
         {failed ? (
-          <p className="py-3 text-[13px] text-[var(--env-muted)]">The report could not be loaded. Try again later.</p>
+          <p className="py-3 text-[13px] text-[var(--env-muted)]">{t("theReportCouldNotBe")}</p>
         ) : !report ? (
-          <p className="py-3 text-[13px] text-[var(--env-muted)]">Loading…</p>
+          <p className="py-3 text-[13px] text-[var(--env-muted)]">{t("loading")}</p>
         ) : (
           <div className="py-3 space-y-4">
             <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -65,28 +67,27 @@ export function SectionPrivacy({
                 <div className="text-[28px] font-semibold leading-none text-[var(--env-text)]">
                   {report.blocked.toLocaleString()}
                 </div>
-                <div className="mt-1 text-[12.5px] text-[var(--env-muted)]">
-                  trackers blocked in {report.trackedEmails.toLocaleString()}{" "}
-                  {report.trackedEmails === 1 ? "email" : "emails"}
+                <div className="mt-1 text-[12.5px] text-[var(--env-muted)]">{t("trackersBlockedIn")}{" "}{report.trackedEmails.toLocaleString()}{" "}
+                  {report.trackedEmails === 1 ? t("email") : t("emails")}
                 </div>
               </div>
               <div>
                 <div className="text-[28px] font-semibold leading-none text-[var(--env-text)]">
                   {report.pixels.toLocaleString()}
                 </div>
-                <div className="mt-1 text-[12.5px] text-[var(--env-muted)]">hidden &quot;read&quot; pixels removed</div>
+                <div className="mt-1 text-[12.5px] text-[var(--env-muted)]">{t("hiddenReadPixelsRemoved")}</div>
               </div>
               <div>
                 <div className="text-[28px] font-semibold leading-none text-[var(--env-text)]">
                   {report.links.toLocaleString()}
                 </div>
-                <div className="mt-1 text-[12.5px] text-[var(--env-muted)]">tracked links cleaned or flagged</div>
+                <div className="mt-1 text-[12.5px] text-[var(--env-muted)]">{t("trackedLinksCleanedOrFlagged")}</div>
               </div>
             </div>
 
             {topCompanies.length > 0 ? (
               <div>
-                <div className="mb-2 text-[13px] font-medium text-[var(--env-text)]">Who tried to track you</div>
+                <div className="mb-2 text-[13px] font-medium text-[var(--env-text)]">{t("whoTriedToTrackYou")}</div>
                 <ul className="space-y-1.5">
                   {topCompanies.map((c) => (
                     <li key={c.company} className="flex items-center gap-3 text-[13px]">
@@ -103,71 +104,68 @@ export function SectionPrivacy({
                 </ul>
               </div>
             ) : (
-              <p className="text-[13px] text-[var(--env-muted)]">No trackers found in your mail this month yet.</p>
+              <p className="text-[13px] text-[var(--env-muted)]">{t("noTrackersFoundInYour")}</p>
             )}
 
-            <p className="text-[12.5px] text-[var(--env-muted)]">
-              {monthName(report.previousMonth.month)}: {report.previousMonth.blocked.toLocaleString()} blocked. Since
-              you started counting: {report.allTime.toLocaleString()}.
-            </p>
+            <p className="text-[12.5px] text-[var(--env-muted)]">{t("monthnameTolocalestringBlockedSinceYou", { monthName: monthName(report.previousMonth.month), toLocaleString: report.previousMonth.blocked.toLocaleString(), toLocaleString2: report.allTime.toLocaleString() })}</p>
           </div>
         )}
       </SettingCard>
 
-      <SettingCard title="Protection">
+      <SettingCard title={t("protection")}>
         <SettingRow
-          label="Block email trackers"
+          label={t("blockEmailTrackers")}
           htmlFor="privacy-block-trackers"
-          description="Removes hidden read pixels and cleans tracked links. Links that can't be cleaned ask before they open."
+          description={t("removesHiddenReadPixelsAnd")}
         >
           <ToggleSwitch
             id="privacy-block-trackers"
-            label="Block email trackers"
+            label={t("blockEmailTrackers")}
             checked={prefs.blockEmailTrackers}
             onChange={(v) => onChange({ blockEmailTrackers: v })}
           />
         </SettingRow>
         <SettingRow
-          label="Ask before opening tracked links"
+          label={t("askBeforeOpeningTrackedLinks")}
           htmlFor="privacy-warn-tracked-links"
-          description="Some links can't be cleaned because they go through the sender's click tracker. Zinq warns you first, so you can choose not to open them."
+          description={t("someLinksCanTBe")}
         >
           <ToggleSwitch
             id="privacy-warn-tracked-links"
-            label="Ask before opening tracked links"
+            label={t("askBeforeOpeningTrackedLinks")}
             checked={prefs.warnTrackedLinks}
             onChange={(v) => onChange({ warnTrackedLinks: v })}
           />
         </SettingRow>
         <SettingRow
-          label="Load images automatically"
+          label={t("loadImagesAutomatically")}
           htmlFor="privacy-load-images"
-          description="Images load through Zinq's private image server, so senders never see your IP address or device. Turn off to be asked first. Images in Spam always wait for you."
+          description={t("imagesLoadThroughZinqS")}
         >
           <ToggleSwitch
             id="privacy-load-images"
-            label="Load images automatically"
+            label={t("loadImagesAutomatically")}
             checked={prefs.proxyExternalImages}
             onChange={(v) => onChange({ proxyExternalImages: v })}
           />
         </SettingRow>
         <SettingRow
-          label="Monthly privacy email"
+          label={t("monthlyPrivacyEmail")}
           htmlFor="privacy-report-email"
-          description="A short summary early each month of the trackers Zinq blocked for you."
+          description={t("aShortSummaryEarlyEach")}
         >
           <ToggleSwitch
             id="privacy-report-email"
-            label="Monthly privacy email"
+            label={t("monthlyPrivacyEmail")}
             checked={prefs.privacyReportEmail}
             onChange={(v) => onChange({ privacyReportEmail: v })}
           />
         </SettingRow>
         <SettingRow
-          label="Mail apps"
-          description="Mail you read in apps like Apple Mail, Outlook or Thunderbird has its trackers removed too."
+          label={t("mailApps")}
+          description={t("mailYouReadInApps")}
         >
-          <span className="text-[13px] text-[var(--env-muted)]">Always on</span>
+          <span className="text-[13px] text-[var(--env-muted)]">{t("alwaysOn")}</span>
         </SettingRow>
       </SettingCard>
     </div>

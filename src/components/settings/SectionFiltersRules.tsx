@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import {
@@ -49,6 +50,7 @@ interface LabelOption {
 }
 
 export function SectionFiltersRules() {
+  const t = useTranslations("settings");
   const [rules, setRules] = useState<MailRuleRow[]>([]);
   const [labels, setLabels] = useState<LabelOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -212,8 +214,8 @@ export function SectionFiltersRules() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Filters & rules"
-        description="Sort incoming mail for you. Rules run on our servers, so they work even when Zinq Mail is closed."
+        title={t("filtersRules")}
+        description={t("sortIncomingMailForYou")}
       />
 
       {statusMsg && (
@@ -229,9 +231,7 @@ export function SectionFiltersRules() {
           }}
           className={buttonClass("secondary")}
         >
-          <Plus strokeWidth={1.75} />
-          New rule
-        </button>
+          <Plus strokeWidth={1.75} />{t("newRule")}</button>
 
         <button
           type="button"
@@ -240,33 +240,33 @@ export function SectionFiltersRules() {
           className={buttonClass("ghost")}
         >
           <Play strokeWidth={1.75} />
-          {applying ? "Applying..." : "Apply to existing messages"}
+          {applying ? t("applying") : t("applyToExistingMessages")}
         </button>
       </div>
 
       {showForm && (
         <SettingCard
-          title={editingId ? "Edit rule" : "New rule"}
-          description="When new mail matches the conditions, the actions run."
+          title={editingId ? t("editRule") : t("newRule")}
+          description={t("whenNewMailMatchesThe")}
         >
           <form onSubmit={submitRule} className="mt-1 rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] p-4 sm:p-5 space-y-5">
             <div>
-              <label className={fieldLabelClass}>Rule name</label>
+              <label className={fieldLabelClass}>{t("ruleName")}</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Receipts to Archive"
+                placeholder={t("eGReceiptsToArchive")}
                 className={`${fieldClass} w-full`}
               />
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-medium">Conditions</span>
+                <span className="text-[13px] font-medium">{t("conditions")}</span>
                 <ZinqSelect
-                  aria-label="Condition match mode"
+                  aria-label={t("conditionMatchMode")}
                   size="xs"
                   align="right"
                   className="min-w-[165px]"
@@ -282,7 +282,7 @@ export function SectionFiltersRules() {
               {conditions.map((cond, idx) => (
                 <div key={idx} className="flex flex-wrap gap-2 items-center">
                   <ZinqSelect
-                    aria-label="Condition field"
+                    aria-label={t("conditionField")}
                     size="xs"
                     className="min-w-[130px]"
                     value={cond.field}
@@ -313,7 +313,7 @@ export function SectionFiltersRules() {
 
                   {cond.field !== "has_attachment" && cond.field !== "size_kb" && (
                     <ZinqSelect
-                      aria-label="Condition operator"
+                      aria-label={t("conditionOperator")}
                       size="xs"
                       className="min-w-[120px]"
                       value={cond.operator}
@@ -339,7 +339,7 @@ export function SectionFiltersRules() {
 
                   {cond.field === "has_attachment" ? (
                     <ZinqSelect
-                      aria-label="Has attachment value"
+                      aria-label={t("hasAttachmentValue")}
                       size="xs"
                       className="w-24"
                       value={cond.value}
@@ -368,7 +368,7 @@ export function SectionFiltersRules() {
                         )
                       }
                       placeholder={
-                        cond.field === "size_kb" ? "e.g. 500" : "Value..."
+                        cond.field === "size_kb" ? "e.g. 500" : t("value")
                       }
                       className={`${fieldClass} flex-1 min-w-[140px]`}
                     />
@@ -385,17 +385,15 @@ export function SectionFiltersRules() {
                 }
                 className={buttonClass("ghost", "sm", "-ml-2")}
               >
-                <Plus strokeWidth={1.75} />
-                Add condition
-              </button>
+                <Plus strokeWidth={1.75} />{t("addCondition")}</button>
             </div>
 
             <div className="space-y-2">
-              <span className="block text-[13px] font-medium">Actions</span>
+              <span className="block text-[13px] font-medium">{t("actions")}</span>
               {actions.map((act, idx) => (
                 <div key={idx} className="flex flex-wrap gap-2 items-center">
                   <ZinqSelect
-                    aria-label="Rule action"
+                    aria-label={t("ruleAction")}
                     size="xs"
                     className="min-w-[140px]"
                     value={act.type}
@@ -425,7 +423,7 @@ export function SectionFiltersRules() {
 
                   {act.type === "move_folder" && (
                     <ZinqSelect
-                      aria-label="Target folder"
+                      aria-label={t("targetFolder")}
                       size="xs"
                       className="w-28"
                       value={act.value || "archive"}
@@ -447,7 +445,7 @@ export function SectionFiltersRules() {
 
                   {act.type === "apply_label" && (
                     <ZinqSelect
-                      aria-label="Target label"
+                      aria-label={t("targetLabel")}
                       size="xs"
                       className="min-w-[130px]"
                       value={act.value || ""}
@@ -490,9 +488,7 @@ export function SectionFiltersRules() {
                 }
                 className={buttonClass("ghost", "sm", "-ml-2")}
               >
-                <Plus strokeWidth={1.75} />
-                Add action
-              </button>
+                <Plus strokeWidth={1.75} />{t("addAction")}</button>
             </div>
 
             <label className="flex items-center gap-2.5 text-[13px] cursor-pointer">
@@ -501,23 +497,19 @@ export function SectionFiltersRules() {
                 type="checkbox"
                 checked={stopProcessing}
                 onChange={(e) => setStopProcessing(e.target.checked)}
-              />
-              If this rule matches, skip the rules below it
-            </label>
+              />{t("ifThisRuleMatchesSkip")}</label>
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={resetForm}
                 className={buttonClass("ghost")}
-              >
-                Cancel
-              </button>
+              >{t("cancel")}</button>
               <button
                 type="submit"
                 className={buttonClass("primary")}
               >
-                {editingId ? "Save changes" : "Save rule"}
+                {editingId ? t("saveChanges") : t("saveRule")}
               </button>
             </div>
           </form>
@@ -525,8 +517,8 @@ export function SectionFiltersRules() {
       )}
 
       <SettingCard
-        title="Your rules"
-        description="Checked from top to bottom. Use the arrows to change the order."
+        title={t("yourRules")}
+        description={t("checkedFromTopToBottom")}
       >
         {loading ? (
           <div className="py-3 space-y-2" aria-busy="true">
@@ -534,9 +526,7 @@ export function SectionFiltersRules() {
             <div className="h-3 w-72 max-w-full rounded bg-[var(--env-row-hover)] animate-pulse" />
           </div>
         ) : rules.length === 0 ? (
-          <p className="py-3 text-[13px] text-[var(--env-muted)]">
-            No rules yet. Choose New rule to sort mail automatically, for example moving receipts to a label.
-          </p>
+          <p className="py-3 text-[13px] text-[var(--env-muted)]">{t("noRulesYetChooseNew")}</p>
         ) : (
           rules.map((rule, idx) => (
             <div
@@ -545,16 +535,14 @@ export function SectionFiltersRules() {
             >
               <div className="min-w-0">
                 <div className="text-sm font-medium truncate">{rule.name}</div>
-                <div className="text-[13px] text-[var(--env-muted)] mt-0.5">
-                  If {rule.match_mode === "all" ? "all" : "any"}:{" "}
+                <div className="text-[13px] text-[var(--env-muted)] mt-0.5">{t("if")}{" "}{rule.match_mode === "all" ? t("all") : t("any")}:{" "}
                   {rule.conditions
                     .map((c) =>
                       c.field === "has_attachment"
                         ? `${FIELD_LABELS[c.field]}: ${c.value === "false" ? "no" : "yes"}`
                         : `${FIELD_LABELS[c.field]} ${String(c.operator).replace("_", " ")} "${c.value}"`
                     )
-                    .join(", ")}{" "}
-                  then{" "}
+                    .join(", ")}{" "}{t("then")}{" "}
                   {rule.actions
                     .map((a) =>
                       a.value
@@ -574,8 +562,8 @@ export function SectionFiltersRules() {
                   type="button"
                   onClick={() => moveRule(idx, -1)}
                   disabled={idx === 0}
-                  aria-label="Move rule up"
-                  title="Move rule up"
+                  aria-label={t("moveRuleUp")}
+                  title={t("moveRuleUp")}
                   className="p-2 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
                   <ArrowUp className="w-4 h-4" strokeWidth={1.75} />
@@ -584,8 +572,8 @@ export function SectionFiltersRules() {
                   type="button"
                   onClick={() => moveRule(idx, 1)}
                   disabled={idx === rules.length - 1}
-                  aria-label="Move rule down"
-                  title="Move rule down"
+                  aria-label={t("moveRuleDown")}
+                  title={t("moveRuleDown")}
                   className="p-2 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
                   <ArrowDown className="w-4 h-4" strokeWidth={1.75} />
@@ -593,8 +581,8 @@ export function SectionFiltersRules() {
                 <button
                   type="button"
                   onClick={() => startEdit(rule)}
-                  aria-label="Edit rule"
-                  title="Edit rule"
+                  aria-label={t("editRule")}
+                  title={t("editRule")}
                   className="p-2 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
                 >
                   <Edit3 className="w-4 h-4" strokeWidth={1.75} />
@@ -602,8 +590,8 @@ export function SectionFiltersRules() {
                 <button
                   type="button"
                   onClick={() => deleteRule(rule.id)}
-                  aria-label="Delete rule"
-                  title="Delete rule"
+                  aria-label={t("deleteRule")}
+                  title={t("deleteRule")}
                   className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" strokeWidth={1.75} />

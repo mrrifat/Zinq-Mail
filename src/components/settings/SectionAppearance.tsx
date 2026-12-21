@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import {
   applyStarlightAppearance,
@@ -20,6 +21,7 @@ export function SectionAppearance({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const mode: StarlightMode = prefs.followSystemDark ? "system" : isThemeDark(prefs.themeId as ThemeId) ? "dark" : "light";
   const [textSize, setTextSize] = useState<"small" | "default" | "large">(() => {
     if (typeof window === "undefined") return "default";
@@ -43,8 +45,8 @@ export function SectionAppearance({
   return (
     <div className="space-y-6">
       <SectionHeader
-        title="Appearance"
-        description="Colours, light or dark, and how much fits on screen."
+        title={t("appearance")}
+        description={t("coloursLightOrDarkAnd")}
       />
 
       <div className="max-w-md">

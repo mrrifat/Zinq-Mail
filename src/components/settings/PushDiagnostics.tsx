@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -122,6 +123,7 @@ export function PushDiagnostics({
   /** Bump to re-run the checks, e.g. after push is turned on or off. */
   refreshKey: number;
 }) {
+  const t = useTranslations("settings");
   const [checks, setChecks] = useState<Check[] | null>(null);
   const [devices, setDevices] = useState<PushDevice[]>([]);
   const [running, setRunning] = useState(false);
@@ -271,11 +273,9 @@ export function PushDiagnostics({
         <ChevronDown
           className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`}
           strokeWidth={1.75}
-        />
-        Check push setup
-        {checks && !running && (
+        />{t("checkPushSetup")}{checks && !running && (
           <StatusPill tone={problems ? "warn" : "ok"}>
-            {problems ? `${problems} to fix` : "All good"}
+            {problems ? `${problems} to fix` : t("allGood")}
           </StatusPill>
         )}
       </button>
@@ -284,11 +284,9 @@ export function PushDiagnostics({
         <div className="mt-3 space-y-4 rounded-2xl bg-[var(--env-row-hover)] p-4">
           {testRun && (
             <div className="space-y-2">
-              <p className="text-[13px] font-semibold">Last test</p>
+              <p className="text-[13px] font-semibold">{t("lastTest")}</p>
               {testRun.results.length === 0 && (
-                <p className="text-[13px] text-[var(--env-muted)]">
-                  No devices are set up for push on your account.
-                </p>
+                <p className="text-[13px] text-[var(--env-muted)]">{t("noDevicesAreSetUp")}</p>
               )}
               <ul className="space-y-2">
                 {testRun.results.map((r) => (
@@ -297,12 +295,12 @@ export function PushDiagnostics({
                     <div className="min-w-0">
                       <p className="font-medium">
                         {pushServiceLabel(r.service)}
-                        {r.thisDevice && <span className="text-[var(--env-muted)] font-normal"> · this device</span>}
+                        {r.thisDevice && <span className="text-[var(--env-muted)] font-normal">{" "}{t("thisDevice")}</span>}
                       </p>
                       <p className="text-[var(--env-muted)]">
                         {r.ok
                           ? `Accepted by the push service${r.status ? ` (${r.status})` : ""}.`
-                          : r.reason || "Not delivered."}
+                          : r.reason || t("notDelivered")}
                       </p>
                       {r.ok && r.thisDevice && (
                         <p
@@ -314,15 +312,13 @@ export function PushDiagnostics({
                               : "text-[var(--env-muted)]"
                           }
                         >
-                          {testRun.arrived === "yes" && "Arrived in this browser."}
+                          {testRun.arrived === "yes" && t("arrivedInThisBrowser")}
                           {testRun.arrived === "waiting" && (
                             <span className="inline-flex items-center gap-1">
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
-                              Waiting for it to arrive here...
-                            </span>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />{t("waitingForItToArrive")}</span>
                           )}
                           {testRun.arrived === "no" &&
-                            "It did not arrive here within 20 seconds. Check that your computer or phone allows notifications for this browser, and that Focus or Do Not Disturb is off."}
+                            t("itDidNotArriveHere")}
                         </p>
                       )}
                     </div>
@@ -333,12 +329,10 @@ export function PushDiagnostics({
           )}
 
           <div className="space-y-2">
-            <p className="text-[13px] font-semibold">This device</p>
+            <p className="text-[13px] font-semibold">{t("thisDevice2")}</p>
             {!checks && running && (
               <p className="inline-flex items-center gap-1.5 text-[13px] text-[var(--env-muted)]">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
-                Checking...
-              </p>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />{t("checking2")}</p>
             )}
             <ul className="space-y-2">
               {checks?.map((c) => (
@@ -354,11 +348,9 @@ export function PushDiagnostics({
           </div>
 
           <div className="space-y-2">
-            <p className="text-[13px] font-semibold">
-              Devices with push on your account ({devices.length})
-            </p>
+            <p className="text-[13px] font-semibold">{t("devicesWithPushOnYour", { length: devices.length })}</p>
             {devices.length === 0 ? (
-              <p className="text-[13px] text-[var(--env-muted)]">None yet.</p>
+              <p className="text-[13px] text-[var(--env-muted)]">{t("noneYet")}</p>
             ) : (
               <ul className="space-y-1.5">
                 {devices.map((d) => (
@@ -366,11 +358,9 @@ export function PushDiagnostics({
                     <div className="min-w-0">
                       <p className="font-medium truncate">
                         {deviceName(d.userAgent)}
-                        {d.thisDevice && <span className="text-[var(--env-muted)] font-normal"> · this device</span>}
+                        {d.thisDevice && <span className="text-[var(--env-muted)] font-normal">{" "}{t("thisDevice")}</span>}
                       </p>
-                      <p className="text-[var(--env-muted)] truncate">
-                        {pushServiceLabel(d.service)} · added {formatDate(d.createdAt)}
-                      </p>
+                      <p className="text-[var(--env-muted)] truncate">{t("pushservicelabelAddedFormatdate", { pushServiceLabel: pushServiceLabel(d.service), formatDate: formatDate(d.createdAt) })}</p>
                     </div>
                     <button
                       type="button"
@@ -379,9 +369,7 @@ export function PushDiagnostics({
                       className={buttonClass("ghost", "sm")}
                       aria-label={`Remove ${deviceName(d.userAgent)}`}
                     >
-                      <Trash2 strokeWidth={1.75} />
-                      Remove
-                    </button>
+                      <Trash2 strokeWidth={1.75} />{t("remove")}</button>
                   </li>
                 ))}
               </ul>
@@ -395,18 +383,14 @@ export function PushDiagnostics({
               disabled={running}
               className={buttonClass("secondary", "sm")}
             >
-              <RefreshCw className={running ? "animate-spin" : ""} strokeWidth={1.75} />
-              Check again
-            </button>
+              <RefreshCw className={running ? "animate-spin" : ""} strokeWidth={1.75} />{t("checkAgain")}</button>
             <button
               type="button"
               onClick={() => void onReset()}
               disabled={busy}
               className={buttonClass("secondary", "sm")}
             >
-              <RotateCcw strokeWidth={1.75} />
-              Reset push on this device
-            </button>
+              <RotateCcw strokeWidth={1.75} />{t("resetPushOnThisDevice")}</button>
           </div>
         </div>
       )}

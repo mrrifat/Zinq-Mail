@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { removeTrustedImageSender } from "@/lib/mail/trusted-images";
@@ -29,6 +30,7 @@ export function SectionBlockedSafe({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const [blocked, setBlocked] = useState<SenderEntry[]>([]);
   const [safe, setSafe] = useState<SenderEntry[]>([]);
   const [blockedInput, setBlockedInput] = useState("");
@@ -82,8 +84,8 @@ export function SectionBlockedSafe({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Blocked & safe senders"
-        description="Control which addresses or domains bypass spam filtering or are automatically sent to Spam."
+        title={t("blockedSafeSenders")}
+        description={t("controlWhichAddressesOrDomains")}
       />
 
       {errorMsg && (
@@ -91,17 +93,17 @@ export function SectionBlockedSafe({
       )}
 
       <SettingCard
-        title="Screener"
-        description="Mail from people writing to you for the first time waits in Screener until you let them in or block them."
+        title={t("screener")}
+        description={t("mailFromPeopleWritingTo")}
       >
         <SettingRow
-          label="Screen first-time senders"
-          description="Contacts, people you've written to and senders you already get mail from skip the Screener. Your mail apps hold their mail back too."
+          label={t("screenFirstTimeSenders")}
+          description={t("contactsPeopleYouVeWritten")}
           htmlFor="toggle-screener"
         >
           <ToggleSwitch
             id="toggle-screener"
-            label="Screen first-time senders"
+            label={t("screenFirstTimeSenders")}
             checked={prefs.screenerEnabled}
             onChange={(val) => onChange({ screenerEnabled: val })}
           />
@@ -109,12 +111,12 @@ export function SectionBlockedSafe({
       </SettingCard>
 
       <SettingCard
-        title="Spam filtering sensitivity"
-        description="Choose how aggressively suspicious incoming mail is routed to Spam."
+        title={t("spamFilteringSensitivity")}
+        description={t("chooseHowAggressivelySuspiciousIncoming")}
       >
         <SettingRow
-          label="Filter level"
-          description="Strict lowers the spam score threshold for unauthenticated senders."
+          label={t("filterLevel")}
+          description={t("strictLowersTheSpamScore")}
         >
           <SegmentedControl
             ariaLabel="Spam filtering sensitivity"
@@ -129,8 +131,8 @@ export function SectionBlockedSafe({
       </SettingCard>
 
       <SettingCard
-        title="Blocked senders and domains"
-        description="Messages from these email addresses or domains are delivered directly to Spam."
+        title={t("blockedSendersAndDomains")}
+        description={t("messagesFromTheseEmailAddresses")}
       >
         <div className="py-2 space-y-3">
           <form
@@ -145,8 +147,8 @@ export function SectionBlockedSafe({
               required
               value={blockedInput}
               onChange={(e) => setBlockedInput(e.target.value)}
-              placeholder="spammer@example.com or spamdomain.com"
-              aria-label="Add blocked sender or domain"
+              placeholder={t("spammerExampleComOrSpamdomain")}
+              aria-label={t("addBlockedSenderOrDomain")}
               autoComplete="off"
               spellCheck={false}
               className={`${fieldClass} flex-1 min-w-0`}
@@ -155,15 +157,11 @@ export function SectionBlockedSafe({
               type="submit"
               className={buttonClass("secondary")}
             >
-              <Plus strokeWidth={1.75} />
-              Block
-            </button>
+              <Plus strokeWidth={1.75} />{t("block")}</button>
           </form>
 
           {blocked.length === 0 ? (
-            <p className="text-[13px] text-[var(--env-muted)]">
-              No blocked senders or domains.
-            </p>
+            <p className="text-[13px] text-[var(--env-muted)]">{t("noBlockedSendersOrDomains")}</p>
           ) : (
             <ul className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
               {blocked.map((item) => (
@@ -189,8 +187,8 @@ export function SectionBlockedSafe({
       </SettingCard>
 
       <SettingCard
-        title="Safe senders and domains"
-        description="Messages from these senders are never marked as Spam."
+        title={t("safeSendersAndDomains")}
+        description={t("messagesFromTheseSendersAre")}
       >
         <div className="py-2 space-y-3">
           <form
@@ -205,8 +203,8 @@ export function SectionBlockedSafe({
               required
               value={safeInput}
               onChange={(e) => setSafeInput(e.target.value)}
-              placeholder="trusted@partner.com or partner.com"
-              aria-label="Add safe sender or domain"
+              placeholder={t("trustedPartnerComOrPartner")}
+              aria-label={t("addSafeSenderOrDomain")}
               autoComplete="off"
               spellCheck={false}
               className={`${fieldClass} flex-1 min-w-0`}
@@ -215,15 +213,11 @@ export function SectionBlockedSafe({
               type="submit"
               className={buttonClass("secondary")}
             >
-              <Plus strokeWidth={1.75} />
-              Trust
-            </button>
+              <Plus strokeWidth={1.75} />{t("trust")}</button>
           </form>
 
           {safe.length === 0 ? (
-            <p className="text-[13px] text-[var(--env-muted)]">
-              No safe senders or domains added yet.
-            </p>
+            <p className="text-[13px] text-[var(--env-muted)]">{t("noSafeSendersOrDomains")}</p>
           ) : (
             <ul className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
               {safe.map((item) => (
@@ -249,11 +243,11 @@ export function SectionBlockedSafe({
       </SettingCard>
 
       <SettingCard
-        title="Senders whose images always show"
-        description="Images from these senders load without asking, as long as the message is verified as really coming from them. Add a sender with Always show from this sender on one of their emails."
+        title={t("sendersWhoseImagesAlwaysShow")}
+        description={t("imagesFromTheseSendersLoad")}
       >
         {prefs.imageTrustedSenders.length === 0 ? (
-          <p className="py-3 text-[13px] text-[var(--env-muted)]">No senders added yet.</p>
+          <p className="py-3 text-[13px] text-[var(--env-muted)]">{t("noSendersAddedYet")}</p>
         ) : (
           <ul className="py-1 divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
             {prefs.imageTrustedSenders.map((sender) => (

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { ActionButton, SettingCard, fieldClass } from "./SettingsUi";
@@ -17,6 +18,7 @@ interface Item {
  * switched off. Paid plans only; on the Free tier the card explains that.
  */
 export function ThrowawayAddressCard() {
+  const t = useTranslations("settings");
   const [loaded, setLoaded] = useState(false);
   const [allowed, setAllowed] = useState(false);
   const [reason, setReason] = useState("");
@@ -102,30 +104,28 @@ export function ThrowawayAddressCard() {
 
   return (
     <SettingCard
-      title="Throwaway addresses"
-      description="Give a shop or a newsletter its own address instead of your real one. Mail arrives in this inbox, and if it turns into spam you switch that one address off. Replies you send go out from your normal address."
+      title={t("throwawayAddresses")}
+      description={t("giveAShopOrA")}
     >
       {!allowed ? (
         <p className="py-3 text-[13px] text-[var(--env-muted)]">{reason}</p>
       ) : (
         <>
           <form onSubmit={create} className="pb-4 flex flex-wrap items-center gap-2">
-            <label htmlFor="throwaway-note" className="sr-only">
-              What it is for
-            </label>
+            <label htmlFor="throwaway-note" className="sr-only">{t("whatItIsFor")}</label>
             <input
               id="throwaway-note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="What it is for (optional)"
+              placeholder={t("whatItIsForOptional")}
               maxLength={80}
               className={`${fieldCls} flex-1 min-w-[180px]`}
             />
             <ActionButton type="submit" variant="primary" size="sm" disabled={busy || items.length >= limit}>
-              {busy ? "Making" : "New address"}
+              {busy ? t("making") : t("newAddress")}
             </ActionButton>
           </form>
-          {items.length === 0 && <p className="pb-3 text-xs text-[var(--env-muted)]">No throwaway addresses yet.</p>}
+          {items.length === 0 && <p className="pb-3 text-xs text-[var(--env-muted)]">{t("noThrowawayAddressesYet")}</p>}
           {items.map((item) => (
             <div key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <div className="min-w-0 flex-1">
@@ -133,26 +133,22 @@ export function ThrowawayAddressCard() {
                   {item.address}
                 </div>
                 <div className="truncate text-xs text-[var(--env-muted)]">
-                  {item.active ? item.note || "Receiving mail" : `Switched off${item.note ? ` · ${item.note}` : ""}`}
+                  {item.active ? item.note || t("receivingMail") : `Switched off${item.note ? ` · ${item.note}` : ""}`}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <ActionButton variant="ghost" size="sm" onClick={() => void copy(item)} aria-label={`Copy ${item.address}`}>
                   {copiedId === item.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copiedId === item.id ? "Copied" : "Copy"}
+                  {copiedId === item.id ? t("copied") : t("copy")}
                 </ActionButton>
                 <ActionButton variant="ghost" size="sm" onClick={() => void setActive(item, !item.active)}>
-                  {item.active ? "Switch off" : "Switch on"}
+                  {item.active ? t("switchOff") : t("switchOn")}
                 </ActionButton>
-                <ActionButton variant="ghost" size="sm" onClick={() => void remove(item)}>
-                  Remove
-                </ActionButton>
+                <ActionButton variant="ghost" size="sm" onClick={() => void remove(item)}>{t("remove")}</ActionButton>
               </div>
             </div>
           ))}
-          <p className="pt-2 text-xs text-[var(--env-muted)]">
-            {items.length} of {limit} used.
-          </p>
+          <p className="pt-2 text-xs text-[var(--env-muted)]">{t("lengthOfLimitUsed", { length: items.length, limit: limit })}</p>
         </>
       )}
       {error && <p role="alert" className="pt-2 text-[13px] text-red-600 dark:text-red-400">{error}</p>}

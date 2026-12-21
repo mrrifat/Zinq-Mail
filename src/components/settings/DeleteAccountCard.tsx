@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Notice, SettingCard, buttonClass, fieldClass, fieldLabelClass } from "./SettingsUi";
 
@@ -18,6 +19,7 @@ interface Info {
  * told who can remove them.
  */
 export function DeleteAccountCard({ email }: { email: string }) {
+  const t = useTranslations("settings");
   const [info, setInfo] = useState<Info | null>(null);
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
@@ -48,13 +50,13 @@ export function DeleteAccountCard({ email }: { email: string }) {
 
   if (!info.allowed) {
     return (
-      <SettingCard title="Delete account">
+      <SettingCard title={t("deleteAccount")}>
         <p className="text-[13px] text-[var(--env-muted)] max-w-[480px]">
           {info.reason === "last_owner"
             ? "You're the only owner of this organisation. To close everything, delete the organisation from Admin > Settings."
             : info.reason === "owner"
-              ? "Your mailbox belongs to your organisation. Ask another owner to remove it."
-              : "Your mailbox belongs to your organisation. Ask your admin to remove it."}
+              ? t("yourMailboxBelongsToYour")
+              : t("yourMailboxBelongsToYour2")}
         </p>
       </SettingCard>
     );
@@ -88,19 +90,16 @@ export function DeleteAccountCard({ email }: { email: string }) {
 
   if (done) {
     return (
-      <SettingCard title="Delete account">
+      <SettingCard title={t("deleteAccount")}>
         <div className="space-y-3 max-w-[480px] text-[14px] leading-6">
-          <p>
-            Your account is switched off and will be deleted on <span className="font-medium">{when(done.purgeAfter)}</span>.
+          <p>{t("yourAccountIsSwitchedOff")}{" "}<span className="font-medium">{when(done.purgeAfter)}</span>.
           </p>
           <p className="text-[13px] text-[var(--env-muted)]">
             {done.emailed
-              ? "We sent a link to your recovery email in case you change your mind. You can also cancel by signing in before that date."
-              : "Changed your mind? Sign in before that date and choose Cancel deletion."}
+              ? t("weSentALinkTo")
+              : t("changedYourMindSignIn")}
           </p>
-          <a href="/login" className={`${secondary} inline-flex items-center`}>
-            Close
-          </a>
+          <a href="/login" className={`${secondary} inline-flex items-center`}>{t("close")}</a>
         </div>
       </SettingCard>
     );
@@ -108,7 +107,7 @@ export function DeleteAccountCard({ email }: { email: string }) {
 
   return (
     <SettingCard
-      title="Delete account"
+      title={t("deleteAccount")}
       description={`Permanently delete ${email} with all its mail, contacts, calendars and settings. You have ${info.graceDays} days to change your mind.`}
     >
       {!open ? (
@@ -117,30 +116,24 @@ export function DeleteAccountCard({ email }: { email: string }) {
             type="button"
             onClick={() => setOpen(true)}
             className={buttonClass("danger")}
-          >
-            Delete account
-          </button>
+          >{t("deleteAccount")}</button>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4 max-w-[520px]">
           <ul className="text-[13px] leading-6 text-[var(--env-muted)] list-disc pl-5 space-y-0.5">
-            <li>You&apos;ll be signed out everywhere and mail apps stop working right away.</li>
-            <li>Mail sent to your address is returned to the sender.</li>
-            <li>
-              Your address is never given to anyone else, and you can&apos;t sign up for it again.
-            </li>
-            {info.personalActive && <li>Your Personal plan is cancelled now and won&apos;t renew.</li>}
+            <li>{t("youLlBeSignedOut")}</li>
+            <li>{t("mailSentToYourAddress")}</li>
+            <li>{t("yourAddressIsNeverGiven")}</li>
+            {info.personalActive && <li>{t("yourPersonalPlanIsCancelled")}</li>}
             {!info.hasRecoveryEmail && (
-              <li>You have no recovery email, so to cancel you&apos;ll need to sign in before the date.</li>
+              <li>{t("youHaveNoRecoveryEmail")}</li>
             )}
           </ul>
           <div>
-            <a href="/api/settings/export" className="text-[13px] font-medium underline">
-              Download my mail first
-            </a>
+            <a href="/api/settings/export" className="text-[13px] font-medium underline">{t("downloadMyMailFirst")}</a>
           </div>
           <div>
-            <label className={label} htmlFor="del-password">Password</label>
+            <label className={label} htmlFor="del-password">{t("password")}</label>
             <input
               id="del-password"
               type="password"
@@ -154,7 +147,7 @@ export function DeleteAccountCard({ email }: { email: string }) {
           </div>
           {info.has2fa && (
             <div>
-              <label className={label} htmlFor="del-totp">Authenticator or backup code</label>
+              <label className={label} htmlFor="del-totp">{t("authenticatorOrBackupCode")}</label>
               <input
                 id="del-totp"
                 required
@@ -168,9 +161,7 @@ export function DeleteAccountCard({ email }: { email: string }) {
             </div>
           )}
           <div>
-            <label className={label} htmlFor="del-confirm">
-              Type <span className="font-semibold">{email}</span> to confirm
-            </label>
+            <label className={label} htmlFor="del-confirm">{t("type")}{" "}<span className="font-semibold">{email}</span>{" "}{t("toConfirm")}</label>
             <input
               id="del-confirm"
               required
@@ -188,7 +179,7 @@ export function DeleteAccountCard({ email }: { email: string }) {
               disabled={busy || confirm.trim().toLowerCase() !== email.toLowerCase() || !password}
               className={buttonClass("destructive")}
             >
-              {busy ? "Please wait..." : "Delete my account"}
+              {busy ? t("pleaseWait") : t("deleteMyAccount")}
             </button>
             <button
               type="button"
@@ -200,9 +191,7 @@ export function DeleteAccountCard({ email }: { email: string }) {
                 setTotp("");
                 setConfirm("");
               }}
-            >
-              Cancel
-            </button>
+            >{t("cancel")}</button>
           </div>
         </form>
       )}

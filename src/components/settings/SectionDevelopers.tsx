@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import {
   KeyRound,
@@ -46,6 +47,7 @@ interface OAuthAppItem {
 }
 
 export function SectionDevelopers() {
+  const t = useTranslations("settings");
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [oauthApps, setOauthApps] = useState<OAuthAppItem[]>([]);
@@ -171,19 +173,19 @@ export function SectionDevelopers() {
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="API, MCP & webhooks"
-        description="Connect external apps, AI assistants over MCP, and automation pipelines to your Zinq Mail account."
+        title={t("apiMcpWebhooks")}
+        description={t("connectExternalAppsAiAssistants")}
       />
 
       <SettingCard
-        title="API keys"
+        title={t("apiKeys")}
         description="Let your own scripts and tools read and send mail through the REST API. Send the key as Authorization: Bearer <key>."
       >
         <div className="py-3 first:pt-0 space-y-3">
           <form onSubmit={createKey} className="flex flex-wrap gap-2">
             <input
               type="text"
-              placeholder="Key name (e.g. Zapier or CI script)"
+              placeholder={t("keyNameEGZapier")}
               value={keyName}
               onChange={(e) => setKeyName(e.target.value)}
               className={`${fieldClass} flex-1 min-w-[200px]`}
@@ -193,16 +195,12 @@ export function SectionDevelopers() {
               variant="primary"
               disabled={!keyName.trim()}
             >
-              <Plus className="w-3.5 h-3.5" />
-              Generate API key
-            </ActionButton>
+              <Plus className="w-3.5 h-3.5" />{t("generateApiKey")}</ActionButton>
           </form>
 
           {newRawKey && (
             <div className="zinq-surface-enter rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4 space-y-2">
-              <div className="text-[13px] font-semibold">
-                Copy your new API key now. It won&apos;t be shown again.
-              </div>
+              <div className="text-[13px] font-semibold">{t("copyYourNewApiKey")}</div>
               <div className="flex items-center gap-2">
                 <code className="flex-1 font-mono text-[13px] text-[var(--env-text)] break-all">
                   {newRawKey}
@@ -217,7 +215,7 @@ export function SectionDevelopers() {
                   className={buttonClass("secondary", "sm", "shrink-0")}
                 >
                   {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied ? "Copied" : "Copy"}
+                  {copied ? t("copied") : t("copy")}
                 </button>
               </div>
             </div>
@@ -226,9 +224,7 @@ export function SectionDevelopers() {
 
         <div className="py-3 last:pb-0">
           {apiKeys.length === 0 ? (
-            <p className="text-[13px] text-[var(--env-muted)]">
-              No API keys yet.
-            </p>
+            <p className="text-[13px] text-[var(--env-muted)]">{t("noApiKeysYet")}</p>
           ) : (
             <div className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
               {apiKeys.map((k) => (
@@ -247,9 +243,7 @@ export function SectionDevelopers() {
                     size="sm"
                     onClick={() => void revokeKey(k.id)}
                     className="shrink-0"
-                  >
-                    Revoke
-                  </ActionButton>
+                  >{t("revoke")}</ActionButton>
                 </div>
               ))}
             </div>
@@ -260,8 +254,8 @@ export function SectionDevelopers() {
       <McpConnect mcpUrl={mcpUrl} apps={oauthApps} onDisconnect={(id) => void revokeOAuthApp(id)} />
 
       <SettingCard
-        title="Webhooks"
-        description="We send a signed POST request to your address when mail arrives or is sent. Each request is signed with HMAC-SHA256."
+        title={t("webhooks")}
+        description={t("weSendASignedPost")}
       >
         <div className="py-3 first:pt-0 space-y-3">
           <form onSubmit={createWebhook} className="flex flex-wrap gap-2">
@@ -274,23 +268,19 @@ export function SectionDevelopers() {
               className={`${fieldClass} flex-1 min-w-[220px]`}
             />
             <ActionButton type="submit" variant="secondary">
-              <Webhook className="w-3.5 h-3.5" />
-              Add webhook
-            </ActionButton>
+              <Webhook className="w-3.5 h-3.5" />{t("addWebhook")}</ActionButton>
             {webhooks.length > 0 && (
               <ActionButton
                 variant="secondary"
                 onClick={() => void testWebhooks()}
               >
-                <Send className="w-3.5 h-3.5" />
-                Send a test
-              </ActionButton>
+                <Send className="w-3.5 h-3.5" />{t("sendATest")}</ActionButton>
             )}
           </form>
 
           {newSecret && (
             <Notice tone="ok">
-              <div className="font-semibold">Copy the signing secret now. It won&apos;t be shown again.</div>
+              <div className="font-semibold">{t("copyTheSigningSecretNow")}</div>
               <code className="mt-1 block font-mono text-[13px] break-all text-[var(--env-text)]">{newSecret}</code>
             </Notice>
           )}
@@ -299,9 +289,7 @@ export function SectionDevelopers() {
 
         <div className="py-3 last:pb-0">
           {webhooks.length === 0 ? (
-            <p className="text-[13px] text-[var(--env-muted)]">
-              No webhooks yet. Add an https address above.
-            </p>
+            <p className="text-[13px] text-[var(--env-muted)]">{t("noWebhooksYetAddAn")}</p>
           ) : (
             <div className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
               {webhooks.map((wh) => (
@@ -310,8 +298,7 @@ export function SectionDevelopers() {
                     <div className="font-mono text-[13px] text-[var(--env-text)] truncate">
                       {wh.url}
                     </div>
-                    <div className="text-xs text-[var(--env-muted)] mt-0.5">
-                      Last status: {wh.last_status || "Never triggered"}
+                    <div className="text-xs text-[var(--env-muted)] mt-0.5">{t("lastStatus")}{" "}{wh.last_status || t("neverTriggered")}
                     </div>
                   </div>
                   <ActionButton

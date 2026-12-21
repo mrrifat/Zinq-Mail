@@ -1,5 +1,177 @@
 [
-  { "namespace": "webmail", "component": "WebmailApp", "file": "src/components/WebmailApp.tsx" },
-  { "namespace": "compose", "component": "ComposeModal", "file": "src/components/ComposeModal.tsx" },
-  { "namespace": "reader", "component": "EmailBody", "file": "src/components/EmailBody.tsx" }
+  {
+    "namespace": "webmail",
+    "component": "WebmailApp",
+    "file": "src/components/WebmailApp.tsx"
+  },
+  {
+    "namespace": "compose",
+    "component": "ComposeModal",
+    "file": "src/components/ComposeModal.tsx"
+  },
+  {
+    "namespace": "reader",
+    "component": "EmailBody",
+    "file": "src/components/EmailBody.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "AddressRequestCard",
+    "file": "src/components/settings/AddressRequestCard.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "DelegationCard",
+    "file": "src/components/settings/DelegationCard.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "DeleteAccountCard",
+    "file": "src/components/settings/DeleteAccountCard.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "McpConnect",
+    "file": "src/components/settings/McpConnect.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "PersonalUpgradeNotice",
+    "file": "src/components/settings/PersonalUpgradeNotice.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "PushDiagnostics",
+    "file": "src/components/settings/PushDiagnostics.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "RecoveryEmailCard",
+    "file": "src/components/settings/RecoveryEmailCard.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionAccount",
+    "file": "src/components/settings/SectionAccount.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionAddresses",
+    "file": "src/components/settings/SectionAddresses.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionAppearance",
+    "file": "src/components/settings/SectionAppearance.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionAutoReply",
+    "file": "src/components/settings/SectionAutoReply.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionBlockedSafe",
+    "file": "src/components/settings/SectionBlockedSafe.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionComposeReply",
+    "file": "src/components/settings/SectionComposeReply.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionDevelopers",
+    "file": "src/components/settings/SectionDevelopers.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionEmailApps",
+    "file": "src/components/settings/SectionEmailApps.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionFiltersRules",
+    "file": "src/components/settings/SectionFiltersRules.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionForwarding",
+    "file": "src/components/settings/SectionForwarding.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionImportExport",
+    "file": "src/components/settings/SectionImportExport.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionLabelsFolders",
+    "file": "src/components/settings/SectionLabelsFolders.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionMailLayout",
+    "file": "src/components/settings/SectionMailLayout.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionNotifications",
+    "file": "src/components/settings/SectionNotifications.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionPrivacy",
+    "file": "src/components/settings/SectionPrivacy.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionSecurity",
+    "file": "src/components/settings/SectionSecurity.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SectionShortcuts",
+    "file": "src/components/settings/SectionShortcuts.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SecurityCheckup",
+    "file": "src/components/settings/SecurityCheckup.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SecurityExtras",
+    "file": "src/components/settings/SecurityExtras.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "ThrowawayAddressCard",
+    "file": "src/components/settings/ThrowawayAddressCard.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "CodeBoxes",
+    "file": "src/components/settings/TwoStepCard.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "TwoStepCard",
+    "file": "src/components/settings/TwoStepCard.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "ZkCard",
+    "file": "src/components/settings/ZkCard.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SettingsPage",
+    "file": "src/app/settings/page.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "SettingsPageInner",
+    "file": "src/app/settings/page.tsx"
+  }
 ]

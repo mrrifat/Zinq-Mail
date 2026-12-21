@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Fingerprint, KeyRound, ShieldCheck, ShieldAlert, Smartphone, Trash2 } from "lucide-react";
 import { startRegistration } from "@simplewebauthn/browser";
@@ -124,6 +125,7 @@ function shortDate(value: string | null): string {
 }
 
 export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolean }) {
+  const t = useTranslations("settings");
   const [totpEnabled, setTotpEnabled] = useState(initialTotpEnabled);
   const [passkeys, setPasskeys] = useState<PasskeyItem[] | null>(null);
   const passkeyCount = passkeys ? passkeys.length : null;
@@ -338,10 +340,8 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
   return (
     <section id="two-step" className="pt-6 space-y-3">
       <div>
-        <h3 className="text-sm font-semibold text-[var(--env-text)]">Two-step sign-in</h3>
-        <p className="mt-0.5 text-xs text-[var(--env-muted)]">
-          A second step after your password, so a stolen password alone can&apos;t open your mailbox.
-        </p>
+        <h3 className="text-sm font-semibold text-[var(--env-text)]">{t("twoStepSignIn")}</h3>
+        <p className="mt-0.5 text-xs text-[var(--env-muted)]">{t("aSecondStepAfterYour")}</p>
       </div>
 
       <div
@@ -356,10 +356,10 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
         )}
         <div className="min-w-0">
           <div className="text-[13px] font-semibold text-[var(--env-text)]">
-            {protectedNow ? "Your account has two-step sign-in" : "Only your password protects this account"}
+            {protectedNow ? t("yourAccountHasTwoStep") : t("onlyYourPasswordProtectsThis")}
           </div>
           <div className="text-xs text-[var(--env-muted)]">
-            {protectedNow ? summary : "Turn on an authenticator app or add a passkey. It takes about a minute."}
+            {protectedNow ? summary : t("turnOnAnAuthenticatorApp")}
           </div>
         </div>
       </div>
@@ -378,17 +378,13 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
             <div className="flex min-w-0 items-start gap-2.5">
               <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-muted)]" aria-hidden />
               <div>
-                <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">
-                  Authenticator app
-                  <span
+                <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">{t("authenticatorApp")}<span
                     className={`text-xs font-medium ${totpEnabled ? "text-[#1E7F4A] dark:text-[#4CC38A]" : "text-[var(--env-muted)]"}`}
                   >
-                    {totpEnabled ? "On" : "Off"}
+                    {totpEnabled ? t("on2") : t("off")}
                   </span>
                 </div>
-                <div className="text-xs text-[var(--env-muted)]">
-                  A 6-digit code from Google Authenticator, Microsoft Authenticator, 1Password or a similar app.
-                </div>
+                <div className="text-xs text-[var(--env-muted)]">{t("a6DigitCodeFrom")}</div>
               </div>
             </div>
             {panel !== "setup" && panel !== "off" && (
@@ -398,7 +394,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 style={secondaryStyle}
                 className={secondaryCls}
               >
-                {totpEnabled ? "Turn off" : "Set up"}
+                {totpEnabled ? t("turnOff") : t("setUp")}
               </button>
             )}
           </div>
@@ -407,14 +403,11 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
             <div className="mt-3 ml-0 sm:ml-6 space-y-4 border-l-2 border-[var(--env-card-border)] pl-4">
               <div className="space-y-2">
                 <div className="text-xs font-medium text-[var(--env-text)]">
-                  <span className="text-[var(--env-muted)]">1.</span> Scan this code with your authenticator app
-                </div>
-                {busy && !uri && <div className="text-xs text-[var(--env-muted)]">Preparing...</div>}
+                  <span className="text-[var(--env-muted)]">1.</span>{" "}{t("scanThisCodeWithYour")}</div>
+                {busy && !uri && <div className="text-xs text-[var(--env-muted)]">{t("preparing")}</div>}
                 {uri && <TotpQr uri={uri} size={160} />}
                 {secret && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--env-muted)]">
-                    Can&apos;t scan? Type this key instead:
-                    <code className="rounded-md bg-black/5 px-2 py-1 font-mono text-[var(--env-text)] dark:bg-white/10">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--env-muted)]">{t("canTScanTypeThis")}<code className="rounded-md bg-black/5 px-2 py-1 font-mono text-[var(--env-text)] dark:bg-white/10">
                       {secret.replace(/(.{4})/g, "$1 ").trim()}
                     </code>
                     <button
@@ -427,44 +420,39 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                       className="inline-flex items-center gap-1 text-xs font-medium text-[var(--env-text)] cursor-pointer"
                     >
                       {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copied ? "Copied" : "Copy"}
+                      {copied ? t("copied") : t("copy")}
                     </button>
                   </div>
                 )}
               </div>
               <div className="space-y-2">
                 <div className="text-xs font-medium text-[var(--env-text)]">
-                  <span className="text-[var(--env-muted)]">2.</span> Enter the 6-digit code the app shows
-                </div>
+                  <span className="text-[var(--env-muted)]">2.</span>{" "}{t("enterThe6DigitCode")}</div>
                 <CodeBoxes
-                  label="Code from your authenticator app"
+                  label={t("codeFromYourAuthenticatorApp")}
                   onComplete={confirmSetup}
                   disabled={busy || !secret}
                   autoFocus={Boolean(secret)}
                   resetKey={resetKey}
                 />
                 {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
-                {busy && secret && <p className="text-xs text-[var(--env-muted)]">Checking...</p>}
+                {busy && secret && <p className="text-xs text-[var(--env-muted)]">{t("checking2")}</p>}
               </div>
-              <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">
-                Cancel
-              </button>
+              <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">{t("cancel")}</button>
             </div>
           )}
 
           {panel === "off" && (
             <form onSubmit={turnOff} className="mt-3 sm:ml-6 space-y-3 border-l-2 border-[var(--env-card-border)] pl-4">
-              <p className="text-xs text-[var(--env-muted)]">
-                To turn off the authenticator app, confirm it&apos;s you with your password and a current code.
-              </p>
+              <p className="text-xs text-[var(--env-muted)]">{t("toTurnOffTheAuthenticator")}</p>
               <input
                 type="password"
                 required
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Your password"
-                aria-label="Your password"
+                placeholder={t("yourPassword")}
+                aria-label={t("yourPassword")}
                 style={inputStyle}
                 className="min-h-[36px] w-full max-w-xs rounded-md border px-3 text-[13px]"
               />
@@ -473,13 +461,13 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                   type="text"
                   value={backupCode}
                   onChange={(e) => setBackupCode(e.target.value)}
-                  placeholder="Backup code"
-                  aria-label="Backup code"
+                  placeholder={t("backupCode")}
+                  aria-label={t("backupCode")}
                   style={inputStyle}
                   className="min-h-[36px] w-full max-w-xs rounded-md border px-3 font-mono text-[13px]"
                 />
               ) : (
-                <CodeBoxes label="Code from your authenticator app" onComplete={setOffCode} disabled={busy} resetKey={resetKey} />
+                <CodeBoxes label={t("codeFromYourAuthenticatorApp")} onComplete={setOffCode} disabled={busy} resetKey={resetKey} />
               )}
               <button
                 type="button"
@@ -489,16 +477,14 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 }}
                 className="block text-xs font-medium text-[var(--env-muted)] underline-offset-2 hover:underline cursor-pointer"
               >
-                {useBackup ? "Use a code from the app instead" : "Lost your phone? Use a backup code"}
+                {useBackup ? t("useACodeFromThe") : t("lostYourPhoneUseA")}
               </button>
               {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
               <div className="flex items-center gap-3">
                 <button type="submit" disabled={busy} className={dangerCls}>
-                  {busy ? "Turning off..." : "Turn off"}
+                  {busy ? t("turningOff") : t("turnOff")}
                 </button>
-                <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">
-                  Cancel
-                </button>
+                <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">{t("cancel")}</button>
               </div>
             </form>
           )}
@@ -510,17 +496,13 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
             <div className="flex min-w-0 items-start gap-2.5">
               <Fingerprint className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-muted)]" aria-hidden />
               <div>
-                <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">
-                  Passkeys
-                  <span
+                <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">{t("passkeys")}<span
                     className={`text-xs font-medium ${passkeyCount ? "text-[#1E7F4A] dark:text-[#4CC38A]" : "text-[var(--env-muted)]"}`}
                   >
-                    {passkeyCount === null ? "" : passkeyCount ? `${passkeyCount} added` : "None"}
+                    {passkeyCount === null ? "" : passkeyCount ? `${passkeyCount} added` : t("none")}
                   </span>
                 </div>
-                <div className="text-xs text-[var(--env-muted)]">
-                  Sign in with your fingerprint, face or device PIN. Nothing to type, and it can&apos;t be phished.
-                </div>
+                <div className="text-xs text-[var(--env-muted)]">{t("signInWithYourFingerprint")}</div>
               </div>
             </div>
             {panel !== "passkeys" && (
@@ -533,7 +515,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 style={secondaryStyle}
                 className={secondaryCls}
               >
-                {passkeyCount ? "Manage" : "Add a passkey"}
+                {passkeyCount ? t("manage") : t("addAPasskey")}
               </button>
             )}
           </div>
@@ -543,16 +525,14 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 <div key={p.id} className="flex items-center justify-between gap-3 py-1">
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-medium text-[var(--env-text)]">{p.name}</div>
-                    <div className="text-xs tabular-nums text-[var(--env-muted)]">
-                      Added {shortDate(p.created_at)}
-                      {p.last_used_at ? `, last used ${shortDate(p.last_used_at)}` : ", not used yet"}
+                    <div className="text-xs tabular-nums text-[var(--env-muted)]">{t("addedShortdate", { shortDate: shortDate(p.created_at) })}{p.last_used_at ? `, last used ${shortDate(p.last_used_at)}` : t("notUsedYet")}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => void removePasskey(p)}
                     aria-label={`Remove ${p.name}`}
-                    title="Remove"
+                    title={t("remove")}
                     className="rounded-md p-2 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[#C0262D] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -560,20 +540,18 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 </div>
               ))}
               {passkeys && passkeys.length > 0 && (
-                <p className="text-xs text-[var(--env-muted)]">If a passkey stops working, remove it and add it again.</p>
+                <p className="text-xs text-[var(--env-muted)]">{t("ifAPasskeyStopsWorking")}</p>
               )}
               {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
               <div className="flex items-center gap-3 pt-1">
                 {typeof window !== "undefined" && "PublicKeyCredential" in window ? (
                   <button type="button" onClick={() => void addPasskey()} disabled={addingPasskey} style={secondaryStyle} className={secondaryCls}>
-                    {addingPasskey ? "Waiting for your device..." : passkeyCount ? "Add another passkey" : "Add a passkey"}
+                    {addingPasskey ? t("waitingForYourDevice") : passkeyCount ? t("addAnotherPasskey") : t("addAPasskey")}
                   </button>
                 ) : (
-                  <span className="text-xs text-[var(--env-muted)]">This browser doesn&apos;t support passkeys.</span>
+                  <span className="text-xs text-[var(--env-muted)]">{t("thisBrowserDoesnTSupport")}</span>
                 )}
-                <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">
-                  Done
-                </button>
+                <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">{t("done")}</button>
               </div>
             </div>
           )}
@@ -586,9 +564,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
               <div className="flex min-w-0 items-start gap-2.5">
                 <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-muted)]" aria-hidden />
                 <div>
-                  <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">
-                    Backup codes
-                    <span
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">{t("backupCodes")}<span
                       className={`text-xs font-medium tabular-nums ${lowCodes ? "text-[#A15C07] dark:text-[#E0A24A]" : "text-[var(--env-muted)]"}`}
                     >
                       {remaining === null ? "" : `${remaining} left`}
@@ -596,20 +572,18 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                   </div>
                   <div className="text-xs text-[var(--env-muted)]">
                     {lowCodes
-                      ? "You're running low. Make new codes so you can still get in if you lose your phone."
-                      : "Each code works once, if you can't use your authenticator app."}
+                      ? t("youReRunningLowMake")
+                      : t("eachCodeWorksOnceIf")}
                   </div>
                 </div>
               </div>
               {panel !== "regen" && (
-                <button type="button" onClick={() => open("regen")} style={secondaryStyle} className={secondaryCls}>
-                  Make new codes
-                </button>
+                <button type="button" onClick={() => open("regen")} style={secondaryStyle} className={secondaryCls}>{t("makeNewCodes")}</button>
               )}
             </div>
             {panel === "regen" && (
               <form onSubmit={regenerate} className="mt-3 sm:ml-6 space-y-2 border-l-2 border-[var(--env-card-border)] pl-4">
-                <p className="text-xs text-[var(--env-muted)]">Your old codes will stop working.</p>
+                <p className="text-xs text-[var(--env-muted)]">{t("yourOldCodesWillStop")}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="password"
@@ -617,17 +591,15 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Your password"
-                    aria-label="Your password"
+                    placeholder={t("yourPassword")}
+                    aria-label={t("yourPassword")}
                     style={inputStyle}
                     className="min-h-[36px] w-48 rounded-md border px-3 text-[13px]"
                   />
                   <button type="submit" disabled={busy} style={secondaryStyle} className={secondaryCls}>
-                    {busy ? "Making codes..." : "Make 10 new codes"}
+                    {busy ? t("makingCodes") : t("make10NewCodes")}
                   </button>
-                  <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">
-                    Cancel
-                  </button>
+                  <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">{t("cancel")}</button>
                 </div>
                 {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
               </form>
@@ -640,8 +612,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
         <div className="space-y-2.5 rounded-lg border border-[var(--env-card-border)] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[var(--env-text)]">
-              <span className="text-[var(--env-muted)]">3.</span> Save your backup codes (shown once)
-            </span>
+              <span className="text-[var(--env-muted)]">3.</span>{" "}{t("saveYourBackupCodesShown")}</span>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -652,12 +623,8 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 style={secondaryStyle}
                 className={secondaryCls}
               >
-                <Copy className="h-3.5 w-3.5" aria-hidden />
-                Copy
-              </button>
-              <button type="button" onClick={() => downloadRecoveryCodes(codes)} style={secondaryStyle} className={secondaryCls}>
-                Download
-              </button>
+                <Copy className="h-3.5 w-3.5" aria-hidden />{t("copy")}</button>
+              <button type="button" onClick={() => downloadRecoveryCodes(codes)} style={secondaryStyle} className={secondaryCls}>{t("download")}</button>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-1.5 font-mono text-xs sm:grid-cols-5">
@@ -667,9 +634,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
               </code>
             ))}
           </div>
-          <button type="button" onClick={() => setCodes(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">
-            I&apos;ve saved them
-          </button>
+          <button type="button" onClick={() => setCodes(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">{t("iVeSavedThem")}</button>
         </div>
       )}
     </section>

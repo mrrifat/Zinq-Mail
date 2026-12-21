@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -37,6 +38,7 @@ export function SectionAddresses({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [heldAddresses, setHeldAddresses] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -188,8 +190,8 @@ export function SectionAddresses({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Addresses & aliases"
-        description="The addresses you send from, which one is used by default, and a signature for each."
+        title={t("addressesAliases")}
+        description={t("theAddressesYouSendFrom")}
       />
 
       {upgradeRequested && !upgradeDismissed && canCreateOrg && (
@@ -213,20 +215,16 @@ export function SectionAddresses({
 
       {isAdmin && (
         <div className="rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-[13px] text-[var(--env-muted)] min-w-0 flex-1">
-            Create or reassign domain aliases and shared inboxes in the Admin console.
-          </div>
+          <div className="text-[13px] text-[var(--env-muted)] min-w-0 flex-1">{t("createOrReassignDomainAliases")}</div>
           <Link href="/admin" className={buttonClass("secondary", "sm", "shrink-0")}>
-            <Building2 strokeWidth={1.75} />
-            Open Admin console
-          </Link>
+            <Building2 strokeWidth={1.75} />{t("openAdminConsole")}</Link>
         </div>
       )}
 
       {personal?.tier === "free" && !upgradeRequested && (
         <SettingCard
           title={`Zinq Personal, $${personal.priceMonthlyUsd}/month`}
-          description="Both addresses in one inbox, 10 GB storage, up to 5 extra aliases, 20 throwaway addresses for sign-ups that you can switch off, a booking page for your calendar, no footer on your mail, mail apps (IMAP/SMTP), 25 MB attachments and priority support."
+          description={t("bothAddressesInOneInbox")}
         >
           <div className="py-3 flex flex-wrap items-center gap-2">
             <button
@@ -235,12 +233,10 @@ export function SectionAddresses({
               onClick={() => void personalAction("checkout")}
               className={buttonClass("primary")}
             >
-              {personalBusy ? "Opening…" : personal.checkoutReady ? "Upgrade to Personal" : "Coming soon"}
+              {personalBusy ? t("opening") : personal.checkoutReady ? t("upgradeToPersonal") : t("comingSoon")}
             </button>
             {personalError && <Notice tone="err" className="w-full">{personalError}</Notice>}
-            <div className="w-full text-[13px] text-[var(--env-muted)]">
-              Payments are not refunded. You can cancel any time and keep Personal until the end of the month you paid for.
-            </div>
+            <div className="w-full text-[13px] text-[var(--env-muted)]">{t("paymentsAreNotRefundedYou")}</div>
           </div>
         </SettingCard>
       )}
@@ -248,15 +244,15 @@ export function SectionAddresses({
       {personal?.tier === "personal" && (
         <>
           <SettingCard
-            title="Your Personal plan"
-            description="$2/month. Your storage, attachment and sending limits are already active."
+            title={t("yourPersonalPlan")}
+            description={t("n2MonthYourStorageAttachment")}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div>
-                <StatusPill tone="ok">Active</StatusPill>
+                <StatusPill tone="ok">{t("active")}</StatusPill>
                 {personal.periodEnd && (
                   <p className="mt-2 text-[13px] text-[var(--env-muted)]">
-                    {personal.cancelAtPeriodEnd ? "Ends" : "Renews"} on {personal.periodEnd.slice(0, 10)}
+                    {personal.cancelAtPeriodEnd ? t("ends") : t("renews")}{" "}{t("on")}{" "}{personal.periodEnd.slice(0, 10)}
                   </p>
                 )}
               </div>
@@ -266,15 +262,13 @@ export function SectionAddresses({
                   onClick={() => void personalAction("portal")}
                   disabled={personalBusy}
                   className={buttonClass("secondary", "sm")}
-                >
-                  Invoices, card &amp; cancel
-                </button>
+                >{t("invoicesCardCancel")}</button>
               )}
             </div>
           </SettingCard>
 
           <SettingCard
-            title="Extra aliases"
+            title={t("extraAliases")}
             description={`${personal.aliases.length} of 5 used. Each alias receives mail here and can be your default From address.`}
           >
             {personal.aliases.map((a) => (
@@ -284,7 +278,7 @@ export function SectionAddresses({
             ))}
             {personal.aliases.length < 5 && (
               <form onSubmit={addAlias} className="py-3 flex flex-wrap items-center gap-2">
-                <label htmlFor="personal-alias-name" className="sr-only">New alias name</label>
+                <label htmlFor="personal-alias-name" className="sr-only">{t("newAliasName")}</label>
                 <input
                   id="personal-alias-name"
                   value={aliasName}
@@ -293,12 +287,12 @@ export function SectionAddresses({
                     setPersonalError("");
                     setPersonalNotice("");
                   }}
-                  placeholder="New alias name"
+                  placeholder={t("newAliasName")}
                   required
                   className={`${fieldClass} flex-1 min-w-[140px]`}
                 />
                 <ZinqSelect
-                  aria-label="Alias domain"
+                  aria-label={t("aliasDomain")}
                   size="xs"
                   align="right"
                   className="w-36"
@@ -313,9 +307,7 @@ export function SectionAddresses({
                   type="submit"
                   disabled={personalBusy}
                   className={buttonClass("primary")}
-                >
-                  Add alias
-                </button>
+                >{t("addAlias")}</button>
               </form>
             )}
             {personalNotice && <div className="pb-3"><Notice tone="ok">{personalNotice}</Notice></div>}
@@ -326,18 +318,18 @@ export function SectionAddresses({
 
       {canCreateOrg && (
         <SettingCard
-          title="Use your own domain"
-          description="Start an organization to add your own domain and mailboxes for your team. You keep this mailbox, its mail and your password. 14-day free trial."
+          title={t("useYourOwnDomain")}
+          description={t("startAnOrganizationToAdd")}
         >
           <form onSubmit={createOrg} className="py-3 flex flex-wrap items-center gap-2">
             <input
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
-              placeholder="Organization name"
+              placeholder={t("organizationName")}
               minLength={2}
               maxLength={80}
               required
-              aria-label="Organization name"
+              aria-label={t("organizationName")}
               className={`${fieldClass} flex-1 min-w-[180px]`}
             />
             <button
@@ -346,7 +338,7 @@ export function SectionAddresses({
               className={buttonClass("primary")}
             >
               <Building2 strokeWidth={1.75} />
-              {orgBusy ? "Creating…" : "Create organization"}
+              {orgBusy ? t("creating") : t("createOrganization")}
             </button>
             {orgError && <Notice tone="err" className="w-full">{orgError}</Notice>}
           </form>
@@ -357,23 +349,23 @@ export function SectionAddresses({
 
       {heldAddresses.length > 0 && personal?.tier !== "personal" && (
         <SettingCard
-          title="Held for you"
-          description="Nobody else can take these addresses. They don't receive mail on the free plan; Zinq Personal switches them on."
+          title={t("heldForYou")}
+          description={t("nobodyElseCanTakeThese")}
         >
           {heldAddresses.map((address) => (
             <div key={address} className="py-3 flex items-center justify-between gap-2">
               <span className="text-sm font-medium truncate">{address}</span>
-              <StatusPill>Held</StatusPill>
+              <StatusPill>{t("held")}</StatusPill>
             </div>
           ))}
         </SettingCard>
       )}
 
       <SettingCard
-        title="Default sending address"
-        description="Choose which address is selected by default when composing."
+        title={t("defaultSendingAddress")}
+        description={t("chooseWhichAddressIsSelected")}
       >
-        <SettingRow label="Default From address" htmlFor="default-from-select">
+        <SettingRow label={t("defaultFromAddress")} htmlFor="default-from-select">
           <ZinqSelect
             id="default-from-select"
             size="xs"
@@ -395,11 +387,11 @@ export function SectionAddresses({
 
       {personal?.tier !== "free" && (
       <SettingCard
-        title="Tagged addresses"
-        description="Add a plus sign and any word before the @ to make an extra address on the spot. Mail sent to it arrives in this inbox, so you can see who shared your address and sort it with a rule."
+        title={t("taggedAddresses")}
+        description={t("addAPlusSignAnd")}
       >
         <p className="py-3 text-sm text-[var(--env-muted)] break-all">
-          <span className="text-[13px]">For example: </span>
+          <span className="text-[13px]">{t("forExample")}{" "}</span>
           <span className="font-medium text-[var(--env-text)]">
           {(() => {
             const base = defaultFrom || addresses[0]?.address || "you@example.com";
@@ -412,8 +404,8 @@ export function SectionAddresses({
       )}
 
       <SettingCard
-        title="Signature per address"
-        description="Use a different signature when you send from one of these addresses. Leave it empty to use your usual signature."
+        title={t("signaturePerAddress")}
+        description={t("useADifferentSignatureWhen")}
       >
         {loading ? (
           <div className="py-3 space-y-2" aria-busy="true">
@@ -441,7 +433,7 @@ export function SectionAddresses({
                     },
                   })
                 }
-                placeholder="Same as your usual signature"
+                placeholder={t("sameAsYourUsualSignature")}
                 className={`${fieldClass} w-full py-2 resize-y`}
               />
             </div>

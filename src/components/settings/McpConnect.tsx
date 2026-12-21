@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Check, Copy, ExternalLink, Plug, ShieldCheck } from "lucide-react";
 import {
@@ -135,6 +136,7 @@ export function McpConnect({
   apps: ConnectedAiApp[];
   onDisconnect: (id: string) => void;
 }) {
+  const tr = useTranslations("settings");
   const [selected, setSelected] = useState("claude");
   const [copied, setCopied] = useState("");
   const t = mcpInstallTargets(mcpUrl);
@@ -152,11 +154,8 @@ export function McpConnect({
   return (
     <section className="pt-6 space-y-4" id="ai-assistants">
       <div>
-        <h3 className="text-sm font-semibold text-[var(--env-text)]">AI assistants</h3>
-        <p className="mt-0.5 max-w-[560px] text-xs text-[var(--env-muted)]">
-          Let Claude, ChatGPT and other AI apps read, search and send your mail. Each app asks you to sign in to Zinq Mail
-          and approve it, and you can disconnect it here any time.
-        </p>
+        <h3 className="text-sm font-semibold text-[var(--env-text)]">{tr("aiAssistants")}</h3>
+        <p className="mt-0.5 max-w-[560px] text-xs text-[var(--env-muted)]">{tr("letClaudeChatgptAndOther")}</p>
       </div>
 
       {apps.length > 0 && (
@@ -167,9 +166,7 @@ export function McpConnect({
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[#1E7F4A] dark:text-[#4CC38A]" aria-hidden />
                 <div className="min-w-0">
                   <div className="truncate text-[13px] font-medium text-[var(--env-text)]">{app.client_name}</div>
-                  <div className="text-xs tabular-nums text-[var(--env-muted)]">
-                    Connected {formatDay(app.created_at)}
-                    {app.last_used_at ? `, last used ${formatDay(app.last_used_at)}` : ""}
+                  <div className="text-xs tabular-nums text-[var(--env-muted)]">{tr("connectedFormatday", { formatDay: formatDay(app.created_at) })}{app.last_used_at ? `, last used ${formatDay(app.last_used_at)}` : ""}
                   </div>
                 </div>
               </div>
@@ -177,17 +174,15 @@ export function McpConnect({
                 type="button"
                 onClick={() => onDisconnect(app.id)}
                 className="min-h-[34px] rounded-md px-3 text-[13px] font-medium text-[#C0262D] hover:bg-red-500/10 cursor-pointer dark:text-red-300"
-              >
-                Disconnect
-              </button>
+              >{tr("disconnect")}</button>
             </div>
           ))}
         </div>
       )}
 
       <div>
-        <div className="mb-2 text-xs font-medium text-[var(--env-text)]">Add Zinq Mail to</div>
-        <div role="listbox" aria-label="AI app" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mb-2 text-xs font-medium text-[var(--env-text)]">{tr("addZinqMailTo")}</div>
+        <div role="listbox" aria-label={tr("aiApp")} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {CLIENTS.map((c) => {
             const active = c.id === selected;
             return (
@@ -226,22 +221,17 @@ export function McpConnect({
           <>
             <div className="flex flex-wrap items-center gap-2">
               <a href={oneClickLinks[client.id]} className={primaryCls}>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                Open in {client.name}
-              </a>
-              <CopyButton text={mcpUrl} label="Copy address" />
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden />{tr("openInName", { name: client.name })}</a>
+              <CopyButton text={mcpUrl} label={tr("copyAddress")} />
             </div>
-            <p className="text-xs text-[var(--env-muted)]">
-              {client.name} opens and asks you to confirm. The first time it uses Zinq Mail, a sign-in page opens: sign in and
-              choose Allow. Nothing happens? Make sure {client.name} is installed and up to date.
-            </p>
+            <p className="text-xs text-[var(--env-muted)]">{tr("nameOpensAndAsksYou", { name: client.name, name2: client.name })}</p>
           </>
         )}
 
         {client.id === "claude" && (
           <ol className="space-y-2.5">
             <Step n={1}>
-              <span className="block">Copy your Zinq Mail address and open Claude&apos;s connector settings.</span>
+              <span className="block">{tr("copyYourZinqMailAddress")}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -251,19 +241,19 @@ export function McpConnect({
                 className={`${primaryCls} mt-2 flex w-fit`}
               >
                 {copied === "claude" ? <Check className="h-3.5 w-3.5" aria-hidden /> : <ExternalLink className="h-3.5 w-3.5" aria-hidden />}
-                {copied === "claude" ? "Copied, Claude is opening" : "Copy and open Claude"}
+                {copied === "claude" ? tr("copiedClaudeIsOpening") : tr("copyAndOpenClaude")}
               </button>
             </Step>
-            <Step n={2}>Choose Add custom connector, name it Zinq Mail and paste the address.</Step>
-            <Step n={3}>Click Add, then Connect, and sign in to Zinq Mail to allow it.</Step>
-            <p className="pl-6 text-xs text-[var(--env-muted)]">Works in Claude on the web, desktop and phone once added.</p>
+            <Step n={2}>{tr("chooseAddCustomConnectorName")}</Step>
+            <Step n={3}>{tr("clickAddThenConnectAnd")}</Step>
+            <p className="pl-6 text-xs text-[var(--env-muted)]">{tr("worksInClaudeOnThe")}</p>
           </ol>
         )}
 
         {client.id === "chatgpt" && (
           <ol className="space-y-2.5">
             <Step n={1}>
-              <span className="block">Copy your Zinq Mail address and open ChatGPT&apos;s settings.</span>
+              <span className="block">{tr("copyYourZinqMailAddress2")}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -273,48 +263,38 @@ export function McpConnect({
                 className={`${primaryCls} mt-2 flex w-fit`}
               >
                 {copied === "chatgpt" ? <Check className="h-3.5 w-3.5" aria-hidden /> : <ExternalLink className="h-3.5 w-3.5" aria-hidden />}
-                {copied === "chatgpt" ? "Copied, ChatGPT is opening" : "Copy and open ChatGPT"}
+                {copied === "chatgpt" ? tr("copiedChatgptIsOpening") : tr("copyAndOpenChatgpt")}
               </button>
             </Step>
-            <Step n={2}>Under Apps and connectors, create a new connector, name it Zinq Mail and paste the address.</Step>
-            <Step n={3}>Choose OAuth sign-in, save, and sign in to Zinq Mail to allow it.</Step>
-            <p className="pl-6 text-xs text-[var(--env-muted)]">
-              If you don&apos;t see the option to create one, turn on developer mode under Advanced settings first.
-            </p>
+            <Step n={2}>{tr("underAppsAndConnectorsCreate")}</Step>
+            <Step n={3}>{tr("chooseOauthSignInSave")}</Step>
+            <p className="pl-6 text-xs text-[var(--env-muted)]">{tr("ifYouDonTSee")}</p>
           </ol>
         )}
 
         {client.kind === "command" && (
           <>
-            <p className="text-xs text-[var(--env-muted)]">Run this in your terminal, then start {client.name}. It opens a sign-in page the first time.</p>
+            <p className="text-xs text-[var(--env-muted)]">{tr("runThisInYourTerminal", { name: client.name })}</p>
             <CodeBlock text={commands[client.id]} />
           </>
         )}
 
         {client.id === "antigravity" && (
           <>
-            <p className="text-xs text-[var(--env-muted)]">
-              In Antigravity, open Manage MCP Servers, choose View raw config and paste this in.
-            </p>
+            <p className="text-xs text-[var(--env-muted)]">{tr("inAntigravityOpenManageMcp")}</p>
             <CodeBlock text={t.antigravity} />
           </>
         )}
 
         {client.id === "other" && (
           <>
-            <p className="text-xs text-[var(--env-muted)]">
-              Most AI apps that support MCP only need this address. They open a Zinq Mail sign-in page when they connect.
-            </p>
+            <p className="text-xs text-[var(--env-muted)]">{tr("mostAiAppsThatSupport")}</p>
             <CodeBlock text={mcpUrl} />
             <details className="group">
-              <summary className="cursor-pointer list-none text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]">
-                App needs a settings file or an API key?
-              </summary>
+              <summary className="cursor-pointer list-none text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]">{tr("appNeedsASettingsFile")}</summary>
               <div className="mt-2 space-y-2">
                 <CodeBlock text={t.other} />
-                <p className="text-xs text-[var(--env-muted)]">
-                  For apps that can&apos;t sign in, create an API key above and add the header
-                  {" "}<code className="font-mono">Authorization: Bearer YOUR_KEY</code>.
+                <p className="text-xs text-[var(--env-muted)]">{tr("forAppsThatCanT")}{" "}<code className="font-mono">Authorization: Bearer YOUR_KEY</code>.
                 </p>
               </div>
             </details>

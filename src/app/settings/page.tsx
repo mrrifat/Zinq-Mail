@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { syncLocaleCookie } from "@/i18n/client";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -90,12 +91,12 @@ const SECTION_GROUPS: SectionGroup[] = [
   "Data & Developers",
 ];
 
-/** Sentence-case headings shown above each group in the settings sidebar. */
-const GROUP_HEADINGS: Record<SectionGroup, string> = {
-  General: "General",
-  "Mail & Workflow": "Mail",
-  "Security & Apps": "Security and apps",
-  "Data & Developers": "Data and developers",
+/** Message keys (settingsNav.group.*) for the group headings. */
+const GROUP_KEYS: Record<SectionGroup, string> = {
+  General: "general",
+  "Mail & Workflow": "mail",
+  "Security & Apps": "securityApps",
+  "Data & Developers": "dataDevelopers",
 };
 
 const SECTIONS: SectionDef[] = [
@@ -152,6 +153,8 @@ const DEFAULT_PROFILE: ProfileFields = {
 };
 
 function SettingsPageInner() {
+  const tNav = useTranslations("settingsNav");
+  const t = useTranslations("settings");
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawTab = searchParams.get("tab") as SectionId | null;
@@ -403,7 +406,7 @@ function SettingsPageInner() {
     const words = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return SECTIONS;
     return SECTIONS.filter((s) => {
-      const haystack = `${s.label} ${s.keywords}`.toLowerCase();
+      const haystack = `${s.label} ${tNav(s.id)} ${s.keywords}`.toLowerCase();
       return words.every((word) => haystack.includes(word));
     });
   }, [searchQuery]);
@@ -414,7 +417,7 @@ function SettingsPageInner() {
         style={{ backgroundColor: "var(--env-canvas-bg)" }}
         className="h-dvh flex flex-col"
         aria-busy="true"
-        aria-label="Loading settings"
+        aria-label={t("loadingSettings2")}
       >
         <div className="h-16 px-4 md:px-6 flex items-center gap-3">
           <div className="h-9 w-24 rounded-full bg-[var(--env-row-hover)] animate-pulse" />
@@ -472,10 +475,8 @@ function SettingsPageInner() {
             }}
             className="zinq-press inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--env-accent)]"
           >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
-            Inbox
-          </Link>
-          <h1 className="text-lg md:text-xl font-semibold tracking-tight truncate">Settings</h1>
+            <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />{t("inbox")}</Link>
+          <h1 className="text-lg md:text-xl font-semibold tracking-tight truncate">{t("settings")}</h1>
         </div>
 
         <div className="flex items-center gap-2.5 min-w-0">
@@ -531,15 +532,15 @@ function SettingsPageInner() {
                   setMobileDrillIn(true);
                 }
               }}
-              placeholder="Search settings"
-              aria-label="Search settings"
+              placeholder={t("searchSettings")}
+              aria-label={t("searchSettings")}
               className="h-full min-w-0 flex-1 bg-transparent text-sm text-[var(--env-text)] outline-none placeholder:text-[var(--env-muted)] [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                aria-label="Clear settings search"
+                aria-label={t("clearSettingsSearch")}
                 className="p-1 rounded-full text-[var(--env-muted)] hover:text-current cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -547,7 +548,7 @@ function SettingsPageInner() {
             )}
           </div>
 
-          <nav aria-label="Settings sections" className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-1 -mx-1 py-0.5 pb-4">
+          <nav aria-label={t("settingsSections")} className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-1 -mx-1 py-0.5 pb-4">
             {(searchQuery.trim() ? [null] : SECTION_GROUPS).map((group) => {
               const items = group
                 ? filteredSections.filter((s) => s.group === group)
@@ -557,7 +558,7 @@ function SettingsPageInner() {
                 <div key={group ?? "search"} className="flex flex-col gap-0.5 shrink-0">
                   {group && (
                     <div className="px-3.5 pt-3 pb-1 text-[12px] font-medium text-[var(--env-muted)]">
-                      {GROUP_HEADINGS[group]}
+                      {tNav(`group.${GROUP_KEYS[group]}`)}
                     </div>
                   )}
                   {items.map((sec) => {
@@ -591,7 +592,7 @@ function SettingsPageInner() {
                             className="w-[18px] h-[18px] shrink-0"
                             strokeWidth={1.75}
                           />
-                          <span className="truncate">{sec.label}</span>
+                          <span className="truncate">{tNav(sec.id)}</span>
                         </span>
                         <ChevronRight className="w-4 h-4 md:hidden opacity-60 shrink-0" />
                       </button>
@@ -601,9 +602,7 @@ function SettingsPageInner() {
               );
             })}
             {filteredSections.length === 0 && (
-              <p className="px-3.5 py-4 text-[13px] text-[var(--env-muted)]">
-                No settings match &ldquo;{searchQuery.trim()}&rdquo;.
-              </p>
+              <p className="px-3.5 py-4 text-[13px] text-[var(--env-muted)]">{t("noSettingsMatchTrim", { trim: searchQuery.trim() })}</p>
             )}
           </nav>
         </aside>
@@ -626,9 +625,7 @@ function SettingsPageInner() {
               onClick={() => setMobileDrillIn(false)}
               className="min-h-[44px] -ml-1 inline-flex items-center gap-1.5 rounded-full px-1 text-sm font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]"
             >
-              <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
-              All settings
-            </button>
+              <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />{t("allSettings")}</button>
           </div>
 
           {banner?.type === "err" && (
@@ -729,27 +726,23 @@ function SettingsPageInner() {
                 }}
                 className="zinq-popover origin-bottom pointer-events-auto mx-auto max-w-3xl rounded-2xl sm:rounded-full border pl-4 pr-2 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3"
                 role="region"
-                aria-label="Save changes"
+                aria-label={t("saveChanges")}
               >
                 {isDirty ? (
                   <>
-                    <span className="text-[13px] sm:text-sm font-medium">
-                      You have unsaved changes
-                    </span>
+                    <span className="text-[13px] sm:text-sm font-medium">{t("youHaveUnsavedChanges")}</span>
                     <div className="flex items-center gap-2">
                       <ActionButton
                         variant="ghost"
                         onClick={handleDiscard}
                         disabled={saving}
-                      >
-                        Discard
-                      </ActionButton>
+                      >{t("discard")}</ActionButton>
                       <ActionButton
                         variant="primary"
                         onClick={handleSave}
                         disabled={saving}
                       >
-                        {saving ? "Saving..." : "Save changes"}
+                        {saving ? t("saving") : t("saveChanges")}
                       </ActionButton>
                     </div>
                   </>
@@ -769,12 +762,11 @@ function SettingsPageInner() {
 }
 
 export default function SettingsPage() {
+  const t = useTranslations("settings");
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center text-sm text-[#4B5563]">
-          Loading settings...
-        </div>
+        <div className="min-h-screen flex items-center justify-center text-sm text-[#4B5563]">{t("loadingSettings")}</div>
       }
     >
       <SettingsPageInner />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 
@@ -28,6 +29,7 @@ export function SecurityCheckup({
   loginAlerts: boolean;
   onGo: (tab: SecurityTab, target: string) => void;
 }) {
+  const t = useTranslations("settings");
   const [totp, setTotp] = useState(initialTotpEnabled);
   const [passkeys, setPasskeys] = useState(0);
   const [recoveryEmail, setRecoveryEmail] = useState("");
@@ -105,11 +107,11 @@ export function SecurityCheckup({
   const doneCount = items.filter((i) => i.done).length;
 
   return (
-    <section aria-label="Security checkup" className="overflow-hidden rounded-lg border border-[var(--env-card-border)]">
+    <section aria-label={t("securityCheckup")} className="overflow-hidden rounded-lg border border-[var(--env-card-border)]">
       <div className="flex items-baseline justify-between gap-3 border-b border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-4 py-3">
-        <h3 className="text-sm font-semibold text-[var(--env-text)]">Security checkup</h3>
+        <h3 className="text-sm font-semibold text-[var(--env-text)]">{t("securityCheckup")}</h3>
         <span className="text-xs tabular-nums text-[var(--env-muted)]">
-          {loaded ? (doneCount === items.length ? "All done" : `${doneCount} of ${items.length} done`) : ""}
+          {loaded ? (doneCount === items.length ? t("allDone") : `${doneCount} of ${items.length} done`) : ""}
         </span>
       </div>
       <div className="grid gap-px bg-[var(--env-card-border)] sm:grid-cols-2">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Bell, BellRing, Smartphone, Download, X } from "lucide-react";
 import { normalizeDoorbellEntry, DOORBELL_MAX } from "@/lib/mail/doorbell";
@@ -34,6 +35,7 @@ export function SectionNotifications({
   prefs: UserPreferences;
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
@@ -367,23 +369,23 @@ export function SectionNotifications({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Notifications"
-        description="Choose when Zinq Mail alerts you, and install it as an app on your phone or computer."
+        title={t("notifications")}
+        description={t("chooseWhenZinqMailAlerts")}
       />
 
       <SettingCard
-        title="App and push alerts"
-        description="Get alerts on this device even when Zinq Mail is closed."
+        title={t("appAndPushAlerts")}
+        description={t("getAlertsOnThisDevice")}
       >
         <SettingRow
-          label="Push notifications on this device"
-          description="Works in most browsers and in the installed app."
+          label={t("pushNotificationsOnThisDevice")}
+          description={t("worksInMostBrowsersAnd")}
           htmlFor="toggle-web-push"
         >
           <div className="flex items-center gap-2">
             <ToggleSwitch
               id="toggle-web-push"
-              label="Push notifications on this device"
+              label={t("pushNotificationsOnThisDevice")}
               checked={pushSubscribed}
               onChange={(val) => void handlePushToggle(val)}
             />
@@ -393,9 +395,7 @@ export function SectionNotifications({
                 onClick={() => void sendTestPush()}
                 className={buttonClass("secondary", "sm")}
               >
-                <Bell strokeWidth={1.75} />
-                Send a test
-              </button>
+                <Bell strokeWidth={1.75} />{t("sendATest")}</button>
             )}
           </div>
         </SettingRow>
@@ -415,8 +415,8 @@ export function SectionNotifications({
         />
 
         <SettingRow
-          label="Install the Zinq Mail app"
-          description="Open Zinq Mail from your home screen or dock, in its own window."
+          label={t("installTheZinqMailApp")}
+          description={t("openZinqMailFromYour")}
         >
           {canInstall ? (
             <button
@@ -424,31 +424,27 @@ export function SectionNotifications({
               onClick={() => void handleInstallApp()}
               className={buttonClass("secondary", "sm")}
             >
-              <Download strokeWidth={1.75} />
-              Install app
-            </button>
+              <Download strokeWidth={1.75} />{t("installApp")}</button>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--env-muted)]">
-              <Smartphone className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-              In your browser menu, choose Install or Add to Home Screen.
-            </span>
+              <Smartphone className="w-4 h-4 shrink-0" strokeWidth={1.75} />{t("inYourBrowserMenuChoose")}</span>
           )}
         </SettingRow>
       </SettingCard>
 
       <SettingCard
-        title="While Zinq Mail is open"
-        description="Pop-up notices and a sound when new mail arrives."
+        title={t("whileZinqMailIsOpen")}
+        description={t("popUpNoticesAndA")}
       >
         <SettingRow
-          label="Desktop notifications"
-          description="Show a system notification when new mail arrives."
+          label={t("desktopNotifications")}
+          description={t("showASystemNotificationWhen")}
           htmlFor="toggle-desktop-notif"
         >
           <div className="flex items-center gap-2">
             <ToggleSwitch
               id="toggle-desktop-notif"
-              label="Desktop notifications"
+              label={t("desktopNotifications")}
               checked={prefs.desktopNotifications}
               onChange={(val) => void handleDesktopToggle(val)}
             />
@@ -458,9 +454,7 @@ export function SectionNotifications({
                 onClick={() => void sendTestDesktopNotification()}
                 className={buttonClass("secondary", "sm")}
               >
-                <Bell strokeWidth={1.75} />
-                Send a test
-              </button>
+                <Bell strokeWidth={1.75} />{t("sendATest")}</button>
             )}
           </div>
         </SettingRow>
@@ -470,21 +464,21 @@ export function SectionNotifications({
         )}
 
         <SettingRow
-          label="Notification sound"
-          description="Play a soft chime for new mail."
+          label={t("notificationSound")}
+          description={t("playASoftChimeFor")}
           htmlFor="toggle-notif-sound"
         >
           <ToggleSwitch
             id="toggle-notif-sound"
-            label="Notification sound"
+            label={t("notificationSound")}
             checked={prefs.notificationSound}
             onChange={(val) => onChange({ notificationSound: val })}
           />
         </SettingRow>
 
         <SettingRow
-          label="Notify me for"
-          description="All new inbox mail, only mail marked important, or only the people on your Doorbell."
+          label={t("notifyMeFor")}
+          description={t("allNewInboxMailOnly")}
         >
           <SegmentedControl
             ariaLabel="Notification scope"
@@ -506,17 +500,17 @@ export function SectionNotifications({
       />
 
       <SettingCard
-        title="Email digests"
-        description="Receive a summary of unread conversations."
+        title={t("emailDigests")}
+        description={t("receiveASummaryOfUnread")}
       >
         <SettingRow
-          label="Daily digest email"
-          description="Send a morning summary of unread inbox messages."
+          label={t("dailyDigestEmail")}
+          description={t("sendAMorningSummaryOf")}
           htmlFor="toggle-daily-digest"
         >
           <ToggleSwitch
             id="toggle-daily-digest"
-            label="Daily digest email"
+            label={t("dailyDigestEmail")}
             checked={prefs.dailyDigest}
             onChange={(val) => onChange({ dailyDigest: val })}
           />

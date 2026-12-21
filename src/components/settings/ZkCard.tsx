@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import {
   type ZkStatus,
@@ -30,6 +31,7 @@ const TURNS_OFF = [
  * this browser; the server only gets locked copies.
  */
 export function ZkCard() {
+  const t = useTranslations("settings");
   const [me, setMe] = useState<{ id: string; email: string } | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [fingerprint, setFingerprint] = useState("");
@@ -185,42 +187,31 @@ export function ZkCard() {
 
   return (
     <SettingCard
-      title="Zero-knowledge encryption"
-      description="Lock your stored mail with a key only you hold. Zinq can't read it, and neither can anyone who gets into our servers."
-      actions={enabled ? <StatusPill tone="ok">On</StatusPill> : undefined}
+      title={t("zeroKnowledgeEncryption")}
+      description={t("lockYourStoredMailWith")}
+      actions={enabled ? <StatusPill tone="ok">{t("on2")}</StatusPill> : undefined}
     >
       {enabled ? (
         <div className="space-y-2 py-3 text-[13px]">
-          <p>
-            Your mail is encrypted as soon as it arrives. Older mail is encrypted in the background. Sender, recipients,
-            subject and dates stay readable so your inbox list and notifications work.
-          </p>
-          <p className="text-[var(--env-muted)]">
-            If you forget your password, your recovery phrase is the only way back into your mail.
-          </p>
+          <p>{t("yourMailIsEncryptedAs")}</p>
+          <p className="text-[var(--env-muted)]">{t("ifYouForgetYourPassword")}</p>
           {fingerprint && (
-            <p className="text-[var(--env-muted)]">
-              Key fingerprint: <span className="font-mono text-[12px] break-all">{fingerprint.toUpperCase()}</span>
+            <p className="text-[var(--env-muted)]">{t("keyFingerprint")}{" "}<span className="font-mono text-[12px] break-all">{fingerprint.toUpperCase()}</span>
             </p>
           )}
           {status?.turningOff && !offOpen && (
-            <Notice tone="warn">
-              Turning off was started but isn&apos;t finished. New mail is no longer encrypted; older mail still is.
-            </Notice>
+            <Notice tone="warn">{t("turningOffWasStartedBut")}</Notice>
           )}
           {!offOpen ? (
             <ActionButton onClick={() => setOffOpen(true)}>
-              {status?.turningOff ? "Finish turning off" : "Turn off"}
+              {status?.turningOff ? t("finishTurningOff") : t("turnOff")}
             </ActionButton>
           ) : (
             <form onSubmit={turnOff} className="space-y-3 pt-1">
-              <p>
-                Your browser will decrypt your stored mail and save it readable again. AI help, search inside email text
-                and mail apps come back when it finishes. Keep this page open until then.
-              </p>
+              <p>{t("yourBrowserWillDecryptYour")}</p>
               <div>
                 <label htmlFor="zk-off-password" className={fieldLabelClass}>
-                  {status?.turningOff ? "Your password or recovery phrase" : "Your password"}
+                  {status?.turningOff ? t("yourPasswordOrRecoveryPhrase") : t("yourPassword")}
                 </label>
                 <input
                   id="zk-off-password"
@@ -235,14 +226,12 @@ export function ZkCard() {
                 />
               </div>
               {progress && (
-                <p className="text-[var(--env-muted)] tabular-nums" role="status">
-                  Decrypting {progress.done.toLocaleString()} of {progress.total.toLocaleString()}…
-                </p>
+                <p className="text-[var(--env-muted)] tabular-nums" role="status">{t("decryptingTolocalestringOfTolocalestring2", { toLocaleString: progress.done.toLocaleString(), toLocaleString2: progress.total.toLocaleString() })}</p>
               )}
               {error && <Notice tone="err">{error}</Notice>}
               <div className="flex gap-2">
                 <ActionButton type="submit" variant="danger" disabled={busy || !offSecret}>
-                  {busy ? "Turning off…" : "Turn off zero-knowledge encryption"}
+                  {busy ? t("turningOff2") : t("turnOffZeroKnowledgeEncryption")}
                 </ActionButton>
                 {!busy && (
                   <ActionButton
@@ -251,9 +240,7 @@ export function ZkCard() {
                       setOffOpen(false);
                       setError("");
                     }}
-                  >
-                    Cancel
-                  </ActionButton>
+                  >{t("cancel")}</ActionButton>
                 )}
               </div>
             </form>
@@ -261,32 +248,20 @@ export function ZkCard() {
         </div>
       ) : step === "idle" ? (
         <div className="space-y-3 py-3 text-[13px]">
-          <p>
-            Spam checks, virus scans, inbox tabs, the Screener, tracker removal and filters still work: they run the moment
-            mail arrives, before it is locked. These turn off:
-          </p>
+          <p>{t("spamChecksVirusScansInbox")}</p>
           <ul className="list-disc pl-5 space-y-1 text-[var(--env-muted)]">
             {TURNS_OFF.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>
-          <Notice tone="warn">
-            People you have given access to your mailbox won&apos;t be able to read encrypted mail. Only you can.
-          </Notice>
-          <p className="text-[var(--env-muted)]">
-            Sender, recipients, subject and dates stay readable. You can turn it off later: your browser then decrypts
-            your mail and saves it readable again.
-          </p>
-          <ActionButton onClick={() => setStep("confirm")} disabled={!me}>
-            Set up zero-knowledge encryption
-          </ActionButton>
+          <Notice tone="warn">{t("peopleYouHaveGivenAccess")}</Notice>
+          <p className="text-[var(--env-muted)]">{t("senderRecipientsSubjectAndDates")}</p>
+          <ActionButton onClick={() => setStep("confirm")} disabled={!me}>{t("setUpZeroKnowledgeEncryption")}</ActionButton>
         </div>
       ) : step === "confirm" ? (
         <form onSubmit={makeKeys} className="space-y-3 py-3">
           <div>
-            <label htmlFor="zk-setup-password" className={fieldLabelClass}>
-              Your password
-            </label>
+            <label htmlFor="zk-setup-password" className={fieldLabelClass}>{t("yourPassword")}</label>
             <input
               id="zk-setup-password"
               type="password"
@@ -300,40 +275,33 @@ export function ZkCard() {
           </div>
           <label className="flex items-start gap-2 text-[13px]">
             <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-0.5" />
-            <span>
-              I understand that if I forget my password and lose my recovery phrase, my mail can&apos;t be recovered by
-              anyone, Zinq included.
-            </span>
+            <span>{t("iUnderstandThatIfI")}</span>
           </label>
           {error && <Notice tone="err">{error}</Notice>}
           <div className="flex gap-2">
             <ActionButton type="submit" disabled={busy || !understood || !password}>
-              {busy ? "Making your key…" : "Continue"}
+              {busy ? t("makingYourKey") : t("continue")}
             </ActionButton>
-            <ActionButton variant="ghost" onClick={() => setStep("idle")}>
-              Cancel
-            </ActionButton>
+            <ActionButton variant="ghost" onClick={() => setStep("idle")}>{t("cancel")}</ActionButton>
           </div>
         </form>
       ) : (
         <div className="space-y-3 py-3">
-          <p className="text-[13px]">
-            This is your recovery phrase. Write it down or save it in a password manager. We can&apos;t show it again.
-          </p>
+          <p className="text-[13px]">{t("thisIsYourRecoveryPhrase")}</p>
           <div className="rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] px-3.5 py-3 font-mono text-[13px] leading-relaxed select-all">
             {made?.phrase}
           </div>
           <ActionButton size="sm" onClick={copyPhrase}>
-            {copied ? "Copied" : "Copy phrase"}
+            {copied ? t("copied") : t("copyPhrase")}
           </ActionButton>
           <label className="flex items-start gap-2 text-[13px]">
             <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-0.5" />
-            <span>I saved my recovery phrase somewhere safe.</span>
+            <span>{t("iSavedMyRecoveryPhrase")}</span>
           </label>
           {error && <Notice tone="err">{error}</Notice>}
           <div className="flex gap-2">
             <ActionButton onClick={turnOn} disabled={busy || !saved}>
-              {busy ? "Turning on…" : "Turn on zero-knowledge encryption"}
+              {busy ? t("turningOn") : t("turnOnZeroKnowledgeEncryption")}
             </ActionButton>
             <ActionButton
               variant="ghost"
@@ -342,9 +310,7 @@ export function ZkCard() {
                 setMade(null);
                 setSaved(false);
               }}
-            >
-              Cancel
-            </ActionButton>
+            >{t("cancel")}</ActionButton>
           </div>
         </div>
       )}

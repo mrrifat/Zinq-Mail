@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Notice, SettingCard, buttonClass, fieldClass } from "./SettingsUi";
 import { ZinqSelect } from "@/components/ZinqSelect";
@@ -20,6 +21,7 @@ const ACCESS_LABEL = { read: "Can read", send: "Can read and send as you" } as c
 
 /** Settings > Account > Mailbox access: let a colleague open your mailbox. */
 export function DelegationCard() {
+  const t = useTranslations("settings");
   const [data, setData] = useState<{ available: boolean; granted: Delegation[]; sharedWithMe: Delegation[] } | null>(null);
   const [adding, setAdding] = useState(false);
   const [email, setEmail] = useState("");
@@ -88,11 +90,11 @@ export function DelegationCard() {
 
   return (
     <SettingCard
-      title="Mailbox access"
-      description="Let a colleague read your mailbox, or read it and send as you. Mail they send shows who sent it on your behalf."
+      title={t("mailboxAccess")}
+      description={t("letAColleagueReadYour")}
     >
       {data.granted.length === 0 && !adding && (
-        <p className="pb-3 text-[13px] text-[var(--env-muted)]">No one else can open your mailbox.</p>
+        <p className="pb-3 text-[13px] text-[var(--env-muted)]">{t("noOneElseCanOpen")}</p>
       )}
       {data.granted.map((d) => (
         <div key={d.id} className={row}>
@@ -102,17 +104,13 @@ export function DelegationCard() {
               {d.delegate.email} · {ACCESS_LABEL[d.access]}
             </div>
           </div>
-          <button type="button" className={secondary} disabled={busy} onClick={() => remove(d.id)}>
-            Remove
-          </button>
+          <button type="button" className={secondary} disabled={busy} onClick={() => remove(d.id)}>{t("remove")}</button>
         </div>
       ))}
 
       <div className="py-3">
         {!adding ? (
-          <button type="button" className={secondary} onClick={() => setAdding(true)}>
-            Share my mailbox
-          </button>
+          <button type="button" className={secondary} onClick={() => setAdding(true)}>{t("shareMyMailbox")}</button>
         ) : (
           <form onSubmit={add} className="space-y-3">
             <div className="flex flex-col sm:flex-row gap-2">
@@ -122,8 +120,8 @@ export function DelegationCard() {
                 autoFocus
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Colleague's email address"
-                aria-label="Colleague's email address"
+                placeholder={t("colleagueSEmailAddress")}
+                aria-label={t("colleagueSEmailAddress")}
                 className={`${fieldClass} w-full sm:w-64`}
               />
               <ZinqSelect
@@ -140,7 +138,7 @@ export function DelegationCard() {
             {error && <Notice tone="err">{error}</Notice>}
             <div className="flex gap-2">
               <button type="submit" disabled={busy} className={buttonClass("primary")}>
-                {busy ? "Please wait..." : "Share"}
+                {busy ? t("pleaseWait") : t("share")}
               </button>
               <button
                 type="button"
@@ -149,9 +147,7 @@ export function DelegationCard() {
                   setAdding(false);
                   setError("");
                 }}
-              >
-                Cancel
-              </button>
+              >{t("cancel")}</button>
             </div>
           </form>
         )}
@@ -159,18 +155,16 @@ export function DelegationCard() {
 
       {data.sharedWithMe.length > 0 && (
         <div className="pt-3">
-          <div className="text-[13px] font-medium mb-1">Shared with you</div>
+          <div className="text-[13px] font-medium mb-1">{t("sharedWithYou")}</div>
           {data.sharedWithMe.map((d) => (
             <div key={d.id} className={row}>
               <div className="min-w-0">
                 <div className="text-[14px] truncate">{d.owner.name || d.owner.email}</div>
                 <div className="text-[13px] text-[var(--env-muted)] truncate">
-                  {d.owner.email} · {d.access === "send" ? "You can read and send as them" : "You can read"}
+                  {d.owner.email} · {d.access === "send" ? t("youCanReadAndSend") : t("youCanRead")}
                 </div>
               </div>
-              <button type="button" className={secondary} disabled={busy} onClick={() => remove(d.id)}>
-                Leave
-              </button>
+              <button type="button" className={secondary} disabled={busy} onClick={() => remove(d.id)}>{t("leave")}</button>
             </div>
           ))}
         </div>

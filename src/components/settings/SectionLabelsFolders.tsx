@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
@@ -66,6 +67,7 @@ export function SectionLabelsFolders({
   prefs: UserPreferences;
   onPrefsChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   const [labels, setLabels] = useState<LabelItem[]>([]);
   const [orgLabels, setOrgLabels] = useState<LabelItem[]>([]);
   const [orgId, setOrgId] = useState<string | null>(null);
@@ -297,22 +299,22 @@ export function SectionLabelsFolders({
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Labels & folders"
-        description="Your labels, the folders in your sidebar, and where unread counts show."
+        title={t("labelsFolders")}
+        description={t("yourLabelsTheFoldersIn")}
       />
 
       <SettingCard
-        title="Label suggestions"
-        description="Remove a suggested label from a message and Zinq Mail stops adding it for that sender."
+        title={t("labelSuggestions")}
+        description={t("removeASuggestedLabelFrom")}
       >
         <SettingRow
-          label="Suggest labels for new mail"
-          description="Adds matching labels, such as Receipts or Follow up, to mail as it arrives."
+          label={t("suggestLabelsForNewMail")}
+          description={t("addsMatchingLabelsSuchAs")}
           htmlFor="toggle-auto-label"
         >
           <ToggleSwitch
             id="toggle-auto-label"
-            label="Suggest labels for new mail"
+            label={t("suggestLabelsForNewMail")}
             checked={prefs.autoLabelMessages}
             onChange={(val) => onPrefsChange({ autoLabelMessages: val })}
           />
@@ -320,8 +322,8 @@ export function SectionLabelsFolders({
       </SettingCard>
 
       <SettingCard
-        title="Labels"
-        description="Add, rename, recolour or reorder labels. Type Clients/Acme to put one label inside another."
+        title={t("labels")}
+        description={t("addRenameRecolourOrReorder")}
       >
         <div className="py-2 space-y-3">
           <form onSubmit={createLabel} className="space-y-2.5">
@@ -331,22 +333,20 @@ export function SectionLabelsFolders({
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="New label name"
-                aria-label="New label name"
+                placeholder={t("newLabelName")}
+                aria-label={t("newLabelName")}
                 className={`${fieldClass} flex-1 min-w-[180px]`}
               />
               {rootLabels.length > 0 && (
                 <select
                   value={newParent}
                   onChange={(e) => setNewParent(e.target.value)}
-                  aria-label="Nest under label"
+                  aria-label={t("nestUnderLabel")}
                   className={`${fieldClass}`}
                 >
-                  <option value="">Top-level label</option>
+                  <option value="">{t("topLevelLabel")}</option>
                   {rootLabels.map((r) => (
-                    <option key={r.id} value={r.name}>
-                      Nest under {r.name}
-                    </option>
+                    <option key={r.id} value={r.name}>{t("nestUnderName", { name: r.name })}</option>
                   ))}
                 </select>
               )}
@@ -354,9 +354,7 @@ export function SectionLabelsFolders({
                 type="submit"
                 className={buttonClass("secondary")}
               >
-                <Plus strokeWidth={1.75} />
-                Add label
-              </button>
+                <Plus strokeWidth={1.75} />{t("addLabel")}</button>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -382,13 +380,11 @@ export function SectionLabelsFolders({
                 type="button"
                 onClick={() => setShowCustomNewColor((v) => !v)}
                 className="ml-1 rounded-full px-2 h-7 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-              >
-                Custom
-              </button>
+              >{t("custom")}</button>
               {showCustomNewColor && (
                 <input
                   type="color"
-                  aria-label="Custom label colour"
+                  aria-label={t("customLabelColour")}
                   value={newColor}
                   onChange={(e) => setNewColor(e.target.value)}
                   className="size-7 rounded-md cursor-pointer border-0 bg-transparent"
@@ -399,9 +395,7 @@ export function SectionLabelsFolders({
 
           {suggestedAvailable.length > 0 && (
             <div className="pt-1 flex flex-wrap items-center gap-1.5">
-              <span className="text-[13px] text-[var(--env-muted)] mr-1">
-                Suggested:
-              </span>
+              <span className="text-[13px] text-[var(--env-muted)] mr-1">{t("suggested")}</span>
               {suggestedAvailable.map((s) => {
                 const chip = getLabelChipColors(s.color, isDark);
                 return (
@@ -423,8 +417,7 @@ export function SectionLabelsFolders({
           {undoItem && (
             <Notice>
               <div className="flex items-center justify-between gap-2">
-              <span>
-                Deleted <strong>{undoItem.name}</strong>
+              <span>{t("deleted")}{" "}<strong>{undoItem.name}</strong>
                 {undoItem.messageIds.length > 0
                   ? ` (${undoItem.messageIds.length} ${
                       undoItem.messageIds.length === 1 ? "message" : "messages"
@@ -437,9 +430,7 @@ export function SectionLabelsFolders({
                 onClick={() => void undoDeleteLabel()}
                 className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 h-7 font-medium hover:bg-[var(--env-card-bg)] cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Undo
-              </button>
+                <RotateCcw className="w-3.5 h-3.5" />{t("undo")}</button>
               </div>
             </Notice>
           )}
@@ -465,7 +456,7 @@ export function SectionLabelsFolders({
                   <div className="flex items-center gap-2 flex-1 min-w-[180px]">
                     <span
                       className="text-[var(--env-muted)] cursor-grab"
-                      title="Drag to reorder"
+                      title={t("dragToReorder")}
                     >
                       <GripVertical className="w-4 h-4" strokeWidth={1.75} />
                     </span>
@@ -478,7 +469,7 @@ export function SectionLabelsFolders({
                       }
                       style={{ backgroundColor: dotColor }}
                       aria-label={`Change colour for ${lbl.name}`}
-                      title="Change colour"
+                      title={t("changeColour")}
                       className="size-5 rounded-full shrink-0 ring-1 ring-inset ring-black/15 hover:scale-110 transition-transform cursor-pointer"
                     />
                     <input
@@ -489,7 +480,7 @@ export function SectionLabelsFolders({
                       className={`${fieldClass} font-medium flex-1 max-w-[240px]`}
                     />
                     <span className="text-xs text-[var(--env-muted)] tabular-nums whitespace-nowrap">
-                      {msgCount} {msgCount === 1 ? "message" : "messages"}
+                      {msgCount} {msgCount === 1 ? t("message2") : t("messages")}
                     </span>
                   </div>
 
@@ -502,7 +493,7 @@ export function SectionLabelsFolders({
                           updateSidebarPref(lbl.id, { hidden: !val })
                         }
                       />
-                      <span>Sidebar</span>
+                      <span>{t("sidebar")}</span>
                     </label>
                     <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
                       <ToggleSwitch
@@ -512,7 +503,7 @@ export function SectionLabelsFolders({
                           updateSidebarPref(lbl.id, { hideInList: !val })
                         }
                       />
-                      <span>List</span>
+                      <span>{t("list")}</span>
                     </label>
                     <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
                       <ToggleSwitch
@@ -522,15 +513,15 @@ export function SectionLabelsFolders({
                           updateSidebarPref(lbl.id, { showUnread: val })
                         }
                       />
-                      <span>Unread</span>
+                      <span>{t("unread")}</span>
                     </label>
                     <div className="flex items-center gap-0.5">
                       <button
                         type="button"
                         onClick={() => moveLabelOrder(idx, -1)}
                         disabled={idx === 0}
-                        aria-label="Move label up"
-                        title="Move label up"
+                        aria-label={t("moveLabelUp")}
+                        title={t("moveLabelUp")}
                         className="p-1.5 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
@@ -539,8 +530,8 @@ export function SectionLabelsFolders({
                         type="button"
                         onClick={() => moveLabelOrder(idx, 1)}
                         disabled={idx === orderedLabels.length - 1}
-                        aria-label="Move label down"
-                        title="Move label down"
+                        aria-label={t("moveLabelDown")}
+                        title={t("moveLabelDown")}
                         className="p-1.5 rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
@@ -552,7 +543,7 @@ export function SectionLabelsFolders({
                         title={
                           msgCount > 0
                             ? `Delete (${msgCount} messages)`
-                            : "Delete"
+                            : t("delete")
                         }
                         className="p-1.5 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                       >
@@ -590,9 +581,7 @@ export function SectionLabelsFolders({
                         )
                       }
                       className="ml-1 rounded-full px-2 h-7 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-                    >
-                      Custom
-                    </button>
+                    >{t("custom")}</button>
                     {showCustomColorId === lbl.id && (
                       <input
                         type="color"
@@ -612,11 +601,11 @@ export function SectionLabelsFolders({
 
       {isOrgMember && (
         <SettingCard
-          title="Shared labels"
+          title={t("sharedLabels")}
           description={
             isOrgAdmin
-              ? "Organization labels visible to everyone in your team and shared mailboxes."
-              : "Organization labels created by your admins. You can apply them to messages."
+              ? t("organizationLabelsVisibleToEveryone")
+              : t("organizationLabelsCreatedByYour")
           }
         >
           <div className="py-2 space-y-3">
@@ -630,8 +619,8 @@ export function SectionLabelsFolders({
                   required
                   value={newOrgName}
                   onChange={(e) => setNewOrgName(e.target.value)}
-                  placeholder="New shared label name"
-                  aria-label="New shared label name"
+                  placeholder={t("newSharedLabelName")}
+                  aria-label={t("newSharedLabelName")}
                   className={`${fieldClass} flex-1 min-w-[180px]`}
                 />
                 <div className="flex items-center gap-1">
@@ -654,16 +643,12 @@ export function SectionLabelsFolders({
                   type="submit"
                   className={buttonClass("secondary")}
                 >
-                  <Plus strokeWidth={1.75} />
-                  Add shared label
-                </button>
+                  <Plus strokeWidth={1.75} />{t("addSharedLabel")}</button>
               </form>
             )}
 
             {orgLabels.length === 0 ? (
-              <p className="text-[13px] text-[var(--env-muted)] py-1">
-                No shared labels yet.
-              </p>
+              <p className="text-[13px] text-[var(--env-muted)] py-1">{t("noSharedLabelsYet")}</p>
             ) : (
               orgLabels.map((ol) => (
                 <div
@@ -708,8 +693,8 @@ export function SectionLabelsFolders({
       )}
 
       <SettingCard
-        title="System folders"
-        description="Choose which folders appear in the sidebar and whether unread counts are shown."
+        title={t("systemFolders")}
+        description={t("chooseWhichFoldersAppearIn")}
       >
         {SYSTEM_FOLDERS.map((f) => {
           const cfg = prefs.sidebarPrefs[f.key] || {};
@@ -730,7 +715,7 @@ export function SectionLabelsFolders({
                       updateSidebarPref(f.key, { hidden: !val })
                     }
                   />
-                  <span>Show</span>
+                  <span>{t("show")}</span>
                 </label>
                 <label className="flex items-center gap-2 text-xs text-[var(--env-muted)]">
                   <ToggleSwitch
@@ -740,7 +725,7 @@ export function SectionLabelsFolders({
                       updateSidebarPref(f.key, { showUnread: val })
                     }
                   />
-                  <span>Unread count</span>
+                  <span>{t("unreadCount")}</span>
                 </label>
               </div>
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import { ActionButton, SettingCard, fieldClass } from "./SettingsUi";
@@ -19,6 +20,7 @@ const STATUS_LABEL: Record<Req["status"], string> = {
 
 /** Settings > Addresses: a member asks their admin for an extra address. */
 export function AddressRequestCard() {
+  const t = useTranslations("settings");
   const [domains, setDomains] = useState<{ id: string; name: string }[]>([]);
   const [requests, setRequests] = useState<Req[]>([]);
   const [canRequest, setCanRequest] = useState(false);
@@ -76,26 +78,24 @@ export function AddressRequestCard() {
 
   return (
     <SettingCard
-      title="Ask for another address"
-      description="Need an extra address that lands in this mailbox? Send the request to your admin. It starts working as soon as they approve it."
+      title={t("askForAnotherAddress")}
+      description={t("needAnExtraAddressThat")}
     >
       <form onSubmit={submit} className="pb-4 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="address-request-name" className="sr-only">
-            Address name
-          </label>
+          <label htmlFor="address-request-name" className="sr-only">{t("addressName")}</label>
           <input
             id="address-request-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Address name"
+            placeholder={t("addressName")}
             required
             maxLength={64}
             pattern="[A-Za-z0-9._\-]+"
             className={`${fieldCls} flex-1 min-w-[150px]`}
           />
           <ZinqSelect
-            aria-label="Domain"
+            aria-label={t("domain")}
             size="xs"
             align="right"
             className="w-44"
@@ -104,21 +104,19 @@ export function AddressRequestCard() {
             options={domains.map((d) => ({ value: d.id, label: `@${d.name}` }))}
           />
         </div>
-        <label htmlFor="address-request-reason" className="sr-only">
-          What it is for
-        </label>
+        <label htmlFor="address-request-reason" className="sr-only">{t("whatItIsFor")}</label>
         <input
           id="address-request-reason"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="What it is for (optional)"
+          placeholder={t("whatItIsForOptional")}
           maxLength={300}
           className={`${fieldCls} w-full`}
         />
         <div className="flex items-center justify-between gap-3">
           <p role="alert" className="text-[13px] text-red-600 dark:text-red-400">{error}</p>
           <ActionButton type="submit" variant="primary" size="sm" disabled={busy || !name.trim()}>
-            {busy ? "Sending" : "Send request"}
+            {busy ? t("sending") : t("sendRequest")}
           </ActionButton>
         </div>
       </form>
@@ -129,9 +127,7 @@ export function AddressRequestCard() {
             <div className="text-xs text-[var(--env-muted)]">{STATUS_LABEL[r.status]}</div>
           </div>
           {r.status === "pending" && (
-            <ActionButton variant="ghost" size="sm" onClick={() => void cancel(r.id)}>
-              Withdraw
-            </ActionButton>
+            <ActionButton variant="ghost" size="sm" onClick={() => void cancel(r.id)}>{t("withdraw")}</ActionButton>
           )}
         </div>
       ))}

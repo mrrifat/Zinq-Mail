@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
   SectionHeader,
@@ -30,33 +31,34 @@ export function SectionAutoReply({
   prefs: UserPreferences;
   onPrefsChange: (patch: Partial<UserPreferences>) => void;
 }) {
+  const t = useTranslations("settings");
   return (
     <div className="space-y-5">
       <SectionHeader
-        title="Automatic replies"
-        description="Reply automatically while you're away. Each sender gets your reply at most once every 4 days."
+        title={t("automaticReplies")}
+        description={t("replyAutomaticallyWhileYouRe")}
       />
 
       <SettingCard
-        title="Vacation responder"
-        description="Turn replies on, and choose dates and who gets them if you like."
+        title={t("vacationResponder")}
+        description={t("turnRepliesOnAndChoose")}
       >
         <SettingRow
-          label="Turn on automatic replies"
-          description="Automatically respond to incoming mail."
+          label={t("turnOnAutomaticReplies")}
+          description={t("automaticallyRespondToIncomingMail")}
           htmlFor="toggle-autoreply"
         >
           <ToggleSwitch
             id="toggle-autoreply"
-            label="Turn on automatic replies"
+            label={t("turnOnAutomaticReplies")}
             checked={enabled}
             onChange={(val) => onServerChange({ autoReplyEnabled: val })}
           />
         </SettingRow>
 
         <SettingRow
-          label="Start date (optional)"
-          description="Leave blank to start immediately."
+          label={t("startDateOptional")}
+          description={t("leaveBlankToStartImmediately")}
           htmlFor="autoreply-start"
         >
           <input
@@ -69,8 +71,8 @@ export function SectionAutoReply({
         </SettingRow>
 
         <SettingRow
-          label="End date (optional)"
-          description="Leave blank until manually disabled."
+          label={t("endDateOptional")}
+          description={t("leaveBlankUntilManuallyDisabled")}
           htmlFor="autoreply-end"
         >
           <input
@@ -82,7 +84,7 @@ export function SectionAutoReply({
           />
         </SettingRow>
 
-        <SettingRow label="Reply audience">
+        <SettingRow label={t("replyAudience")}>
           <SegmentedControl
             ariaLabel="Automatic reply audience"
             value={prefs.autoReplyAudience}
@@ -96,12 +98,10 @@ export function SectionAutoReply({
         </SettingRow>
       </SettingCard>
 
-      <SettingCard title="Response content">
+      <SettingCard title={t("responseContent")}>
         <div className="py-2 space-y-4">
           <div>
-            <label htmlFor="autoreply-subject" className={fieldLabelClass}>
-              Subject
-            </label>
+            <label htmlFor="autoreply-subject" className={fieldLabelClass}>{t("subject")}</label>
             <input
               id="autoreply-subject"
               type="text"
@@ -109,14 +109,12 @@ export function SectionAutoReply({
               onChange={(e) =>
                 onServerChange({ autoReplySubject: e.target.value })
               }
-              placeholder="Out of office"
+              placeholder={t("outOfOffice")}
               className={`${fieldClass} w-full`}
             />
           </div>
           <div>
-            <label htmlFor="autoreply-body" className={fieldLabelClass}>
-              Message
-            </label>
+            <label htmlFor="autoreply-body" className={fieldLabelClass}>{t("message")}</label>
             <textarea
               id="autoreply-body"
               rows={5}
@@ -124,7 +122,7 @@ export function SectionAutoReply({
               onChange={(e) =>
                 onServerChange({ autoReplyBody: e.target.value })
               }
-              placeholder="Thank you for your email. I am away and will respond when I return."
+              placeholder={t("thankYouForYourEmail")}
               className={`${fieldClass} w-full py-2.5 leading-relaxed resize-y`}
             />
           </div>
