@@ -295,7 +295,11 @@
     "sizeHuge": "Huge",
     "textColor": "Text colour",
     "highlight": "Highlight",
-    "emoji": "Emoji"
+    "emoji": "Emoji",
+    "sans": "Sans",
+    "serif": "Serif",
+    "wide": "Wide",
+    "mono": "Mono"
   },
   "reader": {
     "seeWhoWasTrackingThis": "See who was tracking this email",

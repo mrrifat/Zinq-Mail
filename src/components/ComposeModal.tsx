@@ -1279,10 +1279,10 @@ export function ComposeModal({
                     className="shrink-0 h-7 rounded-md border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
                   >
                     <option value="">{t("font")}</option>
-                    <option value="Arial, Helvetica, sans-serif">Sans</option>
-                    <option value="Georgia, 'Times New Roman', serif">Serif</option>
-                    <option value="Verdana, Geneva, sans-serif">Wide</option>
-                    <option value="'Courier New', Courier, monospace">Mono</option>
+                    <option value="Arial, Helvetica, sans-serif">{t("sans")}</option>
+                    <option value="Georgia, 'Times New Roman', serif">{t("serif")}</option>
+                    <option value="Verdana, Geneva, sans-serif">{t("wide")}</option>
+                    <option value="'Courier New', Courier, monospace">{t("mono")}</option>
                   </select>
                   <select
                     aria-label={t("textSize")}

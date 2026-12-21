@@ -108,7 +108,10 @@ if (!comp || !comp.body || !ts.isBlock(comp.body)) {
 
 const edits = [];
 // Use "tr" when the component already has its own variable called t.
-const T = /\b(?:const|let|var)\s+t\b|\(\s*t\s*[,):]/.test(comp.body.getText(sf)) ? "tr" : "t";
+// Reuse the component's existing translator; otherwise use "tr" when it
+// already has its own variable called t.
+const existing = comp.body.getText(sf).match(new RegExp(`const (\\w+) = useTranslations\\(${JSON.stringify(ns).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)`))?.[1];
+const T = existing || (/\b(?:const|let|var)\s+t\b|\(\s*t\s*[,):]/.test(comp.body.getText(sf)) ? "tr" : "t");
 const call = (key) => `${T}(${JSON.stringify(key)})`;
 
 function insideSkipTag(n) {
@@ -219,7 +222,7 @@ for (const [s, e, rep] of edits) out = out.slice(0, s) + rep + out.slice(e);
 const bodyStart = comp.body.getStart(sf) + 1;
 const shift = edits.filter(([s]) => s < bodyStart).reduce((d, [s, e, rep]) => d + rep.length - (e - s), 0);
 const at = bodyStart + shift;
-out = out.slice(0, at) + `\n  const ${T} = useTranslations(${JSON.stringify(ns)});` + out.slice(at);
+if (!existing) out = out.slice(0, at) + `\n  const ${T} = useTranslations(${JSON.stringify(ns)});` + out.slice(at);
 if (!/from "next-intl"/.test(out)) {
   const m = out.match(/^(["']use client["'];?\s*\n)/);
   const pos = m ? m[0].length : 0;
