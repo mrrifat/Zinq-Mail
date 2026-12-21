@@ -160,6 +160,9 @@ interface WebmailAppProps {
   onRefreshSession: () => void;
 }
 
+// In these folders the Archive button brings mail back to the inbox instead.
+const RESTORE_FOLDERS = new Set(["archive", "trash", "spam"]);
+
 const FOLDERS: Array<{
   key: FolderKey;
   label: string;
@@ -1104,7 +1107,7 @@ export function WebmailApp({
     setTimeout(() => {
       resetSwipe(sw.el);
       if (toRight) void moveRowsTo([sw.id], "archive", "Archived");
-      else void moveRowsTo([sw.id], "trash", "Moved to Trash");
+      else trashRows([sw.id]);
     }, 170);
   }
 
@@ -1749,7 +1752,16 @@ export function WebmailApp({
     for (const id of ids) {
       previous[id] = messages.find((m) => m.id === id)?.folder || folder;
     }
-    const results = await Promise.all(
+    // The rows leave the list at once; the server catches up behind.
+    const idSet = new Set(ids);
+    const before = messages;
+    setMessages((prev) => prev.filter((m) => !idSet.has(m.id)));
+    if (ids.includes(selectedId)) {
+      setSelectedId("");
+      setDetail(null);
+    }
+    setCheckedIds((prev) => prev.filter((id) => !ids.includes(id)));
+    const moving = Promise.all(
       ids.map((id) =>
         fetch(`/api/messages/${id}`, {
           method: "PATCH",
@@ -1758,21 +1770,22 @@ export function WebmailApp({
         }).catch(() => null)
       )
     );
-    if (!results.some((r) => r && r.ok)) {
-      showToast("Could not move the message");
-      return;
-    }
-    if (ids.includes(selectedId)) {
-      setSelectedId("");
-      setDetail(null);
-    }
-    setCheckedIds((prev) => prev.filter((id) => !ids.includes(id)));
-    void fetchMessages();
     const count = rowIdList.length;
     showToast(count > 1 ? `${label} (${count})` : label, {
       label: "Undo",
-      run: () => void undoMove(previous),
+      // Undo waits for the move to land, so the two never cross.
+      run: () => {
+        setMessages(before);
+        void moving.then(() => undoMove(previous));
+      },
     });
+    const results = await moving;
+    if (!results.some((r) => r && r.ok)) {
+      setMessages(before);
+      showToast("Could not move the message");
+      return;
+    }
+    void fetchMessages();
     lastMoveRef.current = previous;
   }
   const lastMoveRef = useRef<Record<string, string> | null>(null);
@@ -1898,16 +1911,29 @@ export function WebmailApp({
       payload.folder !== undefined || payload.isRead !== undefined
         ? rowIds(id)
         : [id];
+    // Read / unread shows at once; the server catches up behind.
+    if (typeof payload.isRead === "boolean" && payload.folder === undefined) {
+      const idSet = new Set(ids);
+      const flag = payload.isRead ? 1 : 0;
+      setMessages((prev) => prev.map((m) => (idSet.has(m.id) ? { ...m, is_read: flag } : m)));
+      if (toastText) showToast(toastText);
+      toastText = undefined;
+    }
     const results = await Promise.all(
       ids.map((one) =>
         fetch(`/api/messages/${one}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-        })
+        }).catch(() => null)
       )
     );
     const res = results[0];
+    if (!res || !res.ok) {
+      showToast("Could not update the message");
+      void fetchMessages();
+      return;
+    }
     if (res.ok) {
       if (toastText) showToast(toastText);
       if (payload.folder && ids.includes(selectedId)) {
@@ -1979,16 +2005,43 @@ export function WebmailApp({
     }
   }
 
-  async function deleteForever(id: string) {
-    const res = await fetch(`/api/messages/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      showToast("Message deleted permanently");
-      if (selectedId === id) {
-        setSelectedId("");
-        setDetail(null);
-      }
-      fetchMessages();
+  // Delete: to Trash, or forever when already in Trash.
+  function trashRows(rowIdList: string[], inFolder: string = folder) {
+    if (inFolder === "trash") deleteForever(rowIdList);
+    else void moveRowsTo(rowIdList, "trash", "Moved to Trash");
+  }
+
+  // Delete forever: the rows go at once, and the real delete waits a few
+  // seconds so Undo can still bring them back.
+  function deleteForever(rowIdList: string | string[]) {
+    const ids = Array.from(new Set((Array.isArray(rowIdList) ? rowIdList : [rowIdList]).flatMap((id) => rowIds(id))));
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    const before = messages;
+    let undone = false;
+    setMessages((prev) => prev.filter((m) => !idSet.has(m.id)));
+    setCheckedIds((prev) => prev.filter((id) => !idSet.has(id)));
+    if (idSet.has(selectedId)) {
+      setSelectedId("");
+      setDetail(null);
     }
+    showToast(ids.length > 1 ? `Deleted forever (${ids.length})` : "Deleted forever", {
+      label: "Undo",
+      run: () => {
+        undone = true;
+        setMessages(before);
+        showToast("Undone");
+      },
+    });
+    setTimeout(() => {
+      if (undone) return;
+      void Promise.all(ids.map((id) => fetch(`/api/messages/${id}`, { method: "DELETE" }).catch(() => null))).then(
+        (results) => {
+          if (!results.some((r) => r && r.ok)) showToast("Could not delete the message");
+          void fetchMessages();
+        }
+      );
+    }, 6000);
   }
 
   async function handleCreateLabel(e: React.FormEvent) {
@@ -2227,7 +2280,7 @@ export function WebmailApp({
         : -1,
       open: (msg) => void openMessage(msg),
       archive: (id) => void moveRowsTo([id], "archive", "Archived"),
-      trash: (id) => void moveRowsTo([id], "trash", "Moved to Trash"),
+      trash: (id) => trashRows([id]),
       act: (action, arg) => {
         const current =
           selectedId
@@ -3608,19 +3661,19 @@ export function WebmailApp({
                       <button
                         type="button"
                         onClick={() =>
-                          folder === "archive"
+                          RESTORE_FOLDERS.has(folder)
                             ? moveRowsTo(checkedIds, "inbox", "Moved to Inbox")
                             : moveRowsTo(checkedIds, "archive", "Archived")
                         }
                         className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title={folder === "archive" ? t("moveToInbox") : t("archive")}
-                        aria-label={folder === "archive" ? t("moveToInbox") : t("archive")}
+                        title={RESTORE_FOLDERS.has(folder) ? t("moveToInbox") : t("archive")}
+                        aria-label={RESTORE_FOLDERS.has(folder) ? t("moveToInbox") : t("archive")}
                       >
-                        {folder === "archive" ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                        {RESTORE_FOLDERS.has(folder) ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
                       </button>
                       <button
                         type="button"
-                        onClick={() => moveRowsTo(checkedIds, "trash", "Moved to Trash")}
+                        onClick={() => trashRows(checkedIds)}
                         className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 cursor-pointer"
                         title={t("delete")}
                         aria-label={t("delete")}
@@ -4421,19 +4474,19 @@ export function WebmailApp({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (msg.folder === "archive") void moveRowsTo([msg.id], "inbox", "Moved to Inbox");
+                                  if (RESTORE_FOLDERS.has(msg.folder)) void moveRowsTo([msg.id], "inbox", "Moved to Inbox");
                                   else void moveRowsTo([msg.id], "archive", "Archived");
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
-                                title={msg.folder === "archive" ? t("moveToInbox") : t("archive")}
+                                title={RESTORE_FOLDERS.has(msg.folder) ? t("moveToInbox") : t("archive")}
                               >
-                                {msg.folder === "archive" ? <Inbox className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+                                {RESTORE_FOLDERS.has(msg.folder) ? <Inbox className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
                               </button>
                               <button
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  void moveRowsTo([msg.id], "trash", "Moved to Trash");
+                                  trashRows([msg.id], msg.folder);
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
                                 title={t("delete")}
@@ -4708,10 +4761,10 @@ export function WebmailApp({
                           ? ([[MailOpen, "Mark as read", () => runBulkAction({ isRead: true }, "Marked read")]] as const)
                           : []),
                         [Mail, "Mark as unread", () => runBulkAction({ isRead: false }, "Marked unread")],
-                        folder === "archive"
+                        RESTORE_FOLDERS.has(folder)
                           ? ([Inbox, "Move to Inbox", () => moveRowsTo(checkedIds, "inbox", "Moved to Inbox")] as const)
                           : ([Archive, "Archive", () => moveRowsTo(checkedIds, "archive", "Archived")] as const),
-                        [Trash2, "Delete", () => moveRowsTo(checkedIds, "trash", "Moved to Trash")],
+                        [Trash2, folder === "trash" ? t("deleteForever") : t("delete"), () => trashRows(checkedIds)],
                       ] as const
                     ).map(([Icon, label, run]) => (
                       <button
@@ -4837,16 +4890,16 @@ export function WebmailApp({
                       <button
                         type="button"
                         onClick={() =>
-                          detail.message.folder === "archive"
+                          RESTORE_FOLDERS.has(detail.message.folder)
                             ? moveRowsTo([detail.message.id], "inbox", "Moved to Inbox")
                             : moveRowsTo([detail.message.id], "archive", "Moved to Archive")
                         }
                         className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        title={detail.message.folder === "archive" ? t("moveToInbox") : t("archive")}
-                        aria-label={detail.message.folder === "archive" ? t("moveToInbox") : t("archive")}
+                        title={RESTORE_FOLDERS.has(detail.message.folder) ? t("moveToInbox") : t("archive")}
+                        aria-label={RESTORE_FOLDERS.has(detail.message.folder) ? t("moveToInbox") : t("archive")}
                       >
-                        {detail.message.folder === "archive" ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
-                        <span className="hidden @xl:inline">{detail.message.folder === "archive" ? t("toInbox") : t("archive")}</span>
+                        {RESTORE_FOLDERS.has(detail.message.folder) ? <Inbox className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                        <span className="hidden @xl:inline">{RESTORE_FOLDERS.has(detail.message.folder) ? t("toInbox") : t("archive")}</span>
                       </button>
                       {detail.message.folder === "trash" ? (
                         <button
@@ -6074,9 +6127,9 @@ export function WebmailApp({
               : [{ key: "snooze", label: "Snooze…", icon: Clock, keepOpen: true, onSelect: () => goSub("snooze") }]),
             { key: "move", label: "Move to…", icon: FolderInput, hint: "v", keepOpen: true, separatorBefore: true, onSelect: () => goSub("move") },
             { key: "label", label: "Label as…", icon: Tag, hint: "l", keepOpen: true, onSelect: () => goSub("label") },
-            ...(row.folder !== "archive"
-              ? [{ key: "archive", label: "Archive", icon: Archive, hint: "e", onSelect: () => void moveRowsTo(targets, "archive", "Archived") }]
-              : []),
+            RESTORE_FOLDERS.has(row.folder)
+              ? { key: "archive", label: t("moveToInbox"), icon: Inbox, onSelect: () => void moveRowsTo(targets, "inbox", "Moved to Inbox") }
+              : { key: "archive", label: "Archive", icon: Archive, hint: "e", onSelect: () => void moveRowsTo(targets, "archive", "Archived") },
             ...(many
               ? []
               : [
@@ -6106,7 +6159,7 @@ export function WebmailApp({
                     : []),
                 ]),
             row.folder === "trash"
-              ? { key: "delete", label: "Delete forever", icon: Trash2, danger: true, separatorBefore: true, onSelect: () => void deleteForever(row.id) }
+              ? { key: "delete", label: t("deleteForever"), icon: Trash2, danger: true, separatorBefore: true, onSelect: () => deleteForever(targets) }
               : { key: "delete", label: many ? `Delete ${targets.length}` : "Delete", icon: Trash2, hint: "#", danger: true, separatorBefore: true, onSelect: () => void moveRowsTo(targets, "trash", "Moved to Trash") },
           ];
           return (
