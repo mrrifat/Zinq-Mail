@@ -31,6 +31,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: strin
     ownerName: page.ownerName,
     durationMin: page.durationMin,
     timezone: page.timezone,
+    intro: page.intro,
+    slug: page.slug,
     slots: listFreeSlots(db, page),
   });
 }

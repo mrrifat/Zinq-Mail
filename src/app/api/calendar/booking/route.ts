@@ -2,21 +2,42 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { BOOKING_DURATIONS, BOOKING_MAX_DAYS_AHEAD, bookingBlockedReason, getBookingPage, saveBookingPage } from "@/lib/calendar/booking";
+import {
+  BOOKING_BUFFERS,
+  BOOKING_DURATIONS,
+  BOOKING_MAX_DAYS_AHEAD,
+  bookingBlockedReason,
+  cancelBooking,
+  getBookingPage,
+  listBookings,
+  saveBookingPage,
+  slugProblem,
+} from "@/lib/calendar/booking";
+import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
 
 export const dynamic = "force-dynamic";
 
-/** The signed-in person's own booking page settings. */
-export async function GET() {
+/** The signed-in person's own booking page settings and the times people booked. */
+export async function GET(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const db = getDb();
+  // ?check=name: is this link name free to claim?
+  const check = new URL(req.url).searchParams.get("check");
+  if (check !== null) {
+    const name = check.trim().toLowerCase();
+    const mine = getBookingPage(db, user.id)?.slug === name;
+    const problem = mine ? "" : slugProblem(db, user.id, name);
+    return NextResponse.json({ available: !problem, problem });
+  }
   const reason = bookingBlockedReason(db, user.id);
   return NextResponse.json({
     allowed: !reason,
     reason,
     page: getBookingPage(db, user.id),
+    bookings: listBookings(db, user.id),
     durations: BOOKING_DURATIONS,
+    buffers: BOOKING_BUFFERS,
     maxDaysAhead: BOOKING_MAX_DAYS_AHEAD,
   });
 }
@@ -31,6 +52,9 @@ const schema = z.object({
   timezone: z.string().max(80),
   noticeHours: z.number().int(),
   daysAhead: z.number().int(),
+  slug: z.string().max(60).optional(),
+  intro: z.string().max(1000).optional(),
+  bufferMin: z.number().int().optional(),
 });
 
 export async function PUT(req: NextRequest) {
@@ -41,4 +65,45 @@ export async function PUT(req: NextRequest) {
   const res = saveBookingPage(getDb(), user.id, parsed.data);
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json({ ok: true, page: res.page });
+}
+
+/** Cancels one booking and tells the person who booked it. */
+export async function DELETE(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const id = new URL(req.url).searchParams.get("id") || "";
+  const db = getDb();
+  const page = getBookingPage(db, user.id);
+  const booking = id ? cancelBooking(db, user.id, id) : null;
+  if (!booking) return NextResponse.json({ error: "That booking was not found." }, { status: 404 });
+  if (booking.email && new Date(booking.startAt).getTime() > Date.now()) {
+    const tz = page?.timezone || "UTC";
+    const when = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(new Date(booking.startAt));
+    const owner = user.name || user.email;
+    void sendSystemEmail({
+      to: booking.email,
+      subject: `Cancelled: ${page?.title || "Meeting"} with ${owner}`,
+      paragraphs: [
+        `Hi ${booking.name || "there"}, ${owner} cancelled your booking.`,
+        page?.enabled ? "You can pick a new time on the same booking page. Reply to this email to reach them." : "Reply to this email to reach them.",
+      ],
+      facts: [
+        ["What", page?.title || "Meeting"],
+        ["When", when],
+      ],
+      ...(page?.enabled ? { action: { label: "Pick a new time", url: `${webmailUrl()}/book/${page.slug}` } } : {}),
+      footnote: "You got this because this address booked a time on a Zinq Mail booking page.",
+      replyTo: user.email,
+      fromName: `${owner} via Zinq Mail`,
+    }).catch(() => false);
+  }
+  return NextResponse.json({ ok: true });
 }

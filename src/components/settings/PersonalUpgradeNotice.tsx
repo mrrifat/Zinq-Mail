@@ -128,7 +128,7 @@ export function PersonalUpgradeNotice({
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <ActionButton variant="primary" size="sm" onClick={onAddAlias}>{t("addYourFirstAlias")}{" "}<ArrowRight className="size-3.5" />
           </ActionButton>
-          <Link href="/calendar?booking=1" className="inline-flex min-h-9 items-center rounded-full bg-[var(--env-row-hover)] px-3 text-xs font-medium text-[var(--env-text)] ring-1 ring-[var(--env-card-border)] transition hover:brightness-105">{t("createABookingPage")}</Link>
+          <Link href="/booking" className="inline-flex min-h-9 items-center rounded-full bg-[var(--env-row-hover)] px-3 text-xs font-medium text-[var(--env-text)] ring-1 ring-[var(--env-card-border)] transition hover:brightness-105">{t("createABookingPage")}</Link>
           <Link href="/settings?tab=apps" className="inline-flex min-h-9 items-center rounded-full bg-[var(--env-row-hover)] px-3 text-xs font-medium text-[var(--env-text)] ring-1 ring-[var(--env-card-border)] transition hover:brightness-105">{t("connectAMailApp")}</Link>
           <Link href="/" className="inline-flex min-h-9 items-center rounded-full px-3 text-xs font-medium text-[var(--env-muted)] transition hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)]">{t("backToInbox")}</Link>
         </div>

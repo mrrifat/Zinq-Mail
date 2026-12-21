@@ -346,6 +346,55 @@ test("booking page: paid only, shows only free times, refuses taken or made-up t
   assert.equal(findPublicBookingPage(db, slug), null);
 });
 
+test("booking page: claim a link name, old links keep working, breaks, bookings list and cancel", async () => {
+  const { cancelBooking, listBookings, slugProblem } = await import("../src/lib/calendar/booking");
+  const { db, adapter } = setupFree();
+  const first = saveBookingPage(db, "u1", BOOKING);
+  assert.ok(first.ok);
+  if (!first.ok) return;
+  const randomSlug = first.page.slug;
+  // Bad, reserved and taken names are refused.
+  assert.equal(saveBookingPage(db, "u1", { ...BOOKING, slug: "ab" }).ok, false);
+  assert.equal(saveBookingPage(db, "u1", { ...BOOKING, slug: "a--b" }).ok, false);
+  assert.equal(saveBookingPage(db, "u1", { ...BOOKING, slug: "support" }).ok, false);
+  const claimed = saveBookingPage(db, "u1", { ...BOOKING, slug: "Sam-Lee", intro: "  Bring the quote.  ", bufferMin: 15 });
+  assert.ok(claimed.ok && claimed.page.slug === "sam-lee" && claimed.page.intro === "Bring the quote." && claimed.page.bufferMin === 15);
+  assert.equal(saveBookingPage(db, "u1", { ...BOOKING, bufferMin: 7, slug: "sam-lee" }).ok, false);
+  // The old random link still finds the page; nobody else can take either name.
+  assert.equal(findPublicBookingPage(db, randomSlug)?.slug, "sam-lee");
+  assert.equal(findPublicBookingPage(db, "SAM-LEE")?.userId, "u1");
+  assert.notEqual(slugProblem(db, "p1", "sam-lee"), "");
+  assert.notEqual(slugProblem(db, "p1", randomSlug), "");
+  assert.equal(slugProblem(db, "p1", "paula"), "");
+  const p1 = saveBookingPage(db, "p1", { ...BOOKING, slug: "sam-lee" });
+  assert.equal(!p1.ok && p1.status, 400);
+  // Saving without a name keeps the claimed one.
+  const kept = saveBookingPage(db, "u1", { ...BOOKING, intro: "Bring the quote.", bufferMin: 15 });
+  assert.ok(kept.ok && kept.page.slug === "sam-lee");
+
+  // A 15 minute break: an event 09:30-10:00 Berlin also blocks 09:00 and 10:00.
+  adapter.execute("INSERT INTO calendars (id, user_id, name) VALUES ('c1', 'u1', 'Personal')");
+  adapter.execute(
+    "INSERT INTO calendar_events (id, calendar_id, user_id, uid, summary, start_at, end_at) VALUES ('e1', 'c1', 'u1', 'x', 'Busy', '2026-12-14T08:30:00.000Z', '2026-12-14T09:00:00.000Z')"
+  );
+  const now = new Date("2026-12-13T12:00:00.000Z");
+  const page = findPublicBookingPage(db, "sam-lee")!;
+  const slots = listFreeSlots(db, page, now).filter((s) => s.startsWith("2026-12-14"));
+  assert.deepEqual(slots, ["2026-12-14T09:30:00.000Z"]);
+
+  const made = bookSlot(db, page, "c1", { name: "Ana (Acme)", email: "ana@example.com", note: "Line one\nLine two", startAt: slots[0] }, now);
+  assert.ok(made.ok);
+  const list = listBookings(db, "u1");
+  assert.equal(list.length, 1);
+  assert.deepEqual({ ...list[0], id: "" }, { id: "", startAt: slots[0], endAt: "2026-12-14T10:00:00.000Z", name: "Ana (Acme)", email: "ana@example.com", note: "Line one\nLine two" });
+  // Only the owner can cancel, and a normal event is not a booking.
+  assert.equal(cancelBooking(db, "p1", list[0].id), null);
+  assert.equal(cancelBooking(db, "u1", "e1"), null);
+  assert.equal(cancelBooking(db, "u1", list[0].id)?.email, "ana@example.com");
+  assert.equal(listBookings(db, "u1").length, 0);
+  assert.ok(listFreeSlots(db, page, now).includes(slots[0]));
+});
+
 import { signSessionToken } from "../src/lib/auth";
 import { accountForToken, nextAccountsCookie, parseAccountsCookie, resolveExtraAccounts } from "../src/lib/security/account-switch";
 import { announcementRecipients, announcementSubject, deliverAnnouncementMail } from "../src/lib/superadmin/announcement-mail";

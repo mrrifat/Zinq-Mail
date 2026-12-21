@@ -2353,6 +2353,7 @@ export function WebmailApp({
     onClick?: () => void;
   }> = [
     { key: "calendar", label: t("calendar"), Icon: Calendar, href: "/calendar" },
+    { key: "booking", label: t("booking"), Icon: CalendarClock, href: "/booking" },
     { key: "tasks", label: t("tasks"), Icon: ListTodo, href: "/tasks" },
     { key: "contacts", label: t("contacts"), Icon: UserPlus, onClick: () => setContactsOpen(true) },
     { key: "cleanup", label: t("aiCleanup"), Icon: MailX, onClick: () => setAiCleanupOpen(true) },
@@ -2968,6 +2969,13 @@ export function WebmailApp({
             <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
               <Calendar className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </span>{t("calendar")}</Link>
+          <Link
+            href="/booking"
+            className="group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] transition-colors duration-200"
+          >
+            <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
+              <CalendarClock className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </span>{t("booking")}</Link>
           <button
             type="button"
             onClick={() => setContactsOpen(true)}
@@ -3164,6 +3172,13 @@ export function WebmailApp({
               >
                 <Calendar className="h-4 w-4 shrink-0 opacity-75" />
                 <span className="flex-1 text-left truncate">{t("calendar")}</span>
+              </Link>
+              <Link
+                href="/booking"
+                className={`${navRowBase} hover:bg-[var(--env-sidebar-hover)]`}
+              >
+                <CalendarClock className="h-4 w-4 shrink-0 opacity-75" />
+                <span className="flex-1 text-left truncate">{t("booking")}</span>
               </Link>
               <button
                 type="button"

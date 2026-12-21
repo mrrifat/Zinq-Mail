@@ -23,7 +23,6 @@ import {
   Users,
   X, PanelLeft } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
-import { BookingPageSettings } from "@/components/BookingPageSettings";
 import { eventsToIcs } from "@/lib/dav/ical";
 
 interface CalendarEventItem {
@@ -134,13 +133,13 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(true);
 
   const [view, setView] = useState<CalendarView>("month");
-  const [bookingOpen, setBookingOpen] = useState(false);
   // The left panel (mini month, calendar list) can be hidden to give the grid the full width.
   const [sideHidden, setSideHidden] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (localStorage.getItem("zinq_calendar_side_hidden") === "1") setSideHidden(true);
-    if (new URLSearchParams(window.location.search).get("booking") === "1") setBookingOpen(true);
+    // Old links to the booking settings go to the booking page now.
+    if (new URLSearchParams(window.location.search).get("booking") === "1") window.location.replace("/booking");
   }, []);
   const toggleSide = () =>
     setSideHidden((v) => {
@@ -540,9 +539,8 @@ export default function CalendarPage() {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setBookingOpen(true)}
+          <Link
+            href="/booking"
             style={{ borderColor: "var(--env-card-border)" }}
             className="h-9 px-3 rounded-full border text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
             title="Booking page"
@@ -550,7 +548,7 @@ export default function CalendarPage() {
           >
             <Link2 className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Booking page</span>
-          </button>
+          </Link>
 
           <button
             type="button"
@@ -1392,7 +1390,6 @@ export default function CalendarPage() {
           </form>
         </div>
       )}
-      {bookingOpen && <BookingPageSettings onClose={() => setBookingOpen(false)} />}
     </div>
   );
 }

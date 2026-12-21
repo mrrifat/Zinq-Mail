@@ -11,6 +11,8 @@ interface PageInfo {
   ownerName: string;
   durationMin: number;
   timezone: string;
+  intro?: string;
+  slug?: string;
   slots: string[];
 }
 
@@ -45,6 +47,8 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
         if (!active) return;
         if (!r.ok) return setMissing(d?.error || "This booking page isn't available.");
         setInfo(d);
+        // An old link name: show the page's current link in the address bar.
+        if (d.slug && d.slug !== slug.toLowerCase()) window.history.replaceState(null, "", `/book/${d.slug}`);
         if (d.slots?.[0]) setDay(dayKey(d.slots[0]));
       })
       .catch(() => active && setMissing("Could not load this page. Check your connection and try again."));
@@ -164,6 +168,7 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
                 </span>
                 <span>Times shown in {myZone}</span>
               </p>
+              {info.intro && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{info.intro}</p>}
             </div>
 
             {days.size === 0 ? (
