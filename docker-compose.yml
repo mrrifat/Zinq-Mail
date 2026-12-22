@@ -273,13 +273,15 @@ services:
     restart: unless-stopped
     mem_limit: 3500m
     cpus: 4
+    # Mail comes first when the processor is busy.
+    cpu_shares: 256
     environment:
-      LT_LOAD_ONLY: ${ZINQ_TRANSLATE_LANGS:-en,es,fr,de,pt,it,ar,zh,hi,bn}
+      LT_LOAD_ONLY: ${ZINQ_TRANSLATE_LANGS:-en,es,fr,de,pt,it,nl,pl,ru,tr,ar,zh,ja,ko,vi,id,hi,bn}
       LT_CHAR_LIMIT: "250000"
       LT_THREADS: "2"
       LT_INTER_THREADS: "2"
       LT_PRELOAD: "1"
-      # Quick models kept loaded; the "Better translation" model needs about 2 GB while in use.
+      # Quick models kept loaded; the better model needs about 2 GB while in use.
       LT_MODEL_CACHE: "4"
       MALLOC_ARENA_MAX: "2"
     volumes:

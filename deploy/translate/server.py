@@ -61,7 +61,7 @@ URL_OR_EMAIL_RE = re.compile(r"^(https?://\S+|\S+@\S+\.\S+|[\d\s.,:/+\-()%$€£
 
 
 def parse_enabled_langs() -> list[str]:
-    raw = os.environ.get("LT_LOAD_ONLY", "en,es,fr,de,pt,it,ar,zh,hi,bn").strip()
+    raw = os.environ.get("LT_LOAD_ONLY", "en,es,fr,de,pt,it,nl,pl,ru,tr,ar,zh,ja,ko,vi,id,hi,bn").strip()
     if not raw:
         return list(LANGUAGES.keys())
     codes = list(dict.fromkeys(c.strip().lower() for c in raw.split(",") if c.strip().lower() in LANGUAGES))
@@ -94,10 +94,31 @@ OPUS_MODELS: dict[tuple[str, str], str] = {
     ("hi", "en"): "Helsinki-NLP/opus-mt-hi-en",
     ("en", "bn"): "shhossain/opus-mt-en-to-bn",
     ("bn", "en"): "Helsinki-NLP/opus-mt-bn-en",
+    ("en", "id"): "Helsinki-NLP/opus-mt-en-id",
+    ("id", "en"): "Helsinki-NLP/opus-mt-id-en",
+    ("ja", "en"): "Helsinki-NLP/opus-mt-ja-en",
+    ("ko", "en"): "Helsinki-NLP/opus-mt-ko-en",
+    ("en", "nl"): "Helsinki-NLP/opus-mt-en-nl",
+    ("nl", "en"): "Helsinki-NLP/opus-mt-nl-en",
+    ("en", "pl"): "Helsinki-NLP/opus-mt-en-sla",
+    ("pl", "en"): "Helsinki-NLP/opus-mt-pl-en",
+    ("en", "ru"): "Helsinki-NLP/opus-mt-en-ru",
+    ("ru", "en"): "Helsinki-NLP/opus-mt-ru-en",
+    ("en", "tr"): "Helsinki-NLP/opus-mt-tc-big-en-tr",
+    ("tr", "en"): "Helsinki-NLP/opus-mt-tr-en",
+    ("en", "vi"): "Helsinki-NLP/opus-mt-en-vi",
+    ("vi", "en"): "Helsinki-NLP/opus-mt-vi-en",
 }
-ENABLED_LANGS = [c for c in CONFIGURED_LANGS if c == "en" or ((c, "en") in OPUS_MODELS and ("en", c) in OPUS_MODELS)]
+# The reviewed quick models into these languages are unusable, so only the better one writes them.
+BETTER_ONLY_TARGETS = {"ja", "ko"}
+# Models with several target languages need to be told which one.
+TARGET_TOKENS = {("en", "bn"): ">>ben<<", ("en", "pl"): ">>pol<<"}
+ENABLED_LANGS = [
+    c for c in CONFIGURED_LANGS
+    if c == "en" or ((c, "en") in OPUS_MODELS and (("en", c) in OPUS_MODELS or c in BETTER_ONLY_TARGETS))
+]
 MODEL_MANIFEST = json.loads(Path(__file__).with_name("models.json").read_text())
-# Each loaded model takes about 150 MB; all 18 would crowd the container's memory limit.
+# Each loaded model takes about 150 MB; all of them would crowd the container's memory limit.
 # Reloading a prepared one takes well under a second.
 OPUS_CACHE_MAX = max(2, int(os.environ.get("LT_MODEL_CACHE", "6")))
 # Prepare every enabled direction at startup instead of on a reader's first click.
@@ -269,8 +290,9 @@ def prepare_better() -> None:
 
 
 def preload_all() -> None:
-    preload_models()
+    # First, because it does most of the work and the quick models can take a while on a new server.
     prepare_better()
+    preload_models()
 
 
 def init_runtime() -> None:
@@ -384,8 +406,8 @@ def translate_sentences(sentences: list[Run], source_code: str, target_code: str
     for (src, tgt), (op_tr, op_tok, op_lock) in load_route(source_code, target_code):
         try:
             with op_lock:
-                # The Bengali fine-tune inherits a multilingual target vocabulary.
-                inputs = [f">>ben<< {text}" for text in texts] if (src, tgt) == ("en", "bn") else texts
+                token = TARGET_TOKENS.get((src, tgt))
+                inputs = [f"{token} {text}" for text in texts] if token else texts
                 encoded = op_tok(inputs, truncation=False)
                 if any(len(ids) > 450 for ids in encoded["input_ids"]):
                     raise HTTPException(status_code=400, detail="Text segment is too long for translation")
@@ -616,11 +638,12 @@ def better_response(req: TranslateRequest, source: str, target: str) -> dict[str
             return lambda runs, src, tgt: better_engine.translate_runs(job, runs, src, tgt, LANGUAGES[tgt][0], show)
 
         def so_far(done: list[list[Piece] | None]) -> str:
-            return convert(req.q, source, target, lambda *_: done)
+            rest = job.draft or [None] * len(done)
+            return convert(req.q, source, target, lambda *_: [new or old for new, old in zip(done, rest)])
 
         out = {}
         if req.subject.strip():
-            out["translatedSubject"] = translate_plain_text(req.subject, source, target, every())
+            out["translatedSubject"] = job.subject = translate_plain_text(req.subject, source, target, every())
         out["translatedText"] = convert(req.q, source, target, every(so_far))
         return out
 
@@ -634,6 +657,24 @@ def better_response(req: TranslateRequest, source: str, target: str) -> dict[str
         raise HTTPException(status_code=503, detail="The better translation is busy", headers={"Retry-After": "30"}) from exc
     if "result" in state:
         return dict(state["result"])
+    job = better_engine.jobs.get(key)
+    if job and not job.drafted:
+        # The quick translation is there at once; better paragraphs replace it one by one.
+        job.drafted = True
+        try:
+            def draft(runs: list[Run], src: str, tgt: str) -> list[list[Piece]]:
+                job.draft = translate_runs(runs, src, tgt)
+                return job.draft
+
+            text = convert(req.q, source, target, draft)
+            subject = translate_plain_text(req.subject, source, target) if req.subject.strip() else None
+            job.subject = job.subject or subject
+            job.partial = text
+        except HTTPException:
+            pass  # No quick model for this language, or it is still being prepared.
+        state = better_engine.report(job)
+        if "result" in state:
+            return dict(state["result"])
     return {"pending": True, **state}
 
 

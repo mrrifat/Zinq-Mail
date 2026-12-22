@@ -2,7 +2,7 @@
 
 Zinq uses OPUS-MT models from Helsinki-NLP and the English–Bengali fine-tune by shhossain. We convert the listed weights to CTranslate2 int8 for inference; this is a format/quantisation change, not a new training run. Model cards and any supplied licence/notice files are copied alongside the converted weights.
 
-The "Better translation" button uses Hy-MT3 1.8B by Tencent (Q4_K_M GGUF, unmodified), run with llama.cpp.
+The main translation uses Hy-MT3 1.8B by Tencent (Q4_K_M GGUF, unmodified), run with llama.cpp.
 
 Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
 CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
@@ -30,3 +30,17 @@ The following model-card licences were checked on 14 December 2026. Model revisi
 | [Helsinki-NLP/opus-mt-tc-big-en-pt](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-pt/blob/9f2863d807ecf91a374bdbecb8d01e402e90622e/README.md) | cc-by-4.0 | `9f2863d807ecf91a374bdbecb8d01e402e90622e` |
 | [Helsinki-NLP/opus-mt-zh-en](https://huggingface.co/Helsinki-NLP/opus-mt-zh-en/blob/cf109095479db38d6df799875e34039d4938aaa6/README.md) | cc-by-4.0 | `cf109095479db38d6df799875e34039d4938aaa6` |
 | [shhossain/opus-mt-en-to-bn](https://huggingface.co/shhossain/opus-mt-en-to-bn/blob/c746a1500332b7964cbcd0b6f363b8ab2d8b1186/README.md) | apache-2.0 | `c746a1500332b7964cbcd0b6f363b8ab2d8b1186` |
+| [Helsinki-NLP/opus-mt-en-id](https://huggingface.co/Helsinki-NLP/opus-mt-en-id/blob/6e4c52d61a6b16fe3509b0267cbfec65011b860b/README.md) (checked 22 December 2026) | apache-2.0 | `6e4c52d61a6b16fe3509b0267cbfec65011b860b` |
+| [Helsinki-NLP/opus-mt-en-nl](https://huggingface.co/Helsinki-NLP/opus-mt-en-nl/blob/8aad73b34ff36c090e7fc8a2eb7e2e7cca235d31/README.md) (checked 22 December 2026) | apache-2.0 | `8aad73b34ff36c090e7fc8a2eb7e2e7cca235d31` |
+| [Helsinki-NLP/opus-mt-en-ru](https://huggingface.co/Helsinki-NLP/opus-mt-en-ru/blob/bb09c99d180016eac6819df3dae68edb1690fdee/README.md) (checked 22 December 2026) | apache-2.0 | `bb09c99d180016eac6819df3dae68edb1690fdee` |
+| [Helsinki-NLP/opus-mt-en-sla](https://huggingface.co/Helsinki-NLP/opus-mt-en-sla/blob/0bc26914f2f82c3dd5b235e420aa2c711a5ed3d8/README.md) (checked 22 December 2026) | apache-2.0 | `0bc26914f2f82c3dd5b235e420aa2c711a5ed3d8` |
+| [Helsinki-NLP/opus-mt-en-vi](https://huggingface.co/Helsinki-NLP/opus-mt-en-vi/blob/989c9fb9ec63987901022baf0182dcec3e149be6/README.md) (checked 22 December 2026) | apache-2.0 | `989c9fb9ec63987901022baf0182dcec3e149be6` |
+| [Helsinki-NLP/opus-mt-id-en](https://huggingface.co/Helsinki-NLP/opus-mt-id-en/blob/9a7f1b0d0dfe0a92ba691030b01d6f23f966e7ec/README.md) (checked 22 December 2026) | apache-2.0 | `9a7f1b0d0dfe0a92ba691030b01d6f23f966e7ec` |
+| [Helsinki-NLP/opus-mt-ja-en](https://huggingface.co/Helsinki-NLP/opus-mt-ja-en/blob/0770961a39ba6bd66305b149c3f4110bcafca2e6/README.md) (checked 22 December 2026) | apache-2.0 | `0770961a39ba6bd66305b149c3f4110bcafca2e6` |
+| [Helsinki-NLP/opus-mt-ko-en](https://huggingface.co/Helsinki-NLP/opus-mt-ko-en/blob/e42d1f41b66194e6d10512f8a27bebc1f4f5097e/README.md) (checked 22 December 2026) | apache-2.0 | `e42d1f41b66194e6d10512f8a27bebc1f4f5097e` |
+| [Helsinki-NLP/opus-mt-nl-en](https://huggingface.co/Helsinki-NLP/opus-mt-nl-en/blob/48af999f2c59b10c05ca6e008dcedc07677a9b15/README.md) (checked 22 December 2026) | apache-2.0 | `48af999f2c59b10c05ca6e008dcedc07677a9b15` |
+| [Helsinki-NLP/opus-mt-pl-en](https://huggingface.co/Helsinki-NLP/opus-mt-pl-en/blob/7f2bb874fdfb6139f9842b91a9b75c4a6c93401c/README.md) (checked 22 December 2026) | apache-2.0 | `7f2bb874fdfb6139f9842b91a9b75c4a6c93401c` |
+| [Helsinki-NLP/opus-mt-ru-en](https://huggingface.co/Helsinki-NLP/opus-mt-ru-en/blob/fbd6dc73284f95536648512cc21d57f19191961a/README.md) (checked 22 December 2026) | cc-by-4.0 | `fbd6dc73284f95536648512cc21d57f19191961a` |
+| [Helsinki-NLP/opus-mt-tc-big-en-tr](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-tr/blob/e539fc16a8a1a0ea5950eb339b595bfcce990e90/README.md) (checked 22 December 2026) | cc-by-4.0 | `e539fc16a8a1a0ea5950eb339b595bfcce990e90` |
+| [Helsinki-NLP/opus-mt-tr-en](https://huggingface.co/Helsinki-NLP/opus-mt-tr-en/blob/19c65427cc2af5f191337d4899e0348c4af25902/README.md) (checked 22 December 2026) | apache-2.0 | `19c65427cc2af5f191337d4899e0348c4af25902` |
+| [Helsinki-NLP/opus-mt-vi-en](https://huggingface.co/Helsinki-NLP/opus-mt-vi-en/blob/c8d2853e77f5fae31124d993e0b35176b1c8914e/README.md) (checked 22 December 2026) | apache-2.0 | `c8d2853e77f5fae31124d993e0b35176b1c8914e` |

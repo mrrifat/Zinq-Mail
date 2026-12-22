@@ -776,12 +776,12 @@ test("i18n: the better translation reports progress, then returns body and subje
   try {
     answers = [[200, { pending: true, done: 3, total: 9 }]];
     assert.deepEqual(await translateEmailBetter(input, fake), { status: "pending", done: 3, total: 9 });
-    answers = [[200, { pending: true, done: 5, total: 9, partial: "<p>Hel</p>" }]];
+    answers = [[200, { pending: true, done: 5, total: 9, partial: "<p>Hel</p>", complete: true, partialSubject: "Hi", detectedLanguage: { language: "es" } }]];
     assert.deepEqual(await translateEmailBetter(input, fake), {
       status: "pending",
       done: 5,
       total: 9,
-      partial: { htmlBody: "<p>Hel</p>" },
+      partial: { htmlBody: "<p>Hel</p>", subject: "Hi", detectedLanguage: "es", complete: true },
     });
     answers = [[200, { translatedText: "<p>Hello</p>", translatedSubject: "Hello", detectedLanguage: { language: "es" } }]];
     const done = await translateEmailBetter(input, fake);
@@ -808,4 +808,11 @@ test("translation cache: OPUS-MT never reuses retired model output", () => {
 
 test("translation cache: Azure output keeps its existing version", () => {
   assert.equal(translationCacheProvider("azure"), "azure:v2");
+});
+
+test("i18n: language detection keeps Japanese text and drops long codes", async () => {
+  const { cleanTextForLanguageDetection } = await import("../src/lib/i18n/translate");
+  const japanese = "十二月分の請求書を添付しましたのでご確認くださいますようお願いいたします";
+  assert.equal(cleanTextForLanguageDetection(japanese), japanese);
+  assert.equal(cleanTextForLanguageDetection("Hola a3f9c2e1b7d8a3f9c2e1b7d8a3f9c2e1b7d8 Ana"), "Hola Ana");
 });

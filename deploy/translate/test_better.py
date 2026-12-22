@@ -1,4 +1,5 @@
 """Formatting, placement and the better-translation queue, with fake models."""
+import threading
 import time
 import unittest
 from types import SimpleNamespace
@@ -76,7 +77,8 @@ class RunTests(unittest.TestCase):
 
 class BetterTests(unittest.TestCase):
     def ask(self, engine, body):
-        with patch.object(server, "better_engine", engine):
+        # Without quick models, so no test prepares a real one.
+        with patch.object(server, "better_engine", engine), patch.object(server, "get_opus_pair", return_value=None):
             client = TestClient(server.app)
             for _ in range(200):
                 res = client.post("/translate", json={"source": "es", "target": "en", "quality": "better", **body})
@@ -113,6 +115,26 @@ class BetterTests(unittest.TestCase):
         engine = fake_engine(str.upper)
         reply = self.ask(engine, {"q": "uno\n\ndos", "subject": "Hola"})
         self.assertEqual(reply.json(), {"translatedSubject": "HOLA", "translatedText": "UNO\n\nDOS"})
+
+    @patch.object(server, "get_opus_pair", side_effect=reversing_pair)
+    def test_quick_text_shows_until_the_better_one_is_ready(self, _):
+        gate = threading.Event()
+        engine = fake_engine(lambda text: gate.wait(5) and text.upper())
+        body = {"q": "<p>uno dos</p><p>tres cuatro</p>", "subject": "hola ana", "format": "html",
+                "source": "es", "target": "en", "quality": "better"}
+        with patch.object(server, "better_engine", engine):
+            first = TestClient(server.app).post("/translate", json=body).json()
+        self.assertEqual(first["partial"], "<div><p>dos uno</p><p>cuatro tres</p></div>")
+        self.assertEqual((first["partialSubject"], first["complete"]), ("ana hola", True))
+        gate.set()
+        self.assertEqual(self.ask(engine, body).json()["translatedText"], "<div><p>UNO DOS</p><p>TRES CUATRO</p></div>")
+
+    def test_japanese_without_a_quick_model_keeps_links(self):
+        # Markers are lost, and no quick model can step in: each part is translated on its own.
+        engine = fake_engine(lambda text: "lost" if "<x" in text else text.upper())
+        engine.fast = server.translate_runs
+        reply = self.ask(engine, {"q": '<p>see <a href="/a">this page</a> now</p>', "format": "html", "target": "ja"})
+        self.assertEqual(reply.json()["translatedText"], '<p>SEE <a href="/a">THIS PAGE</a> NOW</p>')
 
     def test_lost_markers_and_changed_addresses_use_the_quick_translation(self):
         engine = fake_engine(lambda text: "no marker")

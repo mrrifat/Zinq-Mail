@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { openZkDetail, useZkMailbox, ZkUnlockDialog } from "./ZkMailbox";
 import { openPreview } from "@/lib/crypto/zk-client";
 import { buildForwardBody, buildForwardHtml, buildReplyBody, buildReplyHtml } from "@/lib/mail/quote";
@@ -425,7 +425,7 @@ export function WebmailApp({
   const [threadSummaryFor, setThreadSummaryFor] = useState("");
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [smartReplies, setSmartReplies] = useState<string[]>([]);
-  const [language, setLanguage] = useState<string>("en");
+  const [language, setLanguage] = useState<string>(useLocale());
   const [imageTrustedSenders, setImageTrustedSenders] = useState<string[]>([]);
   // Images load through Zinq's private proxy unless the reader asked to be asked first.
   const [autoLoadImages, setAutoLoadImages] = useState(true);

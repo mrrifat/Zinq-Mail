@@ -32,9 +32,19 @@ export function translationCacheProvider(provider: "azure" | "libretranslate"): 
 /** Cache name of the stronger model's output. It is preferred over the quick one. */
 export const BETTER_CACHE_PROVIDER = "libretranslate:hy-mt3-v1";
 
+/** What can be shown while the stronger model is still working. */
+export interface PartialTranslation {
+  subject?: string;
+  htmlBody?: string;
+  textBody?: string;
+  detectedLanguage?: string;
+  /** False when some paragraphs are still in the original language. */
+  complete: boolean;
+}
+
 export type BetterTranslation =
   | { status: "done"; result: TranslateEmailResult }
-  | { status: "pending"; done: number; total: number; partial?: { htmlBody: string } | { textBody: string } }
+  | { status: "pending"; done: number; total: number; partial?: PartialTranslation }
   | { status: "too_long" | "busy" };
 
 /** Ask our own server for the slower, stronger translation. Repeat the call until it is done. */
@@ -70,6 +80,8 @@ export async function translateEmailBetter(
     done?: number;
     total?: number;
     partial?: string;
+    partialSubject?: string;
+    complete?: boolean;
     detectedLanguage?: { language?: string };
   };
   if (body.pending) {
@@ -77,7 +89,16 @@ export async function translateEmailBetter(
       status: "pending",
       done: body.done ?? 0,
       total: body.total ?? 0,
-      ...(body.partial ? { partial: useHtml ? { htmlBody: body.partial } : { textBody: body.partial } } : {}),
+      ...(body.partial
+        ? {
+            partial: {
+              ...(useHtml ? { htmlBody: body.partial } : { textBody: body.partial }),
+              subject: body.partialSubject,
+              detectedLanguage: body.detectedLanguage?.language ?? input.sourceLang,
+              complete: body.complete === true,
+            },
+          }
+        : {}),
     };
   }
   return {
@@ -301,7 +322,8 @@ export function cleanTextForLanguageDetection(text: string): string {
     .replace(/https?:\/\/\S+/gi, " ")
     .replace(/\bwww\.\S+/gi, " ")
     .replace(/\S+@\S+\.\S+/g, " ")
-    .replace(/\b\S{30,}\b/g, " ")
+    // Long codes only: Chinese and Japanese sentences have no spaces either.
+    .replace(/\b[!-~]{30,}/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

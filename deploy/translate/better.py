@@ -6,6 +6,7 @@ sent again to ask for progress and the paragraphs that are ready, and work nobod
 Text is only held in memory.
 """
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -23,9 +24,9 @@ from runs import INLINE_TOKEN_RE, Piece, Run, sentence_spans
 
 THREADS = int(os.environ.get("LT_BETTER_THREADS", "4"))
 MAX_CHARS = int(os.environ.get("LT_BETTER_CHAR_LIMIT", "5000"))
-# One running and one waiting; anyone else gets the quick translation at once.
-MAX_QUEUED = 2
-ABANDONED_SECONDS = 20
+# One runs at a time; the others already show the quick translation while they wait.
+MAX_QUEUED = 5
+ABANDONED_SECONDS = 10
 KEEP_RESULT_SECONDS = 300
 UNLOAD_SECONDS = 300
 CHUNK_CHARS = 900
@@ -122,6 +123,9 @@ class Job:
         self.total = 0
         self.result: dict[str, str] | None = None
         self.partial: str | None = None
+        self.subject: str | None = None
+        self.draft: list[list[Piece]] | None = None
+        self.drafted = False
         self.failed = False
 
     def check(self) -> None:
@@ -162,12 +166,19 @@ class BetterEngine:
             if job.failed:
                 del self.jobs[key]
                 raise Unavailable
-            if job.result is not None:
-                return {"result": job.result}
-            state: dict[str, Any] = {"done": job.done, "total": job.total}
-            if job.partial is not None:
-                state["partial"] = job.partial
-            return state
+            return self.report(job)
+
+    def report(self, job: Job) -> dict[str, Any]:
+        if job.result is not None:
+            return {"result": job.result}
+        state: dict[str, Any] = {"done": job.done, "total": job.total}
+        if job.partial is not None:
+            state["partial"] = job.partial
+            # True when nothing in it is left in the original language.
+            state["complete"] = job.draft is not None
+        if job.subject is not None:
+            state["partialSubject"] = job.subject
+        return state
 
     def run(self) -> None:
         while True:
@@ -204,6 +215,20 @@ class BetterEngine:
         out = (reply["message"]["content"] or "").strip()
         return out if out and reply["finish_reason"] == "stop" else None
 
+    def cover(self, part: Run, source: str, target: str, target_name: str) -> list[Piece]:
+        """For text the model got wrong: the quick translation, or else one formatted piece at a time."""
+        try:
+            return self.fast([part], source, target)[0]
+        except Exception:
+            pieces: list[Piece] = []
+            for key, group in itertools.groupby(zip(part.text, part.keys), key=lambda x: x[1]):
+                text = "".join(ch for ch, _ in group)
+                core = text.strip()
+                words = any(ch.isalpha() for ch in core) and not INLINE_TOKEN_RE.fullmatch(core)
+                new = (self.generate(core, target_name) if words else None) or core
+                pieces.append((text.replace(core, new, 1) if core else text, key))
+            return pieces
+
     def translate_runs(
         self, job: Job, runs: list[Run], source: str, target: str, target_name: str,
         show: Callable[[list[list[Piece] | None]], str] | None = None,
@@ -211,7 +236,7 @@ class BetterEngine:
         parts = [chunks(run) for run in runs]
         job.total = job.done + sum(len(run.text) for run in runs)
         known: dict[str, list[Piece]] = {}
-        joiner = "" if target == "zh" else " "
+        joiner = "" if target in {"zh", "ja"} else " "
         out: list[list[Piece]] = []
         for number, run_parts in enumerate(parts, 1):
             pieces: list[Piece] = []
@@ -224,7 +249,7 @@ class BetterEngine:
                     if good and not same_addresses(part.text, "".join(t for t, _ in good)):
                         good = None
                     # The quick translation always keeps every link, so it covers the rest.
-                    known[marked] = good or self.fast([part], source, target)[0]
+                    known[marked] = good or self.cover(part, source, target, target_name)
                 if pieces and joiner:
                     pieces.append((joiner, 0))
                 pieces += known[marked]

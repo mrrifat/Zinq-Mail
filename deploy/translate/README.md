@@ -24,7 +24,7 @@ The web cache uses `libretranslate:opus-mt-v2` for quick translations and `libre
 
 ## Better translation
 
-`quality: "better"` on `/translate`, with an optional `subject`, uses Hy-MT3 1.8B (`better.py`, about 1.3 GB on disk, 2 GB of memory while in use, unloaded after 5 idle minutes). The webmail shows this translation; readers never choose. It writes roughly five to ten tokens a second, so one job runs at a time: the first request answers `{"pending": true, "done", "total"}`, and repeating it adds `partial` (finished paragraphs translated, the rest original) and finally the result. A job nobody asks about for 20 seconds is dropped. When one job is already waiting (503) or the text is over 5,000 characters (413, `LT_BETTER_CHAR_LIMIT`), the web app silently uses the quick translation instead. `GET /better` says whether the model is ready.
+`quality: "better"` on `/translate`, with an optional `subject`, uses Hy-MT3 1.8B (`better.py`, about 1.3 GB on disk, 2 GB of memory while in use, unloaded after 5 idle minutes). The webmail shows this translation; readers never choose. It writes roughly five to ten tokens a second, so one job runs at a time: the first request answers `{"pending": true, "done", "total"}` with the quick translation as `partial`, and repeating it replaces that paragraph by paragraph until the result is there. Japanese and Korean have no usable quick model to write them, so `partial` starts in the original language (`"complete": false`). A job nobody asks about for 10 seconds is dropped. When five jobs are open (503) or the text is over 5,000 characters (413, `LT_BETTER_CHAR_LIMIT`), the web app silently uses the quick translation instead. `GET /better` says whether the model is ready.
 
 ## Checks
 

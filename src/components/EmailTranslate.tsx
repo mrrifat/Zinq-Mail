@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Languages, Loader2, RotateCcw, X } from "lucide-react";
-import { emailTextForTranslation, type TranslateLanguage } from "@/lib/i18n/translate";
+import { emailTextForTranslation, type PartialTranslation, type TranslateLanguage } from "@/lib/i18n/translate";
 import { detectLanguageInBrowser, translateEmailInBrowser } from "@/lib/i18n/browser-translate";
 import { EmailBody } from "./EmailBody";
 import { OneTimeCodeCard } from "./OneTimeCodeCard";
@@ -54,8 +54,13 @@ function withTimeout<T>(work: Promise<T | null>, ms: number): Promise<T | null> 
   });
 }
 
+/** The language picked in the bar, kept only while the app's own language stays the same: "es>fr". */
 const TARGET_KEY = "zinq-translate-lang";
 const ALWAYS_KEY = "zinq-translate-always";
+/** Languages the reader switched automatic translation off for. */
+const NEVER_KEY = "zinq-translate-never";
+/** Below this the language is a guess, so the bar asks first. */
+const AUTO_CONFIDENCE = 80;
 
 function readList(key: string): string[] {
   try {
@@ -66,19 +71,20 @@ function readList(key: string): string[] {
   }
 }
 
+const baseLang = (code?: string) => code?.split("-")[0]?.toLowerCase() || "";
+
+/** The app's language, unless the reader picked another one for translations. */
 function pickTarget(list: TranslateLanguage[], preferred: string): string {
   const codes = new Set(list.map((l) => l.code));
-  const uiLang = preferred?.split("-")[0]?.toLowerCase();
-  const browserLang =
-    typeof navigator !== "undefined" ? navigator.language?.split("-")[0]?.toLowerCase() : undefined;
-  const candidates = [
-    window.localStorage.getItem(TARGET_KEY),
-    uiLang && uiLang !== "en" ? uiLang : undefined,
-    browserLang,
-    uiLang,
-    "en",
-  ];
+  const uiLang = baseLang(preferred);
+  const [pickedFor, picked] = (window.localStorage.getItem(TARGET_KEY) || "").split(">");
+  const candidates = [pickedFor === uiLang ? picked : undefined, uiLang, baseLang(navigator.language), "en"];
   return candidates.find((c): c is string => !!c && codes.has(c)) || list[0]?.code || "en";
+}
+
+/** Mail in the app's language or one of the browser's languages is not translated unasked. */
+function readsLanguage(code: string, preferred: string): boolean {
+  return [preferred, ...(navigator.languages || [navigator.language])].some((l) => baseLang(l) === code);
 }
 
 type Phase = "idle" | "offer" | "loading" | "done" | "error";
@@ -91,15 +97,11 @@ interface Translation {
   targetLang: string;
 }
 
-/** A translation still being written: finished paragraphs are translated, the rest is original. */
-interface Progress {
-  percent: number;
-  htmlBody?: string;
-  textBody?: string;
-}
+/** A translation still being written, with some paragraphs in the original language. */
+type Progress = { percent: number } & Partial<PartialTranslation>;
 
-/** How long to wait behind someone else's email before taking the quick translation. */
-const QUEUE_PATIENCE_MS = 15_000;
+/** How long to wait with nothing translated to show yet. */
+const QUEUE_PATIENCE_MS = 60_000;
 
 const bannerStyle: React.CSSProperties = {
   // Quiet, like the rest of the reading pane: copper is kept for Send.
@@ -225,7 +227,9 @@ export function TranslatableEmailBody({
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<Translation | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
-  const [always, setAlways] = useState<string[]>([]);
+  const [automatic, setAutomatic] = useState(false);
+  // The quick text is on screen and the stronger model is still replacing it.
+  const [improving, setImproving] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   // Counts up to stop an older translation when the email or language changes.
   const runRef = useRef(0);
@@ -236,11 +240,11 @@ export function TranslatableEmailBody({
   );
 
   const translate = useCallback(
-    async (lang: string, sourceOverride?: string) => {
+    async (lang: string, auto = false) => {
       const run = ++runRef.current;
       setProgress(null);
+      setImproving(false);
       setTarget(lang);
-      window.localStorage.setItem(TARGET_KEY, lang);
       setShowOriginal(false);
       const cacheKey = `${messageId}:${lang}`;
       const cached = clientTranslationCache.get(cacheKey);
@@ -255,7 +259,7 @@ export function TranslatableEmailBody({
       }
 
       setPhase("loading");
-      const src = sourceOverride || sourceRef.current;
+      const src = sourceRef.current;
       try {
         const ask = (quality: "better" | "fast") =>
           fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
@@ -273,9 +277,18 @@ export function TranslatableEmailBody({
           while (run === runRef.current) {
             const res = await ask("better");
             if (res.status !== 202) return res.ok ? ((await res.json()) as Translation) : null;
-            const p = (await res.json()) as { done: number; total: number; partial?: Omit<Progress, "percent"> };
+            const p = (await res.json()) as { done: number; total: number; partial?: PartialTranslation };
             if (run !== runRef.current) return null;
-            if (!p.total && Date.now() - started > QUEUE_PATIENCE_MS) return null;
+            if (p.partial?.complete) {
+              const { subject: title, htmlBody: html, textBody: text, detectedLanguage } = p.partial;
+              setResult({ subject: title || subject || "", htmlBody: html, textBody: text || "", detectedLanguage, targetLang: lang });
+              if (detectedLanguage && detectedLanguage !== "auto") {
+                sourceRef.current = detectedLanguage;
+                setSource(detectedLanguage);
+              }
+              setImproving(true);
+              setPhase("done");
+            } else if (!p.total && Date.now() - started > QUEUE_PATIENCE_MS) return null;
             setProgress({
               percent: p.total ? Math.min(99, Math.round((100 * p.done) / p.total)) : 0,
               ...p.partial,
@@ -296,7 +309,8 @@ export function TranslatableEmailBody({
               htmlBody: htmlBody?.trim() ? htmlBody : undefined,
               sourceLang: src || undefined,
               targetLang: lang,
-              allowDownload: true,
+              // A download may take minutes and needs a click.
+              allowDownload: !auto,
             }),
             60_000
           );
@@ -316,19 +330,16 @@ export function TranslatableEmailBody({
           sourceRef.current = t.detectedLanguage;
           setSource(t.detectedLanguage);
         }
+        setImproving(false);
         setPhase("done");
       } catch {
-        if (run === runRef.current) setPhase("error");
+        if (run !== runRef.current) return;
+        setImproving(false);
+        // Nobody asked for this one, so offer it instead of showing an error.
+        setPhase(auto ? "offer" : "error");
       }
     },
     [messageId, subject, textBody, htmlBody]
-  );
-
-  useEffect(
-    () => () => {
-      runRef.current++;
-    },
-    [messageId]
   );
 
   // Load languages, then detect language locally (or via server fallback).
@@ -340,8 +351,6 @@ export function TranslatableEmailBody({
       setLanguages(list);
       const tgt = pickTarget(list, preferredLang);
       setTarget(tgt);
-      const alwaysList = readList(ALWAYS_KEY);
-      setAlways(alwaysList);
       if (!detect) return;
       try {
         const sample = `${subject || ""}\n${emailTextForTranslation(textBody, htmlBody)}`;
@@ -353,14 +362,14 @@ export function TranslatableEmailBody({
         }
         if (!alive || !d || d.confidence < 60 || d.language === tgt) return;
         if (!list.some((l) => l.code === d.language)) return;
-        const uiLang = preferredLang?.split("-")[0]?.toLowerCase();
-        const browserLang = navigator.language?.split("-")[0]?.toLowerCase();
-        const isNativeLang =
-          Boolean(uiLang) && d.language === uiLang && (!browserLang || d.language === browserLang);
-        if (isNativeLang && !alwaysList.includes(d.language)) return;
+        const asked = readList(ALWAYS_KEY).includes(d.language);
+        const reads = readsLanguage(d.language, preferredLang);
+        const auto = asked || (!reads && !readList(NEVER_KEY).includes(d.language));
+        if (!auto && d.language === baseLang(preferredLang)) return;
+        setAutomatic(auto);
         sourceRef.current = d.language;
         setSource(d.language);
-        if (alwaysList.includes(d.language)) void translate(tgt, d.language);
+        if (auto && (asked || d.confidence >= AUTO_CONFIDENCE)) void translate(tgt, true);
         else setPhase("offer");
       } catch {
         /* no banner */
@@ -368,6 +377,11 @@ export function TranslatableEmailBody({
     });
     return () => {
       alive = false;
+      // Another email or app language: stop the running translation and start clean.
+      runRef.current++;
+      setPhase("idle");
+      setResult(null);
+      setImproving(false);
     };
   }, [messageId, subject, textBody, htmlBody, preferredLang, detect, translate]);
 
@@ -382,11 +396,21 @@ export function TranslatableEmailBody({
     return () => window.removeEventListener(TRANSLATE_EVENT, onEvent);
   }, [messageId, languages.length, phase, target, translate]);
 
-  const toggleAlways = () => {
+  /** Turn automatic translation of this email's language on or off. */
+  const setAuto = (on: boolean) => {
     if (!source) return;
-    const next = always.includes(source) ? always.filter((c) => c !== source) : [...always, source];
-    setAlways(next);
-    window.localStorage.setItem(ALWAYS_KEY, JSON.stringify(next));
+    const save = (key: string, include: boolean) => {
+      const rest = readList(key).filter((c) => c !== source);
+      window.localStorage.setItem(key, JSON.stringify(include ? [...rest, source] : rest));
+    };
+    save(ALWAYS_KEY, on);
+    save(NEVER_KEY, !on);
+    setAutomatic(on);
+  };
+
+  const pickLanguage = (lang: string) => {
+    window.localStorage.setItem(TARGET_KEY, `${baseLang(preferredLang)}>${lang}`);
+    void translate(lang);
   };
 
   const translatedView = phase === "done" && result && !showOriginal;
@@ -414,7 +438,7 @@ export function TranslatableEmailBody({
         role="status"
       >
         <span className="shrink-0 text-[var(--env-muted)]">
-          {phase === "loading" ? (
+          {phase === "loading" || improving ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           ) : (
             <Languages className="h-4 w-4" aria-hidden />
@@ -429,7 +453,7 @@ export function TranslatableEmailBody({
                   This email is in <strong className="font-semibold">{fromName}</strong>.
                 </span>
                 <span className="text-[var(--env-muted)]">Translate to</span>
-                <LanguageMenu languages={languages} value={target} onPick={translate} exclude={source} />
+                <LanguageMenu languages={languages} value={target} onPick={pickLanguage} exclude={source} />
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -442,7 +466,7 @@ export function TranslatableEmailBody({
                 <button
                   type="button"
                   onClick={() => {
-                    toggleAlways();
+                    setAuto(true);
                     void translate(target);
                   }}
                   className="inline-flex h-7 items-center rounded-md px-2 text-[12px] font-medium text-[var(--env-muted)] transition hover:bg-[var(--env-row-hover)] hover:text-inherit cursor-pointer"
@@ -486,7 +510,7 @@ export function TranslatableEmailBody({
                 ) : (
                   <>
                     <span>Translated{fromName ? ` from ${fromName}` : ""} to</span>
-                    <LanguageMenu languages={languages} value={target} onPick={translate} exclude={source} />
+                    <LanguageMenu languages={languages} value={target} onPick={pickLanguage} exclude={source} />
                   </>
                 )}
               </div>
@@ -503,10 +527,11 @@ export function TranslatableEmailBody({
                     <span aria-hidden>·</span>
                     <button
                       type="button"
-                      onClick={toggleAlways}
+                      onClick={() => setAuto(!automatic)}
+                      aria-pressed={automatic}
                       className="inline-flex items-center gap-1 hover:text-inherit hover:underline cursor-pointer"
                     >
-                      {always.includes(source) && <Check className="h-3.5 w-3.5 text-[var(--env-accent)]" />}
+                      {automatic && <Check className="h-3.5 w-3.5 text-[var(--env-accent)]" />}
                       Always translate {fromName}
                     </button>
                   </>

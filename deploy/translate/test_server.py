@@ -49,12 +49,13 @@ class OpusTests(unittest.TestCase):
     def test_all_advertised_pairs_have_route(self):
         for src in server.ENABLED_LANGS:
             for tgt in server.ENABLED_LANGS:
-                self.assertLessEqual(len(server.translation_route(src, tgt)), 2)
+                if tgt not in server.BETTER_ONLY_TARGETS or src == tgt:
+                    self.assertLessEqual(len(server.translation_route(src, tgt)), 2)
 
     def test_unsupported_not_advertised_or_routed(self):
-        self.assertNotIn("ja", [item["code"] for item in server.get_languages()])
+        self.assertNotIn("th", [item["code"] for item in server.get_languages()])
         with self.assertRaises(HTTPException) as err:
-            server.translation_route("ja", "en")
+            server.translation_route("th", "en")
         self.assertEqual(err.exception.status_code, 400)
 
     def test_same_language_preserved(self):
