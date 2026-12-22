@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { renderSystemEmail } from "../mail/system-email";
+import { getEmailTranslator, resolveEmailLocale } from "../mail/email-i18n";
+import type { Locale } from "../../i18n/locales";
 import type { DatabaseSync } from "node:sqlite";
 
 const ensuredDbs = new WeakSet<object>();
@@ -126,37 +128,41 @@ export async function sendInviteEmail(input: {
   orgName: string;
   inviterName: string;
   inviteUrl: string;
+  locale?: Locale;
 }): Promise<{ sent: boolean; error?: string }> {
   const domain = (
     process.env.ZINQ_SYSTEM_MAIL_DOMAIN ||
     process.env.ZINQ_DEFAULT_DOMAIN ||
     "zinqmail.com"
   ).trim();
+  const locale = resolveEmailLocale(input.locale);
+  const t = getEmailTranslator(locale);
   const fromEmail = `no-reply@${domain}`;
-  const subject = `You are invited to ${input.orgName} on Zinq Mail`;
+  const subject = t("invite.subject", { orgName: input.orgName });
   const textBody = [
-    `Hi ${input.recipientName},`,
+    t("invite.greeting", { name: input.recipientName }),
     "",
-    `${input.inviterName} invited you to join ${input.orgName} on Zinq Mail.`,
-    `Your new email address will be: ${input.mailboxEmail}`,
+    t("invite.invited", { inviterName: input.inviterName, orgName: input.orgName }),
+    t("invite.newAddressText", { mailboxEmail: input.mailboxEmail }),
     "",
-    "Set your password and activate your mailbox using this one-time link (valid for 7 days):",
+    t("invite.activateText"),
     input.inviteUrl,
     "",
-    "If you were not expecting this invitation, you can ignore this email.",
+    t("invite.ignoreText"),
     "",
     "Zinq Mail",
   ].join("\n");
 
   const { html: htmlBody } = renderSystemEmail({
+    locale,
     subject,
     paragraphs: [
-      `Hi ${input.recipientName},`,
-      `${input.inviterName} invited you to join ${input.orgName} on Zinq Mail. Your new email address will be ${input.mailboxEmail}.`,
+      t("invite.greeting", { name: input.recipientName }),
+      t("invite.invitedHtml", { inviterName: input.inviterName, orgName: input.orgName, mailboxEmail: input.mailboxEmail }),
     ],
-    action: { label: "Accept invitation", url: input.inviteUrl },
-    footnote: `This one-time link works for 7 days. If the button does not work, copy this address into your browser: ${input.inviteUrl}`,
-    sentBecause: `You got this email because ${input.inviterName} invited you. If you were not expecting it, you can ignore it.`,
+    action: { label: t("invite.action"), url: input.inviteUrl },
+    footnote: t("invite.footnote", { url: input.inviteUrl }),
+    sentBecause: t("invite.sentBecause", { inviterName: input.inviterName }),
   });
   try {
     const { deliverViaTransport } = await import("../mail/outbound-queue");

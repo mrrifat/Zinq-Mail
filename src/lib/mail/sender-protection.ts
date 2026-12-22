@@ -27,6 +27,7 @@ import {
   type SendingPause,
 } from "../superadmin/sending-health";
 import { sendSystemEmail, webmailUrl } from "./system-email";
+import { getEmailTranslator, getOrgEmailLocale, getUserEmailLocale } from "./email-i18n";
 import { getUserPreferences } from "../settings/preferences";
 import { decideFromRspamd, type RspamdSymbol } from "./spam";
 
@@ -101,13 +102,13 @@ export function pauseMessage(pause: SendingPause, scope: PauseScope): string {
 // ---------------------------------------------------------------------------
 // Pausing
 
-const KIND_SUBJECT: Record<PauseKind, string> = {
-  manual: "Sending is paused",
-  bounces: "Sending is paused: too many messages bounced",
-  complaints: "Sending is paused: messages were marked as spam",
-  burst: "Sending is paused: unusual sending volume",
-  spam: "Sending is paused: messages looked like spam",
-};
+const KIND_SUBJECT_KEY = {
+  manual: "sendingPause.kindManual",
+  bounces: "sendingPause.kindBounces",
+  complaints: "sendingPause.kindComplaints",
+  burst: "sendingPause.kindBurst",
+  spam: "sendingPause.kindSpam",
+} as const satisfies Record<PauseKind, string>;
 
 function recipientsFor(db: DatabaseSync, scope: PauseScope): { to: string[]; name: string } {
   if (scope.type === "org") {
@@ -168,19 +169,23 @@ export async function autoPause(
 
   const { to, name } = recipientsFor(db, scope);
   const where = scope.type === "org" ? `${webmailUrl()}/admin` : webmailUrl();
+  const locale = scope.type === "org" ? getOrgEmailLocale(db, scope.id) : getUserEmailLocale(db, scope.id);
+  const t = getEmailTranslator(locale);
+  const kindSubject = t(KIND_SUBJECT_KEY[kind]);
   for (const addr of to) {
     await sendSystemEmail({
+      locale,
       to: addr,
-      subject: scope.type === "org" ? `${KIND_SUBJECT[kind]} for ${name}` : KIND_SUBJECT[kind],
+      subject: scope.type === "org" ? t("sendingPause.subjectFor", { subject: kindSubject, name }) : kindSubject,
       paragraphs: [
         scope.type === "org"
-          ? `We've paused outgoing mail for ${name} to protect your domain's reputation and everyone else's delivery.`
-          : "We've paused outgoing mail from your Zinq Mail account to protect your address's reputation and everyone else's delivery.",
+          ? t("sendingPause.autoBodyOrg", { name })
+          : t("sendingPause.autoBodyUser"),
         reason,
-        "Incoming mail still arrives and nothing has been deleted. Messages you send while paused are not delivered; you'll see a note in your Sent conversation for each one.",
-        "When you've found the cause, ask for a review and tell us what you changed. We'll email you once we've looked at it.",
+        t("sendingPause.autoStillArrives"),
+        t("sendingPause.autoAppeal"),
       ],
-      action: { label: "Ask for a review", url: where },
+      action: { label: t("sendingPause.askReview"), url: where },
     });
   }
   await tellPlatformOwners(name, reason);
@@ -193,17 +198,19 @@ async function tellPlatformOwners(name: string, reason: string) {
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
+  const t = getEmailTranslator("en");
   for (const addr of owners) {
     try {
       await sendSystemEmail({
+        locale: "en",
         to: addr,
-        subject: `Sending paused automatically: ${name}`,
+        subject: t("sendingPause.ownerSubject", { name }),
         paragraphs: [
-          `Zinq paused outgoing mail for ${name}.`,
+          t("sendingPause.ownerBody", { name }),
           reason,
-          "They have been emailed and can ask for a review. You can see each bounce and resume sending in the Platform dashboard under Sending health.",
+          t("sendingPause.ownerNext"),
         ],
-        action: { label: "Open Sending health", url: `${webmailUrl()}/superadmin` },
+        action: { label: t("sendingPause.openSendingHealth"), url: `${webmailUrl()}/superadmin` },
       });
     } catch (err) {
       console.error("[sender-protection] owner alert failed:", err);

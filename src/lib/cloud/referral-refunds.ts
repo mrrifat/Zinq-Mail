@@ -4,6 +4,7 @@ import { ensureBillingTables } from "./billing-access";
 import { finishRefund, reserveMonthsForRefund } from "./referrals";
 import { getOrgContact } from "./signup-verify";
 import { sendSystemEmail } from "../mail/system-email";
+import { getEmailTranslator, getOrgEmailLocale } from "../mail/email-i18n";
 
 /**
  * Free referral months for teams on a Creem subscription. Creem can't pause or
@@ -94,14 +95,15 @@ export async function refundRenewalForReferrals(db: DatabaseSync, orgId: string,
 
     const contact = getOrgContact(db, orgId);
     if (contact) {
+      const locale = getOrgEmailLocale(db, orgId);
+      const t = getEmailTranslator(locale);
       void sendSystemEmail({
+        locale,
         to: contact,
-        subject: need === 1 ? "This month of Zinq Mail is free" : "This year of Zinq Mail is free",
+        subject: need === 1 ? t("referral.refundMonthlySubject") : t("referral.refundYearlySubject"),
         paragraphs: [
-          need === 1
-            ? "Thanks for referring a team to Zinq Mail. We've refunded today's monthly payment in full, so this month is free."
-            : "Thanks for referring teams to Zinq Mail. You earned 12 free months, so we've refunded today's yearly payment in full.",
-          "The refund goes back to the card you paid with and usually shows up within 5 to 10 days. Your plan keeps running as normal.",
+          need === 1 ? t("referral.refundMonthlyBody") : t("referral.refundYearlyBody"),
+          t("referral.refundNext"),
         ],
       }).catch(() => false);
     }

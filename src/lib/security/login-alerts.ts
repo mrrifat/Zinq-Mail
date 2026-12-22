@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { renderSystemEmail } from "../mail/system-email";
+import { getEmailTranslator, resolveEmailLocale } from "../mail/email-i18n";
+import type { Locale } from "../../i18n/locales";
 import type { DatabaseSync } from "node:sqlite";
 import { allocateImapUid, notifyMailboxChange } from "../mail/imap-store";
 import { getUserPreferences } from "../settings/preferences";
@@ -52,38 +54,43 @@ function formatWhen(d: Date): string {
   return d.toUTCString().replace("GMT", "UTC");
 }
 
-export function buildLoginAlert(input: { email: string; ip: string; userAgent: string; when: Date; appUrl: string }) {
+export function buildLoginAlert(input: { email: string; ip: string; userAgent: string; when: Date; appUrl: string; locale?: Locale }) {
+  const locale = resolveEmailLocale(input.locale);
+  const t = getEmailTranslator(locale);
   const device = describeUserAgent(input.userAgent);
-  const subject = `New sign-in to ${input.email}`;
+  const ip = input.ip || t("loginAlert.ipUnknown");
+  const when = formatWhen(input.when);
+  const subject = t("loginAlert.subject", { email: input.email });
   const text = [
-    `Someone just signed in to your Zinq Mail account ${input.email} from a device we haven't seen before.`,
+    t("loginAlert.intro", { email: input.email }),
     "",
-    `Device: ${device}`,
-    `IP address: ${input.ip || "unknown"}`,
-    `Time: ${formatWhen(input.when)}`,
+    `${t("loginAlert.device")}: ${device}`,
+    `${t("loginAlert.ipAddress")}: ${ip}`,
+    `${t("loginAlert.time")}: ${when}`,
     "",
-    "If this was you, you don't need to do anything.",
+    t("loginAlert.ifYou"),
     "",
-    "If it wasn't you, change your password now and sign out the other device in Settings > Security:",
+    t("loginAlert.ifNotYouText"),
     input.appUrl.replace(/\/+$/, ""),
-    "Turning on two-factor authentication stops this happening again.",
+    t("loginAlert.ifNotYou2fa"),
     "",
-    "Zinq Mail Security",
+    t("loginAlert.signOff"),
   ].join("\n");
   const { html } = renderSystemEmail({
+    locale,
     subject,
     paragraphs: [
-      `Someone just signed in to your Zinq Mail account ${input.email} from a device we haven't seen before.`,
-      "If this was you, you don't need to do anything.",
-      "If it wasn't you, change your password now and sign out the other device in Settings > Security. Turning on two-factor authentication stops this happening again.",
+      t("loginAlert.intro", { email: input.email }),
+      t("loginAlert.ifYou"),
+      t("loginAlert.ifNotYou"),
     ],
     facts: [
-      ["Device", device],
-      ["IP address", input.ip || "unknown"],
-      ["Time", formatWhen(input.when)],
+      [t("loginAlert.device"), device],
+      [t("loginAlert.ipAddress"), ip],
+      [t("loginAlert.time"), when],
     ],
-    action: { label: "Review sign-ins", url: `${input.appUrl.replace(/\/+$/, "")}/settings?section=security` },
-    sentBecause: `You got this email because of a new sign-in to ${input.email}. Sent by Zinq Mail Security.`,
+    action: { label: t("loginAlert.action"), url: `${input.appUrl.replace(/\/+$/, "")}/settings?section=security` },
+    sentBecause: t("loginAlert.sentBecause", { email: input.email }),
   });
   return { subject, text, html, device };
 }
@@ -157,15 +164,17 @@ export async function maybeSendLoginAlert(
     const prefs = getUserPreferences(db, user.id);
     if (!prefs.loginAlerts) return false;
 
+    const locale = resolveEmailLocale(prefs.language);
+    const t = getEmailTranslator(locale);
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://mail.zinqmail.com";
-    const alert = buildLoginAlert({ email: user.email, ip: meta.ip, userAgent: meta.userAgent, when: new Date(), appUrl });
+    const alert = buildLoginAlert({ email: user.email, ip: meta.ip, userAgent: meta.userAgent, when: new Date(), appUrl, locale });
     deliverToInbox(db, user.id, user.email, alert);
 
     try {
       const { sendWebPushToUser } = await import("../push");
       await sendWebPushToUser(user.id, {
-        title: "New sign-in to your account",
-        body: `${alert.device}, IP ${meta.ip || "unknown"}. Not you? Change your password.`,
+        title: t("loginAlert.pushTitle"),
+        body: t("loginAlert.pushBody", { device: alert.device, ip: meta.ip || t("loginAlert.ipUnknown") }),
         url: "/",
         tag: "login-alert",
       });

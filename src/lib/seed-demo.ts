@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { renderSystemEmail, webmailUrl } from "./mail/system-email";
+import { getEmailTranslator, getUserEmailLocale } from "./mail/email-i18n";
 
 /**
  * Put a branded welcome directly into a new mailbox. This works even before
@@ -23,40 +24,44 @@ export function seedWelcomeMessages(
 
   if (existing.count > 0) return;
 
+  const locale = getUserEmailLocale(db, userId);
+  const t = getEmailTranslator(locale);
+  const welcomeSubject = t("welcome.subject");
+  const domainSubject = t("welcome.domainSubject", { domain: domainName });
   const welcome = renderSystemEmail({
+    locale,
     to: userEmail,
-    subject: "Welcome to Zinq Mail: your mailbox is ready",
+    subject: welcomeSubject,
     paragraphs: [
-      `Hi ${userName},`,
-      "Your mailbox is ready. Send and receive mail, use the calendar and contacts, and connect your phone or desktop mail app.",
-      canManageDomains
-        ? "To finish setting up your organisation, open Domains & DNS and follow the step-by-step checks."
-        : "Your organisation has already set up this address for you. Your mail is waiting in your inbox.",
+      t("welcome.greeting", { name: userName }),
+      t("welcome.body"),
+      canManageDomains ? t("welcome.nextAdmin") : t("welcome.nextMember"),
     ],
-    facts: [["Mailbox", userEmail]],
+    facts: [[t("welcome.factMailbox"), userEmail]],
     action: {
-      label: canManageDomains ? "Open your admin console" : "Open your inbox",
+      label: canManageDomains ? t("welcome.actionAdmin") : t("welcome.actionMember"),
       url: canManageDomains ? `${webmailUrl()}/admin` : webmailUrl(),
     },
-    sentBecause: "You got this because your new Zinq Mail mailbox was created.",
+    sentBecause: t("welcome.sentBecause"),
   });
 
   const domainSetup = renderSystemEmail({
+    locale,
     to: userEmail,
-    subject: `Finish setting up ${domainName}`,
+    subject: domainSubject,
     paragraphs: [
-      `To receive and send mail as @${domainName}, add a few DNS records at the company that runs your domain.`,
-      'Open Domains & DNS and press "Connect automatically", or follow the steps one by one: MX, SPF, DKIM and DMARC. Each step says what the record does and checks it for you.',
+      t("welcome.domainBody", { domain: domainName }),
+      t("welcome.domainNext"),
     ],
-    action: { label: "Open Domains & DNS", url: `${webmailUrl()}/admin` },
-    sentBecause: `You got this because you manage ${domainName} on Zinq Mail.`,
+    action: { label: t("welcome.domainAction"), url: `${webmailUrl()}/admin` },
+    sentBecause: t("welcome.domainSentBecause", { domain: domainName }),
   });
 
   const allSamples = [
     {
       fromEmail: "hello@zinqmail.com",
       fromName: "Zinq Mail",
-      subject: "Welcome to Zinq Mail: your mailbox is ready",
+      subject: welcomeSubject,
       textBody: welcome.text,
       htmlBody: welcome.html,
       isRead: 0,
@@ -66,7 +71,7 @@ export function seedWelcomeMessages(
     {
       fromEmail: "hello@zinqmail.com",
       fromName: "Zinq Mail",
-      subject: `Finish setting up ${domainName}`,
+      subject: domainSubject,
       textBody: domainSetup.text,
       htmlBody: domainSetup.html,
       isRead: 0,

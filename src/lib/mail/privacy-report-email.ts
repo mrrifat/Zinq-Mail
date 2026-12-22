@@ -7,6 +7,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { getUserPreferences } from "../settings/preferences";
 import { sendSystemEmail, webmailUrl, type SystemEmail } from "./system-email";
+import { getEmailTranslator, resolveEmailLocale } from "./email-i18n";
+import type { Locale } from "../../i18n/locales";
 import { ensureTrackerStatsTable, getTrackerReport, monthKey, type TrackerReport } from "./tracker-stats";
 
 /** Fewer blocked trackers than this is not worth an email. */
@@ -26,30 +28,47 @@ function ensureSentTable(db: DatabaseSync) {
   `);
 }
 
-function monthLabel(month: string): string {
+function monthLabel(month: string, locale: Locale): string {
   const [y, m] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const intlLocale = locale === "en" ? "en-US" : locale === "pt" ? "pt-BR" : locale;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(intlLocale, { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-export function buildPrivacyReportEmail(to: string, report: TrackerReport): SystemEmail {
+function monthNameOnly(month: string, locale: Locale): string {
+  const [y, m] = month.split("-").map(Number);
+  const intlLocale = locale === "en" ? "en-US" : locale === "pt" ? "pt-BR" : locale;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(intlLocale, { month: "long", timeZone: "UTC" });
+}
+
+export function buildPrivacyReportEmail(to: string, report: TrackerReport, locale?: Locale): SystemEmail {
+  const resolved = resolveEmailLocale(locale);
+  const t = getEmailTranslator(resolved);
+  const numLocale = resolved === "en" ? "en-US" : resolved === "pt" ? "pt-BR" : resolved;
   const top = report.companies.slice(0, 5);
   return {
+    locale: resolved,
     to,
-    subject: `Zinq blocked ${report.blocked.toLocaleString("en-US")} trackers in ${monthLabel(report.month).split(" ")[0]}`,
+    subject: t("privacyReport.subject", {
+      blocked: report.blocked.toLocaleString(numLocale),
+      monthName: monthNameOnly(report.month, resolved),
+    }),
     paragraphs: [
-      `In ${monthLabel(report.month)}, ${report.trackedEmails.toLocaleString("en-US")} emails you received tried to track you. Zinq stopped them, so those senders couldn't see when you opened their email, where you were or what you clicked.`,
+      t("privacyReport.body", {
+        month: monthLabel(report.month, resolved),
+        emails: report.trackedEmails.toLocaleString(numLocale),
+      }),
       ...(top.length
-        ? [`The most active trackers were ${top.map((c) => c.company).join(", ")}.`]
+        ? [t("privacyReport.topCompanies", { companies: top.map((c) => c.company).join(", ") })]
         : []),
     ],
     facts: [
-      ["Trackers blocked", report.blocked.toLocaleString("en-US")],
-      ["Hidden read pixels removed", report.pixels.toLocaleString("en-US")],
-      ["Tracked links cleaned", report.links.toLocaleString("en-US")],
+      [t("privacyReport.factBlocked"), report.blocked.toLocaleString(numLocale)],
+      [t("privacyReport.factPixels"), report.pixels.toLocaleString(numLocale)],
+      [t("privacyReport.factLinks"), report.links.toLocaleString(numLocale)],
     ],
-    action: { label: "See your privacy report", url: `${webmailUrl()}/settings?tab=privacy` },
-    footnote: "You can turn off this monthly email in Settings > Privacy.",
-    sentBecause: "You got this monthly summary because Zinq Mail blocked trackers in your email.",
+    action: { label: t("privacyReport.action"), url: `${webmailUrl()}/settings?tab=privacy` },
+    footnote: t("privacyReport.footnote"),
+    sentBecause: t("privacyReport.sentBecause"),
   };
 }
 
@@ -89,7 +108,7 @@ export async function runPrivacyReportSweep(
     const prefs = getUserPreferences(db, c.user_id);
     if (!prefs.privacyReportEmail) continue;
     const report = getTrackerReport(db, c.user_id, lastMonth);
-    if (await send(buildPrivacyReportEmail(c.email, report))) sent += 1;
+    if (await send(buildPrivacyReportEmail(c.email, report, resolveEmailLocale(prefs.language)))) sent += 1;
   }
   return sent;
 }

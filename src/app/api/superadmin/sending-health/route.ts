@@ -17,6 +17,7 @@ import {
 } from "@/lib/superadmin/sending-health";
 import { orgDeletionRecipients } from "@/lib/account/org-deletion";
 import { sendSystemEmail } from "@/lib/mail/system-email";
+import { getEmailTranslator, getOrgEmailLocale, getUserEmailLocale } from "@/lib/mail/email-i18n";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { getUserPreferences } from "@/lib/settings/preferences";
 
@@ -99,16 +100,21 @@ export async function POST(req: NextRequest) {
     ...(was ? { pausedBy: was.pausedBy, kind: was.kind, appealed: Boolean(was.appeal) } : {}),
   });
 
+  const locale = scope.type === "org" ? getOrgEmailLocale(db, scope.id) : getUserEmailLocale(db, scope.id);
+  const t = getEmailTranslator(locale);
   for (const addr of to) {
     await sendSystemEmail({
+      locale,
       to: addr,
-      subject: parsed.data.paused ? `Sending is paused for ${name}` : `Sending is back on for ${name}`,
+      subject: parsed.data.paused
+        ? t("sendingPause.manualPausedSubject", { name })
+        : t("sendingPause.manualResumedSubject", { name }),
       paragraphs: parsed.data.paused
         ? [
-            `We've paused outgoing mail for ${name}. ${reason}`,
-            "Incoming mail still arrives. When you've found the cause, ask for a review from your inbox and we'll take another look.",
+            t("sendingPause.manualPausedBody", { name, reason }),
+            t("sendingPause.manualPausedNext"),
           ]
-        : [`Outgoing mail for ${name} works again. ${reason}`, "Thanks for your patience."],
+        : [t("sendingPause.manualResumedBody", { name, reason }), t("sendingPause.manualResumedNext")],
     });
   }
   return NextResponse.json({ ok: true });

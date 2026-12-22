@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { ZINQ_PLANS, type PlanId } from "./plans";
 import { sendSystemEmail, webmailUrl } from "../mail/system-email";
+import { getEmailTranslator, resolveEmailLocale } from "../mail/email-i18n";
 
 /**
  * Purchases that reached Creem without a Zinq account behind them, for
@@ -71,16 +72,19 @@ export function saveUnclaimedPurchase(
   console.warn(`[Zinq Billing] payment without a Zinq account (${p.planId}); setup link emailed`);
   if (!p.customerEmail) return;
   const plan = ZINQ_PLANS[p.planId]?.name || "Zinq Mail";
+  const locale = resolveEmailLocale("en");
+  const t = getEmailTranslator(locale);
   void sendSystemEmail({
+    locale,
     to: p.customerEmail,
-    subject: "Finish setting up Zinq Mail",
+    subject: t("unclaimed.subject"),
     paragraphs: [
-      `Thanks for buying Zinq Mail ${plan}. Your payment went through, but there is no Zinq account linked to it yet.`,
-      "Use the button below to create your team. The plan you paid for is added as soon as you finish, with no second payment.",
-      "Already have a Zinq team? Sign in as its owner first, then open the same link.",
+      t("unclaimed.body1", { plan }),
+      t("unclaimed.body2"),
+      t("unclaimed.body3"),
     ],
-    action: { label: "Set up my team", url: claimUrl(token) },
-    footnote: "Keep this link private: it attaches your payment to whoever uses it first.",
+    action: { label: t("unclaimed.action"), url: claimUrl(token) },
+    footnote: t("unclaimed.footnote"),
   }).catch(() => false);
 }
 

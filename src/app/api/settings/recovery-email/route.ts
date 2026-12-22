@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getUserPreferences, saveUserPreferences } from "@/lib/settings/preferences";
+import { getUserEmailLocale } from "@/lib/mail/email-i18n";
 import {
   issueSignupCode,
   normalizeContactEmail,
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (refused) return NextResponse.json({ error: refused }, { status: 400 });
   const issued = issueSignupCode(getDb(), recoveryCodeKey(user.id, email));
   if (!issued.ok) return NextResponse.json({ error: issued.error }, { status: 429 });
-  const sent = await sendSignupCodeEmail(email, user.name || "", issued.code, "recovery");
+  const sent = await sendSignupCodeEmail(email, user.name || "", issued.code, "recovery", getUserEmailLocale(getDb(), user.id));
   if (!sent) {
     return NextResponse.json({ error: "We couldn't send the code. Check the address and try again." }, { status: 502 });
   }

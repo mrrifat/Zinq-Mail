@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { localeDir, type Locale } from "../../i18n/locales";
+import { getEmailTranslator, resolveEmailLocale } from "./email-i18n";
 
 /**
  * Short service emails from no-reply@ (account deletion, billing notices,
@@ -42,9 +44,14 @@ export interface SystemEmail {
   replyTo?: string;
   /** Sender name shown in the inbox; "Zinq Mail" when not set. */
   fromName?: string;
+  /** Recipient language for the shared footer and text direction. */
+  locale?: Locale;
 }
 
 export function renderSystemEmail(mail: SystemEmail): { text: string; html: string } {
+  const locale = resolveEmailLocale(mail.locale);
+  const t = getEmailTranslator(locale);
+  const dirAttr = localeDir(locale) === "rtl" ? ' dir="rtl"' : "";
   const text = [
     ...mail.paragraphs.slice(0, 1),
     ...(mail.code ? [mail.code] : []),
@@ -74,7 +81,9 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
   // white card on a soft grey page, copper button, quiet footer. Tables and
   // inline styles only, so it looks the same in every mail app.
   const site = webmailUrl();
-  const html = `<div style="margin:0;padding:24px 12px;background:#F2F4F7;font-family:Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif">
+  const sentBecause = mail.sentBecause || t("common.sentBecauseDefault");
+  const tagline = t("common.tagline");
+  const html = `<div${dirAttr} style="margin:0;padding:24px 12px;background:#F2F4F7;font-family:Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto">
 <tr><td style="padding:0 4px 14px">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
@@ -83,7 +92,7 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
 </tr></table>
 </td></tr>
 <tr><td style="background:#ffffff;border-radius:18px;padding:26px 26px 22px;font-size:15px;line-height:1.6;color:#11151B">${paras}${button}${foot}</td></tr>
-<tr><td style="padding:14px 6px 0;font-size:12px;line-height:1.5;color:#7A828E">${escapeHtml(mail.sentBecause || "You got this email because of something that happened in a Zinq Mail account.")}<br>Zinq Mail. Business email that just works.</td></tr>
+<tr><td style="padding:14px 6px 0;font-size:12px;line-height:1.5;color:#7A828E">${escapeHtml(sentBecause)}<br>${escapeHtml(tagline)}</td></tr>
 </table></div>`;
   return { text, html };
 }

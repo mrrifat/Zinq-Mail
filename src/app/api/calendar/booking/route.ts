@@ -14,6 +14,7 @@ import {
   slugProblem,
 } from "@/lib/calendar/booking";
 import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
+import { getEmailLocaleForAddress, getEmailTranslator } from "@/lib/mail/email-i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -77,8 +78,11 @@ export async function DELETE(req: NextRequest) {
   const booking = id ? cancelBooking(db, user.id, id) : null;
   if (!booking) return NextResponse.json({ error: "That booking was not found." }, { status: 404 });
   if (booking.email && new Date(booking.startAt).getTime() > Date.now()) {
+    const guestLocale = getEmailLocaleForAddress(db, booking.email);
+    const t = getEmailTranslator(guestLocale);
+    const intlLocale = guestLocale === "en" ? "en-GB" : guestLocale === "pt" ? "pt-BR" : guestLocale;
     const tz = page?.timezone || "UTC";
-    const when = new Intl.DateTimeFormat("en-GB", {
+    const when = new Intl.DateTimeFormat(intlLocale, {
       timeZone: tz,
       weekday: "long",
       day: "numeric",
@@ -88,21 +92,23 @@ export async function DELETE(req: NextRequest) {
       timeZoneName: "short",
     }).format(new Date(booking.startAt));
     const owner = user.name || user.email;
+    const title = page?.title || t("booking.defaultMeeting");
     void sendSystemEmail({
+      locale: guestLocale,
       to: booking.email,
-      subject: `Cancelled: ${page?.title || "Meeting"} with ${owner}`,
+      subject: t("booking.cancelledSubject", { title, owner }),
       paragraphs: [
-        `Hi ${booking.name || "there"}, ${owner} cancelled your booking.`,
-        page?.enabled ? "You can pick a new time on the same booking page. Reply to this email to reach them." : "Reply to this email to reach them.",
+        t("booking.cancelledBody", { guestName: booking.name || t("booking.there"), owner }),
+        page?.enabled ? t("booking.cancelledReschedule") : t("booking.cancelledReplyOnly"),
       ],
       facts: [
-        ["What", page?.title || "Meeting"],
-        ["When", when],
+        [t("booking.what"), title],
+        [t("booking.when"), when],
       ],
-      ...(page?.enabled ? { action: { label: "Pick a new time", url: `${webmailUrl()}/book/${page.slug}` } } : {}),
-      footnote: "You got this because this address booked a time on a Zinq Mail booking page.",
+      ...(page?.enabled ? { action: { label: t("booking.pickNewTime"), url: `${webmailUrl()}/book/${page.slug}` } } : {}),
+      footnote: t("booking.cancelledFootnote"),
       replyTo: user.email,
-      fromName: `${owner} via Zinq Mail`,
+      fromName: t("booking.fromVia", { owner }),
     }).catch(() => false);
   }
   return NextResponse.json({ ok: true });

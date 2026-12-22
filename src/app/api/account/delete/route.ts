@@ -16,6 +16,7 @@ import {
   selfDeleteEligibility,
 } from "@/lib/account/deletion";
 import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
+import { formatEmailDate, getEmailTranslator, getUserEmailLocale } from "@/lib/mail/email-i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -112,18 +113,21 @@ export async function POST(req: NextRequest) {
     detail: `purge after ${purgeAfter}`,
   });
 
-  const when = new Date(purgeAfter).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const locale = getUserEmailLocale(db, user.id);
+  const t = getEmailTranslator(locale);
+  const when = formatEmailDate(new Date(purgeAfter), locale);
   let emailed = false;
   if (recovery) {
     emailed = await sendSystemEmail({
+      locale,
       to: recovery,
-      subject: "Your Zinq Mail account will be deleted",
+      subject: t("accountDeletion.subject"),
       paragraphs: [
-        `You asked us to delete ${user.email}. It's switched off now, and on ${when} we'll permanently delete its mail, contacts and settings.`,
-        "Changed your mind? Cancel before then and everything stays as it was.",
+        t("accountDeletion.body", { email: user.email, date: when }),
+        t("accountDeletion.changeMind"),
       ],
-      action: { label: "Cancel deletion", url: `${webmailUrl()}/account/cancel-deletion?token=${cancelToken}` },
-      footnote: "If you didn't ask for this, cancel now and change your password.",
+      action: { label: t("accountDeletion.action"), url: `${webmailUrl()}/account/cancel-deletion?token=${cancelToken}` },
+      footnote: t("accountDeletion.footnote"),
     });
   }
 

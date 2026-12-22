@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import { renderSystemEmail } from "../mail/system-email";
+import { getEmailTranslator, resolveEmailLocale } from "../mail/email-i18n";
+import type { Locale } from "../../i18n/locales";
 import type { DatabaseSync } from "node:sqlite";
 
 /**
@@ -121,21 +123,23 @@ export async function sendSignupCodeEmail(
   to: string,
   name: string,
   code: string,
-  purpose: "signup" | "recovery" = "signup"
+  purpose: "signup" | "recovery" = "signup",
+  locale?: Locale
 ): Promise<boolean> {
   const domain = (process.env.ZINQ_SYSTEM_MAIL_DOMAIN || process.env.ZINQ_DEFAULT_DOMAIN || "zinqmail.com").trim();
-  const greeting = name.trim() ? `Hi ${name.trim()},` : "Hi,";
-  const ignore =
-    purpose === "recovery"
-      ? "If you didn't add this address to a Zinq Mail account, you can ignore this email."
-      : "If you didn't try to sign up for Zinq Mail, you can ignore this email.";
-  const textBody = `${greeting}\n\nYour Zinq Mail verification code is ${code}\n\nIt expires in 15 minutes. ${ignore}\n\nZinq Mail`;
+  const resolved = resolveEmailLocale(locale);
+  const t = getEmailTranslator(resolved);
+  const greeting = name.trim() ? t("signupCode.greetingNamed", { name: name.trim() }) : t("signupCode.greetingGeneric");
+  const ignore = purpose === "recovery" ? t("signupCode.ignoreRecovery") : t("signupCode.ignoreSignup");
+  const subject = t("signupCode.subject", { code });
+  const textBody = `${greeting}\n\n${t("signupCode.bodyText", { code })}\n\n${t("signupCode.expires")} ${ignore}\n\nZinq Mail`;
   const { html: htmlBody } = renderSystemEmail({
-    subject: `${code} is your Zinq Mail verification code`,
-    paragraphs: [`${greeting} Your Zinq Mail verification code is`, "It expires in 15 minutes."],
+    locale: resolved,
+    subject,
+    paragraphs: [t("signupCode.bodyLead", { greeting }), t("signupCode.expires")],
     code,
     footnote: ignore,
-    sentBecause: "You got this email because this address was entered on Zinq Mail.",
+    sentBecause: t("signupCode.sentBecause"),
   });
   try {
     const { deliverViaTransport } = await import("../mail/outbound-queue");
@@ -146,7 +150,7 @@ export async function sendSignupCodeEmail(
       cc: [],
       bcc: [],
       recipients: [to],
-      subject: `${code} is your Zinq Mail verification code`,
+      subject,
       textBody,
       htmlBody,
       messageIdHeader: `<${crypto.randomUUID()}@zinq-signup>`,

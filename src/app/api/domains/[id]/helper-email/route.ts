@@ -4,6 +4,7 @@ import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendSystemEmail } from "@/lib/mail/system-email";
+import { getEmailLocaleForAddress, getEmailTranslator } from "@/lib/mail/email-i18n";
 
 /**
  * "Send to my web person": emails the DNS helper link for one of the
@@ -45,19 +46,22 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   }
 
   const note = parsed.data.note || "";
+  const locale = getEmailLocaleForAddress(getDb(), parsed.data.to);
+  const t = getEmailTranslator(locale);
   const sent = await sendSystemEmail({
+    locale,
     to: parsed.data.to,
-    fromName: `${user.name} via Zinq Mail`,
+    fromName: t("dnsHelper.fromVia", { name: user.name }),
     replyTo: user.email,
-    subject: `DNS records to add for ${domain.name}`,
+    subject: t("dnsHelper.subject", { domain: domain.name }),
     paragraphs: [
-      `${user.name} (${user.email}) is moving the email for ${domain.name} to Zinq Mail and asked us to send you the DNS records to add.`,
-      ...(note ? [`Their note: ${note}`] : []),
-      "The page below lists each record with a copy button and checks them once they are in. You don't need an account.",
+      t("dnsHelper.body", { name: user.name, email: user.email, domain: domain.name }),
+      ...(note ? [t("dnsHelper.note", { note })] : []),
+      t("dnsHelper.next"),
     ],
-    action: { label: "Open the DNS records", url: link.toString() },
-    footnote: `Questions? Reply to this email and it goes straight to ${user.name}.`,
-    sentBecause: `You got this email because ${user.email} entered your address in Zinq Mail. If you don't manage DNS for ${domain.name}, you can ignore it.`,
+    action: { label: t("dnsHelper.action"), url: link.toString() },
+    footnote: t("dnsHelper.footnote", { name: user.name }),
+    sentBecause: t("dnsHelper.sentBecause", { email: user.email, domain: domain.name }),
   });
   if (!sent) return NextResponse.json({ error: "The email could not be sent. Copy the link and send it yourself." }, { status: 502 });
   return NextResponse.json({ ok: true });

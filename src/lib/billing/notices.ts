@@ -19,6 +19,8 @@ import { ZINQ_PLANS, type PlanId } from "../cloud/plans";
 import { ensureBillingTables } from "../cloud/billing-access";
 import { getUserPreferences } from "../settings/preferences";
 import { sendSystemEmail, webmailUrl, type SystemEmail } from "../mail/system-email";
+import { formatEmailDate, getEmailTranslator, getOrgEmailLocale, getUserEmailLocale } from "../mail/email-i18n";
+import type { Locale } from "../../i18n/locales";
 
 export type NoticeKind =
   | "trial_ends_soon"
@@ -74,8 +76,8 @@ function parseTime(value: string | null | undefined): number | null {
   return Number.isFinite(t) ? t : null;
 }
 
-function niceDate(ms: number): string {
-  return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+function niceDate(ms: number, locale: Locale): string {
+  return formatEmailDate(ms, locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 export function orgBillingRecipients(db: DatabaseSync, orgId: string): string[] {
@@ -96,66 +98,72 @@ function personalRecipient(db: DatabaseSync, userId: string): string | null {
   return recovery || u.email;
 }
 
-function orgName(db: DatabaseSync, orgId: string): string {
+function orgName(db: DatabaseSync, orgId: string, locale: Locale = "en"): string {
   const r = db.prepare("SELECT name FROM organisations WHERE id = ?").get(orgId) as { name: string } | undefined;
-  return r?.name || "your organisation";
+  return r?.name || getEmailTranslator(locale)("billing.yourOrg");
 }
 
 const billingUrl = () => `${webmailUrl()}/admin?billing=open`;
 
-function orgEmail(kind: OrgNoticeKind, name: string, dateMs: number | null): Omit<SystemEmail, "to"> {
-  const d = dateMs ? niceDate(dateMs) : "";
+function orgEmail(kind: OrgNoticeKind, name: string, dateMs: number | null, locale: Locale = "en"): Omit<SystemEmail, "to"> {
+  const t = getEmailTranslator(locale);
+  const d = dateMs ? niceDate(dateMs, locale) : "";
   switch (kind) {
     case "trial_ends_soon":
       return {
-        subject: `Your Zinq Mail trial ends on ${d}`,
+        locale,
+        subject: t("billing.trialEndsSoonSubject", { date: d }),
         paragraphs: [
-          `The free trial for ${name} ends on ${d}.`,
-          "Choose a plan before then to keep sending mail. Incoming mail keeps arriving either way.",
+          t("billing.trialEndsSoonBody", { name, date: d }),
+          t("billing.trialEndsSoonNext"),
         ],
-        action: { label: "Choose a plan", url: billingUrl() },
+        action: { label: t("billing.choosePlan"), url: billingUrl() },
       };
     case "trial_ended":
       return {
-        subject: "Your Zinq Mail trial has ended",
+        locale,
+        subject: t("billing.trialEndedSubject"),
         paragraphs: [
-          `The free trial for ${name} has ended, so sending is paused.`,
-          "Incoming mail is still delivered. Choose a plan to send again.",
+          t("billing.trialEndedBody", { name }),
+          t("billing.trialEndedNext"),
         ],
-        action: { label: "Choose a plan", url: billingUrl() },
+        action: { label: t("billing.choosePlan"), url: billingUrl() },
       };
     case "payment_failed":
       return {
-        subject: "Your Zinq Mail payment didn't go through",
+        locale,
+        subject: t("billing.paymentFailedSubject"),
         paragraphs: [
-          `We couldn't take the payment for ${name}.`,
-          "Update your card to keep your plan. We'll try again over the next few days.",
+          t("billing.paymentFailedBody", { name }),
+          t("billing.paymentFailedNext"),
         ],
-        action: { label: "Update payment details", url: billingUrl() },
+        action: { label: t("billing.updatePayment"), url: billingUrl() },
       };
     case "once_ends_14d":
     case "once_ends_3d":
       return {
-        subject: `Your Zinq Mail year ends on ${d}`,
+        locale,
+        subject: t("billing.onceEndsSubject", { date: d }),
         paragraphs: [
-          `The year you paid for ${name} ends on ${d}. It doesn't renew by itself.`,
-          "Pay for another year, or switch to a monthly or yearly subscription, to keep sending mail after that date.",
+          t("billing.onceEndsBody", { name, date: d }),
+          t("billing.onceEndsNext"),
         ],
-        action: { label: "Renew", url: billingUrl() },
+        action: { label: t("billing.renew"), url: billingUrl() },
       };
     case "canceled":
       return {
-        subject: "Your Zinq Mail subscription is cancelled",
+        locale,
+        subject: t("billing.canceledSubject"),
         paragraphs: d
           ? [
-              `The subscription for ${name} is cancelled. You keep full access until ${d}.`,
-              "After that, sending stops. Incoming mail keeps arriving, and you can subscribe again at any time.",
+              t("billing.canceledBodyUntil", { name, date: d }),
+              t("billing.canceledNextUntil"),
             ]
           : [
-              `The subscription for ${name} is cancelled.`,
-              "Sending has stopped. Incoming mail keeps arriving, and you can subscribe again at any time.",
+              t("billing.canceledBodyNow", { name }),
+              t("billing.canceledNextNow"),
             ],
-        action: { label: "Billing", url: billingUrl() },
+        action: { label: t("billing.billingAction"), url: billingUrl() },
       };
   }
 }
@@ -164,53 +172,59 @@ function storageLabel(bytes: number): string {
   return bytes >= 1024 ** 4 ? `${bytes / 1024 ** 4} TB` : `${bytes / 1024 ** 3} GB`;
 }
 
-function orgUpgradeEmail(db: DatabaseSync, orgId: string, planId: PlanId): Omit<SystemEmail, "to"> {
-  const name = orgName(db, orgId);
+function orgUpgradeEmail(db: DatabaseSync, orgId: string, planId: PlanId, locale: Locale = "en"): Omit<SystemEmail, "to"> {
+  const t = getEmailTranslator(locale);
+  const name = orgName(db, orgId, locale);
   const plan = ZINQ_PLANS[planId];
-  const mailboxes = plan.maxMailboxes < 0 ? "unlimited mailboxes" : `up to ${plan.maxMailboxes} mailboxes`;
-  const domains = plan.maxDomains < 0 ? "unlimited domains" : `${plan.maxDomains} ${plan.maxDomains === 1 ? "domain" : "domains"}`;
+  const mailboxes = plan.maxMailboxes < 0 ? t("billing.unlimitedMailboxes") : t("billing.upToMailboxes", { count: plan.maxMailboxes });
+  const domains = plan.maxDomains < 0 ? t("billing.unlimitedDomains") : plan.maxDomains === 1 ? t("billing.oneDomain") : t("billing.manyDomains", { count: plan.maxDomains });
   return {
-    subject: `Your Zinq ${plan.name} plan is active`,
+    locale,
+    subject: t("billing.orgActiveSubject", { planName: plan.name }),
     paragraphs: [
-      `The ${plan.name} plan for ${name} is now active. Your mailboxes, mail, domains and sign-in details are unchanged.`,
-      `Your organisation now has ${storageLabel(plan.pooledStorageBytes)} of pooled storage, ${mailboxes} and ${domains}.`,
+      t("billing.orgActiveBody", { planName: plan.name, name }),
+      t("billing.orgActiveLimits", { storage: storageLabel(plan.pooledStorageBytes), mailboxes, domains }),
     ],
-    action: { label: "Open your admin console", url: billingUrl() },
-    footnote: "Your payment receipt comes separately from Creem, our payment partner.",
-    sentBecause: `You got this because the ${plan.name} plan became active for ${name}.`,
+    action: { label: t("billing.openAdminConsole"), url: billingUrl() },
+    footnote: t("billing.creemReceiptFootnote"),
+    sentBecause: t("billing.orgActiveSentBecause", { planName: plan.name, name }),
   };
 }
 
-function personalEmail(kind: "personal_activated" | "payment_failed" | "canceled", dateMs: number | null): Omit<SystemEmail, "to"> {
+function personalEmail(kind: "personal_activated" | "payment_failed" | "canceled", dateMs: number | null, locale: Locale = "en"): Omit<SystemEmail, "to"> {
+  const t = getEmailTranslator(locale);
   const url = `${webmailUrl()}/`;
   if (kind === "personal_activated") {
     return {
-      subject: "Welcome to Zinq Personal",
+      locale,
+      subject: t("billing.personalActiveSubject"),
       paragraphs: [
-        "Your $2/month Zinq Personal plan is now active. Your mail, contacts, calendar and password are unchanged.",
-        "You now have 10 GB storage, both free-domain addresses in one inbox, up to 5 extra aliases, 20 throwaway addresses, tagged addresses, a booking page, 25 MB attachments, no Zinq footer and priority support.",
+        t("billing.personalActiveBody"),
+        t("billing.personalActiveLimits"),
       ],
-      action: { label: "Explore your new features", url: `${url}settings?tab=addresses&personal=success` },
-      footnote: "Your payment receipt comes separately from Creem, our payment partner.",
-      sentBecause: "You got this because your Zinq Personal plan became active.",
+      action: { label: t("billing.personalActiveAction"), url: `${url}settings?tab=addresses&personal=success` },
+      footnote: t("billing.creemReceiptFootnote"),
+      sentBecause: t("billing.personalActiveSentBecause"),
     };
   }
   if (kind === "payment_failed") {
     return {
-      subject: "Your Zinq Personal payment didn't go through",
+      locale,
+      subject: t("billing.personalFailedSubject"),
       paragraphs: [
-        "We couldn't take the $2 payment for Zinq Personal.",
-        "Update your card to keep 10 GB, mail apps and your extra addresses.",
+        t("billing.personalFailedBody"),
+        t("billing.personalFailedNext"),
       ],
-      action: { label: "Update payment details", url },
+      action: { label: t("billing.updatePayment"), url },
     };
   }
   return {
-    subject: "Zinq Personal is cancelled",
+    locale,
+    subject: t("billing.personalCanceledSubject"),
     paragraphs: dateMs && dateMs > Date.now()
-      ? [`Zinq Personal is cancelled. You keep it until ${niceDate(dateMs)}, then your account moves to Zinq Free.`]
-      : ["Zinq Personal is cancelled and your account is back on Zinq Free. Your mail and addresses stay."],
-    action: { label: "Account settings", url },
+      ? [t("billing.personalCanceledUntil", { date: niceDate(dateMs, locale) })]
+      : [t("billing.personalCanceledNow")],
+    action: { label: t("billing.accountSettings"), url },
   };
 }
 
@@ -245,17 +259,19 @@ export async function sendWebhookBillingNotice(
   if (ref.userId) {
     const to = personalRecipient(db, ref.userId);
     if (!to) return false;
-    if (ref.activated) return deliver(db, ref.userId, "personal_activated", key, [to], personalEmail("personal_activated", null));
-    if (failed) return deliver(db, ref.userId, "payment_failed", `${key}:${ref.periodEnd || ""}`, [to], personalEmail("payment_failed", periodMs));
-    if (cancelled) return deliver(db, ref.userId, "canceled", key, [to], personalEmail("canceled", periodMs));
+    const locale = getUserEmailLocale(db, ref.userId);
+    if (ref.activated) return deliver(db, ref.userId, "personal_activated", key, [to], personalEmail("personal_activated", null, locale));
+    if (failed) return deliver(db, ref.userId, "payment_failed", `${key}:${ref.periodEnd || ""}`, [to], personalEmail("payment_failed", periodMs, locale));
+    if (cancelled) return deliver(db, ref.userId, "canceled", key, [to], personalEmail("canceled", periodMs, locale));
     return false;
   }
   if (!ref.orgId || ref.orgId === FREE_ORG_ID) return false;
-  const name = orgName(db, ref.orgId);
+  const locale = getOrgEmailLocale(db, ref.orgId);
+  const name = orgName(db, ref.orgId, locale);
   const to = orgBillingRecipients(db, ref.orgId);
-  if (ref.activated && ref.planId) return deliver(db, ref.orgId, "org_activated", `${key}:${ref.planId}`, to, orgUpgradeEmail(db, ref.orgId, ref.planId));
-  if (failed) return deliver(db, ref.orgId, "payment_failed", `${key}:${ref.periodEnd || ""}`, to, orgEmail("payment_failed", name, periodMs));
-  if (cancelled) return deliver(db, ref.orgId, "canceled", key, to, orgEmail("canceled", name, periodMs));
+  if (ref.activated && ref.planId) return deliver(db, ref.orgId, "org_activated", `${key}:${ref.planId}`, to, orgUpgradeEmail(db, ref.orgId, ref.planId, locale));
+  if (failed) return deliver(db, ref.orgId, "payment_failed", `${key}:${ref.periodEnd || ""}`, to, orgEmail("payment_failed", name, periodMs, locale));
+  if (cancelled) return deliver(db, ref.orgId, "canceled", key, to, orgEmail("canceled", name, periodMs, locale));
   return false;
 }
 
@@ -278,7 +294,7 @@ export async function runBillingNoticeSweep(db: DatabaseSync, now = Date.now()):
     if (left > 0 && left <= 3 * DAY) kind = "trial_ends_soon";
     else if (left <= 0 && left > -7 * DAY) kind = "trial_ended";
     if (!kind) continue;
-    if (await deliver(db, org.id, kind, org.trial_ends_at, orgBillingRecipients(db, org.id), orgEmail(kind, org.name, end))) sent++;
+    if (await deliver(db, org.id, kind, org.trial_ends_at, orgBillingRecipients(db, org.id), orgEmail(kind, org.name, end, getOrgEmailLocale(db, org.id)))) sent++;
   }
 
   const once = db
@@ -295,7 +311,7 @@ export async function runBillingNoticeSweep(db: DatabaseSync, now = Date.now()):
     if (left > 0 && left <= 3 * DAY) kind = "once_ends_3d";
     else if (left > 3 * DAY && left <= 14 * DAY) kind = "once_ends_14d";
     if (!kind) continue;
-    if (await deliver(db, org.id, kind, org.current_period_end, orgBillingRecipients(db, org.id), orgEmail(kind, org.name, end))) sent++;
+    if (await deliver(db, org.id, kind, org.current_period_end, orgBillingRecipients(db, org.id), orgEmail(kind, org.name, end, getOrgEmailLocale(db, org.id)))) sent++;
   }
   return { sent };
 }

@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { cancelCreemSubscription } from "../cloud/creem";
 import { sendSystemEmail, webmailUrl } from "../mail/system-email";
+import { formatEmailDate, getEmailLocaleForAddress, getEmailTranslator, getOrgEmailLocale } from "../mail/email-i18n";
 import {
   ORG_DELETE_GRACE_DAYS,
   canDeleteOrg,
@@ -54,6 +55,7 @@ export async function requestOrgDeletion(
   if (opts?.immediate) {
     if (!canDeleteOrg(orgId)) return { ok: false, status: 403, error: "This organisation can't be deleted" };
     const recipients = orgDeletionRecipients(db, orgId);
+    const orgLocale = getOrgEmailLocale(db, orgId);
     ensureOrgDeletionTable(db);
     const nowIso = new Date().toISOString();
     const rowId = already?.id ?? crypto.randomUUID();
@@ -69,12 +71,16 @@ export async function requestOrgDeletion(
     const row = db.prepare("SELECT * FROM org_deletions WHERE id = ?").get(rowId) as OrgDeletionRow;
     let emailed = 0;
     for (const to of recipients) {
+      const addrLocale = getEmailLocaleForAddress(db, to);
+      const locale = addrLocale !== "en" ? addrLocale : orgLocale;
+      const t = getEmailTranslator(locale);
       const sent = await sendSystemEmail({
+        locale,
         to,
-        subject: `${org.name} has been deleted`,
+        subject: t("orgDeletion.deletedSubject", { name: org.name }),
         paragraphs: [
-          `${by.email} deleted the organisation ${org.name} on Zinq Mail.`,
-          "Every mailbox, message, and domain has been permanently removed, and any subscription has been cancelled.",
+          t("orgDeletion.deletedBody", { email: by.email, name: org.name }),
+          t("orgDeletion.deletedNext"),
         ],
       });
       if (sent) emailed++;
@@ -93,27 +99,27 @@ export async function requestOrgDeletion(
       }
     }
   }
-  const when = new Date(row.purge_after).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const orgLocale = getOrgEmailLocale(db, orgId);
   let emailed = 0;
   for (const to of orgDeletionRecipients(db, orgId)) {
+    const addrLocale = getEmailLocaleForAddress(db, to);
+    const locale = addrLocale !== "en" ? addrLocale : orgLocale;
+    const t = getEmailTranslator(locale);
+    const when = formatEmailDate(new Date(row.purge_after), locale);
     const sent = await sendSystemEmail({
+      locale,
       to,
-      subject: `${org.name} will be deleted on ${when}`,
+      subject: t("orgDeletion.scheduledSubject", { name: org.name, date: when }),
       paragraphs: [
         by.kind === "owner"
-          ? `${by.email} asked us to delete the organisation ${org.name} on Zinq Mail.`
-          : `Zinq Mail support has scheduled the organisation ${org.name} for deletion.`,
-        `Sending is switched off now. Incoming mail still arrives and everyone can still sign in to export their mail. On ${when} (${ORG_DELETE_GRACE_DAYS} days from now) we'll permanently delete every mailbox, message and domain.`,
+          ? t("orgDeletion.scheduledBodyOwner", { email: by.email, name: org.name })
+          : t("orgDeletion.scheduledBodyStaff", { name: org.name }),
+        t("orgDeletion.scheduledNext", { date: when, days: ORG_DELETE_GRACE_DAYS }),
         by.kind === "owner"
-          ? "Changed your mind? An owner can cancel from Admin > Settings before then."
-          : "If you think this is a mistake, reply to support@zinqmail.com before then.",
+          ? t("orgDeletion.scheduledCancelOwner")
+          : t("orgDeletion.scheduledCancelStaff"),
       ],
-      action: by.kind === "owner" ? { label: "Open Admin settings", url: `${webmailUrl()}/admin` } : undefined,
+      action: by.kind === "owner" ? { label: t("orgDeletion.action"), url: `${webmailUrl()}/admin` } : undefined,
     });
     if (sent) emailed++;
   }

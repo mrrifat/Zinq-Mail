@@ -6,6 +6,7 @@ import { ensureDefaultCalendar } from "@/lib/dav/auth";
 import { bookSlot, findPublicBookingPage, listFreeSlots } from "@/lib/calendar/booking";
 import { googleCalendarUrl } from "@/lib/calendar/booking-links";
 import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
+import { getEmailLocaleForAddress, getEmailTranslator, getUserEmailLocale } from "@/lib/mail/email-i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   const res = bookSlot(db, page, calendar.id, { ...parsed.data, note: parsed.data.note || "" });
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
 
-  const when = new Intl.DateTimeFormat("en-GB", {
+  const ownerLocale = getUserEmailLocale(db, page.userId);
+  const tOwner = getEmailTranslator(ownerLocale);
+  const ownerIntl = ownerLocale === "en" ? "en-GB" : ownerLocale === "pt" ? "pt-BR" : ownerLocale;
+  const whenOwner = new Intl.DateTimeFormat(ownerIntl, {
     timeZone: page.timezone,
     weekday: "long",
     day: "numeric",
@@ -71,45 +75,60 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   }).format(new Date(res.startAt));
   const guestName = parsed.data.name.trim().slice(0, 80);
   const guestEmail = parsed.data.email.trim().toLowerCase();
+  const guestLocale = getEmailLocaleForAddress(db, guestEmail);
+  const tGuest = getEmailTranslator(guestLocale);
+  const guestIntl = guestLocale === "en" ? "en-GB" : guestLocale === "pt" ? "pt-BR" : guestLocale;
+  const whenGuest = new Intl.DateTimeFormat(guestIntl, {
+    timeZone: page.timezone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(new Date(res.startAt));
   // Best effort: the booking stands even if a notice can't be sent.
   const guestNote = (parsed.data.note || "").trim().slice(0, 500);
   void sendSystemEmail({
+    locale: ownerLocale,
     to: page.ownerEmail,
-    subject: `New booking: ${page.title} with ${guestName}`,
+    subject: tOwner("booking.newSubject", { title: page.title, guestName }),
     paragraphs: [
-      `${guestName} booked "${page.title}" through your booking page.`,
-      "It is in your calendar now. To cancel or move it, change the event there and reply to this email to let them know.",
+      tOwner("booking.newBody", { guestName, title: page.title }),
+      tOwner("booking.newNext"),
     ],
     facts: [
-      ["When", when],
-      ["Length", `${page.durationMin} minutes`],
-      ["Booked by", `${guestName} (${guestEmail})`],
-      ...(guestNote ? ([["Their note", guestNote]] as Array<[string, string]>) : []),
+      [tOwner("booking.when"), whenOwner],
+      [tOwner("booking.length"), tOwner("booking.lengthMinutes", { minutes: page.durationMin })],
+      [tOwner("booking.bookedBy"), `${guestName} (${guestEmail})`],
+      ...(guestNote ? ([[tOwner("booking.theirNote"), guestNote]] as Array<[string, string]>) : []),
     ],
-    action: { label: "Open calendar", url: `${webmailUrl()}/calendar` },
+    action: { label: tOwner("booking.openCalendar"), url: `${webmailUrl()}/calendar` },
     // Replying reaches the person who booked.
     replyTo: guestEmail,
   }).catch(() => false);
   void sendSystemEmail({
+    locale: guestLocale,
     to: guestEmail,
-    subject: `Booked: ${page.title} with ${page.ownerName}`,
+    subject: tGuest("booking.guestSubject", { title: page.title, owner: page.ownerName }),
     paragraphs: [
-      `Hi ${guestName}, your time with ${page.ownerName} is booked.`,
-      `To change or cancel it, reply to this email. Your reply goes to ${page.ownerName}.`,
+      tGuest("booking.guestBody", { guestName, owner: page.ownerName }),
+      tGuest("booking.guestNext", { owner: page.ownerName }),
     ],
     facts: [
-      ["What", page.title],
-      ["When", when],
-      ["Length", `${page.durationMin} minutes`],
-      ["With", `${page.ownerName} (${page.ownerEmail})`],
+      [tGuest("booking.what"), page.title],
+      [tGuest("booking.when"), whenGuest],
+      [tGuest("booking.length"), tGuest("booking.lengthMinutes", { minutes: page.durationMin })],
+      [tGuest("booking.with"), `${page.ownerName} (${page.ownerEmail})`],
     ],
     action: {
-      label: "Add to Google Calendar",
-      url: googleCalendarUrl(`${page.title} with ${page.ownerName}`, res.startAt, res.endAt, `Booked with ${page.ownerEmail}`),
+      label: tGuest("booking.addToGoogle"),
+      url: googleCalendarUrl(`${page.title} with ${page.ownerName}`, res.startAt, res.endAt, tGuest("booking.calendarDetails", { email: page.ownerEmail })),
     },
-    footnote: "You got this because someone entered this address on a Zinq Mail booking page. If that wasn't you, ignore this email.",
+    footnote: tGuest("booking.guestFootnote"),
     replyTo: page.ownerEmail,
-    fromName: `${page.ownerName} via Zinq Mail`,
+    fromName: tGuest("booking.fromVia", { owner: page.ownerName }),
   }).catch(() => false);
 
   return NextResponse.json({ ok: true, startAt: res.startAt, endAt: res.endAt }, { status: 201 });

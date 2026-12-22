@@ -8,6 +8,8 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { allocateImapUid, notifyMailboxChange } from "../mail/imap-store";
 import { renderSystemEmail, webmailUrl } from "../mail/system-email";
+import { getEmailTranslator, getUserEmailLocale, resolveEmailLocale } from "../mail/email-i18n";
+import type { Locale } from "../../i18n/locales";
 import type { Announcement } from "./announcements";
 
 export type AnnouncementAudience = "everyone" | "admins";
@@ -17,8 +19,14 @@ export function updatesAddress(): string {
   return `team@${domain}`;
 }
 
-export function announcementSubject(a: Pick<Announcement, "level" | "message">): string {
-  const prefix = a.level === "incident" ? "Service problem" : a.level === "maintenance" ? "Planned maintenance" : "News from Zinq Mail";
+export function announcementSubject(a: Pick<Announcement, "level" | "message">, locale?: Locale): string {
+  const t = getEmailTranslator(resolveEmailLocale(locale));
+  const prefix =
+    a.level === "incident"
+      ? t("announcement.prefixIncident")
+      : a.level === "maintenance"
+        ? t("announcement.prefixMaintenance")
+        : t("announcement.prefixInfo");
   const first = a.message.split(/(?<=[.!?])\s/)[0].slice(0, 90);
   return `${prefix}: ${first}`;
 }
@@ -44,19 +52,22 @@ export function deliverAnnouncementMail(
   a: Pick<Announcement, "id" | "level" | "message">,
   recipients: Array<{ id: string; email: string }>
 ): number {
-  const subject = announcementSubject(a);
-  const { text, html } = renderSystemEmail({
-    to: "",
-    subject,
-    paragraphs: [a.message],
-    action: a.level === "info" ? undefined : { label: "See service status", url: `${webmailUrl()}/status` },
-    sentBecause: "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
-  });
   const from = updatesAddress();
   let made = 0;
   for (const r of recipients) {
     const header = `<announcement-${a.id}.${r.id}@zinq-updates>`;
     if (db.prepare("SELECT 1 FROM messages WHERE user_id = ? AND message_id_header = ?").get(r.id, header)) continue;
+    const locale = getUserEmailLocale(db, r.id);
+    const t = getEmailTranslator(locale);
+    const subject = announcementSubject(a, locale);
+    const { text, html } = renderSystemEmail({
+      locale,
+      to: "",
+      subject,
+      paragraphs: [a.message],
+      action: a.level === "info" ? undefined : { label: t("announcement.actionStatus"), url: `${webmailUrl()}/status` },
+      sentBecause: t("announcement.sentBecause"),
+    });
     const id = crypto.randomUUID();
     db.prepare(
       `INSERT INTO messages (

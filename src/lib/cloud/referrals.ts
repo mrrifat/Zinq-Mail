@@ -6,6 +6,7 @@ import { FREE_ORG_ID } from "@/lib/free/constants";
 import { getPersonalPlan, savePersonalPlan } from "@/lib/free/personal";
 import { getOrgContact } from "@/lib/cloud/signup-verify";
 import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
+import { getEmailTranslator, getUserEmailLocale } from "@/lib/mail/email-i18n";
 
 /**
  * Zinq's own refer-a-team program, run entirely on zinqmail.com.
@@ -177,19 +178,21 @@ function tellReferrer(db: DatabaseSync, userId: string, plan: RewardPlan) {
       | undefined;
     if (!user) return;
     const to = (user.org_id && getOrgContact(db, user.org_id)) || user.email;
+    const locale = getUserEmailLocale(db, userId);
+    const t = getEmailTranslator(locale);
     const how: Record<RewardPlan, string> = {
-      added: "We've already added it: your trial or prepaid year now runs 30 days longer.",
-      personal:
-        "We've already added it: you have Zinq Personal for 30 more days (10 GB, no footer, extra addresses). It ends on its own, nothing to pay.",
-      monthly: "Your next monthly Zinq payment will be refunded in full, automatically. You don't need to do anything.",
-      yearly: `Free months add up on your account. Once you have ${REFERRAL_MAX_MONTHS}, your next yearly payment is refunded in full, automatically.`,
-      later: "It's saved on your account and is added as soon as you start a team on Zinq.",
+      added: t("referral.howAdded"),
+      personal: t("referral.howPersonal"),
+      monthly: t("referral.howMonthly"),
+      yearly: t("referral.howYearly", { max: REFERRAL_MAX_MONTHS }),
+      later: t("referral.howLater"),
     };
     void sendSystemEmail({
+      locale,
       to,
-      subject: "You earned a free month of Zinq Mail",
-      paragraphs: ["A team you referred just paid for Zinq Mail, so you've earned one free month.", how[plan]],
-      action: { label: "See my referrals", url: `${webmailUrl()}/settings?tab=account` },
+      subject: t("referral.earnedSubject"),
+      paragraphs: [t("referral.earnedIntro"), how[plan]],
+      action: { label: t("referral.action"), url: `${webmailUrl()}/settings?tab=account` },
     }).catch(() => false);
   } catch (err) {
     console.error("[Zinq Referral] could not email referrer:", err);
