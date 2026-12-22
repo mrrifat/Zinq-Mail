@@ -534,53 +534,73 @@ test("Billing: Personal activation is welcomed once, not on later payment events
   assert.equal(handleCreemWebhookEvent(db, event("subscription.paid")).personalActivated, false, "renewal is not a new upgrade");
 });
 
-test("i18n: translateEmailContent supports Azure Translator and LibreTranslate", async () => {
-  const prevAzure = process.env.AZURE_TRANSLATOR_KEY;
-  const prevLibre = process.env.LIBRETRANSLATE_URL;
-
+/** Run with these translation settings and a service that gives the prepared answers. */
+async function withTranslator(
+  env: { azure?: string; libre?: string },
+  answers: Array<[number, unknown]>,
+  run: (fetchImpl: typeof fetch, sent: Array<Record<string, unknown>>) => Promise<void>
+) {
+  const before = { AZURE_TRANSLATOR_KEY: process.env.AZURE_TRANSLATOR_KEY, LIBRETRANSLATE_URL: process.env.LIBRETRANSLATE_URL };
+  const set = (values: Record<string, string | undefined>) => {
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  set({ AZURE_TRANSLATOR_KEY: env.azure, LIBRETRANSLATE_URL: env.libre });
+  const sent: Array<Record<string, unknown>> = [];
+  const fake = (async (_url: string, init: { body: string }) => {
+    sent.push(JSON.parse(init.body));
+    const [status, body] = answers.shift()!;
+    return new Response(JSON.stringify(body), { status });
+  }) as unknown as typeof fetch;
   try {
-    process.env.AZURE_TRANSLATOR_KEY = "az-test-key";
-    delete process.env.LIBRETRANSLATE_URL;
-    const azRes = await translateEmailContent(
-      { subject: "Hello", textBody: "Good morning", targetLang: "es" },
-      async () =>
-        new Response(
-          JSON.stringify([
-            { detectedLanguage: { language: "en" }, translations: [{ text: "Hola" }] },
-            { detectedLanguage: { language: "en" }, translations: [{ text: "Buenos días" }] },
-          ]),
-          { status: 200 }
-        )
-    );
-    assert.equal(azRes.provider, "azure");
-    assert.equal(azRes.subject, "Hola");
-    assert.equal(azRes.textBody, "Buenos días");
-
-    delete process.env.AZURE_TRANSLATOR_KEY;
-    process.env.LIBRETRANSLATE_URL = "http://localhost:5000";
-    let callCount = 0;
-    const ltRes = await translateEmailContent(
-      { subject: "Hello", textBody: "Thank you", targetLang: "fr" },
-      async () => {
-        callCount++;
-        return new Response(
-          JSON.stringify({
-            translatedText: callCount === 1 ? "Bonjour" : "Merci",
-            detectedLanguage: { language: "en" },
-          }),
-          { status: 200 }
-        );
-      }
-    );
-    assert.equal(ltRes.provider, "libretranslate");
-    assert.equal(ltRes.subject, "Bonjour");
-    assert.equal(ltRes.textBody, "Merci");
+    await run(fake, sent);
   } finally {
-    if (prevAzure === undefined) delete process.env.AZURE_TRANSLATOR_KEY;
-    else process.env.AZURE_TRANSLATOR_KEY = prevAzure;
-    if (prevLibre === undefined) delete process.env.LIBRETRANSLATE_URL;
-    else process.env.LIBRETRANSLATE_URL = prevLibre;
+    set(before);
   }
+}
+
+test("i18n: Azure Translator answers in one step", async () => {
+  const answer = [
+    { detectedLanguage: { language: "en" }, translations: [{ text: "Hola" }] },
+    { detectedLanguage: { language: "en" }, translations: [{ text: "Buenos días" }] },
+  ];
+  await withTranslator({ azure: "az-test-key" }, [[200, answer]], async (fake) => {
+    const state = await translateEmailContent({ subject: "Hello", textBody: "Good morning", targetLang: "es" }, fake);
+    assert.ok(state.status === "done" && state.result.provider === "azure");
+    assert.equal(state.result.subject, "Hola");
+    assert.equal(state.result.textBody, "Buenos días");
+  });
+});
+
+test("i18n: our own translation shows what is written so far, then body and subject", async () => {
+  const input = { subject: "Hola", textBody: "Hola", htmlBody: "<!-- x --><p>Hola</p>", targetLang: "en", sourceLang: "es" };
+  const answers: Array<[number, unknown]> = [
+    [200, { pending: true, done: 0, total: 9 }],
+    [200, { pending: true, done: 5, total: 9, partial: "<p>Hel</p>", partialSubject: "Hi" }],
+    [200, { translatedText: "<p>Hello</p>", translatedSubject: "Hello" }],
+    [200, { translatedText: "Hello" }],
+    [503, {}],
+  ];
+  await withTranslator({ libre: "http://translate.test" }, answers, async (fake, sent) => {
+    assert.deepEqual(await translateEmailContent(input, fake), { status: "pending", done: 0, total: 9 });
+    assert.deepEqual(await translateEmailContent(input, fake), {
+      status: "pending",
+      done: 5,
+      total: 9,
+      partial: { htmlBody: "<p>Hel</p>", subject: "Hi", detectedLanguage: "es" },
+    });
+    const done = await translateEmailContent(input, fake);
+    assert.ok(done.status === "done");
+    assert.equal(done.result.htmlBody, "<p>Hello</p>");
+    assert.equal(done.result.subject, "Hello");
+    assert.equal(done.result.detectedLanguage, "es");
+    assert.deepEqual(sent[0], { q: "<p>Hola</p>", subject: "Hola", source: "es", target: "en", format: "html" });
+    const plain = await translateEmailContent({ ...input, htmlBody: undefined }, fake);
+    assert.ok(plain.status === "done" && plain.result.textBody === "Hello" && !plain.result.htmlBody);
+    await assert.rejects(translateEmailContent(input, fake));
+  });
 });
 
 test("Reliability: housekeeping removes only old rows from ever-growing tables", async () => {
@@ -646,38 +666,11 @@ test("Reliability: emailTextForTranslation keeps text, drops styles and scripts"
   assert.equal(emailTextForTranslation("a".repeat(20000), "").length, 15000);
 });
 
-test("i18n: cleanHtmlForTranslation strips styles/comments and passes sourceLang", async () => {
+test("i18n: cleanHtmlForTranslation strips styles/comments", async () => {
   const dirty =
     "<!-- mso comment --><head><style>.a{color:red}</style></head><p>Bonjour</p><script>bad()</script>";
   const cleaned = cleanHtmlForTranslation(dirty);
   assert.equal(cleaned, "<p>Bonjour</p>");
-
-  const prevAzure = process.env.AZURE_TRANSLATOR_KEY;
-  const prevLibre = process.env.LIBRETRANSLATE_URL;
-  try {
-    delete process.env.AZURE_TRANSLATOR_KEY;
-    process.env.LIBRETRANSLATE_URL = "http://localhost:5000";
-    const seenSources: string[] = [];
-    const res = await translateEmailContent(
-      { subject: "Salut", textBody: "Bonjour", htmlBody: dirty, targetLang: "en", sourceLang: "fr" },
-      async (_url, init) => {
-        const body = JSON.parse(String(init?.body || "{}")) as { source?: string; q?: string };
-        seenSources.push(body.source || "");
-        return new Response(
-          JSON.stringify({ translatedText: body.q === "Salut" ? "Hi" : "<p>Hello</p>" }),
-          { status: 200 }
-        );
-      }
-    );
-    assert.deepEqual(seenSources, ["fr", "fr"]);
-    assert.equal(res.htmlBody, "<p>Hello</p>");
-    assert.equal(res.subject, "Hi");
-  } finally {
-    if (prevAzure === undefined) delete process.env.AZURE_TRANSLATOR_KEY;
-    else process.env.AZURE_TRANSLATOR_KEY = prevAzure;
-    if (prevLibre === undefined) delete process.env.LIBRETRANSLATE_URL;
-    else process.env.LIBRETRANSLATE_URL = prevLibre;
-  }
 });
 
 test("i18n: detectLanguage strips long verification URLs and tokens before sampling prose", async () => {
@@ -761,49 +754,8 @@ test("i18n: the browser translates only with an installed language pack unless a
   }
 });
 
-test("i18n: the better translation reports progress, then returns body and subject", async () => {
-  const { translateEmailBetter } = await import("../src/lib/i18n/translate");
-  const prev = process.env.LIBRETRANSLATE_URL;
-  process.env.LIBRETRANSLATE_URL = "http://translate.test";
-  let answers: Array<[number, unknown]> = [];
-  const sent: Array<{ quality?: string; subject?: string }> = [];
-  const fake = (async (_url: string, init: { body: string }) => {
-    sent.push(JSON.parse(init.body));
-    const [status, body] = answers.shift()!;
-    return new Response(JSON.stringify(body), { status });
-  }) as unknown as typeof fetch;
-  const input = { subject: "Hola", textBody: "Hola", htmlBody: "<p>Hola</p>", targetLang: "en" };
-  try {
-    answers = [[200, { pending: true, done: 3, total: 9 }]];
-    assert.deepEqual(await translateEmailBetter(input, fake), { status: "pending", done: 3, total: 9 });
-    answers = [[200, { pending: true, done: 5, total: 9, partial: "<p>Hel</p>", complete: true, partialSubject: "Hi", detectedLanguage: { language: "es" } }]];
-    assert.deepEqual(await translateEmailBetter(input, fake), {
-      status: "pending",
-      done: 5,
-      total: 9,
-      partial: { htmlBody: "<p>Hel</p>", subject: "Hi", detectedLanguage: "es", complete: true },
-    });
-    answers = [[200, { translatedText: "<p>Hello</p>", translatedSubject: "Hello", detectedLanguage: { language: "es" } }]];
-    const done = await translateEmailBetter(input, fake);
-    assert.ok(done.status === "done" && done.result.quality === "better");
-    assert.equal(done.result.htmlBody, "<p>Hello</p>");
-    assert.equal(done.result.subject, "Hello");
-    assert.equal(done.result.detectedLanguage, "es");
-    assert.equal(sent.at(-1)?.subject, "Hola");
-    assert.ok(sent.every((r) => r.quality === "better"));
-    answers = [[413, {}]];
-    assert.equal((await translateEmailBetter(input, fake)).status, "too_long");
-    answers = [[503, {}]];
-    assert.equal((await translateEmailBetter(input, fake)).status, "busy");
-  } finally {
-    if (prev === undefined) delete process.env.LIBRETRANSLATE_URL;
-    else process.env.LIBRETRANSLATE_URL = prev;
-  }
-});
-
-test("translation cache: OPUS-MT never reuses retired model output", () => {
-  assert.equal(translationCacheProvider("libretranslate"), "libretranslate:opus-mt-v2");
-  assert.notEqual(translationCacheProvider("libretranslate"), "libretranslate:v2");
+test("translation cache: output of retired models is never reused", () => {
+  assert.equal(translationCacheProvider("libretranslate"), "libretranslate:hy-mt3-v1");
 });
 
 test("translation cache: Azure output keeps its existing version", () => {

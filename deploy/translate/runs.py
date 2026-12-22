@@ -10,8 +10,6 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-import numpy as np
-
 SKIP_HTML_TAGS = frozenset({"script", "style", "head", "noscript", "svg", "code", "pre", "title"})
 INLINE_TOKEN_RE = re.compile(
     r"(\(\s*https?://[^)]+\)|\[\s*https?://[^\]]+\]|https?://[^\s<>\"')\]}]+|www\.[^\s<>\"')\]}]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})",
@@ -39,10 +37,6 @@ class Run:
         if not self.keys:
             self.keys = [0] * len(self.text)
 
-    @property
-    def plain(self) -> bool:
-        return not any(self.keys)
-
     def cut(self, start: int, end: int) -> "Run":
         return Run(self.text[start:end], self.keys[start:end])
 
@@ -68,96 +62,6 @@ def sentence_spans(text: str, max_chars: int) -> list[tuple[int, int]]:
         if b > a:
             out.append((a, b))
     return out
-
-
-def key_weights(run: Run) -> np.ndarray:
-    """One row per visible character, one column per key."""
-    keys = [k for ch, k in zip(run.text, run.keys) if not ch.isspace()]
-    weights = np.zeros((len(keys), max(run.keys) + 1))
-    weights[np.arange(len(keys)), keys] = 1
-    return weights
-
-
-def token_weights(tokens: list[str], weights: np.ndarray) -> np.ndarray:
-    """Average the character weights under each token. Special tokens get zeros."""
-    sizes = [0 if t == "</s>" or t.startswith(">>") else len(t.replace("▁", "")) for t in tokens]
-    scale = len(weights) / max(1, sum(sizes))
-    out = np.zeros((len(tokens), weights.shape[1]))
-    pos = 0
-    for i, size in enumerate(sizes):
-        if size:
-            a = min(int(pos * scale), len(weights) - 1)
-            b = max(a + 1, int(round((pos + size) * scale)))
-            out[i] = weights[a:b].mean(axis=0)
-            pos += size
-    return out
-
-
-def carry_weights(
-    source: list[str], target: list[str], attention: list[list[float]] | None, weights: np.ndarray, text: str
-) -> np.ndarray:
-    """Character weights of the translated text, following the model's attention."""
-    visible = sum(1 for ch in text if not ch.isspace())
-    src = token_weights(source, weights)
-    if attention:
-        rows = np.asarray(attention)[: len(target), : len(source)] * (src.sum(axis=1) > 0)[: len(source)]
-        rows = rows / np.maximum(rows.sum(axis=1, keepdims=True), 1e-9)
-        tgt = rows @ src[: rows.shape[1]]
-    else:
-        tgt = np.repeat(src.mean(axis=0, keepdims=True), len(target), axis=0)
-    sizes = [len(t.replace("▁", "")) if t != "</s>" else 0 for t in target[: len(tgt)]]
-    chars = np.repeat(tgt, sizes, axis=0)
-    if not len(chars):
-        return np.zeros((visible, weights.shape[1]))
-    return chars[np.minimum((np.arange(visible) * len(chars) / max(1, visible)).astype(int), len(chars) - 1)]
-
-
-def place_keys(text: str, weights: np.ndarray, needed: list[int]) -> list[Piece]:
-    """Give every formatted part one stretch of whole words, so no link is ever lost."""
-    words = [m.span() for m in re.finditer(r"[^\s\u3000-\u9fff\uff00-\uffef]+|[\u3000-\u9fff\uff00-\uffef]", text)]
-    if not words:
-        return [(text, 0)]
-    scores = np.zeros((len(words), weights.shape[1]))
-    pos = 0
-    for i, (a, b) in enumerate(words):
-        scores[i] = weights[pos : pos + b - a].mean(axis=0) if b > a else 0
-        pos += b - a
-    owner = [0] * len(words)
-    # Short parts first: they have the fewest words to choose from.
-    for key in sorted(needed, key=lambda k: scores[:, k].sum()):
-        best, best_range = -np.inf, None
-        for i in range(len(words)):
-            total = 0.0
-            for j in range(i, len(words)):
-                if owner[j]:
-                    break
-                total += scores[j, key] - 0.5
-                if total > best:
-                    best, best_range = total, (i, j)
-        if best_range is None:
-            return []
-        for i in range(best_range[0], best_range[1] + 1):
-            owner[i] = key
-    pieces: list[Piece] = []
-    cursor = 0
-    i = 0
-    while i < len(words):
-        j = i
-        while j + 1 < len(words) and owner[j + 1] == owner[i]:
-            j += 1
-        a, b = words[i][0], words[j][1]
-        if owner[i]:
-            # Closing punctuation belongs outside a link or bold part.
-            while b - a > 1 and text[b - 1] in ".,;:!?。，；：！？।)":
-                b -= 1
-            if text[cursor:a]:
-                pieces.append((text[cursor:a], 0))
-            pieces.append((text[a:b], owner[i]))
-            cursor = b
-        i = j + 1
-    if text[cursor:]:
-        pieces.append((text[cursor:], 0))
-    return pieces
 
 
 # ---- HTML ----

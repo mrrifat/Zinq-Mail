@@ -100,8 +100,6 @@ interface Translation {
 /** A translation still being written, with some paragraphs in the original language. */
 type Progress = { percent: number } & Partial<PartialTranslation>;
 
-/** How long to wait with nothing translated to show yet. */
-const QUEUE_PATIENCE_MS = 60_000;
 
 const bannerStyle: React.CSSProperties = {
   // Quiet, like the rest of the reading pane: copper is kept for Send.
@@ -228,8 +226,6 @@ export function TranslatableEmailBody({
   const [result, setResult] = useState<Translation | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
   const [automatic, setAutomatic] = useState(false);
-  // The quick text is on screen and the stronger model is still replacing it.
-  const [improving, setImproving] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
   // Counts up to stop an older translation when the email or language changes.
   const runRef = useRef(0);
@@ -243,7 +239,6 @@ export function TranslatableEmailBody({
     async (lang: string, auto = false) => {
       const run = ++runRef.current;
       setProgress(null);
-      setImproving(false);
       setTarget(lang);
       setShowOriginal(false);
       const cacheKey = `${messageId}:${lang}`;
@@ -261,46 +256,7 @@ export function TranslatableEmailBody({
       setPhase("loading");
       const src = sourceRef.current;
       try {
-        const ask = (quality: "better" | "fast") =>
-          fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              targetLang: lang,
-              quality,
-              ...(src && src !== "auto" ? { sourceLang: src } : {}),
-            }),
-          });
-        // Our strongest model takes a while, so its paragraphs are shown as they are written.
-        const best = async (): Promise<Translation | null> => {
-          const started = Date.now();
-          while (run === runRef.current) {
-            const res = await ask("better");
-            if (res.status !== 202) return res.ok ? ((await res.json()) as Translation) : null;
-            const p = (await res.json()) as { done: number; total: number; partial?: PartialTranslation };
-            if (run !== runRef.current) return null;
-            if (p.partial?.complete) {
-              const { subject: title, htmlBody: html, textBody: text, detectedLanguage } = p.partial;
-              setResult({ subject: title || subject || "", htmlBody: html, textBody: text || "", detectedLanguage, targetLang: lang });
-              if (detectedLanguage && detectedLanguage !== "auto") {
-                sourceRef.current = detectedLanguage;
-                setSource(detectedLanguage);
-              }
-              setImproving(true);
-              setPhase("done");
-            } else if (!p.total && Date.now() - started > QUEUE_PATIENCE_MS) return null;
-            setProgress({
-              percent: p.total ? Math.min(99, Math.round((100 * p.done) / p.total)) : 0,
-              ...p.partial,
-            });
-            await new Promise((resolve) => setTimeout(resolve, 1500));
-          }
-          return null;
-        };
-        const quick = async (): Promise<Translation | null> => {
-          const res = await ask("fast");
-          return res.ok ? ((await res.json()) as Translation) : null;
-        };
+        // Encrypted mailboxes (409) can't be read by the server, so there the browser translates.
         const inBrowser = () =>
           withTimeout<Translation>(
             translateEmailInBrowser({
@@ -314,13 +270,23 @@ export function TranslatableEmailBody({
             }),
             60_000
           );
-
-        // The next one only when the one before is busy, fails or can't take this email.
-        // Encrypted mailboxes always end up in the browser: the server can't read them.
-        let t = await best().catch(() => null);
-        for (const next of [quick, inBrowser]) {
-          if (t || run !== runRef.current) break;
-          t = await next().catch(() => null);
+        let t: Translation | null = null;
+        while (!t && run === runRef.current) {
+          const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ targetLang: lang, ...(src && src !== "auto" ? { sourceLang: src } : {}) }),
+          });
+          if (res.status === 202) {
+            // Shown as it is written.
+            const p = (await res.json()) as { done: number; total: number; partial?: PartialTranslation };
+            if (run !== runRef.current) return;
+            setProgress({ percent: p.total ? Math.min(99, Math.round((100 * p.done) / p.total)) : 0, ...p.partial });
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            continue;
+          }
+          t = res.ok ? ((await res.json()) as Translation) : res.status === 409 ? await inBrowser() : null;
+          break;
         }
         if (run !== runRef.current) return;
         if (!t) throw new Error("Translation failed");
@@ -330,11 +296,9 @@ export function TranslatableEmailBody({
           sourceRef.current = t.detectedLanguage;
           setSource(t.detectedLanguage);
         }
-        setImproving(false);
         setPhase("done");
       } catch {
         if (run !== runRef.current) return;
-        setImproving(false);
         // Nobody asked for this one, so offer it instead of showing an error.
         setPhase(auto ? "offer" : "error");
       }
@@ -381,7 +345,6 @@ export function TranslatableEmailBody({
       runRef.current++;
       setPhase("idle");
       setResult(null);
-      setImproving(false);
     };
   }, [messageId, subject, textBody, htmlBody, preferredLang, detect, translate]);
 
@@ -389,8 +352,8 @@ export function TranslatableEmailBody({
   useEffect(() => {
     const onEvent = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== messageId || !languages.length) return;
-      if (phase === "done") setShowOriginal((v) => !v);
-      else if (phase !== "loading") void translate(target);
+      if (phase === "done" || phase === "loading") setShowOriginal((v) => !v);
+      else void translate(target);
     };
     window.addEventListener(TRANSLATE_EVENT, onEvent);
     return () => window.removeEventListener(TRANSLATE_EVENT, onEvent);
@@ -415,8 +378,8 @@ export function TranslatableEmailBody({
 
   const translatedView = phase === "done" && result && !showOriginal;
   const partial = phase === "loading" && (progress?.htmlBody || progress?.textBody) ? progress : null;
-  const shown = translatedView ? result : partial;
-  const subjectShown = translatedView ? result.subject || null : null;
+  const shown = translatedView ? result : showOriginal ? null : partial;
+  const subjectShown = shown?.subject || null;
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(SUBJECT_EVENT, { detail: { id: messageId, subject: subjectShown } }));
@@ -438,7 +401,7 @@ export function TranslatableEmailBody({
         role="status"
       >
         <span className="shrink-0 text-[var(--env-muted)]">
-          {phase === "loading" || improving ? (
+          {phase === "loading" ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           ) : (
             <Languages className="h-4 w-4" aria-hidden />
@@ -478,11 +441,22 @@ export function TranslatableEmailBody({
           )}
 
           {phase === "loading" && (
-            <div className="leading-6">
-              Translating{fromName ? ` from ${fromName}` : ""} to{" "}
-              <strong className="font-semibold">{nameOf(target)}</strong>…
-              {progress && progress.percent > 0 && (
-                <span className="ml-1 tabular-nums text-[var(--env-muted)]">{progress.percent}%</span>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 leading-6">
+              <span>
+                Translating{fromName ? ` from ${fromName}` : ""} to{" "}
+                <strong className="font-semibold">{nameOf(target)}</strong>…
+                  {progress && progress.percent > 0 && (
+                  <span className="ml-1 tabular-nums text-[var(--env-muted)]">{progress.percent}%</span>
+                )}
+              </span>
+              {partial && (
+                <button
+                  type="button"
+                  onClick={() => setShowOriginal((v) => !v)}
+                  className="text-[12px] font-semibold text-[var(--env-accent-ink,var(--env-accent))] hover:underline cursor-pointer"
+                >
+                  {showOriginal ? "Show translation" : "Show original"}
+                </button>
               )}
             </div>
           )}
@@ -561,7 +535,6 @@ export function TranslatableEmailBody({
       {banner}
       <OneTimeCodeCard subject={subject} textBody={textBody} htmlBody={htmlBody} />
       <div
-        className={phase === "loading" && !partial ? "opacity-40 transition-opacity" : "transition-opacity"}
         aria-busy={phase === "loading"}
       >
         <EmailBody

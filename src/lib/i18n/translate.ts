@@ -14,8 +14,6 @@ export interface TranslateEmailResult {
   detectedLanguage?: string;
   provider: "azure" | "libretranslate";
   targetLang: string;
-  /** "better" when the slower, stronger model made it. */
-  quality?: "better";
 }
 
 export function getTranslationProvider(): "azure" | "libretranslate" | null {
@@ -24,101 +22,28 @@ export function getTranslationProvider(): "azure" | "libretranslate" | null {
   return null;
 }
 
-/** Never reuse output from the retired server model catalogue. */
+/** Output of earlier models is never reused. */
 export function translationCacheProvider(provider: "azure" | "libretranslate"): string {
-  return provider === "libretranslate" ? "libretranslate:opus-mt-v2" : "azure:v2";
+  return provider === "libretranslate" ? "libretranslate:hy-mt3-v1" : "azure:v2";
 }
 
-/** Cache name of the stronger model's output. It is preferred over the quick one. */
-export const BETTER_CACHE_PROVIDER = "libretranslate:hy-mt3-v1";
-
-/** What can be shown while the stronger model is still working. */
+/** What is written so far; the rest is still in the original language. */
 export interface PartialTranslation {
   subject?: string;
   htmlBody?: string;
   textBody?: string;
   detectedLanguage?: string;
-  /** False when some paragraphs are still in the original language. */
-  complete: boolean;
 }
 
-export type BetterTranslation =
+export type TranslationState =
   | { status: "done"; result: TranslateEmailResult }
-  | { status: "pending"; done: number; total: number; partial?: PartialTranslation }
-  | { status: "too_long" | "busy" };
+  | { status: "pending"; done: number; total: number; partial?: PartialTranslation };
 
-/** Ask our own server for the slower, stronger translation. Repeat the call until it is done. */
-export async function translateEmailBetter(
-  input: TranslateEmailInput,
-  fetchImpl: typeof fetch = fetch
-): Promise<BetterTranslation> {
-  const base = process.env.LIBRETRANSLATE_URL?.trim().replace(/\/+$/, "");
-  if (!base || getTranslationProvider() !== "libretranslate") return { status: "busy" };
-  const apiKey = process.env.LIBRETRANSLATE_API_KEY?.trim();
-  const html = input.htmlBody?.trim() ? cleanHtmlForTranslation(input.htmlBody) : "";
-  const useHtml = html.length > 0 && html.length <= MAX_TRANSLATE_HTML_CHARS;
-  const res = await fetchImpl(`${base}/translate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      q: useHtml ? html : input.textBody,
-      subject: input.subject,
-      source: input.sourceLang || "auto",
-      target: input.targetLang,
-      format: useHtml ? "html" : "text",
-      quality: "better",
-      ...(apiKey ? { api_key: apiKey } : {}),
-    }),
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (res.status === 413) return { status: "too_long" };
-  if (!res.ok) return { status: "busy" };
-  const body = (await res.json()) as {
-    translatedText?: string;
-    translatedSubject?: string;
-    pending?: boolean;
-    done?: number;
-    total?: number;
-    partial?: string;
-    partialSubject?: string;
-    complete?: boolean;
-    detectedLanguage?: { language?: string };
-  };
-  if (body.pending) {
-    return {
-      status: "pending",
-      done: body.done ?? 0,
-      total: body.total ?? 0,
-      ...(body.partial
-        ? {
-            partial: {
-              ...(useHtml ? { htmlBody: body.partial } : { textBody: body.partial }),
-              subject: body.partialSubject,
-              detectedLanguage: body.detectedLanguage?.language ?? input.sourceLang,
-              complete: body.complete === true,
-            },
-          }
-        : {}),
-    };
-  }
-  return {
-    status: "done",
-    result: {
-      subject: body.translatedSubject ?? input.subject,
-      textBody: useHtml ? input.textBody : body.translatedText ?? input.textBody,
-      ...(useHtml ? { htmlBody: body.translatedText ?? html } : {}),
-      detectedLanguage: body.detectedLanguage?.language ?? input.sourceLang,
-      provider: "libretranslate",
-      targetLang: input.targetLang,
-      quality: "better",
-    },
-  };
-}
-
+/** Translate an email. Our own server needs a while, so repeat the call until it is done. */
 export async function translateEmailContent(
   input: TranslateEmailInput,
   fetchImpl: typeof fetch = fetch
-): Promise<TranslateEmailResult> {
+): Promise<TranslationState> {
   const targetLang = input.targetLang.trim().toLowerCase();
   if (!targetLang || !/^[a-z]{2,5}(?:-[a-z0-9]{2,4})?$/.test(targetLang)) {
     throw new Error("Invalid target language code");
@@ -169,11 +94,14 @@ export async function translateEmailContent(
     }>;
 
     return {
-      subject: data[0]?.translations?.[0]?.text ?? input.subject,
-      textBody: data[1]?.translations?.[0]?.text ?? input.textBody,
-      detectedLanguage: data[1]?.detectedLanguage?.language || data[0]?.detectedLanguage?.language,
-      provider: "azure",
-      targetLang,
+      status: "done",
+      result: {
+        subject: data[0]?.translations?.[0]?.text ?? input.subject,
+        textBody: data[1]?.translations?.[0]?.text ?? input.textBody,
+        detectedLanguage: data[1]?.detectedLanguage?.language || data[0]?.detectedLanguage?.language,
+        provider: "azure",
+        targetLang,
+      },
     };
   }
 
@@ -181,72 +109,62 @@ export async function translateEmailContent(
   if (libreUrl) {
     const base = libreUrl.replace(/\/+$/, "");
     const apiKey = process.env.LIBRETRANSLATE_API_KEY?.trim();
-    const resolvedSource = input.sourceLang?.trim().toLowerCase() || "auto";
-
-    if (resolvedSource !== "auto" && resolvedSource === targetLang) {
-      return {
+    const html = input.htmlBody?.trim() ? cleanHtmlForTranslation(input.htmlBody) : "";
+    const useHtml = html.length > 0 && html.length <= MAX_TRANSLATE_HTML_CHARS;
+    const res = await fetchImpl(`${base}/translate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        q: useHtml ? html : input.textBody,
         subject: input.subject,
-        textBody: input.textBody,
-        ...(input.htmlBody?.trim() ? { htmlBody: input.htmlBody } : {}),
-        detectedLanguage: resolvedSource,
-        provider: "libretranslate",
-        targetLang,
+        source: input.sourceLang?.trim().toLowerCase() || "auto",
+        target: targetLang,
+        format: useHtml ? "html" : "text",
+        ...(apiKey ? { api_key: apiKey } : {}),
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Translation service failed (${res.status}): ${errText.slice(0, 160)}`);
+    }
+    const body = (await res.json()) as {
+      translatedText?: string;
+      translatedSubject?: string;
+      pending?: boolean;
+      done?: number;
+      total?: number;
+      partial?: string;
+      partialSubject?: string;
+      detectedLanguage?: { language?: string };
+    };
+    const detectedLanguage = body.detectedLanguage?.language ?? input.sourceLang;
+    if (body.pending) {
+      return {
+        status: "pending",
+        done: body.done ?? 0,
+        total: body.total ?? 0,
+        ...(body.partial
+          ? {
+              partial: {
+                ...(useHtml ? { htmlBody: body.partial } : { textBody: body.partial }),
+                subject: body.partialSubject,
+                detectedLanguage,
+              },
+            }
+          : {}),
       };
     }
-
-    const translateOne = async (
-      text: string,
-      format: "text" | "html" = "text",
-      source = resolvedSource
-    ) => {
-      if (!text.trim()) return { translatedText: text, detectedLanguage: undefined };
-      const res = await fetchImpl(`${base}/translate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          q: text,
-          source,
-          target: targetLang,
-          format,
-          ...(apiKey ? { api_key: apiKey } : {}),
-        }),
-        signal: AbortSignal.timeout(45_000),
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "LibreTranslate error");
-        throw new Error(
-          `LibreTranslate failed (${res.status}): ${errText.slice(0, 160)}`
-        );
-      }
-      return (await res.json()) as {
-        translatedText?: string;
-        detectedLanguage?: { language?: string };
-      };
-    };
-
-    const cleanedHtml = input.htmlBody?.trim()
-      ? cleanHtmlForTranslation(input.htmlBody)
-      : "";
-    const useHtml = cleanedHtml.length > 0 && cleanedHtml.length <= MAX_TRANSLATE_HTML_CHARS;
-
-    const [subjRes, bodyRes] = await Promise.all([
-      translateOne(input.subject || ""),
-      useHtml
-        ? translateOne(cleanedHtml, "html").catch(() =>
-            translateOne(input.textBody || "", "text")
-          )
-        : translateOne(input.textBody || "", "text"),
-    ]);
-
     return {
-      subject: subjRes.translatedText ?? input.subject,
-      textBody: useHtml ? input.textBody : bodyRes.translatedText ?? input.textBody,
-      ...(useHtml ? { htmlBody: bodyRes.translatedText ?? cleanedHtml } : {}),
-      detectedLanguage:
-        bodyRes.detectedLanguage?.language ??
-        (resolvedSource !== "auto" ? resolvedSource : undefined),
-      provider: "libretranslate",
-      targetLang,
+      status: "done",
+      result: {
+        subject: body.translatedSubject ?? input.subject,
+        textBody: useHtml ? input.textBody : body.translatedText ?? input.textBody,
+        ...(useHtml ? { htmlBody: body.translatedText ?? html } : {}),
+        detectedLanguage,
+        provider: "libretranslate",
+        targetLang,
+      },
     };
   }
 

@@ -4,11 +4,9 @@ import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import {
-  BETTER_CACHE_PROVIDER,
   detectLanguage,
   emailTextForTranslation,
   getTranslationProvider,
-  translateEmailBetter,
   translateEmailContent,
   translationCacheProvider,
 } from "@/lib/i18n/translate";
@@ -16,7 +14,6 @@ import {
 const translateSchema = z.object({
   targetLang: z.string().min(2).max(12),
   sourceLang: z.string().min(2).max(12).optional(),
-  quality: z.enum(["fast", "better"]).default("fast"),
 });
 
 type MessageRow = {
@@ -117,7 +114,7 @@ export async function POST(
     const parsed = translateSchema.parse(await req.json());
     const targetLang = parsed.targetLang.trim().toLowerCase();
     const provider = getTranslationProvider();
-    // Ignore old NLLB cache rows; replace each lazily without deleting any mail.
+    // Rows made by earlier models are ignored and replaced one by one.
     const cacheProvider = provider ? translationCacheProvider(provider) : null;
 
     if (cacheProvider) {
@@ -130,8 +127,7 @@ export async function POST(
              WHERE message_id = ? AND target_lang = ?`
           )
           .get(id, targetLang) as CachedTranslation | undefined;
-        const isBetter = cached?.provider === BETTER_CACHE_PROVIDER && provider === "libretranslate";
-        if (cached && (isBetter || (cached.provider === cacheProvider && parsed.quality === "fast"))) {
+        if (cached?.provider === cacheProvider) {
           return NextResponse.json({
             subject: cached.subject,
             textBody: cached.text_body,
@@ -139,7 +135,6 @@ export async function POST(
             ...(cached.detected_language ? { detectedLanguage: cached.detected_language } : {}),
             provider,
             targetLang,
-            ...(isBetter ? { quality: "better" } : {}),
           });
         }
       } catch {
@@ -150,27 +145,18 @@ export async function POST(
     const plainBody = emailTextForTranslation(msg.text_body, msg.html_body);
     const html = msg.html_body?.trim();
 
-    const input = {
+    const state = await translateEmailContent({
       subject: msg.subject || "",
       textBody: plainBody,
       htmlBody: html || undefined,
       targetLang,
       sourceLang: parsed.sourceLang,
-    };
-    let translated;
-    if (parsed.quality === "better") {
-      const better = await translateEmailBetter(input);
-      if (better.status === "pending") {
-        const { done, total, partial } = better;
-        return NextResponse.json({ pending: true, done, total, partial }, { status: 202 });
-      }
-      if (better.status !== "done") {
-        return NextResponse.json({ error: better.status }, { status: better.status === "too_long" ? 413 : 503 });
-      }
-      translated = better.result;
-    } else {
-      translated = await translateEmailContent(input);
+    });
+    if (state.status === "pending") {
+      const { done, total, partial } = state;
+      return NextResponse.json({ pending: true, done, total, partial }, { status: 202 });
     }
+    const translated = state.result;
 
     try {
       ensureCacheTable();
@@ -193,7 +179,7 @@ export async function POST(
           translated.textBody,
           translated.htmlBody ?? null,
           translated.detectedLanguage ?? null,
-          translated.quality === "better" ? BETTER_CACHE_PROVIDER : translationCacheProvider(translated.provider)
+          translationCacheProvider(translated.provider)
         );
     } catch {
       // Cache write failure should never fail the response.

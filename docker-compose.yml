@@ -263,27 +263,21 @@ services:
     volumes:
       - zinq_redis:/data
 
-  # Self-hosted OPUS-MT translation (revision-pinned bilingual int8 models) for
-  # the webmail "Translate" button. Internal only (no published port).
+  # Self-hosted translation (one pinned model, about 2 GB of memory) for mail in
+  # other languages. Internal only (no published port).
   # ZINQ_TRANSLATE_LANGS in .env controls which languages are offered.
   libretranslate:
     build:
       context: ./deploy/translate
     container_name: zinq-libretranslate
     restart: unless-stopped
-    mem_limit: 4500m
-    cpus: 5
+    mem_limit: 3500m
+    cpus: 4
     # Mail comes first when the processor is busy.
     cpu_shares: 256
     environment:
       LT_LOAD_ONLY: ${ZINQ_TRANSLATE_LANGS:-en,es,fr,de,pt,it,nl,pl,ru,tr,ar,zh,ja,ko,vi,id,hi,bn}
       LT_CHAR_LIMIT: "250000"
-      LT_THREADS: "2"
-      LT_INTER_THREADS: "2"
-      LT_PRELOAD: "1"
-      # Quick models kept loaded; the better model needs about 2 GB while in use.
-      LT_MODEL_CACHE: "4"
-      MALLOC_ARENA_MAX: "2"
     volumes:
       - translate_models:/models
 
