@@ -1,8 +1,8 @@
-"""The slower, stronger translation behind the "Better translation" button.
+"""The translation people see: slower and stronger than the quick engine, which covers for it.
 
 Hy-MT3 1.8B runs through llama.cpp in this container, so mail stays on the server. It
-writes roughly ten tokens a second, so work is queued: the same request is
-sent again to ask for progress, and work nobody asks about any more is dropped.
+writes roughly five to ten tokens a second, so work is queued: the same request is
+sent again to ask for progress and the paragraphs that are ready, and work nobody asks about any more is dropped.
 Text is only held in memory.
 """
 import hashlib
@@ -21,9 +21,10 @@ from huggingface_hub import hf_hub_download
 
 from runs import INLINE_TOKEN_RE, Piece, Run, sentence_spans
 
-THREADS = int(os.environ.get("LT_BETTER_THREADS", "3"))
-MAX_CHARS = int(os.environ.get("LT_BETTER_CHAR_LIMIT", "15000"))
-MAX_QUEUED = 6
+THREADS = int(os.environ.get("LT_BETTER_THREADS", "4"))
+MAX_CHARS = int(os.environ.get("LT_BETTER_CHAR_LIMIT", "5000"))
+# One running and one waiting; anyone else gets the quick translation at once.
+MAX_QUEUED = 2
 ABANDONED_SECONDS = 20
 KEEP_RESULT_SECONDS = 300
 UNLOAD_SECONDS = 300
@@ -113,13 +114,14 @@ def chunks(run: Run) -> list[Run]:
 
 
 class Job:
-    def __init__(self, work: Callable[["Job"], str]):
+    def __init__(self, work: Callable[["Job"], dict[str, str]]):
         self.work = work
         self.asked = time.monotonic()
         self.finished = 0.0
         self.done = 0
         self.total = 0
-        self.result: str | None = None
+        self.result: dict[str, str] | None = None
+        self.partial: str | None = None
         self.failed = False
 
     def check(self) -> None:
@@ -137,7 +139,7 @@ class BetterEngine:
         self.worker: threading.Thread | None = None
         self.model: Any = None
 
-    def ask(self, key: str, size: int, work: Callable[[Job], str]) -> dict[str, Any]:
+    def ask(self, key: str, size: int, work: Callable[[Job], dict[str, str]]) -> dict[str, Any]:
         """Start the work, or report on it when it is already known."""
         if size > MAX_CHARS:
             raise TooLong
@@ -162,7 +164,10 @@ class BetterEngine:
                 raise Unavailable
             if job.result is not None:
                 return {"result": job.result}
-            return {"done": job.done, "total": job.total}
+            state: dict[str, Any] = {"done": job.done, "total": job.total}
+            if job.partial is not None:
+                state["partial"] = job.partial
+            return state
 
     def run(self) -> None:
         while True:
@@ -199,13 +204,16 @@ class BetterEngine:
         out = (reply["message"]["content"] or "").strip()
         return out if out and reply["finish_reason"] == "stop" else None
 
-    def translate_runs(self, job: Job, runs: list[Run], source: str, target: str, target_name: str) -> list[list[Piece]]:
+    def translate_runs(
+        self, job: Job, runs: list[Run], source: str, target: str, target_name: str,
+        show: Callable[[list[list[Piece] | None]], str] | None = None,
+    ) -> list[list[Piece]]:
         parts = [chunks(run) for run in runs]
-        job.total = sum(len(run.text) for run in runs)
+        job.total = job.done + sum(len(run.text) for run in runs)
         known: dict[str, list[Piece]] = {}
         joiner = "" if target == "zh" else " "
         out: list[list[Piece]] = []
-        for run_parts in parts:
+        for number, run_parts in enumerate(parts, 1):
             pieces: list[Piece] = []
             for part in run_parts:
                 job.check()
@@ -222,4 +230,6 @@ class BetterEngine:
                 pieces += known[marked]
                 job.done += len(part.text)
             out.append(pieces)
+            if show and number < len(parts):
+                job.partial = show([*out, *[None] * (len(parts) - number)])
         return out

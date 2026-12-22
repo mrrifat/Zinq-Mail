@@ -766,7 +766,7 @@ test("i18n: the better translation reports progress, then returns body and subje
   const prev = process.env.LIBRETRANSLATE_URL;
   process.env.LIBRETRANSLATE_URL = "http://translate.test";
   let answers: Array<[number, unknown]> = [];
-  const sent: Array<{ quality?: string; source?: string }> = [];
+  const sent: Array<{ quality?: string; subject?: string }> = [];
   const fake = (async (_url: string, init: { body: string }) => {
     sent.push(JSON.parse(init.body));
     const [status, body] = answers.shift()!;
@@ -776,12 +776,20 @@ test("i18n: the better translation reports progress, then returns body and subje
   try {
     answers = [[200, { pending: true, done: 3, total: 9 }]];
     assert.deepEqual(await translateEmailBetter(input, fake), { status: "pending", done: 3, total: 9 });
-    answers = [[200, { translatedText: "<p>Hello</p>", detectedLanguage: { language: "es" } }], [200, { translatedText: "Hello" }]];
+    answers = [[200, { pending: true, done: 5, total: 9, partial: "<p>Hel</p>" }]];
+    assert.deepEqual(await translateEmailBetter(input, fake), {
+      status: "pending",
+      done: 5,
+      total: 9,
+      partial: { htmlBody: "<p>Hel</p>" },
+    });
+    answers = [[200, { translatedText: "<p>Hello</p>", translatedSubject: "Hello", detectedLanguage: { language: "es" } }]];
     const done = await translateEmailBetter(input, fake);
     assert.ok(done.status === "done" && done.result.quality === "better");
     assert.equal(done.result.htmlBody, "<p>Hello</p>");
     assert.equal(done.result.subject, "Hello");
-    assert.equal(sent.at(-1)?.source, "es");
+    assert.equal(done.result.detectedLanguage, "es");
+    assert.equal(sent.at(-1)?.subject, "Hola");
     assert.ok(sent.every((r) => r.quality === "better"));
     answers = [[413, {}]];
     assert.equal((await translateEmailBetter(input, fake)).status, "too_long");

@@ -23,7 +23,7 @@ from transformers import AutoTokenizer
 from huggingface_hub import snapshot_download
 
 import better
-from runs import INLINE_TOKEN_RE, Piece, Run, carry_weights, collect, key_weights, place_keys, rebuild, sentence_spans
+from runs import INLINE_TOKEN_RE, HtmlRun, Piece, Run, Slot, carry_weights, collect, key_weights, place_keys, rebuild, sentence_spans
 
 MODEL_DIR = os.environ.get("MODEL_DIR", "/models")
 CHAR_LIMIT = int(os.environ.get("LT_CHAR_LIMIT", "50000"))
@@ -302,6 +302,8 @@ class TranslateRequest(BaseModel):
     target: str
     format: str = "text"
     quality: str = "fast"
+    # Only for quality "better": translated in the same job as the text.
+    subject: str = ""
     api_key: str | None = None
 
 
@@ -543,7 +545,8 @@ def translate_plain_text(text: str, source_code: str, target_code: str, translat
     if not segments:
         return text
     if translate_all:
-        translated = ["".join(t for t, _ in pieces) for pieces in translate_all([Run(seg) for seg in segments], source_code, target_code)]
+        done = translate_all([Run(seg) for seg in segments], source_code, target_code)
+        translated = [seg if pieces is None else "".join(t for t, _ in pieces) for seg, pieces in zip(segments, done)]
     else:
         translated = translate_segments(segments, source_code, target_code)
     for (p_idx, l_idx, lead), tr in zip(line_refs, translated):
@@ -551,26 +554,36 @@ def translate_plain_text(text: str, source_code: str, target_code: str, translat
     return "".join("\n".join(lines) for lines in part_lines)
 
 
+def item_run(item: HtmlRun | Slot) -> Run:
+    return item.run if isinstance(item, HtmlRun) else Run(getattr(*item).strip())
+
+
+def fill_html(doc: Any, items: list[HtmlRun | Slot], done: list[list[Piece] | None]) -> str:
+    """Put translations into the document. Items without one yet keep their original text."""
+    ready = [(item, pieces) for item, pieces in zip(items, done) if pieces is not None]
+    for item, pieces in ready:
+        if not isinstance(item, HtmlRun):
+            value = getattr(*item)
+            lead = value[: len(value) - len(value.lstrip())]
+            trail = value[len(value.rstrip()) :]
+            setattr(*item, f"{lead}{''.join(t for t, _ in pieces)}{trail}")
+    # From the end, so the positions of earlier runs in the same parent stay right.
+    for item, pieces in reversed(ready):
+        if isinstance(item, HtmlRun):
+            rebuild(item, pieces)
+    return lxml_html.tostring(doc, encoding="unicode")
+
+
 def translate_html(raw_html: str, source_code: str, target_code: str, translate_all: Any = None) -> str:
     try:
         doc = lxml_html.fromstring(raw_html)
     except Exception:
         return translate_plain_text(raw_html, source_code, target_code, translate_all)
-
-    formatted, slots = collect(doc, should_skip_segment)
-    if not formatted and not slots:
+    items = collect(doc, should_skip_segment)
+    if not items:
         return raw_html
-    values = [getattr(el, attr) for el, attr in slots]
-    runs = [item.run for item in formatted] + [Run(value.strip()) for value in values]
-    done = (translate_all or translate_runs)(runs, source_code, target_code)
-    for (el, attr), value, pieces in zip(slots, values, done[len(formatted) :]):
-        lead = value[: len(value) - len(value.lstrip())]
-        trail = value[len(value.rstrip()) :]
-        setattr(el, attr, f"{lead}{''.join(t for t, _ in pieces)}{trail}")
-    # From the end, so the positions of earlier runs in the same parent stay right.
-    for item, pieces in reversed(list(zip(formatted, done))):
-        rebuild(item, pieces)
-    return lxml_html.tostring(doc, encoding="unicode")
+    done = (translate_all or translate_runs)([item_run(item) for item in items], source_code, target_code)
+    return fill_html(doc, items, done)
 
 
 @app.get("/languages")
@@ -592,25 +605,35 @@ def detect(req: DetectRequest) -> list[dict[str, Any]]:
 
 
 def better_response(req: TranslateRequest, source: str, target: str) -> dict[str, Any]:
-    """The finished translation, or how far it is. Callers repeat the request until it is done."""
-    def work(job: better.Job) -> str:
-        def every(runs: list[Run], src: str, tgt: str) -> list[list[Piece]]:
-            return better_engine.translate_runs(job, runs, src, tgt, LANGUAGES[tgt][0])
+    """The finished translation, or how far it is and what is ready so far.
 
-        if req.format == "html":
-            return translate_html(req.q, source, target, every)
-        return translate_plain_text(req.q, source, target, every)
+    Callers repeat the request until it is done.
+    """
+    convert = translate_html if req.format == "html" else translate_plain_text
+
+    def work(job: better.Job) -> dict[str, str]:
+        def every(show: Any = None) -> Any:
+            return lambda runs, src, tgt: better_engine.translate_runs(job, runs, src, tgt, LANGUAGES[tgt][0], show)
+
+        def so_far(done: list[list[Piece] | None]) -> str:
+            return convert(req.q, source, target, lambda *_: done)
+
+        out = {}
+        if req.subject.strip():
+            out["translatedSubject"] = translate_plain_text(req.subject, source, target, every())
+        out["translatedText"] = convert(req.q, source, target, every(so_far))
+        return out
 
     visible = re.sub(r"<[^>]*>", "", req.q) if req.format == "html" else req.q
-    key = hashlib.sha256(json.dumps([req.q, source, target, req.format]).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps([req.q, req.subject, source, target, req.format]).encode()).hexdigest()
     try:
-        state = better_engine.ask(key, len(visible), work)
+        state = better_engine.ask(key, len(visible) + len(req.subject), work)
     except better.TooLong as exc:
         raise HTTPException(status_code=413, detail="Text is too long for the better translation") from exc
     except better.Unavailable as exc:
         raise HTTPException(status_code=503, detail="The better translation is busy", headers={"Retry-After": "30"}) from exc
     if "result" in state:
-        return {"translatedText": state["result"]}
+        return dict(state["result"])
     return {"pending": True, **state}
 
 

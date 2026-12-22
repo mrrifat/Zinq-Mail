@@ -1,6 +1,6 @@
 # Self-hosted OPUS-MT translation
 
-The existing `libretranslate` service name, `/languages`, `/detect`, `/translate`, `LIBRETRANSLATE_URL` and `ZINQ_TRANSLATE_LANGS` are unchanged. The webmail uses the browser's own translator only when its language pack is already on the device; otherwise this service translates, and the browser (with a download) is the fallback. No NLLB or M2M model is loaded, downloaded or used as a fallback. Never enable Azure on the hosted service: it sends message content off-site.
+The existing `libretranslate` service name, `/languages`, `/detect`, `/translate`, `LIBRETRANSLATE_URL` and `ZINQ_TRANSLATE_LANGS` are unchanged. The webmail uses this service; the browser's own translator is the fallback, and the only way for encrypted mailboxes. No NLLB or M2M model is loaded, downloaded or used as a fallback. Never enable Azure on the hosted service: it sends message content off-site.
 
 ## Supported languages
 
@@ -24,7 +24,7 @@ The web cache uses `libretranslate:opus-mt-v2` for quick translations and `libre
 
 ## Better translation
 
-`quality: "better"` on `/translate` uses Hy-MT3 1.8B (`better.py`, about 1.3 GB on disk, 2 GB of memory while in use, unloaded after 5 idle minutes). It writes roughly ten tokens a second, so one job runs at a time: the first request answers `{"pending": true, "done", "total"}`, and repeating it reports progress and then the result. A job nobody asks about for 20 seconds is dropped, at most six wait, and text over 15,000 characters is refused (413). `GET /better` says whether the model is ready.
+`quality: "better"` on `/translate`, with an optional `subject`, uses Hy-MT3 1.8B (`better.py`, about 1.3 GB on disk, 2 GB of memory while in use, unloaded after 5 idle minutes). The webmail shows this translation; readers never choose. It writes roughly five to ten tokens a second, so one job runs at a time: the first request answers `{"pending": true, "done", "total"}`, and repeating it adds `partial` (finished paragraphs translated, the rest original) and finally the result. A job nobody asks about for 20 seconds is dropped. When one job is already waiting (503) or the text is over 5,000 characters (413, `LT_BETTER_CHAR_LIMIT`), the web app silently uses the quick translation instead. `GET /better` says whether the model is ready.
 
 ## Checks
 

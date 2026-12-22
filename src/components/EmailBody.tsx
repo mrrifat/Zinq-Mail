@@ -10,6 +10,8 @@ import { rewriteEmailHtmlForPrivacy, TRACKED_LINK_ATTR, type TrackerHit } from "
 import type { ThemeId } from "@/lib/themes";
 
 interface EmailBodyProps {
+  /** The email these bodies belong to: a new body for the same one is updated in place, without a blink. */
+  messageId: string;
   htmlBody: string;
   textBody: string;
   isDark: boolean;
@@ -423,7 +425,26 @@ export function buildEmailSrcDoc(
 </html>`;
 }
 
+/** Give `current` the content of `next`, touching only the parts that differ. */
+function updateChildren(current: Node, next: Node) {
+  const now = Array.from(current.childNodes);
+  const then = Array.from(next.childNodes);
+  const doc = current.ownerDocument!;
+  if (now.length !== then.length) {
+    now.forEach((node) => current.removeChild(node));
+    then.forEach((node) => current.appendChild(doc.importNode(node, true)));
+    return;
+  }
+  now.forEach((node, i) => {
+    if (node.isEqualNode(then[i])) return;
+    const sameTag = node.hasChildNodes() && node.cloneNode(false).isEqualNode(then[i].cloneNode(false));
+    if (sameTag) updateChildren(node, then[i]);
+    else current.replaceChild(doc.importNode(then[i], true), node);
+  });
+}
+
 export function EmailBody({
+  messageId,
   htmlBody,
   textBody,
   isDark,
@@ -443,7 +464,7 @@ export function EmailBody({
   const [height, setHeight] = useState(40);
   // Remember which email the reader allowed, so a different email starts blocked.
   const [remoteAllowedFor, setRemoteAllowedFor] = useState<string | null>(null);
-  const showRemote = autoShowRemote || remoteAllowedFor === htmlBody;
+  const showRemote = autoShowRemote || remoteAllowedFor === messageId;
   const [showTrackerList, setShowTrackerList] = useState(false);
   // Which email's earlier conversation the reader unfolded.
   const [quotedOpenFor, setQuotedOpenFor] = useState<string | null>(null);
@@ -530,6 +551,43 @@ export function EmailBody({
     }
   }, []);
 
+  // Fold the earlier conversation pasted under a reply behind a "•••" button.
+  const trimmed = useMemo(
+    () =>
+      htmlBody
+        ? trimQuotedHtml(
+            sanitizeEmailHtml(htmlBody),
+            typeof DOMParser === "undefined"
+              ? undefined
+              : (h) => new DOMParser().parseFromString(h, "text/html")
+          )
+        : trimQuotedText(textBody),
+    [htmlBody, textBody]
+  );
+  const showQuoted = !trimmed.hasQuoted || quotedOpenFor === messageId;
+  const shownBody = showQuoted
+    ? htmlBody
+      ? sanitizeEmailHtml(htmlBody)
+      : textBody
+    : trimmed.fresh;
+  const sanitized = htmlBody
+    ? linkifyEmailHtml(shownBody)
+    : plainTextEmailHtml(shownBody);
+  const privacy = rewriteEmailHtmlForPrivacy(sanitized, {
+    blockTrackers,
+    proxyImages: showRemote,
+  });
+  const bodyHtml = privacy.html;
+  const remote = hasRemoteContent(bodyHtml);
+  const srcDoc = buildEmailSrcDoc(bodyHtml, isDark, showRemote, themeId);
+  // The frame reloads only for another email or look; a new body for the same email is swapped in.
+  const frameKey = [messageId, Boolean(htmlBody), isDark, showRemote, themeId].join("|");
+  const [loaded, setLoaded] = useState({ key: frameKey, doc: srcDoc });
+  if (loaded.key !== frameKey) setLoaded({ key: frameKey, doc: srcDoc });
+  const frameDoc = loaded.key === frameKey ? loaded.doc : srcDoc;
+  const srcDocRef = useRef(srcDoc);
+  const showLatestRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
@@ -549,6 +607,19 @@ export function EmailBody({
         rafId = 0;
         measure();
       });
+    };
+
+    let shownDoc = frameDoc;
+    const showLatest = () => {
+      const canvas = frame.contentDocument?.getElementById("zq-mail-canvas");
+      if (!canvas || shownDoc === srcDocRef.current) return;
+      shownDoc = srcDocRef.current;
+      const next = new DOMParser().parseFromString(shownDoc, "text/html").getElementById("zq-mail-canvas");
+      if (!next) return;
+      // The canvas itself stays: it is being measured and carries the scaling styles.
+      updateChildren(canvas, next);
+      unlockHeight();
+      scheduleMeasure();
     };
 
     const onLoad = () => {
@@ -584,64 +655,54 @@ export function EmailBody({
         setPendingLink({ href: link.href, company: link.getAttribute(TRACKED_LINK_ATTR) || "a tracker" });
       });
 
-      doc?.querySelectorAll("img").forEach((img) => {
-        const handleImgError = () => {
-          const anchor = img.closest("a");
-          if (anchor?.querySelector(".zq-img-link-fallback")) {
-            img.style.display = "none";
-            anchor.setAttribute("data-zq-img-error", "1");
-          }
-          unlockHeight();
-          scheduleMeasure();
-        };
-        img.addEventListener("load", () => {
-          unlockHeight();
-          scheduleMeasure();
-        });
-        img.addEventListener("error", handleImgError);
-        if (showRemote && img.complete && img.naturalWidth === 0 && img.getAttribute("src")) {
-          handleImgError();
+      const onImgError = (img: HTMLImageElement) => {
+        const anchor = img.closest("a");
+        if (anchor?.querySelector(".zq-img-link-fallback")) {
+          img.style.display = "none";
+          anchor.setAttribute("data-zq-img-error", "1");
         }
+        unlockHeight();
+        scheduleMeasure();
+      };
+      // Caught on the way down, so pictures added by a later update count too.
+      const isImg = (node: EventTarget | null) => (node as Element | null)?.nodeName === "IMG";
+      doc?.addEventListener(
+        "load",
+        (event) => {
+          if (!isImg(event.target)) return;
+          unlockHeight();
+          scheduleMeasure();
+        },
+        true
+      );
+      doc?.addEventListener(
+        "error",
+        (event) => {
+          if (isImg(event.target)) onImgError(event.target as HTMLImageElement);
+        },
+        true
+      );
+      doc?.querySelectorAll("img").forEach((img) => {
+        if (showRemote && img.complete && img.naturalWidth === 0 && img.getAttribute("src")) onImgError(img);
       });
+
+      showLatestRef.current = showLatest;
+      showLatest();
     };
 
     frame.addEventListener("load", onLoad);
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       frame.removeEventListener("load", onLoad);
+      showLatestRef.current = null;
       observer?.disconnect();
     };
-  }, [measure, htmlBody, isDark, showRemote, themeId, quotedOpenFor]);
+  }, [measure, frameDoc, showRemote]);
 
-  // Fold the earlier conversation pasted under a reply behind a "•••" button.
-  const trimmed = useMemo(
-    () =>
-      htmlBody
-        ? trimQuotedHtml(
-            sanitizeEmailHtml(htmlBody),
-            typeof DOMParser === "undefined"
-              ? undefined
-              : (h) => new DOMParser().parseFromString(h, "text/html")
-          )
-        : trimQuotedText(textBody),
-    [htmlBody, textBody]
-  );
-  const showQuoted = !trimmed.hasQuoted || quotedOpenFor === (htmlBody || textBody);
-  const shownBody = showQuoted
-    ? htmlBody
-      ? sanitizeEmailHtml(htmlBody)
-      : textBody
-    : trimmed.fresh;
-  const sanitized = htmlBody
-    ? linkifyEmailHtml(shownBody)
-    : plainTextEmailHtml(shownBody);
-  const privacy = rewriteEmailHtmlForPrivacy(sanitized, {
-    blockTrackers,
-    proxyImages: showRemote,
-  });
-  const bodyHtml = privacy.html;
-  const remote = hasRemoteContent(bodyHtml);
-  const srcDoc = buildEmailSrcDoc(bodyHtml, isDark, showRemote, themeId);
+  useEffect(() => {
+    srcDocRef.current = srcDoc;
+    showLatestRef.current?.();
+  }, [srcDoc]);
 
   return (
     <>
@@ -678,14 +739,14 @@ export function EmailBody({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <button
                 type="button"
-                onClick={() => setRemoteAllowedFor(htmlBody)}
+                onClick={() => setRemoteAllowedFor(messageId)}
                 className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
               >{t("showImagesViaProxy")}</button>
               {onAlwaysShowRemote && (
                 <button
                   type="button"
                   onClick={() => {
-                    setRemoteAllowedFor(htmlBody);
+                    setRemoteAllowedFor(messageId);
                     onAlwaysShowRemote();
                   }}
                   className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
@@ -776,14 +837,14 @@ export function EmailBody({
         ref={frameRef}
         title={t("emailContent")}
         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-        srcDoc={srcDoc}
+        srcDoc={frameDoc}
         style={{ height }}
         className="w-full border-0 bg-transparent block"
       />
       {trimmed.hasQuoted && (
         <button
           type="button"
-          onClick={() => setQuotedOpenFor(showQuoted ? null : htmlBody || textBody)}
+          onClick={() => setQuotedOpenFor(showQuoted ? null : messageId)}
           aria-expanded={showQuoted}
           title={showQuoted ? t("hideEarlierMessages") : t("showEarlierMessages")}
           aria-label={showQuoted ? t("hideEarlierMessages") : t("showEarlierMessages")}

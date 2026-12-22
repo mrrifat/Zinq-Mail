@@ -322,12 +322,7 @@
     "openAnyway": "Abrir mesmo assim",
     "emailContent": "Conteúdo do e-mail",
     "hideEarlierMessages": "Ocultar mensagens anteriores",
-    "showEarlierMessages": "Mostrar mensagens anteriores",
-    "betterTranslation": "Tradução melhor",
-    "betterWorking": "Melhorando a tradução… {percent}%",
-    "betterTooLong": "Este e-mail é longo demais para a tradução melhorada.",
-    "betterBusy": "A tradução melhorada está ocupada. Tente novamente em um minuto.",
-    "betterHint": "Mais lenta, mas mais precisa"
+    "showEarlierMessages": "Mostrar mensagens anteriores"
   },
   "settings": {
     "askForAnotherAddress": "Solicitar outro endereço",

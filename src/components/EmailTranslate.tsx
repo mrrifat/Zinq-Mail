@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
 import { Check, ChevronDown, Languages, Loader2, RotateCcw, X } from "lucide-react";
 import { emailTextForTranslation, type TranslateLanguage } from "@/lib/i18n/translate";
 import { detectLanguageInBrowser, translateEmailInBrowser } from "@/lib/i18n/browser-translate";
@@ -30,17 +29,13 @@ export function TranslatedSubject({ messageId, subject }: { messageId: string; s
 
 // One request per page load for the language list, shared by every message.
 let languagesPromise: Promise<TranslateLanguage[]> | null = null;
-let betterOffered = false;
 // In-memory translation cache for instant switching/re-opening within the session.
 const clientTranslationCache = new Map<string, Translation>();
 function loadLanguages(): Promise<TranslateLanguage[]> {
   if (!languagesPromise) {
     languagesPromise = fetch("/api/translate")
       .then((r) => (r.ok ? r.json() : { languages: [] }))
-      .then((d: { languages?: TranslateLanguage[]; better?: boolean }) => {
-        betterOffered = d.better === true;
-        return d.languages || [];
-      })
+      .then((d: { languages?: TranslateLanguage[] }) => d.languages || [])
       .catch(() => []);
   }
   return languagesPromise;
@@ -94,10 +89,17 @@ interface Translation {
   htmlBody?: string;
   detectedLanguage?: string;
   targetLang: string;
-  quality?: "better";
 }
 
-type BetterState = { status: "working"; percent: number } | { status: "busy" | "too_long" } | null;
+/** A translation still being written: finished paragraphs are translated, the rest is original. */
+interface Progress {
+  percent: number;
+  htmlBody?: string;
+  textBody?: string;
+}
+
+/** How long to wait behind someone else's email before taking the quick translation. */
+const QUEUE_PATIENCE_MS = 15_000;
 
 const bannerStyle: React.CSSProperties = {
   // Quiet, like the rest of the reading pane: copper is kept for Send.
@@ -184,7 +186,7 @@ function LanguageMenu({
  * An email body with built-in translation: a slim banner offers to
  * translate mail written in another language, and the translation replaces
  * the body in place with its formatting kept. Translation runs on Zinq's own
- * LibreTranslate server, so the email never leaves Zinq.
+ * translation server, so the email never leaves Zinq.
  */
 export function TranslatableEmailBody({
   messageId,
@@ -224,10 +226,9 @@ export function TranslatableEmailBody({
   const [result, setResult] = useState<Translation | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
   const [always, setAlways] = useState<string[]>([]);
-  const [better, setBetter] = useState<BetterState>(null);
-  // Counts up to stop an older "Better translation" when the email or language changes.
-  const betterRun = useRef(0);
-  const tr = useTranslations("reader");
+  const [progress, setProgress] = useState<Progress | null>(null);
+  // Counts up to stop an older translation when the email or language changes.
+  const runRef = useRef(0);
 
   const nameOf = useCallback(
     (code?: string) => languages.find((l) => l.code === code)?.name || code || "",
@@ -236,8 +237,8 @@ export function TranslatableEmailBody({
 
   const translate = useCallback(
     async (lang: string, sourceOverride?: string) => {
-      betterRun.current++;
-      setBetter(null);
+      const run = ++runRef.current;
+      setProgress(null);
       setTarget(lang);
       window.localStorage.setItem(TARGET_KEY, lang);
       setShowOriginal(false);
@@ -256,36 +257,58 @@ export function TranslatableEmailBody({
       setPhase("loading");
       const src = sourceOverride || sourceRef.current;
       try {
-        const inBrowser = (allowDownload: boolean, ms: number): Promise<Translation | null> =>
-          withTimeout(
+        const ask = (quality: "better" | "fast") =>
+          fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              targetLang: lang,
+              quality,
+              ...(src && src !== "auto" ? { sourceLang: src } : {}),
+            }),
+          });
+        // Our strongest model takes a while, so its paragraphs are shown as they are written.
+        const best = async (): Promise<Translation | null> => {
+          const started = Date.now();
+          while (run === runRef.current) {
+            const res = await ask("better");
+            if (res.status !== 202) return res.ok ? ((await res.json()) as Translation) : null;
+            const p = (await res.json()) as { done: number; total: number; partial?: Omit<Progress, "percent"> };
+            if (run !== runRef.current) return null;
+            if (!p.total && Date.now() - started > QUEUE_PATIENCE_MS) return null;
+            setProgress({
+              percent: p.total ? Math.min(99, Math.round((100 * p.done) / p.total)) : 0,
+              ...p.partial,
+            });
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+          }
+          return null;
+        };
+        const quick = async (): Promise<Translation | null> => {
+          const res = await ask("fast");
+          return res.ok ? ((await res.json()) as Translation) : null;
+        };
+        const inBrowser = () =>
+          withTimeout<Translation>(
             translateEmailInBrowser({
               subject: subject || "",
               textBody: emailTextForTranslation(textBody, htmlBody),
               htmlBody: htmlBody?.trim() ? htmlBody : undefined,
               sourceLang: src || undefined,
               targetLang: lang,
-              allowDownload,
+              allowDownload: true,
             }),
-            ms
+            60_000
           );
-        const onServer = async (): Promise<Translation | null> => {
-          const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              targetLang: lang,
-              ...(src && src !== "auto" ? { sourceLang: src } : {}),
-            }),
-          });
-          return res.ok ? ((await res.json()) as Translation) : null;
-        };
 
-        // The browser when its language pack is already here, then Zinq's own server,
-        // then the browser with a download (also the only way for encrypted mailboxes).
-        const t =
-          (await inBrowser(false, 5_000)) ??
-          (await onServer().catch(() => null)) ??
-          (await inBrowser(true, 60_000));
+        // The next one only when the one before is busy, fails or can't take this email.
+        // Encrypted mailboxes always end up in the browser: the server can't read them.
+        let t = await best().catch(() => null);
+        for (const next of [quick, inBrowser]) {
+          if (t || run !== runRef.current) break;
+          t = await next().catch(() => null);
+        }
+        if (run !== runRef.current) return;
         if (!t) throw new Error("Translation failed");
         clientTranslationCache.set(cacheKey, t);
         setResult(t);
@@ -295,52 +318,15 @@ export function TranslatableEmailBody({
         }
         setPhase("done");
       } catch {
-        setPhase("error");
+        if (run === runRef.current) setPhase("error");
       }
     },
     [messageId, subject, textBody, htmlBody]
   );
 
-  /** The quick translation stays on screen while the server works on a stronger one. */
-  const improve = async () => {
-    const run = ++betterRun.current;
-    const lang = target;
-    const src = sourceRef.current;
-    setBetter({ status: "working", percent: 0 });
-    try {
-      while (run === betterRun.current) {
-        const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ targetLang: lang, quality: "better", ...(src && src !== "auto" ? { sourceLang: src } : {}) }),
-        });
-        if (run !== betterRun.current) return;
-        if (res.status === 202) {
-          const p = (await res.json()) as { done: number; total: number };
-          setBetter({ status: "working", percent: p.total ? Math.min(99, Math.round((100 * p.done) / p.total)) : 0 });
-          await new Promise((resolve) => setTimeout(resolve, 2000));
-          continue;
-        }
-        if (!res.ok) {
-          setBetter({ status: res.status === 413 ? "too_long" : "busy" });
-          return;
-        }
-        const done = (await res.json()) as Translation;
-        if (run !== betterRun.current) return;
-        clientTranslationCache.set(`${messageId}:${lang}`, done);
-        setResult(done);
-        setBetter(null);
-        return;
-      }
-    } catch {
-      if (run === betterRun.current) setBetter({ status: "busy" });
-    }
-  };
-
   useEffect(
     () => () => {
-      betterRun.current++;
-      setBetter(null);
+      runRef.current++;
     },
     [messageId]
   );
@@ -404,6 +390,8 @@ export function TranslatableEmailBody({
   };
 
   const translatedView = phase === "done" && result && !showOriginal;
+  const partial = phase === "loading" && (progress?.htmlBody || progress?.textBody) ? progress : null;
+  const shown = translatedView ? result : partial;
   const subjectShown = translatedView ? result.subject || null : null;
 
   useEffect(() => {
@@ -469,6 +457,9 @@ export function TranslatableEmailBody({
             <div className="leading-6">
               Translating{fromName ? ` from ${fromName}` : ""} to{" "}
               <strong className="font-semibold">{nameOf(target)}</strong>…
+              {progress && progress.percent > 0 && (
+                <span className="ml-1 tabular-nums text-[var(--env-muted)]">{progress.percent}%</span>
+              )}
             </div>
           )}
 
@@ -500,31 +491,6 @@ export function TranslatableEmailBody({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--env-muted)]">
-                {betterOffered && !showOriginal && result.quality !== "better" && (
-                  <>
-                    {better?.status === "working" ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                        {tr("betterWorking", { percent: better.percent })}
-                      </span>
-                    ) : better?.status === "too_long" ? (
-                      <span>{tr("betterTooLong")}</span>
-                    ) : (
-                      <>
-                        {better?.status === "busy" && <span>{tr("betterBusy")}</span>}
-                        <button
-                          type="button"
-                          onClick={() => void improve()}
-                          title={tr("betterHint")}
-                          className="font-semibold text-[var(--env-accent-ink,var(--env-accent))] hover:underline cursor-pointer"
-                        >
-                          {tr("betterTranslation")}
-                        </button>
-                      </>
-                    )}
-                    <span aria-hidden>·</span>
-                  </>
-                )}
                 <button
                   type="button"
                   onClick={() => setShowOriginal((v) => !v)}
@@ -570,12 +536,13 @@ export function TranslatableEmailBody({
       {banner}
       <OneTimeCodeCard subject={subject} textBody={textBody} htmlBody={htmlBody} />
       <div
-        className={phase === "loading" ? "opacity-40 transition-opacity" : "transition-opacity"}
+        className={phase === "loading" && !partial ? "opacity-40 transition-opacity" : "transition-opacity"}
         aria-busy={phase === "loading"}
       >
         <EmailBody
-          htmlBody={translatedView ? result.htmlBody || "" : htmlBody}
-          textBody={translatedView ? result.textBody : textBody}
+          messageId={messageId}
+          htmlBody={shown ? shown.htmlBody || "" : htmlBody}
+          textBody={shown ? shown.textBody || "" : textBody}
           isDark={isDark}
           themeId={themeId}
           autoShowRemote={autoShowRemote}

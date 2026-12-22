@@ -322,12 +322,7 @@
     "openAnyway": "Open anyway",
     "emailContent": "Email content",
     "hideEarlierMessages": "Hide earlier messages",
-    "showEarlierMessages": "Show earlier messages",
-    "betterTranslation": "Better translation",
-    "betterWorking": "Improving translation… {percent}%",
-    "betterTooLong": "This email is too long for the better translation.",
-    "betterBusy": "The better translation is busy. Try again in a minute.",
-    "betterHint": "Slower, but more accurate"
+    "showEarlierMessages": "Show earlier messages"
   },
   "settings": {
     "askForAnotherAddress": "Ask for another address",

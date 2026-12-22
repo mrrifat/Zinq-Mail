@@ -61,8 +61,8 @@ class RunTests(unittest.TestCase):
 
     def test_bold_is_not_the_main_style(self):
         doc = lxml_html.fromstring("<p>Hi <b>a very long bold part here</b></p>")
-        runs, _ = collect(doc, server.should_skip_segment)
-        self.assertEqual(runs[0].chains[0], ())
+        items = collect(doc, server.should_skip_segment)
+        self.assertEqual(items[0].chains[0], ())
 
     def test_sentences(self):
         text = "Dr. Smith called. Write to a.b@c.com today! \u4f60\u597d\u3002\u518d\u89c1"
@@ -89,6 +89,30 @@ class BetterTests(unittest.TestCase):
         engine = fake_engine(lambda text: text.upper().replace("X1>", "x1>"))
         res = self.ask(engine, {"q": '<p>ver <a href="u">la factura</a> hoy</p>', "format": "html"})
         self.assertEqual(res.json()["translatedText"], '<p>VER <a href="u">LA FACTURA</a> HOY</p>')
+
+    def test_shows_finished_paragraphs_in_reading_order(self):
+        page = '<div><p>uno</p><p>ver <b>dos</b> aqui</p><p>tres</p></div>'
+        seen = []
+        engine = fake_engine(lambda text: text.upper().replace("X1>", "x1>"))
+        ask = engine.translate_runs
+
+        def spy(job, runs, src, tgt, name, show):
+            def watch(done):
+                seen.append(show(done))
+                return seen[-1]
+            return ask(job, runs, src, tgt, name, watch)
+
+        engine.translate_runs = spy
+        self.ask(engine, {"q": page, "format": "html"})
+        self.assertEqual(seen, [
+            '<div><p>UNO</p><p>ver <b>dos</b> aqui</p><p>tres</p></div>',
+            '<div><p>UNO</p><p>VER <b>DOS</b> AQUI</p><p>tres</p></div>',
+        ])
+
+    def test_subject_and_plain_lines(self):
+        engine = fake_engine(str.upper)
+        reply = self.ask(engine, {"q": "uno\n\ndos", "subject": "Hola"})
+        self.assertEqual(reply.json(), {"translatedSubject": "HOLA", "translatedText": "UNO\n\nDOS"})
 
     def test_lost_markers_and_changed_addresses_use_the_quick_translation(self):
         engine = fake_engine(lambda text: "no marker")

@@ -234,15 +234,17 @@ def _build(parent: Any, before: int, count: int, texts: list[tuple[str, tuple[An
     return HtmlRun(Run(raw[start:end], keys[start:end]), raw[:start], raw[end:], parent, before, count, chains)
 
 
-def collect(doc: Any, skip: Any) -> tuple[list[HtmlRun], list[tuple[Any, str]]]:
-    """Formatted runs, and single text slots as (element, "text" or "tail")."""
-    runs: list[HtmlRun] = []
-    slots: list[tuple[Any, str]] = []
+Slot = tuple[Any, str]
+
+
+def collect(doc: Any, skip: Any) -> list[HtmlRun | Slot]:
+    """In reading order: formatted runs, and single text slots as (element, "text" or "tail")."""
+    items: list[HtmlRun | Slot] = []
 
     def add_slot(el: Any, attr: str) -> None:
         value = getattr(el, attr)
         if value and value.strip() and not skip(value.strip()):
-            slots.append((el, attr))
+            items.append((el, attr))
 
     def walk(el: Any) -> None:
         if _tag(el) in SKIP_HTML_TAGS or not _tag(el):
@@ -264,7 +266,7 @@ def collect(doc: Any, skip: Any) -> tuple[list[HtmlRun], list[tuple[Any, str]]]:
                     texts.append((child.tail, ()))
             run = _build(el, before, len(group), texts) if sum(1 for t, _ in texts if _letters(t)) > 1 else None
             if run:
-                runs.append(run)
+                items.append(run)
             else:
                 add_slot(anchor, attr)
                 for child in group:
@@ -278,7 +280,7 @@ def collect(doc: Any, skip: Any) -> tuple[list[HtmlRun], list[tuple[Any, str]]]:
             before = end
 
     walk(doc)
-    return runs, slots
+    return items
 
 
 def rebuild(target: HtmlRun, pieces: list[Piece]) -> None:

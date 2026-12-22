@@ -161,7 +161,8 @@ export async function POST(
     if (parsed.quality === "better") {
       const better = await translateEmailBetter(input);
       if (better.status === "pending") {
-        return NextResponse.json({ pending: true, done: better.done, total: better.total }, { status: 202 });
+        const { done, total, partial } = better;
+        return NextResponse.json({ pending: true, done, total, partial }, { status: 202 });
       }
       if (better.status !== "done") {
         return NextResponse.json({ error: better.status }, { status: better.status === "too_long" ? 413 : 503 });
