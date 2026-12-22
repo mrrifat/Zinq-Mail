@@ -14,6 +14,8 @@ export interface VisualEditorHandle {
   format(kind: FormatKind): void;
   /** Font, text size, text colour or highlight on the selection. */
   style(kind: "font" | "size" | "color" | "highlight", value: string): void;
+  /** Puts a link with its own words where the cursor is. */
+  insertLink(label: string, url: string): void;
   /** Types text (an emoji) where the cursor is. */
   insertText(text: string): void;
   /** Puts a picture where the cursor is. */
@@ -152,6 +154,13 @@ export const VisualEditor = forwardRef<
       else if (kind === "size") document.execCommand("fontSize", false, value);
       else if (kind === "color") document.execCommand("foreColor", false, value);
       else document.execCommand("hiliteColor", false, value);
+      emit();
+    },
+    insertLink(label, url) {
+      restore();
+      if (!/^https?:\/\/\S+$/i.test(url)) return;
+      const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+      document.execCommand("insertHTML", false, `<a href="${esc(url)}">${esc(label)}</a>&nbsp;`);
       emit();
     },
     insertText(text) {

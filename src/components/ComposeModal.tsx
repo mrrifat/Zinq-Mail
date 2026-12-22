@@ -41,6 +41,8 @@ import {
   Highlighter,
   Minus,
   Table as TableIcon,
+  Archive,
+  CalendarPlus,
 } from "lucide-react";
 import { clockAtOffset, formatOffset, isNightAt, nextHourAtOffset } from "@/lib/mail/recipient-time";
 import { formatFileSize } from "@/lib/mail/files-view";
@@ -131,6 +133,8 @@ interface ComposeModalProps {
   onClose: () => void;
   onSent: (summary: string) => void;
   onUndoPending?: (payload: UndoPendingPayload) => void;
+  /** Send & archive: moves the conversation being answered to Archive. */
+  onArchiveThread?: (threadId: string) => void;
 }
 
 interface AttachmentDraft {
@@ -187,6 +191,7 @@ export function ComposeModal({
   initial,
   onClose,
   onSent,
+  onArchiveThread,
   onUndoPending,
 }: ComposeModalProps) {
   const t = useTranslations("compose");
@@ -215,6 +220,8 @@ export function ComposeModal({
     };
   }, []);
   const [showFormatting, setShowFormatting] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const archiveAfterRef = useRef(false);
   const [formatMenu, setFormatMenu] = useState<"" | "emoji" | "color" | "highlight">("");
   // The visual editor's formatted HTML of what was typed, with the text it belongs to.
   const richRef = useRef<{ text: string; html: string } | null>(null);
@@ -628,6 +635,33 @@ export function ComposeModal({
   const shownBody = hiddenSig ? hiddenSig.shown : body;
   const setShownBody = (next: string) => setBody(hiddenSig ? hiddenSig.restore(next) : next);
 
+  // Which saved signature is in the message now ("" for none or one typed by hand).
+  const activeSignatureId =
+    signatures.find((sig) => sig.content.trim() && body.includes(`\n\n--\n${sig.content.trim()}`))?.id || "";
+
+  function chooseSignature(id: string) {
+    const next = signatures.find((sig) => sig.id === id)?.content.trim() || "";
+    const prev = lastAppliedSigRef.current;
+    setBody((current) => swapSignature(current, prev, next));
+    lastAppliedSigRef.current = next;
+  }
+
+  /** Puts a link to the person's booking page where the cursor is. */
+  async function insertBookingLink() {
+    const d = await fetch("/api/calendar/booking", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    const slug = d?.page?.enabled && d.page.slug ? String(d.page.slug) : "";
+    if (!slug) {
+      if (window.confirm(t("noBookingPage"))) window.open("/booking", "_blank", "noopener");
+      return;
+    }
+    const url = `${window.location.origin}/book/${slug}`;
+    const label = t("bookATimeWithMe");
+    if (visualEditor) editorRef.current?.insertLink(label, url);
+    else insertAtCursor(`[${label}](${url})`);
+  }
+
   function insertAtCursor(text: string) {
     const el = textareaRef.current;
     const at = el ? el.selectionStart : shownBody.length;
@@ -695,7 +729,7 @@ export function ComposeModal({
           bcc: parseEmailList(bcc),
           subject: subject.trim() || "(No subject)",
           textBody: body,
-          htmlBody: "",
+          htmlBody: `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6">${buildHtmlBody(false)}</div>`,
           inReplyTo: initial?.inReplyTo,
           threadId: initial?.threadId,
           draftId: draftIdRef.current,
@@ -708,6 +742,7 @@ export function ComposeModal({
           const data = await res.json().catch(() => ({}));
           if (data?.draftId) draftIdRef.current = data.draftId;
           if (filesChanged) savedFilesKeyRef.current = filesKey;
+          setSavedAt(new Date());
         })
         .catch(() => undefined)
         .finally(() => {
@@ -733,6 +768,28 @@ export function ComposeModal({
     window.addEventListener("zinq:compose-close", onCloseRequest);
     return () => window.removeEventListener("zinq:compose-close", onCloseRequest);
   }, []);
+
+  /** The email as HTML: formatted text, signature, quoted email. Autosave leaves pictures as tokens. */
+  function buildHtmlBody(withImages: boolean): string {
+    // A designed signature goes out as its HTML when its text is still in the body untouched.
+    const sigText = lastAppliedSigRef.current;
+    const designedSig = signatures.find((s) => s.design && s.design.style !== "plain" && s.content.trim() === sigText);
+    const designedHtml = signatureHtml(designedSig?.design);
+    const designed = designedHtml ? { text: sigText, html: designedHtml } : undefined;
+    // Formatting from the visual editor is used when its text is still what is in the message.
+    const rich =
+      visualEditor && richRef.current && richRef.current.text === visualOwnText && body.startsWith(visualOwnText)
+        ? richRef.current.html
+        : "";
+    const ownLen = rich ? visualOwnText.length : 0;
+    const rest = body.slice(ownLen);
+    const restHtml =
+      (initial?.forwardHtml && initial.quotedText
+        ? composeForwardHtml(rest, { quotedText: initial.quotedText, html: initial.forwardHtml }, designed)
+        : null) ?? composeTextToHtml(rest, designed);
+    const html = rich ? `${OWN_START}${rich}${OWN_END}${restHtml}` : restHtml;
+    return withImages ? applyInlineImagesHtml(html, inlineImages) : html;
+  }
 
   async function handleSubmit(isDraft = false, sendAt?: string, skipChecks = false) {
     setError("");
@@ -773,26 +830,7 @@ export function ComposeModal({
     setShowScheduleMenu(false);
     if (autosaveRef.current) await autosaveRef.current;
     try {
-      // A designed signature goes out as its HTML when its text is still in the body untouched.
-      const sigText = lastAppliedSigRef.current;
-      const designedSig = signatures.find((s) => s.design && s.design.style !== "plain" && s.content.trim() === sigText);
-      const designedHtml = signatureHtml(designedSig?.design);
-      const designed = designedHtml ? { text: sigText, html: designedHtml } : undefined;
-      // Formatting from the visual editor is used when its text is still what is in the message.
-      const rich =
-        visualEditor && richRef.current && richRef.current.text === visualOwnText && body.startsWith(visualOwnText)
-          ? richRef.current.html
-          : "";
-      const ownLen = rich ? visualOwnText.length : 0;
-      const rest = body.slice(ownLen);
-      const restHtml =
-        (initial?.forwardHtml && initial.quotedText
-          ? composeForwardHtml(rest, { quotedText: initial.quotedText, html: initial.forwardHtml }, designed)
-          : null) ?? composeTextToHtml(rest, designed);
-      const htmlBody = applyInlineImagesHtml(
-        rich ? `${OWN_START}${rich}${OWN_END}${restHtml}` : restHtml,
-        inlineImages
-      );
+      const htmlBody = buildHtmlBody(true);
 
       const useUndo = !isDraft && !sendAt && undoSendSeconds > 0 && Boolean(onUndoPending);
 
@@ -826,6 +864,7 @@ export function ComposeModal({
         setError(data.error || "Failed to send email");
         return;
       }
+      if (!isDraft && archiveAfterRef.current && initial?.threadId) onArchiveThread?.(initial.threadId);
 
       if (isDraft) {
         onSent("Draft saved");
@@ -855,6 +894,7 @@ export function ComposeModal({
     } catch {
       setError("Network error while sending");
     } finally {
+      archiveAfterRef.current = false;
       setSending(false);
       sendingRef.current = false;
     }
@@ -1358,6 +1398,32 @@ export function ComposeModal({
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
+                onClick={() => void insertBookingLink()}
+                className="shrink-0 p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                title={t("insertBookingLink")}
+                aria-label={t("insertBookingLink")}
+              >
+                <CalendarPlus className="h-3.5 w-3.5" />
+              </button>
+              {signatures.length > 0 && (
+                <select
+                  aria-label={t("signature")}
+                  title={t("signature")}
+                  value={activeSignatureId}
+                  onChange={(e) => chooseSignature(e.target.value)}
+                  className="shrink-0 h-7 max-w-[9rem] rounded-md border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
+                >
+                  <option value="">{t("noSignature")}</option>
+                  {signatures.map((sig) => (
+                    <option key={sig.id} value={sig.id}>
+                      {sig.content.trim().split("\n")[0].slice(0, 40) || t("signature")}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setFormatMenu((m) => (m === "emoji" ? "" : "emoji"))}
                 aria-expanded={formatMenu === "emoji"}
                 className="shrink-0 p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
@@ -1478,6 +1544,19 @@ export function ComposeModal({
                     }}
                     className="absolute left-0 bottom-full mb-2 w-64 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-2 z-50 space-y-1"
                   >
+                    {initial?.threadId && onArchiveThread && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          archiveAfterRef.current = true;
+                          void handleSubmit(false);
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Archive className="h-3.5 w-3.5 text-[var(--env-muted)]" />
+                        {t("sendAndArchive")}
+                      </button>
+                    )}
                     <div className="px-2 py-1 text-[12px] font-medium text-[var(--env-muted)] flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5" />{t("scheduleSend")}</div>
                     {showTheirTime && (
@@ -1549,6 +1628,11 @@ export function ComposeModal({
                 )}
               </div>
 
+              {savedAt && (
+                <span className="text-[11.5px] text-[var(--env-muted)] tabular-nums" aria-live="polite">
+                  {t("draftSavedAt", { time: savedAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) })}
+                </span>
+              )}
               {showTheirTime && isNightAt(theirOffset!) && !showScheduleMenu && (
                 <button
                   type="button"

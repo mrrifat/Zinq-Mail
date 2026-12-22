@@ -299,7 +299,14 @@
     "sans": "Sans",
     "serif": "Serif",
     "wide": "Wide",
-    "mono": "Mono"
+    "mono": "Mono",
+    "sendAndArchive": "Send & archive",
+    "insertBookingLink": "Insert booking link",
+    "signature": "Signature",
+    "noSignature": "No signature",
+    "noBookingPage": "You don't have a booking page yet. Set one up now?",
+    "bookATimeWithMe": "Book a time with me",
+    "draftSavedAt": "Saved {time}"
   },
   "reader": {
     "seeWhoWasTrackingThis": "See who was tracking this email",

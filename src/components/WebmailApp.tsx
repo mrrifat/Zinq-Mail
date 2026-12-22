@@ -5985,6 +5985,10 @@ export function WebmailApp({
             showToast(summary);
             fetchMessages();
           }}
+          onArchiveThread={(threadId) => {
+            const row = messages.find((m) => m.thread_id === threadId);
+            if (row) void moveRowsTo([row.id], "archive", "Archived");
+          }}
           onUndoPending={(payload) => {
             setComposeOpen(false);
             setUndoState({ ...payload, remaining: payload.undoSeconds });
