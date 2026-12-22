@@ -1185,19 +1185,95 @@ export function WebmailApp({
     showToast(res?.ok ? "Added to Tasks" : data?.error || "Could not add the task");
   }
 
-  // A link from the Tasks page (/?message=<id>) opens that email.
+  // The open email is part of the address (/?message=<id>), so the browser or
+  // phone Back button closes it and a refresh keeps it open.
+  const urlMessageRef = useRef("");
+  useEffect(() => {
+    if (selectedId === urlMessageRef.current) return;
+    const wasOpen = Boolean(urlMessageRef.current);
+    urlMessageRef.current = selectedId;
+    if (selectedId) {
+      const url = `${window.location.pathname}?message=${encodeURIComponent(selectedId)}`;
+      if (wasOpen) window.history.replaceState({ zinqReader: true }, "", url);
+      else window.history.pushState({ zinqReader: true }, "", url);
+    } else if (window.history.state?.zinqReader) {
+      window.history.back();
+    }
+  }, [selectedId]);
+
+  // On phones the editor covers the screen, so Back closes it (and saves the draft).
+  const composeInHistoryRef = useRef(false);
+  useEffect(() => {
+    if (composeOpen && !composeInHistoryRef.current) {
+      if (!window.matchMedia("(max-width: 767px)").matches) return;
+      composeInHistoryRef.current = true;
+      window.history.pushState({ zinqCompose: true }, "");
+    } else if (!composeOpen && composeInHistoryRef.current) {
+      composeInHistoryRef.current = false;
+      if (window.history.state?.zinqCompose) window.history.back();
+    }
+  }, [composeOpen]);
+
+  const onHistoryBackRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    onHistoryBackRef.current = () => {
+      if (composeOpen && composeInHistoryRef.current && !window.history.state?.zinqCompose) {
+        window.dispatchEvent(new Event("zinq:compose-close"));
+      }
+      const id = new URLSearchParams(window.location.search).get("message") || "";
+      if (id === urlMessageRef.current) return;
+      urlMessageRef.current = id;
+      if (id) {
+        void openMessageById(id);
+      } else {
+        setSelectedId("");
+        setDetail(null);
+      }
+    };
+  });
+  useEffect(() => {
+    const onPopState = () => onHistoryBackRef.current();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    const onOffline = () => showToast("You are offline. Changes won't be saved until you reconnect.");
+    const onOnline = () => {
+      showToast("Back online");
+      void fetchMessages();
+    };
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A refresh, or a link from the Tasks page (/?message=<id>), opens that email.
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("message");
     if (!id) return;
-    window.history.replaceState(null, "", window.location.pathname);
+    const clearUrl = () => window.history.replaceState(null, "", window.location.pathname);
+    if (window.history.state?.zinqReader) urlMessageRef.current = id;
+    else clearUrl();
     fetch(`/api/messages/${encodeURIComponent(id)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!d?.message) return;
+        if (!d?.message) {
+          urlMessageRef.current = "";
+          clearUrl();
+          return;
+        }
         setSelectedId(d.message.id);
         setDetail(d);
       })
-      .catch(() => {});
+      .catch(() => {
+        urlMessageRef.current = "";
+        clearUrl();
+      });
   }, []);
 
   // An email link clicked elsewhere (/?mailto=mailto:...) opens a new email.
@@ -1596,6 +1672,9 @@ export function WebmailApp({
       const res = await fetch(`/api/messages/${id}`);
       if (res.ok) setDetail(await res.json());
       else showToast("Could not open that email");
+    } catch {
+      showToast("Could not open that email. Check your connection.");
+      setSelectedId("");
     } finally {
       setLoadingDetail(false);
     }
@@ -1675,7 +1754,13 @@ export function WebmailApp({
             if (sr?.replies) setSmartReplies(sr.replies);
           })
           .catch(() => {});
+      } else {
+        showToast("Could not open that email");
+        setSelectedId("");
       }
+    } catch {
+      showToast("Could not open that email. Check your connection.");
+      setSelectedId("");
     } finally {
       setLoadingDetail(false);
     }
@@ -4281,7 +4366,13 @@ export function WebmailApp({
                         </span>
                       </div>
                       <div
-                        role="button"
+                        role="article"
+                        aria-label={[
+                          unread ? t("unread") : "",
+                          msg.folder === "sent" ? `To: ${msg.to_emails.join(", ")}` : msg.from_name || msg.from_email,
+                          msg.subject,
+                          formatListDate(msg.created_at, timeFormat),
+                        ].filter(Boolean).join(", ")}
                         tabIndex={0}
                         onTouchStart={(e) => onRowTouchStart(e, msg.id)}
                         onTouchMove={onRowTouchMove}
@@ -4310,7 +4401,7 @@ export function WebmailApp({
                           openMessage(msg);
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") openMessage(msg);
+                          if (e.key === "Enter" && e.target === e.currentTarget) openMessage(msg);
                         }}
                         style={
                           isSelected || isChecked
@@ -4446,7 +4537,7 @@ export function WebmailApp({
                             {unread && (
                               <span
                                 className="sl-bg-brand size-2 shrink-0 self-center rounded-full"
-                                aria-label={t("unread")}
+                                aria-hidden
                               />
                             )}
                             <div
@@ -4609,10 +4700,10 @@ export function WebmailApp({
                                 e.stopPropagation();
                                 patchMessage(msg.id, { isStarred: !msg.is_starred });
                               }}
-                              className={`shrink-0 -mr-0.5 p-0.5 rounded transition ${
+                              className={`shrink-0 -mr-0.5 p-0.5 [@media(hover:none)]:-my-2 [@media(hover:none)]:-mr-2 [@media(hover:none)]:p-2.5 rounded transition ${
                                 msg.is_starred
                                   ? ""
-                                  : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+                                  : "opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 focus:opacity-100"
                               }`}
                               title={msg.is_starred ? t("unstar") : t("star")}
                               aria-label={msg.is_starred ? t("unstar") : t("star")}

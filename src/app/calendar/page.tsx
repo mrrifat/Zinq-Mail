@@ -429,6 +429,7 @@ export default function CalendarPage() {
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/"
+            aria-label="Inbox"
             style={{
               backgroundColor: "var(--env-canvas-bg)",
               borderColor: "var(--env-card-border)",

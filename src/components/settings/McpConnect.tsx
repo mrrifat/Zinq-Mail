@@ -246,7 +246,7 @@ export function McpConnect({
             </Step>
             <Step n={2}>{tr("chooseAddCustomConnectorName")}</Step>
             <Step n={3}>{tr("clickAddThenConnectAnd")}</Step>
-            <p className="pl-6 text-xs text-[var(--env-muted)]">{tr("worksInClaudeOnThe")}</p>
+            <li className="list-none pl-6 text-xs text-[var(--env-muted)]">{tr("worksInClaudeOnThe")}</li>
           </ol>
         )}
 
@@ -268,7 +268,7 @@ export function McpConnect({
             </Step>
             <Step n={2}>{tr("underAppsAndConnectorsCreate")}</Step>
             <Step n={3}>{tr("chooseOauthSignInSave")}</Step>
-            <p className="pl-6 text-xs text-[var(--env-muted)]">{tr("ifYouDonTSee")}</p>
+            <li className="list-none pl-6 text-xs text-[var(--env-muted)]">{tr("ifYouDonTSee")}</li>
           </ol>
         )}
 

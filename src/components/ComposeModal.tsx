@@ -192,6 +192,28 @@ export function ComposeModal({
   const t = useTranslations("compose");
   const [minimized, setMinimized] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  // On phones the editor fills the space above the keyboard. iPhone Safari
+  // slides the keyboard over fixed windows, so the visible area is measured.
+  const [phoneView, setPhoneView] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const phone = window.matchMedia("(max-width: 767px)");
+    const measure = () => {
+      if (!phone.matches) return setPhoneView(null);
+      if (vv.scale > 1.01) return; // pinch-zoomed: leave the window as it is
+      setPhoneView({ top: vv.offsetTop, height: vv.height });
+    };
+    measure();
+    vv.addEventListener("resize", measure);
+    vv.addEventListener("scroll", measure);
+    phone.addEventListener("change", measure);
+    return () => {
+      vv.removeEventListener("resize", measure);
+      vv.removeEventListener("scroll", measure);
+      phone.removeEventListener("change", measure);
+    };
+  }, []);
   const [showFormatting, setShowFormatting] = useState(false);
   const [formatMenu, setFormatMenu] = useState<"" | "emoji" | "color" | "highlight">("");
   // The visual editor's formatted HTML of what was typed, with the text it belongs to.
@@ -628,6 +650,17 @@ export function ComposeModal({
   const visualOwnText = (visualQuoteAt === -1 ? shownBody : shownBody.slice(0, visualQuoteAt)).replace(/\n+$/, "");
   const visualQuoted = visualQuoteAt === -1 ? "" : shownBody.slice(visualQuoteAt);
 
+  // Replies already know who they go to, so the cursor starts above the quote.
+  useEffect(() => {
+    if (!initial?.to) return;
+    if (editorRef.current) return editorRef.current.focus();
+    const area = textareaRef.current;
+    if (!area) return;
+    area.focus();
+    if (!initial.draftId) area.setSelectionRange(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Closing with the X or Escape keeps the work: anything typed is saved to Drafts.
   const [initialBody] = useState(body);
   const isDirty =
@@ -832,13 +865,14 @@ export function ComposeModal({
       style={{
         backgroundColor: "var(--env-card-bg)",
         borderColor: "var(--env-card-border)",
+        ...(phoneView && !minimized ? { top: phoneView.top, height: phoneView.height } : {}),
       }}
       className={`zinq-popover origin-bottom-right fixed z-50 border shadow-[0_8px_24px_rgba(17,24,39,0.12)] flex flex-col overflow-hidden text-[#111827] dark:text-[#EEF1EA] ${
         expanded
-          ? "inset-6 rounded-xl"
+          ? "inset-0 md:inset-6 md:rounded-xl"
           : minimized
             ? "bottom-0 right-6 w-80 rounded-t-xl"
-            : "bottom-0 right-4 sm:right-8 w-[calc(100vw-2rem)] sm:w-[600px] h-[560px] rounded-t-xl"
+            : "max-md:inset-0 max-md:border-0 md:bottom-0 md:right-8 md:w-[600px] md:h-[560px] md:max-h-[calc(100dvh-1rem)] md:rounded-t-xl"
       } ${dragOver ? "ring-2 ring-[var(--env-accent)]" : ""}`}
       onDragOver={(e) => {
         if (!Array.from(e.dataTransfer.types).includes("Files")) return;
@@ -943,6 +977,7 @@ export function ComposeModal({
               <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">{t("to")}</span>
               <EmailAutocompleteInput
                 ariaLabel="To recipients"
+                focusOnMount={!initial?.to}
                 value={to}
                 onChange={setTo}
                 placeholder="recipient@example.com"
@@ -986,6 +1021,7 @@ export function ComposeModal({
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder={t("subject")}
+                aria-label={t("subject")}
                 className="flex-1 bg-transparent text-[14px] font-semibold text-[var(--env-text)] dark:text-white focus:outline-none"
               />
               {pgpWillEncrypt && (
@@ -1002,7 +1038,7 @@ export function ComposeModal({
           </div>
 
           {error && (
-            <div className="mx-4 mt-2 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
+            <div role="alert" className="mx-4 mt-2 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
               {error}
             </div>
           )}
@@ -1072,6 +1108,7 @@ export function ComposeModal({
               }
             }}
             placeholder={t("writeYourMessage")}
+            aria-label={t("writeYourMessage")}
             className="flex-1 w-full p-4 bg-transparent text-sm text-[var(--env-text)] resize-none focus:outline-none leading-relaxed"
           />
           )}

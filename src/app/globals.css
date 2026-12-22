@@ -311,6 +311,16 @@
   }
 }
 
+/* iPhone Safari zooms the whole page when a focused field is under 16px. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+}
+
 @layer base {
   :focus-visible {
     outline: 2px solid var(--env-accent);
@@ -492,7 +502,7 @@ select {
   --sl-fg: oklch(0.21 0.032 264.7);
   --sl-card: oklch(1 0 0);
   --sl-muted: oklch(0.955 0.006 264.5);
-  --sl-muted-fg: oklch(0.551 0.023 264.4);
+  --sl-muted-fg: oklch(0.52 0.023 264.4);
   --sl-accent: oklch(0.955 0.006 264.5);
   --sl-ink-secondary: oklch(0.446 0.026 256.8);
   --sl-line-subtle: oklch(0.955 0.006 264.5);
