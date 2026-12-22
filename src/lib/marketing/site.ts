@@ -22,3 +22,15 @@ function resolveSiteUrl(): string {
 }
 
 export const SITE_URL = resolveSiteUrl();
+
+/** Whether a host is ours: the site's domain, or the one webmail runs on, or anything under them. */
+export function isOwnSiteHost(host: string): boolean {
+  return [SITE_URL, process.env.ZINQ_WEBMAIL_URL, process.env.NEXT_PUBLIC_APP_URL].some((url) => {
+    try {
+      const own = new URL(url || "").hostname.toLowerCase().replace(/^(www|mail|app|webmail)\./, "");
+      return host === own || host.endsWith(`.${own}`);
+    } catch {
+      return false;
+    }
+  });
+}

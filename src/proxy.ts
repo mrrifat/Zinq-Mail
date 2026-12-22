@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AFFILIATE_COOKIE_DAYS, cleanAffiliateCode, REF_COOKIE, REF_QUERY_PARAMS, refCookieDomain } from "@/lib/cloud/affiliate-config";
 import { isFreeDomain } from "@/lib/free/constants";
+import { isCloudEdition } from "@/lib/edition";
+import { isOwnSiteHost } from "@/lib/marketing/site";
 import { GATE_COOKIE, isGateTokenValid, isNoIndex, isOpenPath, isSiteLocked, publicOrigin } from "@/lib/site/gate";
 
 const DAV_CUSTOM_METHODS = new Set(["PROPFIND", "REPORT", "MKCOL"]);
@@ -34,6 +36,14 @@ function webmailHost(): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * mail.<customer domain>: a company's own sign-in address on Zinq Cloud, which
+ * stays on its own name. Caddy only has certificates for the ones we allow.
+ */
+function isCustomerWebmailHost(host: string): boolean {
+  return isCloudEdition() && host.startsWith("mail.") && !isOwnSiteHost(host);
 }
 
 /** Paths mail apps and other servers still use on the mail host. */
@@ -178,7 +188,7 @@ async function route(req: NextRequest): Promise<NextResponse> {
   // Browser pages on mail.<domain> move to the webmail host when it differs
   // (mail.zinqmail.com -> app.zinqmail.com). Mail-app and API paths stay.
   const webmail = webmailHost();
-  if (webmail && host !== webmail && host.startsWith("mail.") && !isMailHostServicePath(pathname)) {
+  if (webmail && host !== webmail && host.startsWith("mail.") && !isCustomerWebmailHost(host) && !isMailHostServicePath(pathname)) {
     return NextResponse.redirect(`https://${webmail}${pathname}${req.nextUrl.search}`, 308);
   }
 

@@ -2,13 +2,16 @@
 
 import { useState } from "react";
 import { companyColours, normalizeHex } from "@/lib/company-colour";
-import { ActionButton, Notice, buttonClass, fieldClass } from "./settings/SettingsUi";
+import { ActionButton, Notice, StatusPill, buttonClass, fieldClass } from "./settings/SettingsUi";
 
 export interface BrandingState {
   logoDataUrl: string;
   logoDarkDataUrl: string;
   accent: string;
   lookAllowed: boolean;
+  /** mail.<domain> for each verified domain, and whether its DNS record points at Zinq yet. */
+  signInAddresses?: Array<{ host: string; ready: boolean }>;
+  cnameTarget?: string;
 }
 
 export type BrandingPatch = Partial<Pick<BrandingState, "logoDataUrl" | "logoDarkDataUrl" | "accent">>;
@@ -198,6 +201,36 @@ export function CompanyBrandingCard({
                 <Preview hex={hex} dark />
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {lookAllowed && Boolean(branding.signInAddresses?.length) && (
+        <div className={rowClass}>
+          <div>
+            <div className="text-[14px] font-semibold">Your own sign-in address</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">
+              Your team opens their mail at your address and sees your logo when they sign in. Passkeys only work at app.zinqmail.com.
+            </div>
+          </div>
+          <div className="md:col-span-2 space-y-3">
+            {branding.signInAddresses!.map(({ host, ready }) => (
+              <div key={host} className="rounded-xl bg-[var(--sl-muted)] p-3 text-[13px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  {ready ? (
+                    <a href={`https://${host}`} target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--env-accent-ink)] hover:underline">{host}</a>
+                  ) : (
+                    <span className="font-medium">{host}</span>
+                  )}
+                  <StatusPill tone={ready ? "ok" : "neutral"}>{ready ? "Ready" : "Not set up"}</StatusPill>
+                </div>
+                {!ready && (
+                  <p className="mt-1.5 text-[12.5px] text-[var(--env-muted)]">
+                    To use it, add a CNAME record named <code className="font-mono">mail</code> with the value{" "}
+                    <code className="font-mono break-all">{branding.cnameTarget}</code> where you manage your domain. If a mail record already exists for something else, leave it as it is.
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}

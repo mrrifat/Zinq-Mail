@@ -110,6 +110,12 @@ export function passkeyRpId(hostname: string, siteUrl: string = SITE_URL): strin
   return hostname;
 }
 
+/** Browsers refuse a passkey on a host outside its domain, such as a company's own mail.<domain> address. */
+export function passkeysWorkOn(hostname: string): boolean {
+  const rpId = passkeyRpId(hostname);
+  return hostname === rpId || hostname.endsWith(`.${rpId}`);
+}
+
 /** Relying party for the host the browser is on. */
 export function relyingParty(req: NextRequest): { rpID: string; origin: string; rpName: string } {
   const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host).split(",")[0].trim();

@@ -902,6 +902,7 @@
     "ifAPasskeyStopsWorking": "If a passkey stops working, remove it and add it again.",
     "waitingForYourDevice": "Waiting for your device...",
     "addAnotherPasskey": "Add another passkey",
+    "passkeysNotOnThisAddress": "Passkeys can't be added at your company's own sign-in address. Add one at app.zinqmail.com.",
     "thisBrowserDoesnTSupport": "This browser doesn't support passkeys.",
     "done": "Done",
     "backupCodes": "Backup codes",

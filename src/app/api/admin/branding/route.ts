@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { customAddressPointsHere, customWebmailOrg, webmailCnameTarget } from "@/lib/custom-webmail";
 import { normalizeHex } from "@/lib/company-colour";
 import {
   canUseCompanyLook,
@@ -28,7 +29,19 @@ export async function GET() {
   const orgId = actor.org_id || "org-default";
   const db = getDb();
   const branding = getOrgBranding(db, orgId);
+  const verified = db
+    .prepare("SELECT name FROM domains WHERE org_id = ? AND verified = 1 ORDER BY created_at ASC")
+    .all(orgId) as Array<{ name: string }>;
+  const signInAddresses = await Promise.all(
+    verified
+      .map((d) => `mail.${d.name.toLowerCase()}`)
+      .filter((host) => customWebmailOrg(db, host) === orgId)
+      .slice(0, 10)
+      .map(async (host) => ({ host, ready: await customAddressPointsHere(host) }))
+  );
   return NextResponse.json({
+    signInAddresses,
+    cnameTarget: webmailCnameTarget(),
     ...getOrgLook(db, orgId),
     lookAllowed: canUseCompanyLook(db, orgId),
     logoDataUrl: branding.logoDataUrl,

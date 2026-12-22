@@ -1,13 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { runInNewContext } from "node:vm";
 import { DatabaseSync } from "node:sqlite";
+import { NextRequest } from "next/server";
 
 import { companyColours, contrast, normalizeHex } from "../src/lib/company-colour";
 import { setCompanyColourOn, type CompanyBranding } from "../src/lib/company-look";
 import { APPEARANCE_BOOT } from "../src/lib/appearance-boot";
 import { applyStarlightAppearance, resolveStarlightPalette, setPureBlack, syncCompanyBranding } from "../src/lib/themes";
+import { customWebmailOrg } from "../src/lib/custom-webmail";
+import { passkeysWorkOn } from "../src/lib/security/passkeys";
+import { proxy } from "../src/proxy";
 import { BRANDING_PLANS, canUseCompanyLook, companyBrandingFor, getOrgLook, saveOrgLook, upsertOrgBranding } from "../src/lib/branding";
+
+// Opened only when a test asks for the database, so this is set in time.
+process.env.ZINQ_DB_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "zinq-branding-")), "zinq.db");
 
 function fakeBrowser() {
   const store = new Map<string, string>();
@@ -135,4 +145,50 @@ test("branding is kept per organisation and follows the plan", () => {
     if (before === undefined) delete process.env.ZINQ_EDITION;
     else process.env.ZINQ_EDITION = before;
   }
+});
+
+test("a company's own sign-in address needs a verified domain, the right plan and Zinq Cloud", async () => {
+  const saved = { ...process.env };
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE organisations (id TEXT PRIMARY KEY, name TEXT, plan_id TEXT); CREATE TABLE domains (name TEXT, org_id TEXT, verified INTEGER)");
+  db.exec("INSERT INTO organisations VALUES ('biz','Biz','business'),('team','Team','team'),('ours','Zinq','enterprise')");
+  db.exec("INSERT INTO domains VALUES ('biz.test','biz',1),('new.test','biz',0),('team.test','team',1),('zinqmail.com','ours',1)");
+  try {
+    process.env.ZINQ_EDITION = "cloud";
+    const site = new URL((await import("../src/lib/marketing/site")).SITE_URL).hostname;
+    db.prepare("INSERT INTO domains VALUES (?, 'ours', 1)").run(site);
+    assert.equal(customWebmailOrg(db, "MAIL.biz.test:443"), "biz");
+    for (const host of ["biz.test", "www.biz.test", "mail.x.biz.test", "mail.new.test", "mail.team.test", "mail.nobody.test", `mail.${site}`, "", null]) {
+      assert.equal(customWebmailOrg(db, host), null, String(host));
+    }
+
+    process.env.ZINQ_WEBMAIL_URL = "https://app.zinqmail.com";
+    const open = (host: string, path = "/") => proxy(new NextRequest(`https://${host}${path}`, { headers: { host } }));
+    assert.equal((await open("mail.biz.test")).headers.get("location"), null, "stays on the company's address");
+    assert.equal((await open("mail.biz.test")).headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.match((await open("autoconfig.biz.test")).headers.get("location") || "", /^https:\/\/app\.zinqmail\.com/);
+
+    process.env.ZINQ_WEBAUTHN_RP_ID = "zinqmail.com";
+    assert.equal(passkeysWorkOn("app.zinqmail.com"), true);
+    assert.equal(passkeysWorkOn("mail.biz.test"), false);
+    assert.equal(passkeysWorkOn("evilzinqmail.com"), false);
+
+    process.env.ZINQ_EDITION = "community";
+    assert.equal(customWebmailOrg(db, "mail.biz.test"), null);
+  } finally {
+    process.env = saved;
+  }
+});
+
+test("the certificate check answers Caddy, not visitors", async () => {
+  const { GET } = await import("../src/app/api/tls/allowed/route");
+  const { getDb } = await import("../src/lib/db");
+  getDb().prepare("INSERT INTO domains (id, org_id, name, dkim_public_key, dkim_private_key) VALUES ('d-tls', 'org-default', 'tls-check.test', 'p', 'k')").run();
+  const ask = async (headers: Record<string, string>, name = "autoconfig.tls-check.test") =>
+    (await GET(new NextRequest(`http://web:3000/api/tls/allowed?domain=${name}`, { headers }))).status;
+  // Next.js puts X-Forwarded-For on every request, Caddy's own question included.
+  assert.equal(await ask({ host: "web:3000", "x-forwarded-for": "172.18.0.5" }), 200);
+  assert.equal(await ask({ host: "web:3000" }, "autoconfig.stranger.test"), 404);
+  assert.equal(await ask({ host: "app.zinqmail.com" }), 404);
+  assert.equal(await ask({ host: "web:3000", "x-real-ip": "203.0.113.9" }), 404);
 });

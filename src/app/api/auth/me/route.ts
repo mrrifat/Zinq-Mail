@@ -9,6 +9,8 @@ import {
 } from "@/lib/edition";
 import { isDemoModeEnabled } from "@/lib/demo";
 import { isPlatformUser } from "@/lib/superadmin-auth";
+import { customWebmailOrg } from "@/lib/custom-webmail";
+import { passkeysWorkOn } from "@/lib/security/passkeys";
 import { companyBrandingFor, getUserAvatar } from "@/lib/branding";
 import { ensureExistingMailboxesLabelsReset } from "@/lib/labels/schema";
 import { listUserLabelsWithCounts } from "@/app/api/labels/route";
@@ -42,6 +44,9 @@ export async function GET(req: NextRequest) {
     const res = NextResponse.json({
       edition,
       user: null,
+      // At a company's own address the sign-in page already shows its logo and colour.
+      companyBranding: companyBrandingFor(db, customWebmailOrg(db, hintHost)),
+      passkeysWorkHere: passkeysWorkOn(hintHost.split(":")[0].toLowerCase()),
       hasUsers: userCount > 0,
       domains: publicDomains,
       allowSignup,

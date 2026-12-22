@@ -5,6 +5,8 @@ import { Terminal } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import { isThemeDark, type ThemeId } from "@/lib/themes";
+import type { CompanyBranding } from "@/lib/company-look";
+import { CompanyLogo } from "./CompanyLogo";
 import { PasskeySignInButton, TwoFactorSetupPanel } from "./LoginSecuritySteps";
 import { PasswordInputWithGenerator } from "./PasswordInputWithGenerator";
 import Link from "next/link";
@@ -14,6 +16,9 @@ interface AuthViewProps {
   hasUsers: boolean;
   allowSignup: boolean;
   demoEnabled?: boolean;
+  /** Set when the page is open at a company's own address (mail.<their domain>). */
+  companyBranding?: CompanyBranding | null;
+  passkeysWorkHere?: boolean;
   themeId: ThemeId;
   onSelectTheme: (id: ThemeId) => void;
   onSuccess: () => void;
@@ -24,6 +29,8 @@ export function AuthView({
   hasUsers,
   allowSignup,
   demoEnabled = false,
+  companyBranding = null,
+  passkeysWorkHere = true,
   themeId,
   onSelectTheme: _onSelectTheme,
   onSuccess,
@@ -166,12 +173,16 @@ export function AuthView({
     >
       {/* Minimal Webmail Header */}
       <header className="w-full max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={isDarkTheme ? "/zinq-logo-dark.svg" : "/zinq-logo.svg"}
-          alt="Zinq Mail"
-          className="h-6 w-auto"
-        />
+        {companyBranding?.logoUrl ? (
+          <CompanyLogo branding={companyBranding} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={isDarkTheme ? "/zinq-logo-dark.svg" : "/zinq-logo.svg"}
+            alt="Zinq Mail"
+            className="h-6 w-auto"
+          />
+        )}
       </header>
 
       {/* Centered Webmail Sign-In */}
@@ -185,7 +196,7 @@ export function AuthView({
         >
           <div className="mb-6">
             <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
-              {mode === "register" ? "Set up your server" : "Sign in to Zinq Mail"}
+              {mode === "register" ? "Set up your server" : `Sign in to ${companyBranding?.name || "Zinq Mail"}`}
             </h1>
             <p className="mt-1 text-[13px] text-[var(--env-muted)]">
               {mode === "register"
@@ -379,7 +390,7 @@ export function AuthView({
               >
                 {loading ? "Signing in..." : "Sign in"}
               </button>
-              <PasskeySignInButton onSuccess={onSuccess} onError={setError} />
+              {passkeysWorkHere && <PasskeySignInButton onSuccess={onSuccess} onError={setError} />}
             </form>
           ) : (
             <form onSubmit={handleRegister} className="space-y-4">
@@ -480,7 +491,7 @@ export function AuthView({
             </div>
           )}
         </div>
-        {mode === "login" && (
+        {mode === "login" && !companyBranding && (
           <p className="mt-4 text-xs text-[var(--env-muted)]">
             New to Zinq?{" "}
             <Link href="/signup" className="font-medium text-[var(--env-accent-ink)] hover:underline">

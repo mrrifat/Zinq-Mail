@@ -1027,7 +1027,7 @@ export function AdminConsole() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return notify(data.error || "Could not update branding");
-      setBranding(data);
+      setBranding((current) => ({ ...current, ...data }));
       syncCompanyBranding(data.companyBranding);
       setBimiSvg(data.bimiSvg || "");
       notify("Company branding updated");

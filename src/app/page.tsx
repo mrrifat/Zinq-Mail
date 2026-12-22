@@ -27,6 +27,7 @@ export default function HomePage() {
   const [individualTier, setIndividualTier] = useState<"free" | "personal" | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [companyBranding, setCompanyBranding] = useState<CompanyBranding | null>(null);
+  const [passkeysWorkHere, setPasskeysWorkHere] = useState(true);
   const [userAvatarUrl, setUserAvatarUrl] = useState("");
   const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
   // /login?add=1: sign in to another account while keeping this one (account switching).
@@ -85,6 +86,7 @@ export default function HomePage() {
         setAllowSignup(data.allowSignup !== false);
         setDemoEnabled(data.demoEnabled === true);
         setIsPlatformAdmin(data.isPlatformAdmin === true);
+        setPasskeysWorkHere(data.passkeysWorkHere !== false);
         setCompanyBranding(data.companyBranding || null);
         syncCompanyBranding(data.companyBranding);
         setUserAvatarUrl(data.userAvatarUrl || "");
@@ -126,6 +128,8 @@ export default function HomePage() {
         hasUsers={hasUsers}
         allowSignup={allowSignup}
         demoEnabled={demoEnabled}
+        companyBranding={addingAccount ? null : companyBranding}
+        passkeysWorkHere={passkeysWorkHere}
         themeId={themeId}
         onSelectTheme={handleSelectTheme}
         onSuccess={() => {

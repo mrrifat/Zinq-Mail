@@ -12,12 +12,13 @@ import {
   listPasskeys,
   passkeyFailureMessage,
   relyingParty,
+  passkeysWorkOn,
   savePasskey,
 } from "@/lib/security/passkeys";
 
 const MAX_PASSKEYS = 10;
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const passkeys = listPasskeys(getDb(), user.id).map((p) => ({
@@ -26,7 +27,8 @@ export async function GET() {
     created_at: p.created_at,
     last_used_at: p.last_used_at,
   }));
-  return NextResponse.json({ passkeys });
+  const { hostname } = new URL(relyingParty(req).origin);
+  return NextResponse.json({ passkeys, worksHere: passkeysWorkOn(hostname) });
 }
 
 export async function POST(req: NextRequest) {

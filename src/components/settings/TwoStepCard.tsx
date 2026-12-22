@@ -128,6 +128,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
   const t = useTranslations("settings");
   const [totpEnabled, setTotpEnabled] = useState(initialTotpEnabled);
   const [passkeys, setPasskeys] = useState<PasskeyItem[] | null>(null);
+  const [passkeysHere, setPasskeysHere] = useState(true);
   const passkeyCount = passkeys ? passkeys.length : null;
   const [addingPasskey, setAddingPasskey] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -150,7 +151,11 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
     const loadPasskeys = () =>
       fetch("/api/settings/passkeys")
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => active && Array.isArray(d?.passkeys) && setPasskeys(d.passkeys))
+        .then((d) => {
+          if (!active || !Array.isArray(d?.passkeys)) return;
+          setPasskeys(d.passkeys);
+          setPasskeysHere(d.worksHere !== false);
+        })
         .catch(() => undefined);
     loadPasskeys();
     fetch("/api/settings/2fa/recovery")
@@ -544,7 +549,9 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
               )}
               {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
               <div className="flex items-center gap-3 pt-1">
-                {typeof window !== "undefined" && "PublicKeyCredential" in window ? (
+                {!passkeysHere ? (
+                  <span className="text-xs text-[var(--env-muted)]">{t("passkeysNotOnThisAddress")}</span>
+                ) : typeof window !== "undefined" && "PublicKeyCredential" in window ? (
                   <button type="button" onClick={() => void addPasskey()} disabled={addingPasskey} style={secondaryStyle} className={secondaryCls}>
                     {addingPasskey ? t("waitingForYourDevice") : passkeyCount ? t("addAnotherPasskey") : t("addAPasskey")}
                   </button>
