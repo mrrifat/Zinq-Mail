@@ -306,7 +306,14 @@
     "noSignature": "Aucune signature",
     "noBookingPage": "Vous n'avez pas encore de page de réservation. En créer une maintenant ?",
     "bookATimeWithMe": "Réserver un créneau avec moi",
-    "draftSavedAt": "Enregistré à {time}"
+    "draftSavedAt": "Enregistré à {time}",
+    "enterRecipient": "Saisissez au moins une adresse e-mail",
+    "checkRecipients": "Vérifiez cette adresse avant d'envoyer : {list}",
+    "waitForUpload": "Attendez la fin du téléversement du fichier, puis envoyez.",
+    "stillAddingFiles": "Ajout des fichiers transférés en cours. Réessayez d'envoyer dans un instant.",
+    "networkErrorSending": "Impossible d'envoyer. Vérifiez votre connexion et réessayez.",
+    "couldNotSend": "Impossible d'envoyer cet e-mail",
+    "removeRecipient": "Retirer {name}"
   },
   "reader": {
     "seeWhoWasTrackingThis": "Voir qui suivait cet e-mail",
@@ -1233,5 +1240,10 @@
       "actionStatus": "Voir l'état du service",
       "sentBecause": "Vous avez reçu ce message car vous disposez d'une boîte mail Zinq Mail. Il a été déposé dans votre boîte de réception par Zinq Mail."
     }
+  },
+  "appearance": {
+    "company": "Entreprise",
+    "pureBlack": "Noir pur",
+    "pureBlackHelp": "Un noir véritable au lieu d'un gris foncé en mode sombre. Idéal sur les téléphones à écran OLED."
   }
 }

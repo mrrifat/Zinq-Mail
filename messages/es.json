@@ -1240,5 +1240,10 @@
       "actionStatus": "Ver estado del servicio",
       "sentBecause": "Recibiste este mensaje porque tienes un buzón de Zinq Mail. Lo colocó en tu bandeja de entrada el propio Zinq Mail."
     }
+  },
+  "appearance": {
+    "company": "Empresa",
+    "pureBlack": "Negro puro",
+    "pureBlackHelp": "Negro real en lugar de gris oscuro en el modo oscuro. Ideal para teléfonos con pantalla OLED."
   }
 }

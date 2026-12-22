@@ -306,7 +306,14 @@
     "noSignature": "Keine Signatur",
     "noBookingPage": "Du hast noch keine Buchungsseite. Jetzt eine einrichten?",
     "bookATimeWithMe": "Termin mit mir buchen",
-    "draftSavedAt": "Gespeichert um {time}"
+    "draftSavedAt": "Gespeichert um {time}",
+    "enterRecipient": "Gib mindestens eine E-Mail-Adresse ein",
+    "checkRecipients": "Prüfe diese Adresse vor dem Senden: {list}",
+    "waitForUpload": "Warte, bis der Datei-Upload abgeschlossen ist, und sende dann.",
+    "stillAddingFiles": "Die weitergeleiteten Dateien werden noch hinzugefügt. Sende gleich noch einmal.",
+    "networkErrorSending": "Konnte nicht gesendet werden. Prüfe deine Verbindung und versuche es erneut.",
+    "couldNotSend": "Diese E-Mail konnte nicht gesendet werden",
+    "removeRecipient": "{name} entfernen"
   },
   "reader": {
     "seeWhoWasTrackingThis": "Anzeigen, wer diese E-Mail getrackt hat",
@@ -1233,5 +1240,10 @@
       "actionStatus": "Dienststatus ansehen",
       "sentBecause": "Du hast diese Nachricht erhalten, weil du ein Zinq Mail-Postfach hast. Zinq Mail selbst hat sie in deinen Posteingang gelegt."
     }
+  },
+  "appearance": {
+    "company": "Unternehmen",
+    "pureBlack": "Tiefschwarz",
+    "pureBlackHelp": "Echtes Schwarz statt Dunkelgrau im Dunkelmodus. Am besten auf Smartphones mit OLED-Display."
   }
 }

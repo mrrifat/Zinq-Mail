@@ -3565,7 +3565,10 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
+    "appearance.company": "Company",
+    "appearance.pureBlack": "Pure black",
+    "appearance.pureBlackHelp": "Real black instead of dark grey in dark mode. Best on phones with OLED screens."
   },
   "fr": {
     "webmail.newMessage": "New message",
@@ -3873,6 +3876,13 @@
     "compose.noBookingPage": "You don't have a booking page yet. Set one up now?",
     "compose.bookATimeWithMe": "Book a time with me",
     "compose.draftSavedAt": "Saved {time}",
+    "compose.enterRecipient": "Enter at least one email address",
+    "compose.checkRecipients": "Check this address before sending: {list}",
+    "compose.waitForUpload": "Wait for the file upload to finish, then send.",
+    "compose.stillAddingFiles": "Still adding the forwarded files. Send again in a moment.",
+    "compose.networkErrorSending": "Could not send. Check your connection and try again.",
+    "compose.couldNotSend": "Could not send this email",
+    "compose.removeRecipient": "Remove {name}",
     "reader.seeWhoWasTrackingThis": "See who was tracking this email",
     "reader.externalImagesAreHiddenTo": "External images are hidden to protect your privacy.",
     "reader.showImagesViaProxy": "Show images via proxy",
@@ -4752,7 +4762,10 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
+    "appearance.company": "Company",
+    "appearance.pureBlack": "Pure black",
+    "appearance.pureBlackHelp": "Real black instead of dark grey in dark mode. Best on phones with OLED screens."
   },
   "pt": {
     "webmail.newMessage": "New message",
@@ -6247,6 +6260,13 @@
     "compose.noBookingPage": "You don't have a booking page yet. Set one up now?",
     "compose.bookATimeWithMe": "Book a time with me",
     "compose.draftSavedAt": "Saved {time}",
+    "compose.enterRecipient": "Enter at least one email address",
+    "compose.checkRecipients": "Check this address before sending: {list}",
+    "compose.waitForUpload": "Wait for the file upload to finish, then send.",
+    "compose.stillAddingFiles": "Still adding the forwarded files. Send again in a moment.",
+    "compose.networkErrorSending": "Could not send. Check your connection and try again.",
+    "compose.couldNotSend": "Could not send this email",
+    "compose.removeRecipient": "Remove {name}",
     "reader.seeWhoWasTrackingThis": "See who was tracking this email",
     "reader.externalImagesAreHiddenTo": "External images are hidden to protect your privacy.",
     "reader.showImagesViaProxy": "Show images via proxy",
@@ -7126,7 +7146,10 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
+    "appearance.company": "Company",
+    "appearance.pureBlack": "Pure black",
+    "appearance.pureBlackHelp": "Real black instead of dark grey in dark mode. Best on phones with OLED screens."
   },
   "_version": 2,
   "it": {
