@@ -306,7 +306,14 @@
     "noSignature": "Sin firma",
     "noBookingPage": "Aún no tienes una página de reservas. ¿Quieres crearla ahora?",
     "bookATimeWithMe": "Reserva una hora conmigo",
-    "draftSavedAt": "Guardado a las {time}"
+    "draftSavedAt": "Guardado a las {time}",
+    "enterRecipient": "Introduce al menos una dirección de correo electrónico",
+    "checkRecipients": "Revisa esta dirección antes de enviar: {list}",
+    "waitForUpload": "Espera a que termine la subida del archivo antes de enviar.",
+    "stillAddingFiles": "Aún se están añadiendo los archivos reenviados. Vuelve a enviar en un momento.",
+    "networkErrorSending": "No se pudo enviar. Comprueba tu conexión e inténtalo de nuevo.",
+    "couldNotSend": "No se pudo enviar este correo",
+    "removeRecipient": "Eliminar {name}"
   },
   "reader": {
     "seeWhoWasTrackingThis": "Ver quién rastreaba este correo",
