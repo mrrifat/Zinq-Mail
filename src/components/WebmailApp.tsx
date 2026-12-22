@@ -106,6 +106,8 @@ import {
   type StarlightPalette,
 } from "@/lib/themes";
 import { AppearanceControls } from "./AppearanceControls";
+import { CompanyLogo } from "./CompanyLogo";
+import type { CompanyBranding } from "@/lib/company-look";
 import { applyMotion, type MotionPreference } from "@/lib/motion";
 import {
   LABEL_PALETTE,
@@ -150,7 +152,7 @@ interface WebmailAppProps {
   /** "free" / "personal" for zinqmail.app and zinq.im users, null for business users. */
   individualTier?: "free" | "personal" | null;
   isPlatformAdmin?: boolean;
-  orgLogoUrl?: string;
+  companyBranding?: CompanyBranding | null;
   userAvatarUrl?: string;
   initialLabels: LabelItem[];
   initialOrgLabels?: LabelItem[];
@@ -262,7 +264,7 @@ export function WebmailApp({
   planLabel = "",
   individualTier = null,
   isPlatformAdmin = false,
-  orgLogoUrl: _orgLogoUrl = "",
+  companyBranding = null,
   userAvatarUrl: _userAvatarUrl = "",
   initialLabels,
   initialOrgLabels = [],
@@ -2558,7 +2560,9 @@ export function WebmailApp({
               <PenSquare className="h-4 w-4" strokeWidth={1.75} />
             </button>
           )}
-          {isLightSidebar ? (
+          {companyBranding?.logoUrl ? (
+            <CompanyLogo branding={companyBranding} className="hidden sm:flex" />
+          ) : isLightSidebar ? (
             <>
               <img
                 src="/zinq-logo.svg"
@@ -3177,7 +3181,9 @@ export function WebmailApp({
           } fixed lg:static inset-y-0 left-0 z-40 w-68 lg:w-60 px-4 pb-4 lg:bg-transparent ${readerWide && selectedId ? "flex lg:hidden" : leftHidden ? "flex lg:hidden" : "flex"} flex-col shrink-0 transition-transform duration-300 ease-out lg:transition-none`}
         >
           <div className="lg:hidden h-14 flex items-center justify-between px-4">
-            {isLightSidebar ? (
+            {companyBranding?.logoUrl ? (
+              <CompanyLogo branding={companyBranding} />
+            ) : isLightSidebar ? (
               <>
                 <img
                   src="/zinq-logo.svg"

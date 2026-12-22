@@ -2,9 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { normalizeHex } from "@/lib/company-colour";
 import {
+  canUseCompanyLook,
+  companyBrandingFor,
   getOrgBranding,
+  getOrgLook,
   sanitizeBimiSvg,
+  saveOrgLook,
   upsertOrgBranding,
   validateImageDataUrl,
 } from "@/lib/branding";
@@ -24,6 +29,8 @@ export async function GET() {
   const db = getDb();
   const branding = getOrgBranding(db, orgId);
   return NextResponse.json({
+    ...getOrgLook(db, orgId),
+    lookAllowed: canUseCompanyLook(db, orgId),
     logoDataUrl: branding.logoDataUrl,
     hasBimiSvg: Boolean(branding.bimiSvg),
     bimiSvg: branding.bimiSvg,
@@ -33,6 +40,8 @@ export async function GET() {
 const patchBrandingSchema = z.object({
   logoDataUrl: z.string().optional(),
   bimiSvg: z.string().optional(),
+  logoDarkDataUrl: z.string().optional(),
+  accent: z.string().max(20).optional(),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -68,8 +77,34 @@ export async function PATCH(req: NextRequest) {
     cleanBimi = check.value;
   }
 
+  let cleanDarkLogo: string | undefined;
+  if (parsed.data.logoDarkDataUrl !== undefined) {
+    const check = validateImageDataUrl(parsed.data.logoDarkDataUrl, true);
+    if (!check.ok) {
+      return NextResponse.json({ error: check.error }, { status: 400 });
+    }
+    cleanDarkLogo = check.value;
+  }
+
+  let cleanAccent: string | undefined;
+  if (parsed.data.accent !== undefined) {
+    const hex = parsed.data.accent.trim() ? normalizeHex(parsed.data.accent) : "";
+    if (hex === null) {
+      return NextResponse.json({ error: "Enter a colour code such as #1D4ED8" }, { status: 400 });
+    }
+    cleanAccent = hex;
+  }
+
   const orgId = actor.org_id || "org-default";
   const db = getDb();
+  // Clearing always works, so a company that moves to a smaller plan can tidy up.
+  if ((cleanAccent || cleanDarkLogo) && !canUseCompanyLook(db, orgId)) {
+    return NextResponse.json({ error: "Your plan doesn't include your own colour and logo in Zinq." }, { status: 403 });
+  }
+  const look =
+    cleanAccent !== undefined || cleanDarkLogo !== undefined
+      ? saveOrgLook(db, orgId, { accent: cleanAccent, logoDarkDataUrl: cleanDarkLogo })
+      : getOrgLook(db, orgId);
   const next = upsertOrgBranding(db, orgId, {
     logoDataUrl: cleanLogo,
     bimiSvg: cleanBimi,
@@ -83,12 +118,17 @@ export async function PATCH(req: NextRequest) {
     target: orgId,
     metadata: {
       hasLogo: Boolean(next.logoDataUrl),
+      hasDarkLogo: Boolean(look.logoDarkDataUrl),
+      accent: look.accent,
       hasBimiSvg: Boolean(next.bimiSvg),
     },
     ip: getClientIp(req.headers),
   });
 
   return NextResponse.json({
+    ...look,
+    lookAllowed: canUseCompanyLook(db, orgId),
+    companyBranding: companyBrandingFor(db, orgId),
     logoDataUrl: next.logoDataUrl,
     hasBimiSvg: Boolean(next.bimiSvg),
     bimiSvg: next.bimiSvg,

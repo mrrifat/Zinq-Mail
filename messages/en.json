@@ -1240,5 +1240,10 @@
       "actionStatus": "See service status",
       "sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
     }
+  },
+  "appearance": {
+    "company": "Company",
+    "pureBlack": "Pure black",
+    "pureBlackHelp": "Real black instead of dark grey in dark mode. Best on phones with OLED screens."
   }
 }

@@ -1,3 +1,5 @@
+import { companyColourOn, storeCompany, storedCompany, type CompanyBranding } from "./company-look";
+
 export type ThemeId =
   | "zinq-light"
   | "zinq-dark"
@@ -241,6 +243,41 @@ export function resolveStarlightPalette(): StarlightPalette {
   return paletteForThemeId(themeId);
 }
 
+export const PURE_BLACK_KEY = "zinq_pure_black";
+
+/** Pure black is kept per device, like text size: it suits OLED phones more than desk monitors. */
+export function isPureBlack(): boolean {
+  return typeof window !== "undefined" && localStorage.getItem(PURE_BLACK_KEY) === "true";
+}
+
+export function setPureBlack(on: boolean) {
+  localStorage.setItem(PURE_BLACK_KEY, on ? "true" : "false");
+  paintBlack();
+}
+
+function paintBlack() {
+  document.documentElement.setAttribute("data-black", isPureBlack() ? "true" : "false");
+}
+
+/** Colours <html>: the company colour when it is in use, otherwise the person's own palette. */
+function paint(themeId: ThemeId, palette: StarlightPalette, isDark: boolean) {
+  const root = document.documentElement;
+  const company = storedCompany();
+  if (company) {
+    for (const [name, value] of Object.entries(company.vars)) root.style.setProperty(name, value);
+  }
+  root.setAttribute("data-theme", themeId);
+  root.setAttribute("data-palette", companyColourOn() ? "company" : palette);
+  paintBlack();
+  root.classList.toggle("dark", isDark);
+}
+
+/** Takes the organisation's branding from /api/auth/me and shows its colour right away. */
+export function syncCompanyBranding(branding: CompanyBranding | null | undefined) {
+  storeCompany(branding);
+  applyZinqTheme(resolveActiveTheme(), { persist: false });
+}
+
 export function applyStarlightAppearance(
   palette: StarlightPalette,
   mode: StarlightMode,
@@ -253,9 +290,7 @@ export function applyStarlightAppearance(
   const isDark = mode === "dark" || (mode === "system" && systemDark);
   const themeId = themeIdForPalette(palette, isDark);
 
-  document.documentElement.setAttribute("data-theme", themeId);
-  document.documentElement.setAttribute("data-palette", palette);
-  document.documentElement.classList.toggle("dark", isDark);
+  paint(themeId, palette, isDark);
 
   if (persist) {
     localStorage.setItem("zinq_palette", palette);
@@ -273,9 +308,7 @@ export function applyZinqTheme(
   const { persist = true } = options;
   const theme = ZINQ_THEMES.find((t) => t.id === themeId) || ZINQ_THEMES[0];
   const palette = paletteForThemeId(theme.id);
-  document.documentElement.setAttribute("data-theme", theme.id);
-  document.documentElement.setAttribute("data-palette", palette);
-  document.documentElement.classList.toggle("dark", isThemeDark(theme.id));
+  paint(theme.id, palette, isThemeDark(theme.id));
   if (persist) {
     localStorage.setItem("zinq_theme_id", theme.id);
     localStorage.setItem("zinq_palette", palette);

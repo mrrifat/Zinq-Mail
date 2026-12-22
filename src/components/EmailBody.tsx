@@ -7,6 +7,7 @@ import { sanitizeEmailHtml } from "@/lib/sanitize-html";
 import { linkifyEmailHtml, plainTextEmailHtml } from "@/lib/mail/linkify";
 import { trimQuotedHtml, trimQuotedText } from "@/lib/mail/quoted-history";
 import { rewriteEmailHtmlForPrivacy, TRACKED_LINK_ATTR, type TrackerHit } from "@/lib/mail/tracker-proxy";
+import { companyLinkColour } from "@/lib/company-look";
 import type { ThemeId } from "@/lib/themes";
 
 interface EmailBodyProps {
@@ -308,7 +309,7 @@ export function buildEmailSrcDoc(
   const useDarkSurface = isDark && !hasOwnBg;
   const textColor = useDarkSurface ? "#e2e8f0" : "#1e293b";
   const mutedColor = useDarkSurface ? "#94a3b8" : "#64748b";
-  const linkColor = getThemeLinkColor(themeId, useDarkSurface);
+  const linkColor = companyLinkColour(useDarkSurface) ?? getThemeLinkColor(themeId, useDarkSurface);
   const codeBg = useDarkSurface
     ? "rgba(255,255,255,0.08)"
     : "rgba(15,23,42,0.06)";
@@ -581,7 +582,7 @@ export function EmailBody({
   const remote = hasRemoteContent(bodyHtml);
   const srcDoc = buildEmailSrcDoc(bodyHtml, isDark, showRemote, themeId);
   // The frame reloads only for another email or look; a new body for the same email is swapped in.
-  const frameKey = [messageId, Boolean(htmlBody), isDark, showRemote, themeId].join("|");
+  const frameKey = [messageId, Boolean(htmlBody), isDark, showRemote, themeId, companyLinkColour(isDark)].join("|");
   const [loaded, setLoaded] = useState({ key: frameKey, doc: srcDoc });
   if (loaded.key !== frameKey) setLoaded({ key: frameKey, doc: srcDoc });
   const frameDoc = loaded.key === frameKey ? loaded.doc : srcDoc;

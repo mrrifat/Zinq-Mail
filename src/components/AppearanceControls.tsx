@@ -1,8 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { useTranslations } from "next-intl";
 import type { MotionPreference } from "@/lib/motion";
+import { companyColourOn, setCompanyColourOn, storedCompany } from "@/lib/company-look";
+import { ToggleSwitch } from "@/components/settings/SettingsUi";
 import {
+  isPureBlack,
+  setPureBlack,
   STARLIGHT_PALETTES,
   type StarlightMode,
   type StarlightPalette,
@@ -113,6 +118,19 @@ export function AppearanceControls({
   onChangeDensity: (density: "comfortable" | "compact") => void;
   onChangeTextSize: (size: "small" | "default" | "large") => void;
 }) {
+  const t = useTranslations("appearance");
+  const [company] = useState(storedCompany);
+  const [companyOn, setCompanyOn] = useState(companyColourOn);
+  const [black, setBlack] = useState(isPureBlack);
+  const themes = [...(company ? [{ id: "company" as const, label: t("company") }] : []), ...STARLIGHT_PALETTES];
+
+  function pickTheme(id: StarlightPalette | "company") {
+    setCompanyColourOn(id === "company");
+    setCompanyOn(id === "company");
+    // The company colour sits on top of the person's own choice, which stays saved underneath.
+    onChangePalette(id === "company" ? palette : id);
+  }
+
   const normalizedSize = textSize === "larger" || textSize === "xlarge" ? "large" : textSize;
 
   return (
@@ -124,13 +142,30 @@ export function AppearanceControls({
         onChange={onChangeMode}
       />
 
+      {mode !== "light" && (
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-[var(--sl-fg)]">{t("pureBlack")}</p>
+            <p className="text-xs leading-5 text-[var(--sl-muted-fg)]">{t("pureBlackHelp")}</p>
+          </div>
+          <ToggleSwitch
+            label={t("pureBlack")}
+            checked={black}
+            onChange={(next) => {
+              setPureBlack(next);
+              setBlack(next);
+            }}
+          />
+        </div>
+      )}
+
       <div>
         <p className="mb-2 text-[13px] font-medium text-[var(--sl-muted-fg)]">
           Theme
         </p>
         <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">
-          {STARLIGHT_PALETTES.map((item) => {
-            const active = item.id === palette;
+          {themes.map((item) => {
+            const active = item.id === (companyOn ? "company" : palette);
             return (
               <button
                 key={item.id}
@@ -138,7 +173,7 @@ export function AppearanceControls({
                 role="radio"
                 aria-checked={active}
                 data-palette={item.id}
-                onClick={() => onChangePalette(item.id)}
+                onClick={() => pickTheme(item.id)}
                 style={
                   active
                     ? {

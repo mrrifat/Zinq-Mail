@@ -1,4 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { CompanyBranding } from "./company-look";
+import { isCloudEdition } from "./edition";
+import { FREE_ORG_ID } from "./free/constants";
 
 const MAX_IMAGE_DATA_URL_LEN = 420_000; // ~300 KB base64
 const MAX_BIMI_SVG_LEN = 65_536;
@@ -12,6 +15,12 @@ export function ensureBrandingTables(db: DatabaseSync): void {
       org_id TEXT PRIMARY KEY,
       logo_data_url TEXT NOT NULL DEFAULT '',
       bimi_svg TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS org_brand_look (
+      org_id TEXT PRIMARY KEY,
+      accent TEXT NOT NULL DEFAULT '',
+      logo_dark_data_url TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS user_avatars (
@@ -121,6 +130,65 @@ export function upsertOrgBranding(
   ).run(orgId, nextLogo, nextBimi);
 
   return { logoDataUrl: nextLogo, bimiSvg: nextBimi };
+}
+
+/** The name every new install starts with; not worth showing to anyone. */
+const UNNAMED_ORG = "Primary Organisation";
+
+/** Plans whose organisation can put its own logo and colour in the app. */
+export const BRANDING_PLANS: ReadonlySet<string> = new Set(["business", "scale", "enterprise"]);
+
+/**
+ * Whether the app may show this organisation's logo and colour. Self-hosted
+ * installs always can; Zinq Free and Personal users share one organisation, so never.
+ * Uploading a logo for sender pictures and BIMI stays open to every plan.
+ */
+export function canUseCompanyLook(db: DatabaseSync, orgId: string | null | undefined): boolean {
+  if (!orgId || orgId === FREE_ORG_ID) return false;
+  if (!isCloudEdition()) return true;
+  const row = db.prepare("SELECT plan_id FROM organisations WHERE id = ?").get(orgId) as
+    | { plan_id: string | null }
+    | undefined;
+  return Boolean(row) && BRANDING_PLANS.has(row!.plan_id || "business");
+}
+
+export function getOrgLook(db: DatabaseSync, orgId: string): { accent: string; logoDarkDataUrl: string } {
+  ensureBrandingTables(db);
+  const row = db.prepare("SELECT accent, logo_dark_data_url FROM org_brand_look WHERE org_id = ?").get(orgId) as
+    | { accent: string; logo_dark_data_url: string }
+    | undefined;
+  return { accent: row?.accent || "", logoDarkDataUrl: row?.logo_dark_data_url || "" };
+}
+
+export function saveOrgLook(
+  db: DatabaseSync,
+  orgId: string,
+  patch: { accent?: string; logoDarkDataUrl?: string }
+): { accent: string; logoDarkDataUrl: string } {
+  const current = getOrgLook(db, orgId);
+  const next = {
+    accent: patch.accent ?? current.accent,
+    logoDarkDataUrl: patch.logoDarkDataUrl ?? current.logoDarkDataUrl,
+  };
+  db.prepare(
+    `INSERT INTO org_brand_look (org_id, accent, logo_dark_data_url, updated_at)
+     VALUES (?, ?, ?, datetime('now'))
+     ON CONFLICT (org_id) DO UPDATE SET
+       accent = EXCLUDED.accent,
+       logo_dark_data_url = EXCLUDED.logo_dark_data_url,
+       updated_at = datetime('now')`
+  ).run(orgId, next.accent, next.logoDarkDataUrl);
+  return next;
+}
+
+/** What /api/auth/me tells the app to show, or null for the normal Zinq look. */
+export function companyBrandingFor(db: DatabaseSync, orgId: string | null | undefined): CompanyBranding | null {
+  if (!orgId || !canUseCompanyLook(db, orgId)) return null;
+  const logoUrl = getOrgBranding(db, orgId).logoDataUrl;
+  const look = getOrgLook(db, orgId);
+  if (!logoUrl && !look.accent) return null;
+  const org = db.prepare("SELECT name FROM organisations WHERE id = ?").get(orgId) as { name: string } | undefined;
+  return { orgId, name: org?.name === UNNAMED_ORG ? "" : org?.name || "", accent: look.accent, logoUrl, logoDarkUrl: logoUrl ? look.logoDarkDataUrl : "" };
 }
 
 export function getUserAvatar(db: DatabaseSync, userId: string): string {

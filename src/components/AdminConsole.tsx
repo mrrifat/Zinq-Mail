@@ -39,7 +39,7 @@ import {
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { sendingStateFor, type DnsLookups } from "@/lib/mail/domain-setup";
-import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
+import { applyZinqTheme, resolveActiveTheme, syncCompanyBranding } from "@/lib/themes";
 import { DnsSetupCard } from "./DnsSetupCard";
 import { DomainAddForm } from "./DomainAddForm";
 import { MigrationPanel } from "./MigrationPanel";
@@ -50,6 +50,7 @@ import { AdminAddressRequests } from "@/components/AdminAddressRequests";
 import { AdminDelegationsPanel } from "./AdminDelegationsPanel";
 import { AdminDeleteOrgCard } from "./AdminDeleteOrgCard";
 import { BillingPanel } from "./BillingPanel";
+import { CompanyBrandingCard, type BrandingPatch, type BrandingState } from "./CompanyBrandingCard";
 import { DeliverabilityPanel } from "./DeliverabilityPanel";
 import { LogsTracePanel } from "./LogsTracePanel";
 
@@ -358,7 +359,8 @@ export function AdminConsole() {
   const [policyAutoBcc, setPolicyAutoBcc] = useState("");
   const [policyMaxAttMb, setPolicyMaxAttMb] = useState(0);
   const [savingPolicy, setSavingPolicy] = useState(false);
-  const [orgLogoUrl, setOrgLogoUrl] = useState("");
+  const [branding, setBranding] = useState<BrandingState>({ logoDataUrl: "", logoDarkDataUrl: "", accent: "", lookAllowed: false });
+  const orgLogoUrl = branding.logoDataUrl;
   const [bimiSvg, setBimiSvg] = useState("");
   const [savingBranding, setSavingBranding] = useState(false);
 
@@ -404,12 +406,13 @@ export function AdminConsole() {
       ]);
       const jobsData = jobsRes && jobsRes.ok ? await jobsRes.json().catch(() => ({})) : {};
       const meData = meRes && meRes.ok ? await meRes.json().catch(() => null) : null;
+      if (meData?.user) syncCompanyBranding(meData.companyBranding);
       const policyData = policyRes && policyRes.ok ? await policyRes.json().catch(() => null) : null;
       const brandData = brandRes && brandRes.ok ? await brandRes.json().catch(() => null) : null;
       const quarData = quarRes && quarRes.ok ? await quarRes.json().catch(() => ({})) : {};
       setQuarantineItems(Array.isArray(quarData.items) ? quarData.items : []);
       if (brandData) {
-        setOrgLogoUrl(brandData.logoDataUrl || "");
+        setBranding(brandData);
         setBimiSvg(brandData.bimiSvg || "");
       }
       if (policyData?.policy) {
@@ -1014,7 +1017,7 @@ export function AdminConsole() {
     }
   }
 
-  async function saveBranding(patch: { logoDataUrl?: string; bimiSvg?: string }) {
+  async function saveBranding(patch: BrandingPatch & { bimiSvg?: string }) {
     setSavingBranding(true);
     try {
       const res = await fetch("/api/admin/branding", {
@@ -1024,27 +1027,13 @@ export function AdminConsole() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return notify(data.error || "Could not update branding");
-      setOrgLogoUrl(data.logoDataUrl || "");
+      setBranding(data);
+      syncCompanyBranding(data.companyBranding);
       setBimiSvg(data.bimiSvg || "");
-      notify("Workspace branding updated");
+      notify("Company branding updated");
     } finally {
       setSavingBranding(false);
     }
-  }
-
-  function onLogoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 300 * 1024) {
-      return notify("Logo must be under 300 KB");
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        void saveBranding({ logoDataUrl: reader.result });
-      }
-    };
-    reader.readAsDataURL(file);
   }
 
   function onBimiFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -2776,51 +2765,13 @@ export function AdminConsole() {
       </form>
 
       <div className={`${card} divide-y divide-[var(--env-border-subtle)]`}>
-        <div className="p-5">
-          <div className="text-[15px] font-semibold">Workspace logo &amp; BIMI</div>
-          <div className="text-[12.5px] text-[var(--env-muted)]">
-            Show your company logo in Zinq Mail and publish a BIMI record so supported email clients display your brand next to your emails.
-          </div>
-        </div>
-        <div className="p-5 grid md:grid-cols-3 gap-4 items-center">
-          <div>
-            <div className="text-[14px] font-semibold">Organisation logo</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">
-              PNG, JPEG, WebP, or SVG (max 300 KB).
-            </div>
-          </div>
-          <div className="md:col-span-2 flex flex-wrap items-center gap-3">
-            {orgLogoUrl ? (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={orgLogoUrl} alt={orgDisplayName} className="h-11 w-11 rounded-xl object-contain border border-[var(--env-card-border)] bg-white p-1" />
-              </>
-            ) : (
-              <span className="h-11 w-11 rounded-xl bg-[var(--env-accent)] text-[var(--env-text)] grid place-items-center font-bold">
-                {orgDisplayName.slice(0, 1).toUpperCase()}
-              </span>
-            )}
-            <label className={`${btnSecondary} cursor-pointer`}>
-              {savingBranding ? "Uploading..." : "Upload logo"}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                onChange={onLogoFileChange}
-                className="hidden"
-              />
-            </label>
-            {orgLogoUrl && (
-              <button
-                type="button"
-                disabled={savingBranding}
-                onClick={() => void saveBranding({ logoDataUrl: "" })}
-                className={btnSecondary}
-              >
-                Remove
-              </button>
-            )}
-          </div>
-        </div>
+        <CompanyBrandingCard
+          branding={branding}
+          saving={savingBranding}
+          onSave={(patch) => void saveBranding(patch)}
+          onProblem={notify}
+          onSeePlans={isCloud && actorRole === "owner" ? () => setTab("billing") : undefined}
+        />
 
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>

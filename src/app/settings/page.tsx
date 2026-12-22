@@ -31,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { getAvatarColor, getInitials } from "@/lib/avatar";
-import { applyZinqTheme, resolveActiveTheme, resolveStarlightMode, systemThemeIdFor, type ThemeId } from "@/lib/themes";
+import { applyZinqTheme, resolveActiveTheme, resolveStarlightMode, syncCompanyBranding, systemThemeIdFor, type ThemeId } from "@/lib/themes";
 import {
   DEFAULT_USER_PREFERENCES,
   type UserPreferences,
@@ -250,6 +250,7 @@ function SettingsPageInner() {
           return;
         }
         setUser(me.user);
+        syncCompanyBranding(me.companyBranding);
         setEdition(me.edition || "community");
         setPlanLabel(typeof me.planLabel === "string" ? me.planLabel : "");
         setIndividualTier(me.individualTier === "free" || me.individualTier === "personal" ? me.individualTier : null);

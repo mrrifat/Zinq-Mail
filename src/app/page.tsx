@@ -7,7 +7,8 @@ import type {
   SharedInboxItem,
   UserProfile,
 } from "@/lib/types";
-import { applyZinqTheme, resolveActiveTheme, type ThemeId } from "@/lib/themes";
+import type { CompanyBranding } from "@/lib/company-look";
+import { applyZinqTheme, resolveActiveTheme, syncCompanyBranding, type ThemeId } from "@/lib/themes";
 import { AuthView } from "@/components/AuthView";
 import { WebmailApp } from "@/components/WebmailApp";
 
@@ -25,7 +26,7 @@ export default function HomePage() {
   const [planLabel, setPlanLabel] = useState("");
   const [individualTier, setIndividualTier] = useState<"free" | "personal" | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
-  const [orgLogoUrl, setOrgLogoUrl] = useState("");
+  const [companyBranding, setCompanyBranding] = useState<CompanyBranding | null>(null);
   const [userAvatarUrl, setUserAvatarUrl] = useState("");
   const [themeId, setThemeId] = useState<ThemeId>("zinq-light");
   // /login?add=1: sign in to another account while keeping this one (account switching).
@@ -84,7 +85,8 @@ export default function HomePage() {
         setAllowSignup(data.allowSignup !== false);
         setDemoEnabled(data.demoEnabled === true);
         setIsPlatformAdmin(data.isPlatformAdmin === true);
-        setOrgLogoUrl(data.orgLogoUrl || "");
+        setCompanyBranding(data.companyBranding || null);
+        syncCompanyBranding(data.companyBranding);
         setUserAvatarUrl(data.userAvatarUrl || "");
         if (data.edition) setEdition(data.edition);
         setPlanLabel(typeof data.planLabel === "string" ? data.planLabel : "");
@@ -144,7 +146,7 @@ export default function HomePage() {
       planLabel={planLabel}
       individualTier={individualTier}
       isPlatformAdmin={isPlatformAdmin}
-      orgLogoUrl={orgLogoUrl}
+      companyBranding={companyBranding}
       userAvatarUrl={userAvatarUrl}
       initialLabels={labels}
       initialOrgLabels={orgLabels}

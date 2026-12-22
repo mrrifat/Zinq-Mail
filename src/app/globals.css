@@ -635,6 +635,42 @@ select {
   --sl-glow: oklch(1 0 0 / 0.6);
 }
 
+/* Company colour: every --co-* value is worked out from the brand colour in src/lib/company-colour.ts */
+[data-palette="company"] {
+  --sl-accent-h: var(--co-hue);
+  --sl-neutral-h: var(--co-hue);
+  --sl-neutral-c: var(--co-tint);
+  --sl-primary: var(--co-light-bg);
+  --sl-primary-hover: var(--co-light-hover);
+  --sl-primary-fg: var(--co-light-text);
+  --sl-selected: var(--co-light-soft);
+  --sl-selected-fg: var(--co-light-ink);
+  /* Flat, so the text on it keeps the contrast it was checked for */
+  --sl-gradient-primary: linear-gradient(var(--sl-primary), var(--sl-primary));
+}
+.dark[data-palette="company"],
+.dark [data-palette="company"] {
+  --sl-primary: var(--co-dark-bg);
+  --sl-primary-hover: var(--co-dark-hover);
+  --sl-primary-fg: var(--co-dark-text);
+  --sl-selected: var(--co-dark-soft);
+  --sl-selected-fg: var(--co-dark-ink);
+}
+
+/* Pure black: an option inside dark mode for OLED screens. Panels share one black, so a hairline marks their edges. */
+.dark[data-black="true"],
+.dark[data-black="true"] [data-palette] {
+  --sl-bg: oklch(0 0 0);
+  --sl-canvas: oklch(0 0 0);
+  --sl-card: oklch(0 0 0);
+  --sl-muted: oklch(1 0 0 / 0.09);
+  --sl-accent: oklch(1 0 0 / 0.08);
+  --sl-border: oklch(1 0 0 / 0.14);
+  --sl-line-subtle: oklch(1 0 0 / 0.08);
+  --sl-shadow-soft: 0 0 0 1px oklch(1 0 0 / 0.12);
+  --sl-shadow-float: 0 0 0 1px oklch(1 0 0 / 0.2);
+}
+
 /* Sync --env-* tokens when Starlight palette is active so modals and subviews match seamlessly */
 :root[data-palette] {
   --env-canvas-bg: var(--sl-canvas);

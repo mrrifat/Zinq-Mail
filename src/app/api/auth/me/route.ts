@@ -9,7 +9,7 @@ import {
 } from "@/lib/edition";
 import { isDemoModeEnabled } from "@/lib/demo";
 import { isPlatformUser } from "@/lib/superadmin-auth";
-import { getOrgBranding, getUserAvatar } from "@/lib/branding";
+import { companyBrandingFor, getUserAvatar } from "@/lib/branding";
 import { ensureExistingMailboxesLabelsReset } from "@/lib/labels/schema";
 import { listUserLabelsWithCounts } from "@/app/api/labels/route";
 import { listOrgLabels } from "@/lib/labels/org-labels";
@@ -86,7 +86,6 @@ export async function GET(req: NextRequest) {
     quotaBytes: number;
   };
 
-  const branding = getOrgBranding(db, user.org_id || "org-default");
   const userAvatarUrl = getUserAvatar(db, user.id);
 
   const res = NextResponse.json({
@@ -97,7 +96,7 @@ export async function GET(req: NextRequest) {
     individualTier: getIndividualTier(db, user),
     isPlatformAdmin: isPlatformUser(db, user),
     user,
-    orgLogoUrl: branding.logoDataUrl,
+    companyBranding: companyBrandingFor(db, user.org_id || "org-default"),
     userAvatarUrl,
     orgStorage,
     hasUsers: true,
