@@ -629,12 +629,12 @@ export default function CalendarPage() {
                           ? { backgroundColor: "var(--env-nav-active)" }
                           : undefined
                     }
-                    className={`h-6 w-6 mx-auto rounded-full flex items-center justify-center tabular-nums cursor-pointer transition ${
+                    className={`h-6 w-6 max-md:h-9 max-md:w-9 mx-auto rounded-full flex items-center justify-center tabular-nums cursor-pointer transition ${
                       isTodayCell
                         ? "font-semibold"
                         : inMonth
-                          ? "hover:bg-[var(--env-row-hover)]"
-                          : "text-[var(--env-muted)] opacity-45"
+                          ? "font-medium hover:bg-[var(--env-row-hover)]"
+                          : "text-[var(--env-muted)]"
                     }`}
                   >
                     {d.getDate()}
@@ -920,7 +920,7 @@ export default function CalendarPage() {
                         key={day.toISOString()}
                         onClick={() => openCreateModal(day)}
                         className={`min-h-[86px] p-1.5 flex flex-col gap-1 cursor-pointer transition hover:bg-[var(--env-row-hover)] ${
-                          inMonth ? "" : "opacity-45"
+                          inMonth ? "" : "opacity-70"
                         }`}
                       >
                         <div className="flex items-center justify-between">

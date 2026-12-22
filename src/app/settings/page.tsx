@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { localeDir } from "@/i18n/locales";
 import { syncLocaleCookie } from "@/i18n/client";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -153,6 +154,7 @@ const DEFAULT_PROFILE: ProfileFields = {
 };
 
 function SettingsPageInner() {
+  const dir = localeDir(useLocale());
   const tNav = useTranslations("settingsNav");
   const t = useTranslations("settings");
   const router = useRouter();
@@ -417,6 +419,7 @@ function SettingsPageInner() {
       <div
         style={{ backgroundColor: "var(--env-canvas-bg)" }}
         className="h-dvh flex flex-col"
+        dir={dir}
         aria-busy="true"
         aria-label={t("loadingSettings2")}
       >
@@ -451,6 +454,7 @@ function SettingsPageInner() {
 
   return (
     <div
+      dir={dir}
       style={{ backgroundColor: "var(--env-canvas-bg)" }}
       className="min-h-dvh md:h-dvh flex flex-col text-[var(--env-text)] md:overflow-hidden"
     >
