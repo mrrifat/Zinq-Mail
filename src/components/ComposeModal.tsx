@@ -435,6 +435,13 @@ export function ComposeModal({
     }
   }
 
+  /** Quick snippets: a template named like ";addr" is typed out when you write ;addr and a space. */
+  function snippetFor(word: string): string | null {
+    const key = `;${word}`.toLowerCase();
+    const tpl = templates.find((x) => x.name.trim().toLowerCase() === key);
+    return tpl ? tpl.body : null;
+  }
+
   function applyTemplate(tpl: EmailTemplateItem) {
     if (!subject.trim() && tpl.subject) {
       setSubject(tpl.subject);
@@ -1111,6 +1118,7 @@ export function ComposeModal({
                   richRef.current = { text: text.replace(/\n+$/, ""), html };
                 }}
                 initialHtml={draftOwnHtml || undefined}
+                expandSnippet={snippetFor}
                 images={inlineImages}
                 placeholder={t("writeYourMessage")}
                 linkPrompt={t("insertLink")}
@@ -1145,6 +1153,21 @@ export function ComposeModal({
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();
                 void handleSubmit(false);
+                return;
+              }
+              if (e.key === " " || e.key === "Enter") {
+                const el = e.currentTarget;
+                const before = shownBody.slice(0, el.selectionStart);
+                const m = /(^|\s);([\w-]{1,30})$/.exec(before);
+                const text = m ? snippetFor(m[2]) : null;
+                if (m && text !== null) {
+                  e.preventDefault();
+                  const start = before.length - m[2].length - 1;
+                  const added = text + (e.key === " " ? " " : "\n");
+                  setShownBody(shownBody.slice(0, start) + added + shownBody.slice(el.selectionStart));
+                  const caret = start + added.length;
+                  requestAnimationFrame(() => el.setSelectionRange(caret, caret));
+                }
               }
             }}
             placeholder={t("writeYourMessage")}

@@ -35,6 +35,8 @@ export const VisualEditor = forwardRef<
     onChange: (text: string) => void;
     /** The same content as clean HTML, with its formatting. */
     onRichChange?: (text: string, html: string) => void;
+    /** Text for a quick snippet (;word), or null when there is none. */
+    expandSnippet?: (word: string) => string | null;
     /** Formatted text to start with (a reopened draft). */
     initialHtml?: string;
     images: Map<number, { contentType: string; contentBase64: string }>;
@@ -44,7 +46,7 @@ export const VisualEditor = forwardRef<
     onSubmitShortcut: () => void;
   }
 >(function VisualEditor(
-  { value, onChange, onRichChange, initialHtml, images, placeholder, linkPrompt, onPasteFiles, onSubmitShortcut },
+  { value, onChange, onRichChange, initialHtml, expandSnippet, images, placeholder, linkPrompt, onPasteFiles, onSubmitShortcut },
   ref
 ) {
   const elRef = useRef<HTMLDivElement>(null);
@@ -214,6 +216,24 @@ export const VisualEditor = forwardRef<
         if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
           e.preventDefault();
           onSubmitShortcut();
+          return;
+        }
+        if ((e.key === " " || e.key === "Enter") && expandSnippet) {
+          const sel = document.getSelection();
+          const node = sel?.anchorNode;
+          if (!sel || !sel.isCollapsed || !node || node.nodeType !== 3) return;
+          const before = (node.textContent || "").slice(0, sel.anchorOffset);
+          const m = /(^|\s);([\w-]{1,30})$/.exec(before.replace(/\u00a0/g, " "));
+          const text = m ? expandSnippet(m[2]) : null;
+          if (!m || text === null) return;
+          if (e.key === " ") e.preventDefault();
+          const range = document.createRange();
+          range.setStart(node, sel.anchorOffset - m[2].length - 1);
+          range.setEnd(node, sel.anchorOffset);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          document.execCommand("insertText", false, e.key === " " ? `${text} ` : text);
+          emit();
         }
       }}
       className="zinq-visual-editor min-h-[8rem] w-full p-4 text-sm text-[var(--env-text)] leading-relaxed focus:outline-none overflow-y-auto [&_blockquote]:border-l-2 [&_blockquote]:border-[var(--env-card-border)] [&_blockquote]:pl-3 [&_blockquote]:text-[var(--env-muted)] [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_hr]:my-2 [&_hr]:border-[var(--env-card-border)] [&_td]:border [&_td]:border-[var(--env-card-border)] [&_td]:p-1.5 [&_table]:w-full [&_table]:border-collapse [&_a]:underline [&_a]:text-[var(--env-accent-ink)]"
