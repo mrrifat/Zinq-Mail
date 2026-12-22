@@ -322,7 +322,12 @@
     "openAnyway": "الفتح على أي حال",
     "emailContent": "محتوى الرسالة",
     "hideEarlierMessages": "إخفاء الرسائل السابقة",
-    "showEarlierMessages": "إظهار الرسائل السابقة"
+    "showEarlierMessages": "إظهار الرسائل السابقة",
+    "betterTranslation": "ترجمة أفضل",
+    "betterWorking": "جارٍ تحسين الترجمة… {percent}%",
+    "betterTooLong": "هذه الرسالة طويلة جدًا للترجمة الأفضل.",
+    "betterBusy": "الترجمة الأفضل مشغولة الآن. حاول مرة أخرى بعد دقيقة.",
+    "betterHint": "أبطأ لكنها أدق"
   },
   "settings": {
     "askForAnotherAddress": "طلب عنوان آخر",

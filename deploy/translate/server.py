@@ -1,3 +1,5 @@
+import hashlib
+import itertools
 import os
 import json
 import tempfile
@@ -20,11 +22,14 @@ from pydantic import BaseModel
 from transformers import AutoTokenizer
 from huggingface_hub import snapshot_download
 
+import better
+from runs import INLINE_TOKEN_RE, Piece, Run, carry_weights, collect, key_weights, place_keys, rebuild, sentence_spans
+
 MODEL_DIR = os.environ.get("MODEL_DIR", "/models")
 CHAR_LIMIT = int(os.environ.get("LT_CHAR_LIMIT", "50000"))
 THREADS = int(os.environ.get("LT_THREADS", "2"))
 INTER_THREADS = int(os.environ.get("LT_INTER_THREADS", "2"))
-BEAM_SIZE = int(os.environ.get("LT_BEAM_SIZE", "1"))
+BEAM_SIZE = int(os.environ.get("LT_BEAM_SIZE", "2"))
 BATCH_TOKENS = int(os.environ.get("LT_BATCH_TOKENS", "2048"))
 API_KEY = os.environ.get("LT_API_KEY", "").strip()
 
@@ -52,13 +57,7 @@ LANGUAGES: dict[str, tuple[str, IsoCode639_1 | None]] = {
     "uk": ("Ukrainian", IsoCode639_1.UK),
 }
 
-SKIP_HTML_TAGS = frozenset({"script", "style", "head", "noscript", "svg", "code", "pre", "title"})
 URL_OR_EMAIL_RE = re.compile(r"^(https?://\S+|\S+@\S+\.\S+|[\d\s.,:/+\-()%$€£¥]+)$")
-INLINE_TOKEN_RE = re.compile(
-    r"(\(\s*https?://[^)]+\)|\[\s*https?://[^\]]+\]|https?://[^\s<>\"')\]}]+|www\.[^\s<>\"')\]}]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})",
-    re.IGNORECASE,
-)
-SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?।。！？])\s+")
 
 
 def parse_enabled_langs() -> list[str]:
@@ -240,6 +239,40 @@ def preload_models() -> None:
     print(f"[translate] {usable} of {len(pairs)} directions ready", flush=True)
 
 
+BETTER_MODEL = "tencent/Hy-MT3-1.8B-GGUF"
+
+
+def load_better_model() -> Any:
+    from llama_cpp import Llama
+
+    # Both engines together would crowd the server's memory; quick models reload in under a second.
+    with opus_cache_lock:
+        opus_cache.clear()
+    path = better.model_path(MODEL_DIR, MODEL_MANIFEST[BETTER_MODEL])
+    return Llama(str(path), n_ctx=6144, n_threads=better.THREADS, verbose=False)
+
+
+better_engine = better.BetterEngine(load_better_model, lambda runs, src, tgt: translate_runs(runs, src, tgt))
+
+
+def prepare_better() -> None:
+    here = Path(__file__).parent
+    for attempt in range(3):
+        try:
+            better.prepare(MODEL_DIR, BETTER_MODEL, MODEL_MANIFEST[BETTER_MODEL], [here / "licenses" / "Apache-2.0.txt", here / "NOTICE.md"])
+            better_engine.ready = True
+            print("[translate] better translation ready", flush=True)
+            return
+        except Exception as exc:
+            print(f"[translate] better translation preparation failed: {type(exc).__name__}", flush=True)
+            time.sleep(60 * (attempt + 1))
+
+
+def preload_all() -> None:
+    preload_models()
+    prepare_better()
+
+
 def init_runtime() -> None:
     global detector
     for model_id in OPUS_MODELS.values():
@@ -256,7 +289,7 @@ def init_runtime() -> None:
 async def lifespan(_app: FastAPI):
     init_runtime()
     if PRELOAD:
-        threading.Thread(target=preload_models, daemon=True).start()
+        threading.Thread(target=preload_all, daemon=True).start()
     yield
 
 
@@ -268,6 +301,7 @@ class TranslateRequest(BaseModel):
     source: str = "auto"
     target: str
     format: str = "text"
+    quality: str = "fast"
     api_key: str | None = None
 
 
@@ -295,32 +329,6 @@ def detect_lang_sync(text: str) -> tuple[str, float] | None:
     return code, round(top.value * 100.0, 2)
 
 
-def chunk_text_for_model(text: str, max_chars: int = 700) -> list[str]:
-    """Split long paragraphs into short prose chunks for bilingual models."""
-    if len(text) <= max_chars:
-        return [text]
-    sentences = SENTENCE_SPLIT_RE.split(text)
-    chunks: list[str] = []
-    cur = ""
-    for sent in sentences:
-        if not sent:
-            continue
-        if len(cur) + len(sent) + 1 <= max_chars:
-            cur = f"{cur} {sent}".strip() if cur else sent
-        else:
-            if cur:
-                chunks.append(cur)
-            if len(sent) <= max_chars:
-                cur = sent
-            else:
-                for i in range(0, len(sent), max_chars):
-                    chunks.append(sent[i : i + max_chars])
-                cur = ""
-    if cur:
-        chunks.append(cur)
-    return chunks or [text]
-
-
 def should_skip_segment(seg: str) -> bool:
     s = seg.strip()
     if not s or URL_OR_EMAIL_RE.match(s):
@@ -328,63 +336,54 @@ def should_skip_segment(seg: str) -> bool:
     return not any(ch.isalpha() for ch in s)
 
 
-def translate_segments(segments: list[str], source_code: str, target_code: str) -> list[str]:
-    if not segments or source_code == target_code:
-        return segments
-    if source_code not in LANGUAGES or target_code not in LANGUAGES:
-        raise HTTPException(status_code=400, detail=f"Unsupported language pair: {source_code} -> {target_code}")
+def tidy_repeats(source: str, translated: str) -> str:
+    """Single words into Chinese sometimes come back repeated ("商店商店商店")."""
+    if len(source.split()) > 3:
+        return translated
+    match = re.fullmatch(r"(\S{2,8}?)(?:\s*\1)+\S?", translated.strip())
+    return match.group(1) if match else translated
 
+
+def has_letters(text: str) -> bool:
+    return any(ch.isalpha() for ch in text)
+
+
+def load_route(source_code: str, target_code: str) -> list[tuple[tuple[str, str], tuple[ctranslate2.Translator, Any, threading.Lock]]]:
     route = translation_route(source_code, target_code)
-
-    # Split each segment around inline URLs/emails so links are never translated,
-    # then flatten and deduplicate prose chunks while tracking boundaries.
-    flat_chunks: list[str] = []
-    chunk_to_idx: dict[str, int] = {}
-    # Each segment is a list of (is_literal, literal_text_or_None, lead_ws, chunk_indices, trail_ws)
-    segment_plans: list[list[tuple[bool, str, str, list[int], str]]] = []
-
-    for seg in segments:
-        if should_skip_segment(seg):
-            segment_plans.append([(True, seg, "", [], "")])
-            continue
-        raw_parts = INLINE_TOKEN_RE.split(seg)
-        plan: list[tuple[bool, str, str, list[int], str]] = []
-        for i, part in enumerate(raw_parts):
-            if not part:
-                continue
-            # Odd indices are matched URLs/emails; even indices without letters are punctuation/spaces.
-            if i % 2 == 1 or not any(ch.isalpha() for ch in part):
-                plan.append((True, part, "", [], ""))
-                continue
-            lead = part[: len(part) - len(part.lstrip())]
-            trail = part[len(part.rstrip()) :]
-            core = part.strip()
-            chunks = chunk_text_for_model(core)
-            indices: list[int] = []
-            for ch in chunks:
-                idx = chunk_to_idx.get(ch)
-                if idx is None:
-                    idx = len(flat_chunks)
-                    chunk_to_idx[ch] = idx
-                    flat_chunks.append(ch)
-                indices.append(idx)
-            plan.append((False, "", lead, indices, trail))
-        segment_plans.append(plan)
-
-    if not flat_chunks:
-        return segments
-
     # Start preparation of both bridge legs before reporting a temporary failure.
     entries = [get_opus_pair(src, tgt) for src, tgt in route]
     if any(entry is None for entry in entries):
         raise HTTPException(status_code=503, detail="Translation model is preparing; try again shortly", headers={"Retry-After": "15"})
-    translated_chunks = flat_chunks
-    for (src, tgt), opus in zip(route, entries):
+    return list(zip(route, entries))
+
+
+def translate_sentences(sentences: list[Run], source_code: str, target_code: str) -> list[list[Piece]]:
+    """Translate whole sentences. An empty list means a formatted part could not be placed."""
+    # Plain sentences that repeat (footers, buttons) are translated once.
+    index: dict[str, int] = {}
+    unique: list[Run] = []
+    where: list[int] = []
+    labels: list[int] = []
+    for run in sentences:
+        run, label = relabel(run)
+        labels.append(label)
+        if run.plain and run.text in index:
+            where.append(index[run.text])
+            continue
+        if run.plain:
+            index[run.text] = len(unique)
+        where.append(len(unique))
+        unique.append(run)
+    if not unique:
+        return []
+    texts = [run.text for run in unique]
+    weights = [None if run.plain else key_weights(run) for run in unique]
+    attention = any(w is not None for w in weights)
+    for (src, tgt), (op_tr, op_tok, op_lock) in load_route(source_code, target_code):
         try:
-            op_tr, op_tok, op_lock = opus
             with op_lock:
                 # The Bengali fine-tune inherits a multilingual target vocabulary.
-                inputs = [f">>ben<< {text}" for text in translated_chunks] if (src, tgt) == ("en", "bn") else translated_chunks
+                inputs = [f">>ben<< {text}" for text in texts] if (src, tgt) == ("en", "bn") else texts
                 encoded = op_tok(inputs, truncation=False)
                 if any(len(ids) > 450 for ids in encoded["input_ids"]):
                     raise HTTPException(status_code=400, detail="Text segment is too long for translation")
@@ -393,30 +392,131 @@ def translate_segments(segments: list[str], source_code: str, target_code: str) 
                 results = op_tr.translate_batch(
                     tokenized, beam_size=BEAM_SIZE, max_batch_size=BATCH_TOKENS,
                     batch_type="tokens", max_decoding_length=min(480, max(32, max_inp_len * 2 + 16)),
-                    no_repeat_ngram_size=3,
+                    no_repeat_ngram_size=3, return_attention=attention,
                 )
                 out_ids = [op_tok.convert_tokens_to_ids(res.hypotheses[0]) for res in results]
-                translated_chunks = op_tok.batch_decode(out_ids, skip_special_tokens=True)
+                texts = [
+                    tidy_repeats(before, after)
+                    for before, after in zip(texts, op_tok.batch_decode(out_ids, skip_special_tokens=True))
+                ]
         except HTTPException:
             raise
         except Exception as exc:
             print(f"[translate] OPUS-MT inference failed: {type(exc).__name__}", flush=True)
             raise HTTPException(status_code=503, detail="Translation is unavailable right now") from exc
+        for i, w in enumerate(weights):
+            if w is not None:
+                att = getattr(results[i], "attention", None)
+                weights[i] = carry_weights(tokenized[i], results[i].hypotheses[0], att[0] if att else None, w, texts[i])
+    done = [
+        [(text, 0)] if w is None else place_keys(text, w, sorted(set(run.keys) - {0}))
+        for run, text, w in zip(unique, texts, weights)
+    ]
+    return [[(t, label or k) for t, k in done[i]] for i, label in zip(where, labels)]
 
-    out: list[str] = []
-    for plan in segment_plans:
-        rebuilt: list[str] = []
-        for is_lit, lit, lead, indices, trail in plan:
-            if is_lit:
-                rebuilt.append(lit)
-            else:
-                joined = " ".join(translated_chunks[i] for i in indices)
-                rebuilt.append(f"{lead}{joined}{trail}")
-        out.append("".join(rebuilt))
+
+def split_literals(run: Run, max_literal: int) -> list[tuple[bool, Run]]:
+    """Cut out URLs and addresses longer than max_literal; shorter ones stay in their sentence."""
+    out: list[tuple[bool, Run]] = []
+    pos = 0
+    for match in INLINE_TOKEN_RE.finditer(run.text):
+        if match.end() - match.start() <= max_literal:
+            continue
+        if match.start() > pos:
+            out.append((False, run.cut(pos, match.start())))
+        out.append((True, run.cut(match.start(), match.end())))
+        pos = match.end()
+    if pos < len(run.text):
+        out.append((False, run.cut(pos, len(run.text))))
     return out
 
 
-def translate_plain_text(text: str, source_code: str, target_code: str) -> str:
+def as_pieces(run: Run) -> list[Piece]:
+    return [("".join(ch for ch, _ in group), key) for key, group in itertools.groupby(zip(run.text, run.keys), key=lambda x: x[1])]
+
+
+def translate_runs(runs: list[Run], source_code: str, target_code: str, max_literal: int = 60) -> list[list[Piece]]:
+    """Fast translation of each run; formatted parts keep their key."""
+    if source_code == target_code:
+        return [as_pieces(run) for run in runs]
+    joiner = "" if target_code in {"zh", "ja"} else " "
+    sentences: list[Run] = []
+    plans: list[list[Any]] = []  # pieces to copy, or the index of a sentence
+    for run in runs:
+        plan: list[Any] = []
+        for literal, part in split_literals(run, max_literal):
+            if literal or not has_letters(part.text):
+                plan.append(as_pieces(part))
+                continue
+            lead = len(part.text) - len(part.text.lstrip())
+            end = len(part.text.rstrip())
+            if lead:
+                plan.append([(part.text[:lead], 0)])
+            core = part.cut(lead, end)
+            for n, (a, b) in enumerate(sentence_spans(core.text, 700)):
+                if n and joiner:
+                    plan.append([(joiner, 0)])
+                sentence = core.cut(a, b)
+                if has_letters(sentence.text):
+                    plan.append(len(sentences))
+                    sentences.append(sentence)
+                else:
+                    plan.append(as_pieces(sentence))
+            if end < len(part.text):
+                plan.append([(part.text[end:], 0)])
+        plans.append(plan)
+
+    translated = translate_sentences(sentences, source_code, target_code)
+    # Retry apart where an address changed or a formatted part found no place.
+    redo: list[Run] = []
+    redo_at: list[tuple[int, int]] = []
+    for i, (sentence, pieces) in enumerate(zip(sentences, translated)):
+        text = "".join(t for t, _ in pieces)
+        literals = [m.group(0) for m in INLINE_TOKEN_RE.finditer(sentence.text)]
+        if pieces and all(text.count(lit) >= sentence.text.count(lit) for lit in literals):
+            continue
+        parts = [part for _, whole in split_literals(sentence, 0) for part in split_keys(whole)]
+        redo_at.append((i, len(parts)))
+        redo.extend(parts)
+    if redo:
+        again = iter(translate_runs(redo, source_code, target_code, 0))
+        for i, count in redo_at:
+            translated[i] = [piece for _ in range(count) for piece in next(again)]
+
+    out: list[list[Piece]] = []
+    for plan in plans:
+        pieces: list[Piece] = []
+        for step in plan:
+            pieces.extend(translated[step] if isinstance(step, int) else step)
+        out.append(pieces)
+    return out
+
+
+def split_keys(run: Run) -> list[Run]:
+    parts, pos = [], 0
+    for text, _ in as_pieces(run):
+        parts.append(run.cut(pos, pos + len(text)))
+        pos += len(text)
+    return parts
+
+
+def relabel(run: Run) -> tuple[Run, int]:
+    """A run with a single key is plain; remember the key to put it back."""
+    key = run.keys[0] if run.keys and len(set(run.keys)) == 1 else 0
+    return (Run(run.text) if key else run), key
+
+
+def translate_segments(segments: list[str], source_code: str, target_code: str) -> list[str]:
+    if not segments or source_code == target_code:
+        return segments
+    if source_code not in LANGUAGES or target_code not in LANGUAGES:
+        raise HTTPException(status_code=400, detail=f"Unsupported language pair: {source_code} -> {target_code}")
+    keep = [should_skip_segment(seg) for seg in segments]
+    done = iter(translate_runs([Run(seg) for seg, k in zip(segments, keep) if not k], source_code, target_code))
+    return [seg if k else "".join(t for t, _ in next(done)) for seg, k in zip(segments, keep)]
+
+
+def translate_plain_text(text: str, source_code: str, target_code: str, translate_all: Any = None) -> str:
     # Split around multi-line parenthesized/bracketed URLs and emails before line-splitting
     # so wrapped links (e.g. "(https://...\nutm_content=...)") are never translated.
     raw_parts = INLINE_TOKEN_RE.split(text)
@@ -442,48 +542,34 @@ def translate_plain_text(text: str, source_code: str, target_code: str) -> str:
 
     if not segments:
         return text
-    translated = translate_segments(segments, source_code, target_code)
+    if translate_all:
+        translated = ["".join(t for t, _ in pieces) for pieces in translate_all([Run(seg) for seg in segments], source_code, target_code)]
+    else:
+        translated = translate_segments(segments, source_code, target_code)
     for (p_idx, l_idx, lead), tr in zip(line_refs, translated):
         part_lines[p_idx][l_idx] = f"{lead}{tr}"
     return "".join("\n".join(lines) for lines in part_lines)
 
 
-def translate_html(raw_html: str, source_code: str, target_code: str) -> str:
+def translate_html(raw_html: str, source_code: str, target_code: str, translate_all: Any = None) -> str:
     try:
         doc = lxml_html.fromstring(raw_html)
     except Exception:
-        return translate_plain_text(raw_html, source_code, target_code)
+        return translate_plain_text(raw_html, source_code, target_code, translate_all)
 
-    # Collect (element, attr_name, lead_ws, core_text, trail_ws)
-    slots: list[tuple[Any, str, str, str, str]] = []
-
-    def walk(el: Any) -> None:
-        tag = el.tag.lower() if isinstance(el.tag, str) else ""
-        if tag in SKIP_HTML_TAGS:
-            return
-        if el.text and el.text.strip():
-            lead = el.text[: len(el.text) - len(el.text.lstrip())]
-            trail = el.text[len(el.text.rstrip()) :]
-            core = el.text.strip()
-            if not should_skip_segment(core):
-                slots.append((el, "text", lead, core, trail))
-        for child in el:
-            walk(child)
-            if child.tail and child.tail.strip():
-                lead = child.tail[: len(child.tail) - len(child.tail.lstrip())]
-                trail = child.tail[len(child.tail.rstrip()) :]
-                core = child.tail.strip()
-                if not should_skip_segment(core):
-                    slots.append((child, "tail", lead, core, trail))
-
-    walk(doc)
-    if not slots:
+    formatted, slots = collect(doc, should_skip_segment)
+    if not formatted and not slots:
         return raw_html
-
-    translated = translate_segments([s[3] for s in slots], source_code, target_code)
-    for (el, attr, lead, _core, trail), tr in zip(slots, translated):
-        setattr(el, attr, f"{lead}{tr}{trail}")
-
+    values = [getattr(el, attr) for el, attr in slots]
+    runs = [item.run for item in formatted] + [Run(value.strip()) for value in values]
+    done = (translate_all or translate_runs)(runs, source_code, target_code)
+    for (el, attr), value, pieces in zip(slots, values, done[len(formatted) :]):
+        lead = value[: len(value) - len(value.lstrip())]
+        trail = value[len(value.rstrip()) :]
+        setattr(el, attr, f"{lead}{''.join(t for t, _ in pieces)}{trail}")
+    # From the end, so the positions of earlier runs in the same parent stay right.
+    for item, pieces in reversed(list(zip(formatted, done))):
+        rebuild(item, pieces)
     return lxml_html.tostring(doc, encoding="unicode")
 
 
@@ -503,6 +589,34 @@ def detect(req: DetectRequest) -> list[dict[str, Any]]:
     if not res:
         return []
     return [{"language": res[0], "confidence": res[1]}]
+
+
+def better_response(req: TranslateRequest, source: str, target: str) -> dict[str, Any]:
+    """The finished translation, or how far it is. Callers repeat the request until it is done."""
+    def work(job: better.Job) -> str:
+        def every(runs: list[Run], src: str, tgt: str) -> list[list[Piece]]:
+            return better_engine.translate_runs(job, runs, src, tgt, LANGUAGES[tgt][0])
+
+        if req.format == "html":
+            return translate_html(req.q, source, target, every)
+        return translate_plain_text(req.q, source, target, every)
+
+    visible = re.sub(r"<[^>]*>", "", req.q) if req.format == "html" else req.q
+    key = hashlib.sha256(json.dumps([req.q, source, target, req.format]).encode()).hexdigest()
+    try:
+        state = better_engine.ask(key, len(visible), work)
+    except better.TooLong as exc:
+        raise HTTPException(status_code=413, detail="Text is too long for the better translation") from exc
+    except better.Unavailable as exc:
+        raise HTTPException(status_code=503, detail="The better translation is busy", headers={"Retry-After": "30"}) from exc
+    if "result" in state:
+        return {"translatedText": state["result"]}
+    return {"pending": True, **state}
+
+
+@app.get("/better")
+def better_available() -> dict[str, bool]:
+    return {"ready": better_engine.ready}
 
 
 @app.post("/translate")
@@ -534,6 +648,12 @@ def translate(req: TranslateRequest) -> dict[str, Any]:
         if detected:
             same_resp["detectedLanguage"] = detected
         return same_resp
+
+    if req.quality == "better":
+        resp = better_response(req, source, target)
+        if detected:
+            resp["detectedLanguage"] = detected
+        return resp
 
     if req.format == "html":
         out = translate_html(req.q, source, target)

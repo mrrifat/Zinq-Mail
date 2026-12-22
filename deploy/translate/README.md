@@ -16,7 +16,15 @@ From the existing checkout, deploy main through the normal reviewed deployment s
 
 Check `/languages` from the private Docker network, then prewarm the language directions you need by POSTing synthetic, non-user text to `/translate` with explicit source/target. Retry while preparation returns 503. Test Bengali in both directions and a non-English bridge. Confirm the response before opening real mail. Downloads go to Hugging Face; email text is never sent there.
 
-The web cache uses `libretranslate:opus-mt-v1` instead of the old `:v2` key. Old translations are ignored and replaced only when the user requests them. No mail or bulk cache rows are deleted. Rollback is not licence-safe if it reintroduces NLLB; disable server translation instead.
+The web cache uses `libretranslate:opus-mt-v2` for quick translations and `libretranslate:hy-mt3-v1` for better ones, which are preferred. Old translations are ignored and replaced only when the user requests them. No mail or bulk cache rows are deleted. Rollback is not licence-safe if it reintroduces NLLB; disable server translation instead.
+
+## Whole sentences and formatting
+
+`runs.py` joins the text around bold, links and other inline tags into one run, so the model sees whole sentences. The model's attention then shows where each formatted part belongs in the translation; every link keeps one place. If a part can't be placed, or an address changes, that sentence is translated piece by piece instead.
+
+## Better translation
+
+`quality: "better"` on `/translate` uses Hy-MT3 1.8B (`better.py`, about 1.3 GB on disk, 2 GB of memory while in use, unloaded after 5 idle minutes). It writes roughly ten tokens a second, so one job runs at a time: the first request answers `{"pending": true, "done", "total"}`, and repeating it reports progress and then the result. A job nobody asks about for 20 seconds is dropped, at most six wait, and text over 15,000 characters is refused (413). `GET /better` says whether the model is ready.
 
 ## Checks
 

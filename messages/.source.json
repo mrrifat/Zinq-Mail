@@ -1184,7 +1184,12 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate"
   },
   "ar": {
     "webmail.newMessage": "New message",
@@ -2371,7 +2376,12 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate"
   },
   "es": {
     "webmail.newMessage": "New message",
@@ -3558,7 +3568,12 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate"
   },
   "fr": {
     "webmail.newMessage": "New message",
@@ -4745,7 +4760,12 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate"
   },
   "pt": {
     "webmail.newMessage": "New message",
@@ -5932,7 +5952,12 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate"
   },
   "de": {
     "webmail.newMessage": "New message",
@@ -7119,7 +7144,12 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate"
   },
   "_version": 2
 }

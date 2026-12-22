@@ -14,6 +14,8 @@ export interface TranslateEmailResult {
   detectedLanguage?: string;
   provider: "azure" | "libretranslate";
   targetLang: string;
+  /** "better" when the slower, stronger model made it. */
+  quality?: "better";
 }
 
 export function getTranslationProvider(): "azure" | "libretranslate" | null {
@@ -24,7 +26,84 @@ export function getTranslationProvider(): "azure" | "libretranslate" | null {
 
 /** Never reuse output from the retired server model catalogue. */
 export function translationCacheProvider(provider: "azure" | "libretranslate"): string {
-  return provider === "libretranslate" ? "libretranslate:opus-mt-v1" : "azure:v2";
+  return provider === "libretranslate" ? "libretranslate:opus-mt-v2" : "azure:v2";
+}
+
+/** Cache name of the "Better translation" output. It is preferred over the quick one. */
+export const BETTER_CACHE_PROVIDER = "libretranslate:hy-mt3-v1";
+
+export type BetterTranslation =
+  | { status: "done"; result: TranslateEmailResult }
+  | { status: "pending"; done: number; total: number }
+  | { status: "too_long" | "busy" };
+
+/** Ask our own server for the slower, stronger translation. Repeat the call until it is done. */
+export async function translateEmailBetter(
+  input: TranslateEmailInput,
+  fetchImpl: typeof fetch = fetch
+): Promise<BetterTranslation> {
+  const base = process.env.LIBRETRANSLATE_URL?.trim().replace(/\/+$/, "");
+  if (!base || getTranslationProvider() !== "libretranslate") return { status: "busy" };
+  const apiKey = process.env.LIBRETRANSLATE_API_KEY?.trim();
+  const html = input.htmlBody?.trim() ? cleanHtmlForTranslation(input.htmlBody) : "";
+  const useHtml = html.length > 0 && html.length <= MAX_TRANSLATE_HTML_CHARS;
+  const ask = async (q: string, format: "text" | "html", source: string) => {
+    const res = await fetchImpl(`${base}/translate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        q,
+        source,
+        target: input.targetLang,
+        format,
+        quality: "better",
+        ...(apiKey ? { api_key: apiKey } : {}),
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (res.status === 413) return "too_long" as const;
+    if (!res.ok) return "busy" as const;
+    return (await res.json()) as {
+      translatedText?: string;
+      pending?: boolean;
+      done?: number;
+      total?: number;
+      detectedLanguage?: { language?: string };
+    };
+  };
+
+  const body = await ask(useHtml ? html : input.textBody, useHtml ? "html" : "text", input.sourceLang || "auto");
+  if (typeof body === "string") return { status: body };
+  if (body.pending) return { status: "pending", done: body.done ?? 0, total: body.total ?? 0 };
+  const detected = body.detectedLanguage?.language ?? input.sourceLang;
+  // The subject is short, so it follows once the body is ready and its language is known.
+  const subject = input.subject.trim() ? await ask(input.subject, "text", detected || "auto") : null;
+  if (typeof subject === "string") return { status: "busy" };
+  if (subject?.pending) return { status: "pending", done: 1, total: 1 };
+  return {
+    status: "done",
+    result: {
+      subject: subject?.translatedText ?? input.subject,
+      textBody: useHtml ? input.textBody : body.translatedText ?? input.textBody,
+      ...(useHtml ? { htmlBody: body.translatedText ?? html } : {}),
+      detectedLanguage: detected,
+      provider: "libretranslate",
+      targetLang: input.targetLang,
+      quality: "better",
+    },
+  };
+}
+
+/** Whether the "Better translation" model is loaded and can be offered. */
+export async function isBetterTranslationReady(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const base = process.env.LIBRETRANSLATE_URL?.trim().replace(/\/+$/, "");
+  if (!base || getTranslationProvider() !== "libretranslate") return false;
+  try {
+    const res = await fetchImpl(`${base}/better`, { signal: AbortSignal.timeout(3000) });
+    return res.ok && ((await res.json()) as { ready?: boolean }).ready === true;
+  } catch {
+    return false;
+  }
 }
 
 export async function translateEmailContent(

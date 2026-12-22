@@ -14,9 +14,10 @@ WORKDIR /app
 COPY requirements.txt .
 # torch is pinned: newer releases refuse the older weight files most OPUS-MT models ship.
 RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch==2.9.1"
+    && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch==2.9.1" \
+    && pip install --no-cache-dir --only-binary=:all: --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu "llama-cpp-python==0.3.38"
 
-COPY server.py models.json NOTICE.md ./
+COPY server.py runs.py better.py models.json NOTICE.md ./
 COPY licenses ./licenses
 
 EXPOSE 5000

@@ -761,8 +761,40 @@ test("i18n: the browser translates only with an installed language pack unless a
   }
 });
 
+test("i18n: the better translation reports progress, then returns body and subject", async () => {
+  const { translateEmailBetter } = await import("../src/lib/i18n/translate");
+  const prev = process.env.LIBRETRANSLATE_URL;
+  process.env.LIBRETRANSLATE_URL = "http://translate.test";
+  let answers: Array<[number, unknown]> = [];
+  const sent: Array<{ quality?: string; source?: string }> = [];
+  const fake = (async (_url: string, init: { body: string }) => {
+    sent.push(JSON.parse(init.body));
+    const [status, body] = answers.shift()!;
+    return new Response(JSON.stringify(body), { status });
+  }) as unknown as typeof fetch;
+  const input = { subject: "Hola", textBody: "Hola", htmlBody: "<p>Hola</p>", targetLang: "en" };
+  try {
+    answers = [[200, { pending: true, done: 3, total: 9 }]];
+    assert.deepEqual(await translateEmailBetter(input, fake), { status: "pending", done: 3, total: 9 });
+    answers = [[200, { translatedText: "<p>Hello</p>", detectedLanguage: { language: "es" } }], [200, { translatedText: "Hello" }]];
+    const done = await translateEmailBetter(input, fake);
+    assert.ok(done.status === "done" && done.result.quality === "better");
+    assert.equal(done.result.htmlBody, "<p>Hello</p>");
+    assert.equal(done.result.subject, "Hello");
+    assert.equal(sent.at(-1)?.source, "es");
+    assert.ok(sent.every((r) => r.quality === "better"));
+    answers = [[413, {}]];
+    assert.equal((await translateEmailBetter(input, fake)).status, "too_long");
+    answers = [[503, {}]];
+    assert.equal((await translateEmailBetter(input, fake)).status, "busy");
+  } finally {
+    if (prev === undefined) delete process.env.LIBRETRANSLATE_URL;
+    else process.env.LIBRETRANSLATE_URL = prev;
+  }
+});
+
 test("translation cache: OPUS-MT never reuses retired model output", () => {
-  assert.equal(translationCacheProvider("libretranslate"), "libretranslate:opus-mt-v1");
+  assert.equal(translationCacheProvider("libretranslate"), "libretranslate:opus-mt-v2");
   assert.notEqual(translationCacheProvider("libretranslate"), "libretranslate:v2");
 });
 

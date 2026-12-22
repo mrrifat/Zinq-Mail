@@ -70,5 +70,11 @@
   "shhossain/opus-mt-en-to-bn": {
     "license": "apache-2.0",
     "revision": "c746a1500332b7964cbcd0b6f363b8ab2d8b1186"
+  },
+  "tencent/Hy-MT3-1.8B-GGUF": {
+    "license": "apache-2.0",
+    "revision": "02969629feae5b30a9c084179517a5de188f8862",
+    "file": "Hy-MT3-1.8B-Q4_K_M.gguf",
+    "sha256": "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942"
   }
 }

@@ -279,6 +279,9 @@ services:
       LT_THREADS: "2"
       LT_INTER_THREADS: "2"
       LT_PRELOAD: "1"
+      # Quick models kept loaded; the "Better translation" model needs about 2 GB while in use.
+      LT_MODEL_CACHE: "4"
+      MALLOC_ARENA_MAX: "2"
     volumes:
       - translate_models:/models
 

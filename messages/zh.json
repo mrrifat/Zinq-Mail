@@ -322,7 +322,12 @@
     "openAnyway": "仍然打开",
     "emailContent": "邮件内容",
     "hideEarlierMessages": "隐藏较早的邮件",
-    "showEarlierMessages": "显示较早的邮件"
+    "showEarlierMessages": "显示较早的邮件",
+    "betterTranslation": "更好的翻译",
+    "betterWorking": "正在改进翻译… {percent}%",
+    "betterTooLong": "这封邮件太长，无法使用更好的翻译。",
+    "betterBusy": "更好的翻译正忙，请一分钟后重试。",
+    "betterHint": "速度较慢，但更准确"
   },
   "settings": {
     "askForAnotherAddress": "申请其他地址",

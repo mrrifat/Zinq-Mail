@@ -2,6 +2,8 @@
 
 Zinq uses OPUS-MT models from Helsinki-NLP and the English–Bengali fine-tune by shhossain. We convert the listed weights to CTranslate2 int8 for inference; this is a format/quantisation change, not a new training run. Model cards and any supplied licence/notice files are copied alongside the converted weights.
 
+The "Better translation" button uses Hy-MT3 1.8B by Tencent (Q4_K_M GGUF, unmodified), run with llama.cpp.
+
 Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
 CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
 
@@ -9,6 +11,7 @@ The following model-card licences were checked on 14 December 2026. Model revisi
 
 | Model / source | Licence | Revision |
 | --- | --- | --- |
+| [tencent/Hy-MT3-1.8B-GGUF](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/blob/02969629feae5b30a9c084179517a5de188f8862/LICENSE.txt) (checked 22 December 2026) | apache-2.0 | `02969629feae5b30a9c084179517a5de188f8862` |
 | [Helsinki-NLP/opus-mt-ROMANCE-en](https://huggingface.co/Helsinki-NLP/opus-mt-ROMANCE-en/blob/e9ca9975e3972afd80732f08ce01d3a1339f47f8/README.md) | apache-2.0 | `e9ca9975e3972afd80732f08ce01d3a1339f47f8` |
 | [Helsinki-NLP/opus-mt-ar-en](https://huggingface.co/Helsinki-NLP/opus-mt-ar-en/blob/c5b2a50db78d6be98ae207223f8d4f63bc7a0ff1/README.md) | apache-2.0 | `c5b2a50db78d6be98ae207223f8d4f63bc7a0ff1` |
 | [Helsinki-NLP/opus-mt-bn-en](https://huggingface.co/Helsinki-NLP/opus-mt-bn-en/blob/098d427088fba65d683639e91742c783cc7c1434/README.md) | apache-2.0 | `098d427088fba65d683639e91742c783cc7c1434` |

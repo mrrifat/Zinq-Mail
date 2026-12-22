@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Check, ChevronDown, Languages, Loader2, RotateCcw, X } from "lucide-react";
 import { emailTextForTranslation, type TranslateLanguage } from "@/lib/i18n/translate";
 import { detectLanguageInBrowser, translateEmailInBrowser } from "@/lib/i18n/browser-translate";
@@ -29,13 +30,17 @@ export function TranslatedSubject({ messageId, subject }: { messageId: string; s
 
 // One request per page load for the language list, shared by every message.
 let languagesPromise: Promise<TranslateLanguage[]> | null = null;
+let betterOffered = false;
 // In-memory translation cache for instant switching/re-opening within the session.
 const clientTranslationCache = new Map<string, Translation>();
 function loadLanguages(): Promise<TranslateLanguage[]> {
   if (!languagesPromise) {
     languagesPromise = fetch("/api/translate")
       .then((r) => (r.ok ? r.json() : { languages: [] }))
-      .then((d: { languages?: TranslateLanguage[] }) => d.languages || [])
+      .then((d: { languages?: TranslateLanguage[]; better?: boolean }) => {
+        betterOffered = d.better === true;
+        return d.languages || [];
+      })
       .catch(() => []);
   }
   return languagesPromise;
@@ -89,7 +94,10 @@ interface Translation {
   htmlBody?: string;
   detectedLanguage?: string;
   targetLang: string;
+  quality?: "better";
 }
+
+type BetterState = { status: "working"; percent: number } | { status: "busy" | "too_long" } | null;
 
 const bannerStyle: React.CSSProperties = {
   // Quiet, like the rest of the reading pane: copper is kept for Send.
@@ -216,6 +224,10 @@ export function TranslatableEmailBody({
   const [result, setResult] = useState<Translation | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
   const [always, setAlways] = useState<string[]>([]);
+  const [better, setBetter] = useState<BetterState>(null);
+  // Counts up to stop an older "Better translation" when the email or language changes.
+  const betterRun = useRef(0);
+  const tr = useTranslations("reader");
 
   const nameOf = useCallback(
     (code?: string) => languages.find((l) => l.code === code)?.name || code || "",
@@ -224,6 +236,8 @@ export function TranslatableEmailBody({
 
   const translate = useCallback(
     async (lang: string, sourceOverride?: string) => {
+      betterRun.current++;
+      setBetter(null);
       setTarget(lang);
       window.localStorage.setItem(TARGET_KEY, lang);
       setShowOriginal(false);
@@ -285,6 +299,50 @@ export function TranslatableEmailBody({
       }
     },
     [messageId, subject, textBody, htmlBody]
+  );
+
+  /** The quick translation stays on screen while the server works on a stronger one. */
+  const improve = async () => {
+    const run = ++betterRun.current;
+    const lang = target;
+    const src = sourceRef.current;
+    setBetter({ status: "working", percent: 0 });
+    try {
+      while (run === betterRun.current) {
+        const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetLang: lang, quality: "better", ...(src && src !== "auto" ? { sourceLang: src } : {}) }),
+        });
+        if (run !== betterRun.current) return;
+        if (res.status === 202) {
+          const p = (await res.json()) as { done: number; total: number };
+          setBetter({ status: "working", percent: p.total ? Math.min(99, Math.round((100 * p.done) / p.total)) : 0 });
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          continue;
+        }
+        if (!res.ok) {
+          setBetter({ status: res.status === 413 ? "too_long" : "busy" });
+          return;
+        }
+        const done = (await res.json()) as Translation;
+        if (run !== betterRun.current) return;
+        clientTranslationCache.set(`${messageId}:${lang}`, done);
+        setResult(done);
+        setBetter(null);
+        return;
+      }
+    } catch {
+      if (run === betterRun.current) setBetter({ status: "busy" });
+    }
+  };
+
+  useEffect(
+    () => () => {
+      betterRun.current++;
+      setBetter(null);
+    },
+    [messageId]
   );
 
   // Load languages, then detect language locally (or via server fallback).
@@ -442,6 +500,31 @@ export function TranslatableEmailBody({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-[var(--env-muted)]">
+                {betterOffered && !showOriginal && result.quality !== "better" && (
+                  <>
+                    {better?.status === "working" ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                        {tr("betterWorking", { percent: better.percent })}
+                      </span>
+                    ) : better?.status === "too_long" ? (
+                      <span>{tr("betterTooLong")}</span>
+                    ) : (
+                      <>
+                        {better?.status === "busy" && <span>{tr("betterBusy")}</span>}
+                        <button
+                          type="button"
+                          onClick={() => void improve()}
+                          title={tr("betterHint")}
+                          className="font-semibold text-[var(--env-accent-ink,var(--env-accent))] hover:underline cursor-pointer"
+                        >
+                          {tr("betterTranslation")}
+                        </button>
+                      </>
+                    )}
+                    <span aria-hidden>·</span>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowOriginal((v) => !v)}
