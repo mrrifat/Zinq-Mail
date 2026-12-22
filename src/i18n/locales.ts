@@ -9,6 +9,16 @@ export const LOCALES = [
   { code: "pt", label: "Português (Brasil)", name: "Brazilian Portuguese", dir: "ltr" },
   { code: "zh", label: "简体中文", name: "Simplified Chinese", dir: "ltr" },
   { code: "ar", label: "العربية", name: "Arabic", dir: "rtl" },
+  { code: "it", label: "Italiano", name: "Italian", dir: "ltr" },
+  { code: "hi", label: "हिन्दी", name: "Hindi", dir: "ltr" },
+  { code: "ja", label: "日本語", name: "Japanese", dir: "ltr" },
+  { code: "ko", label: "한국어", name: "Korean", dir: "ltr" },
+  { code: "ru", label: "Русский", name: "Russian", dir: "ltr" },
+  { code: "nl", label: "Nederlands", name: "Dutch", dir: "ltr" },
+  { code: "tr", label: "Türkçe", name: "Turkish", dir: "ltr" },
+  { code: "pl", label: "Polski", name: "Polish", dir: "ltr" },
+  { code: "vi", label: "Tiếng Việt", name: "Vietnamese", dir: "ltr" },
+  { code: "id", label: "Bahasa Indonesia", name: "Indonesian", dir: "ltr" },
 ] as const;
 
 export type Locale = (typeof LOCALES)[number]["code"];

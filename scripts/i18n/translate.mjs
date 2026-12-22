@@ -17,6 +17,16 @@ const LOCALES = {
   pt: "Brazilian Portuguese",
   zh: "Simplified Chinese",
   ar: "Arabic",
+  it: "Italian",
+  hi: "Hindi",
+  ja: "Japanese",
+  ko: "Korean",
+  ru: "Russian",
+  nl: "Dutch",
+  tr: "Turkish",
+  pl: "Polish",
+  vi: "Vietnamese",
+  id: "Indonesian",
 };
 // One fixed way of addressing the user per language, like other mail apps.
 const TONE = {
@@ -26,6 +36,16 @@ const TONE = {
   pt: 'Address the user with "você" everywhere.',
   zh: 'Address the user politely with "您" everywhere. Use standard mainland Chinese email terms (收件箱, 草稿, 归档, 稍后提醒).',
   ar: "Use Modern Standard Arabic and address the user in a neutral, polite way.",
+  it: 'Address the user informally with "tu" everywhere.',
+  hi: 'Address the user politely with "आप" everywhere.',
+  ja: "Use polite です/ます style everywhere. Use standard Japanese email terms (受信トレイ, 下書き, アーカイブ, スヌーズ).",
+  ko: "Use polite 합니다/해요 style consistently everywhere. Use standard Korean email terms (받은편지함, 임시보관함, 보관, 다시 알림).",
+  ru: 'Address the user formally with "вы" everywhere.',
+  nl: 'Address the user informally with "je" everywhere (never "u").',
+  tr: 'Address the user formally with "siz" everywhere.',
+  pl: 'Avoid informal "ty" forms: use a neutral, impersonal style like Polish mail apps.',
+  vi: 'Address the user with "bạn" everywhere.',
+  id: 'Address the user politely with "Anda" everywhere.',
 };
 // Bump this when the instructions below change: every string is then
 // translated again once.

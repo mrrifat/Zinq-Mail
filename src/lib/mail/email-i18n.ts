@@ -7,6 +7,16 @@ import de from "../../../messages/de.json";
 import pt from "../../../messages/pt.json";
 import zh from "../../../messages/zh.json";
 import ar from "../../../messages/ar.json";
+import it from "../../../messages/it.json";
+import hi from "../../../messages/hi.json";
+import ja from "../../../messages/ja.json";
+import ko from "../../../messages/ko.json";
+import ru from "../../../messages/ru.json";
+import nl from "../../../messages/nl.json";
+import tr from "../../../messages/tr.json";
+import pl from "../../../messages/pl.json";
+import vi from "../../../messages/vi.json";
+import id from "../../../messages/id.json";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "../../i18n/locales";
 import { getUserPreferences } from "../settings/preferences";
 
@@ -30,6 +40,16 @@ const EMAIL_CATALOGS: Record<Locale, EmailMessages> = {
   pt: mergeEmails(en.emails, (pt as RawMessages).emails),
   zh: mergeEmails(en.emails, (zh as RawMessages).emails),
   ar: mergeEmails(en.emails, (ar as RawMessages).emails),
+  it: mergeEmails(en.emails, (it as RawMessages).emails),
+  hi: mergeEmails(en.emails, (hi as RawMessages).emails),
+  ja: mergeEmails(en.emails, (ja as RawMessages).emails),
+  ko: mergeEmails(en.emails, (ko as RawMessages).emails),
+  ru: mergeEmails(en.emails, (ru as RawMessages).emails),
+  nl: mergeEmails(en.emails, (nl as RawMessages).emails),
+  tr: mergeEmails(en.emails, (tr as RawMessages).emails),
+  pl: mergeEmails(en.emails, (pl as RawMessages).emails),
+  vi: mergeEmails(en.emails, (vi as RawMessages).emails),
+  id: mergeEmails(en.emails, (id as RawMessages).emails),
 };
 
 export function resolveEmailLocale(locale?: string | null): Locale {

@@ -152,7 +152,8 @@ test("i18n: language files, detection and RTL", () => {
   assert.equal(localeDir("zh"), "ltr");
   assert.equal(pickLocale("zh-CN,zh;q=0.9,en;q=0.8"), "zh");
   assert.equal(pickLocale("pt-BR"), "pt");
-  assert.equal(pickLocale("ja-JP"), "en");
+  assert.equal(pickLocale("ja-JP"), "ja");
+  assert.equal(pickLocale("sv-SE"), "en");
 });
 
 test("Public API & MCP: createApiKey and authenticateApiKey", () => {
