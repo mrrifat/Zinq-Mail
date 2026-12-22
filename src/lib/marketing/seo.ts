@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { DEFAULT_LOCALE, type Locale } from "@/i18n/locales";
+import { alternatesFor, localePath, OG_LOCALES } from "./i18n";
 import { SITE_URL } from "./site";
 
 const OG_IMAGE = { url: "/og-image.png?v=2", width: 1200, height: 630, alt: "Zinq Mail" };
@@ -16,6 +18,7 @@ export function pageMetadata({
   path,
   noIndex = false,
   article,
+  locale = DEFAULT_LOCALE,
 }: {
   title: string;
   description: string;
@@ -23,27 +26,31 @@ export function pageMetadata({
   noIndex?: boolean;
   /** Blog posts: an "article" card. Its image comes from the route's opengraph-image file. */
   article?: { publishedTime: string; modifiedTime?: string; authors: string[]; tags?: string[] };
+  locale?: Locale;
 }): Metadata {
   // Titles that already name the brand ("Zinq Mail vs ...") skip the suffix.
   const named = title.includes("Zinq Mail");
   const socialTitle = named ? title : `${title} | Zinq Mail`;
+  const canonicalPath = localePath(path, locale);
   return {
     title: named ? { absolute: title } : title,
     description,
-    alternates: { canonical: path },
+    alternates: alternatesFor(path, locale),
     openGraph: article
       ? {
           type: "article",
-          url: path,
+          url: canonicalPath,
           siteName: "Zinq Mail",
+          locale: OG_LOCALES[locale],
           title: socialTitle,
           description,
           ...article,
         }
       : {
           type: "website",
-          url: path,
+          url: canonicalPath,
           siteName: "Zinq Mail",
+          locale: OG_LOCALES[locale],
           title: socialTitle,
           description,
           images: [OG_IMAGE],

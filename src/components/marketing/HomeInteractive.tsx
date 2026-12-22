@@ -3,8 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, Minus, Plus, X } from "lucide-react";
+import { Check, Minus, Plus, X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { FREE_DOMAINS, type FreeDomain } from "@/lib/free/constants";
+import { localePath } from "@/lib/marketing/i18n";
+import type { Locale } from "@/i18n/locales";
 
 /* ------------------------------------------------------------------ */
 /* Pricing data (mirrors src/lib/cloud/plans.ts)                       */
@@ -17,8 +20,8 @@ export const BANDS = [
   { id: "scale", name: "Scale", max: 200, yearly: 149, monthly: 179, storage: "4 TB" },
 ] as const;
 
-// Google Workspace Business Starter, US list price, annual plan.
-export const GWS_PER_SEAT = 7;
+// Annual per-seat benchmark ($7/user/month).
+export const BENCHMARK_PER_SEAT = 7;
 
 function bandFor(people: number) {
   return BANDS.find((b) => people <= b.max) ?? BANDS[BANDS.length - 1];
@@ -32,9 +35,10 @@ const usd = (n: number) =>
 /* ------------------------------------------------------------------ */
 
 export function SeatCounter() {
+  const t = useTranslations("marketing.interactive");
   const [people, setPeople] = useState(25);
   const band = bandFor(people);
-  const theirs = people * GWS_PER_SEAT;
+  const theirs = people * BENCHMARK_PER_SEAT;
   const ours = band.yearly;
   const saved = Math.max(0, (theirs - ours) * 12);
 
@@ -44,13 +48,13 @@ export function SeatCounter() {
     <div className="rounded-[20px] border border-[#11151B] bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <label htmlFor="hero-people" className="text-sm font-medium text-[#11151B]">
-          People on your team
+          {t("peopleOnTeam")}
         </label>
         <div className="flex items-center gap-1 rounded-full border border-[#E3E6DE] bg-[#F7F8F4] p-1">
           <button
             type="button"
             onClick={() => step(-1)}
-            aria-label="Remove one person"
+            aria-label={t("removeOne")}
             className="flex h-8 w-8 items-center justify-center rounded-full text-[#11151B] transition hover:bg-white"
           >
             <Minus className="h-4 w-4" />
@@ -67,7 +71,7 @@ export function SeatCounter() {
           <button
             type="button"
             onClick={() => step(1)}
-            aria-label="Add one person"
+            aria-label={t("addOne")}
             className="flex h-8 w-8 items-center justify-center rounded-full text-[#11151B] transition hover:bg-white"
           >
             <Plus className="h-4 w-4" />
@@ -81,23 +85,23 @@ export function SeatCounter() {
         max={200}
         value={people}
         onChange={(e) => setPeople(Number(e.target.value))}
-        aria-label="Team size"
+        aria-label={t("teamSize")}
         className="zinq-range mt-5 w-full"
       />
 
       <dl className="mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-[#F7F8F4] p-4">
-          <dt className="text-xs text-[#5A6370]">Google Workspace Starter</dt>
+          <dt className="text-xs text-[#5A6370]">{t("perSeatLabel")}</dt>
           <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-[#5A6370]">
             <s className="decoration-[#11151B]/35 decoration-2">{usd(theirs)}</s>
-            <span className="text-sm font-medium">/mo</span>
+            <span className="text-sm font-medium">{t("perMonth")}</span>
           </dd>
         </div>
         <div className="rounded-2xl bg-[#11151B] p-4 text-white">
           <dt className="text-xs text-[#9AA3AE]">Zinq {band.name}</dt>
           <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-[#E8693A]">
             {usd(ours)}
-            <span className="text-sm font-medium text-white/70">/mo</span>
+            <span className="text-sm font-medium text-white/70">{t("perMonth")}</span>
           </dd>
         </div>
       </dl>
@@ -105,16 +109,16 @@ export function SeatCounter() {
       <p className="mt-4 text-sm text-[#11151B]" aria-live="polite">
         {saved > 0 ? (
           <>
-            You keep <strong className="font-semibold">{usd(saved)}</strong> a year.
+            {t("youKeepPrefix")} <strong className="font-semibold">{usd(saved)}</strong> {t("youKeepSuffix")}
             {people < band.max && (
               <span className="text-[#5A6370]">
                 {" "}
-                Hire {band.max - people} more and the price stays {usd(ours)}.
+                {t("hireMore", { count: band.max - people, price: usd(ours) })}
               </span>
             )}
           </>
         ) : (
-          <span className="text-[#5A6370]">Solo covers up to 3 mailboxes for {usd(ours)}/mo.</span>
+          <span className="text-[#5A6370]">{t("soloCovers", { price: usd(ours) })}</span>
         )}
       </p>
     </div>
@@ -125,72 +129,73 @@ export function SeatCounter() {
 /* Product tour: real screenshots                                     */
 /* ------------------------------------------------------------------ */
 
-const TOUR = [
-  {
-    id: "admin",
-    label: "Admin console",
-    src: "/screens/admin-mailboxes-2.webp",
-    alt: "Zinq Mail admin console listing mailboxes on one flat plan",
-    note: "Create a mailbox in ten seconds. There is no seat counter to watch.",
-  },
-  {
-    id: "dns",
-    label: "Domain setup",
-    src: "/screens/admin-dns-2.webp",
-    alt: "Zinq Mail domain setup screen with a verified domain and three DNS setup options",
-    note: "We add the DNS records for you, send a link to your web person, or you copy them.",
-  },
-  {
-    id: "dark",
-    label: "Dark mode",
-    src: "/screens/webmail-dark-3.webp",
-    alt: "Zinq Mail webmail in dark mode",
-    note: "Light and dark themes, keyboard shortcuts, and search with from:, has:attachment and dates.",
-  },
-] as const;
-
 export function ProductTour() {
-  const [active, setActive] = useState<(typeof TOUR)[number]["id"]>("admin");
-  const current = TOUR.find((t) => t.id === active)!;
+  const t = useTranslations("marketing.interactive");
+  const tour = [
+    {
+      id: "admin",
+      label: t("tourAdminLabel"),
+      src: "/screens/admin-mailboxes-2.webp",
+      alt: t("tourAdminAlt"),
+      note: t("tourAdminNote"),
+    },
+    {
+      id: "dns",
+      label: t("tourDnsLabel"),
+      src: "/screens/admin-dns-2.webp",
+      alt: t("tourDnsAlt"),
+      note: t("tourDnsNote"),
+    },
+    {
+      id: "dark",
+      label: t("tourDarkLabel"),
+      src: "/screens/webmail-dark-3.webp",
+      alt: t("tourDarkAlt"),
+      note: t("tourDarkNote"),
+    },
+  ] as const;
+
+  const [active, setActive] = useState<(typeof tour)[number]["id"]>("admin");
+  const current = tour.find((item) => item.id === active)!;
 
   return (
     <div>
       <div
         role="tablist"
-        aria-label="Product screenshots"
+        aria-label={t("tourLabel")}
         className="flex flex-wrap items-center gap-1.5"
       >
-        {TOUR.map((t) => (
+        {tour.map((item) => (
           <button
-            key={t.id}
+            key={item.id}
             role="tab"
             type="button"
-            aria-selected={t.id === active}
-            onClick={() => setActive(t.id)}
+            aria-selected={item.id === active}
+            onClick={() => setActive(item.id)}
             className={`rounded-full px-4 py-2 text-sm font-medium transition cursor-pointer ${
-              t.id === active
+              item.id === active
                 ? "mk-btn-primary text-white"
                 : "text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]"
             }`}
           >
-            {t.label}
+            {item.label}
           </button>
         ))}
-        <span className="ml-auto hidden text-sm text-[#4B5563] lg:block">{current.note}</span>
+        <span className="ms-auto hidden text-sm text-[#4B5563] lg:block">{current.note}</span>
       </div>
 
       <div className="mt-5 overflow-hidden rounded-3xl mk-card bg-white">
         <div className="relative aspect-[16/10] bg-[#F8F9FB]">
-          {TOUR.map((t, i) => (
+          {tour.map((item, i) => (
             <Image
-              key={t.id}
-              src={t.src}
-              alt={t.alt}
+              key={item.id}
+              src={item.src}
+              alt={item.alt}
               fill
               sizes="(min-width: 1200px) 1150px, 100vw"
               priority={i === 0}
               className={`object-cover object-top transition-opacity duration-200 ${
-                t.id === active ? "opacity-100" : "opacity-0"
+                item.id === active ? "opacity-100" : "opacity-0"
               }`}
             />
           ))}
@@ -206,16 +211,17 @@ export function ProductTour() {
 /* ------------------------------------------------------------------ */
 
 export function CostChart() {
+  const t = useTranslations("marketing.interactive");
   const MAX = 60;
   const W = 640;
   const H = 300;
   const PAD = { l: 48, r: 16, t: 16, b: 32 };
-  const yMax = MAX * GWS_PER_SEAT;
+  const yMax = MAX * BENCHMARK_PER_SEAT;
   const x = (p: number) => PAD.l + ((p - 1) / (MAX - 1)) * (W - PAD.l - PAD.r);
   const y = (v: number) => H - PAD.b - (v / yMax) * (H - PAD.t - PAD.b);
   const [hover, setHover] = useState(25);
 
-  const seatPath = `M${x(1)},${y(GWS_PER_SEAT)} L${x(MAX)},${y(MAX * GWS_PER_SEAT)}`;
+  const seatPath = `M${x(1)},${y(BENCHMARK_PER_SEAT)} L${x(MAX)},${y(MAX * BENCHMARK_PER_SEAT)}`;
   const flatPath = useMemo(() => {
     let d = "";
     for (let p = 1; p <= MAX; p++) {
@@ -226,7 +232,7 @@ export function CostChart() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const theirs = hover * GWS_PER_SEAT;
+  const theirs = hover * BENCHMARK_PER_SEAT;
   const ours = bandFor(hover).yearly;
 
   function onMove(e: React.PointerEvent<SVGSVGElement>) {
@@ -240,25 +246,26 @@ export function CostChart() {
     <figure className="rounded-[20px] border border-[#E3E6DE] bg-white p-5 sm:p-7">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <figcaption className="text-sm text-[#5A6370]">
-          Monthly bill as your team grows. Move across the chart.
+          {t("chartCaption")}
         </figcaption>
         <div className="flex gap-4 text-xs">
           <span className="flex items-center gap-1.5 text-[#5A6370]">
-            <span className="h-0.5 w-4 bg-[#9AA3AE]" /> Per-seat ($7/person)
+            <span className="h-0.5 w-4 bg-[#9AA3AE]" /> {t("chartPerSeat")}
           </span>
           <span className="flex items-center gap-1.5 text-[#11151B]">
-            <span className="h-1 w-4 rounded bg-[#11151B]" /> Zinq flat price
+            <span className="h-1 w-4 rounded bg-[#11151B]" /> {t("chartZinq")}
           </span>
         </div>
       </div>
 
+      <div dir="ltr">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="mt-4 w-full touch-none select-none"
         onPointerMove={onMove}
         onPointerDown={onMove}
         role="img"
-        aria-label={`At ${hover} people, per-seat pricing costs ${usd(theirs)} a month; Zinq costs ${usd(ours)}.`}
+        aria-label={t("chartAria", { people: hover, theirs: usd(theirs), ours: usd(ours) })}
       >
         {[0, 100, 200, 300, 400].map((v) => (
           <g key={v}>
@@ -284,18 +291,19 @@ export function CostChart() {
         <circle cx={x(hover)} cy={y(theirs)} r="5" fill="#fff" stroke="#9AA3AE" strokeWidth="2" />
         <circle cx={x(hover)} cy={y(ours)} r="6" fill="#E8693A" stroke="#11151B" strokeWidth="2" />
       </svg>
+      </div>
 
       <div className="mt-2 grid grid-cols-3 gap-3 border-t border-[#E3E6DE] pt-4 text-sm">
         <div>
-          <div className="text-xs text-[#5A6370]">Team size</div>
-          <div className="font-display text-xl font-bold tabular-nums">{hover} people</div>
+          <div className="text-xs text-[#5A6370]">{t("chartTeamSize")}</div>
+          <div className="font-display text-xl font-bold tabular-nums">{t("chartPeople", { count: hover })}</div>
         </div>
         <div>
-          <div className="text-xs text-[#5A6370]">Per-seat</div>
+          <div className="text-xs text-[#5A6370]">{t("chartColPerSeat")}</div>
           <div className="font-display text-xl font-bold tabular-nums text-[#5A6370]">{usd(theirs)}</div>
         </div>
         <div>
-          <div className="text-xs text-[#5A6370]">Zinq</div>
+          <div className="text-xs text-[#5A6370]">{t("chartColZinq")}</div>
           <div className="font-display text-xl font-bold tabular-nums">{usd(ours)}</div>
         </div>
       </div>
@@ -308,6 +316,8 @@ export function CostChart() {
 /* ------------------------------------------------------------------ */
 
 export function HandleClaim() {
+  const locale = useLocale() as Locale;
+  const t = useTranslations("marketing.interactive");
   const [name, setName] = useState("");
   const [domain, setDomain] = useState<FreeDomain>("zinqmail.app");
   const [avail, setAvail] = useState<boolean | null>(null);
@@ -317,7 +327,7 @@ export function HandleClaim() {
   useEffect(() => {
     if (!valid) return;
     const ctrl = new AbortController();
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/free/signup?username=${encodeURIComponent(clean)}`, {
           signal: ctrl.signal,
@@ -331,7 +341,7 @@ export function HandleClaim() {
       }
     }, 300);
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
       ctrl.abort();
     };
   }, [clean, valid]);
@@ -340,15 +350,15 @@ export function HandleClaim() {
 
   return (
     <form
-      action="/free"
+      action={localePath("/free", locale)}
       method="get"
       className="min-w-0 rounded-2xl bg-white p-5 text-[#111827] sm:p-6"
     >
       <input type="hidden" name="d" value={domain} />
       <label htmlFor="free-handle" className="text-sm font-medium">
-        Pick your name
+        {t("pickName")}
       </label>
-      <div className="mt-2 flex items-stretch overflow-hidden rounded-xl border border-[#E5E7EB] focus-within:border-[#C94A1E] focus-within:ring-[3px] focus-within:ring-[rgba(201,74,30,0.18)]">
+      <div dir="ltr" className="mt-2 flex items-stretch overflow-hidden rounded-xl border border-[#E5E7EB] focus-within:border-[#C94A1E] focus-within:ring-[3px] focus-within:ring-[rgba(201,74,30,0.18)]">
         <input
           id="free-handle"
           name="u"
@@ -357,7 +367,7 @@ export function HandleClaim() {
             setName(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""));
             setAvail(null);
           }}
-          placeholder="yourname"
+          placeholder={t("namePlaceholder")}
           autoComplete="off"
           spellCheck={false}
           maxLength={32}
@@ -375,15 +385,15 @@ export function HandleClaim() {
               type="button"
               onClick={() => setDomain(d)}
               aria-pressed={domain === d}
-              className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
+              className="flex w-full items-center justify-between gap-3 text-start cursor-pointer"
             >
-              <span className="truncate">
+              <span dir="ltr" className="truncate">
                 <span
                   className={`mr-2 inline-block h-2.5 w-2.5 rounded-full border ${
                     domain === d ? "border-[#C94A1E] bg-[#C94A1E]" : "border-[#9CA3AF] bg-transparent"
                   }`}
                 />
-                {clean || "yourname"}
+                {clean || t("namePlaceholder")}
                 <span className="text-[#6B7280]">@{d}</span>
               </span>
               <span
@@ -391,7 +401,7 @@ export function HandleClaim() {
                   shown === false ? "text-[#C0262D]" : "text-[#6B7280]"
                 }`}
               >
-                {shown === false ? "taken" : domain === d ? "your address" : "held for you"}
+                {shown === false ? t("taken") : domain === d ? t("yourAddress") : t("heldForYou")}
               </span>
             </button>
           </li>
@@ -403,10 +413,10 @@ export function HandleClaim() {
         disabled={shown === false}
         className="mt-5 flex h-10 w-full items-center justify-center rounded-full mk-btn-primary text-sm font-medium text-white transition disabled:opacity-50 cursor-pointer"
       >
-        Claim your address
+        {t("claimAddress")}
       </button>
       <p className="mt-3 text-center text-xs text-[#6B7280]">
-        No card. No ads. 1 GB. The same name on the other domain is held so nobody else can take it.
+        {t("claimFootnote")}
       </p>
     </form>
   );
@@ -416,15 +426,17 @@ export function HandleClaim() {
 /* Pricing snapshot                                                    */
 /* ------------------------------------------------------------------ */
 
-const PLAN_NOTES: Record<string, string[]> = {
-  solo: ["1 custom domain", "Unlimited aliases", "Webmail plus any mail app"],
-  team: ["3 custom domains", "Shared inboxes like support@", "Import from Gmail and Outlook"],
-  business: ["Unlimited domains", "Shared inboxes and groups", "Bulk mailbox import from CSV"],
-};
-
 export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
+  const locale = useLocale() as Locale;
+  const t = useTranslations("marketing.interactive");
   const [billing, setBilling] = useState<"yearly" | "monthly">("yearly");
   const plans = BANDS.slice(0, 3);
+
+  const planNotes: Record<string, string[]> = {
+    solo: [t("soloFeat1"), t("soloFeat2"), t("soloFeat3")],
+    team: [t("teamFeat1"), t("teamFeat2"), t("teamFeat3")],
+    business: [t("businessFeat1"), t("businessFeat2"), t("businessFeat3")],
+  };
 
   return (
     <div>
@@ -439,34 +451,34 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
               billing === b ? "bg-[#F3F4F6] text-[#111827]" : "text-[#6B7280] hover:text-[#111827]"
             }`}
           >
-            {b === "yearly" ? "Billed yearly" : "Billed monthly"}
+            {b === "yearly" ? t("billedYearly") : t("billedMonthly")}
           </button>
         ))}
       </div>
 
       <div className={`mt-6 grid gap-4 sm:grid-cols-2 ${showFree ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         {showFree && (
-        <div className="flex flex-col rounded-3xl mk-card bg-white p-6">
-          <div className="text-sm font-semibold text-[#111827]">Free</div>
-          <div className="mt-1 text-xs text-[#6B7280]">For one person</div>
-          <div className="mt-5 text-4xl font-semibold tabular-nums text-[#111827]">$0</div>
-          <div className="text-xs text-[#6B7280]">forever</div>
-          <ul className="mt-5 flex-1 space-y-2 text-sm text-[#4B5563]">
-            {["you@zinqmail.app or you@zinq.im", "1 GB storage", "The same name held on the other domain"].map((f) => (
-              <li key={f} className="flex gap-2">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#6B7280]" />
-                {f}
-              </li>
-            ))}
-          </ul>
-          <Link
-            href="/free"
-            prefetch={false}
-            className="mt-6 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-center text-sm font-medium text-[#111827] transition hover:bg-[#F8F9FB]"
-          >
-            Get a free address
-          </Link>
-        </div>
+          <div className="flex flex-col rounded-3xl mk-card bg-white p-6">
+            <div className="text-sm font-semibold text-[#111827]">{t("freeTitle")}</div>
+            <div className="mt-1 text-xs text-[#6B7280]">{t("freeSubtitle")}</div>
+            <div className="mt-5 text-4xl font-semibold tabular-nums text-[#111827]">$0</div>
+            <div className="text-xs text-[#6B7280]">{t("forever")}</div>
+            <ul className="mt-5 flex-1 space-y-2 text-sm text-[#4B5563]">
+              {[t("freeFeat1"), t("freeFeat2"), t("freeFeat3")].map((f) => (
+                <li key={f} className="flex gap-2">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#6B7280]" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <Link
+              href={localePath("/free", locale)}
+              prefetch={false}
+              className="mt-6 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-center text-sm font-medium text-[#111827] transition hover:bg-[#F8F9FB]"
+            >
+              {t("freeCta")}
+            </Link>
+          </div>
         )}
 
         {plans.map((p) => {
@@ -483,24 +495,24 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
                 <span className="text-sm font-semibold text-[#111827]">{p.name}</span>
                 {featured && (
                   <span className="text-[12px] font-medium text-[#B4481C]">
-                    Most teams
+                    {t("mostTeams")}
                   </span>
                 )}
               </div>
               <div className="mt-1 text-xs text-[#6B7280]">
-                Up to {p.max} mailboxes on your domain
+                {t("upToMailboxes", { count: p.max })}
               </div>
               <div className="mt-5 text-4xl font-semibold tabular-nums text-[#111827]">
                 ${price}
                 <span className="text-base font-medium text-[#6B7280]">
-                  /mo
+                  {t("perMonth")}
                 </span>
               </div>
               <div className="text-xs text-[#6B7280]">
-                for the whole team · {p.storage} pooled
+                {t("wholeTeamStorage", { storage: p.storage })}
               </div>
               <ul className="mt-5 flex-1 space-y-2 text-sm text-[#4B5563]">
-                {PLAN_NOTES[p.id].map((f) => (
+                {planNotes[p.id].map((f) => (
                   <li key={f} className="flex gap-2">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#6B7280]" />
                     {f}
@@ -508,14 +520,14 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
                 ))}
               </ul>
               <Link
-                href={`/signup?plan=${p.id}`}
+                href={localePath(`/signup?plan=${p.id}`, locale)}
                 className={`mt-6 rounded-full px-4 py-2.5 text-center text-sm font-medium transition ${
                   featured
                     ? "mk-btn-primary text-white"
                     : "border border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#F8F9FB]"
                 }`}
               >
-                Start 14-day trial
+                {t("startTrial14")}
               </Link>
             </div>
           );
@@ -530,9 +542,11 @@ export function PricingSnapshot({ showFree = true }: { showFree?: boolean }) {
 /* ------------------------------------------------------------------ */
 
 export function Yes({ dark = false }: { dark?: boolean }) {
-  return <Check aria-label="Yes" className={`h-4 w-4 ${dark ? "text-[#E8693A]" : "text-[#B4481C]"}`} />;
+  const t = useTranslations("marketing.interactive");
+  return <Check aria-label={t("yes")} className={`h-4 w-4 ${dark ? "text-[#E8693A]" : "text-[#B4481C]"}`} />;
 }
 
 export function No() {
-  return <X aria-label="No" className="h-4 w-4 text-[#9AA3AE]" />;
+  const t = useTranslations("marketing.interactive");
+  return <X aria-label={t("no")} className="h-4 w-4 text-[#9AA3AE]" />;
 }

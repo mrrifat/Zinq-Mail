@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Script from "next/script";
 import { CheckCircle2, AlertCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { FREE_DOMAINS } from "@/lib/free/constants";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 import { ZinqSelect } from "@/components/ZinqSelect";
@@ -29,6 +30,7 @@ export default function ZinqFreeSignupPage() {
 function ZinqFreeSignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const t = useTranslations("marketing.free");
   const [name, setName] = useState("");
   const [username, setUsername] = useState(
     () => (searchParams.get("u") || "").toLowerCase().replace(/[^a-z0-9._-]/g, "")
@@ -154,40 +156,40 @@ function ZinqFreeSignupForm() {
         <div className="flex items-center justify-between">
           <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
           <Link href="/login" prefetch={false} className="text-[13px] font-medium text-[#B4481C] hover:underline">
-            Sign in
+            {t("signIn")}
           </Link>
         </div>
 
         <div className="rounded-3xl bg-white mk-card p-6 sm:p-8 space-y-5">
           <div>
             <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
-              A free, private address. No ads.
+              {t("title")}
             </h1>
             <p className="text-[13px] text-[#4B5563] mt-1">
-              1 GB storage, webmail, and Apple Mail, Outlook or any phone mail app. Pick @zinqmail.app or @zinq.im; the same name on the other one is held for you so nobody else can take it.
+              {t("subtitle")}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
-                Full name
+                {t("fullName")}
               </label>
               <input
                 required
                 autoFocus
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Your full name"
+                placeholder={t("fullNamePlaceholder")}
                 className="w-full h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
               />
             </div>
 
             <div>
               <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
-                Pick your address
+                {t("pickAddress")}
               </label>
-              <div className="flex gap-2">
+              <div dir="ltr" className="flex gap-2">
                 <input
                   required
                   minLength={3}
@@ -197,11 +199,11 @@ function ZinqFreeSignupForm() {
                     setUsername(val);
                     if (val.trim().length < 3) setAvailability(null);
                   }}
-                  placeholder="yourname"
+                  placeholder={t("usernamePlaceholder")}
                   className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-[#E5E7EB] bg-white text-sm text-[#111827] placeholder:text-[#6B7280] zinq-input-focus"
                 />
                 <ZinqSelect
-                  aria-label="Email domain"
+                  aria-label={t("domainAria")}
                   size="md"
                   align="right"
                   className="w-44 shrink-0"
@@ -219,14 +221,14 @@ function ZinqFreeSignupForm() {
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5 text-[#1E7A3C]" />
                       <span className="text-[#1E7A3C]">
-                        {username}@{primaryDomain} is available
+                        {t("available", { email: `${username}@${primaryDomain}` })}
                       </span>
                     </>
                   ) : (
                     <>
                       <AlertCircle className="h-3.5 w-3.5 text-red-600" />
                       <span className="text-red-600">
-                        {username}@{primaryDomain} is taken
+                        {t("taken", { email: `${username}@${primaryDomain}` })}
                       </span>
                     </>
                   )}
@@ -235,25 +237,22 @@ function ZinqFreeSignupForm() {
             </div>
 
             <p className="text-xs text-[#5A6370]">
-              {(username || "name") + "@" + otherDomains[0]} will be held for you. It
-              doesn&apos;t receive mail on the free plan.
+              {t("heldNote", { email: `${username || t("usernamePlaceholder")}@${otherDomains[0]}` })}
             </p>
 
             <div>
               <label className="block text-xs font-medium text-[#5A6370] mb-1">
-                Password
+                {t("password")}
               </label>
               <PasswordInputWithGenerator
                 value={password}
                 onChange={setPassword}
                 minLength={8}
-                placeholder="Min 8 characters"
+                placeholder={t("passwordPlaceholder")}
               />
             </div>
 
-            <p className="text-xs text-[#6B7280]">
-              Limits: 1 GB storage, 50 external emails/day (10/day during your first 7 days).
-            </p>
+            <p className="text-xs text-[#6B7280]">{t("limits")}</p>
 
             {siteKey && (
               <>
@@ -267,7 +266,7 @@ function ZinqFreeSignupForm() {
 
             {!signupOpen && (
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
-                Free addresses aren&apos;t open yet. Check back soon.
+                {t("closed")}
               </div>
             )}
 
@@ -287,12 +286,13 @@ function ZinqFreeSignupForm() {
               }
               className="w-full h-9 rounded-xl btn-zinq-primary font-medium text-sm flex items-center justify-center cursor-pointer"
             >
-              {loading ? "Creating address..." : "Create free address"}
+              {loading ? t("creating") : t("submit")}
             </button>
             <p className="text-center text-xs text-slate-500">
-              By continuing you agree to our{" "}
-              <Link href="/terms" className="underline">Terms</Link> and{" "}
-              <Link href="/privacy" className="underline">Privacy Policy</Link>.
+              {t("agreeBefore")}{" "}
+              <Link href="/terms" className="underline">{t("termsLink")}</Link>{" "}
+              {t("agreeAnd")}{" "}
+              <Link href="/privacy" className="underline">{t("privacyLink")}</Link>.
             </p>
           </form>
         </div>

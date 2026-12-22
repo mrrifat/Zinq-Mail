@@ -3,9 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
 import { SavingsCalculator } from "@/components/marketing/SavingsCalculator";
 import { COMPARISONS, getComparisonBySlug } from "@/lib/marketing/comparisons";
+import { localePath } from "@/lib/marketing/i18n";
+import { getMarketingLocale } from "@/lib/marketing/i18n-server";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/marketing/seo";
 
 export function generateStaticParams() {
@@ -18,6 +21,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const locale = await getMarketingLocale();
   const data = getComparisonBySlug(slug);
   if (!data) return { title: "Comparison" };
   return pageMetadata({
@@ -25,6 +29,7 @@ export async function generateMetadata({
     // The one-line subheadline is too short for a search snippet on its own.
     description: `${data.headline}: ${data.subheadline} Compare price, mail app support, shared inboxes and self-hosting side by side.`,
     path: `/compare/${data.slug}`,
+    locale,
   });
 }
 
@@ -34,6 +39,9 @@ export default async function ComparisonDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const locale = await getMarketingLocale();
+  const t = await getTranslations({ locale, namespace: "marketing.compare" });
+  const lp = (p: string) => localePath(p, locale);
   const data = getComparisonBySlug(slug);
   if (!data) notFound();
 
@@ -43,8 +51,8 @@ export default async function ComparisonDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: breadcrumbJsonLd([
-            ["Compare", "/compare"],
-            [data.headline, `/compare/${data.slug}`],
+            [t("title"), lp("/compare")],
+            [data.headline, lp(`/compare/${data.slug}`)],
           ]),
         }}
       />
@@ -52,10 +60,10 @@ export default async function ComparisonDetailPage({
 
       <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
         <Link
-          href="/compare"
+          href={lp("/compare")}
           className="text-xs font-medium text-copper-700 hover:text-copper-700"
         >
-          ← All comparisons
+          {t("allComparisons")}
         </Link>
 
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-[#11151B] sm:text-4xl">
@@ -70,7 +78,7 @@ export default async function ComparisonDetailPage({
           <table className="w-full text-left text-sm">
             <thead className="bg-[#F7F8F4] text-xs uppercase text-[#5A6370]">
               <tr>
-                <th className="px-5 py-3.5 font-semibold">Feature</th>
+                <th className="px-5 py-3.5 font-semibold">{t("feature")}</th>
                 <th className="px-5 py-3.5 font-semibold text-copper-700">
                   Zinq Mail
                 </th>
@@ -95,7 +103,7 @@ export default async function ComparisonDetailPage({
 
         <div className="mt-10 rounded-2xl border border-copper-100 bg-copper-50/50 p-6">
           <h2 className="text-base font-semibold text-[#11151B]">
-            When Zinq Mail is the better fit
+            {t("whenBetter")}
           </h2>
           <ul className="mt-4 space-y-2.5 text-sm text-[#5A6370]">
             {data.bestForZinq.map((item) => (

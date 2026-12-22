@@ -7,7 +7,8 @@ import { PwaManager } from "@/components/PwaManager";
 import { MotionProvider } from "@/components/MotionProvider";
 import { HoverHints } from "@/components/HoverHints";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { localeDir } from "@/i18n/locales";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -47,52 +48,53 @@ const sourceSerif = Source_Serif_4({
 
 const siteUrl = SITE_URL;
 
-const DEFAULT_TITLE = "Zinq Mail: Business Email Hosting With No Per-User Fees";
-const DEFAULT_DESCRIPTION =
-  "Business email on your own domain for the whole team at one flat price, not per user. Works with any mail app over IMAP and SMTP. Open source: self-host free under AGPL-3.0.";
-
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: {
-    default: DEFAULT_TITLE,
-    template: "%s | Zinq Mail",
-  },
-  description: DEFAULT_DESCRIPTION,
-  applicationName: "Zinq Mail",
-  authors: [{ name: "Zinq Mail", url: "https://zinqmail.com" }],
-  creator: "Zinq Mail",
-  publisher: "Zinq Mail",
-  icons: {
-    icon: [
-      { url: "/favicon.svg?v=2", type: "image/svg+xml" },
-      { url: "/favicon-32.png?v=2", sizes: "32x32", type: "image/png" },
-    ],
-    apple: [{ url: "/apple-touch-icon.png?v=2", sizes: "180x180" }],
-  },
-  appleWebApp: {
-    capable: true,
-    title: "Zinq Mail",
-    statusBarStyle: "default",
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
-  openGraph: {
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-    type: "website",
-    siteName: "Zinq Mail",
-    locale: "en_US",
-    images: [{ url: "/og-image.png?v=2", width: 1200, height: 630, alt: "Zinq Mail" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-    images: ["/og-image.png?v=2"],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("marketing.meta");
+  const title = t("defaultTitle");
+  const description = t("defaultDescription");
+  return {
+    metadataBase: new URL(siteUrl),
+    title: {
+      default: title,
+      template: "%s | Zinq Mail",
+    },
+    description,
+    applicationName: "Zinq Mail",
+    authors: [{ name: "Zinq Mail", url: "https://zinqmail.com" }],
+    creator: "Zinq Mail",
+    publisher: "Zinq Mail",
+    icons: {
+      icon: [
+        { url: "/favicon.svg?v=2", type: "image/svg+xml" },
+        { url: "/favicon-32.png?v=2", sizes: "32x32", type: "image/png" },
+      ],
+      apple: [{ url: "/apple-touch-icon.png?v=2", sizes: "180x180" }],
+    },
+    appleWebApp: {
+      capable: true,
+      title: "Zinq Mail",
+      statusBarStyle: "default",
+    },
+    robots: {
+      index: true,
+      follow: true,
+    },
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      siteName: "Zinq Mail",
+      locale: "en_US",
+      images: [{ url: "/og-image.png?v=2", width: 1200, height: 630, alt: "Zinq Mail" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: ["/og-image.png?v=2"],
+    },
+  };
+}
 
 // Structured data lives on the homepage (src/app/landing/page.tsx), which
 // carries the full Organization / WebSite / SoftwareApplication / FAQ graph.
@@ -109,9 +111,11 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const locale = await getLocale();
+  const dir = localeDir(locale);
   return (
     <html
       lang={locale}
+      dir={dir}
       data-motion="off"
       className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} ${atkinson.variable} ${sourceSerif.variable} h-full antialiased`}
       suppressHydrationWarning

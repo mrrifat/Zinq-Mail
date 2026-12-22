@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { AFFILIATE_COOKIE_DAYS, cleanAffiliateCode, REF_COOKIE, REF_QUERY_PARAMS, refCookieDomain } from "@/lib/cloud/affiliate-config";
 import { isFreeDomain } from "@/lib/free/constants";
 import { GATE_COOKIE, isGateTokenValid, isNoIndex, isOpenPath, isSiteLocked, publicOrigin } from "@/lib/site/gate";
+import { EN_PREFIX_RE, isMarketingPath, stripLocalePrefix } from "@/lib/marketing/i18n";
 
 const DAV_CUSTOM_METHODS = new Set(["PROPFIND", "REPORT", "MKCOL"]);
 
@@ -190,13 +191,42 @@ async function route(req: NextRequest): Promise<NextResponse> {
     return NextResponse.next();
   }
 
+  // English stays at / without a prefix: redirect /en and /en/... cleanly.
+  if (EN_PREFIX_RE.test(pathname)) {
+    const rest = pathname.replace(EN_PREFIX_RE, "") || "/";
+    if (isMarketingPath(rest)) {
+      return NextResponse.redirect(new URL(`${rest}${req.nextUrl.search}`, req.url), 308);
+    }
+  }
+
+  // Localized marketing routes: /es, /fr, /de, /pt, /zh, /ar and subpaths.
+  const stripped = stripLocalePrefix(pathname);
+  if (stripped.hasPrefix && isMarketingPath(stripped.pathname)) {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-zinq-locale", stripped.locale);
+    const targetPath = stripped.pathname === "/" ? "/landing" : stripped.pathname;
+    const rewriteUrl = new URL(`${targetPath}${req.nextUrl.search}`, req.url);
+    return NextResponse.rewrite(rewriteUrl, { request: { headers: requestHeaders } });
+  }
+
   if (pathname === "/") {
     // The mail host always shows webmail sign-in / inbox, never the homepage.
     if (isAppHost) return NextResponse.next();
     if (marketingHomeEnabled() && !req.cookies.get("zinq_session")?.value) {
-      return NextResponse.rewrite(new URL("/landing" + req.nextUrl.search, req.url));
+      const requestHeaders = new Headers(req.headers);
+      requestHeaders.set("x-zinq-locale", "en");
+      return NextResponse.rewrite(new URL("/landing" + req.nextUrl.search, req.url), {
+        request: { headers: requestHeaders },
+      });
     }
     return NextResponse.next();
+  }
+
+  // Unprefixed marketing routes always default to English (ignore webmail cookie).
+  if (!isAppHost && isMarketingPath(pathname)) {
+    const requestHeaders = new Headers(req.headers);
+    requestHeaders.set("x-zinq-locale", "en");
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   if (
