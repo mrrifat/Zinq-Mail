@@ -1,25 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
 import { InfoPage, type InfoSection } from "@/components/marketing/InfoPage";
-import { localePath } from "@/lib/marketing/i18n";
-import { getMarketingLocale } from "@/lib/marketing/i18n-server";
 import { pageMetadata } from "@/lib/marketing/seo";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getMarketingLocale();
-  const t = await getTranslations({ locale, namespace: "marketing.dataPrivacy" });
-  return pageMetadata({
-    title: t("metaTitle"),
-    description: t("metaDescription"),
-    path: "/data-privacy",
-    locale,
-  });
-}
+export const metadata: Metadata = pageMetadata({
+  title: "Your data and privacy",
+  description:
+    "Zinq Mail shows no ads and never reads your mail for profiling. Servers in the EU, EU storage by default for new teams, one-click PGP, and full export and deletion.",
+  path: "/data-privacy",
+});
 
 // Plain-language summary of how Zinq Mail treats your data. Every sentence
 // must be true in the code or the live setup today. No zero-access or
 // end-to-end claims beyond what PGP really does, and no certifications.
+
+const HIGHLIGHTS: { title: string; text: string }[] = [
+  { title: "No ads", text: "We don't show ads, and we don't sell or rent your data to anyone." },
+  { title: "No profiling", text: "Your mail is never read or scanned for advertising, profiling or AI training." },
+  { title: "Servers in the EU", text: "Zinq Mail runs on servers in Denmark. Outgoing mail goes through Mailgun's EU region." },
+  { title: "EU storage by default", text: "New teams keep their message files and attachments in the EU unless they choose the US." },
+  { title: "PGP in one click", text: "Turn on encryption for your address and Zinq handles the keys." },
+  { title: "Leave any time", text: "Download your whole mailbox from Settings, and delete your account when you want to." },
+];
 
 const SECTIONS: InfoSection[] = [
   {
@@ -121,32 +123,18 @@ const SECTIONS: InfoSection[] = [
   },
 ];
 
-export default async function DataPrivacyPage() {
-  const locale = await getMarketingLocale();
-  const t = await getTranslations({ locale, namespace: "marketing.dataPrivacy" });
-  const tSec = await getTranslations({ locale, namespace: "marketing.security" });
-  const lp = (p: string) => localePath(p, locale);
-  const highlights = [
-    { title: t("h1Title"), text: t("h1Text") },
-    { title: t("h2Title"), text: t("h2Text") },
-    { title: t("h3Title"), text: t("h3Text") },
-    { title: t("h4Title"), text: t("h4Text") },
-    { title: t("h5Title"), text: t("h5Text") },
-    { title: t("h6Title"), text: t("h6Text") },
-  ];
+export default function DataPrivacyPage() {
   return (
     <InfoPage
-      title={t("title")}
-      intro={t("intro")}
-      highlights={highlights}
+      title="Your data and privacy"
+      intro="Zinq Mail is paid for by its customers, not by advertisers. Here is what that means for your data, in plain words. We only list what is true today."
+      highlights={HIGHLIGHTS}
       sections={SECTIONS}
-      onThisPageLabel={tSec("onThisPage")}
       footer={
         <>
-          {t("footerBefore")}{" "}
-          <Link href={lp("/security")} className="text-copper-700 underline">{t("footerSecurityLink")}</Link>{" "}
-          {t("footerMiddle")}{" "}
-          <Link href="/privacy" className="text-copper-700 underline">{t("footerPrivacyLink")}</Link>.
+          More detail: how we protect accounts and mail on the{" "}
+          <Link href="/security" className="text-copper-700 underline">Security</Link> page, and the legal version in our{" "}
+          <Link href="/privacy" className="text-copper-700 underline">Privacy Policy</Link>.
         </>
       }
     />

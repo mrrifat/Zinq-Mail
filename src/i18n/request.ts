@@ -20,13 +20,8 @@ function withFallback(base: Messages, over: Messages): Messages {
 }
 
 export default getRequestConfig(async () => {
-  const headerLocale = (await headers()).get("x-zinq-locale");
   const cookie = (await cookies()).get(LOCALE_COOKIE)?.value;
-  const locale: Locale = isLocale(headerLocale)
-    ? headerLocale
-    : isLocale(cookie)
-      ? cookie
-      : pickLocale((await headers()).get("accept-language"));
+  const locale: Locale = isLocale(cookie) ? cookie : pickLocale((await headers()).get("accept-language"));
   if (locale === DEFAULT_LOCALE) return { locale, messages: en };
   const own = (await import(`../../messages/${locale}.json`)).default as Messages;
   return { locale, messages: withFallback(en as Messages, own) };

@@ -43,14 +43,12 @@ export function InfoPage({
   highlights,
   sections,
   footer,
-  onThisPageLabel = "On this page",
 }: {
   title: string;
   intro: string;
   highlights: { title: string; text: string }[];
   sections: InfoSection[];
   footer: React.ReactNode;
-  onThisPageLabel?: string;
 }) {
   return (
     <div className="min-h-screen bg-[#F8F9FB] text-[#111827]">
@@ -69,7 +67,7 @@ export function InfoPage({
         </div>
 
         <div className="mt-16 grid gap-10 lg:grid-cols-[200px_1fr]">
-          <nav aria-label={onThisPageLabel} className="hidden lg:block">
+          <nav aria-label="On this page" className="hidden lg:block">
             <ul className="sticky top-24 space-y-2 text-sm">
               {sections.map((s) => (
                 <li key={s.id}>

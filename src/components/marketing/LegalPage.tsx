@@ -1,6 +1,5 @@
 import Link from "next/link";
 import React from "react";
-import { getLocale, getTranslations } from "next-intl/server";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/MarketingNav";
 import { LEGAL_EFFECTIVE_DATE, type LegalBlock, type LegalSection } from "@/lib/legal/content";
 
@@ -72,7 +71,7 @@ function Block({ block }: { block: LegalBlock }) {
   );
 }
 
-export async function LegalPage({
+export function LegalPage({
   title,
   intro,
   sections,
@@ -81,40 +80,31 @@ export async function LegalPage({
   intro: LegalBlock[];
   sections: LegalSection[];
 }) {
-  const locale = await getLocale();
-  const t = await getTranslations("marketing.legal");
   return (
     <div className="min-h-screen bg-[#F7F8F4] text-[#11151B]">
       <MarketingNav />
       <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        {locale !== "en" && (
-          <p className="mb-6 rounded-2xl border border-[#E3E6DE] bg-white px-4 py-3 text-xs text-[#5A6370]">
-            {t("englishOnlyNote")}
-          </p>
-        )}
-        <div dir="ltr" lang="en">
-          <h1 className="text-3xl font-bold tracking-tight text-[#11151B] sm:text-4xl">{title}</h1>
-          <p className="mt-2 text-xs text-[#5A6370]">Effective date: {LEGAL_EFFECTIVE_DATE}</p>
-          {intro.map((b, i) => (
-            <Block key={i} block={b} />
-          ))}
-          {sections.map((s, i) => (
-            <section key={s.heading} className="mt-10">
-              <h2 className="text-lg font-semibold text-[#11151B]">
-                {i + 1}. {s.heading}
-              </h2>
-              {s.blocks.map((b, j) => (
-                <Block key={j} block={b} />
-              ))}
-            </section>
-          ))}
-          <p className="mt-12 border-t border-[#E3E6DE] pt-6 text-xs text-[#5A6370]">
-            See also: <Link href="/terms" className="underline">Terms of Service</Link> ·{" "}
-            <Link href="/privacy" className="underline">Privacy Policy</Link> ·{" "}
-            <Link href="/refund" className="underline">Refund Policy</Link> ·{" "}
-            <Link href="/pricing" className="underline">Pricing</Link>
-          </p>
-        </div>
+        <h1 className="text-3xl font-bold tracking-tight text-[#11151B] sm:text-4xl">{title}</h1>
+        <p className="mt-2 text-xs text-[#5A6370]">Effective date: {LEGAL_EFFECTIVE_DATE}</p>
+        {intro.map((b, i) => (
+          <Block key={i} block={b} />
+        ))}
+        {sections.map((s, i) => (
+          <section key={s.heading} className="mt-10">
+            <h2 className="text-lg font-semibold text-[#11151B]">
+              {i + 1}. {s.heading}
+            </h2>
+            {s.blocks.map((b, j) => (
+              <Block key={j} block={b} />
+            ))}
+          </section>
+        ))}
+        <p className="mt-12 border-t border-[#E3E6DE] pt-6 text-xs text-[#5A6370]">
+          See also: <Link href="/terms" className="underline">Terms of Service</Link> ·{" "}
+          <Link href="/privacy" className="underline">Privacy Policy</Link> ·{" "}
+          <Link href="/refund" className="underline">Refund Policy</Link> ·{" "}
+          <Link href="/pricing" className="underline">Pricing</Link>
+        </p>
       </main>
       <MarketingFooter />
     </div>

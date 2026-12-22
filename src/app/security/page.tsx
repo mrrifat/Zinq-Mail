@@ -1,24 +1,26 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
 import { InfoPage, type InfoSection } from "@/components/marketing/InfoPage";
-import { localePath } from "@/lib/marketing/i18n";
-import { getMarketingLocale } from "@/lib/marketing/i18n-server";
 import { pageMetadata } from "@/lib/marketing/seo";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getMarketingLocale();
-  const t = await getTranslations({ locale, namespace: "marketing.security" });
-  return pageMetadata({
-    title: t("metaTitle"),
-    description: t("metaDescription"),
-    path: "/security",
-    locale,
-  });
-}
+export const metadata: Metadata = pageMetadata({
+  title: "Security",
+  description:
+    "How Zinq Mail protects your email: encryption in transit and at rest, two-factor sign-in, SPF, DKIM and DMARC, your choice of US or EU data storage, nightly backups, and how to report a vulnerability.",
+  path: "/security",
+});
 
 // Every statement on this page must be true in the code or the live setup.
 // Don't add certifications (SOC 2, ISO 27001, HIPAA) we don't hold.
+
+const HIGHLIGHTS: { title: string; text: string }[] = [
+  { title: "Encrypted in transit", text: "HTTPS with HSTS for the web app. TLS for IMAP, SMTP and calendar sync." },
+  { title: "Encrypted at rest", text: "Stored mail, attachments and backups are encrypted with AES-256." },
+  { title: "Passkeys and 2FA", text: "Sign in with Face ID or Touch ID, or add authenticator-app codes. Alerts for every new device." },
+  { title: "EU by default", text: "Servers in Denmark. New teams keep stored mail in the EU unless they pick the US." },
+  { title: "Phishing warnings", text: "Mail that fails SPF, DKIM or DMARC, or fakes your domain, gets a clear warning." },
+  { title: "Nightly backups", text: "Encrypted, off-server database backups every night." },
+];
 
 const SECTIONS: InfoSection[] = [
   {
@@ -137,52 +139,22 @@ const SECTIONS: InfoSection[] = [
   },
 ];
 
-export default async function SecurityPage() {
-  const locale = await getMarketingLocale();
-  const t = await getTranslations({ locale, namespace: "marketing.security" });
-  const lp = (p: string) => localePath(p, locale);
-  const highlights = [
-    { title: t("h1Title"), text: t("h1Text") },
-    { title: t("h2Title"), text: t("h2Text") },
-    { title: t("h3Title"), text: t("h3Text") },
-    { title: t("h4Title"), text: t("h4Text") },
-    { title: t("h5Title"), text: t("h5Text") },
-    { title: t("h6Title"), text: t("h6Text") },
-  ];
-  const headings: Record<string, string> = {
-    encryption: t("s1Heading"),
-    accounts: t("s2Heading"),
-    "email-auth": t("s3Heading"),
-    "spam-malware": t("s4Heading"),
-    admin: t("s5Heading"),
-    "data-location": t("s6Heading"),
-    backups: t("s7Heading"),
-    access: t("s8Heading"),
-    app: t("s9Heading"),
-    report: t("s10Heading"),
-  };
-  const sections = SECTIONS.map((s) => ({
-    ...s,
-    heading: headings[s.id] || s.heading,
-  }));
+export default function SecurityPage() {
   return (
     <InfoPage
-      title={t("title")}
-      intro={t("intro")}
-      highlights={highlights}
-      sections={sections}
-      onThisPageLabel={t("onThisPage")}
+      title="How Zinq Mail protects your email"
+      intro="Email holds your contracts, invoices and passwords. This page explains, in plain words, how Zinq Mail protects it. We only list what is actually in place today."
+      highlights={HIGHLIGHTS}
+      sections={SECTIONS}
       footer={
         <>
-          {t("footerBefore")}{" "}
+          Questions about security that aren&apos;t covered here? Email{" "}
           <a href="mailto:security@zinqmail.com" className="text-copper-700 underline">
             security@zinqmail.com
           </a>
-          . {t("footerSeeAlso")}{" "}
-          <Link href={lp("/data-privacy")} className="text-copper-700 underline">{t("footerDataLink")}</Link>,{" "}
-          <Link href="/privacy" className="text-copper-700 underline">{t("footerPrivacyLink")}</Link>{" "}
-          {t("footerAnd")}{" "}
-          <Link href="/terms" className="text-copper-700 underline">{t("footerTermsLink")}</Link>.
+          . See also <Link href="/data-privacy" className="text-copper-700 underline">Your data and privacy</Link>, our{" "}
+          <Link href="/privacy" className="text-copper-700 underline">Privacy Policy</Link> and{" "}
+          <Link href="/terms" className="text-copper-700 underline">Terms of Service</Link>.
         </>
       }
     />
