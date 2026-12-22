@@ -41,6 +41,19 @@ function loadLanguages(): Promise<TranslateLanguage[]> {
   return languagesPromise;
 }
 
+/** The result, or null when it fails or takes longer than `ms`. */
+function withTimeout<T>(work: Promise<T | null>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    work
+      .catch(() => null)
+      .then((value) => {
+        clearTimeout(timer);
+        resolve(value);
+      });
+  });
+}
+
 const TARGET_KEY = "zinq-translate-lang";
 const ALWAYS_KEY = "zinq-translate-always";
 
@@ -229,38 +242,37 @@ export function TranslatableEmailBody({
       setPhase("loading");
       const src = sourceOverride || sourceRef.current;
       try {
-        // 1. Try on-device browser Translator API first (zero server load, sub-second).
-        const browserResult = await translateEmailInBrowser({
-          subject: subject || "",
-          textBody: emailTextForTranslation(textBody, htmlBody),
-          htmlBody: htmlBody?.trim() ? htmlBody : undefined,
-          sourceLang: src || undefined,
-          targetLang: lang,
-        }).catch(() => null);
+        const inBrowser = (allowDownload: boolean, ms: number): Promise<Translation | null> =>
+          withTimeout(
+            translateEmailInBrowser({
+              subject: subject || "",
+              textBody: emailTextForTranslation(textBody, htmlBody),
+              htmlBody: htmlBody?.trim() ? htmlBody : undefined,
+              sourceLang: src || undefined,
+              targetLang: lang,
+              allowDownload,
+            }),
+            ms
+          );
+        const onServer = async (): Promise<Translation | null> => {
+          const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              targetLang: lang,
+              ...(src && src !== "auto" ? { sourceLang: src } : {}),
+            }),
+          });
+          return res.ok ? ((await res.json()) as Translation) : null;
+        };
 
-        if (browserResult) {
-          clientTranslationCache.set(cacheKey, browserResult);
-          setResult(browserResult);
-          if (browserResult.detectedLanguage && browserResult.detectedLanguage !== "auto") {
-            sourceRef.current = browserResult.detectedLanguage;
-            setSource(browserResult.detectedLanguage);
-          }
-          setPhase("done");
-          return;
-        }
-
-        // 2. Fall back to Zinq's self-hosted translation server.
-        const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            targetLang: lang,
-            ...(src && src !== "auto" ? { sourceLang: src } : {}),
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "Translation failed");
-        const t = data as Translation;
+        // The browser when its language pack is already here, then Zinq's own server,
+        // then the browser with a download (also the only way for encrypted mailboxes).
+        const t =
+          (await inBrowser(false, 5_000)) ??
+          (await onServer().catch(() => null)) ??
+          (await inBrowser(true, 60_000));
+        if (!t) throw new Error("Translation failed");
         clientTranslationCache.set(cacheKey, t);
         setResult(t);
         if (t.detectedLanguage && t.detectedLanguage !== "auto") {
@@ -293,7 +305,7 @@ export function TranslatableEmailBody({
         if (!d) {
           const res = await fetch(`/api/messages/${encodeURIComponent(messageId)}/translate`);
           const data = (await res.json()) as { detected?: { language: string; confidence: number } | null };
-          d = data.detected ?? null;
+          d = data.detected ?? (await detectLanguageInBrowser(sample, true));
         }
         if (!alive || !d || d.confidence < 60 || d.language === tgt) return;
         if (!list.some((l) => l.code === d.language)) return;

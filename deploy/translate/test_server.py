@@ -153,7 +153,33 @@ class OpusTests(unittest.TestCase):
             self.assertFalse(Path(server._opus_dir(*pair), "ready.json").exists())
             self.assertIn(pair, server.opus_failed)
             self.assertEqual(list(Path(tmp).iterdir()), [])
-        server.opus_failed.discard(pair)
+        server.opus_failed.pop(pair, None)
+
+    def test_failed_preparation_is_retried_later(self):
+        pair = ("bn", "en")
+        self.addCleanup(server.opus_failed.pop, pair, None)
+        self.addCleanup(server.opus_preparing.discard, pair)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(server, "MODEL_DIR", tmp), patch.object(server.threading, "Thread") as thread:
+            server.opus_failed[pair] = server.time.monotonic()
+            with self.assertRaises(HTTPException):
+                server.get_opus_pair(*pair)
+            thread.assert_not_called()
+            server.opus_failed[pair] -= server.FAILED_RETRY_SECONDS + 1
+            self.assertIsNone(server.get_opus_pair(*pair))
+            thread.assert_called_once()
+
+    def test_preload_covers_every_enabled_direction_and_survives_a_failure(self):
+        seen = []
+
+        def load(src, tgt):
+            seen.append((src, tgt))
+            if len(seen) == 1:
+                raise HTTPException(status_code=503)
+            return fake_pair(src, tgt)
+
+        with patch.object(server, "get_opus_pair", side_effect=load):
+            server.preload_models()
+        self.assertEqual(set(seen), set(server.OPUS_MODELS))
 
 
 if __name__ == "__main__":

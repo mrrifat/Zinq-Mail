@@ -271,13 +271,14 @@ services:
       context: ./deploy/translate
     container_name: zinq-libretranslate
     restart: unless-stopped
-    mem_limit: 2500m
+    mem_limit: 3500m
     cpus: 4
     environment:
       LT_LOAD_ONLY: ${ZINQ_TRANSLATE_LANGS:-en,es,fr,de,pt,it,ar,zh,hi,bn}
       LT_CHAR_LIMIT: "250000"
       LT_THREADS: "2"
       LT_INTER_THREADS: "2"
+      LT_PRELOAD: "1"
     volumes:
       - translate_models:/models
 

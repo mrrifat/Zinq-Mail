@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from typing import Any
@@ -97,11 +98,17 @@ OPUS_MODELS: dict[tuple[str, str], str] = {
 }
 ENABLED_LANGS = [c for c in CONFIGURED_LANGS if c == "en" or ((c, "en") in OPUS_MODELS and ("en", c) in OPUS_MODELS)]
 MODEL_MANIFEST = json.loads(Path(__file__).with_name("models.json").read_text())
-OPUS_CACHE_MAX = 2
+# Each loaded model takes about 150 MB; all 18 would crowd the container's memory limit.
+# Reloading a prepared one takes well under a second.
+OPUS_CACHE_MAX = max(2, int(os.environ.get("LT_MODEL_CACHE", "6")))
+# Prepare every enabled direction at startup instead of on a reader's first click.
+PRELOAD = os.environ.get("LT_PRELOAD", "0") == "1"
+# A failed direction is tried again after this long, not only after a restart.
+FAILED_RETRY_SECONDS = 600
 opus_cache: OrderedDict[tuple[str, str], tuple[ctranslate2.Translator, Any, threading.Lock]] = OrderedDict()
 opus_cache_lock = threading.Lock()
 opus_preparing: set[tuple[str, str]] = set()
-opus_failed: set[tuple[str, str]] = set()
+opus_failed: dict[tuple[str, str], float] = {}
 # Conversion may temporarily load full-precision weights: prepare one at a time.
 opus_prepare_lock = threading.Lock()
 opus_load_lock = threading.Lock()
@@ -128,6 +135,7 @@ def _opus_dir(src: str, tgt: str) -> str:
 def _prepare_opus_bg(pair: tuple[str, str], model_id: str) -> None:
     out_dir = _opus_dir(*pair)
     temporary = None
+    download = None
     try:
         spec = MODEL_MANIFEST[model_id]
         if spec["license"] not in {"apache-2.0", "cc-by-4.0"}:
@@ -135,9 +143,11 @@ def _prepare_opus_bg(pair: tuple[str, str], model_id: str) -> None:
         with opus_prepare_lock:
             os.makedirs(MODEL_DIR, exist_ok=True)
             temporary = tempfile.mkdtemp(prefix=".opus-", dir=MODEL_DIR)
+            # The original weights (about 300 MB each) are only needed for the conversion.
+            download = tempfile.mkdtemp(prefix="opus-download-")
             print(f"[translate] Preparing OPUS-MT {pair[0]}->{pair[1]}", flush=True)
             snapshot = snapshot_download(
-                repo_id=model_id, revision=spec["revision"],
+                repo_id=model_id, revision=spec["revision"], cache_dir=download,
                 allow_patterns=["*.json", "*.spm", "*.model", "*.safetensors",
                                 "pytorch_model.bin", "README.md", "LICENSE*", "NOTICE*"],
             )
@@ -158,14 +168,18 @@ def _prepare_opus_bg(pair: tuple[str, str], model_id: str) -> None:
             Path(temporary, "ready.json").write_text(json.dumps(spec))
             os.replace(temporary, out_dir)
             temporary = None
+            with opus_cache_lock:
+                opus_failed.pop(pair, None)
             print(f"[translate] OPUS-MT {pair[0]}->{pair[1]} ready", flush=True)
     except Exception as exc:
-        print(f"[translate] OPUS-MT preparation failed: {type(exc).__name__}", flush=True)
+        print(f"[translate] OPUS-MT {pair[0]}->{pair[1]} preparation failed: {type(exc).__name__}", flush=True)
         with opus_cache_lock:
-            opus_failed.add(pair)
+            opus_failed[pair] = time.monotonic()
     finally:
         if temporary:
             shutil.rmtree(temporary, ignore_errors=True)
+        if download:
+            shutil.rmtree(download, ignore_errors=True)
         with opus_cache_lock:
             opus_preparing.discard(pair)
 
@@ -178,7 +192,7 @@ def get_opus_pair(src: str, tgt: str) -> tuple[ctranslate2.Translator, Any, thre
     # Serialize cold loads so concurrent subject/body requests cannot load duplicate models.
     with opus_load_lock:
         with opus_cache_lock:
-            if pair in opus_failed:
+            if time.monotonic() - opus_failed.get(pair, float("-inf")) < FAILED_RETRY_SECONDS:
                 raise HTTPException(status_code=503, detail="Translation model unavailable; contact the administrator")
             cached = opus_cache.get(pair)
             if cached is not None:
@@ -200,13 +214,30 @@ def get_opus_pair(src: str, tgt: str) -> tuple[ctranslate2.Translator, Any, thre
             except Exception as exc:
                 print(f"[translate] OPUS-MT loading failed: {type(exc).__name__}", flush=True)
                 with opus_cache_lock:
-                    opus_failed.add(pair)
+                    opus_failed[pair] = time.monotonic()
                 raise HTTPException(status_code=503, detail="Translation model unavailable") from exc
         with opus_cache_lock:
             if pair not in opus_preparing:
                 opus_preparing.add(pair)
                 threading.Thread(target=_prepare_opus_bg, args=(pair, model_id), daemon=True).start()
         return None
+
+
+def preload_models() -> None:
+    """Prepare every direction for the enabled languages; the last ones stay loaded."""
+    pairs = [p for p in OPUS_MODELS if p[0] in ENABLED_LANGS and p[1] in ENABLED_LANGS]
+    usable = 0
+    for pair in pairs:
+        try:
+            if get_opus_pair(*pair) is None:
+                # get_opus_pair started the preparation; wait for it before the next one.
+                while pair in opus_preparing:
+                    time.sleep(0.5)
+                get_opus_pair(*pair)
+            usable += 1
+        except HTTPException:
+            continue  # Already logged; requests retry it later.
+    print(f"[translate] {usable} of {len(pairs)} directions ready", flush=True)
 
 
 def init_runtime() -> None:
@@ -224,6 +255,8 @@ def init_runtime() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_runtime()
+    if PRELOAD:
+        threading.Thread(target=preload_models, daemon=True).start()
     yield
 
 

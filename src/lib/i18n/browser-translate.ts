@@ -1,8 +1,9 @@
 /**
  * Client-side translation & language detection using the browser's built-in
  * Translator and LanguageDetector APIs (zero server load, sub-second latency,
- * email text never leaves the user's device). Falls back to the server when
- * the browser does not support these APIs or the language pair.
+ * email text never leaves the user's device). By default only language packs
+ * already on the device are used, because a first download can take minutes;
+ * pass allowDownload to accept that wait when the server can't translate.
  */
 
 import { cleanHtmlForTranslation, cleanTextForLanguageDetection } from "./translate";
@@ -37,57 +38,63 @@ function getTranslatorApi(): BrowserTranslatorStatic | null {
   return api && typeof api.availability === "function" && typeof api.create === "function" ? api : null;
 }
 
+/** "available" means the pack is on the device; other usable states need a download first. */
+function canUse(availability: string, allowDownload: boolean): boolean {
+  return availability === "available" || (allowDownload && availability !== "unavailable");
+}
+
 let detectorPromise: Promise<BrowserLanguageDetector | null> | null = null;
 const translatorCache = new Map<string, Promise<BrowserTranslator | null>>();
 
-async function getDetector(): Promise<BrowserLanguageDetector | null> {
+async function getDetector(allowDownload: boolean): Promise<BrowserLanguageDetector | null> {
   const api = getLanguageDetectorApi();
   if (!api) return null;
-  if (!detectorPromise) {
-    detectorPromise = (async () => {
-      try {
-        if (typeof api.availability === "function") {
-          const avail = await api.availability();
-          if (avail === "unavailable") return null;
-        }
-        return await api.create();
-      } catch {
-        return null;
-      }
-    })();
+  if (detectorPromise) return detectorPromise;
+  try {
+    if (typeof api.availability === "function" && !canUse(await api.availability(), allowDownload)) return null;
+    detectorPromise ??= api.create().catch(() => {
+      detectorPromise = null;
+      return null;
+    });
+    return await detectorPromise;
+  } catch {
+    return null;
   }
-  return detectorPromise;
 }
 
-async function getTranslator(sourceLanguage: string, targetLanguage: string): Promise<BrowserTranslator | null> {
+async function getTranslator(
+  sourceLanguage: string,
+  targetLanguage: string,
+  allowDownload: boolean
+): Promise<BrowserTranslator | null> {
   const api = getTranslatorApi();
   if (!api) return null;
   const key = `${sourceLanguage}->${targetLanguage}`;
   const cached = translatorCache.get(key);
   if (cached) return cached;
 
-  const p = (async () => {
-    try {
-      const avail = await api.availability({ sourceLanguage, targetLanguage });
-      if (avail === "unavailable") return null;
-      return await api.create({ sourceLanguage, targetLanguage });
-    } catch {
+  try {
+    if (!canUse(await api.availability({ sourceLanguage, targetLanguage }), allowDownload)) return null;
+    const p = api.create({ sourceLanguage, targetLanguage }).catch(() => {
       translatorCache.delete(key);
       return null;
-    }
-  })();
-  translatorCache.set(key, p);
-  return p;
+    });
+    translatorCache.set(key, p);
+    return await p;
+  } catch {
+    return null;
+  }
 }
 
 export async function detectLanguageInBrowser(
-  text: string
+  text: string,
+  allowDownload = false
 ): Promise<{ language: string; confidence: number } | null> {
   const sample = cleanTextForLanguageDetection(text).slice(0, 800);
   const letterCount = (sample.match(/\p{L}/gu) || []).length;
   if (sample.length < 12 || letterCount < 12) return null;
 
-  const detector = await getDetector();
+  const detector = await getDetector(allowDownload);
   if (!detector) return null;
 
   try {
@@ -234,11 +241,13 @@ export async function translateEmailInBrowser(input: {
   htmlBody?: string;
   sourceLang?: string;
   targetLang: string;
+  allowDownload?: boolean;
 }): Promise<BrowserTranslateResult | null> {
+  const allowDownload = input.allowDownload ?? false;
   const targetLang = input.targetLang.trim().toLowerCase();
   let sourceLang = input.sourceLang?.trim().toLowerCase();
   if (!sourceLang || sourceLang === "auto") {
-    const det = await detectLanguageInBrowser(`${input.subject}\n${input.textBody}`);
+    const det = await detectLanguageInBrowser(`${input.subject}\n${input.textBody}`, allowDownload);
     if (!det || det.confidence < 50) return null;
     sourceLang = det.language;
   }
@@ -254,7 +263,7 @@ export async function translateEmailInBrowser(input: {
     };
   }
 
-  const translator = await getTranslator(sourceLang, targetLang);
+  const translator = await getTranslator(sourceLang, targetLang, allowDownload);
   if (!translator) return null;
 
   const useHtml = Boolean(input.htmlBody?.trim());

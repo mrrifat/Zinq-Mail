@@ -733,6 +733,34 @@ test("i18n: splitProtectedTokens keeps inline and multi-line URLs and emails unt
 });
 
 
+test("i18n: the browser translates only with an installed language pack unless a download is allowed", async () => {
+  const { translateEmailInBrowser } = await import("../src/lib/i18n/browser-translate");
+  const g = globalThis as unknown as { Translator?: unknown };
+  const prev = g.Translator;
+  let state = "downloadable";
+  let created = 0;
+  g.Translator = {
+    availability: async () => state,
+    create: async () => {
+      created++;
+      return { translate: async (t: string) => `fr:${t}` };
+    },
+  };
+  const run = (targetLang: string, allowDownload?: boolean) =>
+    translateEmailInBrowser({ subject: "Hello", textBody: "Good morning", sourceLang: "en", targetLang, allowDownload });
+  try {
+    assert.equal(await run("fr"), null);
+    assert.equal(created, 0);
+    assert.equal((await run("fr", true))?.textBody, "fr:Good morning");
+    state = "unavailable";
+    assert.equal(await run("de", true), null);
+    state = "available";
+    assert.equal((await run("es"))?.subject, "fr:Hello");
+  } finally {
+    g.Translator = prev;
+  }
+});
+
 test("translation cache: OPUS-MT never reuses retired model output", () => {
   assert.equal(translationCacheProvider("libretranslate"), "libretranslate:opus-mt-v1");
   assert.notEqual(translationCacheProvider("libretranslate"), "libretranslate:v2");

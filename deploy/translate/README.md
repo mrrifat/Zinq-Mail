@@ -1,6 +1,6 @@
 # Self-hosted OPUS-MT translation
 
-The existing `libretranslate` service name, `/languages`, `/detect`, `/translate`, `LIBRETRANSLATE_URL` and `ZINQ_TRANSLATE_LANGS` are unchanged. Browser translation remains first. No NLLB or M2M model is loaded, downloaded or used as a fallback. Never enable Azure on the hosted service: it sends message content off-site.
+The existing `libretranslate` service name, `/languages`, `/detect`, `/translate`, `LIBRETRANSLATE_URL` and `ZINQ_TRANSLATE_LANGS` are unchanged. The webmail uses the browser's own translator only when its language pack is already on the device; otherwise this service translates, and the browser (with a download) is the fallback. No NLLB or M2M model is loaded, downloaded or used as a fallback. Never enable Azure on the hosted service: it sends message content off-site.
 
 ## Supported languages
 
@@ -8,7 +8,7 @@ The current reviewed catalogue supports English, Spanish, French, German, Portug
 
 ## Model preparation and memory
 
-Models are prepared lazily on first use. The first request returns HTTP 503 with Retry-After while the pinned weights download and convert. Retry after preparation completes. Both bridge legs start preparing together. Only one conversion runs at a time and at most two models are cached in memory. No partial or legacy model directory is loaded. A failed preparation remains unavailable until service restart; inspect the container log before retrying. Conversion uses CPU PyTorch; production still uses int8 CTranslate2 inference.
+With `LT_PRELOAD=1` (set in `docker-compose.yml`) every direction is prepared in the background at startup. The first start downloads and converts the pinned weights; later starts reuse the volume. A direction that isn't ready yet returns HTTP 503 with Retry-After. Only one conversion runs at a time, downloads are deleted after conversion, and up to six models stay in memory (`LT_MODEL_CACHE`; about 150 MB each, so keep `mem_limit` in step). No partial or legacy model directory is loaded. A failed preparation is retried on request after 10 minutes; inspect the container log. PyTorch is only used for conversion and is pinned, because newer releases refuse the older weight files; run a real conversion of every model before raising it.
 
 ## Deployment (operator action, not run by this change)
 
