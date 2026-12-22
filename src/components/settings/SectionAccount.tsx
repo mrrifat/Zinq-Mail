@@ -108,13 +108,13 @@ export function SectionAccount({
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setPhotoError(d.error || "Could not save the photo. Please try another image.");
+        setPhotoError(d.error || t("couldNotSaveThePhoto"));
         return;
       }
       setPhotoUrl(d.avatarDataUrl || "");
       window.dispatchEvent(new CustomEvent("zinq:avatar-changed", { detail: d.avatarDataUrl || "" }));
     } catch {
-      setPhotoError("Could not save the photo. Check your connection and try again.");
+      setPhotoError(t("couldNotSaveThePhoto2"));
     } finally {
       setPhotoBusy(false);
     }
@@ -125,7 +125,7 @@ export function SectionAccount({
     e.target.value = "";
     if (!file) return;
     if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoError("That image is larger than 300 KB. Please pick a smaller one.");
+      setPhotoError(t("thatImageIsLargerThan"));
       return;
     }
     const reader = new FileReader();
@@ -331,7 +331,7 @@ export function SectionAccount({
       >
         <SettingRow label={t("plan")}>
           <div className="flex items-center gap-2">
-            <StatusPill>{planLabel || `Zinq ${edition}`}</StatusPill>
+            <StatusPill>{planLabel || t("zinqEdition", { edition })}</StatusPill>
             {individualTier === "free" && (
               <Link
                 href="/settings?tab=addresses"

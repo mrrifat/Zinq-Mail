@@ -122,7 +122,7 @@ export function SecurityExtras({
               onClick={() => setShowAll((v) => !v)}
               className="mt-2 text-xs font-medium underline cursor-pointer"
             >
-              {showAll ? t("showLess") : `Show all ${events.length}`}
+              {showAll ? t("showLess") : t("showAllLength", { length: events.length })}
             </button>
           )}
         </div>

@@ -76,7 +76,7 @@ export function ZkCard() {
       setMade(await createZkKeys(me.email, password));
       setStep("phrase");
     } catch {
-      setError("Could not make your encryption key in this browser. Try another browser.");
+      setError(t("couldNotMakeYourEncryption"));
     } finally {
       setBusy(false);
     }
@@ -94,7 +94,7 @@ export function ZkCard() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Could not turn it on. Try again.");
+        setError(data.error || t("couldNotTurnItOn"));
         if (res.status === 403) {
           setStep("confirm");
           setMade(null);
@@ -125,7 +125,7 @@ export function ZkCard() {
         (await openLockedKey(status.privateKeyPassword, offSecret)) ||
         (await openLockedKey(status.privateKeyPhrase, normalizePhrase(offSecret)));
       if (!key) {
-        setError("That password or recovery phrase doesn't open your encrypted mail.");
+        setError(t("thatPasswordOrRecoveryPhrase"));
         return;
       }
       if (!status.turningOff) {
@@ -138,8 +138,8 @@ export function ZkCard() {
         if (!res.ok) {
           setError(
             res.status === 403
-              ? "Enter your current account password to turn this off."
-              : data.error || "Could not start. Try again."
+              ? t("enterYourCurrentAccountPassword")
+              : data.error || t("couldNotStartTryAgain")
           );
           return;
         }
@@ -149,13 +149,13 @@ export function ZkCard() {
       const { failed } = await unsealAll(key, (done, total) => setProgress({ done, total }));
       if (failed) {
         setError(
-          `${failed} ${failed === 1 ? "email" : "emails"} could not be decrypted, so encryption stays on for now. Try again later.`
+          t("emailsNotDecrypted", { count: failed })
         );
         return;
       }
       const fin = await fetch("/api/zk/turn-off", { method: "DELETE" });
       if (!fin.ok) {
-        setError("Some mail is still encrypted. Try again to finish.");
+        setError(t("someMailIsStillEncrypted"));
         return;
       }
       forgetOpenedKey(me.id);
@@ -166,7 +166,7 @@ export function ZkCard() {
       setStep("idle");
       window.dispatchEvent(new Event("zinq:security-changed"));
     } catch {
-      setError("Something went wrong. Keep this page open and try again to continue where it stopped.");
+      setError(t("somethingWentWrongKeepThis"));
     } finally {
       setBusy(false);
       setProgress(null);

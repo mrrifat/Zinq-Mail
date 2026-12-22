@@ -160,7 +160,7 @@ export function SectionDevelopers() {
     });
     if (res.ok) {
       const d = await res.json();
-      setTestMsg(`Test sent to ${d.delivered} ${d.delivered === 1 ? "webhook" : "webhooks"}.`);
+      setTestMsg(t("testSentToWebhooks", { count: d.delivered }));
       await load();
     }
   }
@@ -305,7 +305,7 @@ export function SectionDevelopers() {
                     variant="danger"
                     size="sm"
                     onClick={() => void deleteWebhook(wh.id)}
-                    aria-label={`Delete webhook ${wh.url}`}
+                    aria-label={t("deleteWebhookUrl", { url: wh.url })}
                     className="shrink-0 px-2"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

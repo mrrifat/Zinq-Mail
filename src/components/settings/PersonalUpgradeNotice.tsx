@@ -94,7 +94,7 @@ export function PersonalUpgradeNotice({
         <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--sl-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--sl-success)]">
           <Check className="size-3.5" />{" "}{t("active")}</span>
         <h3 className="text-xl font-semibold tracking-tight text-[var(--env-text)]">{t("welcomeToZinqPersonal")}</h3>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--sl-ink-secondary,var(--env-muted))]">{t("your2MonthPlanIs")}{renews ? ` Renews on ${renews}.` : ""}
+        <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--sl-ink-secondary,var(--env-muted))]">{t("your2MonthPlanIs")}{renews ? t("renewsOnRenews", { renews }) : ""}
         </p>
       </div>
 

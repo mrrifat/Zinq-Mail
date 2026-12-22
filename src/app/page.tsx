@@ -9,6 +9,7 @@ import type {
 } from "@/lib/types";
 import type { CompanyBranding } from "@/lib/company-look";
 import { applyZinqTheme, resolveActiveTheme, syncCompanyBranding, type ThemeId } from "@/lib/themes";
+import { loadSavedSession, saveSession } from "@/lib/offline/offline-mail";
 import { AuthView } from "@/components/AuthView";
 import { WebmailApp } from "@/components/WebmailApp";
 
@@ -64,9 +65,12 @@ export default function HomePage() {
 
   const loadSession = useCallback(async () => {
     try {
-      const res = await fetch("/api/auth/me", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
+      // No connection: open with the copy kept on this device, if there is one.
+      const res = await fetch("/api/auth/me", { cache: "no-store" }).catch(() => null);
+      if (!res || res.ok) {
+        const data = res ? await res.json() : await loadSavedSession();
+        if (!data) return;
+        if (res) await saveSession({ ...data, siteHintUrl: undefined });
         // Once per browser, pass through the other Zinq sites so their menus know someone is signed in.
         if (data.user && typeof data.siteHintUrl === "string") {
           try {
@@ -101,6 +105,9 @@ export default function HomePage() {
 
   useEffect(() => {
     loadSession();
+    // Back online: check the session again, in case it ended meanwhile.
+    window.addEventListener("online", loadSession);
+    return () => window.removeEventListener("online", loadSession);
   }, [loadSession]);
 
   if (loading) {

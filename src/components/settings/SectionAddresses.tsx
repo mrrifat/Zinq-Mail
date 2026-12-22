@@ -86,7 +86,7 @@ export function SectionAddresses({
       window.open(data.url, "_self");
       return;
     }
-    setPersonalError(data?.error || "Something went wrong.");
+    setPersonalError(data?.error || t("somethingWentWrong"));
   }
 
   async function addAlias(e: React.FormEvent) {
@@ -102,11 +102,11 @@ export function SectionAddresses({
     setPersonalBusy(false);
     if (res.ok) {
       setAliasName("");
-      setPersonalNotice(`${data.address} now delivers to this inbox.`);
+      setPersonalNotice(t("addressNowDeliversToThis", { address: data.address }));
       void loadPersonal();
       return;
     }
-    setPersonalError(data?.error || "Could not add the alias.");
+    setPersonalError(data?.error || t("couldNotAddTheAlias"));
   }
 
   async function createOrg(e: React.FormEvent) {
@@ -125,7 +125,7 @@ export function SectionAddresses({
       return;
     }
     setOrgBusy(false);
-    setOrgError(data?.error || "Could not create the organization.");
+    setOrgError(data?.error || t("couldNotCreateTheOrganization"));
   }
   const isAdmin = userRole === "owner" || userRole === "admin";
 
@@ -223,7 +223,7 @@ export function SectionAddresses({
 
       {personal?.tier === "free" && !upgradeRequested && (
         <SettingCard
-          title={`Zinq Personal, $${personal.priceMonthlyUsd}/month`}
+          title={t("zinqPersonalPricemonthlyusdMonth", { priceMonthlyUsd: personal.priceMonthlyUsd })}
           description={t("bothAddressesInOneInbox")}
         >
           <div className="py-3 flex flex-wrap items-center gap-2">
@@ -269,7 +269,7 @@ export function SectionAddresses({
 
           <SettingCard
             title={t("extraAliases")}
-            description={`${personal.aliases.length} of 5 used. Each alias receives mail here and can be your default From address.`}
+            description={t("lengthOf5UsedEach", { length: personal.aliases.length })}
           >
             {personal.aliases.map((a) => (
               <div key={a} className="py-2.5 text-sm font-medium">
@@ -423,7 +423,7 @@ export function SectionAddresses({
               </div>
               <textarea
                 rows={2}
-                aria-label={`Signature for ${item.address}`}
+                aria-label={t("signatureForAddress", { address: item.address })}
                 value={prefs.perAddressSignatures[item.address] || ""}
                 onChange={(e) =>
                   onChange({

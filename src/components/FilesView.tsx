@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Eye, FileSpreadsheet, FileText, File as FileIcon, Image as ImageIcon, Mail, Paperclip, Search } from "lucide-react";
 import { AttachmentPreview } from "./AttachmentPreview";
@@ -48,6 +49,7 @@ export function FilesView({
   onOpenMessage: (messageId: string, folder: string) => void;
   formatDate: (iso: string) => string;
 }) {
+  const tr = useTranslations("webmail");
   const [kind, setKind] = useState<FileKind>("all");
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -102,12 +104,12 @@ export function FilesView({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search file names or senders"
-            aria-label="Search files"
+            placeholder={tr("searchFileNamesOrSenders")}
+            aria-label={tr("searchFiles")}
             className="flex-1 min-w-0 bg-transparent text-[13px] outline-none"
           />
         </label>
-        <div className="flex flex-wrap gap-1" role="tablist" aria-label="File type">
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label={tr("fileType")}>
           {FILE_KINDS.map((k) => (
             <button
               key={k}
@@ -130,8 +132,8 @@ export function FilesView({
       {files.length === 0 && !loading ? (
         <div className="min-h-[260px] flex flex-col items-center justify-center px-6 text-center">
           <Paperclip className="h-7 w-7 opacity-40 mb-2" />
-          <p className="text-sm font-semibold">{debounced || kind !== "all" ? "No matching files" : "No files yet"}</p>
-          <p className="text-xs text-[var(--env-muted)] mt-1">Attachments from your mail show up here.</p>
+          <p className="text-sm font-semibold">{debounced || kind !== "all" ? tr("noMatchingFiles") : tr("noFilesYet")}</p>
+          <p className="text-xs text-[var(--env-muted)] mt-1">{tr("attachmentsFromYourMailShow")}</p>
         </div>
       ) : (
         <ul className="px-2 pb-3 space-y-px">
@@ -160,8 +162,8 @@ export function FilesView({
                       type="button"
                       onClick={() => setPreview(previewIndex)}
                       className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                      title="Preview"
-                      aria-label={`Preview ${f.filename}`}
+                      title={tr("preview")}
+                      aria-label={tr("previewFilename", { filename: f.filename })}
                     >
                       <Eye className="h-3.5 w-3.5" />
                     </button>
@@ -169,8 +171,8 @@ export function FilesView({
                   <a
                     href={`/api/attachments/${f.id}`}
                     className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
-                    title="Download"
-                    aria-label={`Download ${f.filename}`}
+                    title={tr("download")}
+                    aria-label={tr("downloadFilename", { filename: f.filename })}
                   >
                     <Download className="h-3.5 w-3.5" />
                   </a>
@@ -178,8 +180,8 @@ export function FilesView({
                     type="button"
                     onClick={() => onOpenMessage(f.message_id, f.folder)}
                     className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                    title={`Open email: ${f.subject}`}
-                    aria-label="Open email"
+                    title={tr("openEmailSubject", { subject: f.subject })}
+                    aria-label={tr("openEmail")}
                   >
                     <Mail className="h-3.5 w-3.5" />
                   </button>
@@ -188,9 +190,7 @@ export function FilesView({
             );
           })}
           {loading && (
-            <li className="px-3 py-3 text-[12px] text-[var(--env-muted)]" aria-live="polite">
-              Loading files…
-            </li>
+            <li className="px-3 py-3 text-[12px] text-[var(--env-muted)]" aria-live="polite">{tr("loadingFiles")}</li>
           )}
           {nextCursor && !loading && (
             <li className="px-2 pt-1">
@@ -201,9 +201,7 @@ export function FilesView({
                   void load(nextCursor);
                 }}
                 className="w-full h-8 rounded-lg text-[12.5px] font-medium text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-              >
-                Show more
-              </button>
+              >{tr("showMore")}</button>
             </li>
           )}
         </ul>

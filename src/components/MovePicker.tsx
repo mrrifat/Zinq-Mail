@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertOctagon, Archive, Check, Inbox, Tag, Trash2 } from "lucide-react";
 import { getLabelDotColor } from "@/lib/labels/palette";
@@ -11,10 +12,10 @@ export interface PickerLabel {
 }
 
 const MOVE_TARGETS = [
-  { key: "inbox", label: "Inbox", icon: Inbox },
-  { key: "archive", label: "Archive", icon: Archive },
-  { key: "spam", label: "Spam", icon: AlertOctagon },
-  { key: "trash", label: "Trash", icon: Trash2 },
+  { key: "inbox", name: "inbox", icon: Inbox },
+  { key: "archive", name: "archive", icon: Archive },
+  { key: "spam", name: "spam", icon: AlertOctagon },
+  { key: "trash", name: "trash", icon: Trash2 },
 ] as const;
 
 /**
@@ -43,6 +44,7 @@ export function MovePicker({
   /** Inside another menu (right-click menu): no backdrop, no own frame. */
   inline?: boolean;
 }) {
+  const t = useTranslations("webmail");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,9 +61,9 @@ export function MovePicker({
     const q = query.trim().toLowerCase();
     const folders: Item[] =
       mode === "move"
-        ? MOVE_TARGETS.filter((t) => t.key !== currentFolder)
-            .filter((t) => !q || t.label.toLowerCase().includes(q))
-            .map((t) => ({ kind: "folder", key: t.key, label: t.label }))
+        ? MOVE_TARGETS.filter((target) => target.key !== currentFolder)
+            .map((target): Item => ({ kind: "folder", key: target.key, label: t(target.name) }))
+            .filter((item) => !q || item.label.toLowerCase().includes(q))
         : [];
     const labelItems: Item[] = labels
       .filter((l) => !q || l.name.toLowerCase().includes(q))
@@ -73,7 +75,7 @@ export function MovePicker({
         applied: appliedLabelIds.includes(l.id),
       }));
     return [...folders, ...labelItems];
-  }, [query, mode, labels, currentFolder, appliedLabelIds]);
+  }, [query, mode, labels, currentFolder, appliedLabelIds, t]);
 
   const safeActive = Math.min(active, Math.max(0, items.length - 1));
 
@@ -89,7 +91,7 @@ export function MovePicker({
       {!inline && <div className="fixed inset-0 z-40" onClick={onClose} />}
       <div
         role="dialog"
-        aria-label={mode === "move" ? "Move to" : "Label as"}
+        aria-label={mode === "move" ? t("moveTo") : t("labelAs2")}
         style={inline ? undefined : { backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
         className={
           inline
@@ -114,7 +116,7 @@ export function MovePicker({
         }}
       >
         <div className="px-2 pt-1 pb-1.5 text-[12px] font-medium text-[var(--env-muted)]">
-          {mode === "move" ? "Move to" : "Label as"}
+          {mode === "move" ? t("moveTo") : t("labelAs2")}
         </div>
         <input
           ref={inputRef}
@@ -124,15 +126,15 @@ export function MovePicker({
             setQuery(e.target.value);
             setActive(0);
           }}
-          placeholder={mode === "move" ? "Find a folder or label" : "Find a label"}
-          aria-label={mode === "move" ? "Find a folder or label" : "Find a label"}
+          placeholder={mode === "move" ? t("findAFolderOrLabel") : t("findALabel")}
+          aria-label={mode === "move" ? t("findAFolderOrLabel") : t("findALabel")}
           style={{ borderColor: "var(--env-card-border)" }}
           className="mx-1 mb-1 w-[calc(100%-0.5rem)] h-8 px-2.5 rounded-md border bg-transparent text-[13px] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
         />
         <div className="max-h-64 overflow-y-auto" role="listbox">
           {items.length === 0 && (
             <div className="px-2.5 py-2 text-[var(--env-muted)]">
-              {labels.length === 0 && mode === "label" ? "No labels yet" : "Nothing matches"}
+              {labels.length === 0 && mode === "label" ? t("noLabelsYet") : t("nothingMatches")}
             </div>
           )}
           {items.map((item, i) => {
@@ -140,13 +142,11 @@ export function MovePicker({
             const showLabelHeading =
               mode === "move" && item.kind === "label" && (i === 0 || items[i - 1].kind !== "label");
             const Icon =
-              item.kind === "folder" ? MOVE_TARGETS.find((t) => t.key === item.key)?.icon || Inbox : Tag;
+              item.kind === "folder" ? MOVE_TARGETS.find((target) => target.key === item.key)?.icon || Inbox : Tag;
             return (
               <div key={`${item.kind}-${item.key}`}>
                 {showLabelHeading && (
-                  <div className="mt-1 border-t border-[var(--env-card-border)] px-2 pt-1.5 pb-0.5 text-[12px] font-medium text-[var(--env-muted)]">
-                    Add label
-                  </div>
+                  <div className="mt-1 border-t border-[var(--env-card-border)] px-2 pt-1.5 pb-0.5 text-[12px] font-medium text-[var(--env-muted)]">{t("addLabel")}</div>
                 )}
                 <button
                   type="button"

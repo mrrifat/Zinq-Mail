@@ -368,7 +368,7 @@ export function SectionLabelsFolders({
                   }}
                   style={{ backgroundColor: c.dot }}
                   title={c.name}
-                  aria-label={`Color ${c.name}`}
+                  aria-label={t("colorName", { name: c.name })}
                   className={`size-6 rounded-full border-2 cursor-pointer transition-transform ${
                     newColor.toLowerCase() === c.dot.toLowerCase()
                       ? "border-[var(--env-card-bg)] ring-2 ring-[var(--env-text)]"
@@ -468,13 +468,13 @@ export function SectionLabelsFolders({
                         )
                       }
                       style={{ backgroundColor: dotColor }}
-                      aria-label={`Change colour for ${lbl.name}`}
+                      aria-label={t("changeColourForName", { name: lbl.name })}
                       title={t("changeColour")}
                       className="size-5 rounded-full shrink-0 ring-1 ring-inset ring-black/15 hover:scale-110 transition-transform cursor-pointer"
                     />
                     <input
                       type="text"
-                      aria-label={`Rename ${lbl.name}`}
+                      aria-label={t("renameName", { name: lbl.name })}
                       value={lbl.name}
                       onChange={(e) => renameLabel(lbl.id, e.target.value)}
                       className={`${fieldClass} font-medium flex-1 max-w-[240px]`}
@@ -487,7 +487,7 @@ export function SectionLabelsFolders({
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
                       <ToggleSwitch
-                        label={`Show ${lbl.name} in sidebar`}
+                        label={t("showNameInSidebar", { name: lbl.name })}
                         checked={showInSidebar}
                         onChange={(val) =>
                           updateSidebarPref(lbl.id, { hidden: !val })
@@ -497,7 +497,7 @@ export function SectionLabelsFolders({
                     </label>
                     <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
                       <ToggleSwitch
-                        label={`Show ${lbl.name} in message list`}
+                        label={t("showNameInMessageList", { name: lbl.name })}
                         checked={showInList}
                         onChange={(val) =>
                           updateSidebarPref(lbl.id, { hideInList: !val })
@@ -507,7 +507,7 @@ export function SectionLabelsFolders({
                     </label>
                     <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
                       <ToggleSwitch
-                        label={`Show unread count for ${lbl.name}`}
+                        label={t("showUnreadCountForName", { name: lbl.name })}
                         checked={showUnread}
                         onChange={(val) =>
                           updateSidebarPref(lbl.id, { showUnread: val })
@@ -539,10 +539,10 @@ export function SectionLabelsFolders({
                       <button
                         type="button"
                         onClick={() => void deleteLabel(lbl)}
-                        aria-label={`Delete ${lbl.name}`}
+                        aria-label={t("deleteName", { name: lbl.name })}
                         title={
                           msgCount > 0
-                            ? `Delete (${msgCount} messages)`
+                            ? t("deleteMsgcountMessages", { msgCount })
                             : t("delete")
                         }
                         className="p-1.5 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
@@ -565,7 +565,7 @@ export function SectionLabelsFolders({
                         }}
                         style={{ backgroundColor: c.dot }}
                         title={c.name}
-                        aria-label={`Set ${lbl.name} to ${c.name}`}
+                        aria-label={t("setNameToName2", { name: lbl.name, name2: c.name })}
                         className={`size-6 rounded-full border-2 cursor-pointer transition-transform ${
                           dotColor.toLowerCase() === c.dot.toLowerCase()
                             ? "border-[var(--env-card-bg)] ring-2 ring-[var(--env-text)]"
@@ -585,7 +585,7 @@ export function SectionLabelsFolders({
                     {showCustomColorId === lbl.id && (
                       <input
                         type="color"
-                        aria-label={`Custom colour for ${lbl.name}`}
+                        aria-label={t("customColourForName", { name: lbl.name })}
                         value={dotColor}
                         onChange={(e) => void recolorLabel(lbl.id, e.target.value)}
                         className="size-7 rounded-md cursor-pointer border-0 bg-transparent"
@@ -630,7 +630,7 @@ export function SectionLabelsFolders({
                       type="button"
                       onClick={() => setNewOrgColor(c.dot)}
                       style={{ backgroundColor: c.dot }}
-                      aria-label={`Shared color ${c.name}`}
+                      aria-label={t("sharedColorName", { name: c.name })}
                       className={`size-6 rounded-full border-2 cursor-pointer transition-transform ${
                         newOrgColor.toLowerCase() === c.dot.toLowerCase()
                           ? "border-[var(--env-card-bg)] ring-2 ring-[var(--env-text)]"
@@ -663,7 +663,7 @@ export function SectionLabelsFolders({
                     {isOrgAdmin ? (
                       <input
                         type="text"
-                        aria-label={`Rename shared label ${ol.name}`}
+                        aria-label={t("renameSharedLabelName", { name: ol.name })}
                         value={ol.name}
                         onChange={(e) =>
                           void updateOrgLabel(ol.id, { name: e.target.value })
@@ -678,8 +678,8 @@ export function SectionLabelsFolders({
                     <button
                       type="button"
                       onClick={() => void deleteOrgLabel(ol.id)}
-                      aria-label={`Delete shared label ${ol.name}`}
-                      title={`Delete ${ol.name}`}
+                      aria-label={t("deleteSharedLabelName", { name: ol.name })}
+                      title={t("deleteName", { name: ol.name })}
                       className="p-1.5 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -709,7 +709,7 @@ export function SectionLabelsFolders({
               <div className="flex items-center gap-5">
                 <label className="flex items-center gap-2 text-xs text-[var(--env-muted)]">
                   <ToggleSwitch
-                    label={`Show ${f.label} in sidebar`}
+                    label={t("showLabelInSidebar", { label: f.label })}
                     checked={visible}
                     onChange={(val) =>
                       updateSidebarPref(f.key, { hidden: !val })
@@ -719,7 +719,7 @@ export function SectionLabelsFolders({
                 </label>
                 <label className="flex items-center gap-2 text-xs text-[var(--env-muted)]">
                   <ToggleSwitch
-                    label={`Show unread count for ${f.label}`}
+                    label={t("showUnreadCountForLabel", { label: f.label })}
                     checked={showUnread}
                     onChange={(val) =>
                       updateSidebarPref(f.key, { showUnread: val })

@@ -153,8 +153,8 @@ export function SectionComposeReply({
             value={prefs.composeFormat}
             onChange={(val) => onChange({ composeFormat: val })}
             options={[
-              { value: "rich", label: "Rich text" },
-              { value: "plain", label: "Plain text" },
+              { value: "rich", label: t("richText") },
+              { value: "plain", label: t("plainText") },
             ]}
           />
         </SettingRow>
@@ -278,8 +278,8 @@ export function SectionComposeReply({
                   )
                 }
                 options={[
-                  { value: "text", label: "Text" },
-                  { value: "designed", label: "Designed" },
+                  { value: "text", label: t("text") },
+                  { value: "designed", label: t("designed") },
                   { value: "html", label: "HTML" },
                 ]}
               />
@@ -302,11 +302,11 @@ export function SectionComposeReply({
                   <div className="grid gap-2 sm:grid-cols-2">
                     {(
                       [
-                        ["fullName", "Name", "Your full name", "name"],
-                        ["role", "Job title", "Founder", "organization-title"],
-                        ["company", "Company", "Company name", "organization"],
-                        ["phone", "Phone", "+1 555 010 0100", "tel"],
-                        ["website", "Website", "example.com", "url"],
+                        ["fullName", t("name"), "Your full name", "name"],
+                        ["role", t("jobTitle"), "Founder", "organization-title"],
+                        ["company", t("company"), "Company name", "organization"],
+                        ["phone", t("phone"), "+1 555 010 0100", "tel"],
+                        ["website", t("website"), "example.com", "url"],
                       ] as const
                     ).map(([key, label, placeholder, autoComplete]) => (
                       <input
@@ -319,7 +319,7 @@ export function SectionComposeReply({
                         data-1p-ignore
                         data-lpignore="true"
                         value={activeSig.design?.[key] || ""}
-                        placeholder={label === "Name" ? placeholder : `${label}, e.g. ${placeholder}`}
+                        placeholder={key === "fullName" ? placeholder : t("fieldExample", { field: label, example: placeholder })}
                         maxLength={key === "website" ? 200 : key === "phone" ? 40 : 80}
                         onChange={(e) => updateDesign(activeSig, { [key]: e.target.value })}
                         className={`${fieldClass} w-full`}
@@ -397,7 +397,7 @@ export function SectionComposeReply({
             value={prefs.defaultNewSignatureId}
             onChange={(v) => onChange({ defaultNewSignatureId: v })}
             options={[
-              { value: "", label: "None" },
+              { value: "", label: t("none") },
               ...prefs.signatures.map((s) => ({ value: s.id, label: s.name })),
             ]}
           />
@@ -425,7 +425,7 @@ export function SectionComposeReply({
             value={prefs.defaultReplySignatureId}
             onChange={(v) => onChange({ defaultReplySignatureId: v })}
             options={[
-              { value: "", label: "Same as new messages" },
+              { value: "", label: t("sameAsNewMessages") },
               ...prefs.signatures.map((s) => ({ value: s.id, label: s.name })),
             ]}
           />
@@ -442,8 +442,8 @@ export function SectionComposeReply({
             value={prefs.defaultReplyMode}
             onChange={(val) => onChange({ defaultReplyMode: val })}
             options={[
-              { value: "reply", label: "Reply" },
-              { value: "reply_all", label: "Reply all" },
+              { value: "reply", label: t("reply") },
+              { value: "reply_all", label: t("replyAll") },
             ]}
           />
         </SettingRow>
@@ -510,9 +510,9 @@ export function SectionComposeReply({
               })
             }
             options={[
-              { value: "tomorrow_8am", label: "Tomorrow at 8:00 AM" },
-              { value: "tomorrow_1pm", label: "Tomorrow at 1:00 PM" },
-              { value: "monday_8am", label: "Next Monday at 8:00 AM" },
+              { value: "tomorrow_8am", label: t("tomorrowAt800Am") },
+              { value: "tomorrow_1pm", label: t("tomorrowAt100Pm") },
+              { value: "monday_8am", label: t("nextMondayAt800") },
             ]}
           />
         </SettingRow>

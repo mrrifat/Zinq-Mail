@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useState } from "react";
 import { X, MailX, Trash2, Archive, Inbox } from "lucide-react";
 import { SenderAvatar } from "@/components/SenderAvatar";
@@ -14,10 +15,6 @@ interface NewsletterItem {
   latest_at: string;
 }
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-
 export function AiCleanupModal({
   onClose,
   onCleaned,
@@ -25,6 +22,7 @@ export function AiCleanupModal({
   onClose: () => void;
   onCleaned: (msg: string) => void;
 }) {
+  const t = useTranslations("webmail");
   const [items, setItems] = useState<NewsletterItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyEmail, setBusyEmail] = useState("");
@@ -74,9 +72,9 @@ export function AiCleanupModal({
         const who = item.from_name || item.from_email;
         const moved =
           action === "archive"
-            ? `Archived ${plural(d.cleanedCount, "email")} from ${who}`
-            : `Moved ${plural(d.cleanedCount, "email")} from ${who} to Trash`;
-        onCleaned(d.unsubscribedHttp ? `Unsubscribed. ${moved}` : moved);
+            ? t("archivedCountFromName", { count: d.cleanedCount, name: who })
+            : t("trashedCountFromName", { count: d.cleanedCount, name: who });
+        onCleaned(d.unsubscribedHttp ? t("unsubscribedAndDone", { done: moved }) : moved);
       }
     } finally {
       setBusyEmail("");
@@ -103,23 +101,21 @@ export function AiCleanupModal({
       >
         <div className="px-5 pt-5 pb-3 flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 id="zq-cleanup-title" className="text-[17px] font-semibold tracking-[-0.01em]">
-              Clean up subscriptions
-            </h2>
+            <h2 id="zq-cleanup-title" className="text-[17px] font-semibold tracking-[-0.01em]">{t("cleanUpSubscriptions")}</h2>
             <p className="mt-0.5 text-[13px] text-[var(--env-muted)]">
               {loading
-                ? "Looking for newsletters and bulk senders in your inbox."
+                ? t("lookingForNewslettersAndBulk")
                 : items.length === 0
-                  ? "Nothing to clean up."
-                  : `${plural(items.length, "sender")} with ${plural(total, "email")}. Unsubscribe or tidy them away in one click.`}
+                  ? t("nothingToCleanUp")
+                  : t("cleanupSummary", { senders: items.length, emails: t("emailCount", { count: total }) })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="-mr-1.5 -mt-1 size-8 shrink-0 flex items-center justify-center rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
-            aria-label="Close"
-            title="Close"
+            aria-label={t("close")}
+            title={t("close")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -143,10 +139,8 @@ export function AiCleanupModal({
               <span className="size-11 flex items-center justify-center rounded-full bg-[var(--env-row-hover)] text-[var(--env-muted)]">
                 <Inbox className="h-5 w-5" strokeWidth={1.75} />
               </span>
-              <div className="text-[14px] font-medium">Your inbox is tidy</div>
-              <div className="text-[13px] text-[var(--env-muted)]">
-                No newsletters or bulk senders found.
-              </div>
+              <div className="text-[14px] font-medium">{t("yourInboxIsTidy")}</div>
+              <div className="text-[13px] text-[var(--env-muted)]">{t("noNewslettersOrBulkSenders")}</div>
             </div>
           ) : (
             <ul>
@@ -170,7 +164,7 @@ export function AiCleanupModal({
                           {item.from_name || item.from_email}
                         </span>
                         <span className="shrink-0 text-[12px] text-[var(--env-muted)] tabular-nums">
-                          {plural(item.count, "email")}
+                          {t("emailCount", { count: item.count })}
                         </span>
                       </div>
                       <div
@@ -188,19 +182,17 @@ export function AiCleanupModal({
                           disabled={busy}
                           onClick={() => void handleCleanup(item, "trash", true)}
                           className={buttonClass("secondary", "sm")}
-                          title={`Unsubscribe and move all ${plural(item.count, "email")} to Trash`}
+                          title={t("unsubscribeAndTrashAll", { emails: t("emailCount", { count: item.count }) })}
                         >
-                          <MailX />
-                          Unsubscribe
-                        </button>
+                          <MailX />{t("unsubscribe")}</button>
                       )}
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => void handleCleanup(item, "archive", false)}
                         className="size-8 flex items-center justify-center rounded-full text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-[var(--env-card-bg)] cursor-pointer transition"
-                        title={`Archive all ${plural(item.count, "email")}`}
-                        aria-label={`Archive all from ${item.from_name || item.from_email}`}
+                        title={t("archiveAllEmails", { emails: t("emailCount", { count: item.count }) })}
+                        aria-label={t("archiveAllFromName", { name: item.from_name || item.from_email })}
                       >
                         <Archive className="h-4 w-4" strokeWidth={1.75} />
                       </button>
@@ -209,8 +201,8 @@ export function AiCleanupModal({
                         disabled={busy}
                         onClick={() => void handleCleanup(item, "trash", false)}
                         className="size-8 flex items-center justify-center rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 cursor-pointer transition"
-                        title={`Move all ${plural(item.count, "email")} to Trash`}
-                        aria-label={`Move all from ${item.from_name || item.from_email} to Trash`}
+                        title={t("trashAllEmails", { emails: t("emailCount", { count: item.count }) })}
+                        aria-label={t("trashAllFromName", { name: item.from_name || item.from_email })}
                       >
                         <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                       </button>

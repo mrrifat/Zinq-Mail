@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import type { TrackerReport } from "@/lib/mail/tracker-stats";
+import { offlineMailEnabled, setOfflineMailEnabled } from "@/lib/offline/offline-mail";
 import { SectionHeader, SettingCard, SettingRow, ToggleSwitch } from "./SettingsUi";
 
 function monthName(month: string): string {
@@ -20,6 +21,12 @@ export function SectionPrivacy({
   onChange: (patch: Partial<UserPreferences>) => void;
 }) {
   const t = useTranslations("settings");
+  // Kept per device, not per account: a shared computer can be off while your phone is on.
+  const [offlineMail, setOfflineMail] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOfflineMail(offlineMailEnabled());
+  }, []);
   const [report, setReport] = useState<TrackerReport | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -52,7 +59,7 @@ export function SectionPrivacy({
         title={t("privacyReport")}
         description={
           report
-            ? `What Zinq blocked in emails you received in ${monthName(report.month)}.`
+            ? t("whatZinqBlockedInEmails2", { monthName: monthName(report.month) })
             : t("whatZinqBlockedInEmails")
         }
       >
@@ -159,6 +166,19 @@ export function SectionPrivacy({
             label={t("monthlyPrivacyEmail")}
             checked={prefs.privacyReportEmail}
             onChange={(v) => onChange({ privacyReportEmail: v })}
+          />
+        </SettingRow>
+        <SettingRow
+          label={t("readMailOffline")}
+          description={t("readMailOfflineHelp")}
+        >
+          <ToggleSwitch
+            label={t("readMailOffline")}
+            checked={offlineMail}
+            onChange={(on) => {
+              setOfflineMail(on);
+              void setOfflineMailEnabled(on);
+            }}
           />
         </SettingRow>
         <SettingRow

@@ -61,7 +61,7 @@ export function DelegationCard() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setError(d.error || "Could not share your mailbox.");
+        setError(d.error || t("couldNotShareYourMailbox"));
         return;
       }
       setAdding(false);
@@ -130,8 +130,8 @@ export function DelegationCard() {
                 value={access}
                 onChange={(v) => setAccess(v as "read" | "send")}
                 options={[
-                  { value: "read", label: "Can read" },
-                  { value: "send", label: "Can read and send as me" },
+                  { value: "read", label: t("canRead") },
+                  { value: "send", label: t("canReadAndSendAs") },
                 ]}
               />
             </div>

@@ -112,7 +112,7 @@ export function SectionNotifications({
         }
       }
       if (perm !== "granted") {
-        setDesktopStatus("Your browser blocked notifications. Allow them in the site settings, then try again.");
+        setDesktopStatus(t("yourBrowserBlockedNotificationsAllow"));
         return;
       }
     }
@@ -122,13 +122,13 @@ export function SectionNotifications({
   async function sendTestDesktopNotification() {
     setDesktopStatus("");
     if (typeof window === "undefined" || !("Notification" in window)) {
-      setDesktopStatus("Desktop notifications are not supported in this browser.");
+      setDesktopStatus(t("desktopNotificationsAreNotSupported"));
       return;
     }
     if (Notification.permission !== "granted") {
       const perm = await Notification.requestPermission();
       if (perm !== "granted") {
-        setDesktopStatus("Your browser blocked notifications. Allow them in the site settings, then try again.");
+        setDesktopStatus(t("yourBrowserBlockedNotificationsAllow"));
         return;
       }
     }
@@ -136,19 +136,19 @@ export function SectionNotifications({
       const reg = await navigator.serviceWorker?.getRegistration();
       if (reg && reg.showNotification) {
         await reg.showNotification("Zinq Mail", {
-          body: "Desktop notifications are active while Zinq Mail is open.",
+          body: t("desktopNotificationsAreActiveWhile"),
           icon: "/icon-192.png",
           tag: "zinq-test-desktop",
         });
       } else {
         new Notification("Zinq Mail", {
-          body: "Desktop notifications are active while Zinq Mail is open.",
+          body: t("desktopNotificationsAreActiveWhile"),
           icon: "/icon-192.png",
         });
       }
-      setDesktopStatus("Test notification sent.");
+      setDesktopStatus(t("testNotificationSent"));
     } catch {
-      setDesktopStatus("Could not show a notification. Check that notifications are allowed for this site.");
+      setDesktopStatus(t("couldNotShowANotification"));
     }
   }
 
@@ -156,7 +156,7 @@ export function SectionNotifications({
     if (pushBusy) return;
     setPushStatus("");
     if (typeof window !== "undefined" && !window.isSecureContext) {
-      setPushStatus("Push notifications need a secure (https) connection.");
+      setPushStatus(t("pushNotificationsNeedASecure"));
       return;
     }
     if (
@@ -164,7 +164,7 @@ export function SectionNotifications({
       !("PushManager" in window) ||
       !("Notification" in window)
     ) {
-      setPushStatus("Push notifications are not supported in this browser.");
+      setPushStatus(t("pushNotificationsAreNotSupported"));
       return;
     }
 
@@ -176,7 +176,7 @@ export function SectionNotifications({
             ? "granted"
             : await Notification.requestPermission();
         if (perm !== "granted") {
-          setPushStatus("Your browser blocked notifications. Allow them in the site settings, then try again.");
+          setPushStatus(t("yourBrowserBlockedNotificationsAllow"));
           return;
         }
       }
@@ -206,7 +206,7 @@ export function SectionNotifications({
           });
         }
         setPushSubscribed(false);
-        setPushStatus("Push notifications are off on this device.");
+        setPushStatus(t("pushNotificationsAreOffOn"));
         return;
       }
 
@@ -214,7 +214,7 @@ export function SectionNotifications({
       if (!publicKey) {
         const keyRes = await fetch("/api/push/vapid-key");
         if (!keyRes.ok) {
-          setPushStatus("Could not turn on push notifications. Please try again.");
+          setPushStatus(t("couldNotTurnOnPush"));
           return;
         }
         const keyData = (await keyRes.json()) as { publicKey?: string };
@@ -222,7 +222,7 @@ export function SectionNotifications({
         if (publicKey) setVapidPublicKey(publicKey);
       }
       if (!publicKey) {
-        setPushStatus("Push notifications aren't set up on this server yet.");
+        setPushStatus(t("pushNotificationsArenTSet"));
         return;
       }
       const appServerKey = urlBase64ToUint8Array(publicKey);
@@ -269,7 +269,7 @@ export function SectionNotifications({
 
       const subJson = sub.toJSON();
       if (!subJson.keys?.p256dh || !subJson.keys?.auth) {
-        setPushStatus("This browser couldn't set up push notifications. Try another browser.");
+        setPushStatus(t("thisBrowserCouldnTSet"));
         return;
       }
 
@@ -284,25 +284,25 @@ export function SectionNotifications({
 
       if (saveRes.ok) {
         setPushSubscribed(true);
-        setPushStatus("Push notifications are on for this device.");
+        setPushStatus(t("pushNotificationsAreOnFor"));
       } else {
         const errBody = await saveRes.json().catch(() => null);
-        setPushStatus(errBody?.error || "Could not turn on push notifications. Please try again.");
+        setPushStatus(errBody?.error || t("couldNotTurnOnPush"));
       }
     } catch (err) {
       console.error("[Zinq Push] subscribe failed:", err);
       if (err instanceof DOMException && err.name === "NotAllowedError") {
         setPushStatus(
-          `Notification permission was blocked by the browser${err.message ? ` (${err.message})` : ""}.`
+          t("pushBlockedByBrowser")
         );
       } else if (err instanceof DOMException && err.name === "AbortError") {
         setPushStatus(
-          `Push service unavailable in this browser${err.message ? ` (${err.message})` : ""}. Enable Desktop notifications below to get system alerts while Zinq Mail is open.`
+          t("pushServiceUnavailable")
         );
       } else if (err instanceof Error && err.message) {
-        setPushStatus(`Could not turn on push notifications: ${err.message}`);
+        setPushStatus(t("couldNotTurnOnPush2", { message: err.message }));
       } else {
-        setPushStatus("Could not turn on push notifications. Please try again.");
+        setPushStatus(t("couldNotTurnOnPush"));
       }
     } finally {
       setPushBusy(false);
@@ -325,7 +325,7 @@ export function SectionNotifications({
       body: JSON.stringify({ endpoint }),
     }).catch(() => null);
     if (!res || !res.ok) {
-      setPushStatus("Could not send a test. Check your connection and try again.");
+      setPushStatus(t("couldNotSendATest"));
       return;
     }
     const d = (await res.json()) as Omit<PushTestRun, "arrived">;
@@ -335,10 +335,10 @@ export function SectionNotifications({
     const total = d.results.length;
     setPushStatus(
       total === 0
-        ? "No devices are set up for push. Turn push off and on again."
+        ? t("noDevicesAreSetUp2")
         : d.failed === 0
-        ? `Test sent to ${d.sent} ${d.sent === 1 ? "device" : "devices"}. Details below.`
-        : `Test reached ${d.sent} of ${total} ${total === 1 ? "device" : "devices"}. See below for what went wrong.`
+        ? t("pushTestSent", { count: d.sent })
+        : t("pushTestReached", { sent: d.sent, total })
     );
     if (here?.ok) {
       const sentAt = d.sentAt;
@@ -485,9 +485,9 @@ export function SectionNotifications({
             value={prefs.notifyScope}
             onChange={(val) => onChange({ notifyScope: val })}
             options={[
-              { value: "all", label: "All mail" },
-              { value: "important", label: "Important" },
-              { value: "doorbell", label: "Doorbell only" },
+              { value: "all", label: t("allMail") },
+              { value: "important", label: t("important") },
+              { value: "doorbell", label: t("doorbellOnly") },
             ]}
           />
         </SettingRow>

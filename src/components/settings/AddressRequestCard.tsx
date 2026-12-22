@@ -61,7 +61,7 @@ export function AddressRequestCard() {
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
-      setError(data?.error || "Could not send the request.");
+      setError(data?.error || t("couldNotSendTheRequest"));
       return;
     }
     setRequests((prev) => [data.request as Req, ...prev]);

@@ -67,39 +67,39 @@ export function SecurityCheckup({
   const items: Item[] = [
     {
       key: "two-step",
-      label: "Two-step sign-in",
+      label: t("twoStepSignIn"),
       done: totp || passkeys > 0,
       doneText: [totp ? "Authenticator app" : "", passkeys ? `${passkeys} passkey${passkeys === 1 ? "" : "s"}` : ""]
         .filter(Boolean)
         .join(" and "),
-      todoText: "Add an app or a passkey",
+      todoText: t("addAnAppOrA"),
       tab: "signin",
       target: "two-step",
     },
     {
       key: "recovery-email",
-      label: "Recovery email",
+      label: t("recoveryEmail"),
       done: Boolean(recoveryEmail),
       doneText: recoveryEmail,
-      todoText: "Add one, in case you forget your password",
+      todoText: t("addOneInCaseYou"),
       tab: "recovery",
       target: "recovery-email",
     },
     {
       key: "phrase",
-      label: "Recovery phrase",
+      label: t("recoveryPhrase"),
       done: phrase,
-      doneText: "Saved",
-      todoText: "Get back in without email",
+      doneText: t("saved"),
+      todoText: t("getBackInWithoutEmail"),
       tab: "recovery",
       target: "recovery-phrase",
     },
     {
       key: "alerts",
-      label: "Sign-in alerts",
+      label: t("signInAlerts"),
       done: loginAlerts,
-      doneText: "On",
-      todoText: "Turn on",
+      doneText: t("on2"),
+      todoText: t("turnOn"),
       tab: "signin",
       target: "sign-in-alerts",
     },
@@ -111,7 +111,7 @@ export function SecurityCheckup({
       <div className="flex items-baseline justify-between gap-3 border-b border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-4 py-3">
         <h3 className="text-sm font-semibold text-[var(--env-text)]">{t("securityCheckup")}</h3>
         <span className="text-xs tabular-nums text-[var(--env-muted)]">
-          {loaded ? (doneCount === items.length ? t("allDone") : `${doneCount} of ${items.length} done`) : ""}
+          {loaded ? (doneCount === items.length ? t("allDone") : t("donecountOfLengthDone", { doneCount, length: items.length })) : ""}
         </span>
       </div>
       <div className="grid gap-px bg-[var(--env-card-border)] sm:grid-cols-2">

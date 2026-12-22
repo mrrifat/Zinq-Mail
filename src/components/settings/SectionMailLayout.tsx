@@ -41,17 +41,17 @@ export function SectionMailLayout({
             options={[
               {
                 value: "right",
-                label: "Right",
+                label: t("right"),
                 icon: <Columns2 className="w-3.5 h-3.5" />,
               },
               {
                 value: "bottom",
-                label: "Bottom",
+                label: t("bottom"),
                 icon: <PanelBottom className="w-3.5 h-3.5" />,
               },
               {
                 value: "off",
-                label: "Off",
+                label: t("off"),
                 icon: <Rows3 className="w-3.5 h-3.5" />,
               },
             ]}
@@ -67,8 +67,8 @@ export function SectionMailLayout({
             value={prefs.density}
             onChange={(val) => onChange({ density: val })}
             options={[
-              { value: "comfortable", label: "Comfortable" },
-              { value: "compact", label: "Compact" },
+              { value: "comfortable", label: t("comfortable") },
+              { value: "compact", label: t("compact") },
             ]}
           />
         </SettingRow>
@@ -82,7 +82,7 @@ export function SectionMailLayout({
             value={prefs.previewLines}
             onChange={(val) => onChange({ previewLines: val })}
             options={[
-              { value: 0, label: "None" },
+              { value: 0, label: t("none") },
               { value: 1, label: "1 line" },
               { value: 2, label: "2 lines" },
             ]}
@@ -129,9 +129,9 @@ export function SectionMailLayout({
             value={prefs.markAsRead}
             onChange={(val) => onChange({ markAsRead: val })}
             options={[
-              { value: "immediate", label: "Immediately" },
-              { value: "3s", label: "After 3s" },
-              { value: "never", label: "Manually" },
+              { value: "immediate", label: t("immediately") },
+              { value: "3s", label: t("after3s") },
+              { value: "never", label: t("manually") },
             ]}
           />
         </SettingRow>
@@ -145,9 +145,9 @@ export function SectionMailLayout({
             value={prefs.afterDeleteArchive}
             onChange={(val) => onChange({ afterDeleteArchive: val })}
             options={[
-              { value: "next", label: "Next message" },
-              { value: "previous", label: "Previous message" },
-              { value: "list", label: "Back to list" },
+              { value: "next", label: t("nextMessage") },
+              { value: "previous", label: t("previousMessage") },
+              { value: "list", label: t("backToList") },
             ]}
           />
         </SettingRow>

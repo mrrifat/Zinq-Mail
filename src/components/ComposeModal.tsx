@@ -239,7 +239,7 @@ export function ComposeModal({
     initial?.fromEmail || defaultFromAddress || fromEmail;
   const [selectedFrom, setSelectedFrom] = useState(initialFrom);
   const [addresses, setAddresses] = useState<AddressOption[]>([
-    { id: "primary", address: fromEmail, kind: "primary", label: "Primary" },
+    { id: "primary", address: fromEmail, kind: "primary", label: t("primary") },
   ]);
 
   const isReplyLike = initial?.quotedText !== undefined;
@@ -306,7 +306,7 @@ export function ComposeModal({
       setForwardedFiles(loaded);
       setAttachments((prev) => [...loaded, ...prev]);
       setLoadingForwardFiles(false);
-      if (skipped.length) setError(`Could not add ${skipped.join(", ")} to the forward. Download and attach it yourself.`);
+      if (skipped.length) setError(t("couldNotAddToForward", { files: skipped.join(", ") }));
     })();
     return () => {
       cancelled = true;
@@ -883,10 +883,10 @@ export function ComposeModal({
       if (!isDraft && archiveAfterRef.current && initial?.threadId) onArchiveThread?.(initial.threadId);
 
       if (isDraft) {
-        onSent("Draft saved");
+        onSent(t("draftSaved"));
       } else if (data.status === "scheduled") {
         onSent(
-          `Scheduled for ${new Date(data.sendAt).toLocaleString()}`
+          t("scheduledForTime", { time: new Date(data.sendAt).toLocaleString() })
         );
       } else if (data.status === "undo_pending" && onUndoPending) {
         onUndoPending({
@@ -901,10 +901,10 @@ export function ComposeModal({
         );
         if (failed.length > 0) {
           onSent(
-            `Saved to Sent, but ${failed.length} recipient(s) failed: ${failed[0].detail || "delivery error"}`
+            t("savedToSentButFailed", { count: failed.length, reason: failed[0].detail || t("deliveryError") })
           );
         } else {
-          onSent(`Email sent to ${toList.join(", ")}`);
+          onSent(t("emailSentTo", { people: toList.join(", ") }));
         }
       }
     } catch {
@@ -1208,7 +1208,7 @@ export function ComposeModal({
                     }
                     className="text-slate-400 hover:text-red-500"
                     title={t("cancelUpload")}
-                    aria-label={`Cancel upload of ${u.filename}`}
+                    aria-label={t("cancelUploadOfFilename", { filename: u.filename })}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -1647,11 +1647,11 @@ export function ComposeModal({
                           value={String(followUpDays)}
                           onChange={(v) => setFollowUpDays(Number(v))}
                           options={[
-                            { value: "0", label: "No follow-up" },
-                            { value: "2", label: "Nudge in 2 days" },
-                            { value: "3", label: "Nudge in 3 days" },
-                            { value: "5", label: "Nudge in 5 days" },
-                            { value: "7", label: "Nudge in 7 days" },
+                            { value: "0", label: t("noFollowUp") },
+                            { value: "2", label: t("nudgeIn2Days") },
+                            { value: "3", label: t("nudgeIn3Days") },
+                            { value: "5", label: t("nudgeIn5Days") },
+                            { value: "7", label: t("nudgeIn7Days") },
                           ]}
                         />
                       </div>

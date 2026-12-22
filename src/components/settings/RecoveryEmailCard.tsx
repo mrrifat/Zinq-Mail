@@ -44,7 +44,7 @@ export function RecoveryEmailCard() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Something went wrong. Try again.");
+        setError(data.error || t("somethingWentWrongTryAgain"));
         return null;
       }
       return data;

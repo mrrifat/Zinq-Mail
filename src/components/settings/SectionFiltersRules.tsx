@@ -147,14 +147,14 @@ export function SectionFiltersRules() {
     );
     const data = await res.json();
     if (!res.ok) {
-      setStatusMsg({ type: "err", text: data.error || "Could not save rule" });
+      setStatusMsg({ type: "err", text: data.error || t("couldNotSaveRule") });
       return;
     }
     setRules(data.rules || []);
     resetForm();
     setStatusMsg({
       type: "ok",
-      text: editingId ? "Rule updated" : "Rule created",
+      text: editingId ? t("ruleUpdated") : t("ruleCreated"),
     });
   }
 
@@ -199,12 +199,12 @@ export function SectionFiltersRules() {
       const res = await fetch("/api/settings/rules/apply", { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        setStatusMsg({ type: "err", text: data.error || "Failed to apply rules" });
+        setStatusMsg({ type: "err", text: data.error || t("failedToApplyRules") });
         return;
       }
       setStatusMsg({
         type: "ok",
-        text: `Applied active rules across existing mail (${data.updatedCount} updated).`,
+        text: t("appliedActiveRulesAcrossExisting", { updatedCount: data.updatedCount }),
       });
     } finally {
       setApplying(false);
@@ -273,8 +273,8 @@ export function SectionFiltersRules() {
                   value={matchMode}
                   onChange={(v) => setMatchMode(v === "any" ? "any" : "all")}
                   options={[
-                    { value: "all", label: "Match ALL conditions" },
-                    { value: "any", label: "Match ANY condition" },
+                    { value: "all", label: t("matchAllConditions") },
+                    { value: "any", label: t("matchAnyCondition") },
                   ]}
                 />
               </div>
@@ -351,8 +351,8 @@ export function SectionFiltersRules() {
                         )
                       }
                       options={[
-                        { value: "true", label: "Yes" },
-                        { value: "false", label: "No" },
+                        { value: "true", label: t("yes") },
+                        { value: "false", label: t("no") },
                       ]}
                     />
                   ) : (
@@ -435,10 +435,10 @@ export function SectionFiltersRules() {
                         )
                       }
                       options={[
-                        { value: "archive", label: "Archive" },
-                        { value: "inbox", label: "Inbox" },
-                        { value: "spam", label: "Spam" },
-                        { value: "trash", label: "Trash" },
+                        { value: "archive", label: t("archive") },
+                        { value: "inbox", label: t("inbox") },
+                        { value: "spam", label: t("spam") },
+                        { value: "trash", label: t("trash") },
                       ]}
                     />
                   )}
@@ -554,7 +554,7 @@ export function SectionFiltersRules() {
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <ToggleSwitch
-                  label={`Turn ${rule.name} on or off`}
+                  label={t("turnNameOnOrOff", { name: rule.name })}
                   checked={rule.enabled === 1}
                   onChange={() => toggleRule(rule)}
                 />

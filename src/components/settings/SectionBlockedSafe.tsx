@@ -60,7 +60,7 @@ export function SectionBlockedSafe({
     });
     const data = await res.json();
     if (!res.ok) {
-      setErrorMsg(data.error || "Could not add entry");
+      setErrorMsg(data.error || t("couldNotAddEntry"));
       return;
     }
     setBlocked(data.blocked || []);
@@ -123,8 +123,8 @@ export function SectionBlockedSafe({
             value={prefs.spamSensitivity}
             onChange={(val) => onChange({ spamSensitivity: val })}
             options={[
-              { value: "standard", label: "Standard" },
-              { value: "strict", label: "Strict" },
+              { value: "standard", label: t("standard") },
+              { value: "strict", label: t("strict") },
             ]}
           />
         </SettingRow>
@@ -173,8 +173,8 @@ export function SectionBlockedSafe({
                   <button
                     type="button"
                     onClick={() => removeEntry(item.id)}
-                    aria-label={`Unblock ${item.entry}`}
-                    title={`Unblock ${item.entry}`}
+                    aria-label={t("unblockEntry", { entry: item.entry })}
+                    title={t("unblockEntry", { entry: item.entry })}
                     className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" strokeWidth={1.75} />
@@ -229,8 +229,8 @@ export function SectionBlockedSafe({
                   <button
                     type="button"
                     onClick={() => removeEntry(item.id)}
-                    aria-label={`Remove ${item.entry} from safe senders`}
-                    title={`Remove ${item.entry} from safe senders`}
+                    aria-label={t("removeEntryFromSafeSenders", { entry: item.entry })}
+                    title={t("removeEntryFromSafeSenders", { entry: item.entry })}
                     className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" strokeWidth={1.75} />
@@ -256,8 +256,8 @@ export function SectionBlockedSafe({
                 <button
                   type="button"
                   onClick={() => onChange({ imageTrustedSenders: removeTrustedImageSender(prefs.imageTrustedSenders, sender) })}
-                  aria-label={`Stop always showing images from ${sender}`}
-                  title={`Stop always showing images from ${sender}`}
+                  aria-label={t("stopAlwaysShowingImagesFrom", { sender })}
+                  title={t("stopAlwaysShowingImagesFrom", { sender })}
                   className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" strokeWidth={1.75} />

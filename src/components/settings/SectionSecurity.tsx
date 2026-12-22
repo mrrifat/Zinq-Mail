@@ -104,7 +104,7 @@ export function SectionSecurity({
     e.preventDefault();
     setMsg(null);
     if (newPassword !== confirmPassword) {
-      setMsg({ type: "err", text: "New passwords do not match" });
+      setMsg({ type: "err", text: t("newPasswordsDoNotMatch") });
       return;
     }
     setPwSaving(true);
@@ -116,13 +116,13 @@ export function SectionSecurity({
       });
       const data = await res.json();
       if (!res.ok) {
-        setMsg({ type: "err", text: data.error || "Password update failed" });
+        setMsg({ type: "err", text: data.error || t("passwordUpdateFailed") });
         return;
       }
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setMsg({ type: "ok", text: "Password updated successfully." });
+      setMsg({ type: "ok", text: t("passwordUpdatedSuccessfully") });
       setPwOpen(false);
     } finally {
       setPwSaving(false);
@@ -133,7 +133,7 @@ export function SectionSecurity({
     const res = await fetch("/api/sessions", { method: "DELETE" });
     if (res.ok) {
       setSessions((prev) => prev.filter((s) => s.isCurrent));
-      setMsg({ type: "ok", text: "Signed out all other active sessions." });
+      setMsg({ type: "ok", text: t("signedOutAllOtherActive") });
     }
   }
 
@@ -171,10 +171,10 @@ export function SectionSecurity({
   }
 
   const tabs: { id: SecurityTab; label: string }[] = [
-    { id: "signin", label: "Sign-in" },
-    { id: "recovery", label: "Recovery" },
-    { id: "devices", label: "Devices & activity" },
-    { id: "encryption", label: "Encryption" },
+    { id: "signin", label: t("signIn") },
+    { id: "recovery", label: t("recovery") },
+    { id: "devices", label: t("devicesActivity") },
+    { id: "encryption", label: t("encryption") },
   ];
 
   function go(next: SecurityTab, target?: string) {
@@ -343,14 +343,14 @@ export function SectionSecurity({
                   });
                   const data = await res.json();
                   if (!res.ok) {
-                    setMsg({ type: "err", text: data.error || "Could not generate recovery phrase" });
+                    setMsg({ type: "err", text: data.error || t("couldNotGenerateRecoveryPhrase") });
                     return;
                   }
                   setPhrasePw("");
                   setPhraseConfigured(true);
                   window.dispatchEvent(new Event("zinq:security-changed"));
                   setGeneratedPhrase(data.phrase);
-                  setMsg({ type: "ok", text: "Save this 12-word recovery phrase somewhere safe." });
+                  setMsg({ type: "ok", text: t("saveThis12WordRecovery2") });
                 } finally {
                   setPhraseSaving(false);
                 }
@@ -389,7 +389,7 @@ export function SectionSecurity({
                     type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(generatedPhrase);
-                      setMsg({ type: "ok", text: "Recovery phrase copied." });
+                      setMsg({ type: "ok", text: t("recoveryPhraseCopied") });
                     }}
                     className={buttonClass("secondary", "sm")}
                   >{t("copy")}</button>
@@ -474,7 +474,7 @@ export function SectionSecurity({
               onClick={() => setShowAllSessions((v) => !v)}
               className={buttonClass("ghost", "sm", "-ml-3")}
             >
-              {showAllSessions ? t("showFewer") : `Show all ${sessions.length} sessions`}
+              {showAllSessions ? t("showFewer") : t("showAllLengthSessions", { length: sessions.length })}
             </button>
           )}
         </div>
@@ -537,8 +537,8 @@ export function SectionSecurity({
               <button
                 type="button"
                 onClick={() => deleteAppPassword(ap.id)}
-                aria-label={`Remove ${ap.label}`}
-                title={`Remove ${ap.label}`}
+                aria-label={t("removeLabel", { label: ap.label })}
+                title={t("removeLabel", { label: ap.label })}
                 className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" strokeWidth={1.75} />

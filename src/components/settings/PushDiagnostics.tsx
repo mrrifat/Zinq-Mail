@@ -136,70 +136,70 @@ export function PushDiagnostics({
     try {
       const secure = window.isSecureContext;
       out.push({
-        label: "Secure connection",
+        label: t("secureConnection"),
         tone: secure ? "ok" : "err",
-        detail: secure ? "The page is on https." : "Push only works on https pages.",
+        detail: secure ? t("thePageIsOnHttps") : t("pushOnlyWorksOnHttps"),
       });
 
       const supported =
         "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
       out.push({
-        label: "Browser support",
+        label: t("browserSupport"),
         tone: supported ? "ok" : "err",
         detail: supported
-          ? "This browser supports push notifications."
+          ? t("thisBrowserSupportsPushNotifications")
           : /iPhone|iPad/.test(navigator.userAgent)
-          ? "On iPhone and iPad, add Zinq Mail to your Home Screen first, then turn push on from the installed app."
-          : "This browser does not support push notifications. Try Chrome, Edge, Firefox or Safari.",
+          ? t("onIphoneAndIpadAdd")
+          : t("thisBrowserDoesNotSupport"),
       });
 
       if (supported) {
         const perm = Notification.permission;
         out.push({
-          label: "Notification permission",
+          label: t("notificationPermission"),
           tone: perm === "granted" ? "ok" : perm === "denied" ? "err" : "warn",
           detail:
             perm === "granted"
-              ? "Allowed for this site."
+              ? t("allowedForThisSite")
               : perm === "denied"
-              ? "Blocked. Click the lock icon next to the address, allow Notifications, then reload."
-              : "Not asked yet. Turn push on to allow it.",
+              ? t("blockedClickTheLockIcon")
+              : t("notAskedYetTurnPush"),
         });
 
         const reg = await navigator.serviceWorker.getRegistration();
         const swState = reg?.active ? "active" : reg?.installing || reg?.waiting ? "starting" : "missing";
         out.push({
-          label: "Background worker",
+          label: t("backgroundWorker"),
           tone: swState === "active" ? "ok" : swState === "starting" ? "warn" : "err",
           detail:
             swState === "active"
-              ? "Running, so alerts can arrive while Zinq Mail is closed."
+              ? t("runningSoAlertsCanArrive")
               : swState === "starting"
-              ? "Still starting. Reload the page and check again."
-              : "Not installed. Reload the page, or use Reset push on this device.",
+              ? t("stillStartingReloadThePage")
+              : t("notInstalledReloadThePage"),
         });
 
         const sub = reg ? await reg.pushManager.getSubscription() : null;
         endpoint = sub?.endpoint ?? null;
         out.push({
-          label: "Browser subscription",
+          label: t("browserSubscription"),
           tone: sub ? "ok" : "err",
           detail: sub
-            ? `Subscribed through the ${pushServiceLabel(new URL(sub.endpoint).host)}.`
-            : "This browser has no push subscription. Turn push on.",
+            ? t("subscribedThroughThePushservicelabel", { pushServiceLabel: pushServiceLabel(new URL(sub.endpoint).host) })
+            : t("thisBrowserHasNoPush"),
         });
 
         if (sub) {
           const match = sameKey(sub.options?.applicationServerKey, vapidPublicKey);
           out.push({
-            label: "Server key",
+            label: t("serverKey"),
             tone: match === false ? "err" : match ? "ok" : "warn",
             detail:
               match === false
-                ? "This browser was set up with an old server key. Use Reset push on this device."
+                ? t("thisBrowserWasSetUp")
                 : match
-                ? "Matches the server."
-                : "Could not compare keys in this browser.",
+                ? t("matchesTheServer")
+                : t("couldNotCompareKeysIn"),
           });
         }
       }
@@ -212,31 +212,31 @@ export function PushDiagnostics({
         setDevices(d.devices ?? []);
         if (endpoint) {
           out.push({
-            label: "Saved on the server",
+            label: t("savedOnTheServer"),
             tone: d.endpointSubscribed ? "ok" : "err",
             detail: d.endpointSubscribed
-              ? "The server knows where to send alerts for this device."
-              : "The server has no record of this device. Use Reset push on this device.",
+              ? t("theServerKnowsWhereTo")
+              : t("theServerHasNoRecord"),
           });
         }
       } else {
         out.push({
-          label: "Saved on the server",
+          label: t("savedOnTheServer"),
           tone: "warn",
-          detail: "Could not ask the server. Check your connection and try again.",
+          detail: t("couldNotAskTheServer"),
         });
       }
     } catch (err) {
       out.push({
-        label: "Check stopped",
+        label: t("checkStopped"),
         tone: "err",
-        detail: err instanceof Error && err.message ? err.message : "Something went wrong while checking.",
+        detail: err instanceof Error && err.message ? err.message : t("somethingWentWrongWhileChecking"),
       });
     } finally {
       setChecks(out);
       setRunning(false);
     }
-  }, [vapidPublicKey]);
+  }, [vapidPublicKey, t]);
 
   useEffect(() => {
     if (!open) return;
@@ -275,7 +275,7 @@ export function PushDiagnostics({
           strokeWidth={1.75}
         />{t("checkPushSetup")}{checks && !running && (
           <StatusPill tone={problems ? "warn" : "ok"}>
-            {problems ? `${problems} to fix` : t("allGood")}
+            {problems ? t("problemsToFix", { problems }) : t("allGood")}
           </StatusPill>
         )}
       </button>
@@ -299,7 +299,7 @@ export function PushDiagnostics({
                       </p>
                       <p className="text-[var(--env-muted)]">
                         {r.ok
-                          ? `Accepted by the push service${r.status ? ` (${r.status})` : ""}.`
+                          ? t("acceptedByPushService")
                           : r.reason || t("notDelivered")}
                       </p>
                       {r.ok && r.thisDevice && (
@@ -367,7 +367,7 @@ export function PushDiagnostics({
                       onClick={() => void removeDevice(d.id)}
                       disabled={removing === d.id}
                       className={buttonClass("ghost", "sm")}
-                      aria-label={`Remove ${deviceName(d.userAgent)}`}
+                      aria-label={t("removeDevicename", { deviceName: deviceName(d.userAgent) })}
                     >
                       <Trash2 strokeWidth={1.75} />{t("remove")}</button>
                   </li>

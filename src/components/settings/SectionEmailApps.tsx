@@ -47,8 +47,8 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
         <button
           type="button"
           onClick={() => copyText(id, value)}
-          aria-label={`Copy ${label}`}
-          title={done ? t("copied") : `Copy ${label}`}
+          aria-label={t("copyLabel", { label })}
+          title={done ? t("copied") : t("copyLabel", { label })}
           className="shrink-0 rounded-full p-1.5 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)] transition-colors cursor-pointer"
         >
           {done ? (
@@ -62,8 +62,8 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
   }
 
   const servers = [
-    { key: "imap", title: "Incoming mail (IMAP)", port: "993", security: "SSL/TLS", alt: "or 143 with STARTTLS" },
-    { key: "smtp", title: "Outgoing mail (SMTP)", port: "465", security: "SSL/TLS", alt: "or 587 with STARTTLS" },
+    { key: "imap", title: t("incomingMailImap"), port: "993", security: "SSL/TLS", alt: "or 143 with STARTTLS" },
+    { key: "smtp", title: t("outgoingMailSmtp"), port: "465", security: "SSL/TLS", alt: "or 587 with STARTTLS" },
   ];
 
   return (
@@ -111,7 +111,7 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
               <dt className="text-sm font-medium text-[var(--env-text)]">{item.title}</dt>
               <dd className="grid grid-cols-[84px_minmax(0,1fr)] items-center gap-y-1.5 text-[13px]">
                 <span className="text-[var(--env-muted)]">{t("server")}</span>
-                <CopyValue id={`${item.key}-host`} value={mailHost} label={`${item.title} server`} />
+                <CopyValue id={`${item.key}-host`} value={mailHost} label={t("titleServer", { title: item.title })} />
                 <span className="text-[var(--env-muted)]">{t("port")}</span>
                 <span>
                   <span className="font-mono">{item.port}</span>{" "}

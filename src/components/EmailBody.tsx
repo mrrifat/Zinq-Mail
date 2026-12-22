@@ -724,12 +724,12 @@ export function EmailBody({
                 className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 text-[11px] font-medium cursor-pointer hover:bg-emerald-500/15"
               >
                 {privacy.blockedTrackers > 0
-                  ? `Blocked ${privacy.blockedTrackers} ${privacy.blockedTrackers === 1 ? "tracker" : "trackers"}`
-                  : `${privacy.flaggedLinks} tracked ${privacy.flaggedLinks === 1 ? "link" : "links"}`}
+                  ? t("blockedTrackersCount", { count: privacy.blockedTrackers })
+                  : t("trackedLinksCount", { count: privacy.flaggedLinks })}
                 {" · "}
                 {privacy.trackers.length === 1
                   ? privacy.trackers[0].company
-                  : `${privacy.trackers.length} companies`}
+                  : t("lengthCompanies", { length: privacy.trackers.length })}
               </button>
             )}
             {remote && !showRemote && (

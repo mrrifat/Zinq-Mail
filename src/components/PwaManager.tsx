@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { removeCopiesIfSignedOut } from "@/lib/offline/offline-mail";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -18,9 +19,23 @@ export function PwaManager() {
     if (typeof window === "undefined") return;
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        // Ignore registration errors in dev or restricted contexts
-      });
+      navigator.serviceWorker
+        .register(process.env.NODE_ENV === "production" ? "/sw.js" : "/sw.js?dev")
+        .then(() => navigator.serviceWorker.ready)
+        .then((registration) => {
+          if (window.location.pathname !== "/") return;
+          // The files this page uses, so the app also opens without internet.
+          setTimeout(() => {
+            const files = performance
+              .getEntriesByType("resource")
+              .map((entry) => entry.name)
+              .filter((name) => name.includes("/_next/static/"));
+            registration.active?.postMessage({ type: "zinq:keep-shell", files });
+          }, 4000);
+        })
+        .catch(() => {
+          // Ignore registration errors in dev or restricted contexts
+        });
     }
 
     function handleBeforeInstall(e: Event) {
@@ -30,7 +45,10 @@ export function PwaManager() {
     }
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    // After the mail app, when it is on this page, has checked the session itself.
+    const check = setTimeout(() => void removeCopiesIfSignedOut(), 3000);
     return () => {
+      clearTimeout(check);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
     };
   }, []);

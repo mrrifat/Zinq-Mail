@@ -42,7 +42,7 @@ export function SectionForwarding({
     });
     const data = await res.json();
     if (!res.ok) {
-      setMsg({ type: "err", text: data.error || "Failed to send verification" });
+      setMsg({ type: "err", text: data.error || t("failedToSendVerification") });
       return;
     }
     setStep("sent");
@@ -50,8 +50,8 @@ export function SectionForwarding({
     setMsg({
       type: "ok",
       text: data.devHint
-        ? `Verification code sent to ${data.sentTo} (dev code: ${data.devHint})`
-        : `Verification code sent to ${data.sentTo}`,
+        ? t("verificationCodeSentToSentto", { sentTo: data.sentTo, devHint: data.devHint })
+        : t("verificationCodeSentToSentto2", { sentTo: data.sentTo }),
     });
   }
 
@@ -65,13 +65,13 @@ export function SectionForwarding({
     });
     const data = await res.json();
     if (!res.ok) {
-      setMsg({ type: "err", text: data.error || "Invalid verification code" });
+      setMsg({ type: "err", text: data.error || t("invalidVerificationCode") });
       return;
     }
     setStep("idle");
     setCode("");
     onPrefsChange({ forwardVerified: true });
-    setMsg({ type: "ok", text: "Forwarding address verified and active." });
+    setMsg({ type: "ok", text: t("forwardingAddressVerifiedAndActive") });
   }
 
   return (
@@ -145,9 +145,9 @@ export function SectionForwarding({
             value={prefs.forwardMode}
             onChange={(val) => onPrefsChange({ forwardMode: val })}
             options={[
-              { value: "keep", label: "Keep in Inbox" },
-              { value: "archive", label: "Move to Archive" },
-              { value: "delete", label: "Delete" },
+              { value: "keep", label: t("keepInInbox") },
+              { value: "archive", label: t("moveToArchive") },
+              { value: "delete", label: t("delete") },
             ]}
           />
         </SettingRow>

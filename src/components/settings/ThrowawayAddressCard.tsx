@@ -61,7 +61,7 @@ export function ThrowawayAddressCard() {
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
-      setError(data?.error || "Could not make an address.");
+      setError(data?.error || t("couldNotMakeAnAddress"));
       return;
     }
     setItems((prev) => [data.address as Item, ...prev]);
@@ -77,17 +77,17 @@ export function ThrowawayAddressCard() {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(data?.error || "Could not change that address.");
+      setError(data?.error || t("couldNotChangeThatAddress"));
       return;
     }
     setItems((prev) => prev.map((i) => (i.id === item.id ? (data.address as Item) : i)));
   }
 
   async function remove(item: Item) {
-    if (!window.confirm(`Remove ${item.address} for good? Mail sent to it will bounce and it can't be brought back.`)) return;
+    if (!window.confirm(t("removeAddressForGoodMail", { address: item.address }))) return;
     const res = await fetch(`/api/settings/throwaway-addresses?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
     if (res.ok) setItems((prev) => prev.filter((i) => i.id !== item.id));
-    else setError("Could not remove that address.");
+    else setError(t("couldNotRemoveThatAddress"));
   }
 
   async function copy(item: Item) {
@@ -96,7 +96,7 @@ export function ThrowawayAddressCard() {
       setCopiedId(item.id);
       setTimeout(() => setCopiedId(""), 1500);
     } catch {
-      setError("Could not copy. Select the address and copy it yourself.");
+      setError(t("couldNotCopySelectThe"));
     }
   }
 
@@ -133,11 +133,11 @@ export function ThrowawayAddressCard() {
                   {item.address}
                 </div>
                 <div className="truncate text-xs text-[var(--env-muted)]">
-                  {item.active ? item.note || t("receivingMail") : `Switched off${item.note ? ` · ${item.note}` : ""}`}
+                  {item.active ? item.note || t("receivingMail") : [t("switchedOff"), item.note].filter(Boolean).join(" · ")}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <ActionButton variant="ghost" size="sm" onClick={() => void copy(item)} aria-label={`Copy ${item.address}`}>
+                <ActionButton variant="ghost" size="sm" onClick={() => void copy(item)} aria-label={t("copyAddress2", { address: item.address })}>
                   {copiedId === item.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                   {copiedId === item.id ? t("copied") : t("copy")}
                 </ActionButton>

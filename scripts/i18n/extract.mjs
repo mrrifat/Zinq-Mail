@@ -84,6 +84,7 @@ function worthy(text) {
   if (/^[\w.+-]+@[\w.-]+$/.test(text)) return false; // email address
   if (/^(https?:|\/|#|\.|[a-z]+[-_][a-z-_]+$)/.test(text)) return false; // urls, paths, css-ish ids
   if (/^[A-Z0-9_]+$/.test(text) && text.length <= 5) return false; // IMAP, SMTP, CC
+  if (/^[YMD/.-]+$/.test(text)) return false; // date formats
   if (/[<>]/.test(text)) return false;
   return true;
 }
@@ -143,7 +144,48 @@ function shownInJsx(lit) {
   return false;
 }
 
+// Text that reaches the person through code instead of JSX: pop-ups and status
+// messages (showToast("..."), setError(data.error || "..."), window.confirm)
+// and the label / title / text of options, menu items and notifications.
+const MESSAGE_CALL = /^(showToast|onToast|onSent|onSaved|onCleaned|confirm|alert|moveRowsTo|patchMessage|runBulkAction|set\w*(Error|Msg|Message|Status|Note|Notice|Banner|Toast))$/;
+const MESSAGE_PROPS = new Set(["label", "title", "text", "body", "hint", "description", "detail", "doneText", "todoText"]);
+
+function calleeName(call) {
+  const e = call.expression;
+  return ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : "";
+}
+// Values inside JSON.stringify go to the server, not to the screen.
+function sentToServer(n) {
+  for (let p = n.parent; p && p !== comp.body; p = p.parent) {
+    if (ts.isCallExpression(p) && p.expression.getText(sf) === "JSON.stringify") return true;
+  }
+  return false;
+}
+function shownByCode(lit) {
+  let n = lit;
+  for (let p = lit.parent; p; n = p, p = p.parent) {
+    if (ts.isParenthesizedExpression(p)) continue;
+    if (ts.isConditionalExpression(p) && (p.whenTrue === n || p.whenFalse === n)) continue;
+    if (ts.isBinaryExpression(p) && p.right === n &&
+      (p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+        p.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+        p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)) continue;
+    // Menu entries written as ["key", "Label", ...] or [Icon, "Label", ...].
+    if (ts.isArrayLiteralExpression(p)) {
+      const first = p.elements[0];
+      return p.elements[1] === n && !sentToServer(p) && (ts.isIdentifier(first) || (ts.isStringLiteral(first) && /^[a-z]/.test(first.text)));
+    }
+    if (ts.isPropertyAssignment(p)) return MESSAGE_PROPS.has(p.name.getText(sf)) && !sentToServer(p);
+    if (ts.isCallExpression(p)) return p.arguments.includes(n) && MESSAGE_CALL.test(calleeName(p));
+    return false;
+  }
+  return false;
+}
+// Status codes like "saving" are not text: messages start with a capital.
+const sentence = (text) => /^[^a-z]*[A-Z]/.test(text) && worthy(text);
+
 const merged = new Set();
+const byHand = [];
 
 // Text next to simple values in the same element becomes one sentence:
 // "It goes through {company}'s tracker" -> t("key", { company: x.company }).
@@ -204,10 +246,34 @@ function visit(n) {
   } else if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && shownInJsx(n) && !insideSkipTag(n)) {
     const text = n.text.trim();
     if (worthy(text) && text === n.text) edits.push([n.getStart(sf), n.getEnd(), call(keyFor(text))]);
+  } else if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && shownByCode(n)) {
+    if (sentence(n.text)) edits.push([n.getStart(sf), n.getEnd(), call(keyFor(n.text))]);
+  } else if (ts.isTemplateExpression(n) && (shownByCode(n) || (shownInJsx(n) && !insideSkipTag(n)))) {
+    const words = n.head.text + n.templateSpans.map((s) => s.literal.text).join(" ");
+    if (/[A-Za-z]{2}/.test(words)) {
+      if (n.templateSpans.every((s) => simpleValue(s.expression))) {
+        const used = new Set();
+        const args = [];
+        let msg = n.head.text;
+        for (const s of n.templateSpans) {
+          const name = argName(s.expression, used);
+          const value = s.expression.getText(sf);
+          args.push(name === value ? name : `${name}: ${value}`);
+          msg += `{${name}}${s.literal.text}`;
+        }
+        edits.push([n.getStart(sf), n.getEnd(), `${T}(${JSON.stringify(keyFor(msg))}, { ${args.join(", ")} })`]);
+        return;
+      }
+      byHand.push(`${file}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}: ${n.getText(sf)}`);
+    }
   }
   ts.forEachChild(n, visit);
 }
 ts.forEachChild(comp.body, visit);
+
+// Sentences built from conditions or plurals need a proper ICU message.
+for (const line of byHand) console.error(`write this one by hand with t(): ${line}`);
+if (check && byHand.length && !edits.length) process.exit(1);
 
 if (!edits.length) {
   console.log("nothing to extract");

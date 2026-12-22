@@ -345,7 +345,7 @@ function SettingsPageInner() {
         });
         const pData = await pRes.json();
         if (!pRes.ok) {
-          setBanner({ type: "err", text: pData.error || "Could not save profile" });
+          setBanner({ type: "err", text: pData.error || t("couldNotSaveProfile") });
           return;
         }
         if (pData.user) setUser(pData.user);
@@ -360,7 +360,7 @@ function SettingsPageInner() {
         });
         const data = await res.json();
         if (!res.ok) {
-          setBanner({ type: "err", text: data.error || "Could not save settings" });
+          setBanner({ type: "err", text: data.error || t("couldNotSaveSettings") });
           return;
         }
         applyMotion(data.preferences.motion);
@@ -391,10 +391,10 @@ function SettingsPageInner() {
         }
       }
 
-      setBanner({ type: "ok", text: "Settings saved" });
+      setBanner({ type: "ok", text: t("settingsSaved") });
       setTimeout(() => setBanner((b) => (b?.type === "ok" ? null : b)), 3000);
     } catch {
-      setBanner({ type: "err", text: "Could not save settings. Your changes are still here. Please try again." });
+      setBanner({ type: "err", text: t("couldNotSaveSettingsYour") });
     } finally {
       setSaving(false);
     }
@@ -468,7 +468,7 @@ function SettingsPageInner() {
               if (
                 isDirty &&
                 !window.confirm(
-                  "You have unsaved changes. Leave settings without saving?"
+                  t("youHaveUnsavedChangesLeave")
                 )
               ) {
                 e.preventDefault();

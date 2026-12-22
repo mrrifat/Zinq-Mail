@@ -77,12 +77,12 @@ export function DeleteAccountCard({ email }: { email: string }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Something went wrong. Try again.");
+        setError(data.error || t("somethingWentWrongTryAgain"));
         return;
       }
       setDone({ purgeAfter: data.purgeAfter, emailed: Boolean(data.emailed) });
     } catch {
-      setError("Network error. Try again.");
+      setError(t("networkErrorTryAgain"));
     } finally {
       setBusy(false);
     }
@@ -108,7 +108,7 @@ export function DeleteAccountCard({ email }: { email: string }) {
   return (
     <SettingCard
       title={t("deleteAccount")}
-      description={`Permanently delete ${email} with all its mail, contacts, calendars and settings. You have ${info.graceDays} days to change your mind.`}
+      description={t("permanentlyDeleteEmailWithAll", { email, graceDays: info.graceDays })}
     >
       {!open ? (
         <div>

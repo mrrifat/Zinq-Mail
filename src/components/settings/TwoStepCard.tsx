@@ -27,6 +27,7 @@ export function CodeBoxes({
   label: string;
   resetKey?: number;
 }) {
+  const t = useTranslations("settings");
   const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
   const refs = useRef<Array<HTMLInputElement | null>>([]);
 
@@ -61,7 +62,7 @@ export function CodeBoxes({
           type="text"
           inputMode="numeric"
           autoComplete={i === 0 ? "one-time-code" : "off"}
-          aria-label={`Digit ${i + 1}`}
+          aria-label={t("digitNumber", { number: i + 1 })}
           value={d}
           disabled={disabled}
           maxLength={6}
@@ -196,7 +197,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
         body: JSON.stringify({ step: "options" }),
       });
       const opt = await optRes.json();
-      if (!optRes.ok) throw new Error(opt.error || "Could not start");
+      if (!optRes.ok) throw new Error(opt.error || t("couldNotStart"));
       const response = await startRegistration({ optionsJSON: opt.options });
       const verRes = await fetch("/api/settings/passkeys", {
         method: "POST",
@@ -204,12 +205,12 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
         body: JSON.stringify({ step: "verify", flowToken: opt.flowToken, response }),
       });
       const ver = await verRes.json();
-      if (!verRes.ok) throw new Error(ver.error || "Could not add the passkey");
-      setNote("Passkey added. Next time, choose \"Sign in with a passkey\".");
+      if (!verRes.ok) throw new Error(ver.error || t("couldNotAddThePasskey"));
+      setNote(t("passkeyAddedNextTimeChoose"));
       await reloadPasskeys();
     } catch (err) {
-      const text = err instanceof Error ? err.message : "Could not add the passkey";
-      if (/InvalidState|already registered/i.test(text)) setError("This device already has a passkey for your account.");
+      const text = err instanceof Error ? err.message : t("couldNotAddThePasskey");
+      if (/InvalidState|already registered/i.test(text)) setError(t("thisDeviceAlreadyHasA"));
       else if (!/abort|cancel|not allowed/i.test(text)) setError(text);
     } finally {
       setAddingPasskey(false);
@@ -217,13 +218,13 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
   }
 
   async function removePasskey(p: PasskeyItem) {
-    if (!window.confirm(`Remove the passkey "${p.name}"? You can add it again later.`)) return;
+    if (!window.confirm(t("removeThePasskeyNameYou", { name: p.name }))) return;
     const res = await fetch(`/api/settings/passkeys?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
     if (res.ok) {
-      setNote("Passkey removed.");
+      setNote(t("passkeyRemoved"));
       await reloadPasskeys();
     } else {
-      setError("Could not remove the passkey.");
+      setError(t("couldNotRemoveThePasskey"));
     }
   }
 
@@ -235,7 +236,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
       const res = await fetch("/api/settings/2fa", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Could not start setup. Try again.");
+        setError(data.error || t("couldNotStartSetupTry"));
         return;
       }
       setSecret(data.secret);
@@ -256,7 +257,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error === "Invalid authenticator code" ? "That code didn't match. Check the app and try the new code." : data.error || "That code didn't match.");
+        setError(data.error === "Invalid authenticator code" ? t("thatCodeDidnTMatch") : data.error || t("thatCodeDidnTMatch2"));
         setResetKey((k) => k + 1);
         return;
       }
@@ -269,7 +270,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
         setRemaining(data.recoveryCodes.length);
       }
       window.dispatchEvent(new CustomEvent("zinq:security-changed", { detail: { totpEnabled: true } }));
-      setNote("Authenticator app is on. Save your backup codes below, they are shown only once.");
+      setNote(t("authenticatorAppIsOnSave"));
     } finally {
       setBusy(false);
     }
@@ -279,7 +280,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
     e.preventDefault();
     const code = useBackup ? backupCode : offCode;
     if (!code) {
-      setError(useBackup ? "Enter one of your backup codes." : "Enter the 6-digit code from your app.");
+      setError(useBackup ? t("enterOneOfYourBackup") : t("enterThe6DigitCode2"));
       return;
     }
     setBusy(true);
@@ -292,7 +293,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Could not turn it off.");
+        setError(data.error || t("couldNotTurnItOff"));
         setResetKey((k) => k + 1);
         setOffCode("");
         return;
@@ -301,7 +302,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
       setCodes(null);
       setRemaining(0);
       setPanel(null);
-      setNote("Authenticator app is off.");
+      setNote(t("authenticatorAppIsOff"));
       window.dispatchEvent(new CustomEvent("zinq:security-changed", { detail: { totpEnabled: false } }));
     } finally {
       setBusy(false);
@@ -320,13 +321,13 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Could not make new codes.");
+        setError(data.error || t("couldNotMakeNewCodes"));
         return;
       }
       setCodes(data.codes || []);
       setRemaining(data.remaining ?? 0);
       setPanel(null);
-      setNote("New backup codes are ready. Your old codes no longer work.");
+      setNote(t("newBackupCodesAreReady"));
     } finally {
       setBusy(false);
     }
@@ -504,7 +505,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">{t("passkeys")}<span
                     className={`text-xs font-medium ${passkeyCount ? "text-[#1E7F4A] dark:text-[#4CC38A]" : "text-[var(--env-muted)]"}`}
                   >
-                    {passkeyCount === null ? "" : passkeyCount ? `${passkeyCount} added` : t("none")}
+                    {passkeyCount === null ? "" : passkeyCount ? t("passkeycountAdded", { passkeyCount }) : t("none")}
                   </span>
                 </div>
                 <div className="text-xs text-[var(--env-muted)]">{t("signInWithYourFingerprint")}</div>
@@ -530,13 +531,13 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 <div key={p.id} className="flex items-center justify-between gap-3 py-1">
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-medium text-[var(--env-text)]">{p.name}</div>
-                    <div className="text-xs tabular-nums text-[var(--env-muted)]">{t("addedShortdate", { shortDate: shortDate(p.created_at) })}{p.last_used_at ? `, last used ${shortDate(p.last_used_at)}` : t("notUsedYet")}
+                    <div className="text-xs tabular-nums text-[var(--env-muted)]">{t("addedShortdate", { shortDate: shortDate(p.created_at) })}{p.last_used_at ? t("lastUsedShortdate", { shortDate: shortDate(p.last_used_at) }) : t("notUsedYet")}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => void removePasskey(p)}
-                    aria-label={`Remove ${p.name}`}
+                    aria-label={t("removeName", { name: p.name })}
                     title={t("remove")}
                     className="rounded-md p-2 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[#C0262D] cursor-pointer"
                   >
@@ -574,7 +575,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                   <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">{t("backupCodes")}<span
                       className={`text-xs font-medium tabular-nums ${lowCodes ? "text-[#A15C07] dark:text-[#E0A24A]" : "text-[var(--env-muted)]"}`}
                     >
-                      {remaining === null ? "" : `${remaining} left`}
+                      {remaining === null ? "" : t("remainingLeft", { remaining })}
                     </span>
                   </div>
                   <div className="text-xs text-[var(--env-muted)]">
@@ -625,7 +626,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 type="button"
                 onClick={() => {
                   navigator.clipboard.writeText(codes.join("\n"));
-                  setNote("Backup codes copied.");
+                  setNote(t("backupCodesCopied"));
                 }}
                 style={secondaryStyle}
                 className={secondaryCls}

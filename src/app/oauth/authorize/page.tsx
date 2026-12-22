@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { CalendarPlus, Mail, Send, Users, type LucideIcon } from "lucide-react";
 import type { DomainSummary, UserProfile } from "@/lib/types";
 import { applyZinqTheme, isThemeDark, resolveActiveTheme, type ThemeId } from "@/lib/themes";
+import { clearOfflineMail } from "@/lib/offline/offline-mail";
 import { AuthView } from "@/components/AuthView";
 import {
   AntigravityIcon,
@@ -195,6 +196,7 @@ function OAuthAuthorizeInner() {
     setSwitching(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      await clearOfflineMail();
     } finally {
       setUser(null);
       setSwitching(false);

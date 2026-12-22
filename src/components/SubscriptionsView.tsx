@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { Ban, BellOff, Check, Inbox, Newspaper, Search } from "lucide-react";
 import { SenderAvatar } from "./SenderAvatar";
@@ -32,6 +33,7 @@ export function SubscriptionsView({
   onChanged: () => void;
   formatDate: (iso: string) => string;
 }) {
+  const t = useTranslations("webmail");
   const [items, setItems] = useState<Subscription[] | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"most" | "recent">("most");
@@ -68,13 +70,13 @@ export function SubscriptionsView({
       const res = await fetch(`/api/messages/${s.latestMessageId}/unsubscribe`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        onToast(data.error || "Could not unsubscribe");
+        onToast(data.error || t("couldNotUnsubscribe"));
         return;
       }
       if (data.method === "link" && data.url) window.open(data.url, "_blank", "noopener,noreferrer");
       else if (data.method === "mailto" && data.mailto) window.open(data.mailto, "_blank", "noopener,noreferrer");
       update(s.sender, { unsubscribed: true });
-      onToast(data.method === "one_click_post" ? `Unsubscribed from ${s.name || s.sender}` : "Unsubscribe page opened");
+      onToast(data.method === "one_click_post" ? t("unsubscribedFromName", { name: s.name || s.sender }) : t("unsubscribePageOpened"));
     } finally {
       setBusy("");
     }
@@ -89,11 +91,11 @@ export function SubscriptionsView({
         body: JSON.stringify({ listType: "blocked", entry: s.sender }),
       });
       if (!res.ok) {
-        onToast("Could not block this sender");
+        onToast(t("couldNotBlockThisSender"));
         return;
       }
       update(s.sender, { blocked: true });
-      onToast(`Blocked ${s.sender}. Their mail will go to Spam.`);
+      onToast(t("blockedSenderTheirMailWill", { sender: s.sender }));
     } finally {
       setBusy("");
     }
@@ -109,11 +111,11 @@ export function SubscriptionsView({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        onToast("Could not clear this sender");
+        onToast(t("couldNotClearThisSender"));
         return;
       }
       update(s.sender, { inInbox: 0 });
-      onToast(`Archived ${data.moved || 0} from ${s.name || s.sender}`);
+      onToast(t("archivedCountFromName", { count: data.moved || 0, name: s.name || s.sender }));
       onChanged();
     } finally {
       setBusy("");
@@ -131,31 +133,29 @@ export function SubscriptionsView({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find a sender"
-            aria-label="Find a sender"
+            placeholder={t("findASender")}
+            aria-label={t("findASender")}
             className="flex-1 min-w-0 bg-transparent text-[13px] outline-none"
           />
         </label>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value as "most" | "recent")}
-          aria-label="Sort"
+          aria-label={t("sort")}
           className="h-9 px-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[12.5px] cursor-pointer"
         >
-          <option value="most">Most mail</option>
-          <option value="recent">Most recent</option>
+          <option value="most">{t("mostMail")}</option>
+          <option value="recent">{t("mostRecent")}</option>
         </select>
       </div>
 
       {items === null ? (
-        <p className="px-4 py-3 text-[12px] text-[var(--env-muted)]" aria-live="polite">
-          Loading subscriptions…
-        </p>
+        <p className="px-4 py-3 text-[12px] text-[var(--env-muted)]" aria-live="polite">{t("loadingSubscriptions")}</p>
       ) : shown.length === 0 ? (
         <div className="min-h-[260px] flex flex-col items-center justify-center px-6 text-center">
           <Newspaper className="h-7 w-7 opacity-40 mb-2" />
-          <p className="text-sm font-semibold">{query ? "No matching senders" : "No subscriptions found"}</p>
-          <p className="text-xs text-[var(--env-muted)] mt-1">Newsletters and mailing lists you get show up here.</p>
+          <p className="text-sm font-semibold">{query ? t("noMatchingSenders") : t("noSubscriptionsFound")}</p>
+          <p className="text-xs text-[var(--env-muted)] mt-1">{t("newslettersAndMailingListsYou")}</p>
         </div>
       ) : (
         <ul className="px-2 pb-3 space-y-px">
@@ -167,21 +167,25 @@ export function SubscriptionsView({
                   type="button"
                   onClick={() => onShowMail(s.sender)}
                   className="min-w-0 flex-1 text-left cursor-pointer"
-                  title={`Show mail from ${s.sender}`}
+                  title={t("showMailFromName", { name: s.sender })}
                 >
                   <p className="text-[13px] font-medium truncate">{s.name || s.sender}</p>
                   <p className="text-[12px] text-[var(--env-muted)] truncate">
-                    {s.total} {s.total === 1 ? "email" : "emails"}
-                    {s.perMonth >= 1 ? ` · about ${Math.round(s.perMonth)} a month` : ""} · last {formatDate(s.lastAt)}
-                    {s.unread > 0 ? ` · ${s.unread} unread` : ""}
+                    {[
+                      t("emailCount", { count: s.total }),
+                      s.perMonth >= 1 ? t("aboutCountAMonth", { count: Math.round(s.perMonth) }) : "",
+                      t("lastDate", { date: formatDate(s.lastAt) }),
+                      s.unread > 0 ? t("countUnread", { count: s.unread }) : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </button>
               </div>
               <div className="mt-2 pl-11 flex flex-wrap gap-1.5">
                 {s.unsubscribed ? (
                   <span className={`${btn} text-[var(--env-muted)] cursor-default`}>
-                    <Check className="h-3.5 w-3.5" /> Unsubscribed
-                  </span>
+                    <Check className="h-3.5 w-3.5" />{" "}{t("unsubscribed")}</span>
                 ) : (
                   <button
                     type="button"
@@ -189,8 +193,7 @@ export function SubscriptionsView({
                     onClick={() => void unsubscribe(s)}
                     className={`${btn} border border-[var(--env-card-border)] hover:bg-[var(--env-card-bg)]`}
                   >
-                    <BellOff className="h-3.5 w-3.5" /> Unsubscribe
-                  </button>
+                    <BellOff className="h-3.5 w-3.5" />{" "}{t("unsubscribe")}</button>
                 )}
                 {s.inInbox > 0 && (
                   <button
@@ -198,25 +201,22 @@ export function SubscriptionsView({
                     disabled={Boolean(busy)}
                     onClick={() => void clearInbox(s)}
                     className={`${btn} border border-[var(--env-card-border)] hover:bg-[var(--env-card-bg)]`}
-                    title="Move all their inbox mail to Archive"
+                    title={t("moveAllTheirInboxMail")}
                   >
-                    <Inbox className="h-3.5 w-3.5" /> Clear {s.inInbox} from inbox
-                  </button>
+                    <Inbox className="h-3.5 w-3.5" />{" "}{t("clearIninboxFromInbox", { inInbox: s.inInbox })}</button>
                 )}
                 {s.blocked ? (
                   <span className={`${btn} text-[var(--env-muted)] cursor-default`}>
-                    <Ban className="h-3.5 w-3.5" /> Blocked
-                  </span>
+                    <Ban className="h-3.5 w-3.5" />{" "}{t("blocked")}</span>
                 ) : (
                   <button
                     type="button"
                     disabled={Boolean(busy)}
                     onClick={() => void block(s)}
                     className={`${btn} text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10`}
-                    title="Future mail from this sender goes to Spam"
+                    title={t("futureMailFromThisSender")}
                   >
-                    <Ban className="h-3.5 w-3.5" /> Block
-                  </button>
+                    <Ban className="h-3.5 w-3.5" />{" "}{t("block")}</button>
                 )}
               </div>
             </li>

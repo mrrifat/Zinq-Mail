@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { X } from "lucide-react";
 import type { LabelItem } from "@/lib/types";
@@ -19,6 +20,7 @@ export function LabelFilterModal({
   onClose: () => void;
   onSaved: (summary: string) => void;
 }) {
+  const t = useTranslations("webmail");
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
   const [subject, setSubject] = useState(initialSubject);
@@ -58,11 +60,11 @@ export function LabelFilterModal({
     }
 
     if (conditions.length === 0) {
-      setError("Enter at least one match condition.");
+      setError(t("enterAtLeastOneMatch"));
       return;
     }
     if (!labelId) {
-      setError("Choose a label to apply.");
+      setError(t("chooseALabelToApply"));
       return;
     }
 
@@ -86,7 +88,7 @@ export function LabelFilterModal({
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        setError(d.error || "Could not create filter.");
+        setError(d.error || t("couldNotCreateFilter"));
         return;
       }
 
@@ -97,12 +99,12 @@ export function LabelFilterModal({
         if (applyRes.ok) {
           const d = await applyRes.json();
           onSaved(
-            `Filter created and applied to ${d.updatedCount ?? 0} existing messages.`
+            t("filterCreatedAndApplied", { count: d.updatedCount ?? 0 })
           );
           return;
         }
       }
-      onSaved("Filter created.");
+      onSaved(t("filterCreated"));
     } finally {
       setSaving(false);
     }
@@ -118,15 +120,15 @@ export function LabelFilterModal({
         className="w-full max-w-md rounded-xl border shadow-[0_8px_24px_rgba(17,24,39,0.12)] overflow-hidden"
         role="dialog"
         aria-modal="true"
-        aria-label="Label messages like this"
+        aria-label={t("labelMessagesLikeThis")}
       >
         <div className="px-4 py-3 border-b border-[var(--env-card-border)] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold">Label messages like this</h2>
+          <h2 className="text-[15px] font-semibold">{t("labelMessagesLikeThis")}</h2>
           <button
             type="button"
             onClick={onClose}
             className="h-7 w-7 rounded-md flex items-center justify-center text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-            aria-label="Close"
+            aria-label={t("close")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -134,14 +136,12 @@ export function LabelFilterModal({
 
         <form onSubmit={handleSubmit} className="p-4 space-y-3 text-[13px]">
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-[var(--env-muted)]">
-              From
-            </label>
+            <label className="block text-xs font-medium text-[var(--env-muted)]">{t("from")}</label>
             <input
               type="text"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              placeholder="Sender email or domain"
+              placeholder={t("senderEmailOrDomain")}
               style={{
                 backgroundColor: "var(--env-canvas-bg)",
                 borderColor: "var(--env-card-border)",
@@ -151,14 +151,12 @@ export function LabelFilterModal({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-[var(--env-muted)]">
-              To
-            </label>
+            <label className="block text-xs font-medium text-[var(--env-muted)]">{t("to")}</label>
             <input
               type="text"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              placeholder="Recipient address"
+              placeholder={t("recipientAddress")}
               style={{
                 backgroundColor: "var(--env-canvas-bg)",
                 borderColor: "var(--env-card-border)",
@@ -168,14 +166,12 @@ export function LabelFilterModal({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-[var(--env-muted)]">
-              Subject
-            </label>
+            <label className="block text-xs font-medium text-[var(--env-muted)]">{t("subject")}</label>
             <input
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder="Subject contains"
+              placeholder={t("subjectContains")}
               style={{
                 backgroundColor: "var(--env-canvas-bg)",
                 borderColor: "var(--env-card-border)",
@@ -185,14 +181,12 @@ export function LabelFilterModal({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-[var(--env-muted)]">
-              Has words
-            </label>
+            <label className="block text-xs font-medium text-[var(--env-muted)]">{t("hasWords")}</label>
             <input
               type="text"
               value={hasWords}
               onChange={(e) => setHasWords(e.target.value)}
-              placeholder="Words in message body"
+              placeholder={t("wordsInMessageBody")}
               style={{
                 backgroundColor: "var(--env-canvas-bg)",
                 borderColor: "var(--env-card-border)",
@@ -202,9 +196,7 @@ export function LabelFilterModal({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-[var(--env-muted)]">
-              Apply label
-            </label>
+            <label className="block text-xs font-medium text-[var(--env-muted)]">{t("applyLabel")}</label>
             <select
               value={labelId}
               onChange={(e) => setLabelId(e.target.value)}
@@ -229,7 +221,7 @@ export function LabelFilterModal({
               onChange={(e) => setApplyExisting(e.target.checked)}
               className="h-4 w-4 rounded"
             />
-            <span className="text-[13px]">Also apply to matching existing mail</span>
+            <span className="text-[13px]">{t("alsoApplyToMatchingExisting")}</span>
           </label>
 
           {error && <p className="text-xs text-red-600">{error}</p>}
@@ -240,15 +232,13 @@ export function LabelFilterModal({
               onClick={onClose}
               style={{ borderColor: "var(--env-card-border)" }}
               className="h-9 px-3 rounded-md border text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
-            >
-              Cancel
-            </button>
+            >{t("cancel")}</button>
             <button
               type="submit"
               disabled={saving}
               className="h-9 px-3.5 rounded-md btn-zinq-primary text-[13px] font-semibold cursor-pointer disabled:opacity-50"
             >
-              {saving ? "Creating..." : "Create filter"}
+              {saving ? t("creating") : t("createFilter")}
             </button>
           </div>
         </form>

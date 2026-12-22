@@ -90,9 +90,9 @@ export function SectionAutoReply({
             value={prefs.autoReplyAudience}
             onChange={(val) => onPrefsChange({ autoReplyAudience: val })}
             options={[
-              { value: "everyone", label: "Everyone" },
-              { value: "domain", label: "My domain only" },
-              { value: "contacts", label: "My contacts only" },
+              { value: "everyone", label: t("everyone") },
+              { value: "domain", label: t("myDomainOnly") },
+              { value: "contacts", label: t("myContactsOnly") },
             ]}
           />
         </SettingRow>

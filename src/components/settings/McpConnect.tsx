@@ -166,7 +166,7 @@ export function McpConnect({
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[#1E7F4A] dark:text-[#4CC38A]" aria-hidden />
                 <div className="min-w-0">
                   <div className="truncate text-[13px] font-medium text-[var(--env-text)]">{app.client_name}</div>
-                  <div className="text-xs tabular-nums text-[var(--env-muted)]">{tr("connectedFormatday", { formatDay: formatDay(app.created_at) })}{app.last_used_at ? `, last used ${formatDay(app.last_used_at)}` : ""}
+                  <div className="text-xs tabular-nums text-[var(--env-muted)]">{tr("connectedFormatday", { formatDay: formatDay(app.created_at) })}{app.last_used_at ? tr("lastUsedFormatday", { formatDay: formatDay(app.last_used_at) }) : ""}
                   </div>
                 </div>
               </div>
@@ -214,7 +214,7 @@ export function McpConnect({
       <div className="rounded-lg border border-[var(--env-card-border)] p-4 space-y-3" aria-live="polite">
         <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--env-text)]">
           {client.icon}
-          {client.kind === "oneclick" ? `Add to ${client.name} in one click` : `Add to ${client.name}`}
+          {client.kind === "oneclick" ? tr("addToNameInOne", { name: client.name }) : tr("addToName", { name: client.name })}
         </div>
 
         {client.kind === "oneclick" && (

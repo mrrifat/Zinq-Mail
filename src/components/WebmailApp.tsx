@@ -1,6 +1,14 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import {
+  clearOfflineMail,
+  fetchMessage,
+  forgetMessages,
+  keepRecentMessages,
+  loadSavedList,
+  saveList,
+} from "@/lib/offline/offline-mail";
 import { openZkDetail, useZkMailbox, ZkUnlockDialog } from "./ZkMailbox";
 import { openPreview } from "@/lib/crypto/zk-client";
 import { buildForwardBody, buildForwardHtml, buildReplyBody, buildReplyHtml } from "@/lib/mail/quote";
@@ -64,6 +72,7 @@ import {
   Rows3,
   Smartphone,
   Clock,
+  CloudOff,
   CalendarClock,
   SlidersHorizontal,
   BellRing,
@@ -187,6 +196,31 @@ const FOLDERS: Array<{
   { key: "subscriptions", label: "Subscriptions", icon: Newspaper },
 ];
 
+// Names in messages/<language>.json, under "webmail".
+const SNOOZE_NAMES = { later: "laterToday", tomorrow: "tomorrow", weekend: "thisWeekend", nextweek: "nextWeek" } as const;
+const FOLDER_NAMES = {
+  inbox: "inbox",
+  screener: "screener",
+  reply_later: "replyLater",
+  set_aside: "setAside",
+  starred: "starred",
+  snoozed: "snoozed",
+  scheduled: "scheduled",
+  sent: "sent",
+  drafts: "drafts",
+  archive: "archive",
+  spam: "spam",
+  trash: "trash",
+  all: "allMail",
+  files: "files",
+  subscriptions: "subscriptions",
+} as const satisfies Record<FolderKey, string>;
+
+/** "SPF: pass · DKIM: pass · DMARC: none": protocol names, the same in every language. */
+function authChecks(msg: { auth_spf?: string | null; auth_dkim?: string | null; auth_dmarc?: string | null }): string {
+  return `SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`;
+}
+
 const READING_FONTS = [
   { id: "inter", label: "Inter", hint: "Default", stack: 'var(--font-inter), "Noto Sans", system-ui, sans-serif' },
   { id: "system", label: "System", hint: "Your device's font", stack: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' },
@@ -225,14 +259,14 @@ function formatListDate(iso: string, timeFormat: "12h" | "24h" = "24h"): string 
 }
 
 /** Section heading for the message list: Today, Yesterday or Earlier. */
-function dateBucket(iso: string): string {
+function dateBucket(iso: string): "today" | "yesterday" | "earlier" {
   const date = parseDate(iso);
   const now = new Date();
-  if (date.toDateString() === now.toDateString()) return "Today";
+  if (date.toDateString() === now.toDateString()) return "today";
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return "Earlier";
+  if (date.toDateString() === yesterday.toDateString()) return "yesterday";
+  return "earlier";
 }
 
 /** Reading pane date ("Mon 7 Dec, 4:36 pm"), using the same 12h/24h choice as the list. */
@@ -274,6 +308,7 @@ export function WebmailApp({
   onRefreshSession,
 }: WebmailAppProps) {
   const t = useTranslations("webmail");
+  const folderName = (key: FolderKey) => t(FOLDER_NAMES[key]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [folder, setFolder] = useState<FolderKey>("inbox");
   const [activeLabelId, setActiveLabelId] = useState<string>("");
@@ -479,15 +514,15 @@ export function WebmailApp({
       body: JSON.stringify({ doorbellSenders: next }),
     }).catch(() => null);
     if (!res || !res.ok) {
-      showToast("Could not save Doorbell");
+      showToast(t("couldNotSaveDoorbell"));
       return;
     }
     showToast(
       added
         ? notifPrefsRef.current.notifyScope === "doorbell"
-          ? `${email} can now ring your Doorbell`
-          : `${email} added to Doorbell. Turn on "Doorbell only" in Settings > Notifications.`
-        : `${email} removed from Doorbell`
+          ? t("emailCanNowRingYour", { email })
+          : t("emailAddedToDoorbellTurn", { email })
+        : t("emailRemovedFromDoorbell", { email })
     );
   }
   async function setScreener(enabled: boolean) {
@@ -497,7 +532,7 @@ export function WebmailApp({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ screenerEnabled: enabled }),
     }).catch(() => {});
-    showToast(enabled ? "Screener is on. New senders will wait here." : "Screener is off");
+    showToast(enabled ? t("screenerIsOnNewSenders") : t("screenerIsOff"));
     void fetchMessages();
   }
   async function decideScreener(sender: string, decision: "allow" | "block") {
@@ -507,15 +542,15 @@ export function WebmailApp({
       body: JSON.stringify({ sender, decision }),
     }).catch(() => null);
     if (!res || !res.ok) {
-      showToast("Could not save your answer");
+      showToast(t("couldNotSaveYourAnswer"));
       return;
     }
     setSelectedId("");
     setDetail(null);
     showToast(
       decision === "allow"
-        ? `${sender} can now reach your inbox`
-        : `${sender} is blocked. Their mail goes to Spam.`
+        ? t("senderCanNowReachYour", { sender })
+        : t("senderIsBlockedTheirMail", { sender })
     );
     void fetchMessages();
   }
@@ -794,10 +829,10 @@ export function WebmailApp({
           });
           setComposeOpen(true);
         }
-        showToast("Sending cancelled. Your draft is back in the editor.");
+        showToast(t("sendingCancelledYourDraftIs"));
       }
     } catch {
-      showToast("Could not cancel send");
+      showToast(t("couldNotCancelSend"));
     }
   }
 
@@ -807,9 +842,10 @@ export function WebmailApp({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ snoozedUntil: dt.toISOString() }),
-    });
-    if (res.ok) {
-      showToast(`Snoozed until ${formatChoiceTime(dt, new Date(), timeFormat !== "24h")}`);
+    }).catch(() => null);
+    if (!res?.ok) showToast(t("couldNotUpdateTheMessage"));
+    if (res?.ok) {
+      showToast(t("snoozedUntilTime", { time: formatChoiceTime(dt, new Date(), timeFormat !== "24h") }));
       setSelectedId("");
       setDetail(null);
       void fetchMessages();
@@ -822,9 +858,10 @@ export function WebmailApp({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ remindAt: dt.toISOString() }),
-    });
-    if (res.ok) {
-      showToast(`Reminder set for ${formatChoiceTime(dt, new Date(), timeFormat !== "24h")}`);
+    }).catch(() => null);
+    if (!res?.ok) showToast(t("couldNotSetTheReminder"));
+    if (res?.ok) {
+      showToast(t("reminderSetForTime", { time: formatChoiceTime(dt, new Date(), timeFormat !== "24h") }));
       void fetchMessages();
     }
   }
@@ -841,7 +878,7 @@ export function WebmailApp({
   async function handleCancelScheduled(id: string) {
     const res = await fetch(`/api/scheduled/${id}`, { method: "DELETE" });
     if (res.ok) {
-      showToast("Scheduled email cancelled");
+      showToast(t("scheduledEmailCancelled"));
       void fetchMessages();
     }
   }
@@ -853,32 +890,35 @@ export function WebmailApp({
       body: JSON.stringify({ action: "send_now" }),
     });
     if (res.ok) {
-      showToast("Sent immediately");
+      showToast(t("sentImmediately"));
       void fetchMessages();
     }
   }
+
+  // No connection: "saved" shows this device's copy, "none" means there is no copy of this list.
+  const [offlineView, setOfflineView] = useState<"" | "saved" | "none">("");
 
   const fetchMessages = useCallback(async () => {
     setLoadingList(true);
     try {
       if (folder === "scheduled" && !activeLabelId && !activeSharedId && !activeDelegateId) {
-        const res = await fetch("/api/scheduled");
-        if (res.ok) {
+        const res = await fetch("/api/scheduled").catch(() => null);
+        if (res?.ok) {
           const data = await res.json();
           setScheduledItems(data.scheduled || []);
         }
       }
       if (folder === "spam" && !activeLabelId && !activeSharedId && !activeDelegateId) {
-        const qRes = await fetch("/api/quarantine");
-        if (qRes.ok) {
+        const qRes = await fetch("/api/quarantine").catch(() => null);
+        if (qRes?.ok) {
           const qData = await qRes.json();
           setQuarantineItems(qData.items || []);
         }
       }
       const params = new URLSearchParams();
       if (listFilter === "priority") {
-        const pRes = await fetch("/api/ai/priority");
-        if (pRes.ok) {
+        const pRes = await fetch("/api/ai/priority").catch(() => null);
+        if (pRes?.ok) {
           const pData = await pRes.json();
           setMessages(pData.messages || []);
         }
@@ -915,10 +955,29 @@ export function WebmailApp({
       const listKey = params.toString();
       const sameList = listKeyRef.current === listKey;
       listKeyRef.current = listKey;
-      const res = await fetch(`/api/messages?${listKey}`);
+      // Only your own folders are kept on this device, not searches or other people's mail.
+      const savable = listKey === `folder=${folder}`;
+      const res = await fetch(`/api/messages?${listKey}`).catch(() => null);
+      if (!res) {
+        const saved = savable
+          ? await loadSavedList<{ messages?: MessageSummary[]; counts?: typeof counts }>(folder)
+          : null;
+        if (listKeyRef.current !== listKey) return;
+        setMessages(saved?.messages || []);
+        setNextCursor(null);
+        if (saved?.counts) setCounts(saved.counts);
+        setOfflineView(saved ? "saved" : "none");
+        return;
+      }
+      if (res.status === 401) void clearOfflineMail();
       if (res.ok) {
         const data = await res.json();
         const firstPage: MessageSummary[] = data.messages || [];
+        setOfflineView("");
+        if (savable) {
+          void saveList(folder, { messages: firstPage, counts: data.counts });
+          if (folder === "inbox") void keepRecentMessages(firstPage.map((m) => m.id));
+        }
 
         if (folder === "inbox" && !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId) {
           if (seenInboxIdsRef.current === null) {
@@ -944,11 +1003,11 @@ export function WebmailApp({
                 const title =
                   eligible.length === 1
                     ? latest.from_name || latest.from_email
-                    : `${eligible.length} new messages`;
+                    : t("newMessagesCount", { count: eligible.length });
                 const body =
                   eligible.length === 1
                     ? latest.subject || "(No subject)"
-                    : latest.subject || "Open Zinq Mail to read";
+                    : latest.subject || t("openZinqMailToRead");
                 void navigator.serviceWorker
                   ?.getRegistration()
                   .then((reg) => {
@@ -1009,8 +1068,8 @@ export function WebmailApp({
         setCounts(data.counts || {});
       }
 
-      const remRes = await fetch("/api/reminders");
-      if (remRes.ok) {
+      const remRes = await fetch("/api/reminders").catch(() => null);
+      if (remRes?.ok) {
         const remData = await remRes.json();
         setFollowUpAllowed(remData.followUpAllowed === true);
         const nowIso = new Date().toISOString();
@@ -1037,6 +1096,7 @@ export function WebmailApp({
     filterAfter,
     filterBefore,
     listFilter,
+    t,
   ]);
 
   // Swipe a row on a phone: right archives, left deletes.
@@ -1108,7 +1168,7 @@ export function WebmailApp({
     sw.el.style.transform = `translateX(${toRight ? "100%" : "-100%"})`;
     setTimeout(() => {
       resetSwipe(sw.el);
-      if (toRight) void moveRowsTo([sw.id], "archive", "Archived");
+      if (toRight) void moveRowsTo([sw.id], "archive", t("archived"));
       else trashRows([sw.id]);
     }, 170);
   }
@@ -1167,13 +1227,13 @@ export function WebmailApp({
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok) {
-      showToast(data?.error || "Could not change this conversation");
+      showToast(data?.error || t("couldNotChangeThisConversation"));
       return;
     }
     setMutedThreadIds(Array.isArray(data.threadIds) ? data.threadIds : []);
     if (muted && folder === "inbox") setDetail(null);
     void fetchMessages();
-    showToast(muted ? "Muted. New replies go to Archive." : "Unmuted. New replies come to your inbox.");
+    showToast(muted ? t("mutedNewRepliesGoTo") : t("unmutedNewRepliesComeTo"));
   }
 
   // Turn the open email into a task on the Tasks page.
@@ -1184,7 +1244,7 @@ export function WebmailApp({
       body: JSON.stringify({ title: (subject || "(No subject)").slice(0, 200), messageId }),
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
-    showToast(res?.ok ? "Added to Tasks" : data?.error || "Could not add the task");
+    showToast(res?.ok ? t("addedToTasks") : data?.error || t("couldNotAddTheTask"));
   }
 
   // The open email is part of the address (/?message=<id>), so the browser or
@@ -1240,9 +1300,9 @@ export function WebmailApp({
   }, []);
 
   useEffect(() => {
-    const onOffline = () => showToast("You are offline. Changes won't be saved until you reconnect.");
+    const onOffline = () => showToast(t("youAreOfflineRecentMail"));
     const onOnline = () => {
-      showToast("Back online");
+      showToast(t("backOnline"));
       void fetchMessages();
     };
     window.addEventListener("offline", onOffline);
@@ -1261,8 +1321,8 @@ export function WebmailApp({
     const clearUrl = () => window.history.replaceState(null, "", window.location.pathname);
     if (window.history.state?.zinqReader) urlMessageRef.current = id;
     else clearUrl();
-    fetch(`/api/messages/${encodeURIComponent(id)}`)
-      .then((r) => (r.ok ? r.json() : null))
+    fetchMessage<OpenDetail>(id)
+      .then((r) => ("data" in r ? r.data : null))
       .then((d) => {
         if (!d?.message) {
           urlMessageRef.current = "";
@@ -1315,11 +1375,11 @@ export function WebmailApp({
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok) {
-      showToast(data?.error || "Could not change the pin");
+      showToast(data?.error || t("couldNotChangeThePin"));
       return;
     }
     setPinnedThreadIds(Array.isArray(data.threadIds) ? data.threadIds : []);
-    showToast(pinned ? "Pinned to the top of your inbox" : "Unpinned");
+    showToast(pinned ? t("pinnedToTheTopOf") : t("unpinned"));
   }
 
   // "Always show images from this sender": saved with the person's preferences.
@@ -1362,16 +1422,16 @@ export function WebmailApp({
     }).slice(0, 500);
     if (!query) return;
     if (savedSearches.some((s) => s.query === query)) {
-      showToast("This search is already saved");
+      showToast(t("thisSearchIsAlreadySaved"));
       return;
     }
     if (savedSearches.length >= 30) {
-      showToast("You can save up to 30 searches");
+      showToast(t("youCanSaveUpTo"));
       return;
     }
     const name = query.length > 60 ? `${query.slice(0, 57)}...` : query;
     persistSavedSearches([...savedSearches, { id: crypto.randomUUID(), name, query }]);
-    showToast("Search saved");
+    showToast(t("searchSaved"));
   }
   function runSavedSearch(saved: SavedSearch) {
     setFilterFrom("");
@@ -1455,7 +1515,7 @@ export function WebmailApp({
     }, 0);
     // Safety net only: new mail normally arrives through the live stream below.
     const timer = setInterval(() => {
-      void fetchMessages();
+      if (navigator.onLine !== false) void fetchMessages();
     }, 15000);
     return () => {
       clearTimeout(initTimer);
@@ -1520,10 +1580,10 @@ export function WebmailApp({
     }).catch(() => null);
     const data = res ? await res.json().catch(() => null) : null;
     if (!res || !res.ok) {
-      showToast(data?.error || "Could not set the reminder");
+      showToast(data?.error || t("couldNotSetTheReminder"));
       return;
     }
-    showToast(`We'll remind you in ${days} days if nobody replies`);
+    showToast(t("weLlRemindYouIn", { days }));
   }
   const goPendingRef = useRef(0);
 
@@ -1647,15 +1707,19 @@ export function WebmailApp({
     label: string
   ) {
     if (checkedIds.length === 0) return;
-    await Promise.all(
+    const results = await Promise.all(
       checkedIds.map((id) =>
         fetch(`/api/messages/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-        })
+        }).catch(() => null)
       )
     );
+    if (!results.some((r) => r?.ok)) {
+      showToast(t("couldNotUpdateTheMessage"));
+      return;
+    }
     if (payload.folder && checkedIds.includes(selectedId)) {
       setSelectedId("");
       setDetail(null);
@@ -1671,11 +1735,11 @@ export function WebmailApp({
     setSmartReplies([]);
     setLoadingDetail(true);
     try {
-      const res = await fetch(`/api/messages/${id}`);
-      if (res.ok) setDetail(await res.json());
-      else showToast("Could not open that email");
+      const opened = await fetchMessage<OpenDetail>(id);
+      if ("data" in opened) setDetail(opened.data);
+      else showToast(opened.state === "missing" ? t("emailNotSavedOffline") : t("couldNotOpenThatEmail"));
     } catch {
-      showToast("Could not open that email. Check your connection.");
+      showToast(t("couldNotOpenThatEmail2"));
       setSelectedId("");
     } finally {
       setLoadingDetail(false);
@@ -1685,13 +1749,14 @@ export function WebmailApp({
   async function openMessage(msg: MessageSummary) {
     if (msg.folder === "drafts") {
       setLoadingDetail(true);
-      const res = await fetch(`/api/messages/${msg.id}`);
+      const res = await fetch(`/api/messages/${msg.id}`).catch(() => null);
       setLoadingDetail(false);
-      if (res.ok) {
+      if (!res) showToast(t("couldNotOpenThatEmail2"));
+      if (res?.ok) {
         const data = await res.json();
         const m: MessageDetail = (await openZkDetail(zk.key, { message: data.message, thread: [] })).message;
         if (m.zk_locked) {
-          showToast("This draft is encrypted. Unlock your mail to open it.");
+          showToast(t("thisDraftIsEncryptedUnlock"));
           return;
         }
         // Files kept with the draft come back into the editor.
@@ -1727,10 +1792,10 @@ export function WebmailApp({
     setSmartReplies([]);
     setLoadingDetail(true);
     try {
-      const res = await fetch(`/api/messages/${msg.id}`);
-      if (res.ok) {
-        const data = await res.json();
-        setDetail(data);
+      const opened = await fetchMessage<OpenDetail>(msg.id);
+      if ("data" in opened) {
+        setDetail(opened.data);
+        if (opened.state === "offline") return;
         // Opening a conversation row reads the whole conversation.
         const unreadOthers = (threadMembers.get(msg.id) ?? [])
           .filter((m) => m.id !== msg.id && m.is_read === 0)
@@ -1757,11 +1822,11 @@ export function WebmailApp({
           })
           .catch(() => {});
       } else {
-        showToast("Could not open that email");
+        showToast(opened.state === "missing" ? t("emailNotSavedOffline") : t("couldNotOpenThatEmail"));
         setSelectedId("");
       }
     } catch {
-      showToast("Could not open that email. Check your connection.");
+      showToast(t("couldNotOpenThatEmail2"));
       setSelectedId("");
     } finally {
       setLoadingDetail(false);
@@ -1777,7 +1842,7 @@ export function WebmailApp({
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.error || "Could not unsubscribe");
+        showToast(data.error || t("couldNotUnsubscribe"));
         return;
       }
       if (data.method === "link" && data.url) {
@@ -1800,8 +1865,8 @@ export function WebmailApp({
       );
       showToast(
         data.method === "one_click_post"
-          ? "Unsubscribed in one click"
-          : "Unsubscribe requested"
+          ? t("unsubscribedInOneClick")
+          : t("unsubscribeRequested")
       );
     } finally {
       setUnsubscribing(false);
@@ -1819,15 +1884,15 @@ export function WebmailApp({
       body: JSON.stringify({ listType: "blocked", entry: sender }),
     }).catch(() => null);
     if (!res || !res.ok) {
-      showToast("Could not block this sender");
+      showToast(t("couldNotBlockThisSender"));
       return;
     }
     await patchMessage(
       msg.id,
       { folder: "spam" },
       reason === "phishing"
-        ? `Reported as phishing. ${sender} is blocked and the message moved to Spam.`
-        : `Blocked ${sender}. Their mail will go to Spam.`
+        ? t("reportedAsPhishingSenderIs", { sender })
+        : t("blockedSenderTheirMailWill", { sender })
     );
   }
 
@@ -1860,7 +1925,7 @@ export function WebmailApp({
     );
     const count = rowIdList.length;
     showToast(count > 1 ? `${label} (${count})` : label, {
-      label: "Undo",
+      label: t("undo"),
       // Undo waits for the move to land, so the two never cross.
       run: () => {
         setMessages(before);
@@ -1870,7 +1935,7 @@ export function WebmailApp({
     const results = await moving;
     if (!results.some((r) => r && r.ok)) {
       setMessages(before);
-      showToast("Could not move the message");
+      showToast(t("couldNotMoveTheMessage"));
       return;
     }
     void fetchMessages();
@@ -1890,7 +1955,7 @@ export function WebmailApp({
       body: JSON.stringify({ ids, pile }),
     }).catch(() => null);
     if (!res || !res.ok) {
-      showToast("Could not update the pile");
+      showToast(t("couldNotUpdateThePile"));
       return;
     }
     if (ids.includes(selectedId) && (pile || folder === "reply_later" || folder === "set_aside")) {
@@ -1902,12 +1967,12 @@ export function WebmailApp({
     const count = rowIdList.length;
     const text =
       pile === "reply_later"
-        ? "Moved to Reply later"
+        ? t("movedToReplyLater")
         : pile === "set_aside"
-          ? "Set aside"
-          : "Back in the inbox";
+          ? t("setAside")
+          : t("backInTheInbox");
     showToast(count > 1 ? `${text} (${count})` : text, {
-      label: "Undo",
+      label: t("undo"),
       run: () => {
         void fetch("/api/piles", {
           method: "POST",
@@ -1966,7 +2031,7 @@ export function WebmailApp({
         }).catch(() => null)
       )
     );
-    showToast(apply ? `Labelled ${name}` : `Removed ${name}`);
+    showToast(apply ? t("labelledName", { name }) : t("removedLabelName", { name }));
     void fetchMessages();
     if (detail?.message && ids.includes(detail.message.id)) {
       const refreshed = await fetch(`/api/messages/${detail.message.id}`);
@@ -1985,7 +2050,7 @@ export function WebmailApp({
         }).catch(() => null)
       )
     );
-    showToast("Undone");
+    showToast(t("undone"));
     void fetchMessages();
   }
 
@@ -2018,7 +2083,7 @@ export function WebmailApp({
     );
     const res = results[0];
     if (!res || !res.ok) {
-      showToast("Could not update the message");
+      showToast(t("couldNotUpdateTheMessage"));
       void fetchMessages();
       return;
     }
@@ -2049,11 +2114,11 @@ export function WebmailApp({
       body: JSON.stringify(body),
     }).catch(() => null);
     if (!res || !res.ok) {
-      showToast("Could not mark messages as read");
+      showToast(t("couldNotMarkMessagesAs"));
       return;
     }
     const data = await res.json();
-    showToast(data.updated ? `Marked ${data.updated} as read` : "Everything here is already read");
+    showToast(data.updated ? t("markedCountAsRead", { count: data.updated }) : t("everythingHereIsAlreadyRead"));
     void fetchMessages();
   }
 
@@ -2076,14 +2141,15 @@ export function WebmailApp({
         }).catch(() => null);
         if (!res || !res.ok) {
           const err = res ? await res.json().catch(() => null) : null;
-          showToast(err?.error || "Could not empty this folder");
+          showToast(err?.error || t("couldNotEmptyThisFolder"));
           break;
         }
         const data = await res.json();
         deleted += data.deleted || 0;
         if (!data.remaining || !data.deleted) break;
       }
-      if (deleted) showToast(`Deleted ${deleted} ${deleted === 1 ? "message" : "messages"} forever`);
+      if (deleted) void forgetMessages(messages.map((m) => m.id));
+      if (deleted) showToast(t("deletedCountForever", { count: deleted }));
       setSelectedId("");
       setDetail(null);
       void fetchMessages();
@@ -2096,7 +2162,7 @@ export function WebmailApp({
   // Delete: to Trash, or forever when already in Trash.
   function trashRows(rowIdList: string[], inFolder: string = folder) {
     if (inFolder === "trash") deleteForever(rowIdList);
-    else void moveRowsTo(rowIdList, "trash", "Moved to Trash");
+    else void moveRowsTo(rowIdList, "trash", t("movedToTrash"));
   }
 
   // Delete forever: the rows go at once, and the real delete waits a few
@@ -2113,19 +2179,20 @@ export function WebmailApp({
       setSelectedId("");
       setDetail(null);
     }
-    showToast(ids.length > 1 ? `Deleted forever (${ids.length})` : "Deleted forever", {
-      label: "Undo",
+    showToast(ids.length > 1 ? t("deletedForeverLength", { length: ids.length }) : t("deletedForever"), {
+      label: t("undo"),
       run: () => {
         undone = true;
         setMessages(before);
-        showToast("Undone");
+        showToast(t("undone"));
       },
     });
     setTimeout(() => {
       if (undone) return;
+      void forgetMessages(ids);
       void Promise.all(ids.map((id) => fetch(`/api/messages/${id}`, { method: "DELETE" }).catch(() => null))).then(
         (results) => {
-          if (!results.some((r) => r && r.ok)) showToast("Could not delete the message");
+          if (!results.some((r) => r && r.ok)) showToast(t("couldNotDeleteTheMessage"));
           void fetchMessages();
         }
       );
@@ -2150,7 +2217,13 @@ export function WebmailApp({
   }
 
   async function handleLogout() {
-    const res = await fetch("/api/auth/logout", { method: "POST" });
+    // The copies on this device go first, even when there is no connection.
+    await clearOfflineMail();
+    const res = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    if (!res) {
+      showToast(t("connectToSignOut"));
+      return;
+    }
     const data = await res.json().catch(() => ({}));
     // Another account was signed in here too: reload straight into it.
     if (data?.switchedTo) return window.location.assign("/");
@@ -2194,7 +2267,7 @@ export function WebmailApp({
       return;
     }
     const data = res ? await res.json().catch(() => ({})) : {};
-    showToast(data?.error || "Could not switch account");
+    showToast(data?.error || t("couldNotSwitchAccount"));
     setOtherAccounts((prev) => prev.filter((a) => a.userId !== userId));
   }
 
@@ -2346,9 +2419,9 @@ export function WebmailApp({
     ? [...unpinnedOrderRows.filter((r) => isPinnedRow(r)), ...unpinnedOrderRows.filter((r) => !isPinnedRow(r))]
     : unpinnedOrderRows;
   const rowBucket = (m: { thread_id?: string; id: string; created_at: string }) =>
-    isPinnedRow(m) ? "Pinned" : dateBucket(m.created_at);
+    isPinnedRow(m) ? "pinned" : dateBucket(m.created_at);
   // Worked out once per render, not once per row (that was slow in big folders).
-  const listAllToday = listRows.every((m) => rowBucket(m) === "Today");
+  const listAllToday = listRows.every((m) => rowBucket(m) === "today");
 
   // Whether the selection has unread mail: decides Mark as read vs Mark as unread.
   const checkedHasUnread = listRows.some(
@@ -2367,7 +2440,7 @@ export function WebmailApp({
         ? listRows.findIndex((r) => r.id === selectedId || rowIds(r.id).includes(selectedId))
         : -1,
       open: (msg) => void openMessage(msg),
-      archive: (id) => void moveRowsTo([id], "archive", "Archived"),
+      archive: (id) => void moveRowsTo([id], "archive", t("archived")),
       trash: (id) => trashRows([id]),
       act: (action, arg) => {
         const current =
@@ -2400,13 +2473,13 @@ export function WebmailApp({
         if (!target) return;
         if (action === "star") {
           const starred = detail?.message?.id === target ? detail.message.is_starred : current?.is_starred;
-          void patchMessage(target, { isStarred: !starred }, starred ? "Unstarred" : "Starred");
+          void patchMessage(target, { isStarred: !starred }, starred ? t("unstarred") : t("starred"));
         } else if (action === "read" || action === "unread") {
-          void patchMessage(target, { isRead: action === "read" }, action === "read" ? "Marked as read" : "Marked as unread");
+          void patchMessage(target, { isRead: action === "read" }, action === "read" ? t("markedAsRead") : t("markedAsUnread"));
         } else if (readOnly) {
           return;
         } else if (action === "spam") {
-          void moveRowsTo([target], "spam", "Moved to Spam");
+          void moveRowsTo([target], "spam", t("movedToSpam"));
         } else if (action === "move" || action === "label") {
           if (detail?.message) setPicker({ mode: action, where: "detail" });
         }
@@ -2441,10 +2514,11 @@ export function WebmailApp({
           inReplyTo: detail.message.message_id_header,
           threadId: detail.message.thread_id,
         }),
-      });
-      if (res.ok) {
+      }).catch(() => null);
+      if (!res?.ok) showToast(t("couldNotSendYourReply"));
+      if (res?.ok) {
         setQuickReply("");
-        showToast(`Reply sent to ${target}`);
+        showToast(t("replySentToTarget", { target }));
         const refreshed = await fetch(`/api/messages/${detail.message.id}`);
         if (refreshed.ok) setDetail(await refreshed.json());
         void fetchMessages();
@@ -2459,15 +2533,15 @@ export function WebmailApp({
   const isLightSidebar = true;
 
   const currentTitle = activeDelegateId
-    ? delegatedMailboxes.find((d) => d.owner.id === activeDelegateId)?.owner.email || "Shared with me"
+    ? delegatedMailboxes.find((d) => d.owner.id === activeDelegateId)?.owner.email || t("sharedWithMe")
     : activeSharedId
     ? sharedInboxes.find((s) => s.id === activeSharedId)?.address ||
-      "Shared inbox"
+      t("sharedInbox")
     : activeOrgLabelId
-      ? orgLabels.find((l) => l.id === activeOrgLabelId)?.name || "Shared label"
+      ? orgLabels.find((l) => l.id === activeOrgLabelId)?.name || t("sharedLabel")
       : activeLabelId
-        ? labels.find((l) => l.id === activeLabelId)?.name || "Label"
-        : FOLDERS.find((f) => f.key === folder)?.label || "Inbox";
+        ? labels.find((l) => l.id === activeLabelId)?.name || t("label")
+        : folderName(folder);
 
   const allChecked =
     filteredMessages.length > 0 &&
@@ -2770,7 +2844,7 @@ export function WebmailApp({
                           type="button"
                           onClick={() => persistSavedSearches(savedSearches.filter((x) => x.id !== saved.id))}
                           className="rounded-md p-1 text-[var(--env-muted)] opacity-60 hover:opacity-100 hover:bg-[var(--env-row-hover)] cursor-pointer"
-                          aria-label={`Remove saved search ${saved.name}`}
+                          aria-label={t("removeSavedSearchName", { name: saved.name })}
                           title={t("removeSavedSearch")}
                         >
                           <X className="h-3.5 w-3.5" />
@@ -2848,7 +2922,7 @@ export function WebmailApp({
                         if (!response.ok) throw new Error("Motion preference was not saved");
                       } catch {
                         setMotion(applyMotion(previous));
-                        showToast("Could not save motion preference. Please try again.");
+                        showToast(t("couldNotSaveMotionPreference"));
                       }
                     }}
                     mode={slMode}
@@ -3044,7 +3118,7 @@ export function WebmailApp({
                       key={a.userId}
                       type="button"
                       onClick={() => void switchAccount(a.userId)}
-                      title={`Switch to ${a.email}`}
+                      title={t("switchToEmail", { email: a.email })}
                       className="w-full px-3 py-2 rounded-xl text-xs flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition cursor-pointer text-left"
                     >
                       <span
@@ -3262,10 +3336,10 @@ export function WebmailApp({
                             void setRowsPile(ids, f.key);
                           } else if (f.key === "starred") {
                             void Promise.all(ids.map((id) => patchMessage(id, { isStarred: true }))).then(() =>
-                              showToast(ids.length > 1 ? `Starred (${ids.length})` : "Starred")
+                              showToast(ids.length > 1 ? t("starredLength", { length: ids.length }) : t("starred"))
                             );
                           } else {
-                            void moveRowsTo(ids, f.key, `Moved to ${f.label}`);
+                            void moveRowsTo(ids, f.key, t("movedToFolder", { folder: folderName(f.key) }));
                           }
                         })
                       : {})}
@@ -3287,7 +3361,7 @@ export function WebmailApp({
                     <Icon
                       className={`h-4 w-4 shrink-0 ${active ? "text-[var(--env-accent-ink)]" : "opacity-70"}`}
                     />
-                    <span className="flex-1 text-left truncate">{f.label}</span>
+                    <span className="flex-1 text-left truncate">{folderName(f.key)}</span>
                     {badge > 0 && (
                       <span className="text-[12px] text-[var(--env-sidebar-muted)] tabular-nums">
                         {badge}
@@ -3441,7 +3515,7 @@ export function WebmailApp({
                               }))
                             }
                             className="h-6 w-4 flex items-center justify-center text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] cursor-pointer shrink-0"
-                            aria-label={isCollapsed ? `Expand ${lbl.name}` : `Collapse ${lbl.name}`}
+                            aria-label={isCollapsed ? t("expandName", { name: lbl.name }) : t("collapseName", { name: lbl.name })}
                           >
                             {isCollapsed ? (
                               <ChevronRight className="h-3 w-3" />
@@ -3732,7 +3806,7 @@ export function WebmailApp({
                       {checkedHasUnread ? (
                         <button
                           type="button"
-                          onClick={() => runBulkAction({ isRead: true }, "Marked read")}
+                          onClick={() => runBulkAction({ isRead: true }, t("markedRead"))}
                           className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
                           title={t("markAsRead")}
                           aria-label={t("markAsRead")}
@@ -3742,7 +3816,7 @@ export function WebmailApp({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => runBulkAction({ isRead: false }, "Marked unread")}
+                          onClick={() => runBulkAction({ isRead: false }, t("markedUnread"))}
                           className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
                           title={t("markAsUnread")}
                           aria-label={t("markAsUnread")}
@@ -3754,8 +3828,8 @@ export function WebmailApp({
                         type="button"
                         onClick={() =>
                           RESTORE_FOLDERS.has(folder)
-                            ? moveRowsTo(checkedIds, "inbox", "Moved to Inbox")
-                            : moveRowsTo(checkedIds, "archive", "Archived")
+                            ? moveRowsTo(checkedIds, "inbox", t("movedToInbox"))
+                            : moveRowsTo(checkedIds, "archive", t("archived"))
                         }
                         className="h-8 w-8 rounded-md flex items-center justify-center hover:bg-[var(--env-row-hover)] cursor-pointer"
                         title={RESTORE_FOLDERS.has(folder) ? t("moveToInbox") : t("archive")}
@@ -3792,7 +3866,7 @@ export function WebmailApp({
                               labels={labels}
                               currentFolder={folder}
                               align="left"
-                              onMove={(target, name) => void moveRowsTo(checkedIds, target, `Moved to ${name}`)}
+                              onMove={(target, name) => void moveRowsTo(checkedIds, target, t("movedToFolder", { folder: name }))}
                               onToggleLabel={(labelId, apply, name) =>
                                 void labelRows(checkedIds, labelId, apply, name)
                               }
@@ -3846,11 +3920,11 @@ export function WebmailApp({
                             >
                               {(
                                 [
-                                  ["all", "All"],
-                                  ["unread", "Unread"],
-                                  ["starred", "Starred"],
-                                  ["attachments", "Has attachments"],
-                                  ["priority", "Priority"],
+                                  ["all", t("all")],
+                                  ["unread", t("unread")],
+                                  ["starred", t("starred")],
+                                  ["attachments", t("hasAttachments")],
+                                  ["priority", t("priority")],
                                 ] as const
                               ).map(([key, label]) => (
                                 <button
@@ -3891,7 +3965,7 @@ export function WebmailApp({
                 <div className="flex items-center gap-1 shrink-0">
                   <span className="hidden xl:inline whitespace-nowrap text-[12px] text-[var(--env-muted)] tabular-nums mr-1">
                     {searchQuery
-                      ? `${filteredMessages.length} results`
+                      ? t("lengthResults", { length: filteredMessages.length })
                       : `${filteredMessages.length} ${filteredMessages.length === 1 ? "message" : "messages"}`}
                   </span>
                   <button
@@ -4020,11 +4094,11 @@ export function WebmailApp({
                 >
                   {(
                     [
-                      ["primary", "Primary", Inbox],
-                      ["updates", "Updates", BellRing],
-                      ["promotions", "Promotions", Tag],
-                      ["social", "Social", Users],
-                      ["newsletters", "Newsletters", Newspaper],
+                      ["primary", t("primary"), Inbox],
+                      ["updates", t("updates"), BellRing],
+                      ["promotions", t("promotions"), Tag],
+                      ["social", t("social"), Users],
+                      ["newsletters", t("newsletters"), Newspaper],
                     ] as const
                   ).map(([key, label, TabIcon]) => {
                     const active = inboxTab === key;
@@ -4035,7 +4109,7 @@ export function WebmailApp({
                         type="button"
                         role="tab"
                         aria-selected={active}
-                        aria-label={unreadInTab > 0 ? `${label}, ${unreadInTab} unread` : label}
+                        aria-label={unreadInTab > 0 ? t("tabUnread", { tab: label, count: unreadInTab }) : label}
                         title={label}
                         onClick={() => {
                           setInboxTab(key);
@@ -4078,10 +4152,10 @@ export function WebmailApp({
                     >
                       {(
                         [
-                          ["all", "All"],
-                          ["open", "Open"],
-                          ["pending", "Pending"],
-                          ["resolved", "Resolved"],
+                          ["all", t("all")],
+                          ["open", t("open")],
+                          ["pending", t("pending")],
+                          ["resolved", t("resolved")],
                         ] as const
                       ).map(([key, label]) => (
                         <button
@@ -4112,9 +4186,9 @@ export function WebmailApp({
                     >
                       {(
                         [
-                          ["all", "Anyone"],
-                          ["unassigned", "Unassigned"],
-                          ["me", "Mine"],
+                          ["all", t("anyone")],
+                          ["unassigned", t("unassigned")],
+                          ["me", t("mine")],
                         ] as const
                       ).map(([key, label]) => (
                         <button
@@ -4161,6 +4235,12 @@ export function WebmailApp({
               {folder === "inbox" && !activeLabelId && <RecoveryEmailNudge />}
 
               {/* Due Reminders Banner */}
+              {offlineView === "saved" && (
+                <p role="status" className="mx-3 mb-1.5 flex items-center gap-2 rounded-lg bg-[var(--env-row-hover)] px-3 py-2 text-[12.5px] text-[var(--env-text)]">
+                  <CloudOff className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                  {t("offlineShowingSavedMail")}
+                </p>
+              )}
               {dueReminders.length > 0 && (
                 <div className="px-3 py-2 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800/60 space-y-1.5">
                   {dueReminders.map((rem) => (
@@ -4222,7 +4302,7 @@ export function WebmailApp({
                                   void fetchMessages();
                                 } else {
                                   const d = await res.json().catch(() => ({}));
-                                  window.alert(d.error || "Could not release message");
+                                  window.alert(d.error || t("couldNotReleaseMessage"));
                                 }
                               }}
                               className="text-[12px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
@@ -4316,14 +4396,20 @@ export function WebmailApp({
                       <Inbox className="h-5 w-5 text-[var(--env-muted)]" />
                     </div>
                     <p className="text-[14px] font-medium tracking-tight">
-                      {searchQuery ? t("noResults") : t("nothingInHere")}
+                      {offlineView === "none"
+                        ? t("notSavedOnThisDevice")
+                        : searchQuery
+                          ? t("noResults")
+                          : t("nothingInHere")}
                     </p>
                     <p className="text-[12.5px] text-[var(--env-muted)] mt-1 max-w-[240px]">
-                      {searchQuery
-                        ? `No messages match “${searchQuery}”.`
+                      {offlineView === "none"
+                        ? t("folderLoadsWhenOnline")
+                        : searchQuery
+                        ? t("noMessagesMatchSearchquery", { searchQuery })
                         : listFilter !== "all"
                           ? t("tryAnotherFilterOrView")
-                          : `${currentTitle} is empty.`}
+                          : t("currenttitleIsEmpty", { currentTitle })}
                     </p>
                     {(searchQuery || listFilter !== "all") && (
                       <button
@@ -4357,7 +4443,7 @@ export function WebmailApp({
                       <React.Fragment key={msg.id}>
                       {showBucket && (
                         <div className="sticky top-0 z-[1] px-3 pt-2 pb-0.5 text-[12px] font-medium text-[var(--env-muted)] bg-[var(--env-card-bg)]">
-                          {bucket}
+                          {t(bucket)}
                         </div>
                       )}
                       <div className="relative mb-0.5 [content-visibility:auto] [contain-intrinsic-size:auto_58px]">
@@ -4473,12 +4559,12 @@ export function WebmailApp({
                               }`}
                             >
                               {msg.folder === "sent"
-                                ? `To: ${msg.to_emails.join(", ")}`
+                                ? t("toJoin", { join: msg.to_emails.join(", ") })
                                 : msg.from_name || msg.from_email}
                               {msg.threadCount > 1 && (
                                 <span
                                   className="ml-1.5 text-[12px] font-normal text-[var(--env-muted)] tabular-nums"
-                                  title={`${msg.threadCount} messages in this conversation`}
+                                  title={t("threadcountMessagesInThisConversation", { threadCount: msg.threadCount })}
                                 >
                                   {msg.threadCount}
                                 </span>
@@ -4506,7 +4592,7 @@ export function WebmailApp({
                                           }}
                                           title={
                                             l.isAuto
-                                              ? `${l.name} (auto)`
+                                              ? t("nameAuto", { name: l.name })
                                               : l.name
                                           }
                                           className="group/chip inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium leading-none truncate max-w-[110px]"
@@ -4560,7 +4646,7 @@ export function WebmailApp({
                                   void patchMessage(
                                     msg.id,
                                     { isRead: unread },
-                                    unread ? "Marked read" : "Marked unread"
+                                    unread ? t("markedRead") : t("markedUnread")
                                   );
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
@@ -4572,8 +4658,8 @@ export function WebmailApp({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (RESTORE_FOLDERS.has(msg.folder)) void moveRowsTo([msg.id], "inbox", "Moved to Inbox");
-                                  else void moveRowsTo([msg.id], "archive", "Archived");
+                                  if (RESTORE_FOLDERS.has(msg.folder)) void moveRowsTo([msg.id], "inbox", t("movedToInbox"));
+                                  else void moveRowsTo([msg.id], "archive", t("archived"));
                                 }}
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
                                 title={RESTORE_FOLDERS.has(msg.folder) ? t("moveToInbox") : t("archive")}
@@ -4633,7 +4719,7 @@ export function WebmailApp({
                                           }}
                                           title={
                                             l.isAuto
-                                              ? `${l.name} (auto)`
+                                              ? t("nameAuto", { name: l.name })
                                               : l.name
                                           }
                                           className="group/chip inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium leading-none truncate max-w-[110px]"
@@ -4691,8 +4777,8 @@ export function WebmailApp({
                             {blockTrackers && (msg.tracker_count || 0) > 0 && (
                               <span
                                 className="shrink-0 inline-flex"
-                                title={`Zinq blocked ${msg.tracker_count} ${msg.tracker_count === 1 ? "tracker" : "trackers"} in this email`}
-                                aria-label={`${msg.tracker_count} trackers blocked`}
+                                title={t("zinqBlockedTrackers", { count: msg.tracker_count || 0 })}
+                                aria-label={t("trackercountTrackersBlocked", { trackercount: msg.tracker_count || 0 })}
                               >
                                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                               </span>
@@ -4768,10 +4854,10 @@ export function WebmailApp({
                     >
                       {(
                         [
-                          ["all", "All"],
-                          ["open", "Open"],
-                          ["pending", "Pending"],
-                          ["resolved", "Resolved"],
+                          ["all", t("all")],
+                          ["open", t("open")],
+                          ["pending", t("pending")],
+                          ["resolved", t("resolved")],
                         ] as const
                       ).map(([key, label]) => (
                         <button
@@ -4802,9 +4888,9 @@ export function WebmailApp({
                     >
                       {(
                         [
-                          ["all", "Anyone"],
-                          ["unassigned", "Unassigned"],
-                          ["me", "Mine"],
+                          ["all", t("anyone")],
+                          ["unassigned", t("unassigned")],
+                          ["me", t("mine")],
                         ] as const
                       ).map(([key, label]) => (
                         <button
@@ -4856,12 +4942,12 @@ export function WebmailApp({
                     {(
                       [
                         ...(checkedHasUnread
-                          ? ([[MailOpen, "Mark as read", () => runBulkAction({ isRead: true }, "Marked read")]] as const)
+                          ? ([[MailOpen, t("markAsRead"), () => runBulkAction({ isRead: true }, t("markedRead"))]] as const)
                           : []),
-                        [Mail, "Mark as unread", () => runBulkAction({ isRead: false }, "Marked unread")],
+                        [Mail, t("markAsUnread"), () => runBulkAction({ isRead: false }, t("markedUnread"))],
                         RESTORE_FOLDERS.has(folder)
-                          ? ([Inbox, "Move to Inbox", () => moveRowsTo(checkedIds, "inbox", "Moved to Inbox")] as const)
-                          : ([Archive, "Archive", () => moveRowsTo(checkedIds, "archive", "Archived")] as const),
+                          ? ([Inbox, t("moveToInbox"), () => moveRowsTo(checkedIds, "inbox", t("movedToInbox"))] as const)
+                          : ([Archive, t("archive"), () => moveRowsTo(checkedIds, "archive", t("archived"))] as const),
                         [Trash2, folder === "trash" ? t("deleteForever") : t("delete"), () => trashRows(checkedIds)],
                       ] as const
                     ).map(([Icon, label, run]) => (
@@ -4870,7 +4956,7 @@ export function WebmailApp({
                         type="button"
                         onClick={() => void run()}
                         className={`h-9 px-3 rounded-lg flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] cursor-pointer ${
-                          label === "Delete" ? "text-red-600 dark:text-red-400" : ""
+                          Icon === Trash2 ? "text-red-600 dark:text-red-400" : ""
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -4989,8 +5075,8 @@ export function WebmailApp({
                         type="button"
                         onClick={() =>
                           RESTORE_FOLDERS.has(detail.message.folder)
-                            ? moveRowsTo([detail.message.id], "inbox", "Moved to Inbox")
-                            : moveRowsTo([detail.message.id], "archive", "Moved to Archive")
+                            ? moveRowsTo([detail.message.id], "inbox", t("movedToInbox"))
+                            : moveRowsTo([detail.message.id], "archive", t("movedToArchive"))
                         }
                         className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                         title={RESTORE_FOLDERS.has(detail.message.folder) ? t("moveToInbox") : t("archive")}
@@ -5009,7 +5095,7 @@ export function WebmailApp({
                         <button
                           type="button"
                           onClick={() =>
-                            moveRowsTo([detail.message.id], "trash", "Moved to Trash")
+                            moveRowsTo([detail.message.id], "trash", t("movedToTrash"))
                           }
                           className="h-8 px-2.5 rounded-md text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
                           title={t("delete")}
@@ -5041,7 +5127,7 @@ export function WebmailApp({
                               labels={labels}
                               currentFolder={detail.message.folder}
                               appliedLabelIds={detail.message.labels.map((l) => l.id)}
-                              onMove={(target, name) => void moveRowsTo([detail.message.id], target, `Moved to ${name}`)}
+                              onMove={(target, name) => void moveRowsTo([detail.message.id], target, t("movedToFolder", { folder: name }))}
                               onToggleLabel={(labelId, apply, name) =>
                                 void labelRows([detail.message.id], labelId, apply, name)
                               }
@@ -5085,7 +5171,7 @@ export function WebmailApp({
                                 role="menuitem"
                                 onClick={() => {
                                   setMoreMenuOpen(false);
-                                  void patchMessage(detail.message.id, { isRead: false }, "Marked as unread");
+                                  void patchMessage(detail.message.id, { isRead: false }, t("markedAsUnread"));
                                 }}
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                               >
@@ -5229,7 +5315,7 @@ export function WebmailApp({
                                   role="menuitem"
                                   onClick={() => {
                                     setMoreMenuOpen(false);
-                                    void moveRowsTo([detail.message.id], "spam", "Moved to Spam");
+                                    void moveRowsTo([detail.message.id], "spam", t("movedToSpam"));
                                   }}
                                   className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
@@ -5242,7 +5328,7 @@ export function WebmailApp({
                                   role="menuitem"
                                   onClick={() => {
                                     setMoreMenuOpen(false);
-                                    void moveRowsTo([detail.message.id], "inbox", "Moved to Inbox");
+                                    void moveRowsTo([detail.message.id], "inbox", t("movedToInbox"));
                                   }}
                                   className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
@@ -5320,7 +5406,7 @@ export function WebmailApp({
                                   className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
                                 >
                                   <Clock className="h-4 w-4 text-[var(--env-muted)]" />
-                                  <span className="flex-1">{choice.label}</span>
+                                  <span className="flex-1">{t(SNOOZE_NAMES[choice.id])}</span>
                                   <span className="text-[12px] text-[var(--env-muted)] tabular-nums">
                                     {formatChoiceTime(choice.at, new Date(), timeFormat !== "24h")}
                                   </span>
@@ -5489,7 +5575,7 @@ export function WebmailApp({
                             <span
                               key={l.id}
                               style={{ backgroundColor: chip.bg, color: chip.text }}
-                              title={l.isAuto ? `${l.name} (auto-suggested)` : l.name}
+                              title={l.isAuto ? t("nameAutoSuggested", { name: l.name }) : l.name}
                               className="group/chip inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium leading-none"
                             >
                               <span>{l.name}</span>
@@ -5506,7 +5592,7 @@ export function WebmailApp({
                                       : { removeLabelId: l.id }
                                   )
                                 }
-                                aria-label={`Remove ${l.name}`}
+                                aria-label={t("removeName", { name: l.name })}
                                 className="opacity-65 hover:opacity-100 cursor-pointer"
                               >
                                 <X className="h-3 w-3" />
@@ -5653,13 +5739,13 @@ export function WebmailApp({
                                   )}
                                 {(msg.auth_dkim === "pass" || msg.auth_dmarc === "pass") && (
                                   <span
-                                    title={`Verified sender. SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
+                                    title={t("verifiedSenderChecks", { checks: authChecks(msg) })}
                                     style={{
                                       backgroundColor: "var(--sl-success-soft, rgba(16,185,129,0.12))",
                                       color: "var(--sl-success, #10b981)",
                                     }}
                                     role="img"
-                                    aria-label={`${[msg.auth_dkim === "pass" && "DKIM", msg.auth_dmarc === "pass" && "DMARC"].filter(Boolean).join(" / ")} verified`}
+                                    aria-label={t("checksVerified", { checks: [msg.auth_dkim === "pass" && "DKIM", msg.auth_dmarc === "pass" && "DMARC"].filter(Boolean).join(" / ") })}
                                     className="inline-flex size-5 shrink-0 items-center justify-center self-center rounded-full"
                                   >
                                     <ShieldCheck className="h-3 w-3" strokeWidth={2} />
@@ -5667,13 +5753,13 @@ export function WebmailApp({
                                 )}
                                 {(msg.auth_dmarc === "fail" || msg.auth_spf === "fail") && (
                                   <span
-                                    title={`SPF: ${msg.auth_spf || "none"} · DKIM: ${msg.auth_dkim || "none"} · DMARC: ${msg.auth_dmarc || "none"}`}
+                                    title={authChecks(msg)}
                                     className="inline-flex items-center gap-1 px-2 rounded-full bg-[var(--sl-muted,var(--env-row-hover))] text-red-600 dark:text-red-400 text-[12px] font-medium leading-5"
                                   >
                                     <AlertOctagon className="h-3 w-3" strokeWidth={1.75} />{t("unverifiedSender")}</span>
                                 )}
                               </div>
-                              <div className="text-[12.5px] text-[var(--env-muted)] truncate">{t("toJoin", { join: msg.to_emails.join(", ") })}{msg.cc_emails?.length ? ` · Cc: ${msg.cc_emails.join(", ")}` : ""}
+                              <div className="text-[12.5px] text-[var(--env-muted)] truncate">{t("toJoin", { join: msg.to_emails.join(", ") })}{msg.cc_emails?.length ? t("ccJoin", { join: msg.cc_emails.join(", ") }) : ""}
                               </div>
                               <time className="@md:hidden block text-[12px] text-[var(--env-muted)] tabular-nums">
                                 {formatFullDate(msg.created_at, timeFormat)}
@@ -5774,7 +5860,7 @@ export function WebmailApp({
                                   e.preventDefault();
                                   setPreview({ messageId: detail.message.id, index: previewAt });
                                 }}
-                                title={previewAt >= 0 ? `Preview ${att.filename}` : `Download ${att.filename}`}
+                                title={previewAt >= 0 ? t("previewFilename", { filename: att.filename }) : t("downloadFilename", { filename: att.filename })}
                                 style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
                                 className="group/att min-w-[210px] max-w-[260px] flex items-center gap-3 py-2 pl-2 pr-4 rounded-2xl transition-all duration-200 hover:bg-[var(--env-row-hover)]"
                               >
@@ -5819,8 +5905,8 @@ export function WebmailApp({
                                     if (att.url) link.download = att.filename;
                                     link.click();
                                   }}
-                                  title={`Download ${att.filename}`}
-                                  aria-label={`Download ${att.filename}`}
+                                  title={t("downloadFilename", { filename: att.filename })}
+                                  aria-label={t("downloadFilename", { filename: att.filename })}
                                   className="-m-1 p-1 rounded-md hover:bg-[var(--env-card-bg)] cursor-pointer"
                                 >
                                   <Download className="h-4 w-4 text-[var(--env-muted)] group-hover/att:text-current shrink-0 transition" />
@@ -5993,7 +6079,7 @@ export function WebmailApp({
           }}
           onArchiveThread={(threadId) => {
             const row = messages.find((m) => m.thread_id === threadId);
-            if (row) void moveRowsTo([row.id], "archive", "Archived");
+            if (row) void moveRowsTo([row.id], "archive", t("archived"));
           }}
           onUndoPending={(payload) => {
             setComposeOpen(false);
@@ -6083,7 +6169,7 @@ export function WebmailApp({
               e.preventDefault();
               const at = new Date(timePicker.value);
               if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) {
-                showToast("Pick a time in the future");
+                showToast(t("pickATimeInThe"));
                 return;
               }
               const { mode, messageId } = timePicker;
@@ -6172,10 +6258,10 @@ export function WebmailApp({
             ...(many
               ? []
               : [
-                  { key: "open", label: "Open", icon: Mail, onSelect: () => void openMessage(row) },
+                  { key: "open", label: t("open"), icon: Mail, onSelect: () => void openMessage(row) },
                   {
                     key: "reply",
-                    label: "Reply",
+                    label: t("reply"),
                     icon: Reply,
                     hint: "r",
                     onSelect: async () => {
@@ -6185,7 +6271,7 @@ export function WebmailApp({
                   },
                   {
                     key: "forward",
-                    label: "Forward",
+                    label: t("forward"),
                     icon: Forward,
                     hint: "f",
                     onSelect: async () => {
@@ -6196,17 +6282,17 @@ export function WebmailApp({
                 ]),
             {
               key: "read",
-              label: unread ? "Mark as read" : "Mark as unread",
+              label: unread ? t("markAsRead") : t("markAsUnread"),
               icon: MailOpen,
               separatorBefore: !many,
               onSelect: () =>
                 void Promise.all(targets.map((id) => patchMessage(id, { isRead: unread }))).then(() =>
-                  showToast(unread ? "Marked read" : "Marked unread")
+                  showToast(unread ? t("markedRead") : t("markedUnread"))
                 ),
             },
             {
               key: "star",
-              label: row.is_starred ? "Unstar" : "Star",
+              label: row.is_starred ? t("unstar") : t("star"),
               icon: Star,
               hint: "s",
               onSelect: () =>
@@ -6214,30 +6300,30 @@ export function WebmailApp({
             },
             {
               key: "reply_later",
-              label: row.pile === "reply_later" ? "Back to inbox" : "Reply later",
+              label: row.pile === "reply_later" ? t("backToInbox") : t("replyLater"),
               icon: Reply,
               onSelect: () => void setRowsPile(targets, row.pile === "reply_later" ? null : "reply_later"),
             },
             {
               key: "set_aside",
-              label: row.pile === "set_aside" ? "Back to inbox" : "Set aside",
+              label: row.pile === "set_aside" ? t("backToInbox") : t("setAside"),
               icon: Layers,
               onSelect: () => void setRowsPile(targets, row.pile === "set_aside" ? null : "set_aside"),
             },
             ...(many
               ? []
-              : [{ key: "snooze", label: "Snooze…", icon: Clock, keepOpen: true, onSelect: () => goSub("snooze") }]),
-            { key: "move", label: "Move to…", icon: FolderInput, hint: "v", keepOpen: true, separatorBefore: true, onSelect: () => goSub("move") },
-            { key: "label", label: "Label as…", icon: Tag, hint: "l", keepOpen: true, onSelect: () => goSub("label") },
+              : [{ key: "snooze", label: t("snooze2"), icon: Clock, keepOpen: true, onSelect: () => goSub("snooze") }]),
+            { key: "move", label: t("moveTo2"), icon: FolderInput, hint: "v", keepOpen: true, separatorBefore: true, onSelect: () => goSub("move") },
+            { key: "label", label: t("labelAs"), icon: Tag, hint: "l", keepOpen: true, onSelect: () => goSub("label") },
             RESTORE_FOLDERS.has(row.folder)
-              ? { key: "archive", label: t("moveToInbox"), icon: Inbox, onSelect: () => void moveRowsTo(targets, "inbox", "Moved to Inbox") }
-              : { key: "archive", label: "Archive", icon: Archive, hint: "e", onSelect: () => void moveRowsTo(targets, "archive", "Archived") },
+              ? { key: "archive", label: t("moveToInbox"), icon: Inbox, onSelect: () => void moveRowsTo(targets, "inbox", t("movedToInbox")) }
+              : { key: "archive", label: t("archive"), icon: Archive, hint: "e", onSelect: () => void moveRowsTo(targets, "archive", t("archived")) },
             ...(many
               ? []
               : [
                   {
                     key: "mute",
-                    label: muted ? "Unmute conversation" : "Mute conversation",
+                    label: muted ? t("unmuteConversation") : t("muteConversation"),
                     icon: BellOff,
                     onSelect: () => void toggleMuted(row.thread_id || row.id),
                   },
@@ -6246,14 +6332,14 @@ export function WebmailApp({
                         {
                           key: "doorbell",
                           label: isDoorbellSender(doorbellSenders, row.from_email)
-                            ? "Remove from Doorbell"
-                            : "Add sender to Doorbell",
+                            ? t("removeFromDoorbell")
+                            : t("addSenderToDoorbell"),
                           icon: BellRing,
                           onSelect: () => void toggleDoorbellSender(row.from_email.toLowerCase()),
                         },
                         {
                           key: "block",
-                          label: `Block ${row.from_name || row.from_email}`,
+                          label: t("blockSenderName", { name: row.from_name || row.from_email }),
                           icon: Ban,
                           onSelect: () => void blockSender(row, "block"),
                         },
@@ -6262,7 +6348,7 @@ export function WebmailApp({
                 ]),
             row.folder === "trash"
               ? { key: "delete", label: t("deleteForever"), icon: Trash2, danger: true, separatorBefore: true, onSelect: () => deleteForever(targets) }
-              : { key: "delete", label: many ? `Delete ${targets.length}` : "Delete", icon: Trash2, hint: "#", danger: true, separatorBefore: true, onSelect: () => void moveRowsTo(targets, "trash", "Moved to Trash") },
+              : { key: "delete", label: many ? t("deleteLength", { length: targets.length }) : t("delete"), icon: Trash2, hint: "#", danger: true, separatorBefore: true, onSelect: () => void moveRowsTo(targets, "trash", t("movedToTrash")) },
           ];
           return (
             <RowContextMenu x={rowMenu.x} y={rowMenu.y} items={items} onClose={closeRowMenu}>
@@ -6281,7 +6367,7 @@ export function WebmailApp({
                       className="w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-left cursor-pointer hover:bg-[var(--env-row-hover)] focus-visible:bg-[var(--env-row-hover)] outline-none"
                     >
                       <Clock className="h-4 w-4 opacity-70" />
-                      <span className="flex-1">{choice.label}</span>
+                      <span className="flex-1">{t(SNOOZE_NAMES[choice.id])}</span>
                       <span className="text-[11px] text-[var(--env-muted)]">
                         {formatChoiceTime(choice.at, new Date(), timeFormat !== "24h")}
                       </span>
@@ -6313,7 +6399,7 @@ export function WebmailApp({
                   inline
                   onMove={(target, name) => {
                     closeRowMenu();
-                    void moveRowsTo(targets, target, `Moved to ${name}`);
+                    void moveRowsTo(targets, target, t("movedToFolder", { folder: name }));
                   }}
                   onToggleLabel={(labelId, apply, name) => {
                     closeRowMenu();

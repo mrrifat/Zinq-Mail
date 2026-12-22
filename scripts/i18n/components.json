@@ -10,6 +10,31 @@
     "file": "src/components/ComposeModal.tsx"
   },
   {
+    "namespace": "webmail",
+    "component": "FilesView",
+    "file": "src/components/FilesView.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "SubscriptionsView",
+    "file": "src/components/SubscriptionsView.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "LabelFilterModal",
+    "file": "src/components/LabelFilterModal.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "AiCleanupModal",
+    "file": "src/components/AiCleanupModal.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "MovePicker",
+    "file": "src/components/MovePicker.tsx"
+  },
+  {
     "namespace": "reader",
     "component": "EmailBody",
     "file": "src/components/EmailBody.tsx"
