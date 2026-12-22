@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Star, Users, Clock } from "lucide-react";
+import { Star, Users, Clock, X } from "lucide-react";
 import { mayAcceptSuggestion } from "@/lib/mail/recipient-suggest";
 
 interface Suggestion {
@@ -110,7 +110,30 @@ export function EmailAutocompleteInput({
     setOpen(false);
   }
 
+  // Finished addresses show as chips; the box holds only the one being typed.
+  const chips = parts.slice(0, -1).map((p) => p.trim()).filter(Boolean);
+  const chipPrefix = chips.length ? `${chips.join(", ")}, ` : "";
+  const typing = (parts[parts.length - 1] || "").replace(/^\s+/, "");
+  const setTyping = (next: string) => onChange(chipPrefix + next);
+  const removeChip = (i: number) => {
+    const rest = chips.filter((_, j) => j !== i);
+    onChange((rest.length ? `${rest.join(", ")}, ` : "") + typing);
+  };
+  const looksLikeEmail = (s: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$|<[^\s@<>]+@[^\s@<>]+>$/.test(s.trim());
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Backspace" && !typing && chips.length) {
+      e.preventDefault();
+      removeChip(chips.length - 1);
+      return;
+    }
+    const suggestionWins =
+      open && suggestions[activeIndex] && mayAcceptSuggestion(currentToken, suggestions[activeIndex], choseWithArrowsRef.current);
+    if ((e.key === " " || (e.key === "Enter" && !suggestionWins)) && looksLikeEmail(typing)) {
+      e.preventDefault();
+      setTyping(`${typing.trim()}, `);
+      return;
+    }
     if (!open || suggestions.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -136,23 +159,50 @@ export function EmailAutocompleteInput({
   }
 
   return (
-    <div ref={containerRef} className="relative flex-1 min-w-0">
+    <div ref={containerRef} className="relative flex-1 min-w-0 flex flex-wrap items-center gap-1">
+      {chips.map((chip, i) => (
+        <span
+          key={`${chip}-${i}`}
+          className={`inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pl-2.5 pr-1 text-[12.5px] ${
+            looksLikeEmail(chip)
+              ? "bg-[var(--env-row-hover)] text-[var(--env-text)]"
+              : "bg-[#FEE2E2] text-[#991B1B]"
+          }`}
+          title={chip}
+        >
+          <span className="truncate">{chip}</span>
+          <button
+            type="button"
+            onClick={() => removeChip(i)}
+            aria-label={`Remove ${chip}`}
+            className="rounded-full p-0.5 opacity-60 hover:opacity-100 cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      ))}
       <input
         ref={inputRef}
         type="text"
-        value={value}
+        inputMode="email"
+        autoCapitalize="none"
+        spellCheck={false}
+        value={typing}
         aria-label={ariaLabel}
         onFocus={() => {
           if (!quietFocusRef.current) setOpen(true);
         }}
+        onBlur={() => {
+          if (looksLikeEmail(typing)) setTyping(`${typing.trim()}, `);
+        }}
         onChange={(e) => {
-          onChange(e.target.value);
+          setTyping(e.target.value);
           choseWithArrowsRef.current = false;
           setOpen(true);
         }}
         onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        className={className}
+        placeholder={chips.length ? "" : placeholder}
+        className={`${(className || "").replace(/\bw-full\b/, "")} min-w-[8rem] flex-1`}
         autoComplete="off"
       />
       {open && suggestions.length > 0 && (
