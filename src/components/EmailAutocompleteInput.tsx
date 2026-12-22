@@ -2,7 +2,9 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Star, Users, Clock, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { mayAcceptSuggestion } from "@/lib/mail/recipient-suggest";
+import { parseRecipients, recipientAddress, splitRecipients } from "@/lib/mail/recipients";
 
 interface Suggestion {
   email: string;
@@ -31,6 +33,7 @@ export function EmailAutocompleteInput({
   ariaLabel,
   focusOnMount = false,
 }: EmailAutocompleteInputProps) {
+  const t = useTranslations("compose");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -51,7 +54,7 @@ export function EmailAutocompleteInput({
   const abortRef = useRef<AbortController | null>(null);
 
   // Extract the current token after the last comma/semicolon
-  const parts = value.split(/[,;]/);
+  const parts = splitRecipients(value);
   const currentToken = (parts[parts.length - 1] || "").trim();
 
   useEffect(() => {
@@ -119,7 +122,7 @@ export function EmailAutocompleteInput({
     const rest = chips.filter((_, j) => j !== i);
     onChange((rest.length ? `${rest.join(", ")}, ` : "") + typing);
   };
-  const looksLikeEmail = (s: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$|<[^\s@<>]+@[^\s@<>]+>$/.test(s.trim());
+  const looksLikeEmail = (s: string) => Boolean(recipientAddress(s));
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Backspace" && !typing && chips.length) {
@@ -174,7 +177,7 @@ export function EmailAutocompleteInput({
           <button
             type="button"
             onClick={() => removeChip(i)}
-            aria-label={`Remove ${chip}`}
+            aria-label={t("removeRecipient", { name: chip })}
             className="rounded-full p-0.5 opacity-60 hover:opacity-100 cursor-pointer"
           >
             <X className="h-3 w-3" />
@@ -191,6 +194,15 @@ export function EmailAutocompleteInput({
         aria-label={ariaLabel}
         onFocus={() => {
           if (!quietFocusRef.current) setOpen(true);
+        }}
+        onPaste={(e) => {
+          // A pasted list (from a spreadsheet, a signature or another email) becomes chips.
+          const text = e.clipboardData.getData("text/plain").replace(/[\r\t]+/g, "\n");
+          const { valid, invalid } = parseRecipients(text);
+          if (valid.length < 2 || typing) return;
+          e.preventDefault();
+          onChange(`${chipPrefix}${[...valid, ...invalid].join(", ")}, `);
+          setOpen(false);
         }}
         onBlur={() => {
           if (looksLikeEmail(typing)) setTyping(`${typing.trim()}, `);

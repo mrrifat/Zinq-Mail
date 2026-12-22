@@ -306,7 +306,14 @@
     "noSignature": "No signature",
     "noBookingPage": "You don't have a booking page yet. Set one up now?",
     "bookATimeWithMe": "Book a time with me",
-    "draftSavedAt": "Saved {time}"
+    "draftSavedAt": "Saved {time}",
+    "enterRecipient": "Enter at least one email address",
+    "checkRecipients": "Check this address before sending: {list}",
+    "waitForUpload": "Wait for the file upload to finish, then send.",
+    "stillAddingFiles": "Still adding the forwarded files. Send again in a moment.",
+    "networkErrorSending": "Could not send. Check your connection and try again.",
+    "couldNotSend": "Could not send this email",
+    "removeRecipient": "Remove {name}"
   },
   "reader": {
     "seeWhoWasTrackingThis": "See who was tracking this email",

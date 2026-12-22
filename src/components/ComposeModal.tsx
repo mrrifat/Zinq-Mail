@@ -63,6 +63,7 @@ import {
 import { signatureHtml, type SignatureDesign } from "@/lib/mail/signature-design";
 import { AiWriterPanel, splitComposeBody, useAiWriterStatus } from "./AiWriterPanel";
 import { EmailAutocompleteInput } from "./EmailAutocompleteInput";
+import { parseRecipients } from "@/lib/mail/recipients";
 import { VisualEditor, type FormatKind, type VisualEditorHandle } from "./VisualEditor";
 import { OWN_END, OWN_START, extractOwnHtml } from "@/lib/mail/rich-html";
 import type { EmailTemplateItem } from "@/lib/types";
@@ -145,10 +146,7 @@ interface AttachmentDraft {
 }
 
 function parseEmailList(raw: string): string[] {
-  return raw
-    .split(/[,;\s]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.includes("@"));
+  return parseRecipients(raw).valid;
 }
 
 function nextSchedulePresets(): Array<{ label: string; iso: string }> {
@@ -798,15 +796,21 @@ export function ComposeModal({
     return withImages ? applyInlineImagesHtml(html, inlineImages) : html;
   }
 
+  /** A plain send or schedule. Forgets an earlier "Send & archive" that didn't go out. */
+  function sendNow(sendAt?: string) {
+    archiveAfterRef.current = false;
+    void handleSubmit(false, sendAt);
+  }
+
   async function handleSubmit(isDraft = false, sendAt?: string, skipChecks = false) {
     setError("");
     setSendCheck(null);
     if (!isDraft && bigUploadsRef.current.some((u) => !u.cancelled)) {
-      setError("Wait for the file upload to finish, then send.");
+      setError(t("waitForUpload"));
       return;
     }
     if (!isDraft && loadingForwardFiles) {
-      setError("Still adding the forwarded files. Send again in a moment.");
+      setError(t("stillAddingFiles"));
       return;
     }
     const toList = parseEmailList(to);
@@ -814,8 +818,13 @@ export function ComposeModal({
       setError(t("protectNeedsPassword"));
       return;
     }
+    const notAddresses = [to, cc, bcc].flatMap((v) => parseRecipients(v).invalid);
+    if (!isDraft && notAddresses.length > 0) {
+      setError(t("checkRecipients", { list: notAddresses.join(", ") }));
+      return;
+    }
     if (!isDraft && toList.length === 0) {
-      setError("Please enter at least one valid recipient email");
+      setError(t("enterRecipient"));
       return;
     }
     if (!isDraft && !skipChecks) {
@@ -868,7 +877,7 @@ export function ComposeModal({
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to send email");
+        setError(data.error || t("couldNotSend"));
         return;
       }
       if (!isDraft && archiveAfterRef.current && initial?.threadId) onArchiveThread?.(initial.threadId);
@@ -899,7 +908,7 @@ export function ComposeModal({
         }
       }
     } catch {
-      setError("Network error while sending");
+      setError(t("networkErrorSending"));
     } finally {
       archiveAfterRef.current = false;
       setSending(false);
@@ -1123,7 +1132,7 @@ export function ComposeModal({
                 placeholder={t("writeYourMessage")}
                 linkPrompt={t("insertLink")}
                 onPasteFiles={(files) => void insertPictures(files)}
-                onSubmitShortcut={() => void handleSubmit(false)}
+                onSubmitShortcut={() => sendNow()}
               />
               {sigPreviewHtml && (
                 <SignaturePreview html={sigPreviewHtml} onRemove={() => setBody(shownBody)} label={t("removeSignature")} />
@@ -1152,7 +1161,7 @@ export function ComposeModal({
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();
-                void handleSubmit(false);
+                sendNow();
                 return;
               }
               if (e.key === " " || e.key === "Enter") {
@@ -1538,7 +1547,7 @@ export function ComposeModal({
                 <button
                   type="button"
                   disabled={sending}
-                  onClick={() => handleSubmit(false)}
+                  onClick={() => sendNow()}
                   title={t("sendCtrlEnter")}
                   className="h-9 px-3.5 rounded-l-md btn-zinq-primary text-[13px] font-medium flex items-center gap-1.5 transition cursor-pointer"
                 >
@@ -1588,7 +1597,7 @@ export function ComposeModal({
                     {showTheirTime && theirMorning && (
                       <button
                         type="button"
-                        onClick={() => void handleSubmit(false, theirMorning.toISOString())}
+                        onClick={() => sendNow(theirMorning.toISOString())}
                         className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer"
                       >
                         <span className="flex items-center gap-1.5">
@@ -1602,7 +1611,7 @@ export function ComposeModal({
                       <button
                         key={preset.label}
                         type="button"
-                        onClick={() => void handleSubmit(false, preset.iso)}
+                        onClick={() => sendNow(preset.iso)}
                         className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer"
                       >
                         {preset.label}
@@ -1621,7 +1630,7 @@ export function ComposeModal({
                         onClick={() => {
                           const dt = new Date(customSendAt);
                           if (!Number.isNaN(dt.getTime())) {
-                            void handleSubmit(false, dt.toISOString());
+                            sendNow(dt.toISOString());
                           }
                         }}
                         className="w-full py-1.5 rounded-md btn-zinq-primary text-xs font-medium cursor-pointer"
