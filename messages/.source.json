@@ -319,6 +319,11 @@
     "reader.emailContent": "Email content",
     "reader.hideEarlierMessages": "Hide earlier messages",
     "reader.showEarlierMessages": "Show earlier messages",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate",
     "settings.askForAnotherAddress": "Ask for another address",
     "settings.needAnExtraAddressThat": "Need an extra address that lands in this mailbox? Send the request to your admin. It starts working as soon as they approve it.",
     "settings.addressName": "Address name",
@@ -1184,12 +1189,7 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
-    "reader.betterTranslation": "Better translation",
-    "reader.betterWorking": "Improving translation… {percent}%",
-    "reader.betterTooLong": "This email is too long for the better translation.",
-    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
-    "reader.betterHint": "Slower, but more accurate"
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
   },
   "ar": {
     "webmail.newMessage": "New message",
@@ -1511,6 +1511,11 @@
     "reader.emailContent": "Email content",
     "reader.hideEarlierMessages": "Hide earlier messages",
     "reader.showEarlierMessages": "Show earlier messages",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate",
     "settings.askForAnotherAddress": "Ask for another address",
     "settings.needAnExtraAddressThat": "Need an extra address that lands in this mailbox? Send the request to your admin. It starts working as soon as they approve it.",
     "settings.addressName": "Address name",
@@ -2376,12 +2381,7 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
-    "reader.betterTranslation": "Better translation",
-    "reader.betterWorking": "Improving translation… {percent}%",
-    "reader.betterTooLong": "This email is too long for the better translation.",
-    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
-    "reader.betterHint": "Slower, but more accurate"
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
   },
   "es": {
     "webmail.newMessage": "New message",
@@ -2703,6 +2703,11 @@
     "reader.emailContent": "Email content",
     "reader.hideEarlierMessages": "Hide earlier messages",
     "reader.showEarlierMessages": "Show earlier messages",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate",
     "settings.askForAnotherAddress": "Ask for another address",
     "settings.needAnExtraAddressThat": "Need an extra address that lands in this mailbox? Send the request to your admin. It starts working as soon as they approve it.",
     "settings.addressName": "Address name",
@@ -3568,12 +3573,7 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
-    "reader.betterTranslation": "Better translation",
-    "reader.betterWorking": "Improving translation… {percent}%",
-    "reader.betterTooLong": "This email is too long for the better translation.",
-    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
-    "reader.betterHint": "Slower, but more accurate"
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
   },
   "fr": {
     "webmail.newMessage": "New message",
@@ -3895,6 +3895,11 @@
     "reader.emailContent": "Email content",
     "reader.hideEarlierMessages": "Hide earlier messages",
     "reader.showEarlierMessages": "Show earlier messages",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate",
     "settings.askForAnotherAddress": "Ask for another address",
     "settings.needAnExtraAddressThat": "Need an extra address that lands in this mailbox? Send the request to your admin. It starts working as soon as they approve it.",
     "settings.addressName": "Address name",
@@ -4760,12 +4765,7 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
-    "reader.betterTranslation": "Better translation",
-    "reader.betterWorking": "Improving translation… {percent}%",
-    "reader.betterTooLong": "This email is too long for the better translation.",
-    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
-    "reader.betterHint": "Slower, but more accurate"
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
   },
   "pt": {
     "webmail.newMessage": "New message",
@@ -5087,6 +5087,11 @@
     "reader.emailContent": "Email content",
     "reader.hideEarlierMessages": "Hide earlier messages",
     "reader.showEarlierMessages": "Show earlier messages",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate",
     "settings.askForAnotherAddress": "Ask for another address",
     "settings.needAnExtraAddressThat": "Need an extra address that lands in this mailbox? Send the request to your admin. It starts working as soon as they approve it.",
     "settings.addressName": "Address name",
@@ -5952,12 +5957,7 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
-    "reader.betterTranslation": "Better translation",
-    "reader.betterWorking": "Improving translation… {percent}%",
-    "reader.betterTooLong": "This email is too long for the better translation.",
-    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
-    "reader.betterHint": "Slower, but more accurate"
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
   },
   "de": {
     "webmail.newMessage": "New message",
@@ -6279,6 +6279,11 @@
     "reader.emailContent": "Email content",
     "reader.hideEarlierMessages": "Hide earlier messages",
     "reader.showEarlierMessages": "Show earlier messages",
+    "reader.betterTranslation": "Better translation",
+    "reader.betterWorking": "Improving translation… {percent}%",
+    "reader.betterTooLong": "This email is too long for the better translation.",
+    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
+    "reader.betterHint": "Slower, but more accurate",
     "settings.askForAnotherAddress": "Ask for another address",
     "settings.needAnExtraAddressThat": "Need an extra address that lands in this mailbox? Send the request to your admin. It starts working as soon as they approve it.",
     "settings.addressName": "Address name",
@@ -7144,12 +7149,7 @@
     "emails.announcement.prefixMaintenance": "Planned maintenance",
     "emails.announcement.prefixInfo": "News from Zinq Mail",
     "emails.announcement.actionStatus": "See service status",
-    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself.",
-    "reader.betterTranslation": "Better translation",
-    "reader.betterWorking": "Improving translation… {percent}%",
-    "reader.betterTooLong": "This email is too long for the better translation.",
-    "reader.betterBusy": "The better translation is busy. Try again in a minute.",
-    "reader.betterHint": "Slower, but more accurate"
+    "emails.announcement.sentBecause": "You got this message because you have a Zinq Mail mailbox. It was placed in your inbox by Zinq Mail itself."
   },
   "_version": 2
 }
