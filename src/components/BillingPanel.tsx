@@ -16,6 +16,12 @@ interface PlanOption {
   available: { yearly: boolean; monthly: boolean; once?: boolean };
 }
 
+/** What a plan adds besides size. Keep in step with BRANDING_PLANS and getEnterpriseStatus. */
+const PLAN_EXTRAS: Partial<Record<PlanOption["id"], string[]>> = {
+  business: ["Your own logo and colour", "Sign in at mail.yourcompany.com"],
+  scale: ["Everything in Business", "Single sign-on", "Audit log", "Retention and legal hold", "Security reports"],
+};
+
 interface BillingInfo {
   access: {
     state: "exempt" | "trialing" | "trial_expired" | "active" | "past_due" | "canceled";
@@ -268,6 +274,9 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
                     <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />Up to {p.maxMailboxes} mailboxes</li>
                     <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{p.maxDomains < 0 ? "Unlimited" : p.maxDomains} domain{p.maxDomains === 1 ? "" : "s"}</li>
                     <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{storage(p.pooledStorageBytes)} pooled storage</li>
+                    {(PLAN_EXTRAS[p.id] ?? []).map((f) => (
+                      <li key={f} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />{f}</li>
+                    ))}
                   </ul>
                   <button
                     type="button"
