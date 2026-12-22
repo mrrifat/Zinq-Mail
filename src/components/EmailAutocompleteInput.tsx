@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Star, Users, Clock } from "lucide-react";
+import { mayAcceptSuggestion } from "@/lib/mail/recipient-suggest";
 
 interface Suggestion {
   email: string;
@@ -18,6 +19,8 @@ interface EmailAutocompleteInputProps {
   placeholder?: string;
   className?: string;
   ariaLabel?: string;
+  /** Puts the cursor here when the field appears, without opening the suggestions. */
+  focusOnMount?: boolean;
 }
 
 export function EmailAutocompleteInput({
@@ -26,11 +29,25 @@ export function EmailAutocompleteInput({
   placeholder,
   className,
   ariaLabel,
+  focusOnMount = false,
 }: EmailAutocompleteInputProps) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const quietFocusRef = useRef(false);
+  // True once the arrow keys moved through the current list.
+  const choseWithArrowsRef = useRef(false);
+
+  useEffect(() => {
+    if (!focusOnMount) return;
+    quietFocusRef.current = true;
+    inputRef.current?.focus();
+    quietFocusRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const abortRef = useRef<AbortController | null>(null);
 
   // Extract the current token after the last comma/semicolon
@@ -61,6 +78,7 @@ export function EmailAutocompleteInput({
         );
         setSuggestions(filtered);
         setActiveIndex(0);
+        choseWithArrowsRef.current = false;
       } catch {
         // Ignore aborted requests
       }
@@ -96,16 +114,21 @@ export function EmailAutocompleteInput({
     if (!open || suggestions.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
+      choseWithArrowsRef.current = true;
       setActiveIndex((prev) => (prev + 1) % suggestions.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
+      choseWithArrowsRef.current = true;
       setActiveIndex(
         (prev) => (prev - 1 + suggestions.length) % suggestions.length
       );
     } else if (e.key === "Enter" || e.key === "Tab") {
-      if (suggestions[activeIndex]) {
+      const picked = suggestions[activeIndex];
+      if (picked && mayAcceptSuggestion(currentToken, picked, choseWithArrowsRef.current)) {
         e.preventDefault();
-        selectSuggestion(suggestions[activeIndex]);
+        selectSuggestion(picked);
+      } else {
+        setOpen(false);
       }
     } else if (e.key === "Escape") {
       setOpen(false);
@@ -115,12 +138,16 @@ export function EmailAutocompleteInput({
   return (
     <div ref={containerRef} className="relative flex-1 min-w-0">
       <input
+        ref={inputRef}
         type="text"
         value={value}
         aria-label={ariaLabel}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          if (!quietFocusRef.current) setOpen(true);
+        }}
         onChange={(e) => {
           onChange(e.target.value);
+          choseWithArrowsRef.current = false;
           setOpen(true);
         }}
         onKeyDown={handleKeyDown}
