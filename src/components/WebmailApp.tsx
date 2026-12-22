@@ -4153,7 +4153,7 @@ export function WebmailApp({
                       {(
                         [
                           ["all", t("all")],
-                          ["open", t("open")],
+                          ["open", t("statusOpen")],
                           ["pending", t("pending")],
                           ["resolved", t("resolved")],
                         ] as const
@@ -4855,7 +4855,7 @@ export function WebmailApp({
                       {(
                         [
                           ["all", t("all")],
-                          ["open", t("open")],
+                          ["open", t("statusOpen")],
                           ["pending", t("pending")],
                           ["resolved", t("resolved")],
                         ] as const
