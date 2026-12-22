@@ -142,6 +142,9 @@ class BetterEngine:
         self.wake = threading.Condition()
         self.worker: threading.Thread | None = None
         self.model: Any = None
+        # Set while no quick translation is running; readers wait for those, so they go first.
+        self.quiet = threading.Event()
+        self.quiet.set()
 
     def ask(self, key: str, size: int, work: Callable[[Job], dict[str, str]]) -> dict[str, Any]:
         """Start the work, or report on it when it is already known."""
@@ -244,6 +247,7 @@ class BetterEngine:
                 job.check()
                 marked = mark(part)
                 if marked not in known:
+                    self.quiet.wait(timeout=5)
                     reply = self.generate(marked, target_name)
                     good = unmark(reply, set(part.keys) - {0}) if reply else None
                     if good and not same_addresses(part.text, "".join(t for t, _ in good)):

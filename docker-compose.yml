@@ -271,8 +271,8 @@ services:
       context: ./deploy/translate
     container_name: zinq-libretranslate
     restart: unless-stopped
-    mem_limit: 3500m
-    cpus: 4
+    mem_limit: 4500m
+    cpus: 5
     # Mail comes first when the processor is busy.
     cpu_shares: 256
     environment:

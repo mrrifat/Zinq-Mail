@@ -661,6 +661,7 @@ def better_response(req: TranslateRequest, source: str, target: str) -> dict[str
     if job and not job.drafted:
         # The quick translation is there at once; better paragraphs replace it one by one.
         job.drafted = True
+        better_engine.quiet.clear()
         try:
             def draft(runs: list[Run], src: str, tgt: str) -> list[list[Piece]]:
                 job.draft = translate_runs(runs, src, tgt)
@@ -672,6 +673,8 @@ def better_response(req: TranslateRequest, source: str, target: str) -> dict[str
             job.partial = text
         except HTTPException:
             pass  # No quick model for this language, or it is still being prepared.
+        finally:
+            better_engine.quiet.set()
         state = better_engine.report(job)
         if "result" in state:
             return dict(state["result"])
