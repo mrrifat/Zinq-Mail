@@ -914,7 +914,7 @@ export function ComposeModal({
         borderColor: "var(--env-card-border)",
         ...(phoneView && !minimized ? { top: phoneView.top, height: phoneView.height } : {}),
       }}
-      className={`zinq-popover origin-bottom-right fixed z-50 border shadow-[0_8px_24px_rgba(17,24,39,0.12)] flex flex-col overflow-hidden text-[#111827] dark:text-[#EEF1EA] ${
+      className={`zinq-popover origin-bottom-right fixed z-50 border sl-shadow-float flex flex-col overflow-hidden text-[#111827] dark:text-[#EEF1EA] ${
         expanded
           ? "inset-0 md:inset-6 md:rounded-xl"
           : minimized
@@ -987,7 +987,7 @@ export function ComposeModal({
             title={t("closeAndSaveDraft")}
             aria-label={t("close")}
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>
         </div>
       </div>
@@ -1085,7 +1085,7 @@ export function ComposeModal({
           </div>
 
           {error && (
-            <div role="alert" className="mx-4 mt-2 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 text-xs text-red-600 dark:text-red-400">
+            <div role="alert" className="mx-4 mt-2 px-3 py-1.5 rounded-lg bg-red-500/10 text-xs text-red-800 dark:text-red-300">
               {error}
             </div>
           )}
@@ -1364,11 +1364,11 @@ export function ComposeModal({
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => editorRef.current?.format(kind)}
-                      className="shrink-0 p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      className="shrink-0 p-1.5 rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                       title={t(label)}
                       aria-label={t(label)}
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
                     </button>
                   ))}
                   <select
@@ -1376,7 +1376,7 @@ export function ComposeModal({
                     title={t("font")}
                     value=""
                     onChange={(e) => e.target.value && editorRef.current?.style("font", e.target.value)}
-                    className="shrink-0 h-7 rounded-md border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
+                    className="shrink-0 h-7 rounded-lg border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
                   >
                     <option value="">{t("font")}</option>
                     <option value="Arial, Helvetica, sans-serif">{t("sans")}</option>
@@ -1389,7 +1389,7 @@ export function ComposeModal({
                     title={t("textSize")}
                     value=""
                     onChange={(e) => e.target.value && editorRef.current?.style("size", e.target.value)}
-                    className="shrink-0 h-7 rounded-md border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
+                    className="shrink-0 h-7 rounded-lg border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
                   >
                     <option value="">{t("textSize")}</option>
                     <option value="2">{t("sizeSmall")}</option>
@@ -1409,11 +1409,11 @@ export function ComposeModal({
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => setFormatMenu((m) => (m === menu ? "" : menu))}
                       aria-expanded={formatMenu === menu}
-                      className="shrink-0 p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      className="shrink-0 p-1.5 rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                       title={t(label)}
                       aria-label={t(label)}
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
                     </button>
                   ))}
                 </>
@@ -1422,11 +1422,11 @@ export function ComposeModal({
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => void insertBookingLink()}
-                className="shrink-0 p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="shrink-0 p-1.5 rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                 title={t("insertBookingLink")}
                 aria-label={t("insertBookingLink")}
               >
-                <CalendarPlus className="h-3.5 w-3.5" />
+                <CalendarPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
               {signatures.length > 0 && (
                 <select
@@ -1434,7 +1434,7 @@ export function ComposeModal({
                   title={t("signature")}
                   value={activeSignatureId}
                   onChange={(e) => chooseSignature(e.target.value)}
-                  className="shrink-0 h-7 max-w-[9rem] rounded-md border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
+                  className="shrink-0 h-7 max-w-[9rem] rounded-lg border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
                 >
                   <option value="">{t("noSignature")}</option>
                   {signatures.map((sig) => (
@@ -1449,11 +1449,11 @@ export function ComposeModal({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setFormatMenu((m) => (m === "emoji" ? "" : "emoji"))}
                 aria-expanded={formatMenu === "emoji"}
-                className="shrink-0 p-1.5 rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="shrink-0 p-1.5 rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                 title={t("emoji")}
                 aria-label={t("emoji")}
               >
-                <Smile className="h-3.5 w-3.5" />
+                <Smile className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
               <input
                 ref={pictureInputRef}
@@ -1565,7 +1565,7 @@ export function ComposeModal({
                       backgroundColor: "var(--env-card-bg)",
                       borderColor: "var(--env-card-border)",
                     }}
-                    className="absolute left-0 bottom-full mb-2 w-64 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-2 z-50 space-y-1"
+                    className="absolute left-0 bottom-full mb-2 w-64 rounded-lg border sl-shadow-float p-2 z-50 space-y-1"
                   >
                     {initial?.threadId && onArchiveThread && (
                       <button
@@ -1576,7 +1576,7 @@ export function ComposeModal({
                         }}
                         className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer flex items-center gap-1.5"
                       >
-                        <Archive className="h-3.5 w-3.5 text-[var(--env-muted)]" />
+                        <Archive className="h-3.5 w-3.5 text-[var(--env-muted)]" strokeWidth={1.75} />
                         {t("sendAndArchive")}
                       </button>
                     )}
@@ -1761,7 +1761,7 @@ export function ComposeModal({
                       backgroundColor: "var(--env-card-bg)",
                       borderColor: "var(--env-card-border)",
                     }}
-                    className="absolute left-0 bottom-full mb-2 w-72 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-2 z-50 space-y-1.5"
+                    className="absolute left-0 bottom-full mb-2 w-72 rounded-lg border sl-shadow-float p-2 z-50 space-y-1.5"
                   >
                     {selectedSharedAddress && (
                       <>
@@ -1866,9 +1866,9 @@ function SignaturePreview({ html, onRemove, label }: { html: string; onRemove: (
         onClick={onRemove}
         aria-label={label}
         title={label}
-        className="absolute right-1.5 top-1.5 rounded-full p-1 text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] cursor-pointer"
+        className="absolute right-1.5 top-1.5 rounded-full p-1 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)] cursor-pointer"
       >
-        <X className="h-3.5 w-3.5" />
+        <X className="h-3.5 w-3.5" strokeWidth={1.75} />
       </button>
     </div>
   );

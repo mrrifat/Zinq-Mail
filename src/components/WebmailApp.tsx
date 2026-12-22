@@ -4572,7 +4572,7 @@ export function WebmailApp({
                                 className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10"
                                 title={RESTORE_FOLDERS.has(msg.folder) ? t("moveToInbox") : t("archive")}
                               >
-                                {RESTORE_FOLDERS.has(msg.folder) ? <Inbox className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+                                {RESTORE_FOLDERS.has(msg.folder) ? <Inbox className="h-3.5 w-3.5" strokeWidth={1.75} /> : <Archive className="h-3.5 w-3.5" strokeWidth={1.75} />}
                               </button>
                               <button
                                 type="button"

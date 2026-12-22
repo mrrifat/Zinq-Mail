@@ -166,7 +166,7 @@ export function EmailAutocompleteInput({
           className={`inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pl-2.5 pr-1 text-[12.5px] ${
             looksLikeEmail(chip)
               ? "bg-[var(--env-row-hover)] text-[var(--env-text)]"
-              : "bg-[#FEE2E2] text-[#991B1B]"
+              : "bg-red-500/10 text-red-800 dark:text-red-300"
           }`}
           title={chip}
         >
