@@ -7,6 +7,7 @@ import {
   IMAP_PROVIDER_PRESETS,
   runImapMigration,
 } from "@/lib/mail/imap-migrator";
+import { isMicrosoftImportReady } from "@/lib/mail/microsoft-import";
 import { assertPublicHostAsync } from "@/lib/ssrf";
 
 const startSchema = z.object({
@@ -38,7 +39,7 @@ export async function GET() {
     )
     .all(user.org_id);
 
-  return NextResponse.json({ jobs, presets: IMAP_PROVIDER_PRESETS });
+  return NextResponse.json({ jobs, presets: IMAP_PROVIDER_PRESETS, microsoftReady: isMicrosoftImportReady() });
 }
 
 export async function POST(req: NextRequest) {
@@ -52,6 +53,14 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Missing required IMAP migration fields" },
+      { status: 400 }
+    );
+  }
+
+  // Exchange Online refuses passwords; those imports start at /microsoft/start.
+  if (parsed.data.provider === "m365" || /(^|\.)(office365|outlook)\.com$/i.test(parsed.data.host)) {
+    return NextResponse.json(
+      { error: "Microsoft no longer accepts passwords here. Choose Microsoft 365 and sign in with Microsoft." },
       { status: 400 }
     );
   }

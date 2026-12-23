@@ -481,6 +481,7 @@ max_age: 86400`,
         title: "Moving mail in and out",
         paragraphs: [
           "The migration tool in /admin copies mail from Gmail, Microsoft 365 or any IMAP server. If it stops partway, it picks up where it left off, and it skips messages it has already copied, so you can run it again safely.",
+          "For Microsoft 365, enter the old address and choose Sign in with Microsoft. Sign in as that mailbox, or as an admin who has full access to it. Your Microsoft 365 admin may have to approve Zinq Mail the first time.",
           "Anyone can download all their mail as one .mbox file from Settings > Import & export. Deleted mail isn't included.",
         ],
       },

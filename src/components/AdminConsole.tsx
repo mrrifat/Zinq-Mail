@@ -275,7 +275,13 @@ function EmptyState({ icon: Icon, title, text, action }: { icon: React.ElementTy
 
 export function AdminConsole() {
   const [tab, setTab] = useState<Tab>(() =>
-    typeof window !== "undefined" && window.location.search.includes("billing=") ? "billing" : "overview"
+    typeof window === "undefined"
+      ? "overview"
+      : window.location.search.includes("billing=")
+        ? "billing"
+        : window.location.search.includes("import=")
+          ? "import"
+          : "overview"
   );
   const [org, setOrg] = useState<OrgInfo | null>(null);
   const [edition, setEdition] = useState<string>("community");

@@ -24,6 +24,10 @@ x-zinq-env: &zinq-env
   TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-}
   # Browser webmail address when it differs from mail.<domain> (app.zinqmail.com).
   ZINQ_WEBMAIL_URL: ${ZINQ_WEBMAIL_URL:-}
+  # Microsoft sign-in for importing mail from Microsoft 365.
+  MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+  MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+  MICROSOFT_TENANT: ${MICROSOFT_TENANT:-}
   # Email translation: our own LibreTranslate container (mail stays on our server).
   LIBRETRANSLATE_URL: ${LIBRETRANSLATE_URL:-http://libretranslate:5000}
   LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}

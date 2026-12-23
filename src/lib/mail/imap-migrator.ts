@@ -29,7 +29,7 @@ export const IMAP_PROVIDER_PRESETS: ImapProviderPreset[] = [
     host: "outlook.office365.com",
     port: 993,
     secure: true,
-    hint: "Ensure IMAP access is enabled for the mailbox in Exchange Admin.",
+    hint: "Sign in with Microsoft. Passwords no longer work for Microsoft 365 mail import.",
   },
   {
     id: "zoho",
@@ -61,6 +61,8 @@ class SimpleImapClient {
   private rxBuffer = Buffer.alloc(0);
   private tagCounter = 0;
   private waiter: (() => void) | null = null;
+  /** Set once the connection can no longer be used; the caller has to reconnect. */
+  closed = false;
 
   async connect(host: string, port: number, secure: boolean): Promise<void> {
     await assertPublicHostAsync(host);
@@ -73,18 +75,16 @@ class SimpleImapClient {
             port,
             rejectUnauthorized: process.env.ZINQ_ALLOW_PRIVATE_FETCH !== "true",
           },
-          () => {
-            this.socket.off("error", onErr);
-            resolve();
-          }
+          () => resolve()
         );
       } else {
-        this.socket = net.createConnection({ host, port }, () => {
-          this.socket.off("error", onErr);
-          resolve();
-        });
+        this.socket = net.createConnection({ host, port }, () => resolve());
       }
+      // Stays attached: a socket error without a listener would stop the whole server.
       this.socket.on("error", onErr);
+      this.socket.on("close", () => {
+        this.closed = true;
+      });
       this.socket.setTimeout(30000);
     });
 
@@ -102,14 +102,20 @@ class SimpleImapClient {
   }
 
   private async waitMore(): Promise<void> {
+    if (this.closed) throw new Error("IMAP connection closed");
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.waiter = null;
+        this.socket.off("close", onClose);
+        // A late answer would be read as the reply to the next command.
+        this.closed = true;
+        this.socket.destroy();
         reject(new Error("IMAP server response timeout"));
       }, 25000);
 
       const onClose = () => {
         clearTimeout(timer);
+        this.waiter = null;
         reject(new Error("IMAP connection closed"));
       };
 
@@ -169,6 +175,12 @@ class SimpleImapClient {
         return { lines: [line], literals, status: "OK", statusLine: line };
       }
 
+      // A refused token sign-in can come as "+ <details>"; an empty line gets the final answer.
+      if (line.startsWith("+")) {
+        this.socket.write("\r\n");
+        continue;
+      }
+
       if (line.startsWith(`${tag} `)) {
         const rest = line.slice(tag.length + 1);
         const status = rest.startsWith("OK")
@@ -183,17 +195,20 @@ class SimpleImapClient {
   }
 
   async command(cmd: string): Promise<ParsedResponse> {
+    if (this.closed) throw new Error("IMAP connection closed");
     const tag = `m${++this.tagCounter}`;
     this.socket.write(`${tag} ${cmd}\r\n`);
     return this.readUntilTagged(tag);
   }
 
   async close() {
+    if (!this.socket) return;
     try {
-      await this.command("LOGOUT");
+      if (!this.closed) await this.command("LOGOUT");
     } catch {
       // ignore
     }
+    this.closed = true;
     this.socket.destroy();
   }
 }
@@ -215,10 +230,31 @@ function parseListFolders(lines: string[]): string[] {
   return Array.from(new Set(folders));
 }
 
-export interface RunImapMigrationInput {
-  jobId: string;
-  password: string;
+/** Exchange lists its calendar, contacts and similar folders over IMAP; they hold no mail. */
+export function isExchangeNonMailFolder(folder: string): boolean {
+  return /^(calendar|contacts|tasks|journal|notes|outbox|sync issues)(\/|$)/i.test(folder);
 }
+
+/** Base64 sign-in line for SASL XOAUTH2. */
+export function xoauth2(username: string, accessToken: string): string {
+  return Buffer.from(`user=${username}\x01auth=Bearer ${accessToken}\x01\x01`).toString("base64");
+}
+
+function microsoftRefusal(mailbox: string): string {
+  return `Microsoft did not open ${mailbox}. Check that you signed in as this mailbox, or as an admin with full access to it, and that IMAP is on for it in the Microsoft 365 admin center (Active users > the person > Mail > Manage email apps).`;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export type RunImapMigrationInput = {
+  jobId: string;
+  /** Waits between reconnect attempts, in milliseconds. */
+  retryDelays?: number[];
+} & (
+  | { password: string }
+  /** Microsoft 365: gives an access token that is valid now. */
+  | { getAccessToken: () => Promise<string> }
+);
 
 /**
  * Runs or resumes an IMAP migration job from `cursor_state` in `migration_jobs`.
@@ -259,19 +295,65 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
      WHERE id = ?`
   ).run(job.id);
 
-  const client = new SimpleImapClient();
+  const usesToken = "getAccessToken" in input;
+  const retryDelays = input.retryDelays ?? [2000, 10000, 30000];
+  let client = new SimpleImapClient();
+  let selectedFolder = "";
 
-  try {
+  const signIn = async () => {
+    client = new SimpleImapClient();
     await client.connect(job.host, job.port, Boolean(job.secure));
     const loginRes = await client.command(
-      `LOGIN ${quoteImap(job.username)} ${quoteImap(input.password)}`
+      usesToken
+        ? `AUTHENTICATE XOAUTH2 ${xoauth2(job.username, await input.getAccessToken())}`
+        : `LOGIN ${quoteImap(job.username)} ${quoteImap(input.password)}`
     );
     if (loginRes.status !== "OK") {
-      throw new Error(`IMAP login failed: ${loginRes.statusLine}`);
+      throw new Error(
+        usesToken ? microsoftRefusal(job.username) : `IMAP login failed: ${loginRes.statusLine}`
+      );
     }
+  };
 
-    const listRes = await client.command('LIST "" "*"');
-    const remoteFolders = parseListFolders(listRes.lines);
+  /**
+   * Sends a command and survives a dropped connection (long imports get cut
+   * off) and Exchange asking us to slow down. Throws when it can't recover, so
+   * the import stops at its last checkpoint instead of skipping messages.
+   */
+  const send = async (cmd: string): Promise<ParsedResponse> => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        if (client.closed) {
+          await client.close();
+          await signIn();
+          if (selectedFolder) {
+            const again = await client.command(`SELECT ${quoteImap(selectedFolder)}`);
+            if (again.status !== "OK") throw new Error(`Could not reopen folder ${selectedFolder}`);
+          }
+        }
+        const res = await client.command(cmd);
+        const backoff = res.status !== "OK" && res.statusLine.match(/throttled.*?backoff time:\s*(\d+)/i);
+        if (!backoff || attempt >= retryDelays.length) return res;
+        await sleep(Math.min(Number(backoff[1]), 60000));
+      } catch (err) {
+        if (!client.closed || attempt >= retryDelays.length) throw err;
+        await sleep(retryDelays[attempt]);
+      }
+    }
+  };
+
+  try {
+    await signIn();
+
+    const listRes = await send('LIST "" "*"');
+    if (listRes.status !== "OK") {
+      throw new Error(
+        usesToken ? microsoftRefusal(job.username) : `Could not list folders: ${listRes.statusLine}`
+      );
+    }
+    const remoteFolders = parseListFolders(listRes.lines).filter(
+      (f) => !usesToken || !isExchangeNonMailFolder(f)
+    );
     db.prepare(
       "UPDATE migration_jobs SET total_folders = ?, updated_at = datetime('now') WHERE id = ?"
     ).run(remoteFolders.length, job.id);
@@ -291,13 +373,15 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
         return;
       }
 
-      const selRes = await client.command(`SELECT ${quoteImap(remoteFolder)}`);
+      selectedFolder = "";
+      const selRes = await send(`SELECT ${quoteImap(remoteFolder)}`);
       if (selRes.status !== "OK") {
         completedFolders++;
         continue;
       }
+      selectedFolder = remoteFolder;
 
-      const searchRes = await client.command("UID SEARCH ALL");
+      const searchRes = await send("UID SEARCH ALL");
       const searchLine = searchRes.lines.find((l) => l.startsWith("* SEARCH"));
       const allUids = searchLine
         ? searchLine
@@ -329,10 +413,8 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
           return;
         }
 
+        const fetchRes = await send(`UID FETCH ${uid} (FLAGS BODY.PEEK[])`);
         try {
-          const fetchRes = await client.command(
-            `UID FETCH ${uid} (FLAGS BODY.PEEK[])`
-          );
           const rawBuf = fetchRes.literals[0];
           if (rawBuf && rawBuf.length > 0) {
             const flagsLine = fetchRes.lines.join(" ");

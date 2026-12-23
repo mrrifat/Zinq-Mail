@@ -64,7 +64,7 @@ const PRESETS = [
     label: "Microsoft 365",
     host: "outlook.office365.com",
     port: 993,
-    hint: "Ensure IMAP is enabled in Exchange Admin Center.",
+    hint: "Enter the old address, then sign in with Microsoft as that mailbox, or as an admin with full access to it. We never see the password.",
   },
   {
     id: "zoho" as const,
@@ -81,6 +81,17 @@ const PRESETS = [
     hint: "Enter your existing IMAP hostname (e.g. mail.yourdomain.com).",
   },
 ];
+
+/** What to say when Microsoft sends the admin back to /admin?import=<result>. */
+const MICROSOFT_RESULTS: Record<string, string> = {
+  started: "Signed in with Microsoft. The import has started.",
+  denied:
+    "Microsoft did not get approval. If it asked for an admin, have your Microsoft 365 admin sign in here once and approve Zinq Mail.",
+  refused: "Microsoft did not accept the sign-in. Please try again.",
+  expired: "The Microsoft sign-in took too long or was opened in another browser. Please try again.",
+  invalid: "Choose a mailbox and enter the full old email address, then try again.",
+  not_ready: "Microsoft 365 import is not set up on this server yet.",
+};
 
 export function MigrationPanel({
   users,
@@ -100,6 +111,10 @@ export function MigrationPanel({
   const [password, setPassword] = useState("");
   const [targetUserId, setTargetUserId] = useState(users[0]?.id || "");
   const [starting, setStarting] = useState(false);
+  const [microsoftReady, setMicrosoftReady] = useState(true);
+  const [microsoftResult] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("import") || ""
+  );
 
   // .mbox/.eml upload
   const [uploadUserId, setUploadUserId] = useState(users[0]?.id || "");
@@ -120,6 +135,7 @@ export function MigrationPanel({
     if (res.ok) {
       const data = await res.json();
       setJobs(data.jobs || []);
+      setMicrosoftReady(Boolean(data.microsoftReady));
     }
   }, []);
 
@@ -131,6 +147,11 @@ export function MigrationPanel({
     const t = setTimeout(() => void loadJobs(), 0);
     return () => clearTimeout(t);
   }, [loadJobs]);
+
+  // Keep the message on screen but not in the address, so a reload doesn't repeat it.
+  useEffect(() => {
+    if (microsoftResult) window.history.replaceState(null, "", window.location.pathname);
+  }, [microsoftResult]);
 
   useEffect(() => {
     const hasRunning = jobs.some((j) => j.status === "running" || j.status === "pending");
@@ -149,6 +170,14 @@ export function MigrationPanel({
 
   async function handleStartImap(e: React.FormEvent, resumeJob?: MigrationJobRow) {
     e.preventDefault();
+    if ((resumeJob?.provider ?? provider) === "m365") {
+      setStarting(true);
+      const query = resumeJob
+        ? new URLSearchParams({ resume: resumeJob.id })
+        : new URLSearchParams({ userId: effectiveTargetUserId, mailbox: username.trim() });
+      window.location.assign(`/api/admin/migrations/microsoft/start?${query}`);
+      return;
+    }
     if (!password) {
       onNotify("Enter the source IMAP password or App Password first.");
       return;
@@ -284,7 +313,14 @@ export function MigrationPanel({
           ))}
         </div>
 
-        <p className="text-xs text-[var(--env-muted)]">{activePreset.hint}</p>
+        <p className="text-xs text-[var(--env-muted)]">
+          {provider === "m365" && !microsoftReady ? MICROSOFT_RESULTS.not_ready : activePreset.hint}
+        </p>
+        {MICROSOFT_RESULTS[microsoftResult] && (
+          <p role="status" className="text-xs font-semibold text-[var(--env-text)]">
+            {MICROSOFT_RESULTS[microsoftResult]}
+          </p>
+        )}
 
         <div className="grid sm:grid-cols-3 gap-3">
           <ZinqSelect
@@ -297,51 +333,58 @@ export function MigrationPanel({
               label: `To: ${u.email}`,
             }))}
           />
-          <input
-            required
-            value={host}
-            onChange={(e) => setHost(e.target.value)}
-            placeholder="IMAP Host (e.g. imap.gmail.com)"
-            className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
-          />
-          <div className="flex gap-2">
-            <input
-              required
-              type="number"
-              value={port}
-              onChange={(e) => setPort(Number(e.target.value))}
-              className="w-24 px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
-            />
-            <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
+          {provider !== "m365" && (
+            <>
               <input
-                type="checkbox"
-                checked={secure}
-                onChange={(e) => setSecure(e.target.checked)}
+                required
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+                placeholder="IMAP Host (e.g. imap.gmail.com)"
+                className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
               />
-              SSL/TLS
-            </label>
-          </div>
+              <div className="flex gap-2">
+                <input
+                  required
+                  type="number"
+                  value={port}
+                  onChange={(e) => setPort(Number(e.target.value))}
+                  className="w-24 px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
+                />
+                <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={secure}
+                    onChange={(e) => setSecure(e.target.checked)}
+                  />
+                  SSL/TLS
+                </label>
+              </div>
+            </>
+          )}
           <input
             required
+            type={provider === "m365" ? "email" : "text"}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="Source email / username"
+            placeholder={provider === "m365" ? "Old email address" : "Source email / username"}
             className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
           />
-          <input
-            required
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Source password / App Password"
-            className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
-          />
+          {provider !== "m365" && (
+            <input
+              required
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Source password / App Password"
+              className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
+            />
+          )}
           <button
             type="submit"
-            disabled={starting || !effectiveTargetUserId}
+            disabled={starting || !effectiveTargetUserId || (provider === "m365" && !microsoftReady)}
             className="px-4 py-2 rounded-2xl sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {starting ? "Starting..." : "Start IMAP Import"}
+            {starting ? "Starting..." : provider === "m365" ? "Sign in with Microsoft" : "Start IMAP Import"}
           </button>
         </div>
       </form>
