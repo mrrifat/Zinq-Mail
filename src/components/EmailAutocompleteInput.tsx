@@ -104,13 +104,22 @@ export function EmailAutocompleteInput({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
+  // Forgets the list as well, so an answer still on its way can't bring it back
+  // over the next field, and old names never show for the next recipient.
+  function closeSuggestions() {
+    abortRef.current?.abort();
+    setOpen(false);
+    setSuggestions([]);
+    choseWithArrowsRef.current = false;
+  }
+
   function selectSuggestion(s: Suggestion) {
     const prefix = parts.slice(0, -1).map((p) => p.trim()).filter(Boolean);
     const picked = s.source === "group" ? s.members || [] : [s.email];
     const have = new Set(prefix.map((p) => p.toLowerCase()));
     const next = [...prefix, ...picked.filter((e) => !have.has(e.toLowerCase()))].join(", ") + ", ";
     onChange(next);
-    setOpen(false);
+    closeSuggestions();
   }
 
   // Finished addresses show as chips; the box holds only the one being typed.
@@ -135,6 +144,7 @@ export function EmailAutocompleteInput({
     if ((e.key === " " || (e.key === "Enter" && !suggestionWins)) && looksLikeEmail(typing)) {
       e.preventDefault();
       setTyping(`${typing.trim()}, `);
+      closeSuggestions();
       return;
     }
     if (!open || suggestions.length === 0) return;
@@ -154,10 +164,10 @@ export function EmailAutocompleteInput({
         e.preventDefault();
         selectSuggestion(picked);
       } else {
-        setOpen(false);
+        closeSuggestions();
       }
     } else if (e.key === "Escape") {
-      setOpen(false);
+      closeSuggestions();
     }
   }
 
@@ -202,9 +212,10 @@ export function EmailAutocompleteInput({
           if (valid.length < 2 || typing) return;
           e.preventDefault();
           onChange(`${chipPrefix}${[...valid, ...invalid].join(", ")}, `);
-          setOpen(false);
+          closeSuggestions();
         }}
         onBlur={() => {
+          closeSuggestions();
           if (looksLikeEmail(typing)) setTyping(`${typing.trim()}, `);
         }}
         onChange={(e) => {
@@ -218,7 +229,11 @@ export function EmailAutocompleteInput({
         autoComplete="off"
       />
       {open && suggestions.length > 0 && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[var(--env-text)] shadow-xl overflow-hidden max-h-60 overflow-y-auto">
+        <div
+          // Keeps the cursor in the field while the list is scrolled with the mouse.
+          onMouseDown={(e) => e.preventDefault()}
+          className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[var(--env-text)] shadow-xl overflow-hidden max-h-60 overflow-y-auto"
+        >
           {suggestions.map((s, idx) => (
             <button
               key={s.email}
