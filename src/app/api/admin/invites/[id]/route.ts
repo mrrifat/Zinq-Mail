@@ -9,6 +9,7 @@ import {
   sendInviteEmail,
   type InviteRecord,
 } from "@/lib/admin/invites";
+import { companyEmailLogoUrl } from "@/lib/branding";
 
 export async function POST(
   req: NextRequest,
@@ -64,6 +65,7 @@ export async function POST(
     orgName: org?.name || "your organisation",
     inviterName: actor.name || actor.email,
     inviteUrl,
+    brand: { name: org?.name || "", logoUrl: companyEmailLogoUrl(db, orgId, origin) },
   });
 
   recordAdminAudit(db, {

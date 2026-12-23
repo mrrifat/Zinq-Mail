@@ -198,5 +198,10 @@
     "namespace": "settings",
     "component": "SettingsPageInner",
     "file": "src/app/settings/page.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "CompanySignatureSection",
+    "file": "src/components/settings/CompanySignatureSection.tsx"
   }
 ]

@@ -44,6 +44,8 @@ export interface SystemEmail {
   replyTo?: string;
   /** Sender name shown in the inbox; "Zinq Mail" when not set. */
   fromName?: string;
+  /** Company shown at the top instead of Zinq Mail (Business plan and larger). */
+  brand?: { name: string; logoUrl: string };
   /** Recipient language for the shared footer and text direction. */
   locale?: Locale;
 }
@@ -83,13 +85,16 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
   const site = webmailUrl();
   const sentBecause = mail.sentBecause || t("common.sentBecauseDefault");
   const tagline = t("common.tagline");
+  const header = mail.brand?.logoUrl
+    ? `<img src="${escapeHtml(mail.brand.logoUrl)}" height="32" alt="${escapeHtml(mail.brand.name)}" style="display:block;height:32px;width:auto;max-width:200px;font-size:16px;font-weight:600;color:#11151B">`
+    : `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td><img src="${escapeHtml(site)}/icon-192.png" width="28" height="28" alt="" style="display:block;border-radius:7px"></td>
+<td style="padding-left:9px;font-size:16px;font-weight:600;letter-spacing:-0.01em;color:#11151B">Zinq Mail</td>
+</tr></table>`;
   const html = `<div${dirAttr} style="margin:0;padding:24px 12px;background:#F2F4F7;font-family:Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto">
 <tr><td style="padding:0 4px 14px">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td><img src="${escapeHtml(site)}/icon-192.png" width="28" height="28" alt="" style="display:block;border-radius:7px"></td>
-<td style="padding-left:9px;font-size:16px;font-weight:600;letter-spacing:-0.01em;color:#11151B">Zinq Mail</td>
-</tr></table>
+${header}
 </td></tr>
 <tr><td style="background:#ffffff;border-radius:18px;padding:26px 26px 22px;font-size:15px;line-height:1.6;color:#11151B">${paras}${button}${foot}</td></tr>
 <tr><td style="padding:14px 6px 0;font-size:12px;line-height:1.5;color:#7A828E">${escapeHtml(sentBecause)}<br>${escapeHtml(tagline)}</td></tr>

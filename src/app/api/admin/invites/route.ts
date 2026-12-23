@@ -14,6 +14,7 @@ import {
   listPendingInvites,
   sendInviteEmail,
 } from "@/lib/admin/invites";
+import { companyEmailLogoUrl } from "@/lib/branding";
 
 export async function GET() {
   const actor = await getSessionUser();
@@ -156,6 +157,7 @@ export async function POST(req: NextRequest) {
     orgName: org?.name || "your organisation",
     inviterName: actor.name || actor.email,
     inviteUrl,
+    brand: { name: org?.name || "", logoUrl: companyEmailLogoUrl(db, orgId, origin) },
   });
 
   recordAdminAudit(db, {

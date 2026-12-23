@@ -122,6 +122,8 @@ interface ComposeModalProps {
   defaultNewSignatureId?: string;
   defaultReplySignatureId?: string;
   signatureOnReply?: boolean;
+  /** Set by the company: shown, but not removable or swappable here. */
+  signatureLocked?: boolean;
   alwaysShowCcBcc?: boolean;
   askNoSubject?: boolean;
   askMissingAttachment?: boolean;
@@ -179,6 +181,7 @@ export function ComposeModal({
   defaultNewSignatureId = "",
   defaultReplySignatureId = "",
   signatureOnReply = true,
+  signatureLocked = false,
   alwaysShowCcBcc = false,
   askNoSubject = true,
   askMissingAttachment = true,
@@ -1163,7 +1166,7 @@ export function ComposeModal({
                 onSubmitShortcut={() => sendNow()}
               />
               {sigPreviewHtml && (
-                <SignaturePreview html={sigPreviewHtml} onRemove={() => setBody(shownBody)} label={t("removeSignature")} />
+                <SignaturePreview html={sigPreviewHtml} onRemove={signatureLocked ? undefined : () => setBody(shownBody)} label={t("removeSignature")} />
               )}
               {visualQuoted && (
                 <div
@@ -1215,7 +1218,7 @@ export function ComposeModal({
           />
           )}
           {!visualEditor && sigPreviewHtml && (
-            <SignaturePreview html={sigPreviewHtml} onRemove={() => setBody(shownBody)} label={t("removeSignature")} />
+            <SignaturePreview html={sigPreviewHtml} onRemove={signatureLocked ? undefined : () => setBody(shownBody)} label={t("removeSignature")} />
           )}
 
           {bigUploads.length > 0 && (
@@ -1467,7 +1470,7 @@ export function ComposeModal({
               >
                 <CalendarPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
-              {signatures.length > 0 && (
+              {signatures.length > 0 && !signatureLocked && (
                 <select
                   aria-label={t("signature")}
                   title={t("signature")}
@@ -1885,7 +1888,7 @@ export function ComposeModal({
 }
 
 /** The designed signature as the recipient will see it. Rendered in a sandbox: no scripts run. */
-function SignaturePreview({ html, onRemove, label }: { html: string; onRemove: () => void; label: string }) {
+function SignaturePreview({ html, onRemove, label }: { html: string; onRemove?: () => void; label: string }) {
   const [height, setHeight] = useState(80);
   return (
     <div className="relative mx-4 mb-3 shrink-0 rounded-xl border border-[var(--env-card-border)] bg-white px-3 pt-2">
@@ -1900,15 +1903,17 @@ function SignaturePreview({ html, onRemove, label }: { html: string; onRemove: (
         style={{ height }}
         className="block w-full border-0"
       />
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={label}
-        title={label}
-        className="absolute right-1.5 top-1.5 rounded-full p-1 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)] cursor-pointer"
-      >
-        <X className="h-3.5 w-3.5" strokeWidth={1.75} />
-      </button>
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={label}
+          title={label}
+          className="absolute right-1.5 top-1.5 rounded-full p-1 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)] cursor-pointer"
+        >
+          <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </button>
+      )}
     </div>
   );
 }

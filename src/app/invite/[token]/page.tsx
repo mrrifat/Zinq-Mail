@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import QRCode from "qrcode";
+import { CompanyLogo } from "@/components/CompanyLogo";
+import type { CompanyBranding } from "@/lib/company-look";
 
 interface InviteInfo {
   email: string;
@@ -25,6 +27,7 @@ export default function AcceptInvitePage() {
 
   const [loading, setLoading] = useState(Boolean(token));
   const [invite, setInvite] = useState<InviteInfo | null>(null);
+  const [branding, setBranding] = useState<CompanyBranding | null>(null);
   const [totp, setTotp] = useState<TotpSetup | null>(null);
   const [qrUrl, setQrUrl] = useState("");
   const [error, setError] = useState(token ? "" : "Missing invitation link.");
@@ -48,6 +51,7 @@ export default function AcceptInvitePage() {
           return;
         }
         setInvite(data.invite);
+        setBranding(data.companyBranding || null);
         if (data.totp) {
           setTotp(data.totp);
           QRCode.toDataURL(data.totp.uri, { width: 168, margin: 1 })
@@ -116,8 +120,14 @@ export default function AcceptInvitePage() {
     <div className="min-h-screen bg-[var(--env-canvas-bg)] text-[var(--env-text)] flex items-center justify-center p-4">
       <div className="w-full max-w-[440px] bg-[var(--env-card-bg)] border border-[var(--env-card-border)] rounded-2xl p-6 sm:p-7">
         <div className="mb-6">
-          <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-7 dark:hidden" />
-          <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-7 hidden dark:block" />
+          {branding?.logoUrl ? (
+            <CompanyLogo branding={branding} />
+          ) : (
+            <>
+              <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-7 dark:hidden" />
+              <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-7 hidden dark:block" />
+            </>
+          )}
         </div>
 
         {loading ? (

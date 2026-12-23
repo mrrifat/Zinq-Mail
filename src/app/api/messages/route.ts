@@ -7,6 +7,7 @@ import { getPauseForUser, pauseMessage } from "@/lib/mail/sender-protection";
 import { z } from "zod";
 import { getDatabaseDriver, getDb, getDbAdapter } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { withCompanySignature } from "@/lib/mail/company-signature";
 import { sendEmail } from "@/lib/mail/sender";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { sealIfZk } from "@/lib/crypto/zk";
@@ -690,8 +691,17 @@ export async function POST(req: NextRequest) {
     // Answering a conversation takes it out of "Reply later".
     if (data.threadId) clearReplyLaterForThread(db, user.id, data.threadId);
 
-    const htmlBody =
+    let htmlBody =
       data.htmlBody || `<p>${data.textBody.replace(/\n/g, "<br/>")}</p>`;
+    // Compose already carries it; this covers the quick reply and removed ones.
+    const signed = withCompanySignature(db, user, {
+      fromEmail: effectiveFrom,
+      textBody: data.textBody,
+      htmlBody,
+      isReply: Boolean(data.inReplyTo),
+    });
+    data.textBody = signed.textBody;
+    htmlBody = signed.htmlBody;
 
     // Password-protected: store the real email encrypted with the password;
     // people outside Zinq get a short email with a link to open it.

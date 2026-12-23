@@ -6,6 +6,7 @@ import {
   verifyMailCredentials,
   type AuthenticatedMailUser,
 } from "../lib/mail/mail-auth";
+import { canRebuildMessage, isPictureInText, withCompanySignature } from "../lib/mail/company-signature";
 import { sendEmail, type OutgoingAttachment } from "../lib/mail/sender";
 
 function extractAddresses(
@@ -145,6 +146,20 @@ export function createSubmissionServer(
             })
           );
 
+          // Company signature for mail apps. A changed message is rebuilt from its
+          // parts, so signed, encrypted and calendar mail is always left alone.
+          const written = {
+            textBody: parsed.text || "",
+            htmlBody: typeof parsed.html === "string" ? parsed.html : "",
+          };
+          const signed = canRebuildMessage(rawBuffer, parsed.attachments || [])
+            ? withCompanySignature(db, user, {
+                ...written,
+                fromEmail: headerFrom,
+                isReply: Boolean(parsed.inReplyTo),
+              })
+            : { ...written, changed: false };
+
           await sendEmail({
             senderUserId: user.id,
             fromEmail: headerFrom,
@@ -153,15 +168,17 @@ export function createSubmissionServer(
             cc: ccList,
             bcc: bccList,
             subject: parsed.subject || "(No subject)",
-            textBody: parsed.text || "",
-            htmlBody: typeof parsed.html === "string" ? parsed.html : "",
+            textBody: signed.textBody,
+            htmlBody: signed.htmlBody,
+            ...(signed.changed && parsed.replyTo ? { replyTo: extractAddresses(parsed.replyTo).join(", ") } : {}),
             inReplyTo: parsed.inReplyTo || "",
             references: Array.isArray(parsed.references)
               ? parsed.references.join(" ")
               : parsed.references || undefined,
             messageIdHeader: parsed.messageId || undefined,
-            rawMessage: rawBuffer,
-            attachments,
+            rawMessage: signed.changed ? undefined : rawBuffer,
+            // Pictures inside the text are already in the HTML; don't attach them again.
+            attachments: signed.changed ? attachments.filter((_, i) => !isPictureInText(parsed.attachments[i], signed.htmlBody)) : attachments,
           });
 
           console.log(

@@ -5,6 +5,8 @@ import { CalendarCheck, Clock } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { bookingIcs, googleCalendarUrl } from "@/lib/calendar/booking-links";
 import { SITE_URL } from "@/lib/marketing/site";
+import { CompanyLogo } from "@/components/CompanyLogo";
+import type { CompanyBranding } from "@/lib/company-look";
 
 interface PageInfo {
   title: string;
@@ -14,6 +16,7 @@ interface PageInfo {
   intro?: string;
   slug?: string;
   slots: string[];
+  companyBranding?: CompanyBranding | null;
 }
 
 const dayKey = (iso: string) => {
@@ -116,12 +119,18 @@ export default function BookPage({ params }: { params: Promise<{ slug: string }>
   return (
     <div style={{ backgroundColor: "var(--env-canvas-bg)", color: "var(--env-text)" }} className="min-h-screen">
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-8 sm:py-12">
-        <a href={SITE_URL} className="inline-block rounded-md" aria-label="Zinq Mail home">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/zinq-logo.svg" alt="Zinq Mail" width={296} height={72} className="h-6 w-auto dark:hidden" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/zinq-logo-dark.svg" alt="Zinq Mail" width={296} height={72} className="hidden h-6 w-auto dark:block" />
-        </a>
+        {info?.companyBranding?.logoUrl ? (
+          <CompanyLogo branding={info.companyBranding} />
+        ) : info || missing ? (
+          <a href={SITE_URL} className="inline-block rounded-md" aria-label="Zinq Mail home">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/zinq-logo.svg" alt="Zinq Mail" width={296} height={72} className="h-6 w-auto dark:hidden" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/zinq-logo-dark.svg" alt="Zinq Mail" width={296} height={72} className="hidden h-6 w-auto dark:block" />
+          </a>
+        ) : (
+          <div className="h-6" />
+        )}
 
         {missing ? (
           <div className={card}>

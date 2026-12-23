@@ -128,6 +128,8 @@ export async function sendInviteEmail(input: {
   orgName: string;
   inviterName: string;
   inviteUrl: string;
+  /** The company's own logo at the top of the email, when its plan includes it. */
+  brand?: { name: string; logoUrl: string };
   locale?: Locale;
 }): Promise<{ sent: boolean; error?: string }> {
   const domain = (
@@ -156,6 +158,7 @@ export async function sendInviteEmail(input: {
   const { html: htmlBody } = renderSystemEmail({
     locale,
     subject,
+    brand: input.brand,
     paragraphs: [
       t("invite.greeting", { name: input.recipientName }),
       t("invite.invitedHtml", { inviterName: input.inviterName, orgName: input.orgName, mailboxEmail: input.mailboxEmail }),

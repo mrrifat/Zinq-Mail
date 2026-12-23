@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { CompanyBranding } from "./company-look";
 import { isCloudEdition } from "./edition";
@@ -189,6 +190,20 @@ export function companyBrandingFor(db: DatabaseSync, orgId: string | null | unde
   if (!logoUrl && !look.accent) return null;
   const org = db.prepare("SELECT name FROM organisations WHERE id = ?").get(orgId) as { name: string } | undefined;
   return { orgId, name: org?.name === UNNAMED_ORG ? "" : org?.name || "", accent: look.accent, logoUrl, logoDarkUrl: logoUrl ? look.logoDarkDataUrl : "" };
+}
+
+/**
+ * Address of the company logo for emails (signature, invites, bookings), or ""
+ * when there is none or the plan doesn't include it. Mail apps don't show SVG
+ * or data: pictures, so only a PNG, JPEG or WebP logo is offered, as a link.
+ * It carries no message or reader id, so it can't be used to track opens.
+ */
+export function companyEmailLogoUrl(db: DatabaseSync, orgId: string | null | undefined, origin: string): string {
+  if (!orgId || !canUseCompanyLook(db, orgId)) return "";
+  const logo = getOrgBranding(db, orgId).logoDataUrl;
+  if (!/^data:image\/(png|jpe?g|webp);base64,/i.test(logo)) return "";
+  const version = crypto.createHash("sha256").update(logo).digest("hex").slice(0, 10);
+  return `${origin.replace(/\/+$/, "")}/api/brand-logo/${encodeURIComponent(orgId)}?v=${version}`;
 }
 
 export function getUserAvatar(db: DatabaseSync, userId: string): string {

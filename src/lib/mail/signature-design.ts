@@ -39,6 +39,8 @@ export interface SignatureDesign {
   accent: string;
   /** Custom HTML, used when style is "html" (pasted from a signature maker or another mail app). */
   html?: string;
+  /** Hosted logo (https). Only set on the company signature, never by a person. */
+  logoUrl?: string;
 }
 
 export const DEFAULT_SIGNATURE_ACCENT = "#B4481C";
@@ -136,7 +138,11 @@ export function signatureHtml(design: SignatureDesign | undefined | null): strin
         design.style === "classic" ? ' <span style="color:#d1d5db">|</span> ' : "<br>"
       )}</td></tr>`
     : "";
-  const inner = `<table role="presentation" cellpadding="0" cellspacing="0" border="0">${nameRow}${titleRow}${contactRow}</table>`;
+  // A fixed height keeps a large upload small in every mail app; the width follows.
+  const logoRow = /^https?:\/\//i.test(design.logoUrl || "")
+    ? `<tr><td style="padding-top:10px"><img src="${esc(design.logoUrl!)}" height="32" alt="${esc(p.company)}" style="display:block;height:32px;width:auto;max-width:200px;border:0"></td></tr>`
+    : "";
+  const inner = `<table role="presentation" cellpadding="0" cellspacing="0" border="0">${nameRow}${titleRow}${contactRow}${logoRow}</table>`;
 
   if (design.style === "modern") {
     return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px"><tr><td style="border-left:3px solid ${p.accent};padding:2px 0 2px 12px">${inner}</td></tr></table>`;

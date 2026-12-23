@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { companyBrandingFor, companyEmailLogoUrl } from "@/lib/branding";
 import { ensureDefaultCalendar } from "@/lib/dav/auth";
 import { bookSlot, findPublicBookingPage, listFreeSlots } from "@/lib/calendar/booking";
 import { googleCalendarUrl } from "@/lib/calendar/booking-links";
@@ -16,6 +17,11 @@ export const dynamic = "force-dynamic";
  * limited per network address, and each page takes a capped number of
  * bookings a day.
  */
+
+function ownerOrgId(db: ReturnType<typeof getDb>, userId: string): string {
+  const row = db.prepare("SELECT org_id FROM users WHERE id = ?").get(userId) as { org_id?: string } | undefined;
+  return row?.org_id || "";
+}
 
 const NOT_FOUND = () => NextResponse.json({ error: "This booking page isn't available." }, { status: 404 });
 
@@ -35,6 +41,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: strin
     intro: page.intro,
     slug: page.slug,
     slots: listFreeSlots(db, page),
+    companyBranding: companyBrandingFor(db, ownerOrgId(db, page.userId)),
   });
 }
 
@@ -108,8 +115,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
     // Replying reaches the person who booked.
     replyTo: guestEmail,
   }).catch(() => false);
+  const orgId = ownerOrgId(db, page.userId);
   void sendSystemEmail({
     locale: guestLocale,
+    brand: { name: companyBrandingFor(db, orgId)?.name || page.ownerName, logoUrl: companyEmailLogoUrl(db, orgId, webmailUrl()) },
     to: guestEmail,
     subject: tGuest("booking.guestSubject", { title: page.title, owner: page.ownerName }),
     paragraphs: [

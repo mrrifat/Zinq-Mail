@@ -1382,7 +1382,12 @@
     "removeName": "Remove {name}",
     "remainingLeft": "{remaining} left",
     "readMailOffline": "Read mail offline",
-    "readMailOfflineHelp": "Keeps recent emails on this device so you can read them without internet. Attachments are not kept. Signing out removes them. Turn this off on a shared computer."
+    "readMailOfflineHelp": "Keeps recent emails on this device so you can read them without internet. Attachments are not kept. Signing out removes them. Turn this off on a shared computer.",
+    "companySignature": "Company signature",
+    "companySignatureHelp": "Your company uses one signature for everyone. Your job title and phone appear in it.",
+    "saveMyDetails": "Save my details",
+    "companySignatureSaved": "Saved. New emails use these details.",
+    "companySignatureNotSaved": "Could not save. Please try again."
   },
   "settingsNav": {
     "account": "Account",

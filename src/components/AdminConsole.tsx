@@ -35,6 +35,7 @@ import {
   Forward,
   UsersRound,
   Activity,
+  BarChart3,
   Pencil,
 } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
@@ -51,8 +52,10 @@ import { AdminDelegationsPanel } from "./AdminDelegationsPanel";
 import { AdminDeleteOrgCard } from "./AdminDeleteOrgCard";
 import { BillingPanel } from "./BillingPanel";
 import { CompanyBrandingCard, type BrandingPatch, type BrandingState } from "./CompanyBrandingCard";
+import { CompanySignatureCard } from "./CompanySignatureCard";
 import { DeliverabilityPanel } from "./DeliverabilityPanel";
 import { LogsTracePanel } from "./LogsTracePanel";
+import { UsageReportPanel } from "./UsageReportPanel";
 
 interface OrgInfo {
   id: string;
@@ -150,7 +153,7 @@ interface Usage {
   trialEndsAt?: string | null;
 }
 
-type Tab = "overview" | "users" | "domains" | "aliases" | "quarantine" | "import" | "deliverability" | "logs" | "billing" | "enterprise" | "org";
+type Tab = "overview" | "usage" | "users" | "domains" | "aliases" | "quarantine" | "import" | "deliverability" | "logs" | "billing" | "enterprise" | "org";
 
 const DEFAULT_ORG_NAME = "Primary Organisation";
 
@@ -1134,6 +1137,7 @@ export function AdminConsole() {
       items: [
         ["users", "Mailboxes", Users, String(users.length)],
         ["aliases", "Shared addresses", GitBranch, aliases.length ? String(aliases.length) : undefined],
+        ["usage", "Usage", BarChart3],
       ],
     },
     {
@@ -2779,6 +2783,12 @@ export function AdminConsole() {
           onSeePlans={isCloud && actorRole === "owner" ? () => setTab("billing") : undefined}
         />
 
+        <CompanySignatureCard
+          onNotify={notify}
+          onSeePlans={isCloud && actorRole === "owner" ? () => setTab("billing") : undefined}
+          logoVersion={`${branding.accent}:${branding.logoDataUrl.length}:${branding.logoDataUrl.slice(-24)}`}
+        />
+
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
             <div className="text-[14px] font-semibold">BIMI SVG logo</div>
@@ -2897,6 +2907,7 @@ export function AdminConsole() {
   );
 
   const pageIntro: Partial<Record<Tab, { title: string; subtitle: string }>> = {
+    usage: { title: "Usage", subtitle: "Who sends, who receives and which mailboxes are running out of space." },
     import: { title: "Import mail", subtitle: "Copy existing email into Zinq from Gmail, Microsoft 365, Zoho or any IMAP server, or upload an .mbox file. Imports resume if they stop." },
     deliverability: { title: "Deliverability & Queue", subtitle: "Outbound delivery health, DNS authentication status, and retry queue for your organisation." },
     logs: { title: "Message trace & audit log", subtitle: "Trace inbound and outbound mail delivery, and review every admin change in your organisation." },
@@ -3053,9 +3064,10 @@ export function AdminConsole() {
             {tab === "aliases" && aliasesPage}
             {tab === "quarantine" && quarantinePage}
             {tab === "org" && settingsPage}
-            {(tab === "import" || tab === "deliverability" || tab === "logs" || tab === "billing" || tab === "enterprise") && (
+            {(tab === "usage" || tab === "import" || tab === "deliverability" || tab === "logs" || tab === "billing" || tab === "enterprise") && (
               <div className="space-y-5">
                 <PageHeader title={pageIntro[tab]!.title} subtitle={pageIntro[tab]!.subtitle} />
+                {tab === "usage" && <UsageReportPanel onSeePlans={isCloud && actorRole === "owner" ? () => setTab("billing") : undefined} />}
                 {tab === "import" && <MigrationPanel users={users} domains={domains} onNotify={notify} />}
                 {tab === "deliverability" && <DeliverabilityPanel />}
                 {tab === "logs" && <LogsTracePanel />}

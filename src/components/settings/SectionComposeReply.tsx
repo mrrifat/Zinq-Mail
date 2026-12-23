@@ -14,6 +14,7 @@ import {
 } from "@/lib/mail/signature-design";
 import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { CompanySignatureSection } from "./CompanySignatureSection";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import type { EmailTemplateItem } from "@/lib/types";
 import type { SignatureItem, UserPreferences } from "@/lib/settings/preferences";
@@ -206,6 +207,7 @@ export function SectionComposeReply({
         </SettingRow>
       </SettingCard>
 
+      <CompanySignatureSection>
       <SettingCard
         title={t("emailSignatures")}
         description={t("makeOneOrMoreThen")}
@@ -431,6 +433,7 @@ export function SectionComposeReply({
           />
         </SettingRow>
       </SettingCard>
+      </CompanySignatureSection>
 
       <SettingCard
         title={t("sending")}

@@ -13,6 +13,7 @@ import { openZkDetail, useZkMailbox, ZkUnlockDialog } from "./ZkMailbox";
 import { openPreview } from "@/lib/crypto/zk-client";
 import { buildForwardBody, buildForwardHtml, buildReplyBody, buildReplyHtml } from "@/lib/mail/quote";
 import { ConversationSummary } from "./ConversationSummary";
+import type { CompanySignature } from "@/lib/mail/company-signature";
 import type { SignatureDesign } from "@/lib/mail/signature-design";
 import type { InboxTab } from "@/lib/mail/inbox-tabs";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -601,6 +602,8 @@ export function WebmailApp({
     defaultNewSignatureId: string;
     defaultReplySignatureId: string;
     signatureOnReply: boolean;
+    /** The signature comes from the company and can't be changed while writing. */
+    signatureLocked?: boolean;
     alwaysShowCcBcc: boolean;
     askNoSubject: boolean;
     askMissingAttachment: boolean;
@@ -1473,6 +1476,7 @@ export function WebmailApp({
             doorbellSenders: Array.isArray(d.preferences.doorbellSenders) ? d.preferences.doorbellSenders : [],
           };
           setDoorbellSenders(Array.isArray(d.preferences.doorbellSenders) ? d.preferences.doorbellSenders : []);
+          const company = d.companySignature as CompanySignature | null | undefined;
           setComposePrefs({
             perAddressSignatures: d.preferences.perAddressSignatures || {},
             defaultFromAddress: d.preferences.defaultFromAddress || "",
@@ -1486,6 +1490,17 @@ export function WebmailApp({
             askMissingAttachment: d.preferences.askMissingAttachment !== false,
             defaultReplyMode: d.preferences.defaultReplyMode === "reply_all" ? "reply_all" : "reply",
             visualEditor: d.preferences.composeFormat !== "plain",
+            // One signature for everyone takes the place of the personal ones.
+            ...(company
+              ? {
+                  perAddressSignatures: {},
+                  signatures: [{ id: "company", content: company.text, design: company.design }],
+                  defaultNewSignatureId: "company",
+                  defaultReplySignatureId: "company",
+                  signatureOnReply: company.onReplies,
+                  signatureLocked: true,
+                }
+              : {}),
           });
         }
       })
@@ -6063,6 +6078,7 @@ export function WebmailApp({
           defaultNewSignatureId={composePrefs.defaultNewSignatureId}
           defaultReplySignatureId={composePrefs.defaultReplySignatureId}
           signatureOnReply={composePrefs.signatureOnReply}
+          signatureLocked={Boolean(composePrefs.signatureLocked)}
           alwaysShowCcBcc={composePrefs.alwaysShowCcBcc}
           visualEditor={Boolean(composePrefs.visualEditor)}
           askNoSubject={composePrefs.askNoSubject}

@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { authenticateMcpBearer } from "@/lib/oauth/mcp-oauth";
 import { MCP_TOOLS } from "@/lib/oauth/mcp-tools";
 import { publicOrigin } from "@/lib/site/gate";
+import { withCompanySignature } from "@/lib/mail/company-signature";
 import { sendEmail } from "@/lib/mail/sender";
 import { searchAutocompleteContacts } from "@/lib/contacts";
 import { ensureDefaultCalendar } from "@/lib/dav/auth";
@@ -222,14 +223,23 @@ export async function POST(req: NextRequest) {
         }
         const subject = String(args.subject || "(No subject)");
         const textBody = String(args.textBody || "");
+        const signed = withCompanySignature(
+          db,
+          { id: principal.userId, name: principal.name, org_id: principal.orgId },
+          {
+            fromEmail: principal.email,
+            textBody,
+            htmlBody: `<p>${escapeHtml(textBody).replace(/\n/g, "<br/>")}</p>`,
+            isReply: false,
+          }
+        );
         const res = await sendEmail({
           senderUserId: principal.userId,
           fromEmail: principal.email,
           fromName: principal.name,
           to,
           subject,
-          textBody,
-          htmlBody: `<p>${escapeHtml(textBody).replace(/\n/g, "<br/>")}</p>`,
+          ...signed,
         });
         return jsonRpcResult(id, {
           content: [{ type: "text", text: JSON.stringify(res) }],

@@ -13,6 +13,7 @@ import { generateRecoveryCodes } from "@/lib/security/recovery-codes";
 import { completeLogin, signFlowToken, verifyFlowToken } from "@/lib/security/login-flow";
 import { getValidInviteByToken } from "@/lib/admin/invites";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
+import { companyBrandingFor } from "@/lib/branding";
 import { isCloudEdition } from "@/lib/edition";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 import { logSecurityEvent } from "@/lib/security/events";
@@ -44,6 +45,7 @@ export async function GET(req: NextRequest) {
       orgName: invite.org_name,
       expiresAt: invite.expires_at,
     },
+    companyBranding: companyBrandingFor(db, invite.org_id),
     totp: {
       secret,
       uri: buildTotpUri(invite.email, secret),

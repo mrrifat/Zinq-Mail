@@ -6,6 +6,7 @@ import {
   parsePreferencesPatch,
   saveUserPreferences,
 } from "@/lib/settings/preferences";
+import { companySignatureFor } from "@/lib/mail/company-signature";
 import { releaseAllScreenerPending } from "@/lib/mail/screener";
 
 export async function GET() {
@@ -16,7 +17,7 @@ export async function GET() {
 
   const db = getDb();
   const preferences = getUserPreferences(db, user.id);
-  return NextResponse.json({ preferences });
+  return NextResponse.json({ preferences, companySignature: companySignatureFor(db, user) });
 }
 
 export async function PUT(req: NextRequest) {
