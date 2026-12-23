@@ -1,4 +1,4 @@
-import { isHttps } from "@/lib/security/login-flow";
+import { isHttps, keepOtherAccounts } from "@/lib/security/login-flow";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -192,5 +192,7 @@ export async function POST(req: NextRequest) {
     maxAge: 60 * 60 * 24 * 14,
     secure: isHttps(req),
   });
+  // Signed up while signed in to another account: keep that one for switching.
+  await keepOtherAccounts(db, req, res, userId);
   return res;
 }

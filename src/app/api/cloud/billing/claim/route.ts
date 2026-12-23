@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const orgId = user.org_id;
   if (!orgId || orgId === FREE_ORG_ID || orgId === "org-default" || !canManageBilling(user.role)) {
     return NextResponse.json(
-      { error: "Only a team owner can add this purchase. Sign out and create a team with this link instead." },
+      { error: "Only a team owner can add this purchase. Create a new team with this link instead." },
       { status: 403 }
     );
   }

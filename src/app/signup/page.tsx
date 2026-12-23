@@ -25,6 +25,7 @@ const PLANS = [
 export default function CloudSignupPage() {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [signedInAs, setSignedInAs] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
@@ -49,7 +50,8 @@ export default function CloudSignupPage() {
   const widgetRef = React.useRef<HTMLDivElement | null>(null);
   const widgetId = React.useRef<string | null>(null);
 
-  // Already signed in: this is a sign-up form, so send them to their inbox.
+  // Already signed in: they can still make another account. The current one
+  // stays signed in on this browser (account switching).
   // With a purchase link, attach the purchase to their team instead.
   useEffect(() => {
     let cancelled = false;
@@ -58,8 +60,8 @@ export default function CloudSignupPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then(async (d) => {
         if (cancelled) return;
-        if (!d?.user) {
-          if (!claimToken) return;
+        // The purchase goes onto the team made with this form.
+        const applyClaimToNewTeam = async () => {
           const info = await fetch(`/api/cloud/billing/claim?token=${encodeURIComponent(claimToken)}`)
             .then((r) => r.json())
             .catch(() => null);
@@ -71,10 +73,11 @@ export default function CloudSignupPage() {
           } else {
             setError("This setup link has already been used or is not valid. Contact support@zinqmail.com if you paid.");
           }
-          return;
-        }
-        if (!claimToken) {
-          router.replace("/");
+        };
+        if (d?.user?.email) setSignedInAs(d.user.email);
+        if (!claimToken) return;
+        if (!d?.user) {
+          await applyClaimToNewTeam();
           return;
         }
         const res = await fetch("/api/cloud/billing/claim", {
@@ -85,6 +88,8 @@ export default function CloudSignupPage() {
         const data = await res.json().catch(() => ({}));
         if (cancelled) return;
         if (res.ok) router.replace("/admin?billing=success");
+        // Not a team owner here, so there is no team to add it to.
+        else if (res.status === 403) await applyClaimToNewTeam();
         else setError(data.error || "We couldn't add this purchase to your team.");
       })
       .catch(() => {});
@@ -213,7 +218,9 @@ export default function CloudSignupPage() {
         setError(data.error || "Could not create organization");
         return;
       }
-      router.push("/admin");
+      // A full page load when switching from another account, so nothing of it stays in memory.
+      if (signedInAs) window.location.assign("/admin");
+      else router.push("/admin");
     } finally {
       setLoading(false);
     }
@@ -228,10 +235,20 @@ export default function CloudSignupPage() {
         <div className="flex items-center justify-between">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
-          <Link href="/login" prefetch={false} className="text-[13px] font-medium text-[var(--env-accent-ink)] hover:underline">
+          <Link href={signedInAs ? "/login?add=1" : "/login"} prefetch={false} className="text-[13px] font-medium text-[var(--env-accent-ink)] hover:underline">
             Already have an account? Sign in
           </Link>
         </div>
+
+        {signedInAs && (
+          <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-4 py-3 text-[13px] text-[var(--env-muted)]">
+            You&apos;re signed in as <span className="font-medium text-[var(--env-text)] break-all">{signedInAs}</span>. You can create
+            another account here. This one stays signed in, and you can switch between them from the account menu.{" "}
+            <Link href="/" prefetch={false} className="font-medium text-[var(--env-accent-ink)] hover:underline">
+              Go to my inbox
+            </Link>
+          </div>
+        )}
 
         <div className="rounded-3xl bg-[var(--env-card-bg)] sl-shadow-soft p-6 sm:p-8 space-y-6">
           <div className="flex items-start justify-between gap-4">

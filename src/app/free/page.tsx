@@ -30,6 +30,7 @@ function ZinqFreeSignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [name, setName] = useState("");
+  const [signedInAs, setSignedInAs] = useState("");
   const [username, setUsername] = useState(
     () => (searchParams.get("u") || "").toLowerCase().replace(/[^a-z0-9._-]/g, "")
   );
@@ -49,15 +50,16 @@ function ZinqFreeSignupForm() {
   const widgetRef = React.useRef<HTMLDivElement | null>(null);
   const widgetId = React.useRef<string | null>(null);
 
-  // Already signed in: send them to their inbox instead of a sign-up form.
+  // Already signed in: they can still make another account. The current one
+  // stays signed in on this browser (account switching).
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.user) router.replace("/");
+        if (d?.user?.email) setSignedInAs(d.user.email);
       })
       .catch(() => {});
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     fetch("/api/free/signup")
@@ -107,6 +109,12 @@ function ZinqFreeSignupForm() {
     return () => clearTimeout(t);
   }, [username]);
 
+  // A full page load when switching from another account, so nothing of it stays in memory.
+  function goTo(path: string) {
+    if (signedInAs) window.location.assign(path);
+    else router.push(path);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -136,10 +144,10 @@ function ZinqFreeSignupForm() {
         } catch {
           /* storage blocked: the phrase can be made again in Settings > Security */
         }
-        router.push("/welcome");
+        goTo("/welcome");
         return;
       }
-      router.push("/");
+      goTo("/");
     } finally {
       setLoading(false);
     }
@@ -153,10 +161,20 @@ function ZinqFreeSignupForm() {
       <div className="max-w-lg mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
-          <Link href="/login" prefetch={false} className="text-[13px] font-medium text-[#B4481C] hover:underline">
+          <Link href={signedInAs ? "/login?add=1" : "/login"} prefetch={false} className="text-[13px] font-medium text-[#B4481C] hover:underline">
             Sign in
           </Link>
         </div>
+
+        {signedInAs && (
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white px-4 py-3 text-[13px] text-[#4B5563]">
+            You&apos;re signed in as <span className="font-medium text-[#111827] break-all">{signedInAs}</span>. You can create
+            another account here. This one stays signed in, and you can switch between them from the account menu.{" "}
+            <Link href="/" prefetch={false} className="font-medium text-[#B4481C] hover:underline">
+              Go to my inbox
+            </Link>
+          </div>
+        )}
 
         <div className="rounded-3xl bg-white mk-card p-6 sm:p-8 space-y-5">
           <div>

@@ -52,11 +52,25 @@ export async function completeLogin(
     maxAge: 60 * 60 * 24 * 14,
     secure: isHttps(req),
   });
-  // Signing in while another account is open keeps that one for switching.
+  await keepOtherAccounts(db, req, res, user.id);
+  return res;
+}
+
+/**
+ * Signing in or signing up while another account is open keeps that one (and
+ * any others on this browser) for switching. Call it wherever a response
+ * replaces the session cookie with a different account's.
+ */
+export async function keepOtherAccounts(
+  db: DatabaseSync,
+  req: NextRequest,
+  res: NextResponse,
+  newUserId: string
+): Promise<void> {
   const previous = req.cookies.get(SESSION_COOKIE)?.value;
   const others = parseAccountsCookie(req.cookies.get(ACCOUNTS_COOKIE)?.value);
   if (previous || others.length) {
-    res.cookies.set(ACCOUNTS_COOKIE, await nextAccountsCookie(db, others, previous, user.id), {
+    res.cookies.set(ACCOUNTS_COOKIE, await nextAccountsCookie(db, others, previous, newUserId), {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
@@ -64,7 +78,6 @@ export async function completeLogin(
       secure: isHttps(req),
     });
   }
-  return res;
 }
 
 export function isHttps(req: NextRequest): boolean {
