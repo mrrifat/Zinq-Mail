@@ -56,6 +56,28 @@ function isMailHostServicePath(pathname: string): boolean {
   );
 }
 
+const WEBSITE_PATHS = [
+  "/landing",
+  "/pricing",
+  "/compare",
+  "/docs",
+  "/blog",
+  "/privacy",
+  "/terms",
+  "/refund",
+  "/data-privacy",
+  "/affiliate-terms",
+  "/affiliates",
+  "/security",
+  "/llms.txt",
+  "/sitemap.xml",
+];
+
+/** Pages served by the website (mrrifat/zinq-website), not by this app. */
+function isWebsitePath(pathname: string): boolean {
+  return WEBSITE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 function mainSiteOrigin(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || "https://zinqmail.com").replace(/\/+$/, "");
 }
@@ -157,12 +179,11 @@ async function route(req: NextRequest): Promise<NextResponse> {
   }
   const isAppHost = /^(mail|app|webmail)\./.test(host);
 
-  // Free-address domains (zinqmail.app, zinq.im): "/" is that domain's own
-  // home page; everything else lives on the main site.
+  // Free-address domains (zinqmail.app, zinq.im): the web server sends "/" to
+  // the website (mrrifat/zinq-website); everything else lives on the main site.
   const free = freeHost(host);
   if (free) {
     if (host !== free) return NextResponse.redirect(`https://${free}${pathname}${req.nextUrl.search}`, 308);
-    if (pathname === "/") return NextResponse.rewrite(new URL(`/free-domain/${free}${req.nextUrl.search}`, req.url));
     if (
       pathname === "/robots.txt" ||
       pathname === "/sitemap.xml" ||
@@ -203,10 +224,18 @@ async function route(req: NextRequest): Promise<NextResponse> {
   if (pathname === "/") {
     // The mail host always shows webmail sign-in / inbox, never the homepage.
     if (isAppHost) return NextResponse.next();
-    if (marketingHomeEnabled() && !req.cookies.get("zinq_session")?.value) {
-      return NextResponse.rewrite(new URL("/landing" + req.nextUrl.search, req.url));
+    // The homepage is the website (mrrifat/zinq-website), which the web server
+    // serves on the main domain. Any other host sends visitors there.
+    if (marketingHomeEnabled() && !req.cookies.get("zinq_session")?.value && host !== hostOf(mainSiteOrigin())) {
+      return NextResponse.redirect(`${mainSiteOrigin()}/${req.nextUrl.search}`, 307);
     }
     return NextResponse.next();
+  }
+
+  // Website pages (pricing, docs, blog, legal) live in mrrifat/zinq-website on
+  // the main domain. Links to them from webmail or another host go there.
+  if (isWebsitePath(pathname) && host !== hostOf(mainSiteOrigin())) {
+    return NextResponse.redirect(`${mainSiteOrigin()}${pathname}${req.nextUrl.search}`, 308);
   }
 
   if (

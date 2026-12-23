@@ -32,14 +32,31 @@
 	}
 }
 
+# Website (zinq-website repo, container zinq-site). Rides out the few seconds
+# a website deploy swaps containers.
+(site) {
+	reverse_proxy site:3000 {
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
+		lb_try_duration 15s
+	}
+}
+
 # Marketing site
 zinqmail.com {
 	tls /ssl/fullchain.pem /ssl/zinqmail.key
 	encode gzip
 	@app path /signup* /free* /settings* /admin* /superadmin* /calendar* /dmarc* /mail/*
 	redir @app https://app.zinqmail.com{uri} 302
-	rewrite / /landing
-	import app
+	# Website pages come from the website container; sign-in, sign-up, /api,
+	# /gate, /status, booking pages and the rest still come from the app.
+	@site path / /landing /pricing* /compare* /docs* /blog* /privacy* /terms* /refund* /data-privacy* /affiliate-terms* /affiliates* /security /es /es/* /fr /fr/* /de /de/* /pt /pt/* /zh /zh/* /ar /ar/* /it /it/* /hi /hi/* /ja /ja/* /ko /ko/* /ru /ru/* /nl /nl/* /tr /tr/* /pl /pl/* /vi /vi/* /id /id/* /llms.txt /robots.txt /sitemap.xml /_site/*
+	handle @site {
+		import site
+	}
+	handle {
+		import app
+	}
 }
 
 www.zinqmail.com {
@@ -58,14 +75,23 @@ app.zinqmail.com, mail.zinqmail.com, mta-sts.zinqmail.com, autoconfig.zinqmail.c
 	import app
 }
 
-# Free-address domains: home page, redirects handled by the app (src/proxy.ts)
+# Free-address domains: the home page comes from the website; redirects,
+# /gate and sign-in markers from the app (src/proxy.ts).
 zinqmail.app, www.zinqmail.app, zinq.im, www.zinq.im {
 	encode gzip
-	import app
+	@site {
+		host zinqmail.app zinq.im
+		path / /robots.txt /sitemap.xml /_site/*
+	}
+	handle @site {
+		import site
+	}
+	handle {
+		import app
+	}
 }
 
-# Customer names: autoconfig.<domain>, autodiscover.<domain> for mail apps and
-# mail.<domain>, a company's own sign-in address.
+# Customer mail-app setup names: autoconfig.<domain>, autodiscover.<domain>.
 # Any other host name gets no certificate (the ask check refuses it).
 https:// {
 	tls {

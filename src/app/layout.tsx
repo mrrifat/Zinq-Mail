@@ -94,8 +94,8 @@ export const metadata: Metadata = {
   },
 };
 
-// Structured data lives on the homepage (src/app/landing/page.tsx), which
-// carries the full Organization / WebSite / SoftwareApplication / FAQ graph.
+// The public website (homepage, pricing, docs, blog, legal pages) and its
+// structured data live in the mrrifat/zinq-website repository.
 
 export const viewport: Viewport = {
   themeColor: "#11151B",
