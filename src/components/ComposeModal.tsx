@@ -197,7 +197,10 @@ export function ComposeModal({
   const [expanded, setExpanded] = useState(false);
   // On phones the editor fills the space above the keyboard. iPhone Safari
   // slides the keyboard over fixed windows, so the visible area is measured.
-  const [phoneView, setPhoneView] = useState<{ top: number; height: number } | null>(null);
+  const [phoneView, setPhoneView] = useState<{ top: number; height: number; keyboard: boolean } | null>(null);
+  // While typing the message on a phone with the keyboard up, the address rows fold
+  // into one line so the message gets the room.
+  const [bodyFocused, setBodyFocused] = useState(false);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -205,7 +208,7 @@ export function ComposeModal({
     const measure = () => {
       if (!phone.matches) return setPhoneView(null);
       if (vv.scale > 1.01) return; // pinch-zoomed: leave the window as it is
-      setPhoneView({ top: vv.offsetTop, height: vv.height });
+      setPhoneView({ top: vv.offsetTop, height: vv.height, keyboard: vv.height < window.innerHeight - 120 });
     };
     measure();
     vv.addEventListener("resize", measure);
@@ -921,7 +924,14 @@ export function ComposeModal({
       style={{
         backgroundColor: "var(--env-card-bg)",
         borderColor: "var(--env-card-border)",
-        ...(phoneView && !minimized ? { top: phoneView.top, height: phoneView.height } : {}),
+        ...(phoneView && !minimized
+          ? {
+              top: phoneView.top,
+              height: phoneView.height,
+              // Covers the strip between the window and the keyboard, so the inbox never shows through.
+              boxShadow: "0 0 0 100vh var(--env-card-bg)",
+            }
+          : {}),
       }}
       className={`zinq-popover origin-bottom-right fixed z-50 border sl-shadow-float flex flex-col overflow-hidden text-[#111827] dark:text-[#EEF1EA] ${
         expanded
@@ -1003,10 +1013,24 @@ export function ComposeModal({
 
       {!minimized && (
         <>
+          {phoneView?.keyboard && bodyFocused && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setBodyFocused(false)}
+              style={{ borderColor: "var(--env-card-border)" }}
+              className="shrink-0 px-4 py-2 border-b text-left text-xs text-[var(--env-muted)] truncate cursor-pointer"
+            >
+              {t("to")}: {to.replace(/,\s*$/, "") || "…"}
+              {subject.trim() ? ` · ${subject.trim()}` : ""}
+            </button>
+          )}
           {/* Fields */}
           <div
             style={{ borderColor: "var(--env-card-border)" }}
-            className="divide-y divide-[var(--env-card-border)] text-sm border-b"
+            className={`divide-y divide-[var(--env-card-border)] text-sm border-b ${
+              phoneView?.keyboard && bodyFocused ? "hidden" : ""
+            }`}
           >
             <div className="px-4 py-2 flex items-center gap-2 text-xs text-[var(--env-muted)]">
               <span className="w-11 shrink-0 font-medium">{t("from")}</span>
@@ -1118,7 +1142,11 @@ export function ComposeModal({
 
           {/* Body */}
           {visualEditor ? (
-            <div className="flex-1 w-full overflow-y-auto">
+            <div
+              className="flex-1 min-h-0 w-full overflow-y-auto"
+              onFocus={() => setBodyFocused(true)}
+              onBlur={() => setBodyFocused(false)}
+            >
               <VisualEditor
                 ref={editorRef}
                 value={visualOwnText}
@@ -1148,6 +1176,8 @@ export function ComposeModal({
           ) : (
           <textarea
             ref={textareaRef}
+            onFocus={() => setBodyFocused(true)}
+            onBlur={() => setBodyFocused(false)}
             spellCheck
             autoCapitalize="sentences"
             onPaste={(e) => {
@@ -1539,9 +1569,9 @@ export function ComposeModal({
           {/* Footer Toolbar */}
           <div
             style={{ borderColor: "var(--env-card-border)" }}
-            className="relative px-4 py-2.5 border-t flex items-center justify-between gap-2 bg-[var(--env-card-bg)]"
+            className="relative px-3 py-2 md:px-4 md:py-2.5 border-t flex items-center justify-between gap-1 md:gap-2 bg-[var(--env-card-bg)]"
           >
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-0.5 md:gap-1.5 flex-wrap">
               {/* Split Send + Schedule Send button */}
               <div className="relative inline-flex rounded-md">
                 <button
@@ -1743,7 +1773,7 @@ export function ComposeModal({
                 type="button"
                 disabled={sending}
                 onClick={() => handleSubmit(true)}
-                className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="max-md:hidden h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                 title={t("saveAsDraft")}
                 aria-label={t("saveAsDraft")}
               >
