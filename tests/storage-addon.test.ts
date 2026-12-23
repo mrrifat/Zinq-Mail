@@ -162,6 +162,8 @@ async function emailedTokens(fn: () => void): Promise<string[]> {
   }) as typeof fetch;
   try {
     fn();
+    // Sending runs in the background: wait for the first email, then a moment for a wrong second one.
+    for (let i = 0; i < 100 && !bodies.length; i++) await new Promise((r) => setTimeout(r, 50));
     await new Promise((r) => setTimeout(r, 200));
   } finally {
     globalThis.fetch = real;
