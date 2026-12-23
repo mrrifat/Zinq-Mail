@@ -4,6 +4,14 @@ import { canManageBilling } from "@/lib/roles";
 import { getDb } from "@/lib/db";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 import { getCreemProductId } from "@/lib/cloud/creem";
+import {
+  canBuyStorage,
+  getStorageAddon,
+  getStorageProductId,
+  STORAGE_BLOCK_BYTES,
+  STORAGE_BLOCK_PRICE_USD,
+  STORAGE_MAX_BLOCKS,
+} from "@/lib/cloud/storage-addon";
 import { getOrgUsageSummary, oneTimeYearPriceUsd, ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 
 const SELLABLE: PlanId[] = ["solo", "team", "business", "scale"];
@@ -42,6 +50,13 @@ export async function GET() {
     canManageBilling: Boolean(org?.creem_customer_id && process.env.CREEM_API_KEY) && canManageBilling(user.role),
     isOwner: canManageBilling(user.role),
     checkoutReady: Boolean(process.env.CREEM_API_KEY),
+    storageAddon: {
+      available: Boolean(getStorageProductId() && process.env.CREEM_API_KEY) && canBuyStorage(db, orgId),
+      current: getStorageAddon(db, orgId),
+      blockGb: STORAGE_BLOCK_BYTES / 1024 ** 3,
+      blockPriceUsd: STORAGE_BLOCK_PRICE_USD,
+      maxBlocks: STORAGE_MAX_BLOCKS,
+    },
     plans: SELLABLE.map((id) => ({
       id,
       name: ZINQ_PLANS[id].name,

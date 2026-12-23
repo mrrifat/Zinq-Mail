@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, CreditCard, ExternalLink, Loader2 } from "lucide-react";
+import { ExtraStorageCard, type StorageAddonInfo } from "@/components/ExtraStorageCard";
 import { ReferCard } from "@/components/ReferCard";
 
 interface PlanOption {
@@ -33,7 +34,15 @@ interface BillingInfo {
     message: string | null;
   };
   currentPlan: string | null;
-  usage: { mailboxCount: number; maxMailboxes: number; domainCount: number; maxDomains: number } | null;
+  usage: {
+    mailboxCount: number;
+    maxMailboxes: number;
+    domainCount: number;
+    maxDomains: number;
+    pooledUsedBytes: number;
+    pooledQuotaBytes: number;
+  } | null;
+  storageAddon?: StorageAddonInfo;
   hasSubscription: boolean;
   canManageBilling: boolean;
   /** Only owners may buy, change or cancel; admins see this page read-only. */
@@ -77,7 +86,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
     const id = requestAnimationFrame(() => void load());
     // Coming back from Creem checkout: the webhook may land a few seconds later.
     if (typeof window !== "undefined" && window.location.search.includes("billing=success")) {
-      onNotify("Payment received. Your plan updates in a few seconds.");
+      onNotify("Payment received. It shows here in a few seconds.");
       const t = setTimeout(() => void load(), 4000);
       return () => {
         cancelAnimationFrame(id);
@@ -306,6 +315,17 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
             <a href="/refund" target="_blank" rel="noopener noreferrer" className="underline">Refund Policy</a>
           </p>
         </div>
+      )}
+
+      {access.state !== "exempt" && info.isOwner !== false && info.storageAddon && info.usage && (
+        <ExtraStorageCard
+          key={info.storageAddon.current?.blocks ?? 0}
+          addon={info.storageAddon}
+          usedBytes={info.usage.pooledUsedBytes}
+          totalBytes={info.usage.pooledQuotaBytes}
+          onNotify={onNotify}
+          onChanged={() => void load()}
+        />
       )}
 
       <ReferCard />

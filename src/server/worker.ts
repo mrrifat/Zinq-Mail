@@ -21,6 +21,7 @@ import { removeMailgunDomain } from "../lib/mail/mailgun-domains";
 import { runBillingNoticeSweep } from "../lib/billing/notices";
 import { runPrivacyReportSweep } from "../lib/mail/privacy-report-email";
 import { expireUnpaidPersonalPlans } from "../lib/free/personal";
+import { sweepStorageAddons } from "../lib/cloud/storage-addon";
 import { isCloudEdition } from "../lib/edition";
 
 function registerBuiltinHandlers() {
@@ -141,6 +142,7 @@ async function main() {
       // Every hour: billing emails (each one is sent once, so repeats are safe).
       if (isCloudEdition() && tickCount % 720 === 1) {
         await runStep("billing notices", () => runBillingNoticeSweep(getDb()));
+        await runStep("extra storage of ended plans", () => sweepStorageAddons(getDb()));
         await runStep("reward Personal expiry", () => expireUnpaidPersonalPlans(getDb()));
       }
     } finally {

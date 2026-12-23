@@ -7,6 +7,7 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { cancelCreemSubscription } from "../cloud/creem";
+import { endStorageAddons } from "../cloud/storage-addon";
 import { sendSystemEmail, webmailUrl } from "../mail/system-email";
 import { formatEmailDate, getEmailLocaleForAddress, getEmailTranslator, getOrgEmailLocale } from "../mail/email-i18n";
 import {
@@ -50,6 +51,17 @@ export async function requestOrgDeletion(
         error: "We couldn't cancel the subscription, so nothing was deleted. Try again in a few minutes.",
       };
     }
+  }
+
+  try {
+    await endStorageAddons(db, orgId);
+  } catch (err) {
+    console.error("[org-delete] Creem storage cancel failed", err);
+    return {
+      ok: false,
+      status: 502,
+      error: "We couldn't cancel the extra storage, so nothing was deleted. Try again in a few minutes.",
+    };
   }
 
   if (opts?.immediate) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
+import { extraStorageBytes } from "@/lib/cloud/storage-addon";
 import { getClientIp } from "@/lib/rate-limit";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
 import { getPlatformActor } from "@/lib/superadmin-auth";
@@ -60,7 +61,7 @@ export async function PATCH(req: NextRequest) {
        WHERE id = ?`
     ).run(
       plan.id,
-      plan.pooledStorageBytes,
+      plan.pooledStorageBytes + extraStorageBytes(db, parsed.data.orgId),
       plan.maxMailboxes,
       plan.maxDomains,
       parsed.data.orgId

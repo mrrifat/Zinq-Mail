@@ -2,11 +2,15 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { recordAuditEvent } from "../../../ee/src/audit";
 import { ZINQ_PLANS, type PlanId } from "./plans";
+import { creemPost, getCreemApiBase } from "./creem-api";
+import { extraStorageBytes, handleStorageEvent } from "./storage-addon";
 import { ensureBillingTables } from "./billing-access";
 import { FREE_ORG_ID } from "../free/constants";
 import { rewardReferral } from "./referrals";
 import { saveUnclaimedPurchase, takeUnclaimedPurchase } from "./unclaimed";
 import { findPersonalUser, getPersonalPlan, savePersonalPlan } from "../free/personal";
+
+export { cancelCreemSubscription, creemPost, getCreemApiBase } from "./creem-api";
 
 /**
  * yearly / monthly are Creem subscriptions. "once" is a one-time payment for
@@ -16,17 +20,6 @@ export type BillingCycle = "yearly" | "monthly" | "once";
 
 /** How long one "once" payment lasts. */
 export const ONE_TIME_TERM_DAYS = 365;
-
-export function getCreemApiBase(): string {
-  const key = process.env.CREEM_API_KEY || "";
-  if (
-    process.env.CREEM_TEST_MODE === "true" ||
-    key.startsWith("creem_test_")
-  ) {
-    return "https://test-api.creem.io";
-  }
-  return (process.env.CREEM_API_BASE || "https://api.creem.io").replace(/\/+$/, "");
-}
 
 export function getCreemProductId(
   planId: PlanId,
@@ -162,6 +155,8 @@ interface CreemObject {
   metadata?: { orgId?: string; planId?: string; billing?: string; [k: string]: unknown };
   current_period_end_date?: string;
   canceled_at?: string | null;
+  units?: number;
+  items?: Array<{ units?: number }>;
 }
 
 function refId(ref: Ref | undefined): string {
@@ -284,7 +279,7 @@ function applyTeamPlan(
      WHERE id = ?`
   ).run(
     planDef.id,
-    planDef.pooledStorageBytes,
+    planDef.pooledStorageBytes + extraStorageBytes(db, orgId),
     planDef.maxMailboxes,
     planDef.maxDomains,
     p.customerId,
@@ -365,6 +360,22 @@ export function handleCreemWebhookEvent(
       );
     }
   };
+
+  // Extra storage is its own subscription. Checked before the plans, so buying
+  // or ending it can never change a team's plan. No orgId in the result: the
+  // plan emails and referral refunds must not run for it.
+  const storage = handleStorageEvent(db, eventType, {
+    productId,
+    subscriptionId,
+    metadata: { ...(sub?.metadata || {}), ...(obj.metadata || {}) },
+    units: obj.items?.[0]?.units ?? obj.units ?? null,
+    periodEnd,
+    scheduledCancel: (obj.status || sub?.status || "").toLowerCase() === "scheduled_cancel",
+  });
+  if (storage) {
+    if (storage.handled) markSeen();
+    return { handled: storage.handled, eventType };
+  }
 
   // Zinq Personal ($2/month) belongs to one person, not an organization.
   // Checked first, so a Personal payment can never upgrade the shared Free org.
@@ -550,22 +561,6 @@ export async function createPersonalCheckout(input: {
   return data.checkout_url;
 }
 
-export async function creemPost<T>(path: string, body: unknown): Promise<T> {
-  const apiKey = process.env.CREEM_API_KEY?.trim();
-  if (!apiKey) throw new Error("CREEM_API_KEY is not configured");
-  const res = await fetch(`${getCreemApiBase()}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-api-key": apiKey },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Creem ${path} failed (${res.status}): ${text.slice(0, 160)}`);
-  }
-  return (await res.json()) as T;
-}
-
 /** Link to Creem's customer portal: invoices, card, cancel. */
 export async function createCreemPortalLink(customerId: string): Promise<string> {
   const data = await creemPost<{ customer_portal_link?: string }>("/v1/customers/billing", {
@@ -583,7 +578,3 @@ export async function upgradeCreemSubscription(subscriptionId: string, productId
   });
 }
 
-/** Cancel a subscription now, so nothing more is charged (account or org deletion). */
-export async function cancelCreemSubscription(subscriptionId: string): Promise<void> {
-  await creemPost(`/v1/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {});
-}
