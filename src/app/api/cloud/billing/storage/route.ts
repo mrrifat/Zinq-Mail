@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ canceled: true });
     }
     if (!canBuyStorage(db, orgId)) {
-      return NextResponse.json({ error: "Extra storage needs an active Team, Business or Scale plan." }, { status: 400 });
+      return NextResponse.json({ error: "Extra storage needs an active Solo, Team, Business or Scale plan." }, { status: 400 });
     }
     if (addon) {
       if (addon.cancelAtPeriodEnd) {

@@ -15,7 +15,7 @@ export const STORAGE_BLOCK_BYTES = 100 * 1024 ** 3;
 /** Must match the price of the CREEM_PRODUCT_STORAGE_MONTHLY product in Creem. */
 export const STORAGE_BLOCK_PRICE_USD = 5;
 export const STORAGE_MAX_BLOCKS = 50;
-export const STORAGE_PLANS: ReadonlySet<string> = new Set(["team", "business", "scale", "enterprise"]);
+export const STORAGE_PLANS: ReadonlySet<string> = new Set(["solo", "team", "business", "scale", "enterprise"]);
 
 /** Statuses that still give the space. A failed payment keeps it while Creem retries. */
 const LIVE = "('active', 'past_due')";

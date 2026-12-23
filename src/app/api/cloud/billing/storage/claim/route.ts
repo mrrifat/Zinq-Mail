@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
   const db = getDb();
   if (!canBuyStorage(db, orgId)) {
-    return NextResponse.json({ error: "Extra storage needs an active Team, Business or Scale plan." }, { status: 409 });
+    return NextResponse.json({ error: "Extra storage needs an active Solo, Team, Business or Scale plan." }, { status: 409 });
   }
   if (getStorageAddon(db, orgId)) {
     return NextResponse.json(

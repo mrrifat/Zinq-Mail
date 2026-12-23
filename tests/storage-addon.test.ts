@@ -129,11 +129,17 @@ test("Extra storage: changing the amount calls Creem and moves the limit", async
   assert.equal(org(db).q, team + 4 * STORAGE_BLOCK_BYTES);
 });
 
-test("Extra storage: the sweep ends it when the plan ended or moved to Solo, and retries if Creem fails", async () => {
+test("Extra storage: works on Solo, and the sweep ends it when the plan ended, with a retry if Creem fails", async () => {
   const db = setup();
   storage(db, "subscription.paid", 1);
-  assert.equal((await sweepStorageAddons(db)).ended, 0);
   plan(db, "prod_solo_m");
+  assert.equal(canBuyStorage(db, "org-s"), true);
+  assert.equal(org(db).q, ZINQ_PLANS.solo.pooledStorageBytes + STORAGE_BLOCK_BYTES);
+  assert.equal((await sweepStorageAddons(db)).ended, 0);
+  handleCreemWebhookEvent(db, {
+    eventType: "subscription.canceled",
+    object: { id: "sub_plan", object: "subscription", product: "prod_solo_m", customer: "cust_1", metadata: { orgId: "org-s" } },
+  });
   const real = globalThis.fetch;
   try {
     globalThis.fetch = (async () => new Response("no", { status: 500 })) as typeof fetch;

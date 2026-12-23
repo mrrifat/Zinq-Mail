@@ -1639,7 +1639,7 @@
       "subject": "Add your {size} to your Zinq team",
       "body1": "Thanks for buying {size} of extra storage. Your payment went through, but we don't know which team it is for yet.",
       "body2": "Sign in to Zinq Mail as the team owner, then use the button below to add the storage to your team.",
-      "body3": "Extra storage works with a paid Team, Business or Scale plan. If you don't want it, contact support@zinqmail.com.",
+      "body3": "Extra storage works with a paid Solo, Team, Business or Scale plan. If you don't want it, contact support@zinqmail.com.",
       "action": "Add storage to my team"
     },
     "privacyReport": {

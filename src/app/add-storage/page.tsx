@@ -37,7 +37,7 @@ export default async function AddStoragePage({ searchParams }: { searchParams: P
   } else if (!user.org_id || user.org_id === FREE_ORG_ID || !canManageBilling(user.role)) {
     text = `You're signed in as ${user.email}. Only a team owner can add this storage. Sign in as the owner, then open the link again.`;
   } else if (!canBuyStorage(db, user.org_id)) {
-    text = "Extra storage works with a paid Team, Business or Scale plan. Choose a plan first, then open the link again. It keeps working.";
+    text = "Extra storage works with a paid Solo, Team, Business or Scale plan. Choose a plan first, then open the link again. It keeps working.";
     action = <Link href="/admin?billing=open" className={linkClass}>Choose a plan</Link>;
   } else if (getStorageAddon(db, user.org_id)) {
     text = "Your team already pays for extra storage. Contact support@zinqmail.com and we'll combine the two.";
