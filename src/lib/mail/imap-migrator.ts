@@ -240,8 +240,9 @@ export function xoauth2(username: string, accessToken: string): string {
   return Buffer.from(`user=${username}\x01auth=Bearer ${accessToken}\x01\x01`).toString("base64");
 }
 
-function microsoftRefusal(mailbox: string): string {
-  return `Microsoft did not open ${mailbox}. Check that you signed in as this mailbox, or as an admin with full access to it, and that IMAP is on for it in the Microsoft 365 admin center (Active users > the person > Mail > Manage email apps).`;
+function microsoftRefusal(mailbox: string, statusLine: string): string {
+  const reason = statusLine.replace(/^\S+\s+/, "").slice(0, 200);
+  return `Microsoft did not open ${mailbox}. Check that you signed in as this mailbox, or as an admin with full access to it, and that IMAP is on for it. For a company account that is in the Microsoft 365 admin center (Active users > the person > Mail > Manage email apps); for Outlook.com it is in Settings > Mail > Forwarding and IMAP. Microsoft's answer: ${reason}`;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -310,7 +311,7 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
     );
     if (loginRes.status !== "OK") {
       throw new Error(
-        usesToken ? microsoftRefusal(job.username) : `IMAP login failed: ${loginRes.statusLine}`
+        usesToken ? microsoftRefusal(job.username, loginRes.statusLine) : `IMAP login failed: ${loginRes.statusLine}`
       );
     }
   };
@@ -348,7 +349,7 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
     const listRes = await send('LIST "" "*"');
     if (listRes.status !== "OK") {
       throw new Error(
-        usesToken ? microsoftRefusal(job.username) : `Could not list folders: ${listRes.statusLine}`
+        usesToken ? microsoftRefusal(job.username, listRes.statusLine) : `Could not list folders: ${listRes.statusLine}`
       );
     }
     const remoteFolders = parseListFolders(listRes.lines).filter(

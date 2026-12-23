@@ -171,14 +171,15 @@ test("a throttled request is sent again", async () => {
 });
 
 test("refused sign-ins and mailboxes without access fail with a clear reason", async () => {
-  for (const [id, opts] of [
-    ["bad", { goodToken: "other" }],
-    ["badplus", { goodToken: "other", plusOnFail: true }],
-    ["noaccess", { goodToken: "tok", notConnected: true }],
+  for (const [id, opts, answer] of [
+    ["bad", { goodToken: "other" }, /answer: NO AUTHENTICATE failed/],
+    ["badplus", { goodToken: "other", plusOnFail: true }, /answer: NO AUTHENTICATE failed/],
+    ["noaccess", { goodToken: "tok", notConnected: true }, /answer: BAD User is authenticated but not connected/],
   ] as const) {
     const { job } = await run(id, opts, async () => "tok");
     assert.equal(job.status, "failed", id);
     assert.match(job.last_error, /Microsoft did not open old@contoso\.test/);
+    assert.match(job.last_error, answer);
   }
 });
 
