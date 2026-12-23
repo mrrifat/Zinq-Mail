@@ -113,7 +113,12 @@ function unflatten(flat) {
   }
   return out;
 }
-const placeholders = (s) => [...String(s).matchAll(/\{(\w+)/g)].map((m) => m[1]).sort().join(",");
+// Which {names} a text uses. The brace that opens a plural form ("one {# email}")
+// is not a name, and languages have different numbers of forms, so names count once.
+const placeholders = (s) => {
+  const text = String(s).replace(/(\b(?:zero|one|two|few|many|other)|=\d+)\s*\{/g, "");
+  return [...new Set([...text.matchAll(/\{(\w+)/g)].map((m) => m[1]))].sort().join(",");
+};
 
 async function askOne(p, prompt) {
   const base = p.base.replace(/\/+$/, "");
