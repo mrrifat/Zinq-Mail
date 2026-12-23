@@ -8,10 +8,13 @@ import { ZINQ_PLANS } from "../src/lib/cloud/plans";
 import {
   canBuyStorage,
   changeStorageBlocks,
+  claimStorage,
   getStorageAddon,
   STORAGE_BLOCK_BYTES,
   sweepStorageAddons,
 } from "../src/lib/cloud/storage-addon";
+
+import { peekUnclaimedStorage } from "../src/lib/cloud/unclaimed-storage";
 
 process.env.ZINQ_EDITION = "cloud";
 process.env.CREEM_API_KEY = "creem_test_x";
@@ -142,4 +145,68 @@ test("Extra storage: the sweep ends it when the plan ended or moved to Solo, and
     globalThis.fetch = real;
   }
   assert.equal(org(db).q, ZINQ_PLANS.solo.pooledStorageBytes);
+});
+
+/** Runs fn and returns the link secrets that were emailed to the buyer. */
+async function emailedTokens(fn: () => void): Promise<string[]> {
+  const real = globalThis.fetch;
+  const env = { key: process.env.MAILGUN_API_KEY, domain: process.env.MAILGUN_DOMAIN };
+  const bodies: string[] = [];
+  process.env.MAILGUN_API_KEY = "key-test";
+  process.env.MAILGUN_DOMAIN = "zinqmail.com";
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    const parts = init?.body instanceof FormData ? [...init.body.values()] : [];
+    const text = await Promise.all(parts.map((v) => (typeof v === "string" ? v : v.text())));
+    bodies.push(text.join("\n").replace(/=\r?\n/g, "").replace(/=3D/g, "="));
+    return new Response(JSON.stringify({ id: "x" }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    fn();
+    await new Promise((r) => setTimeout(r, 200));
+  } finally {
+    globalThis.fetch = real;
+    if (env.key === undefined) delete process.env.MAILGUN_API_KEY;
+    else process.env.MAILGUN_API_KEY = env.key;
+    if (env.domain === undefined) delete process.env.MAILGUN_DOMAIN;
+    else process.env.MAILGUN_DOMAIN = env.domain;
+  }
+  return bodies.map((b) => b.match(/claim=([A-Za-z0-9_-]{20,})/)?.[1] || "").filter(Boolean);
+}
+function direct(db: DatabaseSync, eventType: string, units = 1, periodEnd = "2027-01-23T00:00:00.000Z") {
+  return handleCreemWebhookEvent(db, {
+    eventType,
+    object: {
+      id: "sub_direct", object: "subscription", product: { id: "prod_storage" }, customer: { id: "cust_9", email: "buyer@example.net" },
+      items: [{ units }], current_period_end_date: periodEnd,
+    },
+  });
+}
+
+test("Extra storage: a direct Creem link payment is kept, emailed once and added by the owner", async () => {
+  const db = setup();
+  const tokens = await emailedTokens(() => {
+    assert.equal(direct(db, "subscription.active", 2).handled, true);
+    direct(db, "subscription.paid", 2);
+  });
+  assert.equal(tokens.length, 1);
+  assert.equal(org(db).q, team, "nothing is added before a team is chosen");
+  assert.equal(claimStorage(db, "org-s", "wrong-token-wrong-token"), null);
+  assert.equal(claimStorage(db, "org-s", tokens[0]), 200);
+  assert.deepEqual({ ...org(db) }, { plan_id: "team", billing_status: "active", q: team + 2 * STORAGE_BLOCK_BYTES, sub: "sub_plan" });
+  assert.equal(claimStorage(db, "org-s", tokens[0]), null, "the link works once");
+  direct(db, "subscription.paid", 2, "2027-02-23T00:00:00.000Z");
+  assert.equal(org(db).q, team + 2 * STORAGE_BLOCK_BYTES, "renewals find the team");
+  direct(db, "subscription.canceled", 2);
+  assert.equal(org(db).q, team);
+});
+
+test("Extra storage: an unclaimed renewal sends a new link, and a canceled one can't be used", async () => {
+  const db = setup();
+  const [first] = await emailedTokens(() => void direct(db, "subscription.paid"));
+  const [second] = await emailedTokens(() => void direct(db, "subscription.paid", 1, "2027-02-23T00:00:00.000Z"));
+  assert.ok(first && second && first !== second);
+  assert.equal(peekUnclaimedStorage(db, first), null);
+  assert.equal(peekUnclaimedStorage(db, second)?.blocks, 1);
+  direct(db, "subscription.canceled");
+  assert.equal(claimStorage(db, "org-s", second), null);
 });

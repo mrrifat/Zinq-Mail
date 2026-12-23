@@ -68,6 +68,21 @@ await store("subscription.canceled", 5);
 o = await org();
 check("after the end only the plan's storage is left", Number(o.q) === 750 * GB && o.billing_status === "active" && o.plan_id === "business", JSON.stringify(o));
 
+// Bought through a direct Creem link: no team on the payment, so the buyer gets a link by email.
+const direct = `sub_direct_${stamp}`;
+await webhook("subscription.paid", { id: direct, object: "subscription", product: { id: "prod_storage" }, customer: { id: `cust_d_${stamp}`, email: `direct${stamp}@example.net` }, items: [{ units: 1 }], current_period_end_date: "2027-01-23T00:00:00.000Z" });
+await new Promise((r) => setTimeout(r, 1500));
+const mail = fs.readFileSync("/tmp/fake-mailgun-last.txt", "utf8").replace(/=\r?\n/g, "").replace(/=3D/g, "=");
+const token = (mail.match(/add-storage\?claim=([A-Za-z0-9_-]{20,})/) || [])[1];
+check("a direct purchase emails the buyer a link", Boolean(token) && mail.includes(`direct${stamp}@example.net`), "");
+const page = async (cookie, t = token) => (await fetch(`${BASE}/add-storage?claim=${t}`, { headers: cookie ? { cookie } : {} })).text();
+check("signed out, the page asks to sign in", (await page("")).includes("Sign in as the team owner"), "");
+check("a claim needs a session", (await req("", "POST", "/api/cloud/billing/storage/claim", { token })).status === 401, "401");
+check("the owner sees which team gets it", (await page(c)).includes("shared storage to Store Co"), "");
+const claimed = await req(c, "POST", "/api/cloud/billing/storage/claim", { token });
+check("the owner adds it to the team", claimed.data?.addedGb === 100 && Number((await org()).q) === 850 * GB, JSON.stringify(claimed.data));
+check("the link works once", (await page(c)).includes("This link can&#x27;t be used"), "");
+
 const dom = (await db.query("select id from domains where org_id=$1", [orgId])).rows[0];
 await req(c, "POST", "/api/admin/users", { name: "Mem", username: "mem", domainId: dom.id, password: "Mem-pass-1234" });
 const mc = (await req("", "POST", "/api/auth/login", { email: `mem@store${stamp}.com`, password: "Mem-pass-1234" })).cookie;

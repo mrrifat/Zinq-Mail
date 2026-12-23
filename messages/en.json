@@ -1630,6 +1630,13 @@
       "action": "Set up my team",
       "footnote": "Keep this link private: it attaches your payment to whoever uses it first."
     },
+    "unclaimedStorage": {
+      "subject": "Add your {size} to your Zinq team",
+      "body1": "Thanks for buying {size} of extra storage. Your payment went through, but we don't know which team it is for yet.",
+      "body2": "Sign in to Zinq Mail as the team owner, then use the button below to add the storage to your team.",
+      "body3": "Extra storage works with a paid Team, Business or Scale plan. If you don't want it, contact support@zinqmail.com.",
+      "action": "Add storage to my team"
+    },
     "privacyReport": {
       "subject": "Zinq blocked {blocked} trackers in {monthName}",
       "body": "In {month}, {emails} emails you received tried to track you. Zinq stopped them, so those senders couldn't see when you opened their email, where you were or what you clicked.",

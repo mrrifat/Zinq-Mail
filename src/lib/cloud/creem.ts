@@ -371,6 +371,7 @@ export function handleCreemWebhookEvent(
     units: obj.items?.[0]?.units ?? obj.units ?? null,
     periodEnd,
     scheduledCancel: (obj.status || sub?.status || "").toLowerCase() === "scheduled_cancel",
+    customerEmail: customerEmail(obj),
   });
   if (storage) {
     if (storage.handled) markSeen();

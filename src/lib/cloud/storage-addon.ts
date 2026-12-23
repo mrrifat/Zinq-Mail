@@ -4,6 +4,7 @@ import { FREE_ORG_ID } from "../free/constants";
 import { getOrgBillingAccess } from "./billing-access";
 import { cancelCreemSubscription, creemGet, creemPost } from "./creem-api";
 import { ZINQ_PLANS, type PlanId } from "./plans";
+import { dropUnclaimedStorage, saveUnclaimedStorage, takeUnclaimedStorage } from "./unclaimed-storage";
 
 /**
  * Extra storage: a separate monthly Creem subscription, billed per block of
@@ -114,6 +115,7 @@ export function handleStorageEvent(
     units: number | null;
     periodEnd: string | null;
     scheduledCancel: boolean;
+    customerEmail?: string;
   }
 ): { handled: boolean } | null {
   ensureTable(db);
@@ -126,8 +128,24 @@ export function handleStorageEvent(
   if (!row && e.metadata.kind !== "storage" && !(product && e.productId === product)) return null;
 
   const orgId = row?.org_id || (typeof e.metadata.orgId === "string" ? e.metadata.orgId : "");
-  if (!orgId || orgId === FREE_ORG_ID || !e.subscriptionId) return { handled: false };
-  if (!db.prepare("SELECT id FROM organisations WHERE id = ?").get(orgId)) return { handled: false };
+  if (!e.subscriptionId) return { handled: false };
+  if (!orgId || orgId === FREE_ORG_ID || !db.prepare("SELECT id FROM organisations WHERE id = ?").get(orgId)) {
+    // Paid through a direct Creem link: the buyer gets an email to pick the team.
+    if (/^subscription\.(canceled|expired|unpaid|paused)$/.test(eventType)) {
+      dropUnclaimedStorage(db, e.subscriptionId);
+      return { handled: true };
+    }
+    const ending = eventType === "subscription.scheduled_cancel";
+    if (!ending && !GRANT.includes(eventType)) return { handled: false };
+    saveUnclaimedStorage(db, {
+      subscriptionId: e.subscriptionId,
+      blocks: Math.max(1, Math.floor(e.units || 1)),
+      periodEnd: e.periodEnd,
+      cancelAtPeriodEnd: ending || e.scheduledCancel,
+      customerEmail: e.customerEmail || "",
+    });
+    return { handled: true };
+  }
   // Creem never revives an ended subscription, so a late retry must not either.
   if (row && ENDED.includes(row.status)) return { handled: true };
 
@@ -232,6 +250,21 @@ export async function endStorageAddons(db: DatabaseSync, orgId: string): Promise
 export function canBuyStorage(db: DatabaseSync, orgId: string): boolean {
   const org = db.prepare("SELECT plan_id FROM organisations WHERE id = ?").get(orgId) as { plan_id: string } | undefined;
   return Boolean(org && STORAGE_PLANS.has(org.plan_id)) && getOrgBillingAccess(db, orgId).state === "active";
+}
+
+/** Adds storage bought through a direct Creem link to a team. Returns the added GB, or null for a used link. */
+export function claimStorage(db: DatabaseSync, orgId: string, token: string): number | null {
+  const bought = takeUnclaimedStorage(db, token);
+  if (!bought) return null;
+  handleStorageEvent(db, "subscription.active", {
+    productId: "",
+    subscriptionId: bought.subscriptionId,
+    metadata: { kind: "storage", orgId },
+    units: bought.blocks,
+    periodEnd: bought.periodEnd,
+    scheduledCancel: bought.cancelAtPeriodEnd,
+  });
+  return bought.blocks * 100;
 }
 
 /** Nobody keeps paying for extra storage after their plan ended or moved to one without it. */
