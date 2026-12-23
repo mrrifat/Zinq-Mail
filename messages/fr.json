@@ -1382,7 +1382,12 @@
     "removeName": "Retirer {name}",
     "remainingLeft": "{remaining} restants",
     "readMailOffline": "Lire les e-mails hors ligne",
-    "readMailOfflineHelp": "Conserve les e-mails récents sur cet appareil pour que vous puissiez les lire sans Internet. Les pièces jointes ne sont pas conservées. La déconnexion les supprime. Désactivez cette option sur un ordinateur partagé."
+    "readMailOfflineHelp": "Conserve les e-mails récents sur cet appareil pour que vous puissiez les lire sans Internet. Les pièces jointes ne sont pas conservées. La déconnexion les supprime. Désactivez cette option sur un ordinateur partagé.",
+    "companySignature": "Signature d'entreprise",
+    "companySignatureHelp": "Votre entreprise utilise une signature unique pour tout le monde. Votre poste et votre numéro de téléphone y figurent.",
+    "saveMyDetails": "Enregistrer mes coordonnées",
+    "companySignatureSaved": "Enregistré. Les nouveaux e-mails utiliseront ces coordonnées.",
+    "companySignatureNotSaved": "Impossible d'enregistrer. Veuillez réessayer."
   },
   "settingsNav": {
     "account": "Compte",
@@ -1629,6 +1634,13 @@
       "body3": "Vous avez déjà une équipe Zinq ? Connectez-vous d'abord en tant que propriétaire, puis ouvrez ce même lien.",
       "action": "Configurer mon équipe",
       "footnote": "Gardez ce lien privé : il associe votre paiement à la première personne qui l'utilise."
+    },
+    "unclaimedStorage": {
+      "subject": "Ajoutez vos {size} à votre équipe Zinq",
+      "body1": "Merci d'avoir acheté {size} de stockage supplémentaire. Votre paiement a bien été effectué, mais nous ne savons pas encore à quelle équipe l'attribuer.",
+      "body2": "Connectez-vous à Zinq Mail en tant que propriétaire de l'équipe, puis utilisez le bouton ci-dessous pour ajouter le stockage à votre équipe.",
+      "body3": "Le stockage supplémentaire fonctionne avec les forfaits payants Solo, Team, Business ou Scale. Si vous ne souhaitez pas le conserver, contactez support@zinqmail.com.",
+      "action": "Ajouter le stockage à mon équipe"
     },
     "privacyReport": {
       "subject": "Zinq a bloqué {blocked} traqueurs en {monthName}",
