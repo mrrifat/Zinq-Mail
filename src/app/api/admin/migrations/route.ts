@@ -7,6 +7,7 @@ import {
   IMAP_PROVIDER_PRESETS,
   runImapMigration,
 } from "@/lib/mail/imap-migrator";
+import { markInterruptedImports } from "@/lib/mail/interrupted-imports";
 import { isMicrosoftImportReady } from "@/lib/mail/microsoft-import";
 import { assertPublicHostAsync } from "@/lib/ssrf";
 
@@ -27,6 +28,7 @@ export async function GET() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  markInterruptedImports(user.org_id);
   const db = getDb();
   const jobs = db
     .prepare(

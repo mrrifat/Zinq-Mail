@@ -266,9 +266,11 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
     cursor = {};
   }
 
+  // What is left is counted again per folder below.
   db.prepare(
     `UPDATE migration_jobs
-     SET status = 'running', last_error = '', updated_at = datetime('now')
+     SET status = 'running', last_error = '', updated_at = datetime('now'),
+         total_messages = imported_messages + skipped_messages + failed_messages
      WHERE id = ?`
   ).run(job.id);
 

@@ -15,6 +15,7 @@ process.env.MICROSOFT_CLIENT_SECRET = "secret-1";
 
 import { getDb } from "../src/lib/db";
 import { runImapMigration } from "../src/lib/mail/imap-migrator";
+import { markInterruptedImports } from "../src/lib/mail/interrupted-imports";
 import {
   matchesVerifier,
   microsoftRedirectUri,
@@ -240,6 +241,40 @@ test("an import that stops goes on from its checkpoint, also between two mails o
   assert.deepEqual(copied("g-stop"), ALL_COPIED);
 });
 
+test("an import cut off by a restart can be continued; a live one is left alone", async () => {
+  addUserAndJob("g-restart", "m365", 443);
+  addUserAndJob("g-live", "m365", 443);
+  addUserAndJob("g-paused", "m365", 443);
+  const set = getDb().prepare("UPDATE migration_jobs SET status = ?, updated_at = ?, cursor_state = ? WHERE id = ?");
+  const cursor = JSON.stringify({ shared: false, folders: { "f-in": { after: TIMES.a1, ids: ["a1"] } } });
+  set.run("running", "2026-01-01 09:59:59", cursor, "g-restart");
+  set.run("running", "2026-01-01 10:00:00", "{}", "g-live");
+  set.run("paused", "2026-01-01 09:00:00", "{}", "g-paused");
+
+  const start = new Date("2026-01-01T10:00:00.700Z");
+  markInterruptedImports("org-other", start);
+  assert.equal(readJob("g-restart").status, "running");
+  markInterruptedImports("org-default", start);
+  assert.equal(readJob("g-restart").status, "failed");
+  assert.match(readJob("g-restart").last_error, /server restarted/);
+  assert.equal(readJob("g-live").status, "running");
+  assert.equal(readJob("g-paused").status, "paused");
+
+  await withGraph({}, async (seen) => {
+    await graphRun("g-restart");
+    assert.ok(!seen.includes("/me/messages/a1/$value"));
+  });
+  assert.equal(readJob("g-restart").status, "completed");
+  assert.equal(readJob("g-restart").last_error, "");
+  assert.equal(copied("g-restart").length, 5);
+});
+
+test("a job started by this process is never seen as interrupted", () => {
+  addUserAndJob("g-fresh", "m365", 443);
+  markInterruptedImports("org-default");
+  assert.equal(readJob("g-fresh").status, "pending");
+});
+
 test("a mail deleted at Microsoft during the import is passed over", async () => {
   addUserAndJob("g-gone", "m365", 443);
   await withGraph(
@@ -340,6 +375,20 @@ test("IMAP: a dropped connection that can't be reopened stops at the checkpoint"
   assert.match(job.last_error, /LOGIN failed/);
   assert.equal(job.failed_messages, 0);
   assert.deepEqual(JSON.parse(job.cursor_state), { INBOX: 1 });
+});
+
+test("IMAP: a continued import counts every message once", async () => {
+  await imapRun("i-again", { dropOnUid: 2, refuseAfter: 1 });
+  const fake = fakeImap({});
+  await new Promise<void>((r) => fake.server.listen(0, "127.0.0.1", r));
+  getDb()
+    .prepare("UPDATE migration_jobs SET port = ? WHERE id = 'i-again'")
+    .run((fake.server.address() as net.AddressInfo).port);
+  await runImapMigration({ jobId: "i-again", password: "pw", retryDelays: [5] });
+  fake.server.close();
+  const job = readJob("i-again");
+  assert.equal(job.status, "completed", job.last_error);
+  assert.deepEqual([job.imported_messages, job.total_messages], [3, 3]);
 });
 
 test("IMAP: a throttled request is sent again", async () => {
