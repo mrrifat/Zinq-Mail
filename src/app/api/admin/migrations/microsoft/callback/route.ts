@@ -2,16 +2,15 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { runImapMigration } from "@/lib/mail/imap-migrator";
 import {
   M365_CALLBACK_PATH,
   M365_COOKIE,
-  M365_IMAP_HOST,
-  M365_IMAP_PORT,
+  M365_HOST,
   matchesVerifier,
   readMicrosoftState,
   redeemMicrosoftCode,
 } from "@/lib/mail/microsoft-import";
+import { runMicrosoftMigration } from "@/lib/mail/microsoft-migrator";
 
 function back(result: string) {
   const res = new NextResponse(null, { status: 303, headers: { Location: `/admin?import=${result}` } });
@@ -46,9 +45,9 @@ export async function GET(req: NextRequest) {
   const target = db.prepare("SELECT id FROM users WHERE id = ? AND org_id = ?").get(state.targetUserId, user.org_id);
   if (!target) return back("invalid");
 
-  let getAccessToken: () => Promise<string>;
+  let getAccessToken: (renew?: boolean) => Promise<string>;
   try {
-    getAccessToken = await redeemMicrosoftCode(code, verifier, state.redirectUri);
+    getAccessToken = await redeemMicrosoftCode(code, verifier, state.redirectUri, state.shared);
   } catch {
     return back("refused");
   }
@@ -59,21 +58,22 @@ export async function GET(req: NextRequest) {
       .prepare("SELECT id FROM migration_jobs WHERE id = ? AND org_id = ? AND provider = 'm365'")
       .get(jobId, user.org_id);
     if (!job) return back("invalid");
-    // Imports set up before Microsoft sign-in existed may hold another host.
-    db.prepare("UPDATE migration_jobs SET host = ?, port = ?, secure = 1 WHERE id = ?").run(
-      M365_IMAP_HOST,
-      M365_IMAP_PORT,
-      jobId
-    );
   } else {
     jobId = crypto.randomUUID();
     db.prepare(
       `INSERT INTO migration_jobs (
-        id, org_id, user_id, provider, host, port, secure, username, status
-      ) VALUES (?, ?, ?, 'm365', ?, ?, 1, ?, 'pending')`
-    ).run(jobId, user.org_id, state.targetUserId, M365_IMAP_HOST, M365_IMAP_PORT, state.mailbox);
+        id, org_id, user_id, provider, host, port, secure, username, status, cursor_state
+      ) VALUES (?, ?, ?, 'm365', ?, 443, 1, ?, 'pending', ?)`
+    ).run(
+      jobId,
+      user.org_id,
+      state.targetUserId,
+      M365_HOST,
+      state.mailbox,
+      JSON.stringify({ shared: state.shared, folders: {} })
+    );
   }
 
-  void runImapMigration({ jobId, getAccessToken });
+  void runMicrosoftMigration({ jobId, getAccessToken });
   return back("started");
 }

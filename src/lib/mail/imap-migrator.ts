@@ -175,12 +175,6 @@ class SimpleImapClient {
         return { lines: [line], literals, status: "OK", statusLine: line };
       }
 
-      // A refused token sign-in can come as "+ <details>"; an empty line gets the final answer.
-      if (line.startsWith("+")) {
-        this.socket.write("\r\n");
-        continue;
-      }
-
       if (line.startsWith(`${tag} `)) {
         const rest = line.slice(tag.length + 1);
         const status = rest.startsWith("OK")
@@ -230,32 +224,14 @@ function parseListFolders(lines: string[]): string[] {
   return Array.from(new Set(folders));
 }
 
-/** Exchange lists its calendar, contacts and similar folders over IMAP; they hold no mail. */
-export function isExchangeNonMailFolder(folder: string): boolean {
-  return /^(calendar|contacts|tasks|journal|notes|outbox|sync issues)(\/|$)/i.test(folder);
-}
-
-/** Base64 sign-in line for SASL XOAUTH2. */
-export function xoauth2(username: string, accessToken: string): string {
-  return Buffer.from(`user=${username}\x01auth=Bearer ${accessToken}\x01\x01`).toString("base64");
-}
-
-function microsoftRefusal(mailbox: string, statusLine: string): string {
-  const reason = statusLine.replace(/^\S+\s+/, "").slice(0, 200);
-  return `Microsoft did not open ${mailbox}. Check that you signed in as this mailbox, or as an admin with full access to it, and that IMAP is on for it. For a company account that is in the Microsoft 365 admin center (Active users > the person > Mail > Manage email apps); for Outlook.com it is in Settings > Mail > Forwarding and IMAP. Microsoft's answer: ${reason}`;
-}
-
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export type RunImapMigrationInput = {
+export interface RunImapMigrationInput {
   jobId: string;
+  password: string;
   /** Waits between reconnect attempts, in milliseconds. */
   retryDelays?: number[];
-} & (
-  | { password: string }
-  /** Microsoft 365: gives an access token that is valid now. */
-  | { getAccessToken: () => Promise<string> }
-);
+}
 
 /**
  * Runs or resumes an IMAP migration job from `cursor_state` in `migration_jobs`.
@@ -296,7 +272,6 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
      WHERE id = ?`
   ).run(job.id);
 
-  const usesToken = "getAccessToken" in input;
   const retryDelays = input.retryDelays ?? [2000, 10000, 30000];
   let client = new SimpleImapClient();
   let selectedFolder = "";
@@ -305,20 +280,16 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
     client = new SimpleImapClient();
     await client.connect(job.host, job.port, Boolean(job.secure));
     const loginRes = await client.command(
-      usesToken
-        ? `AUTHENTICATE XOAUTH2 ${xoauth2(job.username, await input.getAccessToken())}`
-        : `LOGIN ${quoteImap(job.username)} ${quoteImap(input.password)}`
+      `LOGIN ${quoteImap(job.username)} ${quoteImap(input.password)}`
     );
     if (loginRes.status !== "OK") {
-      throw new Error(
-        usesToken ? microsoftRefusal(job.username, loginRes.statusLine) : `IMAP login failed: ${loginRes.statusLine}`
-      );
+      throw new Error(`IMAP login failed: ${loginRes.statusLine}`);
     }
   };
 
   /**
    * Sends a command and survives a dropped connection (long imports get cut
-   * off) and Exchange asking us to slow down. Throws when it can't recover, so
+   * off) and servers asking us to slow down. Throws when it can't recover, so
    * the import stops at its last checkpoint instead of skipping messages.
    */
   const send = async (cmd: string): Promise<ParsedResponse> => {
@@ -348,13 +319,9 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
 
     const listRes = await send('LIST "" "*"');
     if (listRes.status !== "OK") {
-      throw new Error(
-        usesToken ? microsoftRefusal(job.username, listRes.statusLine) : `Could not list folders: ${listRes.statusLine}`
-      );
+      throw new Error(`Could not list folders: ${listRes.statusLine}`);
     }
-    const remoteFolders = parseListFolders(listRes.lines).filter(
-      (f) => !usesToken || !isExchangeNonMailFolder(f)
-    );
+    const remoteFolders = parseListFolders(listRes.lines);
     db.prepare(
       "UPDATE migration_jobs SET total_folders = ?, updated_at = datetime('now') WHERE id = ?"
     ).run(remoteFolders.length, job.id);

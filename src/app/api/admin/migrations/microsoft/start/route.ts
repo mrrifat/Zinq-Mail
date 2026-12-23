@@ -10,6 +10,7 @@ import {
   microsoftRedirectUri,
   startMicrosoftSignIn,
 } from "@/lib/mail/microsoft-import";
+import { readMicrosoftCursor } from "@/lib/mail/microsoft-migrator";
 import { isHttps } from "@/lib/security/login-flow";
 
 function back(result: string) {
@@ -29,14 +30,16 @@ export async function GET(req: NextRequest) {
   const resumeJobId = params.get("resume") || "";
   let targetUserId = params.get("userId") || "";
   let mailbox = (params.get("mailbox") || "").trim();
+  let shared = params.get("shared") === "1";
 
   if (resumeJobId) {
     const job = db
-      .prepare("SELECT user_id, username FROM migration_jobs WHERE id = ? AND org_id = ? AND provider = 'm365'")
-      .get(resumeJobId, user.org_id) as { user_id: string; username: string } | undefined;
+      .prepare("SELECT user_id, username, cursor_state FROM migration_jobs WHERE id = ? AND org_id = ? AND provider = 'm365'")
+      .get(resumeJobId, user.org_id) as { user_id: string; username: string; cursor_state: string } | undefined;
     if (!job) return back("invalid");
     targetUserId = job.user_id;
     mailbox = job.username;
+    shared = readMicrosoftCursor(job.cursor_state).shared;
   }
 
   const target = db
@@ -54,6 +57,7 @@ export async function GET(req: NextRequest) {
     targetUserId,
     mailbox,
     resumeJobId,
+    shared,
     returnHost: customWebmailOrg(db, host) === user.org_id ? host : "",
     redirectUri: microsoftRedirectUri(`${secure ? "https" : "http"}://${host}`),
   });

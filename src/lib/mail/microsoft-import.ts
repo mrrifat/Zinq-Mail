@@ -3,20 +3,25 @@ import { jwtVerify, SignJWT } from "jose";
 import { getJwtSecret } from "../auth";
 
 /**
- * Microsoft sign-in for mail import. Exchange Online refuses passwords over
- * IMAP, so an admin signs in at Microsoft instead and we open the mailbox with
- * the access token (SASL XOAUTH2). Tokens stay in memory while the import runs
- * and are never written to the database.
+ * Microsoft sign-in for mail import. Microsoft refuses passwords from other mail
+ * services, so an admin signs in at Microsoft instead and microsoft-migrator.ts
+ * reads the mailbox with the access token. Tokens stay in memory while the
+ * import runs and are never written to the database.
  */
 
-export const M365_IMAP_HOST = "outlook.office365.com";
-export const M365_IMAP_PORT = 993;
+export const M365_HOST = "graph.microsoft.com";
 export const M365_COOKIE = "zinq_m365_import";
 export const M365_CALLBACK_PATH = "/api/admin/migrations/microsoft/callback";
 
 const AUTHORITY = "https://login.microsoftonline.com";
-const SCOPE = "https://outlook.office.com/IMAP.AccessAsUser.All offline_access";
 const STATE_AUDIENCE = "zinq-m365-import";
+
+/**
+ * Read-only. The shared scope reaches mailboxes the signed-in admin has access
+ * to; it is asked for only then, because personal accounts don't have it.
+ */
+const scopeFor = (shared: boolean) =>
+  `https://graph.microsoft.com/${shared ? "Mail.Read.Shared" : "Mail.Read"} https://graph.microsoft.com/User.Read offline_access`;
 
 function clientId(): string {
   return (process.env.MICROSOFT_CLIENT_ID || "").trim();
@@ -46,6 +51,8 @@ export interface MicrosoftImportState {
   targetUserId: string;
   mailbox: string;
   resumeJobId: string;
+  /** The admin signs in with their own account, which has access to the mailbox. */
+  shared: boolean;
   /** Company sign-in address to hand the answer back to; empty for our own host. */
   returnHost: string;
   redirectUri: string;
@@ -70,7 +77,7 @@ export async function startMicrosoftSignIn(state: MicrosoftImportState): Promise
     response_type: "code",
     response_mode: "query",
     redirect_uri: state.redirectUri,
-    scope: SCOPE,
+    scope: scopeFor(state.shared),
     state: signed,
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -108,7 +115,6 @@ async function requestTokens(params: Record<string, string>): Promise<Tokens> {
     body: new URLSearchParams({
       client_id: clientId(),
       client_secret: clientSecret(),
-      scope: SCOPE,
       ...params,
     }),
     signal: AbortSignal.timeout(20000),
@@ -136,17 +142,20 @@ async function requestTokens(params: Record<string, string>): Promise<Tokens> {
 export async function redeemMicrosoftCode(
   code: string,
   verifier: string,
-  redirectUri: string
-): Promise<() => Promise<string>> {
+  redirectUri: string,
+  shared: boolean
+): Promise<(renew?: boolean) => Promise<string>> {
+  const scope = scopeFor(shared);
   let tokens = await requestTokens({
     grant_type: "authorization_code",
+    scope,
     code,
     redirect_uri: redirectUri,
     code_verifier: verifier,
   });
-  return async () => {
-    if (Date.now() > tokens.expiresAt - 5 * 60 * 1000) {
-      tokens = await requestTokens({ grant_type: "refresh_token", refresh_token: tokens.refreshToken });
+  return async (renew = false) => {
+    if (renew || Date.now() > tokens.expiresAt - 5 * 60 * 1000) {
+      tokens = await requestTokens({ grant_type: "refresh_token", scope, refresh_token: tokens.refreshToken });
     }
     return tokens.accessToken;
   };

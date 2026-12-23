@@ -14,7 +14,7 @@ process.env.MICROSOFT_CLIENT_ID = "client-1";
 process.env.MICROSOFT_CLIENT_SECRET = "secret-1";
 
 import { getDb } from "../src/lib/db";
-import { isExchangeNonMailFolder, runImapMigration, xoauth2 } from "../src/lib/mail/imap-migrator";
+import { runImapMigration } from "../src/lib/mail/imap-migrator";
 import {
   matchesVerifier,
   microsoftRedirectUri,
@@ -22,54 +22,279 @@ import {
   redeemMicrosoftCode,
   startMicrosoftSignIn,
 } from "../src/lib/mail/microsoft-import";
+import { runMicrosoftMigration } from "../src/lib/mail/microsoft-migrator";
 
 const MAILBOX = "old@contoso.test";
 
-/** A small stand-in for Exchange Online: token sign-in only, and it can drop, throttle or refuse. */
-function fakeExchange(opts: { goodToken: string; dropOnUid?: number; throttleUid?: number; notConnected?: boolean; plusOnFail?: boolean }) {
-  const seen = { signIns: 0, selected: [] as string[], passwordTried: false };
+function addUserAndJob(id: string, provider: string, port: number, cursor = "{}") {
+  const db = getDb();
+  db.prepare(
+    `INSERT OR IGNORE INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified, org_id)
+     VALUES ('dom-ms', 'ms.test', 'zinq', '', '', 1, 'org-default')`
+  ).run();
+  db.prepare(
+    `INSERT INTO users (id, email, name, password_hash, domain_id, org_id, role, status)
+     VALUES (?, ?, 'New', 'x', 'dom-ms', 'org-default', 'owner', 'active')`
+  ).run(`u-${id}`, `${id}@ms.test`);
+  db.prepare(
+    `INSERT INTO migration_jobs (id, org_id, user_id, provider, host, port, secure, username, status, cursor_state)
+     VALUES (?, 'org-default', ?, ?, '127.0.0.1', ?, 0, ?, 'pending', ?)`
+  ).run(id, `u-${id}`, provider, port, MAILBOX, cursor);
+}
+
+function readJob(id: string) {
+  return getDb().prepare("SELECT * FROM migration_jobs WHERE id = ?").get(id) as {
+    status: string;
+    last_error: string;
+    imported_messages: number;
+    skipped_messages: number;
+    failed_messages: number;
+    total_folders: number;
+    total_messages: number;
+    cursor_state: string;
+  };
+}
+
+function copied(id: string) {
+  return (
+    getDb()
+      .prepare("SELECT subject, folder, is_read, is_starred FROM messages WHERE user_id = ? ORDER BY subject")
+      .all(`u-${id}`) as { subject: string; folder: string; is_read: number; is_starred: number }[]
+  ).map((m) => `${m.subject}:${m.folder}:${m.is_read}${m.is_starred}`);
+}
+
+/* ---------- Microsoft Graph ---------- */
+
+const FOLDERS: Record<string, { name?: string; parent?: string; mails: string[] }> = {
+  "f-in": { name: "inbox", mails: ["a1", "a2", "a3"] },
+  "f-sent": { name: "sentitems", mails: ["b1"] },
+  "f-bin": { name: "deleteditems", mails: [] },
+  "f-old": { parent: "f-bin", mails: ["c1"] },
+  "f-proj": { parent: "f-in", mails: ["d1"] },
+  "f-out": { name: "outbox", mails: ["x1"] },
+};
+// a2 and a3 arrived in the same second.
+const TIMES: Record<string, string> = { a1: "2026-01-01T10:00:00Z", a2: "2026-01-02T10:00:00Z", a3: "2026-01-02T10:00:00Z" };
+
+/** Stand-in for Graph. `hook` can answer a request itself, to fake trouble. */
+async function withGraph(
+  opts: { base?: string; me?: object; hook?: (path: string, token: string) => Response | undefined },
+  fn: (seen: string[]) => Promise<void>
+) {
+  const base = opts.base ?? "/me";
+  const seen: string[] = [];
+  const realFetch = globalThis.fetch;
+  const fail = (status: number, code: string, headers = {}) => Response.json({ error: { code } }, { status, headers });
+  globalThis.fetch = (async (input: string, init: RequestInit) => {
+    const url = new URL(input);
+    const p = decodeURIComponent(url.pathname.replace("/v1.0", ""));
+    const token = new Headers(init.headers).get("authorization")!.replace("Bearer ", "");
+    seen.push(p);
+    assert.equal(url.origin, "https://graph.microsoft.com");
+    assert.equal(init.method ?? "GET", "GET");
+    const early = opts.hook?.(p, token);
+    if (early) return early;
+    if (p === "/me") return Response.json(opts.me ?? { mail: "Old@Contoso.test", userPrincipalName: "x@y.test" });
+    if (!p.startsWith(`${base}/`)) return fail(403, "ErrorAccessDenied");
+    const rest = p.slice(base.length + 1).split("/");
+    const row = (id: string) => ({
+      id,
+      childFolderCount: Object.values(FOLDERS).filter((f) => f.parent === id).length,
+      totalItemCount: FOLDERS[id].mails.length,
+    });
+    if (rest[0] === "messages") {
+      const id = rest[1];
+      return new Response(`From: a@b.test\r\nTo: ${MAILBOX}\r\nSubject: ${id}\r\nMessage-ID: <${id}@g.test>\r\n\r\nHello\r\n`);
+    }
+    if (rest.length === 1) {
+      return Response.json({ value: Object.keys(FOLDERS).filter((id) => !FOLDERS[id].parent).map(row) });
+    }
+    if (rest.length === 2) {
+      const hit = Object.keys(FOLDERS).find((id) => FOLDERS[id].name === rest[1]);
+      return hit ? Response.json({ id: hit }) : fail(404, "ErrorItemNotFound");
+    }
+    if (rest[2] === "childFolders") {
+      return Response.json({ value: Object.keys(FOLDERS).filter((id) => FOLDERS[id].parent === rest[1]).map(row) });
+    }
+    // Messages, two to a page, honouring the "from this time on" filter.
+    const from = url.searchParams.get("$filter")?.replace("receivedDateTime ge ", "") ?? "";
+    const all = FOLDERS[rest[1]].mails
+      .map((id) => ({
+        id,
+        receivedDateTime: TIMES[id] ?? "2026-01-05T10:00:00Z",
+        isRead: id !== "a1",
+        flag: { flagStatus: id === "a3" ? "flagged" : "notFlagged" },
+      }))
+      .filter((m) => m.receivedDateTime >= from);
+    const skip = Number(url.searchParams.get("$skip") || 0);
+    url.searchParams.set("$skip", String(skip + 2));
+    return Response.json({
+      value: all.slice(skip, skip + 2),
+      ...(all.length > skip + 2 ? { "@odata.nextLink": url.toString() } : {}),
+    });
+  }) as typeof fetch;
+  try {
+    await fn(seen);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+const ALL_COPIED = ["a1:inbox:00", "a2:inbox:10", "a3:inbox:11", "b1:sent:10", "c1:trash:10", "d1:archive:10"];
+const goodToken = async () => "tok";
+const graphRun = (id: string, getAccessToken: (renew?: boolean) => Promise<string> = goodToken) =>
+  runMicrosoftMigration({ jobId: id, getAccessToken, retryDelays: [1, 1] });
+
+test("Microsoft import copies every folder to the right place, without the outbox", async () => {
+  addUserAndJob("g-ok", "m365", 443);
+  await withGraph({}, () => graphRun("g-ok"));
+  const job = readJob("g-ok");
+  assert.equal(job.status, "completed", job.last_error);
+  assert.deepEqual(copied("g-ok"), ALL_COPIED);
+  assert.equal(job.total_messages, 6);
+  assert.equal(job.total_folders, 5);
+});
+
+test("an admin's sign-in reads the other mailbox, not their own", async () => {
+  addUserAndJob("g-adm", "m365", 443, JSON.stringify({ shared: true, folders: {} }));
+  await withGraph({ base: `/users/${MAILBOX}` }, async (seen) => {
+    await graphRun("g-adm");
+    assert.ok(!seen.some((p) => p.startsWith("/me")));
+  });
+  assert.equal(readJob("g-adm").status, "completed", readJob("g-adm").last_error);
+  assert.deepEqual(copied("g-adm"), ALL_COPIED);
+});
+
+test("signing in with the wrong account copies nothing", async () => {
+  addUserAndJob("g-who", "m365", 443);
+  await withGraph({ me: { mail: "boss@contoso.test" } }, () => graphRun("g-who"));
+  assert.equal(readJob("g-who").status, "failed");
+  assert.match(readJob("g-who").last_error, /signed in to Microsoft as boss@contoso\.test, but this import is for old@contoso\.test/);
+  assert.deepEqual(copied("g-who"), []);
+});
+
+test("an admin without access gets a clear reason", async () => {
+  addUserAndJob("g-no", "m365", 443, JSON.stringify({ shared: true, folders: {} }));
+  await withGraph({ base: "/users/someone-else" }, () => graphRun("g-no"));
+  assert.match(readJob("g-no").last_error, /has full access to this mailbox\. Microsoft answered: ErrorAccessDenied \(403\)/);
+});
+
+test("a personal account that doesn't know proxyAddresses still works", async () => {
+  addUserAndJob("g-msa", "m365", 443);
+  let first = true;
+  await withGraph(
+    { hook: (p) => (p === "/me" && first ? ((first = false), Response.json({ error: { code: "BadRequest" } }, { status: 400 })) : undefined) },
+    () => graphRun("g-msa")
+  );
+  assert.equal(readJob("g-msa").status, "completed", readJob("g-msa").last_error);
+});
+
+test("slow-downs, server errors, lost connections and an expired token are retried", async () => {
+  addUserAndJob("g-retry", "m365", 443);
+  const trouble: Record<string, () => Response> = {
+    "/me/messages/a1/$value": () => Response.json({ error: { code: "TooManyRequests" } }, { status: 429 }),
+    "/me/messages/a2/$value": () => Response.json({}, { status: 503 }),
+    "/me/messages/b1/$value": () => {
+      throw new TypeError("fetch failed");
+    },
+  };
+  let expired = false;
+  await withGraph(
+    {
+      hook: (p, token) => {
+        if (p === "/me/messages/c1/$value") expired = true;
+        if (expired && token !== "new") return Response.json({ error: { code: "InvalidAuthenticationToken" } }, { status: 401 });
+        const once = trouble[p];
+        delete trouble[p];
+        return once?.();
+      },
+    },
+    () => {
+      let token = "tok";
+      return graphRun("g-retry", async (renew) => (renew ? (token = "new") : token));
+    }
+  );
+  const job = readJob("g-retry");
+  assert.equal(job.status, "completed", job.last_error);
+  assert.equal(job.failed_messages, 0);
+  assert.deepEqual(copied("g-retry"), ALL_COPIED);
+});
+
+test("an import that stops goes on from its checkpoint, also between two mails of the same second", async () => {
+  addUserAndJob("g-stop", "m365", 443);
+  await withGraph(
+    { hook: (p) => (p === "/me/messages/a3/$value" ? Response.json({}, { status: 503 }) : undefined) },
+    () => graphRun("g-stop")
+  );
+  assert.equal(readJob("g-stop").status, "failed");
+  assert.equal(readJob("g-stop").imported_messages, 2);
+  await withGraph({}, async (seen) => {
+    await graphRun("g-stop");
+    assert.ok(!seen.includes("/me/messages/a1/$value"));
+    assert.ok(!seen.includes("/me/messages/a2/$value"));
+  });
+  const job = readJob("g-stop");
+  assert.equal(job.status, "completed", job.last_error);
+  assert.equal(job.imported_messages, 6);
+  assert.equal(job.total_messages, 6);
+  assert.deepEqual(copied("g-stop"), ALL_COPIED);
+});
+
+test("a mail deleted at Microsoft during the import is passed over", async () => {
+  addUserAndJob("g-gone", "m365", 443);
+  await withGraph(
+    { hook: (p) => (p === "/me/messages/a2/$value" ? Response.json({ error: { code: "ErrorItemNotFound" } }, { status: 404 }) : undefined) },
+    () => graphRun("g-gone")
+  );
+  const job = readJob("g-gone");
+  assert.equal(job.status, "completed", job.last_error);
+  assert.deepEqual([job.imported_messages, job.skipped_messages], [5, 1]);
+});
+
+test("pausing stops the import", async () => {
+  addUserAndJob("g-pause", "m365", 443);
+  await withGraph(
+    {
+      hook: (p) => {
+        if (p === "/me/messages/a1/$value") getDb().prepare("UPDATE migration_jobs SET status = 'paused' WHERE id = 'g-pause'").run();
+        return undefined;
+      },
+    },
+    () => graphRun("g-pause")
+  );
+  assert.equal(readJob("g-pause").status, "paused");
+  assert.equal(readJob("g-pause").imported_messages, 1);
+});
+
+/* ---------- Other providers, over IMAP ---------- */
+
+/** A small IMAP server that can drop the connection, ask to slow down or refuse the sign-in. */
+function fakeImap(opts: { dropOnUid?: number; throttleUid?: number; refuseAfter?: number }) {
+  const seen = { signIns: 0 };
   let dropped = false;
   let throttled = false;
+  let selected = "";
   const server = net.createServer((sock) => {
     sock.on("error", () => {});
-    sock.write("* OK The Microsoft Exchange IMAP4 service is ready.\r\n");
+    sock.write("* OK ready\r\n");
     let buf = "";
-    let pendingFail = "";
     sock.on("data", (d) => {
       buf += d.toString();
       let i;
       while ((i = buf.indexOf("\r\n")) !== -1) {
         const line = buf.slice(0, i);
         buf = buf.slice(i + 2);
-        if (pendingFail && line === "") {
-          sock.write(`${pendingFail} NO AUTHENTICATE failed.\r\n`);
-          pendingFail = "";
-          continue;
-        }
         const [tag, cmd] = line.split(" ");
         if (cmd === "LOGIN") {
-          seen.passwordTried = true;
-          sock.write(`${tag} NO LOGIN failed.\r\n`);
-        } else if (cmd === "AUTHENTICATE") {
-          if (line.split(" ")[3] === xoauth2(MAILBOX, opts.goodToken)) {
-            seen.signIns++;
-            sock.write(`${tag} OK AUTHENTICATE completed.\r\n`);
-          } else if (opts.plusOnFail) {
-            pendingFail = tag;
-            sock.write("+ eyJzdGF0dXMiOiI0MDEifQ==\r\n");
-          } else sock.write(`${tag} NO AUTHENTICATE failed.\r\n`);
+          seen.signIns++;
+          sock.write(`${tag} ${seen.signIns > (opts.refuseAfter ?? 99) ? "NO LOGIN failed" : "OK LOGIN completed"}.\r\n`);
         } else if (cmd === "LIST") {
-          if (opts.notConnected) sock.write(`${tag} BAD User is authenticated but not connected.\r\n`);
-          else
-            sock.write(
-              `* LIST (\\HasNoChildren) "/" INBOX\r\n* LIST (\\HasNoChildren) "/" Calendar\r\n* LIST (\\HasNoChildren) "/" "Sent Items"\r\n${tag} OK LIST completed.\r\n`
-            );
+          sock.write(`* LIST () "/" INBOX\r\n* LIST () "/" "Sent Items"\r\n${tag} OK LIST completed.\r\n`);
         } else if (cmd === "SELECT") {
-          seen.selected.push(line.split('"')[1]);
-          sock.write(`${tag} OK [READ-WRITE] SELECT completed.\r\n`);
+          selected = line.split('"')[1];
+          sock.write(`${tag} OK SELECT completed.\r\n`);
         } else if (line.includes("UID SEARCH")) {
-          const inbox = seen.selected.at(-1) === "INBOX";
-          sock.write(`* SEARCH${inbox ? " 1 2 3" : ""}\r\n${tag} OK SEARCH completed.\r\n`);
+          sock.write(`* SEARCH${selected === "INBOX" ? " 1 2 3" : ""}\r\n${tag} OK SEARCH completed.\r\n`);
         } else if (line.includes("UID FETCH")) {
           const uid = Number(line.split(" ")[3]);
           if (uid === opts.dropOnUid && !dropped) {
@@ -82,7 +307,7 @@ function fakeExchange(opts: { goodToken: string; dropOnUid?: number; throttleUid
             sock.write(`${tag} BAD Request is throttled. Suggested Backoff Time: 5 milliseconds\r\n`);
             continue;
           }
-          const raw = `From: a@b.test\r\nTo: ${MAILBOX}\r\nSubject: Mail ${uid}\r\nMessage-ID: <m${uid}@${server.listening}.test>\r\n\r\nHello ${uid}\r\n`;
+          const raw = `From: a@b.test\r\nTo: ${MAILBOX}\r\nSubject: Mail ${uid}\r\nMessage-ID: <m${uid}@imap.test>\r\n\r\nHello ${uid}\r\n`;
           sock.write(`* ${uid} FETCH (FLAGS (\\Seen) UID ${uid} BODY[] {${raw.length}}\r\n${raw})\r\n${tag} OK FETCH completed.\r\n`);
         } else if (cmd === "LOGOUT") {
           sock.end(`* BYE\r\n${tag} OK LOGOUT completed.\r\n`);
@@ -93,112 +318,52 @@ function fakeExchange(opts: { goodToken: string; dropOnUid?: number; throttleUid
   return { server, seen };
 }
 
-function addUserAndJob(id: string, port: number) {
-  const db = getDb();
-  db.prepare(
-    `INSERT OR IGNORE INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified, org_id)
-     VALUES ('dom-ms', 'ms.test', 'zinq', '', '', 1, 'org-default')`
-  ).run();
-  db.prepare(
-    `INSERT INTO users (id, email, name, password_hash, domain_id, org_id, role, status)
-     VALUES (?, ?, 'New', 'x', 'dom-ms', 'org-default', 'owner', 'active')`
-  ).run(`u-${id}`, `${id}@ms.test`);
-  db.prepare(
-    `INSERT INTO migration_jobs (id, org_id, user_id, provider, host, port, secure, username, status)
-     VALUES (?, 'org-default', ?, 'm365', '127.0.0.1', ?, 0, ?, 'pending')`
-  ).run(id, `u-${id}`, port, MAILBOX);
-}
-
-async function run(
-  id: string,
-  opts: Parameters<typeof fakeExchange>[0],
-  getAccessToken: () => Promise<string>
-) {
-  const fake = fakeExchange(opts);
+async function imapRun(id: string, opts: Parameters<typeof fakeImap>[0]) {
+  const fake = fakeImap(opts);
   await new Promise<void>((r) => fake.server.listen(0, "127.0.0.1", r));
-  addUserAndJob(id, (fake.server.address() as net.AddressInfo).port);
-  await runImapMigration({ jobId: id, getAccessToken, retryDelays: [5, 5] });
+  addUserAndJob(id, "cpanel", (fake.server.address() as net.AddressInfo).port);
+  await runImapMigration({ jobId: id, password: "pw", retryDelays: [5, 5] });
   fake.server.close();
-  const job = getDb().prepare("SELECT * FROM migration_jobs WHERE id = ?").get(id) as {
-    status: string;
-    last_error: string;
-    imported_messages: number;
-    failed_messages: number;
-    total_folders: number;
-    cursor_state: string;
-  };
-  return { job, seen: fake.seen };
+  return { job: readJob(id), seen: fake.seen };
 }
 
-test("Microsoft 365 import signs in with a token and leaves calendar folders out", async () => {
-  const { job, seen } = await run("ok", { goodToken: "tok" }, async () => "tok");
+test("IMAP: a dropped connection is reopened and no message is lost", async () => {
+  const { job, seen } = await imapRun("i-drop", { dropOnUid: 2 });
   assert.equal(job.status, "completed", job.last_error);
-  assert.equal(job.imported_messages, 3);
-  assert.equal(job.total_folders, 2);
-  assert.equal(seen.passwordTried, false);
-  assert.deepEqual(seen.selected, ["INBOX", "Sent Items"]);
-});
-
-test("a dropped connection is reopened and no message is lost", async () => {
-  let asked = 0;
-  const { job, seen } = await run("drop", { goodToken: "tok", dropOnUid: 2 }, async () => {
-    asked++;
-    return "tok";
-  });
-  assert.equal(job.status, "completed", job.last_error);
-  assert.equal(job.imported_messages, 3);
-  assert.equal(job.failed_messages, 0);
+  assert.deepEqual([job.imported_messages, job.failed_messages], [3, 0]);
   assert.equal(seen.signIns, 2);
-  assert.equal(asked, 2);
 });
 
-test("a dropped connection that can't be reopened stops at the checkpoint", async () => {
-  let asked = 0;
-  const { job } = await run("stop", { goodToken: "tok", dropOnUid: 2 }, async () => {
-    if (++asked > 1) throw new Error("Sign in with Microsoft again to continue.");
-    return "tok";
-  });
+test("IMAP: a dropped connection that can't be reopened stops at the checkpoint", async () => {
+  const { job } = await imapRun("i-stop", { dropOnUid: 2, refuseAfter: 1 });
   assert.equal(job.status, "failed");
-  assert.match(job.last_error, /Sign in with Microsoft again/);
+  assert.match(job.last_error, /LOGIN failed/);
   assert.equal(job.failed_messages, 0);
   assert.deepEqual(JSON.parse(job.cursor_state), { INBOX: 1 });
 });
 
-test("a throttled request is sent again", async () => {
-  const { job } = await run("slow", { goodToken: "tok", throttleUid: 3 }, async () => "tok");
+test("IMAP: a throttled request is sent again", async () => {
+  const { job } = await imapRun("i-slow", { throttleUid: 3 });
   assert.equal(job.status, "completed", job.last_error);
   assert.equal(job.imported_messages, 3);
 });
 
-test("refused sign-ins and mailboxes without access fail with a clear reason", async () => {
-  for (const [id, opts, answer] of [
-    ["bad", { goodToken: "other" }, /answer: NO AUTHENTICATE failed/],
-    ["badplus", { goodToken: "other", plusOnFail: true }, /answer: NO AUTHENTICATE failed/],
-    ["noaccess", { goodToken: "tok", notConnected: true }, /answer: BAD User is authenticated but not connected/],
-  ] as const) {
-    const { job } = await run(id, opts, async () => "tok");
-    assert.equal(job.status, "failed", id);
-    assert.match(job.last_error, /Microsoft did not open old@contoso\.test/);
-    assert.match(job.last_error, answer);
-  }
-});
-
-test("only Exchange's own non-mail folders are skipped", () => {
-  assert.ok(isExchangeNonMailFolder("Calendar/Birthdays"));
-  assert.ok(isExchangeNonMailFolder("Sync Issues"));
-  assert.ok(!isExchangeNonMailFolder("Notes from Ana"));
-  assert.ok(!isExchangeNonMailFolder("INBOX/Contacts"));
-});
+/* ---------- Microsoft sign-in ---------- */
 
 test("the sign-in link carries a signed state tied to this browser", async () => {
   const state = {
-    adminId: "a", orgId: "o", targetUserId: "t", mailbox: MAILBOX, resumeJobId: "", returnHost: "",
+    adminId: "a", orgId: "o", targetUserId: "t", mailbox: MAILBOX, resumeJobId: "", shared: false, returnHost: "",
     redirectUri: microsoftRedirectUri("https://mail.example.test"),
   };
   const { url, verifier } = await startMicrosoftSignIn(state);
   const u = new URL(url);
   assert.equal(u.origin, "https://login.microsoftonline.com");
-  assert.match(u.searchParams.get("scope")!, /outlook\.office\.com\/IMAP\.AccessAsUser\.All offline_access/);
+  assert.equal(
+    u.searchParams.get("scope"),
+    "https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read offline_access"
+  );
+  const admin = new URL((await startMicrosoftSignIn({ ...state, shared: true })).url);
+  assert.match(admin.searchParams.get("scope")!, /Mail\.Read\.Shared /);
   const raw = u.searchParams.get("state")!;
   const read = await readMicrosoftState(raw);
   assert.equal(read?.mailbox, MAILBOX);
@@ -218,10 +383,11 @@ test("the token is refreshed shortly before it runs out", async () => {
     return Response.json({ access_token: `at${n}`, refresh_token: `rt${n}`, expires_in: n === 1 ? 60 : 3600 });
   }) as typeof fetch;
   try {
-    const get = await redeemMicrosoftCode("code1", "v", "https://x.test/cb");
+    const get = await redeemMicrosoftCode("code1", "v", "https://x.test/cb", false);
     assert.equal(await get(), "at2");
     assert.equal(await get(), "at2");
     assert.deepEqual(grants, ["authorization_code:code1", "refresh_token:rt1"]);
+    assert.equal(await get(true), "at3");
   } finally {
     globalThis.fetch = realFetch;
   }

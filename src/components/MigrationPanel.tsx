@@ -64,7 +64,7 @@ const PRESETS = [
     label: "Microsoft 365",
     host: "outlook.office365.com",
     port: 993,
-    hint: "Enter the old address, then sign in with Microsoft as that mailbox, or as an admin with full access to it. We never see the password.",
+    hint: "Enter the old address, then sign in with Microsoft. Zinq gets read-only access and never sees the password.",
   },
   {
     id: "zoho" as const,
@@ -111,6 +111,7 @@ export function MigrationPanel({
   const [password, setPassword] = useState("");
   const [targetUserId, setTargetUserId] = useState(users[0]?.id || "");
   const [starting, setStarting] = useState(false);
+  const [signInAsAdmin, setSignInAsAdmin] = useState(false);
   const [microsoftReady, setMicrosoftReady] = useState(true);
   const [microsoftResult] = useState(() =>
     typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("import") || ""
@@ -174,7 +175,11 @@ export function MigrationPanel({
       setStarting(true);
       const query = resumeJob
         ? new URLSearchParams({ resume: resumeJob.id })
-        : new URLSearchParams({ userId: effectiveTargetUserId, mailbox: username.trim() });
+        : new URLSearchParams({
+            userId: effectiveTargetUserId,
+            mailbox: username.trim(),
+            ...(signInAsAdmin ? { shared: "1" } : {}),
+          });
       window.location.assign(`/api/admin/migrations/microsoft/start?${query}`);
       return;
     }
@@ -369,6 +374,16 @@ export function MigrationPanel({
             placeholder={provider === "m365" ? "Old email address" : "Source email / username"}
             className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
           />
+          {provider === "m365" && (
+            <label className="flex items-center gap-1.5 text-xs text-[var(--env-muted)]">
+              <input
+                type="checkbox"
+                checked={signInAsAdmin}
+                onChange={(e) => setSignInAsAdmin(e.target.checked)}
+              />
+              I&apos;ll sign in as an admin with full access to this mailbox
+            </label>
+          )}
           {provider !== "m365" && (
             <input
               required
