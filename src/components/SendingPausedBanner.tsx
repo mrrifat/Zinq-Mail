@@ -124,7 +124,7 @@ export function SendingPausedBanner({ variant = "bar" }: { variant?: "bar" | "ca
         className="rounded-2xl border border-[#FECDCA] dark:border-[#5C2620] bg-[#FEF3F2] dark:bg-[#3A1512]/60 text-[var(--env-text,#111827)] p-4"
       >
         <div className="flex flex-wrap items-start gap-3 justify-between">
-          <div className="flex items-start gap-3 min-w-0 flex-1">
+          <div className="flex items-start gap-3 min-w-0 flex-1 basis-[16rem]">
             <AlertTriangle className="h-5 w-5 mt-0.5 shrink-0 text-[#B42318] dark:text-[#FDA29B]" strokeWidth={1.75} />
             <div className="min-w-0">
               <div className="text-[14px] font-semibold">Sending is paused for {who}</div>

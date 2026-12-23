@@ -128,7 +128,7 @@ export function ThrowawayAddressCard() {
           {items.length === 0 && <p className="pb-3 text-xs text-[var(--env-muted)]">{t("noThrowawayAddressesYet")}</p>}
           {items.map((item) => (
             <div key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-[12rem]">
                 <div className={`truncate text-sm font-medium ${item.active ? "" : "line-through text-[var(--env-muted)]"}`}>
                   {item.address}
                 </div>

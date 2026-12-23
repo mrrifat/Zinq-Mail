@@ -5642,11 +5642,11 @@ export function WebmailApp({
                           className="mt-4 rounded-lg border p-3.5 flex flex-wrap items-center gap-3"
                         >
                           <UserCheck className="h-5 w-5 text-[var(--env-muted)] shrink-0" />
-                          <div className="min-w-0 flex-1 text-[13px]">
+                          <div className="min-w-0 flex-1 basis-[14rem] text-[13px] break-words">
                             <div className="font-semibold">{t("firstEmailFrom")}{" "}{detail.message.from_name || detail.message.from_email}</div>
                             <div className="text-[var(--env-muted)]">{t("doYouWantMailFrom", { fromemail: detail.message.from_email })}</div>
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex gap-2 ml-auto">
                             <button
                               type="button"
                               onClick={() => void decideScreener(detail.message.from_email, "block")}

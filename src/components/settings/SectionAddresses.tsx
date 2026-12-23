@@ -215,7 +215,7 @@ export function SectionAddresses({
 
       {isAdmin && (
         <div className="rounded-2xl bg-[var(--sl-muted,var(--env-row-hover))] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-[13px] text-[var(--env-muted)] min-w-0 flex-1">{t("createOrReassignDomainAliases")}</div>
+          <div className="text-[13px] text-[var(--env-muted)] min-w-0 flex-1 basis-[14rem]">{t("createOrReassignDomainAliases")}</div>
           <Link href="/admin" className={buttonClass("secondary", "sm", "shrink-0")}>
             <Building2 strokeWidth={1.75} />{t("openAdminConsole")}</Link>
         </div>
