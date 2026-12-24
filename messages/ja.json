@@ -1382,7 +1382,12 @@
     "removeName": "{name} を削除",
     "remainingLeft": "残り {remaining} 件",
     "readMailOffline": "オフラインでメールを読む",
-    "readMailOfflineHelp": "最近のメールをこの端末に保存し、インターネット接続なしでも読めるようにします。添付ファイルは保存されません。サインアウトすると削除されます。共有のパソコンではオフにしてください。"
+    "readMailOfflineHelp": "最近のメールをこの端末に保存し、インターネット接続なしでも読めるようにします。添付ファイルは保存されません。サインアウトすると削除されます。共有のパソコンではオフにしてください。",
+    "companySignature": "会社の署名",
+    "companySignatureHelp": "会社全体で共通の署名が使用されています。あなたの役職と電話番号がここに反映されます。",
+    "saveMyDetails": "登録情報を保存",
+    "companySignatureSaved": "保存しました。新しいメールにこれらの情報が使用されます。",
+    "companySignatureNotSaved": "保存できませんでした。もう一度お試しください。"
   },
   "settingsNav": {
     "account": "アカウント",
@@ -1605,7 +1610,13 @@
       "scheduledNext": "送信は現在停止しています。受信は継続し、全員がログインしてメールをエクスポートできます。{date}（{days}日後）に、すべてのメールボックス・メッセージ・ドメインが完全に削除されます。",
       "scheduledCancelOwner": "気が変わった場合は、それまでにオーナーが「管理画面」＞「設定」から取り消せます。",
       "scheduledCancelStaff": "誤りと思われる場合は、それまでに support@zinqmail.com までご返信ください。",
-      "action": "管理設定を開く"
+      "action": "管理設定を開く",
+      "planEndedSubject": "{name}：データは{date}に削除されます",
+      "planEndedBody": "{name}の有料プランが終了しました。",
+      "planEndedNext": "{date}にすべてのメールボックス、メッセージ、ドメインが完全に削除されます。それまでは受信メールは引き続き届き、全員がサインインしてメールをエクスポートできます。",
+      "planEndedKeep": "すべてのデータを維持するには、その日までにプランを選択してください。プランを選択するとデータは削除されません。",
+      "planEndedSoonSubject": "リマインダー：{name}は{date}に削除されます",
+      "planEndedAction": "プランを選択"
     },
     "referral": {
       "earnedSubject": "Zinq Mail の無料1か月分を獲得しました",
@@ -1629,6 +1640,13 @@
       "body3": "すでに Zinq のチームをお持ちですか？オーナーアカウントでログインしたあと、同じリンクを開いてください。",
       "action": "チームを設定する",
       "footnote": "このリンクは他人に共有しないでください。最初に開いたアカウントにお支払いが紐付けられます。"
+    },
+    "unclaimedStorage": {
+      "subject": "Zinqチームに{size}のストレージを追加してください",
+      "body1": "追加ストレージ（{size}）をご購入いただきありがとうございます。お支払いは完了しましたが、どのチーム向けかまだ設定されていません。",
+      "body2": "チームオーナーとしてZinq Mailにサインインし、下のボタンを使用してチームにストレージを追加してください。",
+      "body3": "追加ストレージは、有料のSolo、Team、Business、またはScaleプランでご利用いただけます。ご不要の場合は support@zinqmail.com までお問い合わせください。",
+      "action": "チームにストレージを追加"
     },
     "privacyReport": {
       "subject": "Zinq が {monthName} に {blocked} 件のトラッカーをブロックしました",

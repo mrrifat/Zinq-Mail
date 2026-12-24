@@ -1610,7 +1610,13 @@
       "scheduledNext": "L'envoi est désactivé dès maintenant. Les e-mails entrants continuent d'arriver et chacun peut encore se connecter pour exporter ses messages. Le {date} (dans {days} jours), nous supprimerons définitivement chaque boîte mail, message et domaine.",
       "scheduledCancelOwner": "Vous avez changé d'avis ? Un propriétaire peut annuler dans Admin > Paramètres avant cette date.",
       "scheduledCancelStaff": "Si vous pensez qu'il s'agit d'une erreur, répondez à support@zinqmail.com avant cette date.",
-      "action": "Ouvrir les paramètres d'administration"
+      "action": "Ouvrir les paramètres d'administration",
+      "planEndedSubject": "{name} : vos données seront supprimées le {date}",
+      "planEndedBody": "Le forfait payant pour {name} a pris fin.",
+      "planEndedNext": "Le {date}, nous supprimerons définitivement toutes les boîtes mail, tous les messages et tous les domaines. D'ici là, les e-mails entrants continuent d'arriver et chacun peut se connecter pour exporter ses e-mails.",
+      "planEndedKeep": "Pour tout conserver, choisissez un forfait avant cette date. Rien ne sera supprimé une fois votre choix fait.",
+      "planEndedSoonSubject": "Rappel : {name} sera supprimé le {date}",
+      "planEndedAction": "Choisir un forfait"
     },
     "referral": {
       "earnedSubject": "Vous avez gagné un mois gratuit de Zinq Mail",

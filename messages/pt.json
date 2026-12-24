@@ -1382,7 +1382,12 @@
     "removeName": "Remover {name}",
     "remainingLeft": "{remaining} restantes",
     "readMailOffline": "Ler e-mails offline",
-    "readMailOfflineHelp": "Mantém e-mails recentes neste dispositivo para você ler sem internet. Os anexos não são mantidos. Ao sair da conta, eles são removidos. Desative isto em computadores compartilhados."
+    "readMailOfflineHelp": "Mantém e-mails recentes neste dispositivo para você ler sem internet. Os anexos não são mantidos. Ao sair da conta, eles são removidos. Desative isto em computadores compartilhados.",
+    "companySignature": "Assinatura da empresa",
+    "companySignatureHelp": "Sua empresa usa uma única assinatura para todos. Seu cargo e telefone aparecem nela.",
+    "saveMyDetails": "Salvar meus dados",
+    "companySignatureSaved": "Salvo. Novos e-mails usarão esses dados.",
+    "companySignatureNotSaved": "Não foi possível salvar. Tente novamente."
   },
   "settingsNav": {
     "account": "Conta",
@@ -1605,7 +1610,13 @@
       "scheduledNext": "O envio está desativado agora. Os e-mails recebidos continuam chegando e todos ainda podem entrar para exportar suas mensagens. Em {date} (daqui a {days} dias), excluiremos permanentemente todas as caixas de e-mail, mensagens e domínios.",
       "scheduledCancelOwner": "Mudou de ideia? Um proprietário pode cancelar em Administração > Configurações antes dessa data.",
       "scheduledCancelStaff": "Se você acha que isso é um engano, responda para support@zinqmail.com antes dessa data.",
-      "action": "Abrir configurações de administração"
+      "action": "Abrir configurações de administração",
+      "planEndedSubject": "{name}: seus dados serão excluídos em {date}",
+      "planEndedBody": "O plano pago de {name} foi encerrado.",
+      "planEndedNext": "Em {date}, excluiremos permanentemente todas as caixas de e-mail, mensagens e domínios. Até lá, os e-mails continuarão chegando e todos poderão entrar para exportar suas mensagens.",
+      "planEndedKeep": "Para manter tudo, escolha um plano antes dessa data. Assim que você fizer isso, nada será excluído.",
+      "planEndedSoonSubject": "Lembrete: {name} será excluído em {date}",
+      "planEndedAction": "Escolher um plano"
     },
     "referral": {
       "earnedSubject": "Você ganhou um mês grátis de Zinq Mail",
@@ -1629,6 +1640,13 @@
       "body3": "Já tem uma equipe no Zinq? Entre como proprietário dela primeiro e depois abra o mesmo link.",
       "action": "Configurar minha equipe",
       "footnote": "Mantenha este link em sigilo: ele vincula seu pagamento à primeira pessoa que usá-lo."
+    },
+    "unclaimedStorage": {
+      "subject": "Adicione seu {size} à sua equipe do Zinq",
+      "body1": "Obrigado por comprar {size} de armazenamento extra. Seu pagamento foi confirmado, mas ainda não sabemos para qual equipe ele é.",
+      "body2": "Entre no Zinq Mail como proprietário da equipe e use o botão abaixo para adicionar o armazenamento à sua equipe.",
+      "body3": "O armazenamento extra funciona com um plano pago Solo, Team, Business ou Scale. Se você não o quiser mais, entre em contato com support@zinqmail.com.",
+      "action": "Adicionar armazenamento à minha equipe"
     },
     "privacyReport": {
       "subject": "O Zinq bloqueou {blocked} rastreadores em {monthName}",

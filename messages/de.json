@@ -1382,7 +1382,12 @@
     "removeName": "{name} entfernen",
     "remainingLeft": "{remaining} übrig",
     "readMailOffline": "Mails offline lesen",
-    "readMailOfflineHelp": "Speichert aktuelle E-Mails auf diesem Gerät, damit du sie ohne Internet lesen kannst. Anhänge werden nicht gespeichert. Beim Abmelden werden sie entfernt. Auf einem geteilten Computer ausschalten."
+    "readMailOfflineHelp": "Speichert aktuelle E-Mails auf diesem Gerät, damit du sie ohne Internet lesen kannst. Anhänge werden nicht gespeichert. Beim Abmelden werden sie entfernt. Auf einem geteilten Computer ausschalten.",
+    "companySignature": "Unternehmenssignatur",
+    "companySignatureHelp": "Dein Unternehmen verwendet eine einheitliche Signatur für alle. Deine Berufsbezeichnung und Telefonnummer werden darin angezeigt.",
+    "saveMyDetails": "Meine Angaben speichern",
+    "companySignatureSaved": "Gespeichert. Neue E-Mails verwenden diese Angaben.",
+    "companySignatureNotSaved": "Konnte nicht gespeichert werden. Bitte versuche es erneut."
   },
   "settingsNav": {
     "account": "Konto",
@@ -1605,7 +1610,13 @@
       "scheduledNext": "Der Versand ist jetzt deaktiviert. Eingehende E-Mails kommen weiterhin an und alle können sich noch anmelden, um ihre E-Mails zu exportieren. Am {date} (in {days} Tagen) löschen wir alle Postfächer, Nachrichten und Domains dauerhaft.",
       "scheduledCancelOwner": "Doch anders überlegt? Die Inhaberschaft kann die Löschung vorher unter Admin > Einstellungen abbrechen.",
       "scheduledCancelStaff": "Wenn du glaubst, dass dies ein Fehler ist, antworte vorher an support@zinqmail.com.",
-      "action": "Admin-Einstellungen öffnen"
+      "action": "Admin-Einstellungen öffnen",
+      "planEndedSubject": "{name}: Deine Daten werden am {date} gelöscht",
+      "planEndedBody": "Das kostenpflichtige Abo für {name} ist abgelaufen.",
+      "planEndedNext": "Am {date} löschen wir endgültig alle Postfächer, Nachrichten und Domains. Bis dahin kommen eingehende E-Mails weiterhin an und alle können sich anmelden, um ihre E-Mails zu exportieren.",
+      "planEndedKeep": "Um alles zu behalten, wähle vor diesem Tag ein Abo. Sobald du das tust, wird nichts gelöscht.",
+      "planEndedSoonSubject": "Erinnerung: {name} wird am {date} gelöscht",
+      "planEndedAction": "Abo auswählen"
     },
     "referral": {
       "earnedSubject": "Du hast einen kostenlosen Monat Zinq Mail verdient",
@@ -1629,6 +1640,13 @@
       "body3": "Du hast schon ein Zinq-Team? Melde dich zuerst als Inhaber oder Inhaberin an und öffne dann denselben Link.",
       "action": "Mein Team einrichten",
       "footnote": "Halte diesen Link privat: Er verknüpft deine Zahlung mit dem Konto, das ihn zuerst verwendet."
+    },
+    "unclaimedStorage": {
+      "subject": "Füge {size} deinem Zinq-Team hinzu",
+      "body1": "Danke für den Kauf von {size} zusätzlichem Speicherplatz. Deine Zahlung war erfolgreich, aber wir wissen noch nicht, für welches Team er gedacht ist.",
+      "body2": "Melde dich als Team-Inhaber bei Zinq Mail an und nutze den Button unten, um den Speicherplatz deinem Team hinzuzufügen.",
+      "body3": "Zusätzlicher Speicherplatz funktioniert mit einem kostenpflichtigen Solo-, Team-, Business- oder Scale-Abo. Wenn du ihn nicht möchtest, wende dich an support@zinqmail.com.",
+      "action": "Speicherplatz meinem Team hinzufügen"
     },
     "privacyReport": {
       "subject": "Zinq hat im {monthName} {blocked} Tracker blockiert",
