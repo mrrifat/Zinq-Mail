@@ -7,12 +7,11 @@ import { verifyPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTotpCode } from "@/lib/totp";
 import { verifyAndConsumeRecoveryCode } from "@/lib/security/recovery-codes";
-import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
+import { mustUseSso, SSO_REQUIRED_MESSAGE } from "@/lib/security/sso-login";
 import { logSecurityEvent } from "@/lib/security/events";
 import { completeLogin, requestMeta, signFlowToken } from "@/lib/security/login-flow";
 import { getMustChangePassword } from "@/lib/admin/invites";
 import { checkOrgIpPolicy, getOrgSecurityPolicy } from "@/lib/security/org-policy";
-import { getSsoConfig } from "@ee/sso";
 import { getScheduledDeletion } from "@/lib/account/deletion";
 
 /**
@@ -118,18 +117,8 @@ export async function POST(req: NextRequest) {
     }
 
     const orgId = user.org_id || "org-default";
-    const eeStatus = getOrgEnterpriseStatus(orgId);
-    if (eeStatus.active && eeStatus.features.samlSso) {
-      const sso = getSsoConfig(db, orgId);
-      if (sso.enabled && sso.enforce_sso) {
-        return NextResponse.json(
-          {
-            error: "Single Sign-On (SSO) is enforced for your organisation.",
-            enforceSso: true,
-          },
-          { status: 403 }
-        );
-      }
+    if (mustUseSso(db, orgId, user.role)) {
+      return NextResponse.json({ error: SSO_REQUIRED_MESSAGE, enforceSso: true }, { status: 403 });
     }
 
     const meta = requestMeta(req);

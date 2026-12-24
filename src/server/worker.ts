@@ -17,6 +17,8 @@ import { runUptimeChecks } from "../lib/monitoring/uptime";
 import { captureException } from "../lib/monitoring/sentry";
 import { purgeDueAccountDeletions } from "../lib/account/deletion";
 import { purgeDueOrgDeletions } from "../lib/account/org-deletion";
+import { mayErasePlanEnded, schedulePlanEndedErasures } from "../lib/account/plan-ended";
+import { runRetentionSweep } from "../lib/mail/retention-sweep";
 import { removeMailgunDomain } from "../lib/mail/mailgun-domains";
 import { runBillingNoticeSweep } from "../lib/billing/notices";
 import { runPrivacyReportSweep } from "../lib/mail/privacy-report-email";
@@ -56,7 +58,7 @@ function registerBuiltinHandlers() {
   });
 
   registerJobHandler("org_purge", () => {
-    return purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain);
+    return purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain, mayErasePlanEnded);
   });
 
   registerJobHandler("billing_notices", () => {
@@ -133,7 +135,11 @@ async function main() {
           const { getBlobStorage } = await import("../lib/storage/blob");
           await cleanupProtectedMessages(getDb(), getBlobStorage());
         });
-        await runStep("org purge", () => purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain));
+        // Companies that turned on automatic deletion of old mail.
+        await runStep("old mail", () => runRetentionSweep(getDb()));
+        await runStep("org purge", () =>
+          purgeDueOrgDeletions(getDb(), new Date(), removeMailgunDomain, mayErasePlanEnded)
+        );
       }
       // Every hour in the first week of a month: monthly privacy emails (each sent once).
       if (tickCount % 720 === 1) {
@@ -142,6 +148,7 @@ async function main() {
       // Every hour: billing emails (each one is sent once, so repeats are safe).
       if (isCloudEdition() && tickCount % 720 === 1) {
         await runStep("billing notices", () => runBillingNoticeSweep(getDb()));
+        await runStep("ended plans", () => schedulePlanEndedErasures(getDb()));
         await runStep("extra storage of ended plans", () => sweepStorageAddons(getDb()));
         await runStep("reward Personal expiry", () => expireUnpaidPersonalPlans(getDb()));
       }

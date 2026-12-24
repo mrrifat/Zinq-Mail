@@ -111,6 +111,9 @@ export async function DELETE(req: NextRequest) {
   if (scheduled.requested_kind === "staff") {
     return NextResponse.json({ error: "Zinq Mail support scheduled this. Contact support@zinqmail.com." }, { status: 403 });
   }
+  if (scheduled.requested_kind === "plan_ended") {
+    return NextResponse.json({ error: "Your plan has ended. Choose a plan in Billing to keep your data." }, { status: 409 });
+  }
   cancelOrgDeletion(db, user.org_id);
   logSecurityEvent(db, {
     orgId: user.org_id,

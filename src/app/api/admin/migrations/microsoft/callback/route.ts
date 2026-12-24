@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
@@ -42,7 +43,9 @@ export async function GET(req: NextRequest) {
   if (!code) return back(params.get("error") === "access_denied" ? "denied" : "refused");
 
   const db = getDb();
-  const target = db.prepare("SELECT id FROM users WHERE id = ? AND org_id = ?").get(state.targetUserId, user.org_id);
+  const target = db
+    .prepare("SELECT email FROM users WHERE id = ? AND org_id = ?")
+    .get(state.targetUserId, user.org_id) as { email: string } | undefined;
   if (!target) return back("invalid");
 
   let getAccessToken: (renew?: boolean) => Promise<string>;
@@ -74,6 +77,10 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  auditAdminAction(db, user, req.headers, state.resumeJobId ? "import.resumed" : "import.started", target.email, {
+    provider: "m365",
+    from: state.mailbox,
+  });
   void runMicrosoftMigration({ jobId, getAccessToken });
   return back("started");
 }

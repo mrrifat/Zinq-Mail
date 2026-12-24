@@ -1,3 +1,4 @@
+import { removeMailbox } from "../account/remove-mailbox";
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { recordAuditEvent } from "../../../ee/src/audit";
@@ -146,9 +147,6 @@ export async function eraseGdprUserData(
     throw new Error("User not found in organisation");
   }
 
-  const org = db
-    .prepare("SELECT data_region FROM organisations WHERE id = ?")
-    .get(orgId) as { data_region?: string } | undefined;
   const retention = db
     .prepare("SELECT legal_hold_enabled FROM retention_policies WHERE org_id = ?")
     .get(orgId) as { legal_hold_enabled?: number } | undefined;
@@ -158,33 +156,10 @@ export async function eraseGdprUserData(
     );
   }
 
-  const region = normalizeDataRegion(org?.data_region);
-  const blob = getBlobStorage(region);
-  const msgRows = db
-    .prepare("SELECT id, raw_storage_key FROM messages WHERE user_id = ?")
-    .all(userId) as Array<{ id: string; raw_storage_key: string }>;
-
-  let deletedBlobs = 0;
-  for (const m of msgRows) {
-    if (m.raw_storage_key) {
-      await blob.delete(m.raw_storage_key);
-      deletedBlobs++;
-    }
-    const atts = db
-      .prepare("SELECT storage_key FROM attachments WHERE message_id = ?")
-      .all(m.id) as Array<{ storage_key: string }>;
-    for (const a of atts) {
-      if (a.storage_key) {
-        await blob.delete(a.storage_key);
-        deletedBlobs++;
-      }
-    }
-  }
-
-  db.prepare("DELETE FROM users WHERE id = ? AND org_id = ?").run(userId, orgId);
+  const { messages: deletedMessages, blobs: deletedBlobs } = await removeMailbox(db, userId);
 
   const reqId = crypto.randomUUID();
-  const summary = { deletedMessages: msgRows.length, deletedBlobs };
+  const summary = { deletedMessages, deletedBlobs };
   db.prepare(
     `INSERT INTO gdpr_requests (id, org_id, user_id, user_email, request_type, status, requested_by, summary_json)
      VALUES (?, ?, ?, ?, 'erasure', 'completed', ?, ?)`
@@ -199,7 +174,7 @@ export async function eraseGdprUserData(
     metadata: { requestId: reqId, ...summary },
   });
 
-  return { requestId: reqId, deletedMessages: msgRows.length, deletedBlobs };
+  return { requestId: reqId, deletedMessages, deletedBlobs };
 }
 
 export function getComplianceReport(db: DatabaseSync, orgId: string) {

@@ -10,10 +10,14 @@ import {
   getRetentionPolicy,
   saveRetentionPolicy,
 } from "@ee/retention";
+import { countExpiredMail } from "@/lib/mail/retention-sweep";
 import { logSecurityEvent } from "@/lib/security/events";
 
 const retentionSchema = z.object({
   retainDays: z.number().int().min(1).max(36500),
+  autoDelete: z.boolean().default(false),
+  /** The owner has seen how many emails this deletes. */
+  confirmed: z.boolean().default(false),
   legalHoldEnabled: z.boolean(),
   legalHoldEmails: z.array(z.string().email()).default([]),
 });
@@ -157,7 +161,20 @@ export async function PUT(req: NextRequest) {
   }
 
   const db = getDb();
-  const policy = saveRetentionPolicy(db, orgId, parsed.data);
+  const { confirmed, ...settings } = parsed.data;
+  const before = getRetentionPolicy(db, orgId);
+  const deletesMore =
+    settings.autoDelete && (!before.auto_delete || settings.retainDays < before.retain_days);
+  if (deletesMore) {
+    if (user.role !== "owner") {
+      return NextResponse.json({ error: "Only an owner can turn on automatic deletion or shorten it." }, { status: 403 });
+    }
+    if (!confirmed) {
+      const affected = countExpiredMail(db, orgId, settings.retainDays);
+      return NextResponse.json({ needsConfirm: true, affected }, { status: 409 });
+    }
+  }
+  const policy = saveRetentionPolicy(db, orgId, settings);
 
   recordAuditEvent(db, {
     orgId,
@@ -165,7 +182,7 @@ export async function PUT(req: NextRequest) {
     actorEmail: user.email,
     action: "retention.updated",
     target: orgId,
-    metadata: parsed.data,
+    metadata: settings,
     ip: getClientIp(req.headers),
   });
 

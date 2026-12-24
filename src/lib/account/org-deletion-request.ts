@@ -8,11 +8,13 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { cancelCreemSubscription } from "../cloud/creem";
 import { endStorageAddons } from "../cloud/storage-addon";
+import { isOrgUnderLegalHold, LEGAL_HOLD_ORG_MESSAGE } from "../mail/message-cleanup";
 import { sendSystemEmail, webmailUrl } from "../mail/system-email";
 import { formatEmailDate, getEmailLocaleForAddress, getEmailTranslator, getOrgEmailLocale } from "../mail/email-i18n";
 import {
   ORG_DELETE_GRACE_DAYS,
   canDeleteOrg,
+  cancelOrgDeletion,
   ensureOrgDeletionTable,
   getScheduledOrgDeletion,
   orgDeletionRecipients,
@@ -31,13 +33,14 @@ export async function requestOrgDeletion(
   by: { email: string; kind: "owner" | "staff"; reason?: string },
   opts?: { immediate?: boolean; removeFromMailgun?: (domain: string) => Promise<void> }
 ): Promise<OrgDeletionResult> {
-  const already = getScheduledOrgDeletion(db, orgId);
-  if (already && !opts?.immediate) return { ok: true, row: already, emailed: 0 };
+  let already = getScheduledOrgDeletion(db, orgId);
+  if (already && already.requested_kind !== "plan_ended" && !opts?.immediate) return { ok: true, row: already, emailed: 0 };
 
   const org = db.prepare("SELECT name, creem_subscription_id, billing_status FROM organisations WHERE id = ?").get(orgId) as
     | { name: string; creem_subscription_id: string | null; billing_status: string | null }
     | undefined;
   if (!org) return { ok: false, status: 404, error: "Organisation not found" };
+  if (isOrgUnderLegalHold(db, orgId)) return { ok: false, status: 409, error: LEGAL_HOLD_ORG_MESSAGE };
 
   if (org.creem_subscription_id && org.billing_status !== "canceled") {
     try {
@@ -100,6 +103,11 @@ export async function requestOrgDeletion(
     return { ok: true, row, emailed, deletedNow: true };
   }
 
+  // Someone asking for it takes the place of the one an ended plan started.
+  if (already) {
+    cancelOrgDeletion(db, orgId, `replaced by a request from ${by.email}`);
+    already = null;
+  }
   const row = scheduleOrgDeletion(db, orgId, by);
   if (opts?.removeFromMailgun) {
     const domains = db.prepare("SELECT name FROM domains WHERE org_id = ?").all(orgId) as Array<{ name: string }>;

@@ -61,7 +61,7 @@ function keyFor(password: string, salt: Buffer): Buffer {
   return crypto.scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1 });
 }
 
-function blobKey(row: Pick<ProtectedRow, "user_id" | "id">): string {
+export function protectedBlobKey(row: Pick<ProtectedRow, "user_id" | "id">): string {
   return `protected/${row.user_id}/${row.id}`;
 }
 
@@ -82,7 +82,7 @@ export async function createProtectedMessage(
   const sealed = Buffer.concat([iv, cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
   const days = PROTECTED_DAYS.includes(input.days as (typeof PROTECTED_DAYS)[number]) ? input.days : 7;
   const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-  await blob.put(blobKey({ user_id: input.userId, id }), sealed, "application/octet-stream");
+  await blob.put(protectedBlobKey({ user_id: input.userId, id }), sealed, "application/octet-stream");
   db.prepare(
     `INSERT INTO protected_messages (id, token, user_id, from_email, from_name, hint, salt, expires_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -126,7 +126,7 @@ export async function openProtectedMessage(
   const row = db.prepare("SELECT * FROM protected_messages WHERE token = ?").get(token) as ProtectedRow | undefined;
   if (!row || row.expires_at < now.toISOString()) return { ok: false, reason: "not_found" };
   if (row.locked_until && row.locked_until > now.toISOString()) return { ok: false, reason: "locked" };
-  const sealed = await blob.get(blobKey(row)).catch(() => null);
+  const sealed = await blob.get(protectedBlobKey(row)).catch(() => null);
   if (!sealed || sealed.length < 29) return { ok: false, reason: "not_found" };
   try {
     const iv = sealed.subarray(0, 12);
@@ -163,7 +163,7 @@ export async function deleteProtectedByToken(
     .prepare("SELECT * FROM protected_messages WHERE token = ? AND user_id = ?")
     .get(token, userId) as ProtectedRow | undefined;
   if (!row) return;
-  await blob.delete(blobKey(row)).catch(() => undefined);
+  await blob.delete(protectedBlobKey(row)).catch(() => undefined);
   db.prepare("DELETE FROM protected_messages WHERE id = ?").run(row.id);
 }
 
@@ -174,7 +174,7 @@ export async function cleanupProtectedMessages(db: DatabaseSync, blob: BlobStora
     .prepare("SELECT * FROM protected_messages WHERE expires_at < ? LIMIT 200")
     .all(now.toISOString()) as unknown as ProtectedRow[];
   for (const row of rows) {
-    await blob.delete(blobKey(row)).catch(() => undefined);
+    await blob.delete(protectedBlobKey(row)).catch(() => undefined);
     db.prepare("DELETE FROM protected_messages WHERE id = ?").run(row.id);
   }
   return rows.length;

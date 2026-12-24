@@ -72,7 +72,7 @@ export function OrgDeleteSection({ orgId, orgName, onChanged }: { orgId: string;
         <>
           <p className="text-[12.5px] text-[var(--env-muted)]">
             Will be deleted on {fmtDate(scheduled.purge_after)}. Asked by {scheduled.requested_by}
-            {scheduled.requested_kind === "owner" ? " (their owner)" : ""}.
+            {scheduled.requested_kind === "owner" ? " (their owner)" : scheduled.requested_kind === "plan_ended" ? " (paid plan ended)" : ""}.
           </p>
           {!open ? (
             <button type="button" className={btnSecondary} onClick={() => setOpen(true)}>

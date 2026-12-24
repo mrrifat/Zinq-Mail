@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
@@ -128,6 +129,7 @@ export async function POST(req: NextRequest) {
         pattern: parsed.pattern,
         action: parsed.dlpAction,
       });
+      auditAdminAction(db, user, req.headers, "dlp.rule_created", parsed.name, { action: parsed.dlpAction });
       return NextResponse.json({ id }, { status: 201 });
     }
 
@@ -135,6 +137,7 @@ export async function POST(req: NextRequest) {
       db.prepare(
         "UPDATE dlp_rules SET enabled = ? WHERE id = ? AND org_id = ?"
       ).run(parsed.enabled ? 1 : 0, parsed.ruleId, orgId);
+      auditAdminAction(db, user, req.headers, "dlp.rule_updated", parsed.ruleId, { enabled: parsed.enabled });
       return NextResponse.json({ ok: true });
     }
 
@@ -147,6 +150,7 @@ export async function POST(req: NextRequest) {
       db.prepare(
         "UPDATE scim_tokens SET revoked_at = datetime('now') WHERE id = ? AND org_id = ?"
       ).run(parsed.tokenId, orgId);
+      auditAdminAction(db, user, req.headers, "scim.token_revoked", parsed.tokenId);
       return NextResponse.json({ ok: true });
     }
 

@@ -293,6 +293,9 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Folder of each message before "Send & archive" moved it, once that move has landed. */
+type SendArchive = Promise<Record<string, string> | null> | null;
+
 export function WebmailApp({
   user,
   edition = "community",
@@ -581,7 +584,7 @@ export function WebmailApp({
     }>
   >([]);
   const [undoState, setUndoState] = useState<
-    (UndoPendingPayload & { remaining: number }) | null
+    (UndoPendingPayload & { remaining: number; archived: SendArchive }) | null
   >(null);
   const [dueReminders, setDueReminders] = useState<
     Array<{ id: string; subject: string; from_email: string; remind_at: string }>
@@ -816,6 +819,8 @@ export function WebmailApp({
       });
       if (res.ok) {
         const data = await res.json();
+        // "Send & archive" also put the conversation away; bring it back.
+        void target.archived?.then((previous) => (previous ? undoMove(previous) : undefined));
         const r = data.restored;
         if (r) {
           setComposeInitial({
@@ -1913,9 +1918,9 @@ export function WebmailApp({
 
   // Moves list rows (each row's whole conversation) to a folder, and offers
   // Undo, which puts every message back where it was.
-  async function moveRowsTo(rowIdList: string[], target: string, label: string) {
+  async function moveRowsTo(rowIdList: string[], target: string, label: string): Promise<Record<string, string> | null> {
     const ids = Array.from(new Set(rowIdList.flatMap((id) => rowIds(id))));
-    if (ids.length === 0) return;
+    if (ids.length === 0) return null;
     const previous: Record<string, string> = {};
     for (const id of ids) {
       previous[id] = messages.find((m) => m.id === id)?.folder || folder;
@@ -1951,11 +1956,14 @@ export function WebmailApp({
     if (!results.some((r) => r && r.ok)) {
       setMessages(before);
       showToast(t("couldNotMoveTheMessage"));
-      return;
+      return null;
     }
     void fetchMessages();
     lastMoveRef.current = previous;
+    return previous;
   }
+  /** The move "Send & archive" just made, for undoing the send. */
+  const sendArchiveRef = useRef<SendArchive>(null);
   const lastMoveRef = useRef<Record<string, string> | null>(null);
 
   /** Only this draft goes to Trash, never the rest of its conversation. */
@@ -6117,11 +6125,12 @@ export function WebmailApp({
           }}
           onArchiveThread={(threadId) => {
             const row = messages.find((m) => m.thread_id === threadId);
-            if (row) void moveRowsTo([row.id], "archive", t("archived"));
+            sendArchiveRef.current = row ? moveRowsTo([row.id], "archive", t("archived")) : null;
           }}
           onUndoPending={(payload) => {
             setComposeOpen(false);
-            setUndoState({ ...payload, remaining: payload.undoSeconds });
+            setUndoState({ ...payload, remaining: payload.undoSeconds, archived: sendArchiveRef.current });
+            sendArchiveRef.current = null;
           }}
         />
       )}

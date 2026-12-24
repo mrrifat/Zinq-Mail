@@ -1610,7 +1610,13 @@
       "scheduledNext": "Sending is switched off now. Incoming mail still arrives and everyone can still sign in to export their mail. On {date} ({days} days from now) we'll permanently delete every mailbox, message and domain.",
       "scheduledCancelOwner": "Changed your mind? An owner can cancel from Admin > Settings before then.",
       "scheduledCancelStaff": "If you think this is a mistake, reply to support@zinqmail.com before then.",
-      "action": "Open Admin settings"
+      "action": "Open Admin settings",
+      "planEndedSubject": "{name}: your data will be erased on {date}",
+      "planEndedBody": "The paid plan for {name} has ended.",
+      "planEndedNext": "On {date} we'll permanently delete every mailbox, message and domain. Until then incoming mail still arrives and everyone can sign in to export their mail.",
+      "planEndedKeep": "To keep everything, choose a plan before that day. Nothing is deleted once you do.",
+      "planEndedSoonSubject": "Reminder: {name} will be erased on {date}",
+      "planEndedAction": "Choose a plan"
     },
     "referral": {
       "earnedSubject": "You earned a free month of Zinq Mail",

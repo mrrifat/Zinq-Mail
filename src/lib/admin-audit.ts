@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { getClientIp } from "./rate-limit";
 
 export interface AdminAuditInput {
   orgId: string;
@@ -32,4 +33,24 @@ export function recordAdminAudit(
   } catch (err) {
     console.warn("[Admin Audit] Failed to record audit event:", err);
   }
+}
+
+/** The same record for a signed-in admin's request, so routes only name what changed. */
+export function auditAdminAction(
+  db: DatabaseSync,
+  actor: { id: string; email: string; org_id?: string | null },
+  headers: Headers,
+  action: string,
+  target = "",
+  metadata: Record<string, unknown> = {}
+): void {
+  recordAdminAudit(db, {
+    orgId: actor.org_id || "org-default",
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action,
+    target,
+    metadata,
+    ip: getClientIp(headers),
+  });
 }

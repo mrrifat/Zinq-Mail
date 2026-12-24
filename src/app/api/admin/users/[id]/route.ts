@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { MailboxOnHoldError, removeMailbox } from "@/lib/account/remove-mailbox";
 import { checkUserChange } from "@/lib/roles";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
@@ -294,7 +295,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const actor = await getSessionUser();
@@ -316,8 +317,8 @@ export async function DELETE(
   const db = getDb();
   const orgId = actor.org_id || "org-default";
   const target = db
-    .prepare("SELECT id, org_id, role FROM users WHERE id = ? AND org_id = ?")
-    .get(id, orgId) as { id: string; org_id: string; role: string } | undefined;
+    .prepare("SELECT id, email, org_id, role FROM users WHERE id = ? AND org_id = ?")
+    .get(id, orgId) as { id: string; email: string; org_id: string; role: string } | undefined;
   if (!target) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
@@ -327,6 +328,21 @@ export async function DELETE(
   if (denied) {
     return NextResponse.json({ error: denied }, { status: 403 });
   }
-  db.prepare("DELETE FROM users WHERE id = ? AND org_id = ?").run(id, orgId);
+  let removed;
+  try {
+    removed = await removeMailbox(db, target.id);
+  } catch (err) {
+    if (err instanceof MailboxOnHoldError) return NextResponse.json({ error: err.message }, { status: 409 });
+    throw err;
+  }
+  recordAdminAudit(db, {
+    orgId,
+    actorId: actor.id,
+    actorEmail: actor.email,
+    action: "user.deleted",
+    target: target.email,
+    metadata: { messages: removed.messages },
+    ip: getClientIp(req.headers),
+  });
   return NextResponse.json({ ok: true });
 }

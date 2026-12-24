@@ -254,6 +254,13 @@ export interface StoredMessageRow {
   created_at: string;
 }
 
+/** Times are stored both as "YYYY-MM-DD HH:MM:SS" (UTC) and as ISO text. */
+export function messageDate(msg: Pick<StoredMessageRow, "created_at">): Date {
+  const text = msg.created_at || "";
+  const date = new Date(text.includes("T") ? text : `${text.replace(" ", "T")}Z`);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
 // Mail the reader received gets tracker protection in mail apps too. Their own
 // sent mail and drafts are served as written.
 function wantsTrackerCleaning(msg: StoredMessageRow): boolean {
@@ -288,12 +295,15 @@ function cleanWithCache(key: string, raw: Buffer): Buffer {
 export async function getRawMessageBuffer(
   db: DatabaseSync,
   blob: BlobStorage,
-  msg: StoredMessageRow
+  msg: StoredMessageRow,
+  /** `original`: exactly as stored, with trackers and Bcc. For someone's own export. */
+  options: { original?: boolean } = {}
 ): Promise<Buffer> {
+  const clean = !options.original && wantsTrackerCleaning(msg);
   if (msg.raw_storage_key) {
     const raw = await blob.get(msg.raw_storage_key);
     if (raw && raw.length > 0) {
-      return wantsTrackerCleaning(msg) ? cleanWithCache(msg.raw_storage_key, raw) : raw;
+      return clean ? cleanWithCache(msg.raw_storage_key, raw) : raw;
     }
   }
 
@@ -341,19 +351,22 @@ export async function getRawMessageBuffer(
       : msg.from_email,
     to: toList.length ? toList : undefined,
     cc: ccList.length ? ccList : undefined,
+    bcc: options.original ? safeParseArray(msg.bcc_emails) : undefined,
     subject: msg.subject || "(No subject)",
     text: msg.text_body || undefined,
     html:
-      (msg.html_body && wantsTrackerCleaning(msg)
+      (msg.html_body && clean
         ? rewriteEmailHtmlForPrivacy(msg.html_body, { blockTrackers: true, proxyImages: false }).html
         : msg.html_body) || undefined,
     messageId: msg.message_id_header || `<${crypto.randomUUID()}@zinq.local>`,
     inReplyTo: msg.in_reply_to || undefined,
-    date: msg.created_at ? new Date(msg.created_at + "Z") : new Date(),
+    date: messageDate(msg),
     attachments: mailAttachments,
   });
 
-  return composer.compile().build();
+  const mail = composer.compile();
+  mail.keepBcc = Boolean(options.original);
+  return mail.build();
 }
 
 function safeParseArray(jsonStr: string): string[] {

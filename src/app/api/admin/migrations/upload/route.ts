@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
@@ -90,6 +91,8 @@ export async function POST(req: NextRequest) {
     stats.skipped,
     stats.failed
   );
+
+  auditAdminAction(db, user, req.headers, "import.file", targetUser.email, { file: file.name, imported: stats.imported });
 
   return NextResponse.json({ ok: true, jobId, stats });
 }

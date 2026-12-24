@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -40,11 +41,12 @@ export async function PATCH(
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
+  auditAdminAction(db, user, req.headers, "org_label.updated", result.label.name, parsed.data);
   return NextResponse.json({ orgLabel: result.label });
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const user = await getSessionUser();
@@ -58,5 +60,6 @@ export async function DELETE(
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
+  auditAdminAction(db, user, req.headers, "org_label.deleted", result.name);
   return NextResponse.json({ ok: true });
 }

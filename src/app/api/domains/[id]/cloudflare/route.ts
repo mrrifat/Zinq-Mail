@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
@@ -114,5 +115,9 @@ export async function POST(
   }
 
   const allOk = results.every((r) => r.ok);
+  auditAdminAction(db, user, req.headers, "domain.cloudflare_dns", domain.name, {
+    added: results.filter((r) => r.ok).length,
+    failed: results.filter((r) => !r.ok).length,
+  });
   return NextResponse.json({ ok: allOk, results }, { status: allOk ? 200 : 207 });
 }

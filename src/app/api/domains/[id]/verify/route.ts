@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
@@ -6,7 +7,7 @@ import { domainVerificationToken } from "@/lib/mail/dkim";
 import { verifyMailgunDomain } from "@/lib/mail/mailgun-domains";
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const user = await getSessionUser();
@@ -20,9 +21,9 @@ export async function POST(
   const { id } = await context.params;
   const db = getDb();
   const domain = db
-    .prepare("SELECT id, name, dkim_selector, dkim_public_key FROM domains WHERE id = ? AND org_id = ?")
+    .prepare("SELECT id, name, verified, dkim_selector, dkim_public_key FROM domains WHERE id = ? AND org_id = ?")
     .get(id, user.org_id || "org-default") as
-    | { id: string; name: string; dkim_selector: string; dkim_public_key: string }
+    | { id: string; name: string; verified: number; dkim_selector: string; dkim_public_key: string }
     | undefined;
 
   if (!domain) {
@@ -46,6 +47,7 @@ export async function POST(
 
   if (allCriticalOk) {
     db.prepare("UPDATE domains SET verified = 1 WHERE id = ?").run(domain.id);
+    if (!domain.verified) auditAdminAction(db, user, req.headers, "domain.verified", domain.name);
   }
 
   // Mailgun signing is optional: until it is active, mail is sent directly

@@ -1041,6 +1041,24 @@ export const MIGRATIONS: Migration[] = [
       addColumnIfMissing(db, "scheduled_messages", "protected_html", "TEXT NOT NULL DEFAULT ''");
     },
   },
+  {
+    version: 22,
+    name: "022_sso_requests_and_auto_delete",
+    up(db) {
+      // SAML sign-ins waiting for the company's answer. Each one can be used once.
+      db.execRaw(`
+        CREATE TABLE IF NOT EXISTS sso_requests (
+          id TEXT PRIMARY KEY,
+          org_id TEXT NOT NULL,
+          value TEXT NOT NULL,
+          expires_at INTEGER NOT NULL
+        );
+      `);
+      // Off for every existing policy: saved retention days never deleted
+      // mail before, so an owner has to turn deleting on.
+      addColumnIfMissing(db, "retention_policies", "auto_delete", "INTEGER NOT NULL DEFAULT 0");
+    },
+  },
 ];
 
 export function runMigrations(db: DbAdapter): number[] {

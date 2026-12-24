@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
@@ -35,5 +36,6 @@ export async function POST(req: NextRequest) {
   }
   const addedGb = claimStorage(db, orgId, parsed.data.token);
   if (!addedGb) return NextResponse.json({ error: "This link has already been used or is not valid." }, { status: 404 });
+  auditAdminAction(db, user, req.headers, "billing.storage_added", `${addedGb} GB`);
   return NextResponse.json({ ok: true, addedGb });
 }

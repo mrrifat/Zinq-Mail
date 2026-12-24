@@ -24,8 +24,7 @@ async function retryProvision(name: string) {
 }
 import { canAddDomainInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition, isFreeEdition } from "@/lib/edition";
-import { recordEeAuditIfActive } from "@/lib/ee-guard";
-import { getClientIp } from "@/lib/rate-limit";
+import { auditAdminAction } from "@/lib/admin-audit";
 import { normalizeDomainInput } from "@/lib/mail/domain-setup";
 import { isPlatformUser } from "@/lib/superadmin-auth";
 
@@ -164,13 +163,7 @@ export async function POST(req: NextRequest) {
   // Add the domain to Mailgun so it can send as itself once DNS is in.
   await provisionMailgunDomain(name);
 
-  recordEeAuditIfActive(user.org_id || "org-default", {
-    actorId: user.id,
-    actorEmail: user.email,
-    action: "domain.added",
-    target: name,
-    ip: getClientIp(req.headers),
-  });
+  auditAdminAction(db, user, req.headers, "domain.added", name);
 
   return NextResponse.json({
     domain: {

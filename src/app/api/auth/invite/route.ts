@@ -1,5 +1,4 @@
-import { getSsoConfig } from "@ee/sso";
-import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
+import { mustUseSso } from "@/lib/security/sso-login";
 import { getOrgSecurityPolicy } from "@/lib/security/org-policy";
 import { orgPasswordError } from "@/lib/security/password-policy";
 import crypto from "node:crypto";
@@ -195,12 +194,8 @@ export async function POST(req: NextRequest) {
   }
 
   // With enforced single sign-on the mailbox is created, but signing in goes through the identity provider.
-  const ee = getOrgEnterpriseStatus(invite.org_id);
-  if (ee.active && ee.features.samlSso) {
-    const sso = getSsoConfig(db, invite.org_id);
-    if (sso.enabled && sso.enforce_sso) {
-      return NextResponse.json({ ok: true, enforceSso: true, ...(recoveryCodes ? { recoveryCodes } : {}) }, { status: 201 });
-    }
+  if (mustUseSso(db, invite.org_id, invite.role)) {
+    return NextResponse.json({ ok: true, enforceSso: true, ...(recoveryCodes ? { recoveryCodes } : {}) }, { status: 201 });
   }
 
   return completeLogin(

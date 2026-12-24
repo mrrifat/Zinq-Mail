@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -21,6 +22,16 @@ const startSchema = z.object({
   password: z.string().min(1).max(512),
   resumeJobId: z.string().optional(),
 });
+
+/** The mailbox an import fills and the account it reads, for the audit log. */
+function importJob(db: ReturnType<typeof getDb>, id: string, orgId: string) {
+  return db
+    .prepare(
+      `SELECT u.email, mj.username FROM migration_jobs mj JOIN users u ON u.id = mj.user_id
+       WHERE mj.id = ? AND mj.org_id = ?`
+    )
+    .get(id, orgId) as { email: string; username: string } | undefined;
+}
 
 export async function GET() {
   const user = await getSessionUser();
@@ -78,8 +89,8 @@ export async function POST(req: NextRequest) {
 
   const db = getDb();
   const targetUser = db
-    .prepare("SELECT id FROM users WHERE id = ? AND org_id = ?")
-    .get(parsed.data.userId, user.org_id);
+    .prepare("SELECT id, email FROM users WHERE id = ? AND org_id = ?")
+    .get(parsed.data.userId, user.org_id) as { id: string; email: string } | undefined;
   if (!targetUser) {
     return NextResponse.json({ error: "Target mailbox not found" }, { status: 404 });
   }
@@ -110,6 +121,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  auditAdminAction(db, user, req.headers, parsed.data.resumeJobId ? "import.resumed" : "import.started", targetUser.email, {
+    provider: parsed.data.provider,
+    from: parsed.data.username,
+  });
+
   // Launch migration asynchronously in the background
   void runImapMigration({ jobId, password: parsed.data.password });
 
@@ -131,10 +147,12 @@ export async function PATCH(req: NextRequest) {
   }
 
   const db = getDb();
+  const job = importJob(db, body.id, user.org_id);
   db.prepare(
     `UPDATE migration_jobs SET status = 'paused', updated_at = datetime('now')
      WHERE id = ? AND org_id = ?`
   ).run(body.id, user.org_id);
+  if (job) auditAdminAction(db, user, req.headers, "import.paused", job.email, { from: job.username });
 
   return NextResponse.json({ ok: true });
 }
@@ -151,9 +169,11 @@ export async function DELETE(req: NextRequest) {
   }
 
   const db = getDb();
+  const job = importJob(db, id, user.org_id);
   db.prepare("DELETE FROM migration_jobs WHERE id = ? AND org_id = ?").run(
     id,
     user.org_id
   );
+  if (job) auditAdminAction(db, user, req.headers, "import.removed", job.email, { from: job.username });
   return NextResponse.json({ ok: true });
 }

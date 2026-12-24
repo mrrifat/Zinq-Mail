@@ -1,5 +1,4 @@
-import { getSsoConfig } from "@ee/sso";
-import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
+import { mustUseSso, SSO_REQUIRED_MESSAGE } from "@/lib/security/sso-login";
 import { NextRequest, NextResponse } from "next/server";
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
@@ -52,13 +51,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "This mailbox is suspended. Contact your administrator." }, { status: 403 });
   }
   const orgId = user.org_id || "org-default";
-  // An organisation that enforces single sign-on allows no other way in.
-  const ee = getOrgEnterpriseStatus(orgId);
-  if (ee.active && ee.features.samlSso) {
-    const sso = getSsoConfig(db, orgId);
-    if (sso.enabled && sso.enforce_sso) {
-      return NextResponse.json({ error: "Single Sign-On (SSO) is enforced for your organisation.", enforceSso: true }, { status: 403 });
-    }
+  if (mustUseSso(db, orgId, user.role)) {
+    return NextResponse.json({ error: SSO_REQUIRED_MESSAGE, enforceSso: true }, { status: 403 });
   }
   const meta = requestMeta(req);
   const blocked = checkOrgIpPolicy(db, orgId, ip);

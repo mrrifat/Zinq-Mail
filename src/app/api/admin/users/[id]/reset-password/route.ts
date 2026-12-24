@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { orgPasswordError } from "@/lib/security/password-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -36,8 +37,8 @@ export async function POST(
 
   const db = getDb();
   const target = db
-    .prepare("SELECT id, role FROM users WHERE id = ? AND org_id = ?")
-    .get(id, actor.org_id || "org-default") as { id: string; role: string } | undefined;
+    .prepare("SELECT id, email, role FROM users WHERE id = ? AND org_id = ?")
+    .get(id, actor.org_id || "org-default") as { id: string; email: string; role: string } | undefined;
   if (!target) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
@@ -56,6 +57,7 @@ export async function POST(
   db.prepare(
     "UPDATE sessions SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL"
   ).run(id);
+  auditAdminAction(db, actor, req.headers, "user.password_reset", target.email);
 
   return NextResponse.json({ ok: true });
 }

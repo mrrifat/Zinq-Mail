@@ -57,10 +57,10 @@ test("Mail routing: an alias planted over another organisation's mailbox is igno
   assert.deepEqual(resolveLocalRecipient(victim.db, victim.member.email)?.localTargets.map((t) => t.userId), [victim.member.id]);
 });
 
-test("Directory sync: owners and admins can't be suspended or removed, members can", () => {
+test("Directory sync: owners and admins can't be suspended or removed, members can", async () => {
   const { db, org, owner, member } = seedOrg();
   assert.throws(() => scimUpdateUser(db, org, owner.id, { active: false }), ScimProtectedError);
-  assert.throws(() => scimDeleteUser(db, org, owner.id), ScimProtectedError);
+  await assert.rejects(scimDeleteUser(db, org, owner.id), ScimProtectedError);
   assert.equal((db.prepare("SELECT status FROM users WHERE id = ?").get(owner.id) as { status: string }).status, "active");
   scimUpdateUser(db, org, member.id, { active: false });
   assert.equal((db.prepare("SELECT status FROM users WHERE id = ?").get(member.id) as { status: string }).status, "suspended");
