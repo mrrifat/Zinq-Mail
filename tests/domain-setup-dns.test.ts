@@ -47,3 +47,37 @@ describe("buildDnsZoneFile", () => {
     assert.match(zone, /zinq\._domainkey\t300\tIN\tTXT\t\("[^"]{255}" "[^"]+"\)/);
   });
 });
+
+describe("sending-service signing records", () => {
+  const records: SetupRecord[] = [
+    { type: "MX", host: "@", value: "mail.zinqmail.com" },
+    { type: "TXT", host: "@", value: "v=spf1 a:mail.zinqmail.com include:mailgun.org ~all" },
+    { type: "TXT", host: "zinq._domainkey", value: "v=DKIM1; k=rsa; p=ABC123" },
+    { type: "CNAME", host: "pdk1._domainkey", value: "pdk1._domainkey.x.dkim3.eu.mgsend.org" },
+    { type: "CNAME", host: "pdk2._domainkey", value: "pdk2._domainkey.x.dkim3.eu.mgsend.org" },
+    { type: "TXT", host: "_dmarc", value: "v=DMARC1; p=none;" },
+  ];
+  const base = {
+    mx: { ok: true, records: ["10 mail.zinqmail.com"] },
+    spf: { ok: true, records: ["v=spf1 a:mail.zinqmail.com include:mailgun.org ~all"] },
+    dkim: { ok: true, records: ["v=DKIM1; k=rsa; p=ABC123"] },
+    dmarc: { ok: true, records: ["v=DMARC1; p=none;"] },
+  };
+  const dkimOf = (lookups: Parameters<typeof summarizeDns>[0], status: string | null) =>
+    summarizeDns(lookups, records, "zinq", status).find((s) => s.id === "dkim");
+
+  it("says the records are in place when DNS has them and only the service's check is pending", () => {
+    const dkim = dkimOf({ ...base, serviceDkim: { ok: true, records: ["pdk1._domainkey", "pdk2._domainkey"] } }, "unverified");
+    assert.equal(dkim?.state, "missing");
+    assert.match(dkim?.detail ?? "", /All signing records are in place/);
+  });
+
+  it("counts only the records that are really missing", () => {
+    const dkim = dkimOf({ ...base, serviceDkim: { ok: false, records: ["pdk1._domainkey"] } }, "unverified");
+    assert.match(dkim?.detail ?? "", /One more signing record/);
+  });
+
+  it("is ok once the service confirms", () => {
+    assert.equal(dkimOf({ ...base }, "active")?.state, "ok");
+  });
+});

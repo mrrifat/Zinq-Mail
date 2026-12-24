@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { verifyDomainDns } from "@/lib/mail/dns-check";
 import { domainVerificationToken } from "@/lib/mail/dkim";
-import { verifyMailgunDomain } from "@/lib/mail/mailgun-domains";
+import { mailgunDnsRecordsFor, verifyMailgunDomain } from "@/lib/mail/mailgun-domains";
 
 export async function POST(
   req: NextRequest,
@@ -33,7 +33,10 @@ export async function POST(
   const checks = await verifyDomainDns(
     domain.name,
     domain.dkim_selector,
-    domainVerificationToken(domain.name, domain.dkim_public_key)
+    domainVerificationToken(domain.name, domain.dkim_public_key),
+    mailgunDnsRecordsFor(domain.name)
+      .filter((r) => /\._domainkey$/i.test(r.host))
+      .map((r) => r.host)
   );
   // Receiving needs MX. Ownership is shown by SPF + DKIM, or by the
   // zinq-verification record that one-click setup adds.
