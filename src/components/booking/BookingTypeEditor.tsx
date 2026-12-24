@@ -25,7 +25,7 @@ const REMINDERS = [
 
 const LOCATIONS: Array<{ id: BookingTypeView["locationKind"]; label: string; hint: string }> = [
   { id: "", label: "Not set", hint: "" },
-  { id: "video", label: "Video call", hint: "Paste your own meeting link, or leave it empty and each booking gets its own video room." },
+  { id: "video", label: "Video call (Zoom, Google Meet, Teams)", hint: "Paste your Zoom, Google Meet or Teams link and every guest gets it. Leave it empty and each booking gets its own free video room." },
   { id: "phone", label: "Phone call", hint: "The guest gives their number and you call them." },
   { id: "place", label: "In person", hint: "The address where you meet." },
   { id: "custom", label: "Other", hint: "Any instructions, like \"I'll send a link the day before\"." },
@@ -50,7 +50,7 @@ export function BookingTypeEditor({
   const [form, setForm] = useState<Omit<BookingTypeView, "id" | "enabled"> & { enabled: boolean }>(
     type
       ? { ...type, questions: type.questions.map((q) => ({ ...q })) }
-      : { slug: "", title: "", durationMin: 30, intro: "", locationKind: "", locationValue: "", questions: [], maxPerDay: 0, enabled: true, reminders: [24] }
+      : { slug: "", title: "", durationMin: 30, intro: "", locationKind: "video", locationValue: "", questions: [], maxPerDay: 0, enabled: true, reminders: [24] }
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -146,7 +146,7 @@ export function BookingTypeEditor({
       <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
         <div>
           <label htmlFor="bt-where" className={labelCls}>
-            Where
+            Where you meet
           </label>
           <select id="bt-where" value={form.locationKind} onChange={(e) => set({ locationKind: e.target.value as BookingTypeView["locationKind"] })} className={`${fieldCls} w-full`}>
             {LOCATIONS.map((l) => (
@@ -159,14 +159,14 @@ export function BookingTypeEditor({
         {(form.locationKind === "video" || form.locationKind === "place" || form.locationKind === "custom") && (
           <div>
             <label htmlFor="bt-where-value" className={labelCls}>
-              {form.locationKind === "video" ? "Meeting link (optional)" : form.locationKind === "place" ? "Address" : "Details"}
+              {form.locationKind === "video" ? "Your Zoom, Google Meet or Teams link (optional)" : form.locationKind === "place" ? "Address" : "Details"}
             </label>
             <input
               id="bt-where-value"
               value={form.locationValue}
               maxLength={300}
               required={form.locationKind !== "video"}
-              placeholder={form.locationKind === "video" ? "https://" : ""}
+              placeholder={form.locationKind === "video" ? "https://zoom.us/j/… or https://meet.google.com/…" : ""}
               onChange={(e) => set({ locationValue: e.target.value })}
               className={`${fieldCls} w-full`}
             />
@@ -260,4 +260,30 @@ export function BookingTypeEditor({
       </div>
     </form>
   );
+}
+
+/** Names the meeting app from its link, so people see "Zoom" rather than a long address. */
+export function videoAppName(link: string): string {
+  const host = (() => {
+    try {
+      return new URL(link).hostname.toLowerCase();
+    } catch {
+      return "";
+    }
+  })();
+  if (/(^|\.)zoom\.(us|com)$/.test(host)) return "Zoom";
+  if (host === "meet.google.com") return "Google Meet";
+  if (/(^|\.)teams\.(microsoft|live)\.com$/.test(host)) return "Microsoft Teams";
+  if (/(^|\.)webex\.com$/.test(host)) return "Webex";
+  if (host === "whereby.com" || host.endsWith(".whereby.com")) return "Whereby";
+  return host ? "Your video link" : "";
+}
+
+/** One short line for the meeting types list: where each meeting happens. */
+export function whereSummary(t: Pick<BookingTypeView, "locationKind" | "locationValue">): string {
+  if (t.locationKind === "video") return t.locationValue ? videoAppName(t.locationValue) : "Free video room for each booking";
+  if (t.locationKind === "phone") return "Phone call";
+  if (t.locationKind === "place") return "In person";
+  if (t.locationKind === "custom") return "Other";
+  return "";
 }

@@ -3,9 +3,9 @@
 import { showDayTime, useDateDisplay } from "@/lib/date-display";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, Pencil, Plus, Trash2, Video, X } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
-import { BookingTypeEditor, type BookingTypeView } from "@/components/booking/BookingTypeEditor";
+import { BookingTypeEditor, whereSummary, type BookingTypeView } from "@/components/booking/BookingTypeEditor";
 
 interface Page {
   slug: string;
@@ -355,6 +355,21 @@ export default function BookingPage() {
                         <p className="truncate font-mono text-xs text-[var(--env-muted)]">
                           {t.durationMin} min · /book/{savedSlug}/{t.slug}
                         </p>
+                        {whereSummary(t) ? (
+                          <p className="truncate text-xs text-[var(--env-muted)]">
+                            <Video className="mr-1 inline h-3 w-3 align-[-1px]" />
+                            {whereSummary(t)}
+                          </p>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setEditing({ ...t, locationKind: "video" })}
+                            className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--env-accent)] hover:underline cursor-pointer"
+                          >
+                            <Video className="h-3 w-3" />
+                            Add your Zoom or Google Meet link
+                          </button>
+                        )}
                       </div>
                       <button
                         type="button"
