@@ -522,7 +522,7 @@ function SettingsPageInner() {
           } w-full md:w-60 shrink-0 flex-col gap-3 md:min-h-0`}
         >
           <div
-            className="relative flex h-10 shrink-0 items-center gap-2 rounded-full border border-transparent bg-[var(--sl-muted,var(--env-row-hover))] px-3.5 text-[var(--env-muted)] focus-within:border-[var(--env-accent)]/45 focus-within:bg-[var(--env-card-bg)] focus-within:ring-3 focus-within:ring-[var(--env-accent)]/15 transition-all duration-200"
+            className="relative flex h-10 shrink-0 items-center gap-2 rounded-full border border-transparent bg-[var(--sl-muted,var(--env-row-hover))] px-3.5 text-[var(--env-muted)] focus-within:border-[var(--env-accent)]/45 focus-within:bg-[var(--env-card-bg)] focus-within:ring-3 focus-within:ring-[var(--env-accent)]/15 transition duration-200"
           >
             <Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />
             <input

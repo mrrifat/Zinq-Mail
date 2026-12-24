@@ -96,7 +96,7 @@ export function MovePicker({
         className={
           inline
             ? "w-60 text-[13px] text-[var(--env-text)]"
-            : `absolute ${align === "right" ? "right-0" : "left-0"} top-full mt-1 w-60 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50 text-[13px] text-[var(--env-text)]`
+            : `zinq-popover absolute ${align === "right" ? "right-0" : "left-0"} top-full mt-1 w-60 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50 text-[13px] text-[var(--env-text)]`
         }
         onKeyDown={(e) => {
           if (e.key === "Escape") {

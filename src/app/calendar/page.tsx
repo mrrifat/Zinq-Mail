@@ -1150,7 +1150,7 @@ export default function CalendarPage() {
       {/* Event Detail Popover Modal */}
       {selectedEvent && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          className="zinq-modal fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
           onClick={() => setSelectedEvent(null)}
         >
           <div
@@ -1159,7 +1159,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="zinq-popover w-full max-w-md rounded-2xl border shadow-[var(--sl-shadow-float)] p-5 space-y-4"
+            className="w-full max-w-md rounded-2xl border shadow-[var(--sl-shadow-float)] p-5 space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -1244,7 +1244,7 @@ export default function CalendarPage() {
       {/* Create / Edit Event Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          className="zinq-modal fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
           onClick={() => setModalOpen(false)}
         >
           <form
@@ -1254,7 +1254,7 @@ export default function CalendarPage() {
               backgroundColor: "var(--env-card-bg)",
               borderColor: "var(--env-card-border)",
             }}
-            className="zinq-popover w-full max-w-md rounded-2xl border shadow-[var(--sl-shadow-float)] p-5 space-y-3.5"
+            className="w-full max-w-md rounded-2xl border shadow-[var(--sl-shadow-float)] p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">

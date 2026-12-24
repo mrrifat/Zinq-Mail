@@ -139,7 +139,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-6">
+    <div className="zinq-modal fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-6">
       <div
         style={{
           backgroundColor: "var(--env-card-bg)",

@@ -146,7 +146,7 @@ export function ZkUnlockDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="zk-unlock-title">
+    <div className="zinq-modal fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="zk-unlock-title">
       <form
         onSubmit={submit}
         className="w-full max-w-sm rounded-2xl bg-[var(--env-card-bg)] text-[var(--env-text)] p-6 space-y-4 sl-shadow-float"

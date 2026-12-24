@@ -1167,7 +1167,7 @@ export function WebmailApp({
       return;
     }
     const toRight = sw.dx > 0;
-    sw.el.style.transition = "transform 160ms ease-in";
+    sw.el.style.transition = "transform 160ms cubic-bezier(0.23, 1, 0.32, 1)";
     sw.el.style.transform = `translateX(${toRight ? "100%" : "-100%"})`;
     setTimeout(() => {
       resetSwipe(sw.el);
@@ -2615,7 +2615,7 @@ export function WebmailApp({
 
   // Density: "comfortable" (default) is already tighter than before; "compact" packs the most in.
   const dense = density === "compact";
-  const navRowBase = `relative w-full ${dense ? "h-7 text-[13px] gap-2.5" : "h-8 text-sm gap-3"} px-3 rounded-xl flex items-center transition-all duration-200 cursor-pointer`;
+  const navRowBase = `relative w-full ${dense ? "h-7 text-[13px] gap-2.5" : "h-8 text-sm gap-3"} px-3 rounded-xl flex items-center transition duration-200 cursor-pointer`;
 
   return (
     <div
@@ -2638,7 +2638,7 @@ export function WebmailApp({
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="lg:hidden size-9 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition-all duration-200 active:scale-90 cursor-pointer"
+            className="lg:hidden size-9 flex items-center justify-center rounded-full hover:bg-[var(--env-sidebar-hover)] transition duration-200 active:scale-90 cursor-pointer"
             aria-label={t("openFolders")}
           >
             <Menu className="h-5 w-5" />
@@ -2646,7 +2646,7 @@ export function WebmailApp({
           <button
             type="button"
             onClick={toggleLeftHidden}
-            className="hidden lg:flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition-all duration-200 active:scale-90 cursor-pointer"
+            className="hidden lg:flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition duration-200 active:scale-90 cursor-pointer"
             title={leftHidden ? t("showMenuAndFolders") : t("hideMenuAndFolders")}
             aria-label={leftHidden ? t("showMenuAndFolders") : t("hideMenuAndFolders")}
             aria-pressed={leftHidden}
@@ -2693,7 +2693,7 @@ export function WebmailApp({
             <button
               type="button"
               onClick={() => setAppsOpen((v) => !v)}
-              className="size-9 flex items-center justify-center rounded-full text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] cursor-pointer transition-all duration-200 active:scale-90"
+              className="size-9 flex items-center justify-center rounded-full text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] cursor-pointer transition duration-200 active:scale-90"
               title={t("zinqApps")}
               aria-label={t("zinqApps")}
               aria-expanded={appsOpen}
@@ -3208,7 +3208,7 @@ export function WebmailApp({
                 backgroundColor: "var(--sl-card, var(--env-card-bg))",
                 boxShadow: "var(--sl-shadow-soft)",
               }}
-              className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-active:scale-90"
+              className="flex h-8 w-12 items-center justify-center rounded-full transition duration-200 group-active:scale-90"
             >
               <Mail className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </span>{t("mail")}</button>
@@ -3216,14 +3216,14 @@ export function WebmailApp({
             href="/calendar"
             className="group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] transition-colors duration-200"
           >
-            <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
+            <span className="flex h-8 w-12 items-center justify-center rounded-full transition duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
               <Calendar className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </span>{t("calendar")}</Link>
           <Link
             href="/booking"
             className="group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] transition-colors duration-200"
           >
-            <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
+            <span className="flex h-8 w-12 items-center justify-center rounded-full transition duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
               <CalendarClock className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </span>{t("booking")}</Link>
           <button
@@ -3231,7 +3231,7 @@ export function WebmailApp({
             onClick={() => setContactsOpen(true)}
             className="group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] transition-colors duration-200 cursor-pointer"
           >
-            <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
+            <span className="flex h-8 w-12 items-center justify-center rounded-full transition duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
               <Users className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </span>{t("contacts")}</button>
           {sharedInboxes.length > 0 && (
@@ -3255,7 +3255,7 @@ export function WebmailApp({
                     ? { backgroundColor: "var(--sl-card, var(--env-card-bg))", boxShadow: "var(--sl-shadow-soft)" }
                     : undefined
                 }
-                className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90"
+                className="flex h-8 w-12 items-center justify-center rounded-full transition duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90"
               >
                 <Inbox className="h-[18px] w-[18px]" strokeWidth={1.75} />
               </span>{t("shared")}</button>
@@ -3264,7 +3264,7 @@ export function WebmailApp({
             href="/settings"
             className="mt-auto group flex min-w-14 flex-col items-center gap-1 rounded-2xl py-1 text-[11px] font-medium text-[var(--env-sidebar-muted)] hover:text-[var(--env-sidebar-fg)] transition-colors duration-200"
           >
-            <span className="flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
+            <span className="flex h-8 w-12 items-center justify-center rounded-full transition duration-200 group-hover:bg-[var(--env-sidebar-hover)] group-active:scale-90">
               <Settings className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </span>{t("settings")}</Link>
         </nav>
@@ -3272,7 +3272,7 @@ export function WebmailApp({
         {/* Mobile scrim */}
         {sidebarOpen && (
           <div
-            className="lg:hidden fixed inset-0 z-30 bg-black/40 backdrop-blur-sm"
+            className="zinq-scrim lg:hidden fixed inset-0 z-30 bg-black/40 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
           />
         )}
@@ -3285,7 +3285,7 @@ export function WebmailApp({
           }}
           className={`${
             sidebarOpen ? "translate-x-0 shadow-[var(--sl-shadow-float)]" : "-translate-x-full lg:translate-x-0"
-          } fixed lg:static inset-y-0 left-0 z-40 w-68 lg:w-60 px-4 pb-4 lg:bg-transparent ${readerWide && selectedId ? "flex lg:hidden" : leftHidden ? "flex lg:hidden" : "flex"} flex-col shrink-0 transition-transform duration-300 ease-out lg:transition-none`}
+          } fixed lg:static inset-y-0 left-0 z-40 w-68 lg:w-60 px-4 pb-4 lg:bg-transparent ${readerWide && selectedId ? "flex lg:hidden" : leftHidden ? "flex lg:hidden" : "flex"} flex-col shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:transition-none`}
         >
           <div className="lg:hidden h-14 flex items-center justify-between px-4">
             {companyBranding?.logoUrl ? (
@@ -3328,7 +3328,7 @@ export function WebmailApp({
                 setComposeOpen(true);
                 setSidebarOpen(false);
               }}
-              className={`sl-bg-brand w-full ${dense ? "h-9" : "h-10"} rounded-2xl font-semibold text-sm tracking-[-0.01em] inline-flex items-center justify-center gap-2 transition-all duration-200 hover:brightness-110 active:scale-[0.98] active:brightness-95 cursor-pointer`}
+              className={`sl-bg-brand w-full ${dense ? "h-9" : "h-10"} rounded-2xl font-semibold text-sm tracking-[-0.01em] inline-flex items-center justify-center gap-2 transition duration-200 hover:brightness-110 active:scale-[0.98] active:brightness-95 cursor-pointer`}
               title={t("newMessage")}
             >
               <PenSquare className="h-4 w-4" strokeWidth={1.75} />
@@ -4156,7 +4156,7 @@ export function WebmailApp({
                               }
                             : undefined
                         }
-                        className={`h-7 rounded-full shrink-0 flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer transition-all duration-200 ${
+                        className={`h-7 rounded-full shrink-0 flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer transition duration-200 ${
                           active
                             ? "px-3 font-medium text-[var(--env-text)]"
                             : "px-2.5 @lg/list:px-3 text-[var(--env-muted)] hover:text-[var(--env-text)]"
@@ -4670,7 +4670,7 @@ export function WebmailApp({
                                 backgroundColor: "var(--env-card-bg)",
                                 boxShadow: "var(--sl-shadow-float)",
                               }}
-                              className={`hidden group-hover:flex items-center gap-0.5 absolute right-2 top-1.5 p-0.5 rounded-full z-10 animate-in fade-in zoom-in-95 duration-150 ${wide ? "md:static md:col-start-3 md:row-start-1 md:justify-self-end" : ""}`}
+                              className={`hidden group-hover:flex items-center gap-0.5 absolute right-2 top-1.5 p-0.5 rounded-full z-10 ${wide ? "md:static md:col-start-3 md:row-start-1 md:justify-self-end" : ""}`}
                             >
                               <button
                                 type="button"
@@ -5043,7 +5043,7 @@ export function WebmailApp({
                         }}
                         className={`${
                           layoutMode === "row" || splitTooTight ? "inline-flex" : "md:hidden inline-flex"
-                        } size-9 items-center justify-center rounded-full hover:bg-[var(--env-row-hover)] transition-all duration-200 active:scale-90 cursor-pointer`}
+                        } size-9 items-center justify-center rounded-full hover:bg-[var(--env-row-hover)] transition duration-200 active:scale-90 cursor-pointer`}
                         title={t("backToList")}
                         aria-label={t("backToList")}
                       >
@@ -5057,7 +5057,7 @@ export function WebmailApp({
                           borderColor: "var(--env-card-border)",
                           boxShadow: "var(--sl-shadow-soft)",
                         }}
-                        className="h-9 px-3.5 rounded-full border text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0 hover:bg-[var(--env-row-hover)] transition-all duration-200 active:scale-95 cursor-pointer"
+                        className="h-9 px-3.5 rounded-full border text-sm font-medium flex items-center gap-2 whitespace-nowrap shrink-0 hover:bg-[var(--env-row-hover)] transition duration-200 active:scale-95 cursor-pointer"
                         title={t("reply")}
                       >
                         <Reply className="h-4 w-4" strokeWidth={1.75} />
@@ -5895,7 +5895,7 @@ export function WebmailApp({
                                 }}
                                 title={previewAt >= 0 ? t("previewFilename", { filename: att.filename }) : t("downloadFilename", { filename: att.filename })}
                                 style={{ backgroundColor: "var(--sl-muted, var(--env-row-hover))" }}
-                                className="group/att min-w-[210px] max-w-[260px] flex items-center gap-3 py-2 pl-2 pr-4 rounded-2xl transition-all duration-200 hover:bg-[var(--env-row-hover)]"
+                                className="group/att min-w-[210px] max-w-[260px] flex items-center gap-3 py-2 pl-2 pr-4 rounded-2xl transition duration-200 hover:bg-[var(--env-row-hover)]"
                               >
                                 <span
                                   style={{
@@ -5990,7 +5990,7 @@ export function WebmailApp({
                                 borderColor: "var(--env-card-border)",
                                 boxShadow: "var(--sl-shadow-soft)",
                               }}
-                              className="px-3.5 py-1.5 rounded-full border text-[13px] transition-all duration-200 hover:-translate-y-0.5 hover:text-[var(--env-accent-ink)] active:translate-y-0 cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-full border text-[13px] transition duration-200 hover:-translate-y-0.5 hover:text-[var(--env-accent-ink)] active:translate-y-0 cursor-pointer"
                             >
                               {sr}
                             </button>
@@ -6007,7 +6007,7 @@ export function WebmailApp({
                           borderColor: "var(--env-card-border)",
                           backgroundColor: "var(--sl-bg, var(--env-card-bg))",
                         }}
-                        className="zq-no-print mt-6 @3xl:ml-[52px] rounded-3xl border focus-within:bg-[var(--env-card-bg)] focus-within:shadow-[var(--sl-shadow-soft)] focus-within:ring-4 focus-within:ring-[var(--env-accent)]/15 overflow-hidden transition-all duration-200"
+                        className="zq-no-print mt-6 @3xl:ml-[52px] rounded-3xl border focus-within:bg-[var(--env-card-bg)] focus-within:shadow-[var(--sl-shadow-soft)] focus-within:ring-4 focus-within:ring-[var(--env-accent)]/15 overflow-hidden transition duration-200"
                       >
                         <div
                           className="px-5 pt-3 flex items-center gap-2 text-[13px] text-[var(--env-muted)]"
@@ -6036,7 +6036,7 @@ export function WebmailApp({
                           <button
                             type="submit"
                             disabled={sendingQuickReply || !quickReply.trim()}
-                            className="sl-bg-brand h-9 px-4 rounded-full disabled:opacity-40 disabled:shadow-none text-sm font-medium flex items-center gap-2 transition-all duration-200 hover:brightness-110 active:scale-95 cursor-pointer"
+                            className="sl-bg-brand h-9 px-4 rounded-full disabled:opacity-40 disabled:shadow-none text-sm font-medium flex items-center gap-2 transition duration-200 hover:brightness-110 active:scale-95 cursor-pointer"
                           >
                             <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
                             {sendingQuickReply ? t("sending") : t("send")}
@@ -6148,7 +6148,7 @@ export function WebmailApp({
 
       {shortcutHelpOpen && (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
+          className="zinq-modal fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
           onClick={() => setShortcutHelpOpen(false)}
         >
           <div
@@ -6195,7 +6195,7 @@ export function WebmailApp({
 
       {timePicker && (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
+          className="zinq-modal fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4"
           onClick={() => setTimePicker(null)}
         >
           <form
@@ -6272,7 +6272,7 @@ export function WebmailApp({
 
 
       {undoState && (
-        <div className="fixed bottom-20 md:bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg flex items-center gap-3">
+        <div className="zinq-toast fixed bottom-20 md:bottom-5 left-5 z-50 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg flex items-center gap-3">
           <span>{t("sendingToToInRemaining", { to: undoState.to[0], remaining: undoState.remaining })}</span>
           <button
             type="button"
@@ -6453,7 +6453,7 @@ export function WebmailApp({
       {toast && !undoState && (
         <div
           role="status"
-          className="fixed bottom-20 md:bottom-5 left-5 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg"
+          className="zinq-toast fixed bottom-20 md:bottom-5 left-5 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg"
         >
           <span>{toast}</span>
           {toastAction && (

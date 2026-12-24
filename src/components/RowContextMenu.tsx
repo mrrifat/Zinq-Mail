@@ -106,7 +106,7 @@ export function RowContextMenu({
         boxShadow: "var(--sl-shadow-float)",
         borderColor: "var(--env-card-border)",
       }}
-      className="fixed z-[80] min-w-[220px] max-w-[280px] rounded-xl border p-1 text-[13px] animate-in fade-in zoom-in-95 duration-100"
+      className="zinq-popover fixed z-[80] min-w-[220px] max-w-[280px] rounded-xl border p-1 text-[13px]"
     >
       {children ? (
         <div className="relative">{children}</div>

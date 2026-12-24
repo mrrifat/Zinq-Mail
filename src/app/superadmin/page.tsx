@@ -603,7 +603,7 @@ export default function SuperAdminPage() {
                   type="button"
                   onClick={() => setTab(key)}
                   style={active ? { backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" } : undefined}
-                  className={`w-full h-9 px-3 rounded-full flex items-center gap-2.5 text-[13px] font-medium transition-all duration-200 cursor-pointer ${
+                  className={`w-full h-9 px-3 rounded-full flex items-center gap-2.5 text-[13px] font-medium transition duration-200 cursor-pointer ${
                     active
                       ? "text-[var(--env-accent-ink)]"
                       : "text-[var(--env-sidebar-muted)] hover:bg-[var(--env-sidebar-hover)] hover:text-[var(--env-sidebar-fg)]"
@@ -703,7 +703,7 @@ export default function SuperAdminPage() {
                   type="button"
                   onClick={() => setTab(key)}
                   style={tab === key ? { backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" } : undefined}
-                  className={`h-9 px-3.5 rounded-full text-[13px] font-medium whitespace-nowrap cursor-pointer transition-all duration-200 ${
+                  className={`h-9 px-3.5 rounded-full text-[13px] font-medium whitespace-nowrap cursor-pointer transition duration-200 ${
                     tab === key ? "text-[var(--env-accent-ink)]" : "text-[var(--env-muted)]"
                   }`}
                 >
@@ -1406,7 +1406,7 @@ export default function SuperAdminPage() {
 
       {/* Org Detail Drawer */}
       {selectedOrg && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={() => setSelectedOrgId("")}>
+        <div className="zinq-drawer fixed inset-0 z-40 flex justify-end bg-black/30" onClick={() => setSelectedOrgId("")}>
           <aside
             style={{
               backgroundColor: "var(--env-card-bg)",
@@ -1630,7 +1630,7 @@ export default function SuperAdminPage() {
 
       {/* Confirm Dialog */}
       {confirmState && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="zinq-modal fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div
             style={{
               backgroundColor: "var(--env-card-bg)",

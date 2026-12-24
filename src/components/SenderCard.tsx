@@ -116,7 +116,7 @@ export function SenderCard({
           onFocus={() => show(0)}
           onBlur={hide}
           style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
-          className="absolute left-0 top-full z-50 mt-1.5 w-72 rounded-lg border p-3 shadow-[0_8px_24px_rgba(17,24,39,0.12)] text-[var(--env-text)] font-normal"
+          className="zinq-popover absolute left-0 top-full z-50 mt-1.5 w-72 rounded-lg border p-3 shadow-[0_8px_24px_rgba(17,24,39,0.12)] text-[var(--env-text)] font-normal"
         >
           <div className="flex items-start gap-3">
             <SenderAvatar name={name} email={email} verified={verified} className="h-10 w-10 shrink-0 text-[13px]" />

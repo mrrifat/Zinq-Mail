@@ -85,7 +85,7 @@ export function AiCleanupModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      className="zinq-modal fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <div
@@ -97,7 +97,7 @@ export function AiCleanupModal({
           backgroundColor: "var(--sl-card, var(--env-card-bg))",
           boxShadow: "var(--sl-shadow-float)",
         }}
-        className="zinq-popover w-full max-w-xl max-h-[80vh] flex flex-col rounded-2xl overflow-hidden text-[var(--env-text)] ring-1 ring-[var(--env-card-border)]"
+        className="w-full max-w-xl max-h-[80vh] flex flex-col rounded-2xl overflow-hidden text-[var(--env-text)] ring-1 ring-[var(--env-card-border)]"
       >
         <div className="px-5 pt-5 pb-3 flex items-start justify-between gap-4">
           <div className="min-w-0">

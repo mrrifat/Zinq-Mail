@@ -532,7 +532,7 @@ export function MigrationPanel({
                   </div>
                   <div className="h-1.5 rounded-full bg-[var(--env-row-hover)] overflow-hidden">
                     <div
-                      className="h-full bg-[var(--env-accent)] transition-all"
+                      className="h-full bg-[var(--env-accent)] transition-[width]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>

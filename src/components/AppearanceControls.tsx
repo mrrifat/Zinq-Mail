@@ -84,7 +84,7 @@ export function StarlightSegmented<T extends string>({
                     }
                   : { color: "var(--sl-muted-fg)" }
               }
-              className="h-8 min-w-0 flex-auto truncate rounded-full px-2.5 text-[13px] font-medium transition-all duration-200 cursor-pointer hover:text-[var(--sl-fg)]"
+              className="h-8 min-w-0 flex-auto truncate rounded-full px-2.5 text-[13px] font-medium transition duration-200 cursor-pointer hover:text-[var(--sl-fg)]"
             >
               {option.label}
             </button>
@@ -182,7 +182,7 @@ export function AppearanceControls({
                       }
                     : undefined
                 }
-                className="group flex flex-col gap-1.5 rounded-2xl p-1.5 text-left transition-all duration-200 hover:bg-[var(--sl-accent)] active:scale-95 cursor-pointer"
+                className="group flex flex-col gap-1.5 rounded-2xl p-1.5 text-left transition duration-200 hover:bg-[var(--sl-accent)] active:scale-95 cursor-pointer"
               >
                 <span
                   style={{

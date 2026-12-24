@@ -279,12 +279,12 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .zinq-popover {
-  animation: zinqPopoverIn 150ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: zinqPopoverIn 150ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
 }
 
 /* Quick button labels (HoverHints.tsx), in the current theme's colours. */
@@ -779,6 +779,15 @@ select {
 :root { --zinq-motion-fast: 120ms; --zinq-motion-enter: 160ms; --zinq-motion-ease: cubic-bezier(.2, .8, .2, 1); }
 @keyframes zinqSurfaceIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 .zinq-surface-enter { animation: zinqSurfaceIn var(--zinq-motion-enter) var(--zinq-motion-ease); }
+/* Windows, side panels and notices. Enter only: closing stays instant. Everything ends at transform: none so nothing inside is trapped. */
+@keyframes zinqFadeIn { from { opacity: 0; } }
+@keyframes zinqDialogIn { from { transform: scale(0.97); } }
+@keyframes zinqDrawerIn { from { transform: translateX(32px); } }
+@keyframes zinqToastIn { from { opacity: 0; transform: translateY(8px); } }
+.zinq-scrim, .zinq-modal, .zinq-drawer { animation: zinqFadeIn 160ms ease; }
+.zinq-modal > * { animation: zinqDialogIn 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+.zinq-drawer > * { animation: zinqDrawerIn 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+.zinq-toast { animation: zinqToastIn 200ms cubic-bezier(0.23, 1, 0.32, 1); }
 .zinq-console table th { font-weight: 500; color: var(--env-muted); }
 .zinq-console table tbody tr { transition: background-color var(--zinq-motion-fast) ease; }
 .zinq-console table tbody tr:hover { background-color: var(--env-row-hover); }

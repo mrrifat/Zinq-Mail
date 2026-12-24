@@ -85,7 +85,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="zinq-modal fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
       <div
         style={{
           backgroundColor: "var(--env-card-bg)",

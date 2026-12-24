@@ -64,7 +64,7 @@ export function AttachmentPreview({
       role="dialog"
       aria-modal="true"
       aria-label={`Preview of ${att.filename}`}
-      className="fixed inset-0 z-[100] flex flex-col bg-black/80 text-white"
+      className="zinq-scrim fixed inset-0 z-[100] flex flex-col bg-black/80 text-white"
       onClick={onClose}
     >
       <div

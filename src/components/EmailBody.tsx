@@ -773,7 +773,7 @@ export function EmailBody({
           role="dialog"
           aria-modal="true"
           aria-labelledby="zq-tracked-link-title"
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
+          className="zinq-modal fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4"
           onClick={() => setPendingLink(null)}
         >
           <div

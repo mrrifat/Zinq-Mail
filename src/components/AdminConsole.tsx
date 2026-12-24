@@ -208,7 +208,7 @@ function Meter({ value, tone = "copper" }: { value: number; tone?: "copper" | "w
   const color = tone === "danger" ? "bg-[#C0262D]" : tone === "warning" ? "bg-[#A15C07]" : "bg-[var(--env-accent)]";
   return (
     <div className="h-1.5 w-full rounded-full bg-[var(--sl-muted)] overflow-hidden">
-      <div className={`h-full rounded-full ${color} transition-all`} style={{ width: `${Math.max(value, value > 0 ? 2 : 0)}%` }} />
+      <div className={`h-full rounded-full ${color} transition-[width]`} style={{ width: `${Math.max(value, value > 0 ? 2 : 0)}%` }} />
     </div>
   );
 }
@@ -1919,7 +1919,7 @@ export function AdminConsole() {
 
       {detailUserId && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
+          className="zinq-drawer fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
           onClick={() => setDetailUserId(null)}
         >
           <div
@@ -2978,7 +2978,7 @@ export function AdminConsole() {
                       type="button"
                       onClick={() => setTab(key)}
                       style={active ? { backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" } : undefined}
-                      className={`relative w-full h-9 px-3 rounded-full flex items-center gap-2.5 text-[13px] transition-all duration-200 cursor-pointer ${
+                      className={`relative w-full h-9 px-3 rounded-full flex items-center gap-2.5 text-[13px] transition duration-200 cursor-pointer ${
                         active ? "font-medium text-[var(--env-accent-ink)]" : "text-[var(--env-sidebar-muted)] hover:bg-[var(--env-sidebar-hover)] hover:text-[var(--env-sidebar-fg)]"
                       }`}
                     >
@@ -3043,7 +3043,7 @@ export function AdminConsole() {
                 type="button"
                 onClick={() => setTab(key)}
                 style={tab === key ? { backgroundColor: "var(--env-card-bg)", boxShadow: "var(--sl-shadow-soft)" } : undefined}
-                className={`h-9 px-3.5 rounded-full text-[13px] font-medium whitespace-nowrap cursor-pointer transition-all duration-200 ${
+                className={`h-9 px-3.5 rounded-full text-[13px] font-medium whitespace-nowrap cursor-pointer transition duration-200 ${
                   tab === key ? "text-[var(--env-accent-ink)]" : "text-[var(--env-muted)]"
                 }`}
               >
@@ -3082,7 +3082,7 @@ export function AdminConsole() {
 
       {offboardUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="zinq-modal fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
           onClick={() => setOffboardUser(null)}
         >
           <form
@@ -3233,7 +3233,7 @@ export function AdminConsole() {
       )}
 
       {toast && (
-        <div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 h-11 rounded-2xl bg-[#11151B] text-[#EEF1EA] text-[13px] font-medium shadow-lg">
+        <div role="status" className="zinq-toast fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 h-11 rounded-2xl bg-[#11151B] text-[#EEF1EA] text-[13px] font-medium shadow-lg">
           <CheckCircle2 className="h-4 w-4 text-[var(--env-accent-ink)]" />
           {toast}
         </div>
