@@ -1,5 +1,5 @@
 import { orgPasswordError } from "@/lib/security/password-policy";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { sendSystemEmail } from "@/lib/mail/system-email";
 import { getEmailTranslator, resolveEmailLocale } from "@/lib/mail/email-i18n";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getUserPreferences } from "@/lib/settings/preferences";
 import { publicOrigin } from "@/lib/site/gate";
 import { logSecurityEvent } from "@/lib/security/events";
+import { sendAddressReminder } from "@/lib/security/address-reminder";
 import {
   consumePasswordResetToken,
   peekPasswordResetTokenUser,
@@ -29,6 +30,10 @@ function canonicalResetOrigin(req: NextRequest): string {
 }
 
 const schema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("address"),
+    email: z.string().trim().email("Enter a valid email address").max(254),
+  }),
   z.object({
     mode: z.literal("email"),
     email: z.string().email(),
@@ -65,6 +70,23 @@ export async function POST(req: NextRequest) {
   }
 
   const db = getDb();
+
+  if (parsed.data.mode === "address") {
+    const recoveryEmail = parsed.data.email.toLowerCase();
+    // At most 3 lists a day to one address, so nobody can flood someone's inbox.
+    if (checkRateLimit(`forgot-address:${recoveryEmail}`, 3, 24 * 60 * 60_000).allowed) {
+      // Looked up and sent after the answer: neither the text nor the time it
+      // takes tells whether any account uses this address.
+      after(async () => {
+        await sendAddressReminder(db, recoveryEmail);
+      });
+    }
+    return NextResponse.json({
+      ok: true,
+      message:
+        "If any Zinq Mail accounts use this as their recovery email, we've sent a list of them to it. Check your spam folder too.",
+    });
+  }
 
   if (parsed.data.mode === "email") {
     const emailLower = parsed.data.email.trim().toLowerCase();

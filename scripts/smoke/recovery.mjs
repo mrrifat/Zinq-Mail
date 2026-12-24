@@ -1,5 +1,5 @@
 // Free sign-up gets a 12-word recovery phrase; recovery emails are saved only
-// after a code check. Needs free sign-ups open and fake-services.mjs running.
+// after a code check; "Forgot your address?" mails the account list. Needs free sign-ups open and fake-services.mjs running.
 import fs from "node:fs";
 
 const BASE = process.argv[2] || "http://localhost:3005";
@@ -58,6 +58,26 @@ check("right code saves the recovery email", ok.status === 200 && ok.data.recove
 
 const anon = await req("", "GET", "/api/settings/recovery-email");
 check("signed out gets 401", anon.status === 401, anon.status);
+
+// "Forgot your address?": the same answer for everyone, the email only to a real recovery address.
+const lists = (to) => {
+  const log = fs.existsSync("/tmp/fake.log") ? fs.readFileSync("/tmp/fake.log", "utf8") : "";
+  return log.split("\n").filter((l) => l.includes(`to=${to} `) && l.includes("subject=Your Zinq Mail addresses")).length;
+};
+const stranger = `nobody${Date.now()}@example.test`;
+const forgot = (to) => req("", "POST", "/api/auth/forgot-password", { mode: "address", email: to });
+const none = await forgot(stranger);
+const hit = await forgot(backup.toUpperCase());
+check("forgotten address: same answer with and without a match", hit.status === 200 && none.status === 200 && JSON.stringify(hit.data) === JSON.stringify(none.data), JSON.stringify([hit, none]));
+check("forgotten address: the answer never names the account", !JSON.stringify(hit.data).includes(username));
+for (let i = 0; i < 20 && !lists(backup); i++) await sleep(250);
+check("forgotten address: list sent to the recovery email", lists(backup) === 1, lists(backup));
+await forgot(backup);
+await forgot(backup);
+const fourth = await forgot(backup);
+await sleep(2000);
+check("forgotten address: at most 3 lists a day, same answer after that", fourth.status === 200 && JSON.stringify(fourth.data) === JSON.stringify(none.data) && lists(backup) === 3, lists(backup));
+check("forgotten address: nothing sent to an unknown address", lists(stranger) === 0, lists(stranger));
 
 const reset = await req("", "POST", "/api/auth/forgot-password", { mode: "phrase", email, phrase, newPassword: "New-pass-67890" });
 check("recovery phrase resets the password", reset.status === 200, reset.status + " " + JSON.stringify(reset.data).slice(0, 100));

@@ -1468,6 +1468,15 @@
       "sentBecause": "You got this email because a password reset was requested for {email}, and this is its recovery address.",
       "heading": "Choose a new password"
     },
+    "addressReminder": {
+      "subject": "Your Zinq Mail addresses",
+      "heading": "Your Zinq Mail addresses",
+      "preview": "The list you asked for is inside.",
+      "body": "{count, plural, one {This account uses this address as its recovery email:} other {These accounts use this address as their recovery email:}}",
+      "action": "Sign in",
+      "footnote": "Forgot the password too? Choose \"Forgot password?\" on the sign-in page and type the Zinq Mail address from this email. If you didn't ask for this list, you can ignore this email.",
+      "sentBecause": "You got this email because someone asked which Zinq Mail accounts use this recovery email."
+    },
     "signupCode": {
       "subject": "{code} is your Zinq Mail verification code",
       "greetingNamed": "Hi {name},",
