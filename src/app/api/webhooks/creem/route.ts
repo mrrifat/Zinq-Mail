@@ -29,8 +29,9 @@ export async function POST(req: NextRequest) {
         userId: res.userId,
         subscriptionId: isSub ? obj.id || sub?.id : sub?.id,
         periodEnd: obj.current_period_end_date || sub?.current_period_end_date || null,
-        activated: res.personalActivated || res.orgActivated,
+        activated: res.personalActivated,
         planId: res.orgPlanId,
+        planChange: res.orgPlanChange,
       }).catch((err) => console.error("[billing-notice] webhook email failed", err));
     }
     // A renewal by a team that earned free referral months is refunded automatically.

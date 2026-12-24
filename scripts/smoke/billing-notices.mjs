@@ -32,6 +32,8 @@ const count = (to, subject) =>
   (fs.existsSync("/tmp/fake.log") ? fs.readFileSync("/tmp/fake.log", "utf8") : "")
     .split("\n")
     .filter((l) => l.includes(`to=${to} subject=${subject}`)).length;
+const inbox = async (userId, subject) =>
+  (await db.query("SELECT html_body FROM messages WHERE user_id = $1 AND folder = 'inbox' AND subject LIKE $2", [userId, `${subject}%`])).rows;
 const ts = (ms) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
 const stamp = Date.now().toString(36);
 
@@ -49,16 +51,27 @@ const signup = await req("POST", "/api/cloud/signup", {
 });
 check("business sign-up", signup.status === 201, signup.status);
 const orgId = signup.data?.org?.id;
+const ownerId = signup.data?.user?.id;
 
 await db.query("UPDATE organisations SET trial_ends_at = $1 WHERE id = $2", [ts(Date.now() + 2 * 864e5), orgId]);
 sweep(); sweep();
 check("trial ends soon: sent once to the billing contact", count(contact, "Your Zinq Mail trial ends on") === 1, count(contact, "Your Zinq Mail trial ends on"));
 await db.query("UPDATE organisations SET trial_ends_at = $1 WHERE id = $2", [ts(Date.now() - 864e5), orgId]);
 sweep(); sweep();
+check("trial reminders: also once each in the owner's inbox", (await inbox(ownerId, "Your Zinq Mail trial")).length === 2);
 check("trial ended: sent once", count(contact, "Your Zinq Mail trial has ended") === 1, count(contact, "Your Zinq Mail trial has ended"));
 
 const sub = `sub_n_${stamp}`;
 await webhook({ id: `evn_${stamp}_1`, eventType: "checkout.completed", object: { object: "checkout", subscription: { id: sub, status: "active" }, customer: { id: `cus_${stamp}` }, product: { id: "prod_team_m" }, metadata: { orgId, planId: "team" }, current_period_end_date: "2027-01-10T00:00:00.000Z" } });
+await webhook({ id: `evn_${stamp}_1b`, eventType: "subscription.paid", object: { object: "subscription", id: sub, status: "active", customer: { id: `cus_${stamp}` }, product: { id: "prod_team_m" }, current_period_end_date: "2027-01-10T00:00:00.000Z" } });
+await sleep(500);
+const started = await inbox(ownerId, "Your Zinq Team plan is active");
+check("plan started: once in the owner's inbox", started.length === 1, started.length);
+check("plan started: once to the billing contact", count(contact, "Your Zinq Team plan is active") === 1, count(contact, "Your Zinq Team plan is active"));
+check("plan started: price and renewal date", /\$24 a month/.test(started[0]?.html_body) && /10 January 2027/.test(started[0]?.html_body));
+await webhook({ id: `evn_${stamp}_1c`, eventType: "subscription.update", object: { object: "subscription", id: sub, status: "active", customer: { id: `cus_${stamp}` }, product: { id: "prod_biz_y" }, current_period_end_date: "2027-12-10T00:00:00.000Z" } });
+await sleep(500);
+check("plan changed: once in both places", (await inbox(ownerId, "Your Zinq plan is now Business")).length === 1 && count(contact, "Your Zinq plan is now Business") === 1);
 for (const n of [2, 3]) {
   await webhook({ id: `evn_${stamp}_${n}`, eventType: "subscription.past_due", object: { object: "subscription", id: sub, customer: { id: `cus_${stamp}` }, current_period_end_date: "2027-01-10T00:00:00.000Z" } });
 }
@@ -78,12 +91,11 @@ check("one-time year: 14-day reminder once", count(contact, "Your Zinq Mail year
 sweep(8); sweep(8);
 check("one-time year: 3-day reminder once", count(contact, "Your Zinq Mail year ends on") === 2, count(contact, "Your Zinq Mail year ends on"));
 
-// Zinq Personal: email goes to the mailbox when there is no recovery email.
+// Zinq Personal: the notice goes into the mailbox itself.
 const uname = `pn${stamp}`;
 const free = await req("POST", "/api/free/signup", { name: "Personal Notice", username: uname, primaryDomain: "zinqmail.app", password: "Free-pass-12345" });
 check("free sign-up", free.status === 201, free.status);
 const userId = free.data?.user?.id;
-const mailbox = `${uname}@zinqmail.app`;
 const psub = `sub_p_${stamp}`;
 await webhook({ id: `evp_${stamp}_1`, eventType: "checkout.completed", object: { object: "checkout", subscription: { id: psub, status: "active" }, customer: { id: `cusp_${stamp}` }, product: { id: "prod_personal_m" }, metadata: { kind: "personal", userId }, current_period_end_date: "2027-01-10T00:00:00.000Z" } });
 for (const n of [2, 3]) {
@@ -91,10 +103,10 @@ for (const n of [2, 3]) {
 }
 await webhook({ id: `evp_${stamp}_4`, eventType: "subscription.canceled", object: { object: "subscription", id: psub, customer: { id: `cusp_${stamp}` }, product: { id: "prod_personal_m" } } });
 await sleep(500);
-check("Personal payment failed: sent once", count(mailbox, "Your Zinq Personal payment didn") === 1, count(mailbox, "Your Zinq Personal payment didn"));
-check("Personal cancelled: sent once", count(mailbox, "Zinq Personal is cancelled") === 1, count(mailbox, "Zinq Personal is cancelled"));
+check("Personal payment failed: once in the mailbox", (await inbox(userId, "Your Zinq Personal payment didn")).length === 1);
+check("Personal cancelled: once in the mailbox", (await inbox(userId, "Zinq Personal is cancelled")).length === 1);
 const rows = (await db.query("SELECT COUNT(*)::int AS n FROM billing_notices WHERE subject_id IN ($1, $2)", [orgId, userId])).rows[0].n;
-check("one notice row per email", rows === 8, rows);
+check("one notice row per email", rows === 19, rows);
 
 await db.end();
 for (const [n, ok, info] of out) console.log(`${ok ? "ok  " : "FAIL"} ${n}${ok ? "" : " - " + info}`);

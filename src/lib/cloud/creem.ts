@@ -19,6 +19,13 @@ export { cancelCreemSubscription, creemPost, getCreemApiBase } from "./creem-api
  */
 export type BillingCycle = "yearly" | "monthly" | "once";
 
+/** A paid plan that started, or a paying team that moved to another plan or billing period. */
+export interface PlanChange {
+  started: boolean;
+  fromPlan: PlanId;
+  fromCycle: string | null;
+}
+
 /** How long one "once" payment lasts. */
 export const ONE_TIME_TERM_DAYS = 365;
 
@@ -265,12 +272,28 @@ function applyTeamPlan(
     stillCanceling: boolean;
     eventType: string;
   }
-): { activated: boolean; planId: PlanId } {
+): { activated: boolean; planId: PlanId; change?: PlanChange } {
   const planDef = ZINQ_PLANS[p.planId];
   const before = db.prepare("SELECT plan_id, billing_status FROM organisations WHERE id = ?").get(orgId) as
     | { plan_id: string; billing_status: string | null }
     | undefined;
   const activated = p.eventType !== "subscription.trialing" && (before?.billing_status !== "active" || before.plan_id !== p.planId);
+  ensureBillingTables(db);
+  const billBefore = db.prepare("SELECT billing_cycle, last_event_type FROM org_billing WHERE org_id = ?").get(orgId) as
+    | { billing_cycle: string | null; last_event_type: string | null }
+    | undefined;
+  const cycleBefore = billBefore?.billing_cycle || null;
+  // What the owner is told about. A later notice from Creem for the same
+  // purchase finds everything already in place, so it changes nothing.
+  // A trial at Creem is stored as active too, but nothing has been paid yet.
+  const wasPaying =
+    ["active", "past_due", "unpaid"].includes(before?.billing_status || "") && billBefore?.last_event_type !== "subscription.trialing";
+  const planChanged = before?.plan_id !== p.planId;
+  const cycleChanged = Boolean(cycleBefore && p.cycle && cycleBefore !== p.cycle);
+  const change: PlanChange | undefined =
+    p.eventType === "subscription.trialing" || (wasPaying && !planChanged && !cycleChanged)
+      ? undefined
+      : { started: !wasPaying, fromPlan: (before?.plan_id as PlanId) || "free", fromCycle: cycleBefore };
   db.prepare(
     `UPDATE organisations
      SET plan_id = ?, billing_status = 'active',
@@ -304,7 +327,7 @@ function applyTeamPlan(
     target: planDef.id,
     metadata: { eventType: p.eventType, subscriptionId: p.subscriptionId, customerId: p.customerId },
   });
-  return { activated, planId: planDef.id };
+  return { activated, planId: planDef.id, change };
 }
 
 /**
@@ -335,7 +358,7 @@ export function claimPurchase(db: DatabaseSync, orgId: string, token: string): P
 export function handleCreemWebhookEvent(
   db: DatabaseSync,
   payload: CreemWebhookPayload
-): { handled: boolean; eventType: string; orgId?: string; userId?: string; personalActivated?: boolean; orgActivated?: boolean; orgPlanId?: PlanId; duplicate?: boolean } {
+): { handled: boolean; eventType: string; orgId?: string; userId?: string; personalActivated?: boolean; orgActivated?: boolean; orgPlanId?: PlanId; orgPlanChange?: PlanChange; duplicate?: boolean } {
   const eventType = (payload.eventType || payload.type || "").toLowerCase();
   const obj: CreemObject = payload.object || {};
 
@@ -438,7 +461,7 @@ export function handleCreemWebhookEvent(
       rewardReferral(db, orgId);
     }
     markSeen();
-    return { handled: true, eventType, orgId, orgActivated: activation.activated, orgPlanId: activation.planId };
+    return { handled: true, eventType, orgId, orgActivated: activation.activated, orgPlanId: activation.planId, orgPlanChange: activation.change };
   }
 
   if (eventType === "subscription.scheduled_cancel") {

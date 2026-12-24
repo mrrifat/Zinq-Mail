@@ -5,6 +5,7 @@ import { getSessionUser } from "@/lib/auth";
 import { canManageBilling } from "@/lib/roles";
 import { getDb } from "@/lib/db";
 import { claimPurchase } from "@/lib/cloud/creem";
+import { sendClaimedPlanNotice } from "@/lib/billing/notices";
 import { peekUnclaimedPurchase } from "@/lib/cloud/unclaimed";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -55,5 +56,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "This setup link has already been used or is not valid." }, { status: 404 });
   }
   auditAdminAction(db, user, req.headers, "billing.purchase_added", plan);
+  void sendClaimedPlanNotice(db, orgId, plan).catch((err) => console.error("[billing-notice] plan email failed", err));
   return NextResponse.json({ ok: true, planId: plan });
 }

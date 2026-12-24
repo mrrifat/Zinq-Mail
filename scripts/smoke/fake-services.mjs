@@ -17,7 +17,7 @@ http.createServer((req,res)=>{ let b=[]; req.on("data",c=>b.push(c)); req.on("en
     fs.mkdirSync("/tmp/fake-mail", { recursive: true });
     fs.writeFileSync(`/tmp/fake-mail/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.txt`, body);
   }
-  log(`MAILGUN ${req.method} ${u} to=${(body.match(/name="to"\r\n\r\n([^\r]+)/)||[])[1]||""} subject=${(body.match(/name="subject"\r\n\r\n([^\r]+)/)||body.match(/^Subject: ([^\r\n]+)/m)||[])[1]||""}${(body.match(/\/signup\?claim=[A-Za-z0-9_-]+/)||[""])[0]}`);
+  log(`MAILGUN ${req.method} ${u} to=${(body.match(/name="to"\r\n\r\n([^\r]+)/)||[])[1]||""} subject=${(body.match(/name="subject"\r\n\r\n([^\r]+)/)||body.match(/^Subject: ([^\r\n]+)/m)||[])[1]||""}${(body.replace(/=\r?\n/g, "").replace(/=3D/g, "=").match(/\/signup\?claim=[A-Za-z0-9_-]+/)||[""])[0]}`);
   if (u.startsWith("/v4/domains")) return res.end(JSON.stringify({domain:{state:req.method==="PUT"||u.includes("mgactive")?"active":"unverified"},sending_dns_records:[{record_type:"CNAME",name:"pdk1._domainkey.acme-test.com",value:"pdk1.x.mgsend.org"}]}));
   res.end(JSON.stringify({id:"<fake@mg>",message:"Queued."}));
 });}).listen(9999,()=>console.log("fake services 9999"));

@@ -14,6 +14,7 @@ import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { REF_COOKIE, saveOrgReferral } from "@/lib/cloud/affiliate";
 import { claimPurchase } from "@/lib/cloud/creem";
+import { sendClaimedPlanNotice } from "@/lib/billing/notices";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
 import { provisionMailgunDomain } from "@/lib/mail/mailgun-domains";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -193,6 +194,7 @@ export async function POST(req: NextRequest) {
     maxAge: 60 * 60 * 24 * 14,
     secure: isHttps(req),
   });
+  if (claimedPlan) void sendClaimedPlanNotice(db, orgId, claimedPlan).catch((err) => console.error("[billing-notice] plan email failed", err));
   // Signed up while signed in to another account: keep that one for switching.
   await keepOtherAccounts(db, req, res, userId);
   return res;
