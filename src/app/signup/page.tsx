@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Script from "next/script";
+import { AccountNameField } from "@/components/AccountNameField";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 
 declare global {
@@ -226,6 +227,9 @@ export default function CloudSignupPage() {
     }
   }
 
+  const newAddress =
+    username.trim() && domainName.trim() ? `${username.trim()}@${domainName.trim()}`.toLowerCase() : "";
+
   const inputClass =
     "w-full h-9 px-3 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] focus:bg-[var(--env-card-bg)] text-sm text-[var(--env-text)] placeholder:text-[var(--env-muted)] zinq-input-focus";
 
@@ -268,10 +272,10 @@ export default function CloudSignupPage() {
           </div>
 
           {step === 1 ? (
-            <form onSubmit={codeSent ? verifyCode : sendCode} className="space-y-5">
+            <form onSubmit={codeSent ? verifyCode : sendCode} data-form-type="register,step" className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
+                  <label htmlFor="signup-name" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     Your name
                   </label>
                   <input
@@ -280,13 +284,16 @@ export default function CloudSignupPage() {
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
                     placeholder="Your full name"
+                    id="signup-name"
+                    name="name"
                     autoComplete="name"
+                    data-form-type="name"
                     disabled={codeSent}
                     className={inputClass}
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
+                  <label htmlFor="signup-contact-email" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     Current email
                   </label>
                   <input
@@ -295,7 +302,10 @@ export default function CloudSignupPage() {
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="you@example.com"
+                    id="signup-contact-email"
+                    name="email"
                     autoComplete="email"
+                    data-form-type="email"
                     disabled={codeSent}
                     className={inputClass}
                   />
@@ -307,14 +317,17 @@ export default function CloudSignupPage() {
 
               {codeSent && (
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
+                  <label htmlFor="signup-code" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     6-digit code sent to {contactEmail.trim()}
                   </label>
                   <input
                     required
                     autoFocus
                     inputMode="numeric"
+                    id="signup-code"
+                    name="code"
                     autoComplete="one-time-code"
+                    data-form-type="otp,code"
                     pattern="[0-9 ]{6,7}"
                     maxLength={7}
                     value={code}
@@ -371,15 +384,19 @@ export default function CloudSignupPage() {
               </button>
             </form>
           ) : step === 2 ? (
-            <form onSubmit={handleNextStep} className="space-y-5">
+            <form onSubmit={handleNextStep} data-form-type="register,step" className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
+                  <label htmlFor="signup-company" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     Company name
                   </label>
                   <input
                     required
                     autoFocus
+                    id="signup-company"
+                    name="organization"
+                    autoComplete="organization"
+                    data-form-type="company,company_name"
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
                     placeholder="Company name"
@@ -387,11 +404,15 @@ export default function CloudSignupPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
+                  <label htmlFor="signup-domain" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                     Your domain
                   </label>
                   <input
                     required
+                    id="signup-domain"
+                    name="domain"
+                    autoComplete="off"
+                    data-form-type="website"
                     value={domainName}
                     onChange={(e) => setDomainName(e.target.value)}
                     placeholder="yourcompany.com"
@@ -471,15 +492,22 @@ export default function CloudSignupPage() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} data-form-type="register,step,final" className="space-y-5">
+              <AccountNameField email={newAddress} />
               <div>
-                <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="signup-username" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                   Your new email address
                 </label>
                 <div className="flex items-center rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] zinq-input-focus">
                   <input
                     required
                     autoFocus
+                    id="signup-username"
+                    name="new-address"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    data-form-type="email,local_part"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="you"
@@ -493,10 +521,11 @@ export default function CloudSignupPage() {
               </div>
 
               <div>
-                <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="signup-password" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                   Password
                 </label>
                 <PasswordInputWithGenerator
+                  id="signup-password"
                   value={password}
                   onChange={setPassword}
                   minLength={10}

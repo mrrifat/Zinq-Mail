@@ -51,6 +51,10 @@ interface PasswordInputWithGeneratorProps {
   minLength?: number;
   placeholder?: string;
   ariaLabel?: string;
+  id?: string;
+  name?: string;
+  /** Tells password managers whether to fill the saved password or offer a new one. */
+  purpose?: "current" | "new" | "confirm";
   showStrength?: boolean;
   allowGenerate?: boolean;
   className?: string;
@@ -63,6 +67,9 @@ export function PasswordInputWithGenerator({
   minLength = 8,
   placeholder = "Min 8 characters",
   ariaLabel = "Password",
+  id,
+  name = "password",
+  purpose = "new",
   showStrength = true,
   allowGenerate = true,
   className = "",
@@ -90,7 +97,15 @@ export function PasswordInputWithGenerator({
     <div className="space-y-1.5">
       <div className="relative flex items-center">
         <input
+          id={id}
+          name={name}
           type={visible ? "text" : "password"}
+          autoComplete={purpose === "current" ? "current-password" : "new-password"}
+          data-form-type={
+            purpose === "current" ? "password" : purpose === "confirm" ? "password,confirmation" : "password,new"
+          }
+          autoCapitalize="none"
+          spellCheck={false}
           required
           minLength={minLength}
           value={value}

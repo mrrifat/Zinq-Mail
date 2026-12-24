@@ -8,6 +8,7 @@ import { isThemeDark, type ThemeId } from "@/lib/themes";
 import type { CompanyBranding } from "@/lib/company-look";
 import { CompanyLogo } from "./CompanyLogo";
 import { PasskeySignInButton, TwoFactorSetupPanel } from "./LoginSecuritySteps";
+import { AccountNameField } from "./AccountNameField";
 import { PasswordInputWithGenerator } from "./PasswordInputWithGenerator";
 import Link from "next/link";
 
@@ -64,6 +65,9 @@ export function AuthView({
   const [notice, setNotice] = useState("");
 
   const isDarkTheme = isThemeDark(themeId);
+  const registerDomain = (domains.find((d) => d.id === domainId) || domains[0])?.name;
+  const registerAddress =
+    username.trim() && registerDomain ? `${username.trim()}@${registerDomain}`.toLowerCase() : "";
 
   // Coming back from a company sign-in that didn't work out.
   useEffect(() => {
@@ -287,6 +291,7 @@ export function AuthView({
             />
           ) : mode === "login" && passwordChangeToken ? (
             <form
+              data-form-type="change_password"
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (newPassword.length < 10) {
@@ -319,6 +324,7 @@ export function AuthView({
               }}
               className="space-y-4"
             >
+              <AccountNameField email={email} />
               <div className="text-sm font-semibold text-[var(--env-ink)]">
                 Choose a new password
               </div>
@@ -326,7 +332,7 @@ export function AuthView({
                 Your administrator set a temporary password. Choose your own password (at least 10 characters) to continue.
               </p>
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="login-new-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   New password
                 </label>
                 <input
@@ -334,6 +340,10 @@ export function AuthView({
                   required
                   minLength={10}
                   autoFocus
+                  id="login-new-password"
+                  name="new-password"
+                  autoComplete="new-password"
+                  data-form-type="password,new"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="At least 10 characters"
@@ -341,13 +351,17 @@ export function AuthView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="login-confirm-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   Confirm new password
                 </label>
                 <input
                   type="password"
                   required
                   minLength={10}
+                  id="login-confirm-password"
+                  name="confirm-password"
+                  autoComplete="new-password"
+                  data-form-type="password,confirmation"
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
                   placeholder="Repeat password"
@@ -363,15 +377,19 @@ export function AuthView({
               </button>
             </form>
           ) : mode === "login" ? (
-            <form onSubmit={handleLogin} className="space-y-4">
+            <form onSubmit={handleLogin} data-form-type="login" className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="login-email" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   Email address
                 </label>
                 <input
                   type="email"
                   required
                   autoFocus
+                  id="login-email"
+                  name="username"
+                  autoComplete="username"
+                  data-form-type="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={`name@${domains[0]?.name || "yourcompany.com"}`}
@@ -379,12 +397,16 @@ export function AuthView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="login-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   Password
                 </label>
                 <input
                   type="password"
                   required
+                  id="login-password"
+                  name="password"
+                  autoComplete="current-password"
+                  data-form-type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -401,13 +423,17 @@ export function AuthView({
               </div>
               {requires2fa && (
                 <div>
-                  <label className="block text-xs font-medium text-[var(--env-muted)] mb-1.5">
+                  <label htmlFor="login-code" className="block text-xs font-medium text-[var(--env-muted)] mb-1.5">
                     Authenticator or backup code
                   </label>
                   <input
                     type="text"
                     required
                     maxLength={16}
+                    id="login-code"
+                    name="code"
+                    autoComplete="one-time-code"
+                    data-form-type="otp,code"
                     value={totpCode}
                     onChange={(e) => setTotpCode(e.target.value)}
                     placeholder="123456 or ABCD-EFGH"
@@ -433,15 +459,20 @@ export function AuthView({
               </button>
             </form>
           ) : (
-            <form onSubmit={handleRegister} className="space-y-4">
+            <form onSubmit={handleRegister} data-form-type="register" className="space-y-4">
+              <AccountNameField email={registerAddress} />
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="register-name" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   Full name
                 </label>
                 <input
                   type="text"
                   required
                   autoFocus
+                  id="register-name"
+                  name="name"
+                  autoComplete="name"
+                  data-form-type="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your full name"
@@ -450,7 +481,7 @@ export function AuthView({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="register-username" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   Mailbox address
                 </label>
                 <div
@@ -460,6 +491,12 @@ export function AuthView({
                   <input
                     type="text"
                     required
+                    id="register-username"
+                    name="new-address"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    data-form-type="email,local_part"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="you"
@@ -483,10 +520,11 @@ export function AuthView({
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="register-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   Password
                 </label>
                 <PasswordInputWithGenerator
+                  id="register-password"
                   value={password}
                   onChange={setPassword}
                   minLength={6}

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import QRCode from "qrcode";
+import { AccountNameField } from "@/components/AccountNameField";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import type { CompanyBranding } from "@/lib/company-look";
 
@@ -164,7 +165,8 @@ export default function AcceptInvitePage() {
             </p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} data-form-type="register" className="space-y-4">
+            <AccountNameField email={invite.email} />
             <div>
               <h1 className="text-[18px] font-semibold tracking-[-0.01em]">
                 Activate your mailbox
@@ -185,7 +187,7 @@ export default function AcceptInvitePage() {
             )}
 
             <div>
-              <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
+              <label htmlFor="invite-password" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                 Password
               </label>
               <input
@@ -193,6 +195,10 @@ export default function AcceptInvitePage() {
                 required
                 minLength={10}
                 autoFocus
+                id="invite-password"
+                name="password"
+                autoComplete="new-password"
+                data-form-type="password,new"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 10 characters"
@@ -201,13 +207,17 @@ export default function AcceptInvitePage() {
             </div>
 
             <div>
-              <label className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
+              <label htmlFor="invite-confirm" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
                 Confirm password
               </label>
               <input
                 type="password"
                 required
                 minLength={10}
+                id="invite-confirm"
+                name="confirm-password"
+                autoComplete="new-password"
+                data-form-type="password,confirmation"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Repeat your password"
@@ -246,6 +256,10 @@ export default function AcceptInvitePage() {
                     type="text"
                     inputMode="numeric"
                     maxLength={6}
+                    name="code"
+                    autoComplete="one-time-code"
+                    data-form-type="otp,code"
+                    aria-label="6-digit code"
                     value={totpCode}
                     onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
                     placeholder="6-digit code"

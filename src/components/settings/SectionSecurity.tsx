@@ -249,10 +249,13 @@ export function SectionSecurity({
         </div>
         {pwOpen && (
           <div className="border-l-2 border-[var(--env-card-border)] pl-4">
-            <form onSubmit={handleChangePassword} className="py-2 space-y-3.5 max-w-md">
+            <form onSubmit={handleChangePassword} data-form-type="change_password" className="py-2 space-y-3.5 max-w-md">
           <div>
-            <label className={fieldLabelClass}>{t("currentPassword")}</label>
+            <label htmlFor="security-current-password" className={fieldLabelClass}>{t("currentPassword")}</label>
             <PasswordInputWithGenerator
+              id="security-current-password"
+              name="current-password"
+              purpose="current"
               value={currentPassword}
               onChange={setCurrentPassword}
               minLength={1}
@@ -263,8 +266,10 @@ export function SectionSecurity({
             />
           </div>
           <div>
-            <label className={fieldLabelClass}>{t("newPassword")}</label>
+            <label htmlFor="security-new-password" className={fieldLabelClass}>{t("newPassword")}</label>
             <PasswordInputWithGenerator
+              id="security-new-password"
+              name="new-password"
               value={newPassword}
               onChange={setNewPassword}
               onGenerated={(pw) => setConfirmPassword(pw)}
@@ -276,8 +281,11 @@ export function SectionSecurity({
             />
           </div>
           <div>
-            <label className={fieldLabelClass}>{t("confirmNewPassword")}</label>
+            <label htmlFor="security-confirm-password" className={fieldLabelClass}>{t("confirmNewPassword")}</label>
             <PasswordInputWithGenerator
+              id="security-confirm-password"
+              name="confirm-password"
+              purpose="confirm"
               value={confirmPassword}
               onChange={setConfirmPassword}
               minLength={8}
@@ -365,6 +373,9 @@ export function SectionSecurity({
               <input
                 type="password"
                 required
+                name="password"
+                autoComplete="current-password"
+                data-form-type="password"
                 value={phrasePw}
                 onChange={(e) => setPhrasePw(e.target.value)}
                 placeholder={t("confirmPassword")}

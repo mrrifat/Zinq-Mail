@@ -188,12 +188,14 @@ function ForgotPasswordInner() {
               </Link>
             </div>
           ) : token ? (
-            <form onSubmit={handleTokenReset} className="space-y-4">
+            <form onSubmit={handleTokenReset} data-form-type="change_password" className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="reset-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   New password
                 </label>
                 <PasswordInputWithGenerator
+                  id="reset-password"
+                  name="new-password"
                   value={newPassword}
                   onChange={setNewPassword}
                   minLength={8}
@@ -209,15 +211,19 @@ function ForgotPasswordInner() {
               </button>
             </form>
           ) : method === "email" ? (
-            <form onSubmit={handleEmailRequest} className="space-y-4">
+            <form onSubmit={handleEmailRequest} data-form-type="forgot_password" className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="reset-email" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   Your Zinq Mail address
                 </label>
                 <input
                   type="email"
                   required
                   autoFocus
+                  id="reset-email"
+                  name="username"
+                  autoComplete="username"
+                  data-form-type="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alex@zinqmail.com"
@@ -237,15 +243,19 @@ function ForgotPasswordInner() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handlePhraseReset} className="space-y-4">
+            <form onSubmit={handlePhraseReset} data-form-type="change_password" className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="reset-email" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   Your Zinq Mail address
                 </label>
                 <input
                   type="email"
                   required
                   autoFocus
+                  id="reset-email"
+                  name="username"
+                  autoComplete="username"
+                  data-form-type="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alex@zinqmail.com"
@@ -254,12 +264,16 @@ function ForgotPasswordInner() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="reset-phrase" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   12-word recovery phrase
                 </label>
                 <textarea
                   required
                   rows={3}
+                  id="reset-phrase"
+                  name="phrase"
+                  autoComplete="off"
+                  data-form-type="other"
                   value={phrase}
                   onChange={(e) => setPhrase(e.target.value)}
                   placeholder="word1 word2 word3 ... word12"
@@ -268,10 +282,12 @@ function ForgotPasswordInner() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--env-muted)] mb-1">
+                <label htmlFor="reset-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
                   New password
                 </label>
                 <PasswordInputWithGenerator
+                  id="reset-password"
+                  name="new-password"
                   value={newPassword}
                   onChange={setNewPassword}
                   minLength={8}

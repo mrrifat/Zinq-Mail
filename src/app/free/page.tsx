@@ -6,6 +6,7 @@ import Link from "next/link";
 import Script from "next/script";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { FREE_DOMAINS } from "@/lib/free/constants";
+import { AccountNameField } from "@/components/AccountNameField";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 import { ZinqSelect } from "@/components/ZinqSelect";
 
@@ -186,14 +187,19 @@ function ZinqFreeSignupForm() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} data-form-type="register" className="space-y-4">
+            <AccountNameField email={username.trim() ? `${username.trim()}@${primaryDomain}` : ""} />
             <div>
-              <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+              <label htmlFor="free-name" className="block text-[13px] font-medium text-[#4B5563] mb-1">
                 Full name
               </label>
               <input
                 required
                 autoFocus
+                id="free-name"
+                name="name"
+                autoComplete="name"
+                data-form-type="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your full name"
@@ -202,13 +208,19 @@ function ZinqFreeSignupForm() {
             </div>
 
             <div>
-              <label className="block text-[13px] font-medium text-[#4B5563] mb-1">
+              <label htmlFor="free-username" className="block text-[13px] font-medium text-[#4B5563] mb-1">
                 Pick your address
               </label>
               <div className="flex gap-2">
                 <input
                   required
                   minLength={3}
+                  id="free-username"
+                  name="new-address"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  data-form-type="email,local_part"
                   value={username}
                   onChange={(e) => {
                     const val = e.target.value.toLowerCase();
@@ -258,10 +270,11 @@ function ZinqFreeSignupForm() {
             </p>
 
             <div>
-              <label className="block text-xs font-medium text-[#5A6370] mb-1">
+              <label htmlFor="free-password" className="block text-xs font-medium text-[#5A6370] mb-1">
                 Password
               </label>
               <PasswordInputWithGenerator
+                id="free-password"
                 value={password}
                 onChange={setPassword}
                 minLength={8}
