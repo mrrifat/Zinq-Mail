@@ -9,16 +9,69 @@ export interface DnsCheckResult {
   apps?: { ok: boolean; records: string[]; error?: string };
   /** The zinq-verification TXT record, when the expected token is known. */
   ownership?: { ok: boolean; records: string[]; error?: string };
+  /** Signing records of our sending service (Mailgun), when their names are known: the names found in DNS. */
+  serviceDkim?: { ok: boolean; records: string[]; error?: string };
 }
 
 const PUBLIC_RESOLVERS = ["1.1.1.1", "8.8.8.8", "9.9.9.9"];
 const TRANSIENT_CODES = new Set(["ETIMEOUT", "TIMEOUT", "ESERVFAIL", "EAI_AGAIN", "ECONNREFUSED"]);
 const NOT_FOUND_CODES = new Set(["ENODATA", "ENOTFOUND"]);
 
-function createPublicResolver(): Resolver {
-  const resolver = new Resolver({ timeout: 4000, tries: 2 });
-  resolver.setServers(PUBLIC_RESOLVERS);
+function createResolver(servers: string[], timeout = 4000): Resolver {
+  const resolver = new Resolver({ timeout, tries: 2 });
+  resolver.setServers(servers);
   return resolver;
+}
+
+/** The DNS questions a check asks. A Resolver answers them; tests pass fakes. */
+export type DnsAsker = Pick<Resolver, "resolveMx" | "resolveTxt" | "resolveSrv" | "resolveCname">;
+
+/**
+ * Ask the domain's own (authoritative) nameservers first: they always have
+ * the newest records. Public resolvers remember a "not found" for up to half
+ * an hour, and each of their many caches remembers it separately, so a record
+ * that was just added came and went between checks. When the nameservers
+ * can't be reached, or don't have a name (a record that points elsewhere),
+ * ask all public resolvers and believe any one that has it.
+ */
+export function createDnsLookup(authoritative: DnsAsker | null, publics: DnsAsker[]) {
+  return async function lookup<T>(ask: (r: DnsAsker) => Promise<T[]>): Promise<T[]> {
+    let firstError: unknown = null;
+    if (authoritative) {
+      try {
+        const answer = await withRetry(() => ask(authoritative));
+        if (answer.length) return answer;
+      } catch (err) {
+        firstError = err;
+      }
+    }
+    const answers = await Promise.allSettled(publics.map((r) => withRetry(() => ask(r))));
+    for (const a of answers) {
+      if (a.status === "fulfilled" && a.value.length) return a.value;
+    }
+    // Nobody has it. Report "not found" over a timeout when anyone said so.
+    const failures = answers.flatMap((a) => (a.status === "rejected" ? [a.reason] : []));
+    const all = firstError ? [firstError, ...failures] : failures;
+    if (all.length === 0) return [];
+    throw all.find((e) => NOT_FOUND_CODES.has(errorCodeOf(e))) ?? all[0];
+  };
+}
+
+/** The domain's nameservers as IP addresses, from its zone (the domain or a parent). */
+async function authoritativeServers(domain: string, pub: Resolver): Promise<string[]> {
+  const labels = domain.split(".");
+  for (let i = 0; i < labels.length - 1; i++) {
+    let hosts: string[] = [];
+    try {
+      hosts = await pub.resolveNs(labels.slice(i).join("."));
+    } catch {
+      continue;
+    }
+    if (!hosts.length) continue;
+    const ips = await Promise.all(hosts.slice(0, 3).map((h) => pub.resolve4(h).catch(() => [] as string[])));
+    return ips.flat().slice(0, 4);
+  }
+  return [];
 }
 
 function errorCodeOf(err: unknown): string {
@@ -38,9 +91,13 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 export async function verifyDomainDns(
   domain: string,
   dkimSelector: string,
-  verificationToken?: string
+  verificationToken?: string,
+  /** Host names (relative, like "pdk1._domainkey") of our sending service's signing records. */
+  serviceDkimHosts: string[] = []
 ): Promise<DnsCheckResult> {
-  const resolver = createPublicResolver();
+  const publics = PUBLIC_RESOLVERS.map((ip) => createResolver([ip]));
+  const authIps = await authoritativeServers(domain, publics[0]).catch(() => [] as string[]);
+  const lookup = createDnsLookup(authIps.length ? createResolver(authIps, 3000) : null, publics);
   const result: DnsCheckResult = {
     mx: { ok: false, records: [] },
     spf: { ok: false, records: [] },
@@ -51,7 +108,7 @@ export async function verifyDomainDns(
 
   const checkMx = async () => {
     try {
-      const mxRecords = await withRetry(() => resolver.resolveMx(domain));
+      const mxRecords = await lookup((r) => r.resolveMx(domain));
       result.mx.records = mxRecords
         .sort((a, b) => a.priority - b.priority)
         .map((r) => `${r.priority} ${r.exchange}`);
@@ -65,7 +122,7 @@ export async function verifyDomainDns(
 
   const checkRootTxt = async () => {
     try {
-      const txtRecords = await withRetry(() => resolver.resolveTxt(domain));
+      const txtRecords = await lookup((r) => r.resolveTxt(domain));
       const flat = txtRecords.map((chunks) => chunks.join(""));
       const spf = flat.filter((t) => t.toLowerCase().startsWith("v=spf1"));
       result.spf.records = spf;
@@ -84,7 +141,7 @@ export async function verifyDomainDns(
   const checkDkim = async () => {
     try {
       const dkimHost = `${dkimSelector}._domainkey.${domain}`;
-      const dkimTxt = await withRetry(() => resolver.resolveTxt(dkimHost));
+      const dkimTxt = await lookup((r) => r.resolveTxt(dkimHost));
       const flat = dkimTxt.map((chunks) => chunks.join(""));
       const dkim = flat.filter((t) => t.toLowerCase().includes("v=dkim1"));
       result.dkim.records = dkim;
@@ -98,7 +155,7 @@ export async function verifyDomainDns(
 
   const checkDmarc = async () => {
     try {
-      const dmarcTxt = await withRetry(() => resolver.resolveTxt(`_dmarc.${domain}`));
+      const dmarcTxt = await lookup((r) => r.resolveTxt(`_dmarc.${domain}`));
       const flat = dmarcTxt.map((chunks) => chunks.join(""));
       const dmarc = flat.filter((t) => t.toLowerCase().startsWith("v=dmarc1"));
       result.dmarc.records = dmarc;
@@ -115,7 +172,7 @@ export async function verifyDomainDns(
       const srvNames = ["_autodiscover._tcp", "_imaps._tcp", "_submission._tcp", "_submissions._tcp"];
       const lists = await Promise.all(
         srvNames.map((name) =>
-          withRetry(() => resolver.resolveSrv(`${name}.${domain}`))
+          lookup((r) => r.resolveSrv(`${name}.${domain}`))
             .then((srv) => srv.map((r) => `${name} ${r.priority} ${r.weight} ${r.port} ${r.name}`))
             .catch(() => [] as string[])
         )
@@ -128,7 +185,23 @@ export async function verifyDomainDns(
     }
   };
 
-  await Promise.all([checkMx(), checkRootTxt(), checkDkim(), checkDmarc(), checkApps()]);
+  // Our sending service's keys are CNAMEs (or a TXT key): found means the name answers at all.
+  const checkServiceDkim = async () => {
+    if (!serviceDkimHosts.length) return;
+    const found = await Promise.all(
+      serviceDkimHosts.map(async (host) => {
+        const name = `${host}.${domain}`;
+        const cname = await lookup((r) => r.resolveCname(name)).catch(() => [] as string[]);
+        if (cname.length) return host;
+        const txt = await lookup((r) => r.resolveTxt(name)).catch(() => [] as string[][]);
+        return txt.length ? host : null;
+      })
+    );
+    const hosts = found.filter((h): h is string => Boolean(h));
+    result.serviceDkim = { ok: hosts.length === serviceDkimHosts.length, records: hosts };
+  };
+
+  await Promise.all([checkMx(), checkRootTxt(), checkDkim(), checkDmarc(), checkApps(), checkServiceDkim()]);
 
   return result;
 }

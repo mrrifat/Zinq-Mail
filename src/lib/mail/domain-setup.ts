@@ -70,7 +70,7 @@ export interface DnsLookup {
   records: string[];
   error?: string;
 }
-export type DnsLookups = Partial<Record<RecordKey | "ownership", DnsLookup>>;
+export type DnsLookups = Partial<Record<RecordKey | "ownership" | "serviceDkim", DnsLookup>>;
 
 export interface SetupRecord {
   type: string;
@@ -174,13 +174,24 @@ export function summarizeDns(
     }
     const [state, detail] = judge(row.id, recs, { mxWanted, spfWanted, dkimWanted });
     if (row.id === "dkim" && state === "ok" && serviceKeys > 0 && sendingStatus !== "active") {
+      // We look the sending service's records up ourselves: when they are all
+      // in DNS, only the service's own check is still to come.
+      const inDns = Math.min(lookups.serviceDkim?.records.length ?? 0, serviceKeys);
+      const missing = serviceKeys - inDns;
+      if (lookups.serviceDkim && missing === 0) {
+        return {
+          ...row,
+          state: "missing",
+          detail: "All signing records are in place. Our sending service usually confirms them within a few minutes.",
+        };
+      }
       return {
         ...row,
         state: "missing",
         detail:
-          serviceKeys === 1
+          missing === 1
             ? "The Zinq key is in place. One more signing record from our sending service is still missing."
-            : `The Zinq key is in place. ${serviceKeys} more signing records from our sending service are still missing.`,
+            : `The Zinq key is in place. ${missing} more signing records from our sending service are still missing.`,
       };
     }
     return { ...row, state, detail };
