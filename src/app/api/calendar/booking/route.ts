@@ -8,6 +8,7 @@ import {
   BOOKING_MAX_DAYS_AHEAD,
   bookingBlockedReason,
   cancelBooking,
+  dropMeeting,
   BOOKING_LOCATION_KINDS,
   BOOKING_MAX_QUESTIONS,
   getBookingPage,
@@ -16,6 +17,7 @@ import {
   saveBookingPage,
   slugProblem,
 } from "@/lib/calendar/booking";
+import { listMeetingApps } from "@/lib/calendar/meeting-links";
 import { bookingPlanFor } from "@/lib/calendar/booking-plans";
 import { webmailUrl } from "@/lib/mail/system-email";
 import { sendOwnerCancelledEmail } from "@/lib/calendar/booking-emails";
@@ -43,6 +45,7 @@ export async function GET(req: NextRequest) {
     types: listBookingTypes(db, user.id),
     plan: bookingPlanFor(db, user.id),
     bookings: listBookings(db, user.id),
+    meetingApps: listMeetingApps(db, user.id, user.email),
     locationKinds: BOOKING_LOCATION_KINDS,
     maxQuestions: BOOKING_MAX_QUESTIONS,
     durations: BOOKING_DURATIONS,
@@ -90,6 +93,7 @@ export async function DELETE(req: NextRequest) {
   const page = getBookingPage(db, user.id);
   const booking = id ? cancelBooking(db, user.id, id) : null;
   if (!booking) return NextResponse.json({ error: "That booking was not found." }, { status: 404 });
+  dropMeeting(db, user.id, booking.id);
   if (booking.email && new Date(booking.startAt).getTime() > Date.now()) {
     const owner = db.prepare("SELECT name, email FROM users WHERE id = ?").get(user.id) as { name: string; email: string } | undefined;
     sendOwnerCancelledEmail(db, {

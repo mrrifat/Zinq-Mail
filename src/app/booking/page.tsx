@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, Pencil, Plus, Trash2, Video, X } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
-import { BookingTypeEditor, whereSummary, type BookingTypeView } from "@/components/booking/BookingTypeEditor";
+import { VideoApps, videoResult } from "@/components/booking/VideoApps";
+import { BookingTypeEditor, whereSummary, type BookingTypeView, type MeetingAppView } from "@/components/booking/BookingTypeEditor";
 
 interface Page {
   slug: string;
@@ -78,6 +79,8 @@ export default function BookingPage() {
     hideBranding: false,
   });
   const [types, setTypes] = useState<BookingTypeView[]>([]);
+  const [apps, setApps] = useState<MeetingAppView[]>([]);
+  const [videoNote, setVideoNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [maxQuestions, setMaxQuestions] = useState(5);
   const [editing, setEditing] = useState<BookingTypeView | "new" | null>(null);
@@ -109,6 +112,13 @@ export default function BookingPage() {
         setBookings(d.bookings || []);
         setTypes(d.types || []);
         setPlan(d.plan || null);
+        setApps(d.meetingApps || []);
+        // Back from Google or Zoom: say how it went, once.
+        const note = videoResult(window.location.search);
+        if (note) {
+          setVideoNote(note);
+          window.history.replaceState(null, "", "/booking");
+        }
         if (d.maxQuestions) setMaxQuestions(d.maxQuestions);
         if (d.page) {
           setForm(d.page);
@@ -325,6 +335,12 @@ export default function BookingPage() {
               </section>
             )}
 
+            {savedSlug && apps.length > 0 && (
+              <section className={card} aria-label="Video meetings">
+                <VideoApps apps={apps} note={videoNote} onChange={setApps} onNote={setVideoNote} />
+              </section>
+            )}
+
             {savedSlug && (
               <section className={card} aria-label="Meeting types">
                 <div className="flex items-center justify-between gap-3">
@@ -355,10 +371,10 @@ export default function BookingPage() {
                         <p className="truncate font-mono text-xs text-[var(--env-muted)]">
                           {t.durationMin} min · /book/{savedSlug}/{t.slug}
                         </p>
-                        {whereSummary(t) ? (
+                        {whereSummary(t, apps) ? (
                           <p className="truncate text-xs text-[var(--env-muted)]">
                             <Video className="mr-1 inline h-3 w-3 align-[-1px]" />
-                            {whereSummary(t)}
+                            {whereSummary(t, apps)}
                           </p>
                         ) : (
                           <button
@@ -410,6 +426,7 @@ export default function BookingPage() {
                     durations={durations}
                     maxQuestions={maxQuestions}
                     pageSlug={savedSlug}
+                    apps={apps}
                     onClose={() => setEditing(null)}
                     onSaved={typesChanged}
                   />

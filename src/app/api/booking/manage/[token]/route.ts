@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { ensureDefaultCalendar } from "@/lib/dav/auth";
-import { findBookingByToken, guestCancelBooking, guestMoveBooking, listFreeSlots, type GuestBooking } from "@/lib/calendar/booking";
+import { dropMeeting, findBookingByToken, guestCancelBooking, guestMoveBooking, listFreeSlots, type GuestBooking } from "@/lib/calendar/booking";
 import { publicPageInfo } from "@/lib/calendar/booking-public";
 import { sendGuestCancelledEmails, sendMovedEmails, type BookingMailInfo } from "@/lib/calendar/booking-emails";
 
@@ -73,6 +73,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   if (parsed.data.action === "cancel") {
     const b = guestCancelBooking(db, token);
     if (!b) return NextResponse.json({ error: "This booking can't be cancelled any more." }, { status: 409 });
+    dropMeeting(db, b.userId, b.id);
     sendGuestCancelledEmails(db, mailInfo(b, ""));
     return NextResponse.json({ ok: true });
   }

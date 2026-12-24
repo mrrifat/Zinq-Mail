@@ -29,6 +29,8 @@ export interface BookingMailInfo {
   endAt: string;
   /** The guest's change-or-cancel link; "" when there is none. */
   token: string;
+  /** "Google Meet" or "Zoom" when its link could not be made and a free video room is used instead. */
+  missedApp?: string;
 }
 
 function ownerOrgId(db: DatabaseSync, userId: string): string {
@@ -106,7 +108,7 @@ export function sendBookedEmails(db: DatabaseSync, b: BookingMailInfo) {
     locale: p.ownerLocale,
     to: b.ownerEmail,
     subject: tOwner("booking.newSubject", { title: b.title, guestName: b.guestName }),
-    paragraphs: [tOwner("booking.newBody", { guestName: b.guestName, title: b.title }), tOwner("booking.newNextBookings")],
+    paragraphs: [tOwner("booking.newBody", { guestName: b.guestName, title: b.title }), ...(b.missedApp ? [tOwner("booking.newMissedApp", { app: b.missedApp })] : []), tOwner("booking.newNextBookings")],
     facts: [
       [tOwner("booking.when"), whenText(p.ownerLocale, b.timezone, b.startAt)],
       [tOwner("booking.length"), tOwner("booking.lengthMinutes", { minutes: b.durationMin })],

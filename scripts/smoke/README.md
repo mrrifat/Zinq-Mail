@@ -20,6 +20,7 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
    - `node scripts/smoke/affiliate.mjs http://localhost:3005` (affiliate links: ?via= cookie, referral saved at sign-up, affiliate_code sent to Creem, a refused code never blocks payment, in-app refer-a-team links and free months, payments made without an account)
    - `node scripts/smoke/storage.mjs http://localhost:3005` (extra storage: buy, change, stop, the plan stays untouched, members refused). Needs `CREEM_PRODUCT_STORAGE_MONTHLY=prod_storage`.
    - `node scripts/smoke/company-tools.mjs http://localhost:3005` (Business tools: company signature in webmail and mail apps, logo on invites and booking pages, usage report, smaller plans refused)
+   - `node scripts/smoke/meeting-links.mjs http://localhost:3005` (a new Google Meet or Zoom link per booking: connect, move, cancel, lost connection, disconnect). See the top of the script for the settings it needs.
    - `node scripts/smoke/onetime.mjs http://localhost:3005` (pay once for 1 year: one-time product, 365 days, adding a year, expiry blocks sending). Needs `CREEM_PRODUCT_<PLAN>_ONCE` ids (prod_team_o, ...).
    - `node scripts/smoke/eu.mjs` (EU data region: attachments and inbound mail stored and readable)
    - `node scripts/smoke/free.mjs http://localhost:3005` (Zinq Free: one name on both domains, held address, free users kept apart). Needs free signups open: set `FREE_MAIL_ENABLED = true` in `src/lib/marketing/flags.ts` locally, or run with `ZINQ_EDITION=free`.

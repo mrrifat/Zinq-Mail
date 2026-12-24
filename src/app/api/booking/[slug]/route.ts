@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { ensureDefaultCalendar } from "@/lib/dav/auth";
-import { bookSlot, findPublicBookingPage, listFreeSlots } from "@/lib/calendar/booking";
+import { bookWithMeeting, findPublicBookingPage, listFreeSlots } from "@/lib/calendar/booking";
 import { publicPageInfo } from "@/lib/calendar/booking-public";
 import { sendBookedEmails } from "@/lib/calendar/booking-emails";
 
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   const page = findPublicBookingPage(db, slug, parsed.data.type || "");
   if (!page) return NOT_FOUND();
   const calendar = ensureDefaultCalendar(page.userId);
-  const res = bookSlot(db, page, calendar.id, { ...parsed.data, note: parsed.data.note || "" });
+  const res = await bookWithMeeting(db, page, calendar.id, { ...parsed.data, note: parsed.data.note || "" });
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
 
   sendBookedEmails(db, {
@@ -70,6 +70,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
     startAt: res.startAt,
     endAt: res.endAt,
     token: res.token,
+    missedApp: res.missedApp,
   });
 
   return NextResponse.json({ ok: true, startAt: res.startAt, endAt: res.endAt, location: res.location, manage: `/meeting/${res.token}` }, { status: 201 });

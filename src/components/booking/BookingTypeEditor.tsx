@@ -3,13 +3,22 @@
 import { useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 
+/** Google Meet or Zoom, as connected (or not) by this person. */
+export interface MeetingAppView {
+  app: "meet" | "zoom";
+  name: string;
+  connectPath: string;
+  status: "off" | "on" | "broken";
+  offered: boolean;
+}
+
 export interface BookingTypeView {
   id: string;
   slug: string;
   title: string;
   durationMin: number;
   intro: string;
-  locationKind: "" | "video" | "phone" | "place" | "custom";
+  locationKind: "" | "meet" | "zoom" | "video" | "phone" | "place" | "custom";
   locationValue: string;
   questions: Array<{ label: string; required: boolean }>;
   maxPerDay: number;
@@ -25,6 +34,8 @@ const REMINDERS = [
 
 const LOCATIONS: Array<{ id: BookingTypeView["locationKind"]; label: string; hint: string }> = [
   { id: "", label: "Not set", hint: "" },
+  { id: "meet", label: "Google Meet, new link each time", hint: "Every booking gets its own Google Meet link, made in your Google account." },
+  { id: "zoom", label: "Zoom, new link each time", hint: "Every booking gets its own Zoom meeting, made in your Zoom account." },
   { id: "video", label: "Video call (Zoom, Google Meet, Teams)", hint: "Paste your Zoom, Google Meet or Teams link and every guest gets it. Leave it empty and each booking gets its own free video room." },
   { id: "phone", label: "Phone call", hint: "The guest gives their number and you call them." },
   { id: "place", label: "In person", hint: "The address where you meet." },
@@ -37,6 +48,7 @@ export function BookingTypeEditor({
   durations,
   maxQuestions,
   pageSlug,
+  apps,
   onClose,
   onSaved,
 }: {
@@ -44,6 +56,7 @@ export function BookingTypeEditor({
   durations: number[];
   maxQuestions: number;
   pageSlug: string;
+  apps: MeetingAppView[];
   onClose: () => void;
   onSaved: (types: BookingTypeView[]) => void;
 }) {
@@ -78,6 +91,11 @@ export function BookingTypeEditor({
     "h-9 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-[13px] text-[var(--env-text)] zinq-input-focus";
   const labelCls = "mb-1 block text-xs font-medium text-[var(--env-muted)]";
   const loc = LOCATIONS.find((l) => l.id === form.locationKind) || LOCATIONS[0];
+  // Google Meet and Zoom show only where they can be connected, or are already in use here.
+  const places = LOCATIONS.filter((l) => (l.id !== "meet" && l.id !== "zoom") || l.id === type?.locationKind || apps.some((a) => a.app === l.id));
+  const app = apps.find((a) => a.app === form.locationKind);
+  const needsConnect = (form.locationKind === "meet" || form.locationKind === "zoom") && app?.status !== "on";
+  const appName = form.locationKind === "zoom" ? "Zoom" : "Google Meet";
 
   return (
     <form onSubmit={save} className="space-y-4 rounded-2xl border border-[var(--env-card-border)] p-3.5">
@@ -143,13 +161,13 @@ export function BookingTypeEditor({
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+      <div className={`grid gap-3 ${form.locationKind === "video" || form.locationKind === "place" || form.locationKind === "custom" ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : ""}`}>
         <div>
           <label htmlFor="bt-where" className={labelCls}>
             Where you meet
           </label>
           <select id="bt-where" value={form.locationKind} onChange={(e) => set({ locationKind: e.target.value as BookingTypeView["locationKind"] })} className={`${fieldCls} w-full`}>
-            {LOCATIONS.map((l) => (
+            {places.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.label}
               </option>
@@ -173,7 +191,11 @@ export function BookingTypeEditor({
           </div>
         )}
       </div>
-      {loc.hint && <p className="-mt-2 text-xs text-[var(--env-muted)]">{loc.hint}</p>}
+      {loc.hint && (
+        <p className="-mt-2 text-xs text-[var(--env-muted)]">
+          {needsConnect ? `Connect ${appName} under Video meetings first. Until then, bookings get a free video room.` : loc.hint}
+        </p>
+      )}
 
       <div>
         <span className={labelCls}>Questions for the guest (optional)</span>
@@ -280,7 +302,11 @@ export function videoAppName(link: string): string {
 }
 
 /** One short line for the meeting types list: where each meeting happens. */
-export function whereSummary(t: Pick<BookingTypeView, "locationKind" | "locationValue">): string {
+export function whereSummary(t: Pick<BookingTypeView, "locationKind" | "locationValue">, apps: MeetingAppView[]): string {
+  if (t.locationKind === "meet" || t.locationKind === "zoom") {
+    const name = t.locationKind === "zoom" ? "Zoom" : "Google Meet";
+    return apps.some((a) => a.app === t.locationKind && a.status === "on") ? `New ${name} link for each booking` : `Free video room until you connect ${name}`;
+  }
   if (t.locationKind === "video") return t.locationValue ? videoAppName(t.locationValue) : "Free video room for each booking";
   if (t.locationKind === "phone") return "Phone call";
   if (t.locationKind === "place") return "In person";

@@ -232,7 +232,7 @@ if (bMail) {
   check("no Zinq Mail anywhere in it", !/Zinq Mail/i.test(bMail.html + bMail.text + bMail.from), (bMail.html.match(/.{40}Zinq Mail.{40}/i) || [""])[0] + " | " + bMail.from);
   check("company logo at the top", bMail.html.includes("/api/brand-logo/"), "");
   check("sent in the owner's name", /Bea Boss/.test(bMail.from), bMail.from);
-  check("button in the company colour", /background:#[0-9a-f]{6};color:#ffffff/i.test(bMail.html) && !/background:#C94A1E/.test(bMail.html), (bMail.html.match(/background:#[0-9A-Fa-f]{6};color:#[0-9a-f]{6}/) || [""])[0]);
+  check("button in the company colour", /bgcolor="#1d4ed8"/i.test(bMail.html) && !/bgcolor="#C94A1E"/i.test(bMail.html), (bMail.html.match(/bgcolor="#[0-9A-Fa-f]{6}"/) || [""])[0]);
   check("ends with the company name", /Biz Co\s*$/.test(bMail.text.trim()), bMail.text.trim().slice(-40));
 }
 

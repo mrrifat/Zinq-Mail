@@ -8,6 +8,7 @@
  * addresses: a public form on the Free tier would be one more thing to
  * abuse. State lives in a side table created lazily.
  */
+import { createMeeting, deleteMeeting, isMeetingApp, MEETING_APP_NAMES, meetingConnection, moveMeeting } from "./meeting-links";
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { getIndividualTierById } from "../free/personal";
@@ -138,6 +139,9 @@ function ensureTable(db: DatabaseSync) {
   if (!typeCols.includes("reminders")) db.exec("ALTER TABLE booking_types ADD COLUMN reminders TEXT NOT NULL DEFAULT '[24]'");
   const entryCols = (db.prepare("PRAGMA table_info(booking_entries)").all() as Array<{ name: string }>).map((c) => c.name);
   if (!entryCols.includes("reminded")) db.exec("ALTER TABLE booking_entries ADD COLUMN reminded TEXT NOT NULL DEFAULT '[]'");
+  // The Google Meet or Zoom meeting made for a booking, so it can be moved or deleted later.
+  if (!entryCols.includes("meeting_app")) db.exec("ALTER TABLE booking_entries ADD COLUMN meeting_app TEXT NOT NULL DEFAULT ''");
+  if (!entryCols.includes("meeting_id")) db.exec("ALTER TABLE booking_entries ADD COLUMN meeting_id TEXT NOT NULL DEFAULT ''");
   readyDbs.add(db);
 }
 
@@ -361,6 +365,76 @@ export interface BookingRequest {
   keepToken?: string;
   /** Moving a booking keeps its video room, so the link the guest saved still works. */
   keepLocation?: string;
+  /** The Google Meet or Zoom meeting this booking uses. */
+  meeting?: { app: string; id: string; link: string };
+}
+
+/** Checks what the guest filled in, before anything is made for it. */
+function readGuest(page: PublicPage, req: BookingRequest) {
+  const bad = (error: string) => ({ ok: false as const, error, status: 400 });
+  const name = req.name.trim().slice(0, 80);
+  const email = req.email.trim().toLowerCase().slice(0, 200);
+  const note = req.note.trim().slice(0, 500);
+  if (!name) return bad("Please enter your name.");
+  // The name is repeated in emails we send, so it must not carry a link or line breaks.
+  if (/[\r\n<>]|:\/\/|www\./i.test(name)) return bad("Please enter just your name, without links.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad("Please enter a valid email address.");
+  const answers: BookingAnswer[] = [];
+  const questions = page.type?.questions || [];
+  for (let i = 0; i < questions.length; i++) {
+    const value = String(req.answers?.[i] ?? "").replace(/\r/g, "").trim().slice(0, 500);
+    if (questions[i].required && !value) return bad(`Please answer: ${questions[i].label}`);
+    if (value) answers.push({ label: questions[i].label, value });
+  }
+  const phone = String(req.phone || "").trim().slice(0, 40);
+  if (page.type?.locationKind === "phone" && !/^\+?[0-9 ()./-]{6,40}$/.test(phone)) return bad("Please enter a phone number we can call.");
+  return { ok: true as const, name, email, note, answers, phone };
+}
+
+/** The asked-for start when it is free right now, else "". */
+function freeStart(db: DatabaseSync, page: PublicPage, startAt: string, now: Date): string {
+  const ms = new Date(startAt).getTime();
+  const iso = Number.isFinite(ms) ? new Date(ms).toISOString() : "";
+  return iso && listFreeSlots(db, page, now).includes(iso) ? iso : "";
+}
+
+/**
+ * Books a time and, when the meeting type uses Google Meet or Zoom, makes a
+ * new meeting for it first. If that fails the booking still goes through with
+ * a free video room, and missedApp names the app so the owner can be told.
+ */
+export async function bookWithMeeting(db: DatabaseSync, page: PublicPage, calendarId: string, req: BookingRequest) {
+  const kind = page.type.locationKind;
+  const now = new Date();
+  // Nothing is made at Google or Zoom for a request that would be refused anyway.
+  const start = isMeetingApp(kind) && readGuest(page, req).ok && !tooManyToday(db, page.userId, now) ? freeStart(db, page, req.startAt, now) : "";
+  const meeting = isMeetingApp(kind) && start
+    ? await createMeeting(db, page.userId, kind, { title: `${page.title}: ${req.name.trim()}`, startAt: start, durationMin: page.durationMin })
+    : null;
+  const res = bookSlot(db, page, calendarId, { ...req, ...(meeting ? { meeting } : {}) });
+  // Someone else took the time while the meeting was being made.
+  if (!res.ok && meeting) void deleteMeeting(db, page.userId, meeting);
+  return res.ok ? { ...res, missedApp: isMeetingApp(kind) && !meeting ? MEETING_APP_NAMES[kind] : "" } : res;
+}
+
+/** The meeting made for a booking, if any. */
+function meetingOf(db: DatabaseSync, id: string): { app: string; id: string } {
+  const row = db.prepare("SELECT meeting_app, meeting_id FROM booking_entries WHERE id = ?").get(id) as { meeting_app: string; meeting_id: string } | undefined;
+  return { app: row?.meeting_app || "", id: row?.meeting_id || "" };
+}
+
+/** After a booking is cancelled: its Zoom meeting goes too. */
+export function dropMeeting(db: DatabaseSync, userId: string, bookingId: string): void {
+  void deleteMeeting(db, userId, meetingOf(db, bookingId));
+}
+
+function tooManyToday(db: DatabaseSync, userId: string, now: Date): boolean {
+  ensureTable(db);
+  const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+  const recent = db.prepare("SELECT COUNT(*) AS n FROM booking_log WHERE user_id = ? AND created_at >= ?").get(userId, dayAgo) as
+    | { n: number | string }
+    | undefined;
+  return Number(recent?.n ?? 0) >= BOOKING_MAX_PER_DAY;
 }
 
 /**
@@ -376,41 +450,18 @@ export function bookSlot(
 ):
   | { ok: true; eventId: string; startAt: string; endAt: string; token: string; location: string; answers: BookingAnswer[] }
   | { ok: false; error: string; status: number } {
-  const name = req.name.trim().slice(0, 80);
-  const email = req.email.trim().toLowerCase().slice(0, 200);
-  const note = req.note.trim().slice(0, 500);
-  if (!name) return { ok: false, error: "Please enter your name.", status: 400 };
-  // The name is repeated in emails we send, so it must not carry a link or line breaks.
-  if (/[\r\n<>]|:\/\/|www\./i.test(name)) return { ok: false, error: "Please enter just your name, without links.", status: 400 };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Please enter a valid email address.", status: 400 };
-  const answers: BookingAnswer[] = [];
-  const questions = page.type?.questions || [];
-  for (let i = 0; i < questions.length; i++) {
-    const value = String(req.answers?.[i] ?? "").replace(/\r/g, "").trim().slice(0, 500);
-    if (questions[i].required && !value) return { ok: false, error: `Please answer: ${questions[i].label}`, status: 400 };
-    if (value) answers.push({ label: questions[i].label, value });
-  }
-  const phone = String(req.phone || "").trim().slice(0, 40);
-  if (page.type?.locationKind === "phone" && !/^\+?[0-9 ()./-]{6,40}$/.test(phone)) {
-    return { ok: false, error: "Please enter a phone number we can call.", status: 400 };
-  }
-  const location = req.keepLocation || meetingLocation(page.type, phone);
-  const startMs = new Date(req.startAt).getTime();
-  const startIso = Number.isFinite(startMs) ? new Date(startMs).toISOString() : "";
-  if (!startIso || !listFreeSlots(db, page, now).includes(startIso)) {
-    return { ok: false, error: "That time was just taken. Please pick another.", status: 409 };
-  }
-  ensureTable(db);
-  const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
-  const recent = db.prepare("SELECT COUNT(*) AS n FROM booking_log WHERE user_id = ? AND created_at >= ?").get(page.userId, dayAgo) as
-    | { n: number | string }
-    | undefined;
-  if (Number(recent?.n ?? 0) >= BOOKING_MAX_PER_DAY) {
+  const guest = readGuest(page, req);
+  if (!guest.ok) return guest;
+  const { name, email, note, answers, phone } = guest;
+  const location = req.meeting?.link || req.keepLocation || meetingLocation(page.type, phone);
+  const startIso = freeStart(db, page, req.startAt, now);
+  if (!startIso) return { ok: false, error: "That time was just taken. Please pick another.", status: 409 };
+  if (tooManyToday(db, page.userId, now)) {
     return { ok: false, error: "This page has had a lot of bookings today. Please try again tomorrow.", status: 429 };
   }
   const id = crypto.randomUUID();
   const uid = `booking-${id}@zinq.local`;
-  const endIso = new Date(startMs + page.durationMin * 60_000).toISOString();
+  const endIso = new Date(new Date(startIso).getTime() + page.durationMin * 60_000).toISOString();
   const summary = `${page.title}: ${name}`.slice(0, 200);
   const description = [
     `Booked through your booking page by ${name} (${email}).`,
@@ -426,9 +477,9 @@ export function bookSlot(
   const eventId = saved.id;
   const token = req.keepToken || crypto.randomBytes(18).toString("base64url");
   db.prepare(
-    `INSERT INTO booking_entries (id, user_id, type_id, name, email, note, answers, location, token, start_at, end_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(eventId, page.userId, page.type?.id || "", name, email, note, JSON.stringify(answers), location, token, startIso, endIso, now.toISOString());
+    `INSERT INTO booking_entries (id, user_id, type_id, name, email, note, answers, location, token, start_at, end_at, created_at, meeting_app, meeting_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(eventId, page.userId, page.type?.id || "", name, email, note, JSON.stringify(answers), location, token, startIso, endIso, now.toISOString(), req.meeting?.app || "", req.meeting?.id || "");
   return { ok: true, eventId, startAt: startIso, endAt: endIso, token, location, answers };
 }
 
@@ -503,7 +554,7 @@ export function cancelBooking(db: DatabaseSync, userId: string, id: string, now 
 
 /* ---------- Meeting types ---------- */
 
-export const BOOKING_LOCATION_KINDS = ["", "video", "phone", "place", "custom"] as const;
+export const BOOKING_LOCATION_KINDS = ["", "video", "meet", "zoom", "phone", "place", "custom"] as const;
 export type BookingLocationKind = (typeof BOOKING_LOCATION_KINDS)[number];
 export const BOOKING_MAX_QUESTIONS = 5;
 /** When guests can be reminded, in hours before the meeting. */
@@ -520,7 +571,7 @@ export interface BookingType {
   title: string;
   durationMin: number;
   intro: string;
-  /** "" none, "video" a video link (made for each booking when left empty), "phone" we call the guest, "place" an address, "custom" any text. */
+  /** "" none, "video" a video link (made for each booking when left empty), "meet" and "zoom" a new meeting per booking in the person's own account, "phone" we call the guest, "place" an address, "custom" any text. */
   locationKind: BookingLocationKind;
   locationValue: string;
   questions: BookingQuestion[];
@@ -642,7 +693,10 @@ export function saveBookingType(
   const slug = wanted || current?.slug || typeSlugFrom(title, others);
   const kind = (input.locationKind || "") as BookingLocationKind;
   if (!(BOOKING_LOCATION_KINDS as readonly string[]).includes(kind)) return bad("Pick where you meet from the list.");
-  const locationValue = (input.locationValue || "").replace(/[\r\n]+/g, " ").trim().slice(0, 300);
+  const locationValue = isMeetingApp(kind) ? "" : (input.locationValue || "").replace(/[\r\n]+/g, " ").trim().slice(0, 300);
+  if (isMeetingApp(kind) && kind !== current?.locationKind && meetingConnection(db, userId, kind) !== "on") {
+    return bad(`Connect ${MEETING_APP_NAMES[kind]} first.`);
+  }
   if (kind === "video" && locationValue && !/^https:\/\/\S+$/.test(locationValue)) return bad("The video link must start with https://");
   if ((kind === "place" || kind === "custom") && !locationValue) return bad("Say where you meet.");
   const questions = (input.questions || [])
@@ -685,10 +739,10 @@ export function deleteBookingType(db: DatabaseSync, userId: string, id: string):
   return { ok: true };
 }
 
-/** Where the meeting happens, as the guest and the calendar see it. A video meeting with no fixed link gets its own room. */
+/** Where the meeting happens, as the guest and the calendar see it. A video meeting with no fixed link gets its own room, and so does one whose Google Meet or Zoom link could not be made. */
 export function meetingLocation(type: BookingType | undefined, phone: string): string {
   if (!type) return "";
-  if (type.locationKind === "video") return type.locationValue || `https://meet.jit.si/zinq-${crypto.randomBytes(9).toString("base64url")}`;
+  if (type.locationKind === "video" || isMeetingApp(type.locationKind)) return type.locationValue || `https://meet.jit.si/zinq-${crypto.randomBytes(9).toString("base64url")}`;
   if (type.locationKind === "phone") return phone ? `Phone call: ${phone}` : "";
   return type.locationValue;
 }
@@ -807,7 +861,27 @@ export function guestMoveBooking(
   const phone = /^Phone call: (.+)$/.exec(booking.location)?.[1] || "";
   const oldEvent = db.prepare("SELECT * FROM calendar_events WHERE id = ?").get(booking.id) as Record<string, string | number> | undefined;
   if (oldEvent) removeEvent(db, { id: booking.id, calendar_id: String(oldEvent.calendar_id) });
-  const res = bookSlot(db, page, calendarId, { startAt, name: booking.name, email: booking.email, note: booking.note, answers: questions, phone, keepToken: token, keepLocation: page.type.locationKind === "video" && !page.type.locationValue ? booking.location : "" }, now);
+  // A link made for this booking stays, so the one the guest saved still works.
+  const kind = page.type.locationKind;
+  const ownLink = ((kind === "video" && !page.type.locationValue) || isMeetingApp(kind)) && booking.location.startsWith("https://");
+  const made = meetingOf(db, booking.id);
+  const res = bookSlot(
+    db,
+    page,
+    calendarId,
+    {
+      startAt,
+      name: booking.name,
+      email: booking.email,
+      note: booking.note,
+      answers: questions,
+      phone,
+      keepToken: token,
+      keepLocation: ownLink ? booking.location : "",
+      ...(ownLink && made.app ? { meeting: { ...made, link: booking.location } } : {}),
+    },
+    now
+  );
   if (!res.ok) {
     if (oldEvent) {
       const cols = Object.keys(oldEvent);
@@ -820,6 +894,8 @@ export function guestMoveBooking(
     return res;
   }
   db.prepare("UPDATE booking_entries SET cancelled_at = ? WHERE id = ?").run(now.toISOString(), booking.id);
+  if (ownLink) void moveMeeting(db, page.userId, made, res.startAt, page.durationMin);
+  else void deleteMeeting(db, page.userId, made);
   return { ok: true, before: booking, startAt: res.startAt, endAt: res.endAt, location: res.location };
 }
 

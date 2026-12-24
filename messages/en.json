@@ -1604,6 +1604,7 @@
       "reminderSubjectDay": "Reminder: {title} with {owner}",
       "reminderBodyHour": "Hi {guestName}, your meeting with {owner} starts in about an hour.",
       "reminderBodyDays": "Hi {guestName}, a reminder of your meeting with {owner}.",
+      "newMissedApp": "We could not make a {app} link for this booking, so it uses a free video room instead. Check your {app} connection on your booking page.",
       "newNextBookings": "It's in your calendar. You can cancel it on your booking page, and they can move or cancel it with the link in their email. To reach them, reply to this email.",
       "seeBookings": "See your bookings"
     },

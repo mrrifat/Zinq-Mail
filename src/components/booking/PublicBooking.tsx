@@ -15,7 +15,7 @@ interface PageInfo {
   intro?: string;
   slug?: string;
   type?: string;
-  locationKind?: "" | "video" | "phone" | "place" | "custom";
+  locationKind?: "" | "meet" | "zoom" | "video" | "phone" | "place" | "custom";
   location?: string;
   questions?: Array<{ label: string; required: boolean }>;
   types?: Array<{ slug: string; title: string; durationMin: number; intro: string }>;
@@ -106,9 +106,10 @@ export function PublicBooking({ slug, typeSlug }: { slug: string; typeSlug: stri
     "h-10 w-full rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-sm text-[var(--env-text)] placeholder:text-[var(--env-muted)] zinq-input-focus";
   const labelCls = "mb-1 block text-xs font-medium text-[var(--env-muted)]";
   const card = "rounded-3xl bg-[var(--env-card-bg)] p-5 sm:p-6 sl-shadow-soft";
-  const LocIcon = info?.locationKind === "video" ? Video : info?.locationKind === "phone" ? Phone : MapPin;
+  const isVideo = info?.locationKind === "video" || info?.locationKind === "meet" || info?.locationKind === "zoom";
+  const LocIcon = isVideo ? Video : info?.locationKind === "phone" ? Phone : MapPin;
   const locText =
-    info?.locationKind === "video" ? "Video call" : info?.locationKind === "phone" ? `${info.ownerName} will call you` : info?.location || "";
+    info?.locationKind === "meet" ? "Google Meet" : info?.locationKind === "zoom" ? "Zoom" : isVideo ? "Video call" : info?.locationKind === "phone" ? `${info.ownerName} will call you` : info?.location || "";
 
   return (
     <BookingShell branding={info?.companyBranding} hideZinq={info?.hideZinq} ready={Boolean(info || missing)}>
