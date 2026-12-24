@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} kan nu je Postvak IN bereiken",
     "senderIsBlockedTheirMail": "{sender} is geblokkeerd. E-mail gaat naar Spam.",
     "sendingCancelledYourDraftIs": "Verzenden geannuleerd. Je concept staat weer in de editor.",
+    "couldNotSendThisEmail": "Kon deze e-mail niet verzenden",
+    "couldNotSaveThisSetting": "Kon instellingen niet opslaan",
     "couldNotCancelSend": "Kon verzenden niet annuleren",
     "scheduledEmailCancelled": "Geplande e-mail geannuleerd",
     "sentImmediately": "Direct verzonden",

@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} からのメールが受信トレイに届くようになりました",
     "senderIsBlockedTheirMail": "{sender} をブロックしました。この差出人からのメールは迷惑メールに移動されます。",
     "sendingCancelledYourDraftIs": "送信をキャンセルしました。下書きはエディタに戻っています。",
+    "couldNotSendThisEmail": "このメールを送信できませんでした",
+    "couldNotSaveThisSetting": "設定を保存できませんでした",
     "couldNotCancelSend": "送信をキャンセルできませんでした",
     "scheduledEmailCancelled": "予約送信をキャンセルしました",
     "sentImmediately": "すぐに送信しました",

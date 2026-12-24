@@ -143,6 +143,7 @@ import { GO_TO_KEYS, SHORTCUTS } from "@/lib/mail/shortcuts";
 import { formatChoiceTime, snoozeChoices, toLocalInputValue } from "@/lib/mail/snooze-times";
 import { ActionButton } from "./settings/SettingsUi";
 import { mergeRefreshedList } from "@/lib/mail/list-merge";
+import { saveUnfinishedDeletes, takeUnfinishedDeletes } from "@/lib/mail/unfinished-deletes";
 import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
 import { SharedCollabBar, SharedInternalNotes } from "./SharedCollabPanel";
 import type { SharedThreadCollab } from "@/lib/mail/shared-collab";
@@ -365,6 +366,12 @@ export function WebmailApp({
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const listKeyRef = React.useRef("");
+  // What the list is showing (folder, search, filter). Answers for anything else are dropped.
+  const listViewRef = React.useRef("");
+  const listScopeRef = React.useRef("");
+  const listSeqRef = React.useRef({ asked: 0, shown: 0 });
+  // Mail on its way out (being moved or deleted): a refresh in between must not bring it back.
+  const leavingRef = React.useRef(new Set<string>());
   const messagesLengthRef = React.useRef(0);
   const seenInboxIdsRef = React.useRef<Set<string> | null>(null);
   const notifPrefsRef = React.useRef<{
@@ -382,7 +389,13 @@ export function WebmailApp({
     messagesLengthRef.current = messages.length;
   }, [messages]);
 
-  const [selectedId, setSelectedId] = useState<string>("");
+  const [selectedId, setSelectedIdState] = useState<string>("");
+  // The email that should be open right now: a slower answer for another one is ignored.
+  const wantedIdRef = useRef("");
+  const setSelectedId = useCallback((id: string) => {
+    wantedIdRef.current = id;
+    setSelectedIdState(id);
+  }, []);
   type OpenDetail = {
     message: MessageDetail;
     thread: MessageDetail[];
@@ -396,6 +409,7 @@ export function WebmailApp({
   const detailSeq = useRef(0);
   const setDetail = useCallback(
     (next: OpenDetail | null | ((prev: OpenDetail | null) => OpenDetail | null)) => {
+      if (next && typeof next === "object" && next.message.id !== wantedIdRef.current) return;
       const seq = ++detailSeq.current;
       if (typeof next === "function" || !next) {
         setDetailState(next);
@@ -533,11 +547,16 @@ export function WebmailApp({
   }
   async function setScreener(enabled: boolean) {
     setScreenerEnabled(enabled);
-    await fetch("/api/settings/preferences", {
+    const res = await fetch("/api/settings/preferences", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ screenerEnabled: enabled }),
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!res?.ok) {
+      setScreenerEnabled(!enabled);
+      showToast(t("couldNotSaveThisSetting"));
+      return;
+    }
     showToast(enabled ? t("screenerIsOnNewSenders") : t("screenerIsOff"));
     void fetchMessages();
   }
@@ -848,13 +867,20 @@ export function WebmailApp({
 
   async function handleSnooze(messageId: string, dt: Date) {
     setSnoozeMenuOpen(false);
-    const res = await fetch(`/api/messages/${messageId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ snoozedUntil: dt.toISOString() }),
-    }).catch(() => null);
-    if (!res?.ok) showToast(t("couldNotUpdateTheMessage"));
-    if (res?.ok) {
+    // The whole conversation sleeps, or its older emails would stay in the list.
+    const results = await Promise.all(
+      rowIds(messageId).map((id) =>
+        fetch(`/api/messages/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ snoozedUntil: dt.toISOString() }),
+        }).catch(() => null)
+      )
+    );
+    if (!results.every((res) => res?.ok)) {
+      showToast(t("couldNotUpdateTheMessage"));
+      void fetchMessages();
+    } else {
       showToast(t("snoozedUntilTime", { time: formatChoiceTime(dt, new Date(), timeFormat !== "24h") }));
       setSelectedId("");
       setDetail(null);
@@ -877,20 +903,22 @@ export function WebmailApp({
   }
 
   async function handleDismissReminder(messageId: string) {
-    await fetch("/api/reminders", {
+    const res = await fetch("/api/reminders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messageId, action: "dismiss" }),
-    });
+    }).catch(() => null);
+    if (!res?.ok) {
+      showToast(t("couldNotUpdateTheMessage"));
+      return;
+    }
     setDueReminders((prev) => prev.filter((r) => r.id !== messageId));
   }
 
   async function handleCancelScheduled(id: string) {
-    const res = await fetch(`/api/scheduled/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      showToast(t("scheduledEmailCancelled"));
-      void fetchMessages();
-    }
+    const res = await fetch(`/api/scheduled/${id}`, { method: "DELETE" }).catch(() => null);
+    showToast(res?.ok ? t("scheduledEmailCancelled") : t("couldNotCancelSend"));
+    void fetchMessages();
   }
 
   async function handleSendScheduledNow(id: string) {
@@ -898,17 +926,38 @@ export function WebmailApp({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "send_now" }),
-    });
-    if (res.ok) {
-      showToast(t("sentImmediately"));
-      void fetchMessages();
-    }
+    }).catch(() => null);
+    showToast(res?.ok ? t("sentImmediately") : t("couldNotSendThisEmail"));
+    void fetchMessages();
   }
 
   // No connection: "saved" shows this device's copy, "none" means there is no copy of this list.
   const [offlineView, setOfflineView] = useState<"" | "saved" | "none">("");
 
-  const fetchMessages = useCallback(async () => {
+  const loadList = useCallback(async () => {
+    const scope = [folder, activeLabelId, activeOrgLabelId, activeSharedId, activeDelegateId].join("|");
+    const view = [
+      scope, sharedStatusFilter, sharedAssigneeFilter, searchQuery.trim(),
+      filterFrom, filterHasAttachment, filterAfter, filterBefore, listFilter,
+    ].join("|");
+    const viewChanged = listViewRef.current !== view;
+    listViewRef.current = view;
+    // Checked emails that a search or filter hides must not be acted on.
+    if (viewChanged) setCheckedIds([]);
+    if (listScopeRef.current !== scope) {
+      listScopeRef.current = scope;
+      // Another folder's mail doesn't stay under this folder's name on a slow connection.
+      const shownBefore = listSeqRef.current.shown;
+      setTimeout(() => {
+        if (listScopeRef.current === scope && listSeqRef.current.shown === shownBefore) setMessages([]);
+      }, 250);
+    }
+    const seq = ++listSeqRef.current.asked;
+    const outdated = () => listViewRef.current !== view || seq < listSeqRef.current.shown;
+    const show = (next: React.SetStateAction<MessageSummary[]>) => {
+      listSeqRef.current.shown = seq;
+      setMessages(next);
+    };
     setLoadingList(true);
     try {
       if (folder === "scheduled" && !activeLabelId && !activeSharedId && !activeDelegateId) {
@@ -930,8 +979,10 @@ export function WebmailApp({
         const pRes = await fetch("/api/ai/priority").catch(() => null);
         if (pRes?.ok) {
           const pData = await pRes.json();
-          setMessages(pData.messages || []);
+          if (outdated()) return;
+          show(pData.messages || []);
         }
+        if (outdated()) return;
         setNextCursor(null);
         listKeyRef.current = "";
         return;
@@ -972,8 +1023,8 @@ export function WebmailApp({
         const saved = savable
           ? await loadSavedList<{ messages?: MessageSummary[]; counts?: typeof counts }>(folder)
           : null;
-        if (listKeyRef.current !== listKey) return;
-        setMessages(saved?.messages || []);
+        if (outdated()) return;
+        show(saved?.messages || []);
         setNextCursor(null);
         if (saved?.counts) setCounts(saved.counts);
         setOfflineView(saved ? "saved" : "none");
@@ -982,7 +1033,10 @@ export function WebmailApp({
       if (res.status === 401) void clearOfflineMail();
       if (res.ok) {
         const data = await res.json();
-        const firstPage: MessageSummary[] = data.messages || [];
+        if (outdated()) return;
+        const firstPage: MessageSummary[] = (data.messages || []).filter(
+          (m: MessageSummary) => !leavingRef.current.has(m.id)
+        );
         setOfflineView("");
         if (savable) {
           void saveList(folder, { messages: firstPage, counts: data.counts });
@@ -1061,7 +1115,7 @@ export function WebmailApp({
         }
         // A background refresh of the same list keeps any older pages the
         // user already loaded with "Load more" instead of dropping them.
-        setMessages((prev) => (sameList ? mergeRefreshedList(prev, firstPage, Boolean(data.nextCursor)) : firstPage));
+        show((prev) => (sameList ? mergeRefreshedList(prev, firstPage, Boolean(data.nextCursor)) : firstPage));
         setNextCursor((prevCursor) =>
           sameList && data.nextCursor && prevCursor && messagesLengthRef.current > firstPage.length
             ? prevCursor
@@ -1082,7 +1136,7 @@ export function WebmailApp({
         );
       }
     } finally {
-      setLoadingList(false);
+      if (listViewRef.current === view) setLoadingList(false);
     }
   }, [
     folder,
@@ -1100,6 +1154,13 @@ export function WebmailApp({
     listFilter,
     t,
   ]);
+
+  // Always loads the list that is open now, also from an action that started in another folder.
+  const fetchMessagesRef = useRef(loadList);
+  useEffect(() => {
+    fetchMessagesRef.current = loadList;
+  }, [loadList]);
+  const fetchMessages = useCallback(() => fetchMessagesRef.current(), []);
 
   // Swipe a row on a phone: right archives, left deletes.
   const swipeRef = useRef<{
@@ -1181,12 +1242,16 @@ export function WebmailApp({
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
     try {
+      const view = listViewRef.current;
       const params = new URLSearchParams(listKeyRef.current);
       params.set("cursor", nextCursor);
       const res = await fetch(`/api/messages?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
-        const page: MessageSummary[] = data.messages || [];
+        if (listViewRef.current !== view) return;
+        const page: MessageSummary[] = (data.messages || []).filter(
+          (m: MessageSummary) => !leavingRef.current.has(m.id)
+        );
         setMessages((prev) => {
           const ids = new Set(prev.map((m) => m.id));
           return [...prev, ...page.filter((m) => !ids.has(m.id))];
@@ -1525,31 +1590,26 @@ export function WebmailApp({
 
   useEffect(() => {
     const initTimer = setTimeout(() => {
-      void fetchMessages();
+      void loadList();
     }, 0);
     // Safety net only: new mail normally arrives through the live stream below.
     const timer = setInterval(() => {
-      if (navigator.onLine !== false) void fetchMessages();
+      if (navigator.onLine !== false) void loadList();
     }, 15000);
     return () => {
       clearTimeout(initTimer);
       clearInterval(timer);
     };
-  }, [fetchMessages]);
+  }, [loadList]);
 
   // Live updates: the server says "mailbox changed" the moment mail is stored,
   // and we reload the list. Also reload when the tab becomes visible again,
   // because browsers slow down timers in background tabs.
-  const fetchMessagesRef = useRef(fetchMessages);
-  useEffect(() => {
-    fetchMessagesRef.current = fetchMessages;
-  }, [fetchMessages]);
-
   useEffect(() => {
     let debounce: ReturnType<typeof setTimeout> | null = null;
     const refreshSoon = () => {
       if (debounce) clearTimeout(debounce);
-      debounce = setTimeout(() => void fetchMessagesRef.current(), 300);
+      debounce = setTimeout(() => void fetchMessages(), 300);
     };
 
     let source: EventSource | null = null;
@@ -1750,13 +1810,15 @@ export function WebmailApp({
     setLoadingDetail(true);
     try {
       const opened = await fetchMessage<OpenDetail>(id);
+      if (wantedIdRef.current !== id) return;
       if ("data" in opened) setDetail(opened.data);
       else showToast(opened.state === "missing" ? t("emailNotSavedOffline") : t("couldNotOpenThatEmail"));
     } catch {
+      if (wantedIdRef.current !== id) return;
       showToast(t("couldNotOpenThatEmail2"));
       setSelectedId("");
     } finally {
-      setLoadingDetail(false);
+      if (wantedIdRef.current === id || !wantedIdRef.current) setLoadingDetail(false);
     }
   }
 
@@ -1825,6 +1887,7 @@ export function WebmailApp({
         setMessages((prev) =>
           prev.map((m) => (readNow.has(m.id) ? { ...m, is_read: 1 } : m))
         );
+        if (wantedIdRef.current !== msg.id) return;
         void fetch("/api/ai/smart-reply", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1832,18 +1895,19 @@ export function WebmailApp({
         })
           .then((r) => (r.ok ? r.json() : null))
           .then((sr) => {
-            if (sr?.replies) setSmartReplies(sr.replies);
+            if (sr?.replies && wantedIdRef.current === msg.id) setSmartReplies(sr.replies);
           })
           .catch(() => {});
-      } else {
+      } else if (wantedIdRef.current === msg.id) {
         showToast(opened.state === "missing" ? t("emailNotSavedOffline") : t("couldNotOpenThatEmail"));
         setSelectedId("");
       }
     } catch {
+      if (wantedIdRef.current !== msg.id) return;
       showToast(t("couldNotOpenThatEmail2"));
       setSelectedId("");
     } finally {
-      setLoadingDetail(false);
+      if (wantedIdRef.current === msg.id || !wantedIdRef.current) setLoadingDetail(false);
     }
   }
 
@@ -1910,6 +1974,15 @@ export function WebmailApp({
     );
   }
 
+  // Puts the rows back as they were, but only while the same list is still open.
+  function rememberRows() {
+    const rows = messages;
+    const view = listViewRef.current;
+    return () => {
+      if (listViewRef.current === view) setMessages(rows);
+    };
+  }
+
   // Moves list rows (each row's whole conversation) to a folder, and offers
   // Undo, which puts every message back where it was.
   async function moveRowsTo(rowIdList: string[], target: string, label: string): Promise<Record<string, string> | null> {
@@ -1921,7 +1994,8 @@ export function WebmailApp({
     }
     // The rows leave the list at once; the server catches up behind.
     const idSet = new Set(ids);
-    const before = messages;
+    const putBack = rememberRows();
+    ids.forEach((id) => leavingRef.current.add(id));
     setMessages((prev) => prev.filter((m) => !idSet.has(m.id)));
     if (ids.includes(selectedId)) {
       setSelectedId("");
@@ -1936,22 +2010,23 @@ export function WebmailApp({
           body: JSON.stringify({ folder: target }),
         }).catch(() => null)
       )
-    );
+    ).finally(() => ids.forEach((id) => leavingRef.current.delete(id)));
     const count = rowIdList.length;
     showToast(count > 1 ? `${label} (${count})` : label, {
       label: t("undo"),
       // Undo waits for the move to land, so the two never cross.
       run: () => {
-        setMessages(before);
+        putBack();
         void moving.then(() => undoMove(previous));
       },
     });
     const results = await moving;
     if (!results.some((r) => r && r.ok)) {
-      setMessages(before);
+      putBack();
       showToast(t("couldNotMoveTheMessage"));
       return null;
     }
+    if (!results.every((r) => r && r.ok)) showToast(t("couldNotMoveTheMessage"));
     void fetchMessages();
     lastMoveRef.current = previous;
     return previous;
@@ -2013,7 +2088,12 @@ export function WebmailApp({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ids, pile: before }),
-        }).then(() => fetchMessages());
+        })
+          .catch(() => null)
+          .then((res) => {
+            if (!res?.ok) showToast(t("couldNotUpdateThePile"));
+            return fetchMessages();
+          });
       },
     });
   }
@@ -2057,7 +2137,7 @@ export function WebmailApp({
 
   async function labelRows(rowIdList: string[], labelId: string, apply: boolean, name: string) {
     const ids = rowIdList.length === 1 ? [rowIdList[0]] : rowIdList;
-    await Promise.all(
+    const results = await Promise.all(
       ids.map((id) =>
         fetch(`/api/messages/${id}`, {
           method: "PATCH",
@@ -2066,7 +2146,8 @@ export function WebmailApp({
         }).catch(() => null)
       )
     );
-    showToast(apply ? t("labelledName", { name }) : t("removedLabelName", { name }));
+    if (!results.every((res) => res?.ok)) showToast(t("couldNotUpdateTheMessage"));
+    else showToast(apply ? t("labelledName", { name }) : t("removedLabelName", { name }));
     void fetchMessages();
     if (detail?.message && ids.includes(detail.message.id)) {
       const refreshed = await fetch(`/api/messages/${detail.message.id}`);
@@ -2076,7 +2157,7 @@ export function WebmailApp({
   async function undoMove(previous: Record<string, string> | null = lastMoveRef.current) {
     if (!previous || Object.keys(previous).length === 0) return;
     lastMoveRef.current = null;
-    await Promise.all(
+    const results = await Promise.all(
       Object.entries(previous).map(([id, prevFolder]) =>
         fetch(`/api/messages/${id}`, {
           method: "PATCH",
@@ -2085,7 +2166,7 @@ export function WebmailApp({
         }).catch(() => null)
       )
     );
-    showToast(t("undone"));
+    showToast(results.every((res) => res?.ok) ? t("undone") : t("couldNotMoveTheMessage"));
     void fetchMessages();
   }
 
@@ -2094,9 +2175,10 @@ export function WebmailApp({
     payload: Record<string, unknown>,
     toastText?: string
   ) {
-    // Moving or marking a conversation row applies to every message in it.
+    // Moving or marking a conversation row applies to every message in it, and
+    // so does taking its star off: the star may sit on an older message.
     const ids =
-      payload.folder !== undefined || payload.isRead !== undefined
+      payload.folder !== undefined || payload.isRead !== undefined || payload.isStarred === false
         ? rowIds(id)
         : [id];
     // Read / unread shows at once; the server catches up behind.
@@ -2116,8 +2198,8 @@ export function WebmailApp({
         }).catch(() => null)
       )
     );
-    const res = results[0];
-    if (!res || !res.ok) {
+    const res = results.find((one) => !one?.ok) ?? results[0];
+    if (!res || !res.ok || results.includes(null)) {
       showToast(t("couldNotUpdateTheMessage"));
       void fetchMessages();
       return;
@@ -2205,7 +2287,7 @@ export function WebmailApp({
       }
       if (deleted) void forgetMessages(shownIds);
       // Whichever folder is open by now, not the one this started in.
-      await fetchMessagesRef.current();
+      await fetchMessages();
     } finally {
       setEmptyingFolder("");
     }
@@ -2223,33 +2305,67 @@ export function WebmailApp({
     const ids = Array.from(new Set((Array.isArray(rowIdList) ? rowIdList : [rowIdList]).flatMap((id) => rowIds(id))));
     if (ids.length === 0) return;
     const idSet = new Set(ids);
-    const before = messages;
-    let undone = false;
+    const putBack = rememberRows();
+    ids.forEach((id) => leavingRef.current.add(id));
     setMessages((prev) => prev.filter((m) => !idSet.has(m.id)));
     setCheckedIds((prev) => prev.filter((id) => !idSet.has(id)));
     if (idSet.has(selectedId)) {
       setSelectedId("");
       setDetail(null);
     }
+    const send = (leavingPage: boolean) => {
+      if (!pendingDeletesRef.current.delete(send)) return;
+      clearTimeout(timer);
+      if (leavingPage) saveUnfinishedDeletes(user.id, ids);
+      void forgetMessages(ids);
+      void Promise.all(
+        ids.map((id) => fetch(`/api/messages/${id}`, { method: "DELETE", keepalive: leavingPage }).catch(() => null))
+      ).then((results) => {
+        ids.forEach((id) => leavingRef.current.delete(id));
+        if (!results.every((r) => r && r.ok)) showToast(t("couldNotDeleteTheMessage"));
+        void fetchMessages();
+      });
+    };
+    pendingDeletesRef.current.add(send);
+    const timer = setTimeout(() => send(false), 6000);
     showToast(ids.length > 1 ? t("deletedForeverLength", { length: ids.length }) : t("deletedForever"), {
       label: t("undo"),
       run: () => {
-        undone = true;
-        setMessages(before);
+        if (!pendingDeletesRef.current.delete(send)) return;
+        clearTimeout(timer);
+        ids.forEach((id) => leavingRef.current.delete(id));
+        putBack();
         showToast(t("undone"));
+        void fetchMessages();
       },
     });
-    setTimeout(() => {
-      if (undone) return;
-      void forgetMessages(ids);
-      void Promise.all(ids.map((id) => fetch(`/api/messages/${id}`, { method: "DELETE" }).catch(() => null))).then(
-        (results) => {
-          if (!results.some((r) => r && r.ok)) showToast(t("couldNotDeleteTheMessage"));
-          void fetchMessages();
-        }
-      );
-    }, 6000);
   }
+
+  // Closing or leaving the page during those seconds still deletes. A browser
+  // may drop the request while the page goes away, so what is left is finished
+  // the next time the inbox opens.
+  const pendingDeletesRef = useRef(new Set<(leavingPage: boolean) => void>());
+  useEffect(() => {
+    const pending = pendingDeletesRef.current;
+    const flush = () => [...pending].forEach((send) => send(true));
+    const unfinished = takeUnfinishedDeletes(user.id);
+    if (unfinished.length) {
+      void Promise.all(
+        unfinished.map(async (id) => {
+          // Only while it still sits in Trash or Spam: it may have been rescued on another device.
+          const res = await fetch(`/api/messages/${id}?peek=1`).catch(() => null);
+          const found = res?.ok ? await res.json().catch(() => null) : null;
+          if (!["trash", "spam"].includes(found?.message?.folder)) return;
+          await fetch(`/api/messages/${id}`, { method: "DELETE" }).catch(() => null);
+        })
+      ).then(() => fetchMessages());
+    }
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [user.id, fetchMessages]);
 
   async function handleCreateLabel(e: React.FormEvent) {
     e.preventDefault();
@@ -4016,7 +4132,7 @@ export function WebmailApp({
                 ) : (
                 <div className="flex items-center gap-1 shrink-0">
                   {!canEmptyFolder && (
-                    <span className="hidden xl:inline whitespace-nowrap text-[12px] text-[var(--env-muted)] tabular-nums mr-1">
+                    <span className="hidden @lg/list:inline whitespace-nowrap text-[12px] text-[var(--env-muted)] tabular-nums mr-1">
                       {searchQuery
                         ? t("lengthResults", { length: filteredMessages.length })
                         : t("messageCount", { count: filteredMessages.length })}
@@ -4053,12 +4169,12 @@ export function WebmailApp({
                     <button
                       type="button"
                       onClick={() => void handleSummarizeInbox()}
-                      className="h-7 w-7 sm:w-auto sm:px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center justify-center cursor-pointer"
+                      className="h-7 w-7 @lg/list:w-auto @lg/list:px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center justify-center cursor-pointer"
                       title={t("summarize")}
                       aria-label={t("summarize")}
                     >
-                      <FileText className="h-4 w-4 sm:hidden" />
-                      <span className="hidden sm:inline">
+                      <FileText className="h-4 w-4 @lg/list:hidden" />
+                      <span className="hidden @lg/list:inline">
                         {loadingSummary ? t("summarizing") : t("summarize")}
                       </span>
                     </button>

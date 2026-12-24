@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "이제 {sender}의 메일이 받은편지함으로 도착합니다",
     "senderIsBlockedTheirMail": "{sender}이(가) 차단되었습니다. 이 발신자의 메일은 스팸함으로 이동합니다.",
     "sendingCancelledYourDraftIs": "발송이 취소되었습니다. 임시보관 메일이 편집기에 다시 열렸습니다.",
+    "couldNotSendThisEmail": "이 메일을 보낼 수 없습니다",
+    "couldNotSaveThisSetting": "설정을 저장할 수 없습니다",
     "couldNotCancelSend": "발송을 취소할 수 없습니다",
     "scheduledEmailCancelled": "예약 메일이 취소되었습니다",
     "sentImmediately": "즉시 발송했습니다",

@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} 现在可以直接发送邮件到您的收件箱",
     "senderIsBlockedTheirMail": "已屏蔽 {sender}，其邮件将直接进入垃圾邮件。",
     "sendingCancelledYourDraftIs": "已取消发送，草稿已放回编辑器。",
+    "couldNotSendThisEmail": "无法发送此邮件",
+    "couldNotSaveThisSetting": "无法保存设置",
     "couldNotCancelSend": "无法取消发送",
     "scheduledEmailCancelled": "已取消定时发送",
     "sentImmediately": "已立即发送",

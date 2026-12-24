@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} może teraz wysyłać wiadomości do skrzynki odbiorczej",
     "senderIsBlockedTheirMail": "{sender} został zablokowany. Wiadomości trafiają do folderu Spam.",
     "sendingCancelledYourDraftIs": "Wysyłanie anulowane. Wersja robocza wróciła do edytora.",
+    "couldNotSendThisEmail": "Nie udało się wysłać tej wiadomości",
+    "couldNotSaveThisSetting": "Nie udało się zapisać ustawień",
     "couldNotCancelSend": "Nie udało się anulować wysyłania",
     "scheduledEmailCancelled": "Anulowano zaplanowany e-mail",
     "sentImmediately": "Wysłano natychmiast",

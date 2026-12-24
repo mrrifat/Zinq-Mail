@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} sekarang dapat masuk ke kotak masuk Anda",
     "senderIsBlockedTheirMail": "{sender} diblokir. Emailnya akan masuk ke Spam.",
     "sendingCancelledYourDraftIs": "Pengiriman dibatalkan. Draf Anda kembali ke editor.",
+    "couldNotSendThisEmail": "Tidak dapat mengirim email ini",
+    "couldNotSaveThisSetting": "Tidak dapat menyimpan pengaturan",
     "couldNotCancelSend": "Tidak dapat membatalkan pengiriman",
     "scheduledEmailCancelled": "Email terjadwal dibatalkan",
     "sentImmediately": "Segera terkirim",

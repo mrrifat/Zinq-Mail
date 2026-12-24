@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} giờ có thể gửi vào hộp thư đến của bạn",
     "senderIsBlockedTheirMail": "Đã chặn {sender}. Thư của họ sẽ vào Thư rác.",
     "sendingCancelledYourDraftIs": "Đã hủy gửi. Thư nháp đã quay lại trình soạn thảo.",
+    "couldNotSendThisEmail": "Không thể gửi email này",
+    "couldNotSaveThisSetting": "Không thể lưu cài đặt",
     "couldNotCancelSend": "Không thể hủy gửi",
     "scheduledEmailCancelled": "Đã hủy email hẹn gửi",
     "sentImmediately": "Đã gửi ngay",

@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} теперь может писать прямо во Входящие",
     "senderIsBlockedTheirMail": "{sender} заблокирован. Его письма отправляются в Спам.",
     "sendingCancelledYourDraftIs": "Отправка отменена. Черновик снова в редакторе.",
+    "couldNotSendThisEmail": "Не удалось отправить это письмо",
+    "couldNotSaveThisSetting": "Не удалось сохранить настройки",
     "couldNotCancelSend": "Не удалось отменить отправку",
     "scheduledEmailCancelled": "Отложенное письмо отменено",
     "sentImmediately": "Отправлено сразу",

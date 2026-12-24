@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "يمكن لـ {sender} الآن الوصول إلى بريدك الوارد",
     "senderIsBlockedTheirMail": "تم حظر {sender}. ستصل رسائله إلى البريد غير المرغوب فيه.",
     "sendingCancelledYourDraftIs": "أُلغي الإرسال. عادت مسودتك إلى المحرر.",
+    "couldNotSendThisEmail": "تعذّر إرسال هذه الرسالة",
+    "couldNotSaveThisSetting": "تعذّر حفظ الإعدادات",
     "couldNotCancelSend": "تعذّر إلغاء الإرسال",
     "scheduledEmailCancelled": "أُلغيت الرسالة المجدولة",
     "sentImmediately": "أُرسلت فورًا",

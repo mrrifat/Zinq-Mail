@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} artık gelen kutunuza ulaşabilir",
     "senderIsBlockedTheirMail": "{sender} engellendi. Bu göndericiden gelen postalar Spam'a gider.",
     "sendingCancelledYourDraftIs": "Gönderim iptal edildi. Taslağınız düzenleyicide bekliyor.",
+    "couldNotSendThisEmail": "Bu e-posta gönderilemedi",
+    "couldNotSaveThisSetting": "Ayarlar kaydedilemedi",
     "couldNotCancelSend": "Gönderim iptal edilemedi",
     "scheduledEmailCancelled": "Zamanlanmış e-posta iptal edildi",
     "sentImmediately": "Hemen gönderildi",

@@ -238,6 +238,32 @@ test("Refreshing the list: an emptied folder shows nothing, loaded older pages s
   assert.deepEqual(mergeRefreshedList([a, b, c, d], [a, c], true), [a, c, d]);
 });
 
+test("Delete forever cut off by closing the page is finished later, per account and once", () => {
+  const { saveUnfinishedDeletes, takeUnfinishedDeletes } =
+    require("../src/lib/mail/unfinished-deletes") as typeof import("../src/lib/mail/unfinished-deletes");
+  const kept = new Map<string, string>();
+  const g = globalThis as Record<string, unknown>;
+  const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(g, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    },
+  });
+  try {
+    saveUnfinishedDeletes("u1", ["a", "b"]);
+    saveUnfinishedDeletes("u1", ["b", "c"]);
+    assert.deepEqual(takeUnfinishedDeletes("u2"), []);
+    assert.deepEqual(takeUnfinishedDeletes("u1"), ["a", "b", "c"]);
+    assert.deepEqual(takeUnfinishedDeletes("u1"), []);
+  } finally {
+    if (before) Object.defineProperty(globalThis, "localStorage", before);
+    else delete g.localStorage;
+  }
+});
+
 test("Two regions set to the same bucket are asked once per file", async () => {
   const { S3BlobStorage } = require("../src/lib/storage/blob") as typeof import("../src/lib/storage/blob");
   const keep = { ...process.env };

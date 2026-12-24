@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} kann deinen Posteingang jetzt erreichen",
     "senderIsBlockedTheirMail": "{sender} ist blockiert. Diese Mails landen im Spam.",
     "sendingCancelledYourDraftIs": "Senden abgebrochen. Dein Entwurf ist wieder im Editor.",
+    "couldNotSendThisEmail": "Diese E-Mail konnte nicht gesendet werden",
+    "couldNotSaveThisSetting": "Einstellungen konnten nicht gespeichert werden",
     "couldNotCancelSend": "Senden konnte nicht abgebrochen werden",
     "scheduledEmailCancelled": "Geplante E-Mail abgebrochen",
     "sentImmediately": "Sofort gesendet",

@@ -245,6 +245,8 @@
     "senderCanNowReachYour": "{sender} ora può raggiungere la tua posta in arrivo",
     "senderIsBlockedTheirMail": "{sender} è bloccato. Le sue email vanno nello Spam.",
     "sendingCancelledYourDraftIs": "Invio annullato. La bozza è tornata nell'editor.",
+    "couldNotSendThisEmail": "Impossibile inviare questa email",
+    "couldNotSaveThisSetting": "Impossibile salvare le impostazioni",
     "couldNotCancelSend": "Impossibile annullare l'invio",
     "scheduledEmailCancelled": "Email programmata annullata",
     "sentImmediately": "Inviata subito",
