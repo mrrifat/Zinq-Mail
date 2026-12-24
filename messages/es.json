@@ -1505,15 +1505,7 @@
       "canceledNextUntil": "Después de esa fecha, el envío se detendrá. El correo entrante seguirá llegando y podrás volver a suscribirte en cualquier momento.",
       "canceledBodyNow": "La suscripción de {name} está cancelada.",
       "canceledNextNow": "El envío se ha detenido. El correo entrante sigue llegando y podrás volver a suscribirte en cualquier momento.",
-      "unlimitedMailboxes": "buzones ilimitados",
-      "upToMailboxes": "hasta {count} buzones",
-      "unlimitedDomains": "dominios ilimitados",
-      "oneDomain": "1 dominio",
-      "manyDomains": "{count} dominios",
       "orgActiveSubject": "Tu plan Zinq {planName} está activo",
-      "orgActiveBody": "El plan {planName} de {name} ya está activo. Tus buzones, correos, dominios y datos de acceso no han cambiado.",
-      "orgActiveLimits": "Tu organización ahora tiene {storage} de almacenamiento compartido, {mailboxes} y {domains}.",
-      "openAdminConsole": "Abrir la consola de administración",
       "creemReceiptFootnote": "Tu recibo de pago llega por separado desde Creem, nuestro proveedor de pagos.",
       "orgActiveSentBecause": "Recibiste esto porque el plan {planName} se activó para {name}.",
       "personalActiveSubject": "Te damos la bienvenida a Zinq Personal",
@@ -1676,7 +1668,15 @@
       "domainBody": "Para recibir y enviar correos como @{domain}, añade unos registros DNS en el proveedor que gestiona tu dominio.",
       "domainNext": "Abre Dominios y DNS y pulsa \"Conectar automáticamente\", o sigue los pasos uno por uno: MX, SPF, DKIM y DMARC. Cada paso explica qué hace el registro y lo comprueba por ti.",
       "domainAction": "Abrir Dominios y DNS",
-      "domainSentBecause": "Recibiste esto porque gestionas {domain} en Zinq Mail."
+      "domainSentBecause": "Recibiste esto porque gestionas {domain} en Zinq Mail.",
+      "stepImport": "Trae tu correo anterior",
+      "stepImportText": "Copia los mensajes del buzón que usas hoy.",
+      "stepApps": "Ten tu correo en tu teléfono o computadora",
+      "stepAppsText": "Añade esta dirección a la app de correo que ya usas.",
+      "stepRecovery": "Añade un correo de recuperación",
+      "stepRecoveryText": "Así podrás volver a entrar si olvidas tu contraseña.",
+      "stepTeam": "Invita a tu equipo",
+      "stepTeamText": "Crea buzones para las personas con las que trabajas."
     },
     "announcement": {
       "prefixIncident": "Problema del servicio",
@@ -1706,7 +1706,16 @@
       "declinedSubject": "Rechazada: {title}",
       "acceptedBody": "{name} ha aceptado tu invitación a \"{title}\".",
       "tentativeBody": "Puede que {name} asista a \"{title}\".",
-      "declinedBody": "{name} ha rechazado tu invitación a \"{title}\"."
+      "declinedBody": "{name} ha rechazado tu invitación a \"{title}\".",
+      "reminderSentBecause": "Recibes esto porque configuraste un recordatorio para este evento."
+    },
+    "forwardingCode": {
+      "subject": "{code} es tu código de reenvío de Zinq Mail",
+      "heading": "Confirma el reenvío de correo",
+      "body": "{email} quiere reenviar su correo a esta dirección. Para permitirlo, introduce este código en Ajustes > Reenvío:",
+      "next": "No se reenviará nada hasta que se introduzca el código.",
+      "footnote": "Si no conoces a esta persona, ignora este correo y no compartas el código.",
+      "sentBecause": "Recibes esto porque {email} introdujo tu dirección en Zinq Mail."
     }
   },
   "appearance": {
