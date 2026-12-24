@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Terminal } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { ZinqSelect } from "@/components/ZinqSelect";
@@ -10,6 +10,15 @@ import { CompanyLogo } from "./CompanyLogo";
 import { PasskeySignInButton, TwoFactorSetupPanel } from "./LoginSecuritySteps";
 import { PasswordInputWithGenerator } from "./PasswordInputWithGenerator";
 import Link from "next/link";
+
+const SSO_ERRORS: Record<string, string> = {
+  not_set_up: "Company sign-in isn't set up for that email address. Sign in with your password instead.",
+  provider: "Your company's login didn't answer as expected. Try again, or ask your administrator to check the setup.",
+  expired: "That sign-in took too long or was opened in another browser. Try again.",
+  refused: "Your company's login didn't confirm who you are. Try again, or ask your administrator to check the setup.",
+  no_mailbox: "Your company confirmed who you are, but there is no active mailbox with that email address here.",
+  blocked_ip: "Your organisation doesn't allow sign-ins from this network.",
+};
 
 interface AuthViewProps {
   domains: DomainSummary[];
@@ -56,6 +65,26 @@ export function AuthView({
 
   const isDarkTheme = isThemeDark(themeId);
 
+  // Coming back from a company sign-in that didn't work out.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const reason = url.searchParams.get("sso_error");
+    if (!reason) return;
+    url.searchParams.delete("sso_error");
+    window.history.replaceState(null, "", url);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setError(SSO_ERRORS[reason] || SSO_ERRORS.provider);
+  }, []);
+
+  function companySignIn() {
+    const domain = email.trim().split("@")[1];
+    if (!domain) {
+      setError("Type your work email address first, then choose company account.");
+      return;
+    }
+    window.location.assign(`/api/ee/sso/login?domain=${encodeURIComponent(domain)}`);
+  }
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -72,6 +101,10 @@ export function AuthView({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.enforceSso) {
+          companySignIn();
+          return;
+        }
         if (data.requires2fa) setRequires2fa(true);
         if (data.requires2faSetup && data.setupToken) {
           setSetupToken(data.setupToken);
@@ -391,6 +424,13 @@ export function AuthView({
                 {loading ? "Signing in..." : "Sign in"}
               </button>
               {passkeysWorkHere && <PasskeySignInButton onSuccess={onSuccess} onError={setError} />}
+              <button
+                type="button"
+                onClick={companySignIn}
+                className="w-full text-center text-xs font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
+              >
+                Sign in with company account (SSO)
+              </button>
             </form>
           ) : (
             <form onSubmit={handleRegister} className="space-y-4">

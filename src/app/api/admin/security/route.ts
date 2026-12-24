@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -94,6 +95,9 @@ export async function PUT(req: NextRequest) {
   }
 
   saveOrgSecurityPolicy(db, orgId, next);
+  if (JSON.stringify(next) !== JSON.stringify(current)) {
+    auditAdminAction(db, actor, req.headers, "security.policy_updated", orgId, { ...next });
+  }
 
   if (next.require2fa !== current.require2fa) {
     logUserEvent(db, actor, "org.require_2fa", req.headers, next.require2fa ? "on" : "off");
@@ -123,6 +127,7 @@ export async function PUT(req: NextRequest) {
     if (wanted.minLength !== passwordPolicy.minLength || wanted.requireMixed !== passwordPolicy.requireMixed) {
       saveOrgPasswordPolicy(db, orgId, wanted);
       passwordPolicy = wanted;
+      auditAdminAction(db, actor, req.headers, "security.password_policy", orgId, { ...wanted });
       logUserEvent(
         db,
         actor,

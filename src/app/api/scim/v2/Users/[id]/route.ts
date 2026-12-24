@@ -1,3 +1,4 @@
+import { MailboxOnHoldError } from "@/lib/account/remove-mailbox";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import {
@@ -81,9 +82,10 @@ export async function DELETE(
   const { id } = await params;
   let deleted;
   try {
-    deleted = scimDeleteUser(db, auth.orgId, id);
+    deleted = await scimDeleteUser(db, auth.orgId, id);
   } catch (err) {
     if (err instanceof ScimProtectedError) return NextResponse.json({ detail: err.message }, { status: 403 });
+    if (err instanceof MailboxOnHoldError) return NextResponse.json({ detail: err.message }, { status: 409 });
     throw err;
   }
   if (!deleted) {

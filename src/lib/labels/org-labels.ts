@@ -163,7 +163,7 @@ export function deleteOrgLabel(
   db: DatabaseSync,
   actor: { id: string; org_id?: string | null; role: string },
   labelId: string
-): { ok: true } | { ok: false; status: number; error: string } {
+): { ok: true; name: string } | { ok: false; status: number; error: string } {
   if (!canManageOrgLabels(actor.org_id, actor.role)) {
     return {
       ok: false,
@@ -174,8 +174,8 @@ export function deleteOrgLabel(
   ensureLabelSystemTables(db);
   const orgId = actor.org_id!;
   const existing = db
-    .prepare("SELECT id FROM org_labels WHERE id = ? AND org_id = ?")
-    .get(labelId, orgId) as { id: string } | undefined;
+    .prepare("SELECT name FROM org_labels WHERE id = ? AND org_id = ?")
+    .get(labelId, orgId) as { name: string } | undefined;
   if (!existing) {
     return { ok: false, status: 404, error: "Shared label not found" };
   }
@@ -185,5 +185,5 @@ export function deleteOrgLabel(
     labelId,
     orgId
   );
-  return { ok: true };
+  return { ok: true, name: existing.name };
 }

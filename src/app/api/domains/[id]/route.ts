@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -28,17 +29,25 @@ export async function PATCH(
   }
 
   const db = getDb();
+  const domain = db
+    .prepare("SELECT name FROM domains WHERE id = ? AND org_id = ?")
+    .get(id, actor.org_id || "org-default") as { name: string } | undefined;
+  if (!domain) {
+    return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+  }
+  let catchAll: { email: string } | undefined;
   if (parsed.data.catchAllUserId) {
-    const target = db
-      .prepare("SELECT 1 AS x FROM users WHERE id = ? AND org_id = ?")
-      .get(parsed.data.catchAllUserId, actor.org_id || "org-default");
-    if (!target) {
+    catchAll = db
+      .prepare("SELECT email FROM users WHERE id = ? AND org_id = ?")
+      .get(parsed.data.catchAllUserId, actor.org_id || "org-default") as { email: string } | undefined;
+    if (!catchAll) {
       return NextResponse.json({ error: "Choose a mailbox in your organisation." }, { status: 400 });
     }
   }
   db.prepare(
     "UPDATE domains SET catch_all_user_id = ? WHERE id = ? AND org_id = ?"
   ).run(parsed.data.catchAllUserId, id, actor.org_id || "org-default");
+  auditAdminAction(db, actor, req.headers, "domain.catch_all", domain.name, { mailbox: catchAll?.email ?? "off" });
 
   return NextResponse.json({ ok: true });
 }
@@ -121,6 +130,10 @@ export async function DELETE(
   db.prepare("DELETE FROM aliases WHERE domain_id = ?").run(domain.id);
   db.prepare("DELETE FROM domains WHERE id = ?").run(domain.id);
   await removeMailgunDomain(domain.name);
+  auditAdminAction(db, actor, req.headers, "domain.removed", domain.name, {
+    movedMailboxes: movedToName ? usersOnDomain.length : 0,
+    movedTo: movedToName,
+  });
 
   return NextResponse.json({
     ok: true,

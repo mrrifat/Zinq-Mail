@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -102,6 +103,8 @@ export async function PATCH(req: NextRequest) {
       );
     }
   }
+
+  auditAdminAction(db, actor, req.headers, "org.settings_updated", orgId, parsed.data);
 
   const org = db
     .prepare("SELECT id, name, slug, default_quota_bytes FROM organisations WHERE id = ?")

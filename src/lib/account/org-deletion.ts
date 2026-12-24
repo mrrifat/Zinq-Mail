@@ -5,10 +5,15 @@
  * any Creem subscription is cancelled, and after 30 days the worker removes
  * every mailbox, message, blob, domain (also from Mailgun) and org row.
  * The deletion record stays in org_deletions.
+ *
+ * A third kind, "plan_ended", is scheduled by the worker (plan-ended.ts) when
+ * a paid plan ran out. It changes nothing until its day and stops by itself
+ * when the organisation pays again.
  */
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { FREE_ORG_ID } from "../free/constants";
+import { isOrgUnderLegalHold } from "../mail/message-cleanup";
 import { KEEP_TABLES, purgeUserData, tablesWithColumn } from "./deletion";
 
 export const ORG_DELETE_GRACE_DAYS = 30;
@@ -21,7 +26,7 @@ export interface OrgDeletionRow {
   status: "scheduled" | "cancelled" | "purged";
   prev_status: string;
   requested_by: string;
-  requested_kind: "owner" | "staff";
+  requested_kind: "owner" | "staff" | "plan_ended";
   reason: string;
   requested_at: string;
   purge_after: string;
@@ -69,7 +74,7 @@ export function orgNameMatches(db: DatabaseSync, orgId: string, typed: string): 
 export function scheduleOrgDeletion(
   db: DatabaseSync,
   orgId: string,
-  by: { email: string; kind: "owner" | "staff"; reason?: string },
+  by: { email: string; kind: OrgDeletionRow["requested_kind"]; reason?: string },
   now = new Date()
 ): OrgDeletionRow {
   ensureOrgDeletionTable(db);
@@ -88,22 +93,25 @@ export function scheduleOrgDeletion(
     id,
     orgId,
     org.name,
-    org.status === "suspended" ? "active" : org.status || "active",
+    by.kind !== "plan_ended" && org.status === "suspended" ? "active" : org.status || "active",
     by.email,
     by.kind,
     (by.reason || "").slice(0, 500),
     now.toISOString(),
     new Date(now.getTime() + ORG_DELETE_GRACE_DAYS * 86400000).toISOString()
   );
-  db.prepare("UPDATE organisations SET status = 'suspended' WHERE id = ?").run(orgId);
+  if (by.kind !== "plan_ended") db.prepare("UPDATE organisations SET status = 'suspended' WHERE id = ?").run(orgId);
   return db.prepare("SELECT * FROM org_deletions WHERE id = ?").get(id) as OrgDeletionRow;
 }
 
-export function cancelOrgDeletion(db: DatabaseSync, orgId: string): OrgDeletionRow | null {
+export function cancelOrgDeletion(db: DatabaseSync, orgId: string, reason?: string): OrgDeletionRow | null {
   const row = getScheduledOrgDeletion(db, orgId);
   if (!row) return null;
   db.prepare("UPDATE org_deletions SET status = 'cancelled', completed_at = ? WHERE id = ?").run(new Date().toISOString(), row.id);
-  db.prepare("UPDATE organisations SET status = ? WHERE id = ?").run(row.prev_status || "active", orgId);
+  if (reason) db.prepare("UPDATE org_deletions SET reason = ? WHERE id = ?").run(reason, row.id);
+  if (row.requested_kind !== "plan_ended") {
+    db.prepare("UPDATE organisations SET status = ? WHERE id = ?").run(row.prev_status || "active", orgId);
+  }
   return row;
 }
 
@@ -142,15 +150,19 @@ export async function purgeOrgData(
 export async function purgeDueOrgDeletions(
   db: DatabaseSync,
   now = new Date(),
-  removeFromMailgun?: (domain: string) => Promise<void>
+  removeFromMailgun?: (domain: string) => Promise<void>,
+  /** Last look at an ended plan, just before its data goes (plan-ended.ts). */
+  mayErasePlanEnded: (db: DatabaseSync, row: OrgDeletionRow, now: Date) => boolean = () => false
 ): Promise<{ purged: number }> {
   ensureOrgDeletionTable(db);
   const due = db
-    .prepare("SELECT * FROM org_deletions WHERE status = 'scheduled' AND purge_after <= ? ORDER BY purge_after LIMIT 5")
+    .prepare("SELECT * FROM org_deletions WHERE status = 'scheduled' AND purge_after <= ? ORDER BY purge_after LIMIT 50")
     .all(now.toISOString()) as OrgDeletionRow[];
   let purged = 0;
   for (const row of due) {
     try {
+      if (isOrgUnderLegalHold(db, row.org_id)) continue;
+      if (row.requested_kind === "plan_ended" && !mayErasePlanEnded(db, row, now)) continue;
       await purgeOrgData(db, row.org_id, removeFromMailgun);
       db.prepare("UPDATE org_deletions SET status = 'purged', completed_at = ? WHERE id = ?").run(new Date().toISOString(), row.id);
       purged++;

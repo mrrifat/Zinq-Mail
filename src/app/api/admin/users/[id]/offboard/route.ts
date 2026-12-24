@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
+import { removeMailbox } from "@/lib/account/remove-mailbox";
+import { isMailboxUnderLegalHold, LEGAL_HOLD_MAILBOX_MESSAGE } from "@/lib/mail/message-cleanup";
 import { checkUserChange } from "@/lib/roles";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
@@ -73,6 +75,11 @@ export async function POST(
   });
   if (denied) {
     return NextResponse.json({ error: denied }, { status: 403 });
+  }
+
+  // Checked before anything moves: held mail stays where it is.
+  if (isMailboxUnderLegalHold(db, target.id)) {
+    return NextResponse.json({ error: LEGAL_HOLD_MAILBOX_MESSAGE }, { status: 409 });
   }
 
   const { mode } = parsed.data;
@@ -208,7 +215,7 @@ export async function POST(
     "UPDATE sessions SET revoked_at = datetime('now') WHERE user_id = ? AND revoked_at IS NULL"
   ).run(target.id);
   db.prepare("DELETE FROM app_passwords WHERE user_id = ?").run(target.id);
-  db.prepare("DELETE FROM users WHERE id = ? AND org_id = ?").run(target.id, orgId);
+  await removeMailbox(db, target.id);
 
   logSecurityEvent(db, {
     orgId,

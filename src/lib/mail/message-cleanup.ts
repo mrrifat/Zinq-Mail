@@ -29,6 +29,19 @@ export function isMailboxUnderLegalHold(
   return policy.legal_hold_emails.includes(user.email.toLowerCase());
 }
 
+export const LEGAL_HOLD_MAILBOX_MESSAGE =
+  "This mailbox is on legal hold, so it can't be deleted. Suspend it instead, or lift the hold first.";
+export const LEGAL_HOLD_ORG_MESSAGE =
+  "A legal hold is on, so this organisation can't be deleted. Lift the hold in Admin > Enterprise first.";
+
+/**
+ * True while an organisation keeps any mailbox on legal hold. Reads the saved
+ * switch itself, not the plan: a plan that ended must not end the hold.
+ */
+export function isOrgUnderLegalHold(db: DatabaseSync, orgId: string): boolean {
+  return getRetentionPolicy(db, orgId).legal_hold_enabled;
+}
+
 export async function permanentlyDeleteMessage(
   db: DatabaseSync,
   blob: BlobStorage,
@@ -48,6 +61,20 @@ export async function permanentlyDeleteMessage(
     };
   }
 
+  const deleted = await deleteMessageForever(db, blob, messageId, userId);
+  return deleted ? { deleted: true } : { deleted: false, reason: "Message not found" };
+}
+
+/**
+ * Removes one message with its files and gives the space back. The caller
+ * has already checked who may do this and that no legal hold is in the way.
+ */
+export async function deleteMessageForever(
+  db: DatabaseSync,
+  blob: Pick<BlobStorage, "delete">,
+  messageId: string,
+  userId: string
+): Promise<boolean> {
   const msg = db
     .prepare(
       `SELECT id, text_body, html_body, raw_storage_key
@@ -62,7 +89,7 @@ export async function permanentlyDeleteMessage(
       }
     | undefined;
 
-  if (!msg) return { deleted: false, reason: "Message not found" };
+  if (!msg) return false;
 
   const attachments = db
     .prepare("SELECT size, storage_key FROM attachments WHERE message_id = ?")
@@ -79,8 +106,10 @@ export async function permanentlyDeleteMessage(
     }
   }
 
-  if (msg.raw_storage_key) {
-    await blob.delete(msg.raw_storage_key);
+  // One received email can sit in several mailboxes and share its original.
+  const original = msg.raw_storage_key;
+  if (original && !db.prepare("SELECT 1 AS x FROM messages WHERE raw_storage_key = ? AND id <> ? LIMIT 1").get(original, msg.id)) {
+    await blob.delete(original);
   }
 
   db.prepare("DELETE FROM messages WHERE id = ? AND user_id = ?").run(
@@ -98,7 +127,7 @@ export async function permanentlyDeleteMessage(
     ).run(freedBytes, freedBytes, userId);
   }
 
-  return { deleted: true };
+  return true;
 }
 
 export function hasStorageCapacity(

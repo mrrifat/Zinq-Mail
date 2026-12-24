@@ -30,9 +30,11 @@ export type NoticeKind =
   | "once_ends_3d"
   | "canceled"
   | "personal_activated"
-  | "org_activated";
+  | "org_activated"
+  | "erase_scheduled"
+  | "erase_soon";
 
-type OrgNoticeKind = Exclude<NoticeKind, "personal_activated" | "org_activated">;
+type OrgNoticeKind = Exclude<NoticeKind, "personal_activated" | "org_activated" | "erase_scheduled" | "erase_soon">;
 
 const DAY = 24 * 60 * 60 * 1000;
 const ensured = new WeakSet<object>();
@@ -59,6 +61,15 @@ export function claimNotice(db: DatabaseSync, subjectId: string, kind: NoticeKin
     )
     .run(crypto.randomUUID(), subjectId, kind, periodKey || "-", new Date().toISOString());
   return Number(res.changes) > 0;
+}
+
+/** When a notice went out, or null when it hasn't. */
+export function claimedNoticeAt(db: DatabaseSync, subjectId: string, kind: NoticeKind, periodKey: string): string | null {
+  ensureNoticeTable(db);
+  const row = db
+    .prepare("SELECT sent_at FROM billing_notices WHERE subject_id = ? AND kind = ? AND period_key = ?")
+    .get(subjectId, kind, periodKey || "-") as { sent_at: string } | undefined;
+  return row?.sent_at ?? null;
 }
 
 function releaseNotice(db: DatabaseSync, subjectId: string, kind: NoticeKind, periodKey: string) {
@@ -228,7 +239,7 @@ function personalEmail(kind: "personal_activated" | "payment_failed" | "canceled
   };
 }
 
-async function deliver(
+export async function deliver(
   db: DatabaseSync,
   subjectId: string,
   kind: NoticeKind,

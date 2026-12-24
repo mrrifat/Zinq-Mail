@@ -1,137 +1,54 @@
-import { isHttps } from "@/lib/security/login-flow";
-import { logSecurityEvent } from "@/lib/security/events";
-import { NextRequest, NextResponse } from "next/server";
-import {
-  createUserSession,
-  SESSION_COOKIE,
-  signSessionToken,
-} from "@/lib/auth";
+import { NextRequest } from "next/server";
 import { getDb } from "@/lib/db";
-import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
-import { getClientIp } from "@/lib/rate-limit";
-import { recordAuditEvent } from "@ee/audit";
-import { discoverOidcEndpoints, getSsoConfig } from "@ee/sso";
+import { activeSso, completeSsoLogin, ssoAppUrl, ssoFailed } from "@/lib/security/sso-login";
+import { discoverOidcEndpoints } from "@ee/sso";
 
+/** OpenID Connect sends people back here with a one-time code. */
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
+  const { searchParams } = req.nextUrl;
   const code = searchParams.get("code") || "";
-  const stateParam = searchParams.get("state") || "";
   const expectedState = req.cookies.get("zinq_sso_state")?.value || "";
-
-  const [orgId, state] = stateParam.split(":");
-  if (!code || !orgId || !state || state !== expectedState) {
-    return NextResponse.json({ error: "Invalid SSO callback state" }, { status: 400 });
-  }
-
-  const status = getOrgEnterpriseStatus(orgId);
-  if (!status.active || !status.features.samlSso) {
-    return NextResponse.json({ error: "Enterprise SSO not active" }, { status: 403 });
-  }
+  const [orgId, state] = (searchParams.get("state") || "").split(":");
+  if (!orgId || !state || state !== expectedState) return ssoFailed(req, "expired");
+  if (!code) return ssoFailed(req, "refused");
 
   const db = getDb();
-  const sso = getSsoConfig(db, orgId);
-  if (!sso.enabled || sso.provider !== "oidc") {
-    return NextResponse.json({ error: "OIDC SSO not enabled" }, { status: 400 });
-  }
+  const sso = activeSso(db, orgId);
+  if (!sso || sso.provider !== "oidc") return ssoFailed(req, "not_set_up");
 
+  let email = "";
   try {
     const endpoints = await discoverOidcEndpoints(sso.issuer_url);
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
-    const redirectUri = `${appUrl}/api/ee/sso/callback`;
-
     const tokenRes = await fetch(endpoints.token_endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "authorization_code",
         code,
-        redirect_uri: redirectUri,
+        redirect_uri: `${ssoAppUrl(req)}/api/ee/sso/callback`,
         client_id: sso.client_id,
         client_secret: sso.client_secret,
       }),
     });
+    if (!tokenRes.ok) throw new Error(`token exchange failed (${tokenRes.status})`);
+    const { access_token: accessToken } = (await tokenRes.json()) as { access_token?: string };
+    if (!accessToken || !endpoints.userinfo_endpoint) throw new Error("no userinfo endpoint");
 
-    if (!tokenRes.ok) {
-      return NextResponse.json({ error: "OIDC token exchange failed" }, { status: 401 });
-    }
-
-    const tokenJson = (await tokenRes.json()) as { access_token?: string };
-    if (!tokenJson.access_token || !endpoints.userinfo_endpoint) {
-      return NextResponse.json({ error: "Missing OIDC userinfo endpoint" }, { status: 400 });
-    }
-
-    const uiRes = await fetch(endpoints.userinfo_endpoint, {
-      headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+    const infoRes = await fetch(endpoints.userinfo_endpoint, {
+      headers: { Authorization: `Bearer ${accessToken}` },
     });
-    if (!uiRes.ok) {
-      return NextResponse.json({ error: "OIDC userinfo request failed" }, { status: 502 });
-    }
-    const profile = (await uiRes.json()) as { email?: string };
-    const email = (profile.email || "").trim().toLowerCase();
-    if (!email) {
-      return NextResponse.json({ error: "OIDC profile missing email" }, { status: 400 });
-    }
-
-    const user = db
-      .prepare(
-        "SELECT id, email, role, status FROM users WHERE lower(email) = ? AND org_id = ?"
-      )
-      .get(email, orgId) as
-      | { id: string; email: string; role: string; status: string }
-      | undefined;
-
-    if (!user || user.status !== "active") {
-      return NextResponse.json(
-        { error: "No active mailbox found for that SSO email in this organisation" },
-        { status: 403 }
-      );
-    }
-
-    const ip = getClientIp(req.headers);
-    const sessionId = createUserSession(user.id, {
-      userAgent: req.headers.get("user-agent") || "OIDC SSO",
-      ip,
-    });
-    const jwt = await signSessionToken({
-      userId: user.id,
-      email: user.email,
-      role: user.role,
-      sessionId,
-    });
-
-    recordAuditEvent(db, {
-      orgId,
-      actorId: user.id,
-      actorEmail: user.email,
-      action: "sso.login",
-      target: "oidc",
-      ip,
-    });
-    logSecurityEvent(db, {
-      orgId,
-      userId: user.id,
-      actorEmail: user.email,
-      type: "login.success",
-      ip,
-      userAgent: req.headers.get("user-agent") || "",
-      detail: "OIDC SSO sign-in",
-    });
-
-    const res = NextResponse.redirect(new URL("/", req.url));
-    res.cookies.delete("zinq_sso_state");
-    res.cookies.set(SESSION_COOKIE, jwt, {
-      httpOnly: true,
-      secure: isHttps(req),
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 14,
-    });
-    return res;
-  } catch {
-    return NextResponse.json(
-      { error: "SSO callback failed" },
-      { status: 500 }
-    );
+    if (!infoRes.ok) throw new Error(`userinfo failed (${infoRes.status})`);
+    const profile = (await infoRes.json()) as { email?: string; email_verified?: boolean | string };
+    // Some providers let people type any email address. Only accept one the provider doesn't doubt.
+    if (String(profile.email_verified) === "false") throw new Error("email address not verified by the provider");
+    email = (profile.email || "").trim().toLowerCase();
+    if (!email) throw new Error("no email address in the profile");
+  } catch (err) {
+    console.error(`[sso] OIDC sign-in failed for org ${orgId}:`, err instanceof Error ? err.message : err);
+    return ssoFailed(req, "provider");
   }
+
+  const res = await completeSsoLogin(db, req, orgId, [email], "oidc");
+  res.cookies.delete("zinq_sso_state");
+  return res;
 }

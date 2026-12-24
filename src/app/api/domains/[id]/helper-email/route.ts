@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
@@ -64,5 +65,6 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     sentBecause: t("dnsHelper.sentBecause", { email: user.email, domain: domain.name }),
   });
   if (!sent) return NextResponse.json({ error: "The email could not be sent. Copy the link and send it yourself." }, { status: 502 });
+  auditAdminAction(getDb(), user, req.headers, "domain.helper_email", domain.name, { to: parsed.data.to });
   return NextResponse.json({ ok: true });
 }

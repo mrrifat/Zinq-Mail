@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
 import { getClientIp } from "@/lib/rate-limit";
 import { recordAuditEvent } from "@ee/audit";
+import { parseCertificates } from "@ee/saml";
 import { getSsoConfig, saveSsoConfig } from "@ee/sso";
 
 const httpUrlOrEmpty = z
@@ -28,7 +29,7 @@ const ssoSchema = z.object({
   clientId: z.string().max(255).default(""),
   clientSecret: z.string().max(500).default(""),
   ssoLoginUrl: httpUrlOrEmpty,
-  certificatePem: z.string().max(8000).default(""),
+  certificatePem: z.string().max(20000).default(""),
   enforceSso: z.boolean().default(false),
   enabled: z.boolean().default(false),
 });
@@ -63,13 +64,40 @@ export async function PUT(req: NextRequest) {
       ? parsed.data.clientSecret
       : existing.client_secret;
 
+  const certificates = parseCertificates(parsed.data.certificatePem);
+  if (!certificates) {
+    return NextResponse.json(
+      { error: "That certificate can't be read. Paste the X.509 signing certificate from your login provider." },
+      { status: 400 }
+    );
+  }
+  // Turning on a half-filled setup would send people to a login that can't work.
+  if (parsed.data.enabled) {
+    const missing =
+      parsed.data.provider === "saml"
+        ? [!parsed.data.ssoLoginUrl.trim() && "the login URL", certificates.length === 0 && "the certificate"]
+        : [
+            !parsed.data.issuerUrl.trim() && "the issuer URL",
+            !parsed.data.clientId.trim() && "the client ID",
+            !secretToSave && "the client secret",
+          ];
+    const names = missing.filter(Boolean);
+    if (names.length) {
+      return NextResponse.json({ error: `Add ${names.join(" and ")} before you turn this on.` }, { status: 400 });
+    }
+    const verified = db.prepare("SELECT 1 AS x FROM domains WHERE org_id = ? AND verified = 1 LIMIT 1").get(orgId);
+    if (!verified) {
+      return NextResponse.json({ error: "Verify your domain first, then turn this on." }, { status: 400 });
+    }
+  }
+
   const saved = saveSsoConfig(db, orgId, {
     provider: parsed.data.provider,
     issuer_url: parsed.data.issuerUrl,
     client_id: parsed.data.clientId,
     client_secret: secretToSave,
     sso_login_url: parsed.data.ssoLoginUrl,
-    certificate_pem: parsed.data.certificatePem,
+    certificate_pem: certificates.join("\n"),
     enforce_sso: parsed.data.enforceSso,
     enabled: parsed.data.enabled,
   });

@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
@@ -33,7 +34,10 @@ export async function POST(req: NextRequest) {
   try {
     if (blocks === 0) {
       if (!addon) return NextResponse.json({ error: "You have no extra storage" }, { status: 400 });
-      if (!addon.cancelAtPeriodEnd) await cancelStorageAtPeriodEnd(db, addon);
+      if (!addon.cancelAtPeriodEnd) {
+        await cancelStorageAtPeriodEnd(db, addon);
+        auditAdminAction(db, user, req.headers, "billing.storage_cancelled", `${addon.blocks * 100} GB`);
+      }
       return NextResponse.json({ canceled: true });
     }
     if (!canBuyStorage(db, orgId)) {
@@ -49,7 +53,10 @@ export async function POST(req: NextRequest) {
       if (addon.status !== "active") {
         return NextResponse.json({ error: "The last storage payment failed. Update your card first." }, { status: 400 });
       }
-      if (addon.blocks !== blocks) await changeStorageBlocks(db, orgId, addon, blocks);
+      if (addon.blocks !== blocks) {
+        await changeStorageBlocks(db, orgId, addon, blocks);
+        auditAdminAction(db, user, req.headers, "billing.storage_changed", `${blocks * 100} GB`);
+      }
       return NextResponse.json({ changed: true });
     }
     const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");

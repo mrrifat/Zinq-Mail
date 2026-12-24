@@ -5,7 +5,9 @@ import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
 import { listAuditLogs } from "@ee/audit";
 import { getRetentionPolicy } from "@ee/retention";
 import { getAdminReport } from "@ee/reports";
+import { samlEndpoint } from "@ee/saml";
 import { getSsoConfig } from "@ee/sso";
+import { ssoAppUrl } from "@/lib/security/sso-login";
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
@@ -25,6 +27,7 @@ export async function GET(req: NextRequest) {
   const db = getDb();
 
   const sso = getSsoConfig(db, orgId);
+  const appUrl = ssoAppUrl(req);
   return NextResponse.json({
     status,
     report: getAdminReport(db, orgId),
@@ -33,6 +36,11 @@ export async function GET(req: NextRequest) {
     sso: {
       ...sso,
       client_secret: sso.client_secret ? "••••••••" : "",
+    },
+    // What the owner copies into their login provider.
+    ssoAddresses: {
+      saml: samlEndpoint(appUrl, orgId),
+      oidcRedirect: `${appUrl}/api/ee/sso/callback`,
     },
   });
 }

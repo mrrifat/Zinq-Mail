@@ -358,7 +358,7 @@ test("Compliance: DLP rules block SSNs/API keys and redact custom patterns", () 
   assert.equal(redacted.redactedTextBody, "Code is [REDACTED-BY-DLP]");
 });
 
-test("Compliance: SCIM 2.0 provisions, updates, suspends, deletes users & syncs groups", () => {
+test("Compliance: SCIM 2.0 provisions, updates, suspends, deletes users & syncs groups", async () => {
   const db = new DatabaseSync(":memory:");
   runMigrations(new SqliteAdapter(db));
   db.prepare(
@@ -396,7 +396,7 @@ test("Compliance: SCIM 2.0 provisions, updates, suspends, deletes users & syncs 
   assert.equal(group.displayName, "engineering@acme.dev");
   assert.equal(group.members.length, 1);
 
-  assert.equal(scimDeleteUser(db, "org-scim", user.id), true);
+  assert.equal(await scimDeleteUser(db, "org-scim", user.id), true);
   assert.equal(scimListUsers(db, "org-scim").totalResults, 0);
 });
 

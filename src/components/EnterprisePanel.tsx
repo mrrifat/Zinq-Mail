@@ -43,6 +43,7 @@ interface EeStatusPayload {
   }>;
   retention?: {
     retain_days: number;
+    auto_delete: boolean;
     legal_hold_enabled: boolean;
     legal_hold_emails: string[];
   };
@@ -52,9 +53,29 @@ interface EeStatusPayload {
     client_id: string;
     client_secret: string;
     sso_login_url: string;
+    certificate_pem: string;
     enforce_sso: boolean;
     enabled: boolean;
   };
+  ssoAddresses?: { saml: string; oidcRedirect: string };
+}
+
+/** An address the owner copies into their login provider. */
+function CopyRow({ label, value, onCopied }: { label: string; value: string; onCopied: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="w-full sm:w-40 shrink-0 text-[var(--env-muted)]">{label}</span>
+      <code className="min-w-0 flex-1 truncate rounded-lg bg-[var(--sl-muted)] px-2 py-1.5 font-mono">{value}</code>
+      <button
+        type="button"
+        onClick={() => void navigator.clipboard.writeText(value).then(onCopied)}
+        aria-label={`Copy: ${label}`}
+        className="px-2.5 py-1.5 rounded-lg border border-[var(--env-card-border)] font-semibold cursor-pointer"
+      >
+        Copy
+      </button>
+    </div>
+  );
 }
 
 export function EnterprisePanel({
@@ -70,6 +91,9 @@ export function EnterprisePanel({
   const [loading, setLoading] = useState(true);
 
   const [retainDays, setRetainDays] = useState(365);
+  const [autoDelete, setAutoDelete] = useState(false);
+  /** How many emails the new limit deletes right away; shown before saving. */
+  const [deleteCount, setDeleteCount] = useState<number | null>(null);
   const [legalHoldEnabled, setLegalHoldEnabled] = useState(false);
   const [legalHoldEmails, setLegalHoldEmails] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
@@ -82,6 +106,7 @@ export function EnterprisePanel({
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [ssoLoginUrl, setSsoLoginUrl] = useState("");
+  const [certificatePem, setCertificatePem] = useState("");
   const [ssoEnabled, setSsoEnabled] = useState(false);
   const [enforceSso, setEnforceSso] = useState(false);
 
@@ -94,6 +119,7 @@ export function EnterprisePanel({
         setData(d);
         if (d.retention) {
           setRetainDays(d.retention.retain_days);
+          setAutoDelete(d.retention.auto_delete);
           setLegalHoldEnabled(d.retention.legal_hold_enabled);
           setLegalHoldEmails((d.retention.legal_hold_emails || []).join(", "));
         }
@@ -103,6 +129,7 @@ export function EnterprisePanel({
           setClientId(d.sso.client_id);
           setClientSecret(d.sso.client_secret);
           setSsoLoginUrl(d.sso.sso_login_url);
+          setCertificatePem(d.sso.certificate_pem);
           setSsoEnabled(d.sso.enabled);
           setEnforceSso(d.sso.enforce_sso);
         }
@@ -115,8 +142,8 @@ export function EnterprisePanel({
     };
   }, []);
 
-  async function saveRetention(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveRetention(e: React.FormEvent | null, confirmed = false) {
+    e?.preventDefault();
     const emails = legalHoldEmails
       .split(",")
       .map((s) => s.trim())
@@ -126,11 +153,18 @@ export function EnterprisePanel({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         retainDays,
+        autoDelete,
+        confirmed,
         legalHoldEnabled,
         legalHoldEmails: emails,
       }),
     });
     const out = await res.json();
+    if (out.needsConfirm) {
+      setDeleteCount(Number(out.affected) || 0);
+      return;
+    }
+    setDeleteCount(null);
     if (!res.ok) {
       onNotify(out.error || "Failed to save retention policy");
       return;
@@ -178,6 +212,7 @@ export function EnterprisePanel({
         clientId,
         clientSecret,
         ssoLoginUrl,
+        certificatePem,
         enforceSso,
         enabled: ssoEnabled,
       }),
@@ -352,14 +387,50 @@ export function EnterprisePanel({
               />
             </>
           ) : (
-            <input
-              value={ssoLoginUrl}
-              onChange={(e) => setSsoLoginUrl(e.target.value)}
-              placeholder="IdP SAML SSO Login URL"
-              className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono sm:col-span-2"
-            />
+            <>
+              <input
+                value={ssoLoginUrl}
+                onChange={(e) => setSsoLoginUrl(e.target.value)}
+                placeholder="Login URL from your provider"
+                aria-label="Login URL from your provider"
+                className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono sm:col-span-2"
+              />
+              <textarea
+                value={certificatePem}
+                onChange={(e) => setCertificatePem(e.target.value)}
+                rows={4}
+                spellCheck={false}
+                placeholder="Signing certificate from your provider (X.509, starts with -----BEGIN CERTIFICATE-----)"
+                aria-label="Signing certificate from your provider"
+                className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono sm:col-span-2"
+              />
+            </>
           )}
         </div>
+
+        {data.ssoAddresses && (
+          <div className="rounded-xl border border-[var(--env-card-border)] p-3 space-y-2">
+            <p className="text-[12px] text-[var(--env-muted)]">
+              Copy {ssoProvider === "saml" ? "these" : "this"} into your login provider (Okta, Microsoft Entra, Google
+              Workspace and others).
+            </p>
+            {(ssoProvider === "saml"
+              ? [
+                  ["Reply URL (ACS)", data.ssoAddresses.saml],
+                  ["Entity ID and metadata", data.ssoAddresses.saml],
+                ]
+              : [["Redirect URL", data.ssoAddresses.oidcRedirect]]
+            ).map(([label, value]) => (
+              <CopyRow key={label} label={label} value={value} onCopied={() => onNotify("Copied")} />
+            ))}
+          </div>
+        )}
+
+        <p className="text-[12px] text-[var(--env-muted)]">
+          People use &quot;Sign in with company account&quot; on the sign-in page. The email address your provider sends
+          must match their mailbox here. If you enforce it, passwords and passkeys stop working for everyone except
+          owners, so you can always get back in. Mail apps then need an app password.
+        </p>
 
         <button
           type="submit"
@@ -430,14 +501,17 @@ export function EnterprisePanel({
         <div className="grid sm:grid-cols-3 gap-3 items-center">
           <div>
             <label className="block text-[11px] text-[var(--env-muted)] mb-1">
-              Retention (days)
+              Keep mail for (days)
             </label>
             <input
               type="number"
               min={1}
               max={36500}
               value={retainDays}
-              onChange={(e) => setRetainDays(Number(e.target.value))}
+              onChange={(e) => {
+                setRetainDays(Number(e.target.value));
+                setDeleteCount(null);
+              }}
               className="w-full px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
             />
           </div>
@@ -454,6 +528,51 @@ export function EnterprisePanel({
           </div>
         </div>
 
+        <label className="flex items-start gap-2 text-xs">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={autoDelete}
+            onChange={(e) => {
+              setAutoDelete(e.target.checked);
+              setDeleteCount(null);
+            }}
+          />
+          <span>
+            Delete older mail automatically
+            <span className="block text-[11px] text-[var(--env-muted)]">
+              Removes mail older than this from every mailbox and folder, and from shared inboxes. Drafts and mailboxes on
+              legal hold are kept. Imported mail counts from its original date. Deleted mail can&apos;t be brought back.
+            </span>
+          </span>
+        </label>
+
+        {deleteCount !== null && (
+          <div role="alert" className="rounded-xl border border-[#F4C7C1] dark:border-[#5C2620] p-3 space-y-2 text-xs">
+            <p>
+              {deleteCount > 0
+                ? `This permanently deletes ${deleteCount.toLocaleString()} emails older than ${retainDays} days, starting within a few minutes. Newer mail follows when it gets that old.`
+                : `Nothing is older than ${retainDays} days now. From today, mail is permanently deleted when it gets that old.`}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void saveRetention(null, true)}
+                className="px-3 py-1.5 rounded-xl bg-[#B42318] hover:bg-[#912018] text-white font-semibold cursor-pointer"
+              >
+                Turn on automatic deletion
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteCount(null)}
+                className="px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] font-semibold cursor-pointer"
+              >
+                Go back
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center justify-between">
           <label className="flex items-center gap-2 text-xs">
             <input
@@ -461,7 +580,7 @@ export function EnterprisePanel({
               checked={legalHoldEnabled}
               onChange={(e) => setLegalHoldEnabled(e.target.checked)}
             />
-            Enable Legal Hold (prevent permanent deletion)
+            Enable Legal Hold (nobody can permanently delete held mail or mailboxes)
           </label>
           <button
             type="submit"

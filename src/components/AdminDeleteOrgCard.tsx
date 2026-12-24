@@ -7,7 +7,7 @@ interface Info {
   orgName: string;
   graceDays: number;
   has2fa: boolean;
-  scheduled: { purgeAfter: string; requestedBy: string; kind: "owner" | "staff" } | null;
+  scheduled: { purgeAfter: string; requestedBy: string; kind: "owner" | "staff" | "plan_ended" } | null;
 }
 
 const card = "rounded-2xl bg-[var(--env-card-bg)] text-[var(--env-text)] border border-[var(--env-card-border)] shadow-2xs";
@@ -95,7 +95,8 @@ export function AdminDeleteOrgCard() {
     }
   }
 
-  if (info.scheduled) {
+  const planEnded = info.scheduled?.kind === "plan_ended";
+  if (info.scheduled && !planEnded) {
     return (
       <section className={`${card} p-5 border-[#F4C7C1] dark:border-[#5C2620]`}>
         <h2 className="text-[15px] font-semibold">This organisation will be deleted on {formatDate(info.scheduled.purgeAfter)}</h2>
@@ -115,6 +116,15 @@ export function AdminDeleteOrgCard() {
 
   return (
     <section className={`${card} p-5`}>
+      {planEnded && info.scheduled && (
+        <div className="mb-4 pb-4 border-b border-[var(--env-card-border)]">
+          <h2 className="text-[15px] font-semibold">Your data will be erased on {formatDate(info.scheduled.purgeAfter)}</h2>
+          <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">
+            Your paid plan has ended. Choose a plan in Billing before then to keep everything, or export what you need.
+            Incoming mail still arrives until that day.
+          </p>
+        </div>
+      )}
       <h2 className="text-[15px] font-semibold">Delete organisation</h2>
       <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">
         Permanently deletes every mailbox, message and domain in {info.orgName}, and cancels your subscription right away.

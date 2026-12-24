@@ -47,7 +47,8 @@ export function mapRemoteFolderToZinq(remoteFolder: string): string {
  * Splits an .mbox file (mboxo/mboxrd) into individual RFC 5322 message buffers.
  */
 export function parseMboxMessages(mboxBuffer: Buffer): Buffer[] {
-  const text = mboxBuffer.toString("utf8");
+  // latin1 keeps every byte as it is: emails in one file can use different encodings.
+  const text = mboxBuffer.toString("latin1");
   const lines = text.split(/\r?\n/);
   const messages: string[][] = [];
   let current: string[] | null = null;
@@ -62,7 +63,7 @@ export function parseMboxMessages(mboxBuffer: Buffer): Buffer[] {
     }
     if (current !== null) {
       // Unescape mboxo/mboxrd ">From " lines
-      current.push(line.startsWith(">From ") ? line.slice(1) : line);
+      current.push(/^>+From /.test(line) ? line.slice(1) : line);
     } else if (line.trim()) {
       // Fallback if file doesn't start with a "From " separator
       current = [line];
@@ -74,9 +75,9 @@ export function parseMboxMessages(mboxBuffer: Buffer): Buffer[] {
   }
 
   return messages
-    .map((m) => m.join("\r\n").trim())
+    .map((m) => m.join("\r\n").replace(/^[\r\n]+|[ \t\r\n]+$/g, ""))
     .filter(Boolean)
-    .map((raw) => Buffer.from(raw, "utf8"));
+    .map((raw) => Buffer.from(raw, "latin1"));
 }
 
 export interface ImportMessageOptions {

@@ -1,3 +1,4 @@
+import { removeMailbox } from "../account/remove-mailbox";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import type { DatabaseSync } from "node:sqlite";
@@ -334,18 +335,18 @@ export function scimUpdateUser(
   return toScimUserResource(updated);
 }
 
-export function scimDeleteUser(
+export async function scimDeleteUser(
   db: DatabaseSync,
   orgId: string,
   userId: string
-): boolean {
+): Promise<boolean> {
   const existing = db
     .prepare("SELECT email, role FROM users WHERE id = ? AND org_id = ?")
     .get(userId, orgId) as { email: string; role: string } | undefined;
   if (!existing) return false;
   if (isProtectedRole(existing.role)) throw new ScimProtectedError();
 
-  db.prepare("DELETE FROM users WHERE id = ? AND org_id = ?").run(userId, orgId);
+  await removeMailbox(db, userId);
   recordAuditEvent(db, {
     orgId,
     action: "scim.user.deleted",

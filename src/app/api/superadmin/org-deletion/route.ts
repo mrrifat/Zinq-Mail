@@ -71,7 +71,7 @@ export async function DELETE(req: NextRequest) {
   }
   const parsed = cancelSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Give a reason." }, { status: 400 });
-  const row = cancelOrgDeletion(getDb(), parsed.data.orgId);
+  const row = cancelOrgDeletion(getDb(), parsed.data.orgId, parsed.data.reason);
   if (!row) return NextResponse.json({ error: "Nothing to cancel" }, { status: 404 });
   recordPlatformAudit(req, actor, "org.delete_cancelled", parsed.data.orgId, { reason: parsed.data.reason });
   return NextResponse.json({ ok: true });

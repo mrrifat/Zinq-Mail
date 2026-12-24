@@ -1,3 +1,4 @@
+import { auditAdminAction } from "@/lib/admin-audit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
       const productId = getCreemProductId(planId, billing);
       if (!productId) throw new Error(`Plan ${planId} (${billing}) is not available yet`);
       await upgradeCreemSubscription(org.creem_subscription_id, productId);
+      auditAdminAction(db, user, req.headers, "billing.plan_changed", planId, { billing });
       return NextResponse.json({ changed: true });
     }
 

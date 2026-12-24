@@ -18,6 +18,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { getDatabaseDriver } from "../db";
 import { FREE_ORG_ID } from "../free/constants";
 import { getBlobStorage, type BlobStorage } from "../storage/blob";
+import { partKey } from "../mail/big-files";
+import { protectedBlobKey } from "../mail/protected-mail";
 
 export const ACCOUNT_DELETE_GRACE_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -221,7 +223,7 @@ function blobStores(): BlobStorage[] {
   return [getBlobStorage("us"), getBlobStorage("eu"), getBlobStorage()];
 }
 
-async function deleteBlob(key: string): Promise<void> {
+export async function deleteBlob(key: string): Promise<void> {
   for (const store of blobStores()) {
     try {
       await store.delete(key);
@@ -255,7 +257,7 @@ function userAddresses(db: DatabaseSync, email: string): { addresses: string[]; 
 export async function purgeUserData(
   db: DatabaseSync,
   userId: string,
-  opts: { retire?: boolean } = {}
+  opts: { retire?: boolean; keepTables?: string[] } = {}
 ): Promise<{ messages: number; blobs: number; addresses: string[] }> {
   ensureDeletionTables(db);
   const user = db.prepare("SELECT id, email, org_id FROM users WHERE id = ?").get(userId) as
@@ -297,9 +299,35 @@ export async function purgeUserData(
     blobs++;
   }
 
+  const kept = new Set([...KEEP_TABLES, ...(opts.keepTables ?? [])]);
+  // Files behind download links and password-protected emails.
+  if (!kept.has("big_files")) {
+    try {
+      const files = db.prepare("SELECT id, user_id, parts FROM big_files WHERE user_id = ?").all(userId) as Array<{
+        id: string;
+        user_id: string;
+        parts: number;
+      }>;
+      for (const file of files) for (let part = 0; part < file.parts; part++) await deleteBlob(partKey(file, part));
+    } catch {
+      // Table not created on this install yet.
+    }
+  }
+  if (!kept.has("protected_messages")) {
+    try {
+      const rows = db.prepare("SELECT id, user_id FROM protected_messages WHERE user_id = ?").all(userId) as Array<{
+        id: string;
+        user_id: string;
+      }>;
+      for (const row of rows) await deleteBlob(protectedBlobKey(row));
+    } catch {
+      // Table not created on this install yet.
+    }
+  }
+
   const msgIds = msgs.map((m) => m.id);
   for (const table of tablesWithColumn(db, "message_id")) {
-    if (KEEP_TABLES.has(table) || table === "messages") continue;
+    if (kept.has(table) || table === "messages") continue;
     for (let i = 0; i < msgIds.length; i += 200) {
       const chunk = msgIds.slice(i, i + 200);
       try {
@@ -310,7 +338,7 @@ export async function purgeUserData(
     }
   }
   for (const table of tablesWithColumn(db, "user_id")) {
-    if (KEEP_TABLES.has(table)) continue;
+    if (kept.has(table)) continue;
     try {
       db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
     } catch (err) {
