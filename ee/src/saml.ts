@@ -2,9 +2,7 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { SAML, ValidateInResponseTo, type CacheProvider, type Profile } from "@node-saml/node-saml";
 import type { SsoConfig } from "./sso";
-
-/** How long someone has to finish signing in at their company's login page. */
-export const SAML_REQUEST_TTL_MS = 10 * 60 * 1000;
+import { saveSsoRequest, SSO_REQUEST_TTL_MS, takeSsoRequest } from "./sso-requests";
 
 /** Our address for one organisation: the Entity ID, the metadata and where answers are posted. */
 export function samlEndpoint(appUrl: string, orgId: string): string {
@@ -30,28 +28,6 @@ export function parseCertificates(input: string): string[] | null {
   }
 }
 
-/** Requests we sent are kept in the database, so every server process can check the answer. */
-function saveRequest(db: DatabaseSync, orgId: string, id: string, value: string) {
-  const now = Math.floor(Date.now() / 1000);
-  db.prepare("DELETE FROM sso_requests WHERE expires_at < ?").run(now);
-  db.prepare("INSERT INTO sso_requests (id, org_id, value, expires_at) VALUES (?, ?, ?, ?)").run(
-    id,
-    orgId,
-    value,
-    now + SAML_REQUEST_TTL_MS / 1000
-  );
-}
-
-/** Takes a request out of the database, so the same answer sent twice can't pass twice. */
-function takeRequest(db: DatabaseSync, orgId: string, id: string): string | null {
-  const row = db
-    .prepare("SELECT value FROM sso_requests WHERE id = ? AND org_id = ? AND expires_at >= ?")
-    .get(id, orgId, Math.floor(Date.now() / 1000)) as { value: string } | undefined;
-  if (!row) return null;
-  const removed = db.prepare("DELETE FROM sso_requests WHERE id = ? AND org_id = ?").run(id, orgId);
-  return Number(removed.changes) > 0 ? row.value : null;
-}
-
 function samlFor(sso: SsoConfig, appUrl: string, requestId: string, cacheProvider: CacheProvider): SAML {
   const endpoint = samlEndpoint(appUrl, sso.org_id);
   const certs = parseCertificates(sso.certificate_pem);
@@ -70,7 +46,7 @@ function samlFor(sso: SsoConfig, appUrl: string, requestId: string, cacheProvide
     identifierFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
     acceptedClockSkewMs: 2 * 60 * 1000,
     validateInResponseTo: ValidateInResponseTo.always,
-    requestIdExpirationPeriodMs: SAML_REQUEST_TTL_MS,
+    requestIdExpirationPeriodMs: SSO_REQUEST_TTL_MS,
     cacheProvider,
     generateUniqueId: () => requestId,
   });
@@ -85,7 +61,7 @@ export async function startSamlLogin(
   const requestId = `_${crypto.randomBytes(20).toString("hex")}`;
   const saml = samlFor(sso, appUrl, requestId, {
     async saveAsync(key, value) {
-      saveRequest(db, sso.org_id, key, value);
+      saveSsoRequest(db, sso.org_id, key, value);
       return { value, createdAt: Date.now() };
     },
     getAsync: async () => null,
@@ -134,7 +110,7 @@ export async function finishSamlLogin(
   if (!requestId || samlInResponseTo(samlResponse) !== requestId) {
     throw new Error("The answer does not belong to this browser's sign-in");
   }
-  const sentAt = takeRequest(db, sso.org_id, requestId);
+  const sentAt = takeSsoRequest(db, sso.org_id, requestId);
   if (!sentAt) throw new Error("This sign-in was already used or expired");
   const saml = samlFor(sso, appUrl, requestId, {
     saveAsync: async () => null,

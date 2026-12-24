@@ -6,12 +6,14 @@ import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
 import { getClientIp } from "@/lib/rate-limit";
 import { recordAuditEvent } from "@ee/audit";
 import {
-  exportLegalHoldMessages,
   getRetentionPolicy,
+  liftLegalHold,
   saveRetentionPolicy,
 } from "@ee/retention";
 import { countExpiredMail } from "@/lib/mail/retention-sweep";
+import { LEGAL_EXPORT_PURPOSE } from "@/lib/mail/mailbox-export";
 import { logSecurityEvent } from "@/lib/security/events";
+import { signFlowToken } from "@/lib/security/login-flow";
 
 const retentionSchema = z.object({
   retainDays: z.number().int().min(1).max(36500),
@@ -98,7 +100,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
   }
 
-  const messages = exportLegalHoldMessages(db, orgId, email);
+  const { count } = db
+    .prepare("SELECT COUNT(*) AS count FROM messages WHERE user_id = ? AND COALESCE(shared_alias_id, '') = ''")
+    .get(target.id) as { count: number | string };
   const ip = getClientIp(req.headers);
 
   recordAuditEvent(db, {
@@ -107,7 +111,7 @@ export async function POST(req: NextRequest) {
     actorEmail: user.email,
     action: "retention.export",
     target: target.email,
-    metadata: { count: messages.length, reason },
+    metadata: { count: Number(count), reason },
     ip,
   });
   logSecurityEvent(db, {
@@ -115,25 +119,36 @@ export async function POST(req: NextRequest) {
     userId: target.id,
     actorEmail: user.email,
     type: "mail.legal_export",
-    detail: `${messages.length} messages. Reason: ${reason}`,
+    detail: `${Number(count)} messages. Reason: ${reason}`,
   });
 
-  const safeName = target.email.replace(/[^a-z0-9._-]+/gi, "_");
-  return new NextResponse(
-    JSON.stringify(
-      { exportedAt: new Date().toISOString(), mailbox: target.email, reason, messages },
-      null,
-      2
-    ),
-    {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Content-Disposition": `attachment; filename="zinq-legal-hold-${safeName}.json"`,
-        "Cache-Control": "no-store",
-      },
-    }
-  );
+  // The file can be many gigabytes, so the browser downloads it from a link
+  // that works for this owner only and for a few minutes.
+  const ticket = await signFlowToken(LEGAL_EXPORT_PURPOSE, { actorId: user.id, orgId, targetId: target.id }, 300);
+  return NextResponse.json({ count: Number(count), url: `/api/ee/retention/export?ticket=${encodeURIComponent(ticket)}` });
+}
+
+/**
+ * Lifts the hold. Needs no plan: a hold outlives a smaller or ended plan, so
+ * the organisation must always be able to end it.
+ */
+export async function DELETE(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user || !isAdminRole(user.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const orgId = user.org_id || "org-default";
+  const db = getDb();
+  const policy = liftLegalHold(db, orgId);
+  recordAuditEvent(db, {
+    orgId,
+    actorId: user.id,
+    actorEmail: user.email,
+    action: "retention.hold_lifted",
+    target: orgId,
+    ip: getClientIp(req.headers),
+  });
+  return NextResponse.json({ policy });
 }
 
 export async function PUT(req: NextRequest) {

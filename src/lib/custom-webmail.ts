@@ -1,6 +1,6 @@
 import dns from "node:dns/promises";
 import type { DatabaseSync } from "node:sqlite";
-import { canUseCompanyLook } from "./branding";
+import { planIncludesCompanyLook } from "./branding";
 import { isCloudEdition } from "./edition";
 import { isOwnSiteHost, SITE_URL } from "./marketing/site";
 
@@ -21,7 +21,8 @@ export function customWebmailOrg(db: DatabaseSync, rawHost: string | null | unde
   const row = db.prepare("SELECT org_id FROM domains WHERE lower(name) = ? AND verified = 1").get(domain) as
     | { org_id: string }
     | undefined;
-  return row && canUseCompanyLook(db, row.org_id) ? row.org_id : null;
+  // Keeps working after the plan ends: people still read their mail there.
+  return row && planIncludesCompanyLook(db, row.org_id) ? row.org_id : null;
 }
 
 /** Where customers point the CNAME. */

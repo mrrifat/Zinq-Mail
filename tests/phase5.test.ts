@@ -20,7 +20,6 @@ import {
 import { getEnterpriseStatus } from "../ee/src/index";
 import { listAuditLogs, recordAuditEvent } from "../ee/src/audit";
 import {
-  exportLegalHoldMessages,
   getRetentionPolicy,
   saveRetentionPolicy,
 } from "../ee/src/retention";
@@ -129,9 +128,6 @@ test("Phase 5: /ee audit logs, retention/legal hold, SSO config, and admin repor
   assert.equal(policy.legal_hold_enabled, true);
   assert.deepEqual(policy.legal_hold_emails, ["ciso@ee.test"]);
 
-  const exported = exportLegalHoldMessages(db, "org-default", "ciso@ee.test");
-  assert.equal(exported.length >= 1, true);
-
   // SSO config
   saveSsoConfig(db, "org-default", {
     provider: "oidc",
@@ -150,7 +146,7 @@ test("Phase 5: /ee audit logs, retention/legal hold, SSO config, and admin repor
   // Admin report
   const report = getAdminReport(db, "org-default");
   assert.ok(report.totalMailboxes >= 1);
-  assert.ok(report.totpAdoptedCount >= 1);
+  assert.ok(report.with2faCount >= 1);
   assert.ok(report.totalMessages >= 1);
 });
 

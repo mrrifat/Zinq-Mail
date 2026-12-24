@@ -109,8 +109,8 @@ test("the first paint of signed-in pages has the company colour and pure black",
 test("branding is kept per organisation and follows the plan", () => {
   const before = process.env.ZINQ_EDITION;
   const db = new DatabaseSync(":memory:");
-  db.exec("CREATE TABLE organisations (id TEXT PRIMARY KEY, name TEXT, plan_id TEXT)");
-  const add = db.prepare("INSERT INTO organisations VALUES (?, ?, ?)");
+  db.exec("CREATE TABLE organisations (id TEXT PRIMARY KEY, name TEXT, plan_id TEXT, billing_status TEXT DEFAULT 'active', trial_ends_at TEXT)");
+  const add = db.prepare("INSERT INTO organisations (id, name, plan_id) VALUES (?, ?, ?)");
   add.run("org-solo", "Solo Co", "solo");
   add.run("org-team", "Team Co", "team");
   add.run("org-biz", "Biz Co", "business");
@@ -150,8 +150,8 @@ test("branding is kept per organisation and follows the plan", () => {
 test("a company's own sign-in address needs a verified domain, the right plan and Zinq Cloud", async () => {
   const saved = { ...process.env };
   const db = new DatabaseSync(":memory:");
-  db.exec("CREATE TABLE organisations (id TEXT PRIMARY KEY, name TEXT, plan_id TEXT); CREATE TABLE domains (name TEXT, org_id TEXT, verified INTEGER)");
-  db.exec("INSERT INTO organisations VALUES ('biz','Biz','business'),('team','Team','team'),('ours','Zinq','enterprise')");
+  db.exec("CREATE TABLE organisations (id TEXT PRIMARY KEY, name TEXT, plan_id TEXT, billing_status TEXT DEFAULT 'active', trial_ends_at TEXT); CREATE TABLE domains (name TEXT, org_id TEXT, verified INTEGER)");
+  db.exec("INSERT INTO organisations (id, name, plan_id) VALUES ('biz','Biz','business'),('team','Team','team'),('ours','Zinq','enterprise')");
   db.exec("INSERT INTO domains VALUES ('biz.test','biz',1),('new.test','biz',0),('team.test','team',1),('zinqmail.com','ours',1)");
   try {
     process.env.ZINQ_EDITION = "cloud";

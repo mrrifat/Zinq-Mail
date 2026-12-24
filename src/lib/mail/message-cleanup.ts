@@ -1,11 +1,14 @@
 import type { DatabaseSync } from "node:sqlite";
 import { FREE_ORG_ID } from "../free/constants";
 import type { BlobStorage } from "../storage/blob";
-import { getEnterpriseStatus } from "@ee/index";
 import { getRetentionPolicy } from "@ee/retention";
 import { isCloudEdition } from "../edition";
 import { findWritableMessage } from "./message-access";
 
+/**
+ * True while this mailbox is on legal hold. Reads the saved switch only: a
+ * smaller or ended plan must not quietly end a hold.
+ */
 export function isMailboxUnderLegalHold(
   db: DatabaseSync,
   userId: string
@@ -16,13 +19,6 @@ export function isMailboxUnderLegalHold(
   if (!user) return false;
 
   const orgId = user.org_id || "org-default";
-  const org = db
-    .prepare("SELECT plan_id FROM organisations WHERE id = ?")
-    .get(orgId) as { plan_id?: string } | undefined;
-
-  const ee = getEnterpriseStatus({ cloudPlanId: org?.plan_id });
-  if (!ee.active || !ee.features.retentionHold) return false;
-
   const policy = getRetentionPolicy(db, orgId);
   if (!policy.legal_hold_enabled) return false;
   if (policy.legal_hold_emails.length === 0) return true;
@@ -34,10 +30,7 @@ export const LEGAL_HOLD_MAILBOX_MESSAGE =
 export const LEGAL_HOLD_ORG_MESSAGE =
   "A legal hold is on, so this organisation can't be deleted. Lift the hold in Admin > Enterprise first.";
 
-/**
- * True while an organisation keeps any mailbox on legal hold. Reads the saved
- * switch itself, not the plan: a plan that ended must not end the hold.
- */
+/** True while an organisation keeps any mailbox on legal hold, whatever its plan. */
 export function isOrgUnderLegalHold(db: DatabaseSync, orgId: string): boolean {
   return getRetentionPolicy(db, orgId).legal_hold_enabled;
 }

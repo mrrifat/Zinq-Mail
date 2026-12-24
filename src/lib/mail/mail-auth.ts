@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { getIndividualTier, TIER_LIMITS } from "../free/personal";
 import type { DatabaseSync } from "node:sqlite";
 import { hashPassword, verifyPassword } from "../auth";
+import { getOrgPlanTools } from "../ee-guard";
 import { getOrgSecurityPolicy, isIpAllowed } from "../security/org-policy";
 import { checkRateLimit, isRateLimited } from "../rate-limit";
 import { getSharedInboxMemberRole } from "./shared-inbox-settings";
@@ -31,6 +32,7 @@ const MAIL_AUTH_MAX_FAILS_PER_IP = 30;
 
 function orgEnforcesSso(db: DatabaseSync, orgId: string): boolean {
   try {
+    if (!getOrgPlanTools(orgId).features.samlSso) return false;
     const row = db
       .prepare("SELECT enabled, enforce_sso FROM sso_configs WHERE org_id = ?")
       .get(orgId) as { enabled: number; enforce_sso: number } | undefined;

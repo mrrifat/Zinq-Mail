@@ -1,10 +1,19 @@
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isHttps, keepOtherAccounts } from "@/lib/security/login-flow";
-import { activeSso, SAML_COOKIE, ssoAppUrl, ssoFailed } from "@/lib/security/sso-login";
+import {
+  activeSso,
+  moveSsoToApp,
+  OIDC_COOKIE,
+  requestHost,
+  SAML_COOKIE,
+  saveSsoBack,
+  ssoAppUrl,
+  ssoBack,
+  ssoFailed,
+} from "@/lib/security/sso-login";
+import { startOidcLogin } from "@ee/oidc";
 import { samlEndpoint, startSamlLogin } from "@ee/saml";
-import { discoverOidcEndpoints } from "@ee/sso";
 
 /** Sends the browser to the company's login page. */
 export async function GET(req: NextRequest) {
@@ -20,11 +29,19 @@ export async function GET(req: NextRequest) {
   if (!sso) return ssoFailed(req, "not_set_up");
 
   const appUrl = ssoAppUrl(req);
+  const params = req.nextUrl.searchParams;
+  // The provider's answer comes to our main address, and so must the cookie
+  // that proves this browser started. "back" is set once we moved there.
+  if (!params.has("back") && requestHost(req) !== new URL(appUrl).host) {
+    return moveSsoToApp(db, req, sso.org_id, domainName);
+  }
+  const back = ssoBack(db, sso.org_id, params.get("back"), params.get("proof"));
   const secure = isHttps(req);
   try {
     let res: NextResponse;
     if (sso.provider === "saml") {
       const { url, requestId } = await startSamlLogin(db, sso, appUrl);
+      saveSsoBack(db, sso.org_id, requestId, back);
       res = NextResponse.redirect(url, 303);
       res.cookies.set(SAML_COOKIE, requestId, {
         httpOnly: true,
@@ -36,16 +53,10 @@ export async function GET(req: NextRequest) {
         maxAge: 600,
       });
     } else {
-      const endpoints = await discoverOidcEndpoints(sso.issuer_url);
-      const state = crypto.randomBytes(16).toString("hex");
-      const authUrl = new URL(endpoints.authorization_endpoint);
-      authUrl.searchParams.set("client_id", sso.client_id);
-      authUrl.searchParams.set("redirect_uri", `${appUrl}/api/ee/sso/callback`);
-      authUrl.searchParams.set("response_type", "code");
-      authUrl.searchParams.set("scope", "openid email profile");
-      authUrl.searchParams.set("state", `${sso.org_id}:${state}`);
-      res = NextResponse.redirect(authUrl.toString(), 303);
-      res.cookies.set("zinq_sso_state", state, {
+      const { url, state } = await startOidcLogin(db, sso, appUrl);
+      saveSsoBack(db, sso.org_id, state, back);
+      res = NextResponse.redirect(url, 303);
+      res.cookies.set(OIDC_COOKIE, state, {
         httpOnly: true,
         secure,
         sameSite: "lax",
@@ -59,6 +70,6 @@ export async function GET(req: NextRequest) {
     return res;
   } catch (err) {
     console.error(`[sso] could not start for org ${sso.org_id}:`, err instanceof Error ? err.message : err);
-    return ssoFailed(req, "provider");
+    return ssoFailed(req, "provider", back);
   }
 }

@@ -21,7 +21,7 @@ interface PlanOption {
 /** What a plan adds besides size. Keep in step with BRANDING_PLANS and getEnterpriseStatus. */
 const PLAN_EXTRAS: Partial<Record<PlanOption["id"], string[]>> = {
   business: ["Your own logo and colour, also on invites and booking pages", "Sign in at mail.yourcompany.com", "One company signature for everyone", "Usage reports"],
-  scale: ["Everything in Business", "Single sign-on", "Audit log", "Retention and legal hold", "Security reports"],
+  scale: ["Everything in Business", "Single sign-on", "Full audit log with download", "Retention and legal hold", "Security reports"],
 };
 
 interface BillingInfo {

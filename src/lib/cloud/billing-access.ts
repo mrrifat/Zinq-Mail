@@ -63,19 +63,31 @@ function parseTime(value: string | null | undefined): number | null {
   return Number.isFinite(t) ? t : null;
 }
 
+/**
+ * True once a trial or paid plan is over. The plan's extras (company look,
+ * single sign-on settings, automatic deletion, reports) stop then; a failed
+ * payment that may still go through doesn't count.
+ */
+export function planHasEnded(db: DatabaseSync, orgId: string): boolean {
+  if (!isCloudEdition() || !orgId || orgId === PLATFORM_ORG) return false;
+  const { state } = billingAccess(db, orgId);
+  return state === "canceled" || state === "trial_expired";
+}
+
+const OPEN_ACCESS: OrgBillingAccess = {
+  state: "exempt",
+  canSend: true,
+  canGrow: true,
+  trialDaysLeft: null,
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+  billingCycle: null,
+  message: null,
+};
+
 export function getOrgBillingAccess(db: DatabaseSync, orgId: string): OrgBillingAccess {
-  const open: OrgBillingAccess = {
-    state: "exempt",
-    canSend: true,
-    canGrow: true,
-    trialDaysLeft: null,
-    currentPeriodEnd: null,
-    cancelAtPeriodEnd: false,
-    billingCycle: null,
-    message: null,
-  };
-  if (!isCloudEdition() || !orgId || orgId === PLATFORM_ORG) return open;
-  const access = billingAccess(db, orgId, open);
+  if (!isCloudEdition() || !orgId || orgId === PLATFORM_ORG) return { ...OPEN_ACCESS };
+  const access = billingAccess(db, orgId);
   const orgStatus = db.prepare("SELECT status FROM organisations WHERE id = ?").get(orgId) as { status?: string } | undefined;
   if (orgStatus?.status === "suspended") {
     return {
@@ -97,11 +109,11 @@ export function getOrgBillingAccess(db: DatabaseSync, orgId: string): OrgBilling
   return access;
 }
 
-function billingAccess(db: DatabaseSync, orgId: string, open: OrgBillingAccess): OrgBillingAccess {
+function billingAccess(db: DatabaseSync, orgId: string): OrgBillingAccess {
   const org = db
     .prepare("SELECT billing_status, trial_ends_at FROM organisations WHERE id = ?")
     .get(orgId) as { billing_status: string | null; trial_ends_at: string | null } | undefined;
-  if (!org) return open;
+  if (!org) return { ...OPEN_ACCESS };
 
   ensureBillingTables(db);
   const extra = db

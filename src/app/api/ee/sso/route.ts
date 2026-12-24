@@ -6,7 +6,8 @@ import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
 import { getClientIp } from "@/lib/rate-limit";
 import { recordAuditEvent } from "@ee/audit";
 import { parseCertificates } from "@ee/saml";
-import { getSsoConfig, saveSsoConfig } from "@ee/sso";
+import { discoverOidc } from "@ee/oidc";
+import { getSsoConfig, saveSsoConfig, turnOffSso } from "@ee/sso";
 
 const httpUrlOrEmpty = z
   .string()
@@ -89,6 +90,20 @@ export async function PUT(req: NextRequest) {
     if (!verified) {
       return NextResponse.json({ error: "Verify your domain first, then turn this on." }, { status: 400 });
     }
+    if (parsed.data.provider === "oidc") {
+      try {
+        await discoverOidc(parsed.data.issuerUrl);
+      } catch (err) {
+        console.error(`[sso] issuer check failed for org ${orgId}:`, err instanceof Error ? err.message : err);
+        return NextResponse.json(
+          {
+            error:
+              "We can't read your login provider's settings at that issuer URL. Copy it exactly as your provider shows it. For Microsoft, use the address with your own tenant ID, not \"common\".",
+          },
+          { status: 400 }
+        );
+      }
+    }
   }
 
   const saved = saveSsoConfig(db, orgId, {
@@ -115,4 +130,28 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({
     sso: { ...saved, client_secret: saved.client_secret ? "••••••••" : "" },
   });
+}
+
+/**
+ * Turns the company login off. Needs no plan: it keeps working for sign-in
+ * after a plan ends, so an owner must always be able to stop it.
+ */
+export async function DELETE(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user || user.role !== "owner") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const orgId = user.org_id || "org-default";
+  const db = getDb();
+  turnOffSso(db, orgId);
+  recordAuditEvent(db, {
+    orgId,
+    actorId: user.id,
+    actorEmail: user.email,
+    action: "sso.updated",
+    target: getSsoConfig(db, orgId).provider,
+    metadata: { enabled: false },
+    ip: getClientIp(req.headers),
+  });
+  return NextResponse.json({ ok: true });
 }

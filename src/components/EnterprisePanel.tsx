@@ -8,15 +8,17 @@ import {
   Lock,
   KeyRound,
   Download,
-  BarChart3,
 } from "lucide-react";
 import { sendRequest } from "@/lib/client-request";
+import { AuditLogCard, type AuditRow } from "./AuditLogCard";
+import { SecurityReportCard, type SecurityReport, type SignInRiskRow } from "./SecurityReportCard";
 
 interface EeStatusPayload {
   status: {
     active: boolean;
     plan: "community" | "pro" | "enterprise";
     reason?: string;
+    planEnded?: boolean;
     license?: {
       org: string;
       tier: string;
@@ -24,24 +26,12 @@ interface EeStatusPayload {
       expiresAt: string;
     };
   };
-  report?: {
-    totalMailboxes: number;
-    activeMailboxes: number;
-    suspendedMailboxes: number;
-    totpAdoptedCount: number;
-    totpAdoptionPct: number;
-    totalStorageUsedBytes: number;
-    totalMessages: number;
-    outboundLast7Days: number;
-  };
-  auditLogs?: Array<{
-    id: string;
-    actor_email: string;
-    action: string;
-    target: string;
-    ip: string;
-    created_at: string;
-  }>;
+  /** Without a plan for it: what is still on and can be turned off. */
+  stillOn?: { legalHold: boolean; sso: boolean; canTurnOffSso: boolean };
+  report?: SecurityReport;
+  signInRisks?: SignInRiskRow[];
+  auditLogs?: AuditRow[];
+  auditTotal?: number;
   retention?: {
     retain_days: number;
     auto_delete: boolean;
@@ -187,19 +177,30 @@ export function EnterprisePanel({
         onNotify(out.error || "Export failed");
         return;
       }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
+      const { url, count } = (await res.json()) as { url: string; count: number };
       const a = document.createElement("a");
       a.href = url;
-      a.download = `zinq-legal-hold-${exportEmail.trim().toLowerCase()}.json`;
+      a.download = "";
       a.click();
-      URL.revokeObjectURL(url);
       setExportOpen(false);
       setExportReason("");
-      onNotify("Export downloaded. It is recorded in the audit log and the person's security log.");
+      onNotify(
+        `Downloading ${Number(count).toLocaleString()} emails. The export is recorded in the audit log and the person's security log.`
+      );
     } finally {
       setExporting(false);
     }
+  }
+
+  async function turnOff(what: "legalHold" | "sso") {
+    const res = await sendRequest(what === "sso" ? "/api/ee/sso" : "/api/ee/retention", { method: "DELETE" });
+    if (!res.ok) {
+      const out = await res.json().catch(() => ({}));
+      onNotify(out.error || "Could not turn it off");
+      return;
+    }
+    setData((d) => (d?.stillOn ? { ...d, stillOn: { ...d.stillOn, [what]: false } } : d));
+    onNotify(what === "sso" ? "Company sign-in is off. Everyone uses their Zinq Mail password again." : "Legal hold lifted");
   }
 
   async function saveSso(e: React.FormEvent) {
@@ -237,44 +238,86 @@ export function EnterprisePanel({
   if (!data?.status.active) {
     const features = [
       ["Single sign-on", "People sign in with your company login, for example Okta or Microsoft Entra (SAML or OIDC)."],
-      ["Audit log", "Every admin change: who did what, and when."],
+      ["Full audit log", "Every admin change, who did it and when, all the way back and as a CSV download."],
       ["Retention and legal hold", "Keep mail for a set time, and stop it from being deleted during a dispute."],
-      ["Security reports", "2FA coverage, risky sign-ins and storage per team."],
+      ["Security reports", "2FA coverage, risky sign-ins and storage per mailbox."],
     ];
+    const ended = Boolean(data?.status.planEnded);
+    const stillOn = data?.stillOn;
+    const leftovers = [
+      stillOn?.legalHold && {
+        what: "legalHold" as const,
+        title: "Legal hold is still on",
+        text: "Held mail and mailboxes can't be deleted until you lift it. You can only turn it on again with a plan that includes it.",
+        button: "Lift legal hold",
+      },
+      stillOn?.sso && {
+        what: "sso" as const,
+        title: "Company sign-in is still on",
+        text: "It keeps working so people can read their mail. If you turn it off, they sign in with their Zinq Mail password.",
+        button: stillOn.canTurnOffSso ? "Turn off" : "",
+      },
+    ].filter((x) => !!x);
     return (
-      <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]">
-        <div className="p-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--env-border-subtle)]">
-          <div className="flex items-center gap-3">
-            <span className="h-10 w-10 rounded-xl bg-[var(--sl-muted)] grid place-items-center">
-              <Lock className="h-5 w-5 text-[var(--env-muted)]" strokeWidth={1.75} />
-            </span>
-            <div>
-              <h2 className="text-[17px] font-semibold">Not included in your plan</h2>
-              <p className="text-[13px] text-[var(--env-muted)]">
-                {edition === "cloud"
-                  ? "These come with the Scale and Enterprise plans."
-                  : "Self-hosted servers turn these on with a Zinq Enterprise license key (ZINQ_EE_LICENSE_KEY)."}
-              </p>
+      <div className="space-y-4">
+        {leftovers.map((x) => (
+          <div
+            key={x.what}
+            className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-5 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="min-w-0 max-w-xl">
+              <h2 className="text-[15px] font-semibold">{x.title}</h2>
+              <p className="mt-1 text-[13px] text-[var(--env-muted)]">{x.text}</p>
             </div>
+            {x.button && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(`${x.button}? ${x.text}`)) void turnOff(x.what);
+                }}
+                className="h-10 px-4 rounded-full border border-[var(--env-card-border)] text-[13px] font-semibold cursor-pointer"
+              >
+                {x.button}
+              </button>
+            )}
           </div>
-          {edition === "cloud" && onSeePlans && (
-            <button
-              type="button"
-              onClick={onSeePlans}
-              className="inline-flex items-center h-10 px-4 rounded-full bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-[var(--env-text)] text-[13px] font-semibold cursor-pointer"
-            >
-              See plans
-            </button>
-          )}
+        ))}
+        <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]">
+          <div className="p-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--env-border-subtle)]">
+            <div className="flex items-center gap-3">
+              <span className="h-10 w-10 rounded-xl bg-[var(--sl-muted)] grid place-items-center">
+                <Lock className="h-5 w-5 text-[var(--env-muted)]" strokeWidth={1.75} />
+              </span>
+              <div>
+                <h2 className="text-[17px] font-semibold">{ended ? "Your plan has ended" : "Not included in your plan"}</h2>
+                <p className="text-[13px] text-[var(--env-muted)]">
+                  {ended
+                    ? "Choose a plan to use these again. Your settings are kept until then."
+                    : edition === "cloud"
+                    ? "These come with the Scale and Enterprise plans."
+                    : "Self-hosted servers turn these on with a Zinq Enterprise license key (ZINQ_EE_LICENSE_KEY)."}
+                </p>
+              </div>
+            </div>
+            {edition === "cloud" && onSeePlans && (
+              <button
+                type="button"
+                onClick={onSeePlans}
+                className="inline-flex items-center h-10 px-4 rounded-full bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-[var(--env-text)] text-[13px] font-semibold cursor-pointer"
+              >
+                See plans
+              </button>
+            )}
+          </div>
+          <ul className="grid sm:grid-cols-2">
+            {features.map(([title, text]) => (
+              <li key={title} className="p-5 border-b sm:odd:border-r border-[var(--env-border-subtle)]">
+                <div className="text-[14px] font-semibold">{title}</div>
+                <p className="mt-1 text-[13px] text-[var(--env-muted)]">{text}</p>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="grid sm:grid-cols-2">
-          {features.map(([title, text]) => (
-            <li key={title} className="p-5 border-b sm:odd:border-r border-[var(--env-border-subtle)]">
-              <div className="text-[14px] font-semibold">{title}</div>
-              <p className="mt-1 text-[13px] text-[var(--env-muted)]">{text}</p>
-            </li>
-          ))}
-        </ul>
       </div>
     );
   }
@@ -300,30 +343,7 @@ export function EnterprisePanel({
         </div>
       </div>
 
-      {/* Admin Report */}
-      {data.report && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            ["Mailboxes", `${data.report.activeMailboxes} / ${data.report.totalMailboxes}`],
-            ["2FA Adoption", `${data.report.totpAdoptionPct}% (${data.report.totpAdoptedCount})`],
-            ["Total Messages", String(data.report.totalMessages)],
-            ["Outbound (7d)", String(data.report.outboundLast7Days)],
-          ].map(([label, val]) => (
-            <div
-              key={label}
-              className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-4"
-            >
-              <div className="text-[11px] text-[var(--env-muted)] flex items-center gap-1.5">
-                <BarChart3 className="h-3 w-3" />
-                {label}
-              </div>
-              <div className="text-lg font-semibold mt-1">
-                {val}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {data.report && <SecurityReportCard report={data.report} risks={data.signInRisks || []} />}
 
       {/* SAML / OIDC SSO */}
       <form
@@ -451,7 +471,7 @@ export function EnterprisePanel({
             <FileText className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
             Retention &amp; Legal Hold
           </div>
-<button
+          <button
             type="button"
             onClick={() => setExportOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer"
@@ -464,8 +484,9 @@ export function EnterprisePanel({
         {exportOpen && (
           <div className="rounded-xl border border-[var(--env-card-border)] p-3 space-y-2">
             <p className="text-[11px] text-[var(--env-muted)]">
-              Owners only. Legal hold must be on and cover this mailbox. Shared inbox mail is
-              not included. The export and your reason are saved in the audit log, and the
+              Owners only. Legal hold must be on and cover this mailbox. You get every email with its attachments,
+              deleted mail included, as an MBOX file that mail apps can open. Shared inbox mail is not included, and
+              mail locked with zero-knowledge encryption stays locked. The export and your reason are saved in the audit log, and the
               person sees it in their security log.
             </p>
             <div className="grid sm:grid-cols-2 gap-2">
@@ -493,7 +514,7 @@ export function EnterprisePanel({
                 disabled={exporting || !exportEmail.trim() || exportReason.trim().length < 10}
                 className="px-3 py-1.5 rounded-full border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {exporting ? "Exporting..." : "Download export"}
+                {exporting ? "Preparing..." : "Download export"}
               </button>
             </div>
           </div>
@@ -592,32 +613,7 @@ export function EnterprisePanel({
         </div>
       </form>
 
-      {/* Audit Logs */}
-      <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] overflow-hidden">
-        <div className="px-5 py-3 border-b border-[var(--env-card-border)] text-[12px] font-medium text-[var(--env-muted)]">
-          Audit Log ({data.auditLogs?.length || 0})
-        </div>
-        <div className="divide-y divide-[var(--env-card-border)] max-h-72 overflow-y-auto text-xs">
-          {(data.auditLogs || []).map((log) => (
-            <div key={log.id} className="px-5 py-2.5 flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <span className="font-mono font-semibold">{log.action}</span>
-                <span className="text-[var(--env-muted)] ml-2">
-                  {log.actor_email || "system"} → {log.target || "-"}
-                </span>
-              </div>
-              <span className="font-mono text-[11px] text-[var(--env-muted)] shrink-0">
-                {log.created_at}
-              </span>
-            </div>
-          ))}
-          {(!data.auditLogs || data.auditLogs.length === 0) && (
-            <div className="p-6 text-center text-[var(--env-muted)]">
-              No audit events recorded yet.
-            </div>
-          )}
-        </div>
-      </div>
+      <AuditLogCard first={data.auditLogs || []} total={data.auditTotal || 0} onNotify={onNotify} />
     </div>
   );
 }

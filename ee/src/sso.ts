@@ -1,5 +1,4 @@
 import type { DatabaseSync } from "node:sqlite";
-import { assertPublicHost } from "../../src/lib/ssrf";
 
 export interface SsoConfig {
   org_id: string;
@@ -91,20 +90,7 @@ export function saveSsoConfig(
   return getSsoConfig(db, orgId);
 }
 
-export async function discoverOidcEndpoints(issuerUrl: string): Promise<{
-  authorization_endpoint: string;
-  token_endpoint: string;
-  userinfo_endpoint?: string;
-}> {
-  assertPublicHost(issuerUrl);
-  const base = issuerUrl.replace(/\/+$/, "");
-  const res = await fetch(`${base}/.well-known/openid-configuration`);
-  if (!res.ok) {
-    throw new Error(`OIDC discovery failed (${res.status})`);
-  }
-  return (await res.json()) as {
-    authorization_endpoint: string;
-    token_endpoint: string;
-    userinfo_endpoint?: string;
-  };
+/** Turns the company login off and keeps its settings. */
+export function turnOffSso(db: DatabaseSync, orgId: string): void {
+  db.prepare("UPDATE sso_configs SET enabled = 0, updated_at = datetime('now') WHERE org_id = ?").run(orgId);
 }

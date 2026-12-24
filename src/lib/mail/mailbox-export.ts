@@ -4,6 +4,9 @@ import { getZkPayloads } from "../crypto/zk";
 import type { BlobStorage } from "../storage/blob";
 import { getRawMessageBuffer, messageDate, type StoredMessageRow } from "./imap-store";
 
+/** Marks the short-lived link for a legal hold export. */
+export const LEGAL_EXPORT_PURPOSE = "legal-export";
+
 const LOCKED_NOTE =
   "This email is locked with your zero-knowledge key, so Zinq Mail can't read it and the copy in this file stays locked too. " +
   "The attached files are the encrypted email. For a readable copy, turn off zero-knowledge mode in Settings > Security and download your mailbox again.";
@@ -51,13 +54,19 @@ export function toMboxEntry(raw: Buffer, from: string, date: Date, folder: strin
 /**
  * The person's whole mailbox as an mbox file, one email at a time: the
  * original where we have it, otherwise rebuilt with its formatting and
- * attachments. Deleted mail and shared inboxes are left out.
+ * attachments. Shared inboxes are left out, and so is deleted mail unless
+ * `includeTrash` is set (a legal hold export has to have everything).
  */
-export async function* exportMailbox(db: DatabaseSync, blob: BlobStorage, userId: string): AsyncGenerator<Buffer> {
+export async function* exportMailbox(
+  db: DatabaseSync,
+  blob: BlobStorage,
+  userId: string,
+  { includeTrash = false }: { includeTrash?: boolean } = {}
+): AsyncGenerator<Buffer> {
   const ids = db
     .prepare(
       `SELECT id FROM messages
-       WHERE user_id = ? AND folder <> 'trash' AND COALESCE(shared_alias_id, '') = ''
+       WHERE user_id = ? ${includeTrash ? "" : "AND folder <> 'trash'"} AND COALESCE(shared_alias_id, '') = ''
        ORDER BY created_at ASC`
     )
     .all(userId) as Array<{ id: string }>;
@@ -69,4 +78,31 @@ export async function* exportMailbox(db: DatabaseSync, blob: BlobStorage, userId
     const raw = locked ? await lockedMessage(db, blob, msg, locked) : await getRawMessageBuffer(db, blob, msg, { original: true });
     yield toMboxEntry(raw, msg.from_email, messageDate(msg), msg.folder);
   }
+}
+
+/** The export as a download, sent email by email so a large mailbox never has to fit in memory. */
+export function mailboxDownload(entries: AsyncGenerator<Buffer>, filename: string, label: string): Response {
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const next = await entries.next();
+        if (next.done) controller.close();
+        else controller.enqueue(new Uint8Array(next.value));
+      } catch (err) {
+        // Break the download off: a short file must not pass for a complete one.
+        console.error(`[export] stopped for ${label}:`, err instanceof Error ? err.message : err);
+        controller.error(err);
+      }
+    },
+    async cancel() {
+      await entries.return(undefined);
+    },
+  });
+  return new Response(body, {
+    headers: {
+      "Content-Type": "application/mbox",
+      "Content-Disposition": `attachment; filename="${filename.replace(/[^a-z0-9._-]+/gi, "_")}"`,
+      "Cache-Control": "no-store",
+    },
+  });
 }

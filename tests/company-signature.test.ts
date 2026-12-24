@@ -23,11 +23,11 @@ const sig: CompanySignature = { text: signatureText(design), design, onReplies: 
 function world() {
   const db = new DatabaseSync(":memory:");
   db.exec(`
-    CREATE TABLE organisations (id TEXT PRIMARY KEY, name TEXT, plan_id TEXT);
+    CREATE TABLE organisations (id TEXT PRIMARY KEY, name TEXT, plan_id TEXT, billing_status TEXT DEFAULT 'active', trial_ends_at TEXT);
     CREATE TABLE users (id TEXT PRIMARY KEY, org_id TEXT, email TEXT, name TEXT, status TEXT, storage_used_bytes INTEGER, storage_quota_bytes INTEGER);
     CREATE TABLE aliases (id TEXT, address TEXT, type TEXT);
     CREATE TABLE messages (id TEXT, user_id TEXT, folder TEXT, from_email TEXT, created_at TEXT, shared_alias_id TEXT);
-    INSERT INTO organisations VALUES ('biz','Biz Co','business'),('team','Team Co','team');
+    INSERT INTO organisations (id, name, plan_id) VALUES ('biz','Biz Co','business'),('team','Team Co','team');
     INSERT INTO users VALUES ('ana','biz','ana@biz.test','Ana Reyes','active',90,100),('bo','biz','bo@biz.test','Bo','active',10,0),('tim','team','tim@team.test','Tim','active',1,100);
   `);
   return db;

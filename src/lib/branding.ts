@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { planHasEnded } from "./cloud/billing-access";
 import type { CompanyBranding } from "./company-look";
 import { isCloudEdition } from "./edition";
 import { FREE_ORG_ID } from "./free/constants";
@@ -143,8 +144,14 @@ export const BRANDING_PLANS: ReadonlySet<string> = new Set(["business", "scale",
  * Whether the app may show this organisation's logo and colour. Self-hosted
  * installs always can; Zinq Free and Personal users share one organisation, so never.
  * Uploading a logo for sender pictures and BIMI stays open to every plan.
+ * Stops when the plan has ended.
  */
 export function canUseCompanyLook(db: DatabaseSync, orgId: string | null | undefined): boolean {
+  return Boolean(orgId) && planIncludesCompanyLook(db, orgId) && !planHasEnded(db, orgId!);
+}
+
+/** The same without looking at whether the plan has ended. */
+export function planIncludesCompanyLook(db: DatabaseSync, orgId: string | null | undefined): boolean {
   if (!orgId || orgId === FREE_ORG_ID) return false;
   if (!isCloudEdition()) return true;
   const row = db.prepare("SELECT plan_id FROM organisations WHERE id = ?").get(orgId) as

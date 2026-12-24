@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { isHttps } from "@/lib/security/login-flow";
-import { activeSso, completeSsoLogin, SAML_COOKIE, ssoAppUrl, ssoFailed } from "@/lib/security/sso-login";
+import { activeSso, finishSso, SAML_COOKIE, ssoAppUrl, ssoFailed, takeSsoBack } from "@/lib/security/sso-login";
 import { finishSamlLogin, samlEndpoint, samlInResponseTo, samlMetadata } from "@ee/saml";
 
 const MAX_RESPONSE_CHARS = 400_000;
@@ -45,13 +45,14 @@ export async function POST(req: NextRequest, { params }: Context) {
     return ssoFailed(req, "expired");
   }
 
+  const back = takeSsoBack(db, orgId, requestId);
   let res: NextResponse;
   try {
     const emails = await finishSamlLogin(db, sso, appUrl, samlResponse, requestId);
-    res = await completeSsoLogin(db, req, orgId, emails, "saml");
+    res = await finishSso(db, req, orgId, emails, "saml", back);
   } catch (err) {
     console.error(`[sso] SAML answer refused for org ${orgId}:`, err instanceof Error ? err.message : err);
-    res = ssoFailed(req, "refused");
+    res = ssoFailed(req, "refused", back);
   }
   const secure = isHttps(req);
   res.cookies.set(SAML_COOKIE, "", {

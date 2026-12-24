@@ -42,26 +42,28 @@ export function recordAuditEvent(
   return id;
 }
 
+/** Rows shown at a time. */
+export const AUDIT_PAGE = 100;
+
+export function countAuditLogs(db: DatabaseSync, orgId: string): number {
+  const row = db.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE org_id = ?").get(orgId) as { n: number | string };
+  return Number(row.n);
+}
+
+/** Newest first. `offset` skips rows that are already shown. */
 export function listAuditLogs(
   db: DatabaseSync,
   orgId: string,
-  opts?: { limit?: number; action?: string }
+  opts: { limit?: number; offset?: number; action?: string } = {}
 ): AuditLogRow[] {
-  const limit = Math.min(500, Math.max(1, opts?.limit || 100));
-  if (opts?.action) {
-    return db
-      .prepare(
-        `SELECT * FROM audit_logs
-         WHERE org_id = ? AND action = ?
-         ORDER BY created_at DESC LIMIT ?`
-      )
-      .all(orgId, opts.action, limit) as unknown as AuditLogRow[];
-  }
+  const limit = Math.min(1000, Math.max(1, opts.limit || AUDIT_PAGE));
+  const params: Array<string | number> = [orgId];
+  if (opts.action) params.push(opts.action);
   return db
     .prepare(
       `SELECT * FROM audit_logs
-       WHERE org_id = ?
-       ORDER BY created_at DESC LIMIT ?`
+       WHERE org_id = ? ${opts.action ? "AND action = ?" : ""}
+       ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
     )
-    .all(orgId, limit) as unknown as AuditLogRow[];
+    .all(...params, limit, Math.max(0, opts.offset || 0)) as unknown as AuditLogRow[];
 }
