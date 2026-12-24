@@ -1587,7 +1587,13 @@
       "guestCancelledOwnerSubject": "Cancelled: {title} with {guestName}",
       "guestCancelledOwnerBody": "{guestName} cancelled their booking. It's gone from your calendar.",
       "guestCancelledSubject": "Cancelled: {title} with {owner}",
-      "guestCancelledBody": "Hi {guestName}, your booking with {owner} is cancelled."
+      "guestCancelledBody": "Hi {guestName}, your booking with {owner} is cancelled.",
+      "reminderSubjectHour": "Starting soon: {title} with {owner}",
+      "reminderSubjectDay": "Reminder: {title} with {owner}",
+      "reminderBodyHour": "Hi {guestName}, your meeting with {owner} starts in about an hour.",
+      "reminderBodyDays": "Hi {guestName}, a reminder of your meeting with {owner}.",
+      "newNextBookings": "It's in your calendar. You can cancel it on your booking page, and they can move or cancel it with the link in their email. To reach them, reply to this email.",
+      "seeBookings": "See your bookings"
     },
     "sendingPause": {
       "kindManual": "Sending is paused",

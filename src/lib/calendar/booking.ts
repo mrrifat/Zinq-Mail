@@ -133,6 +133,11 @@ function ensureTable(db: DatabaseSync) {
       cancelled_at TEXT NOT NULL DEFAULT ''
     )`
   ).run();
+  // Guest reminders: hours before the meeting per type, and which ones a booking already got.
+  const typeCols = (db.prepare("PRAGMA table_info(booking_types)").all() as Array<{ name: string }>).map((c) => c.name);
+  if (!typeCols.includes("reminders")) db.exec("ALTER TABLE booking_types ADD COLUMN reminders TEXT NOT NULL DEFAULT '[24]'");
+  const entryCols = (db.prepare("PRAGMA table_info(booking_entries)").all() as Array<{ name: string }>).map((c) => c.name);
+  if (!entryCols.includes("reminded")) db.exec("ALTER TABLE booking_entries ADD COLUMN reminded TEXT NOT NULL DEFAULT '[]'");
   readyDbs.add(db);
 }
 
@@ -354,6 +359,8 @@ export interface BookingRequest {
   phone?: string;
   /** Moving a booking keeps the guest's change-or-cancel link. */
   keepToken?: string;
+  /** Moving a booking keeps its video room, so the link the guest saved still works. */
+  keepLocation?: string;
 }
 
 /**
@@ -387,7 +394,7 @@ export function bookSlot(
   if (page.type?.locationKind === "phone" && !/^\+?[0-9 ()./-]{6,40}$/.test(phone)) {
     return { ok: false, error: "Please enter a phone number we can call.", status: 400 };
   }
-  const location = meetingLocation(page.type, phone);
+  const location = req.keepLocation || meetingLocation(page.type, phone);
   const startMs = new Date(req.startAt).getTime();
   const startIso = Number.isFinite(startMs) ? new Date(startMs).toISOString() : "";
   if (!startIso || !listFreeSlots(db, page, now).includes(startIso)) {
@@ -499,6 +506,8 @@ export function cancelBooking(db: DatabaseSync, userId: string, id: string, now 
 export const BOOKING_LOCATION_KINDS = ["", "video", "phone", "place", "custom"] as const;
 export type BookingLocationKind = (typeof BOOKING_LOCATION_KINDS)[number];
 export const BOOKING_MAX_QUESTIONS = 5;
+/** When guests can be reminded, in hours before the meeting. */
+export const BOOKING_REMINDER_HOURS = [1, 24, 48] as const;
 
 export interface BookingQuestion {
   label: string;
@@ -518,6 +527,8 @@ export interface BookingType {
   /** Most bookings of this type on one day; 0 = no limit. */
   maxPerDay: number;
   enabled: boolean;
+  /** Reminder emails to the guest, in hours before the meeting. */
+  reminders: number[];
 }
 
 interface TypeRow {
@@ -531,6 +542,7 @@ interface TypeRow {
   questions: string;
   max_per_day: number | string;
   enabled: number | string;
+  reminders?: string | null;
 }
 
 function toType(r: TypeRow): BookingType {
@@ -547,6 +559,7 @@ function toType(r: TypeRow): BookingType {
       .map((q) => ({ label: q.label, required: Boolean(q.required) })),
     maxPerDay: Number(r.max_per_day || 0),
     enabled: Number(r.enabled) === 1,
+    reminders: cleanReminders(parseList(r.reminders ?? "[24]")),
   };
 }
 
@@ -567,6 +580,10 @@ export function listBookingTypes(db: DatabaseSync, userId: string): BookingType[
     Number(page.duration_min) || 30
   );
   return listBookingTypes(db, userId);
+}
+
+function cleanReminders(list: unknown[]): number[] {
+  return [...new Set(list.map(Number))].filter((h) => (BOOKING_REMINDER_HOURS as readonly number[]).includes(h)).sort((a, b) => b - a);
 }
 
 function typeSlugFrom(title: string, taken: string[]): string {
@@ -593,6 +610,7 @@ export interface BookingTypeInput {
   questions?: Array<{ label: string; required?: boolean }>;
   maxPerDay?: number;
   enabled?: boolean;
+  reminders?: number[];
 }
 
 /** Adds a meeting type (no id) or changes one. maxTypes comes from the person's plan. */
@@ -636,15 +654,16 @@ export function saveBookingType(
   const enabled = input.enabled === false ? 0 : 1;
   if (!enabled && types.filter((t) => t.enabled && t.id !== id).length === 0) return bad("Keep at least one meeting type on.");
   const intro = (input.intro || "").replace(/\r/g, "").trim().slice(0, 300);
-  const values = [slug, title, input.durationMin, intro, kind, locationValue, JSON.stringify(questions), maxPerDay, enabled];
+  const reminders = cleanReminders(input.reminders ?? current?.reminders ?? [24]);
+  const values = [slug, title, input.durationMin, intro, kind, locationValue, JSON.stringify(questions), maxPerDay, enabled, JSON.stringify(reminders)];
   const typeId = current?.id || crypto.randomUUID();
   if (current) {
     db.prepare(
-      "UPDATE booking_types SET slug = ?, title = ?, duration_min = ?, intro = ?, location_kind = ?, location_value = ?, questions = ?, max_per_day = ?, enabled = ? WHERE id = ?"
+      "UPDATE booking_types SET slug = ?, title = ?, duration_min = ?, intro = ?, location_kind = ?, location_value = ?, questions = ?, max_per_day = ?, enabled = ?, reminders = ? WHERE id = ?"
     ).run(...values, typeId);
   } else {
     db.prepare(
-      "INSERT INTO booking_types (slug, title, duration_min, intro, location_kind, location_value, questions, max_per_day, enabled, id, user_id, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO booking_types (slug, title, duration_min, intro, location_kind, location_value, questions, max_per_day, enabled, reminders, id, user_id, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ).run(...values, typeId, userId, types.length);
   }
   // The first type's name and length are also the page's.
@@ -788,7 +807,7 @@ export function guestMoveBooking(
   const phone = /^Phone call: (.+)$/.exec(booking.location)?.[1] || "";
   const oldEvent = db.prepare("SELECT * FROM calendar_events WHERE id = ?").get(booking.id) as Record<string, string | number> | undefined;
   if (oldEvent) removeEvent(db, { id: booking.id, calendar_id: String(oldEvent.calendar_id) });
-  const res = bookSlot(db, page, calendarId, { startAt, name: booking.name, email: booking.email, note: booking.note, answers: questions, phone, keepToken: token }, now);
+  const res = bookSlot(db, page, calendarId, { startAt, name: booking.name, email: booking.email, note: booking.note, answers: questions, phone, keepToken: token, keepLocation: page.type.locationKind === "video" && !page.type.locationValue ? booking.location : "" }, now);
   if (!res.ok) {
     if (oldEvent) {
       const cols = Object.keys(oldEvent);
@@ -802,4 +821,92 @@ export function guestMoveBooking(
   }
   db.prepare("UPDATE booking_entries SET cancelled_at = ? WHERE id = ?").run(now.toISOString(), booking.id);
   return { ok: true, before: booking, startAt: res.startAt, endAt: res.endAt, location: res.location };
+}
+
+/* ---------- Guest reminders ---------- */
+
+export interface DueReminder {
+  entryId: string;
+  hours: number;
+  token: string;
+  userId: string;
+  name: string;
+  email: string;
+  answers: BookingAnswer[];
+  note: string;
+  location: string;
+  startAt: string;
+  endAt: string;
+  title: string;
+  durationMin: number;
+}
+
+/**
+ * Reminders that are due now: one per booking at a time, the nearest one. A
+ * reminder whose time had already passed when the guest booked is skipped,
+ * so nobody gets "tomorrow" an hour before. Each one is marked as sent before
+ * it is returned, so a reminder never goes out twice.
+ */
+export function takeDueBookingReminders(db: DatabaseSync, now = new Date(), limit = 50): DueReminder[] {
+  ensureTable(db);
+  const max = Math.max(...BOOKING_REMINDER_HOURS);
+  const rows = db
+    .prepare(
+      `SELECT b.id, b.token, b.user_id, b.name, b.email, b.note, b.answers, b.location, b.start_at, b.end_at, b.created_at, b.reminded,
+         t.reminders, t.title, t.duration_min
+       FROM booking_entries b JOIN calendar_events e ON e.id = b.id JOIN booking_types t ON t.id = b.type_id
+       WHERE b.cancelled_at = '' AND b.start_at > ? AND b.start_at <= ? ORDER BY b.start_at LIMIT ?`
+    )
+    .all(now.toISOString(), new Date(now.getTime() + max * 3_600_000).toISOString(), limit * 4) as unknown as Array<{
+    id: string;
+    token: string;
+    user_id: string;
+    name: string;
+    email: string;
+    note: string;
+    answers: string;
+    location: string;
+    start_at: string;
+    end_at: string;
+    created_at: string;
+    reminded: string;
+    reminders: string | null;
+    title: string;
+    duration_min: number | string;
+  }>;
+  const due: DueReminder[] = [];
+  for (const r of rows) {
+    if (due.length >= limit) break;
+    const start = new Date(r.start_at).getTime();
+    const created = new Date(r.created_at).getTime();
+    const sent = parseList(r.reminded).map(Number);
+    // Nearest first: if both the day-before and hour-before are due, only the hour-before is sent.
+    const ready = cleanReminders(parseList(r.reminders ?? "[24]"))
+      .filter((h) => !sent.includes(h) && now.getTime() >= start - h * 3_600_000 && created < start - h * 3_600_000)
+      .sort((a, b) => a - b);
+    if (!ready.length) continue;
+    const hours = ready[0];
+    // Everything up to this one counts as sent, so a skipped earlier one is never sent late.
+    const mark = [...new Set([...sent, ...ready])];
+    const res = db.prepare("UPDATE booking_entries SET reminded = ? WHERE id = ? AND reminded = ?").run(JSON.stringify(mark), r.id, r.reminded) as {
+      changes?: number | bigint;
+    };
+    if (res && res.changes !== undefined && Number(res.changes) === 0) continue; // another worker took it
+    due.push({
+      entryId: r.id,
+      hours,
+      token: r.token,
+      userId: r.user_id,
+      name: r.name,
+      email: r.email,
+      answers: parseList(r.answers) as BookingAnswer[],
+      note: r.note,
+      location: r.location,
+      startAt: r.start_at,
+      endAt: r.end_at,
+      title: r.title,
+      durationMin: Number(r.duration_min),
+    });
+  }
+  return due;
 }

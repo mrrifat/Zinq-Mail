@@ -3,12 +3,13 @@
  * guest, when a time is booked, moved or cancelled by the guest. Best effort:
  * a booking stands even if an email can't be sent.
  */
+import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { companyBrandingFor, companyEmailLogoUrl } from "../branding";
 import { sendSystemEmail, webmailUrl } from "../mail/system-email";
 import { getEmailLocaleForAddress, getEmailTranslator, getUserEmailLocale } from "../mail/email-i18n";
-import { googleCalendarUrl } from "./booking-links";
-import type { BookingAnswer } from "./booking";
+import { bookingIcs } from "./booking-links";
+import { getBookingPage, takeDueBookingReminders, type BookingAnswer } from "./booking";
 import { bookingPlanFor } from "./booking-plans";
 
 export interface BookingMailInfo {
@@ -53,8 +54,11 @@ function parties(db: DatabaseSync, b: BookingMailInfo) {
   const ownerLocale = getUserEmailLocale(db, b.userId);
   const guestLocale = getEmailLocaleForAddress(db, b.guestEmail);
   const orgId = ownerOrgId(db, b.userId);
-  const plain = b.hideBranding && bookingPlanFor(db, b.userId).hideZinqBranding;
-  const brandName = companyBrandingFor(db, orgId)?.name || b.ownerName;
+
+  const branding = companyBrandingFor(db, orgId);
+  const brandName = branding?.name || b.ownerName;
+  const plan = bookingPlanFor(db, b.userId);
+  const plain = b.hideBranding && plan.hideZinqBranding;
   const tGuest = getEmailTranslator(guestLocale);
   return {
     ownerLocale,
@@ -65,6 +69,7 @@ function parties(db: DatabaseSync, b: BookingMailInfo) {
     guestStyle: {
       brand: { name: brandName, logoUrl: companyEmailLogoUrl(db, orgId, webmailUrl()) },
       hideZinq: plain,
+      accent: plan.brandColour ? branding?.accent || "" : "",
       fromName: plain ? b.ownerName.replace(/[\r\n"<>]/g, " ").slice(0, 80) : tGuest("booking.fromVia", { owner: b.ownerName }),
       replyTo: b.ownerEmail,
     },
@@ -73,6 +78,19 @@ function parties(db: DatabaseSync, b: BookingMailInfo) {
 }
 
 type Facts = Array<[string, string]>;
+
+/** The meeting as a calendar file, which every calendar app can add. */
+function icsFile(b: BookingMailInfo) {
+  const details = [b.location, `${b.ownerName} <${b.ownerEmail}>`].filter(Boolean).join("\n");
+  // One id per booking (from its private link, hashed), and a newer version number each time it moves.
+  const uid = b.token ? `booking-${crypto.createHash("sha256").update(b.token).digest("hex").slice(0, 24)}@zinq.local` : undefined;
+  const ics = bookingIcs(`${b.title} with ${b.ownerName}`, b.startAt, b.endAt, details, {
+    uid,
+    sequence: Math.floor(Date.now() / 1000),
+    location: b.location,
+  });
+  return [{ filename: "meeting.ics", contentType: "text/calendar; charset=utf-8", content: Buffer.from(ics) }];
+}
 
 function detailFacts(b: BookingMailInfo, t: ReturnType<typeof getEmailTranslator>): Facts {
   return [
@@ -88,7 +106,7 @@ export function sendBookedEmails(db: DatabaseSync, b: BookingMailInfo) {
     locale: p.ownerLocale,
     to: b.ownerEmail,
     subject: tOwner("booking.newSubject", { title: b.title, guestName: b.guestName }),
-    paragraphs: [tOwner("booking.newBody", { guestName: b.guestName, title: b.title }), tOwner("booking.newNext")],
+    paragraphs: [tOwner("booking.newBody", { guestName: b.guestName, title: b.title }), tOwner("booking.newNextBookings")],
     facts: [
       [tOwner("booking.when"), whenText(p.ownerLocale, b.timezone, b.startAt)],
       [tOwner("booking.length"), tOwner("booking.lengthMinutes", { minutes: b.durationMin })],
@@ -96,7 +114,7 @@ export function sendBookedEmails(db: DatabaseSync, b: BookingMailInfo) {
       ...detailFacts(b, tOwner),
       ...(b.note ? ([[tOwner("booking.theirNote"), b.note]] as Facts) : []),
     ],
-    action: { label: tOwner("booking.openCalendar"), url: `${webmailUrl()}/booking` },
+    action: { label: tOwner("booking.seeBookings"), url: `${webmailUrl()}/booking` },
     // Replying reaches the person who booked.
     replyTo: b.guestEmail,
   }).catch(() => false);
@@ -116,12 +134,8 @@ export function sendBookedEmails(db: DatabaseSync, b: BookingMailInfo) {
       [tGuest("booking.with"), `${b.ownerName} (${b.ownerEmail})`],
       ...detailFacts(b, tGuest),
     ],
-    action: p.manageUrl
-      ? { label: tGuest("booking.manageAction"), url: p.manageUrl }
-      : {
-          label: tGuest("booking.addToGoogle"),
-          url: googleCalendarUrl(`${b.title} with ${b.ownerName}`, b.startAt, b.endAt, tGuest("booking.calendarDetails", { email: b.ownerEmail })),
-        },
+    action: { label: tGuest("booking.manageAction"), url: p.manageUrl },
+    attachments: icsFile(b),
     footnote: p.plain ? tGuest("booking.guestFootnotePlain") : tGuest("booking.guestFootnote"),
   }).catch(() => false);
 }
@@ -140,7 +154,7 @@ export function sendMovedEmails(db: DatabaseSync, b: BookingMailInfo, wasStartAt
       [tOwner("booking.bookedBy"), `${b.guestName} (${b.guestEmail})`],
       ...detailFacts(b, tOwner),
     ],
-    action: { label: tOwner("booking.openCalendar"), url: `${webmailUrl()}/booking` },
+    action: { label: tOwner("booking.seeBookings"), url: `${webmailUrl()}/booking` },
     replyTo: b.guestEmail,
   }).catch(() => false);
   void sendSystemEmail({
@@ -157,6 +171,7 @@ export function sendMovedEmails(db: DatabaseSync, b: BookingMailInfo, wasStartAt
       ...detailFacts(b, tGuest),
     ],
     action: { label: tGuest("booking.manageAction"), url: p.manageUrl },
+    attachments: icsFile(b),
     footnote: p.plain ? tGuest("booking.guestFootnotePlain") : tGuest("booking.guestFootnote"),
   }).catch(() => false);
 }
@@ -186,5 +201,78 @@ export function sendGuestCancelledEmails(db: DatabaseSync, b: BookingMailInfo) {
       [tGuest("booking.when"), whenText(p.guestLocale, b.timezone, b.startAt)],
     ],
     footnote: p.plain ? tGuest("booking.guestFootnotePlain") : tGuest("booking.guestFootnote"),
+  }).catch(() => false);
+}
+
+/** Sends the guest reminders that are due. The worker runs this every minute. */
+export function processDueBookingReminders(db: DatabaseSync, now = new Date()): number {
+  const due = takeDueBookingReminders(db, now);
+  for (const r of due) {
+    const owner = db.prepare("SELECT name, email FROM users WHERE id = ?").get(r.userId) as { name: string; email: string } | undefined;
+    if (!owner) continue;
+    const page = getBookingPage(db, r.userId);
+    const b: BookingMailInfo = {
+      userId: r.userId,
+      ownerName: owner.name || owner.email,
+      ownerEmail: owner.email,
+      timezone: page?.timezone || "UTC",
+      title: r.title,
+      durationMin: r.durationMin,
+      hideBranding: Boolean(page?.hideBranding),
+      guestName: r.name,
+      guestEmail: r.email,
+      note: r.note,
+      answers: r.answers,
+      location: r.location,
+      startAt: r.startAt,
+      endAt: r.endAt,
+      token: r.token,
+    };
+    const p = parties(db, b);
+    const t = p.tGuest;
+    const soon = r.hours <= 1;
+    void sendSystemEmail({
+      ...p.guestStyle,
+      locale: p.guestLocale,
+      to: b.guestEmail,
+      subject: t(soon ? "booking.reminderSubjectHour" : "booking.reminderSubjectDay", { title: b.title, owner: b.ownerName }),
+      paragraphs: [
+        t(soon ? "booking.reminderBodyHour" : "booking.reminderBodyDays", { guestName: b.guestName, owner: b.ownerName }),
+        t("booking.guestNextManage", { owner: b.ownerName }),
+      ],
+      facts: [
+        [t("booking.what"), b.title],
+        [t("booking.when"), whenText(p.guestLocale, b.timezone, b.startAt)],
+        [t("booking.length"), t("booking.lengthMinutes", { minutes: b.durationMin })],
+        [t("booking.with"), `${b.ownerName} (${b.ownerEmail})`],
+        ...(b.location ? ([[t("booking.where"), b.location]] as Facts) : []),
+      ],
+      action: { label: t("booking.manageAction"), url: p.manageUrl },
+      footnote: p.plain ? t("booking.guestFootnotePlain") : t("booking.guestFootnote"),
+    }).catch(() => false);
+  }
+  return due.length;
+}
+
+/** The page owner cancelled: the guest is told, with a link to pick a new time while the page is on. */
+export function sendOwnerCancelledEmail(db: DatabaseSync, b: BookingMailInfo, rebookUrl: string) {
+  const p = parties(db, b);
+  const t = p.tGuest;
+  const title = b.title || t("booking.defaultMeeting");
+  void sendSystemEmail({
+    ...p.guestStyle,
+    locale: p.guestLocale,
+    to: b.guestEmail,
+    subject: t("booking.cancelledSubject", { title, owner: b.ownerName }),
+    paragraphs: [
+      t("booking.cancelledBody", { guestName: b.guestName || t("booking.there"), owner: b.ownerName }),
+      rebookUrl ? t("booking.cancelledReschedule") : t("booking.cancelledReplyOnly"),
+    ],
+    facts: [
+      [t("booking.what"), title],
+      [t("booking.when"), whenText(p.guestLocale, b.timezone, b.startAt)],
+    ],
+    ...(rebookUrl ? { action: { label: t("booking.pickNewTime"), url: rebookUrl } } : {}),
+    footnote: p.plain ? t("booking.guestFootnotePlain") : t("booking.cancelledFootnote"),
   }).catch(() => false);
 }

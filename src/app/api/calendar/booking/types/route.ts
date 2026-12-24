@@ -19,6 +19,7 @@ const schema = z.object({
   questions: z.array(z.object({ label: z.string().max(300), required: z.boolean().optional() })).max(10).optional(),
   maxPerDay: z.number().int().optional(),
   enabled: z.boolean().optional(),
+  reminders: z.array(z.number().int()).max(5).optional(),
 });
 
 async function save(req: NextRequest, id: string | null) {

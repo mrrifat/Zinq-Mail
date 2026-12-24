@@ -14,7 +14,14 @@ export interface BookingTypeView {
   questions: Array<{ label: string; required: boolean }>;
   maxPerDay: number;
   enabled: boolean;
+  reminders: number[];
 }
+
+const REMINDERS = [
+  { hours: 48, label: "2 days before" },
+  { hours: 24, label: "1 day before" },
+  { hours: 1, label: "1 hour before" },
+];
 
 const LOCATIONS: Array<{ id: BookingTypeView["locationKind"]; label: string; hint: string }> = [
   { id: "", label: "Not set", hint: "" },
@@ -43,7 +50,7 @@ export function BookingTypeEditor({
   const [form, setForm] = useState<Omit<BookingTypeView, "id" | "enabled"> & { enabled: boolean }>(
     type
       ? { ...type, questions: type.questions.map((q) => ({ ...q })) }
-      : { slug: "", title: "", durationMin: 30, intro: "", locationKind: "", locationValue: "", questions: [], maxPerDay: 0, enabled: true }
+      : { slug: "", title: "", durationMin: 30, intro: "", locationKind: "", locationValue: "", questions: [], maxPerDay: 0, enabled: true, reminders: [24] }
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -206,6 +213,26 @@ export function BookingTypeEditor({
             </button>
           )}
         </div>
+      </div>
+
+      <div>
+        <span className={labelCls}>Remind the guest by email</span>
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {REMINDERS.map((r) => (
+            <label key={r.hours} className="flex cursor-pointer items-center gap-1.5 text-sm">
+              <input
+                type="checkbox"
+                checked={form.reminders.includes(r.hours)}
+                onChange={(e) =>
+                  set({ reminders: e.target.checked ? [...form.reminders, r.hours] : form.reminders.filter((h) => h !== r.hours) })
+                }
+                className="h-4 w-4 accent-[var(--env-accent)]"
+              />
+              {r.label}
+            </label>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-[var(--env-muted)]">The reminder has a link to move or cancel, so fewer people just don&apos;t show up.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

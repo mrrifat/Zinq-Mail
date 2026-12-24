@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { companyColours, normalizeHex } from "@/lib/company-colour";
 import { localeDir, type Locale } from "../../i18n/locales";
 import { getEmailTranslator, resolveEmailLocale } from "./email-i18n";
 
@@ -48,6 +49,10 @@ export interface SystemEmail {
   brand?: { name: string; logoUrl: string };
   /** No Zinq Mail name or tagline anywhere: the brand's name is shown at the top instead (Business plan and larger). */
   hideZinq?: boolean;
+  /** The company's colour for the button (Business plan and larger); copper when not set. */
+  accent?: string;
+  /** Files sent with the email, like a calendar file (.ics) for a booked meeting. */
+  attachments?: Array<{ filename: string; content: Buffer; contentType: string }>;
   /** Recipient language for the shared footer and text direction. */
   locale?: Locale;
 }
@@ -63,8 +68,8 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
     ...mail.paragraphs.slice(1),
     ...(mail.action ? [`${mail.action.label}: ${mail.action.url}`] : []),
     ...(mail.footnote ? [mail.footnote] : []),
-    "Zinq Mail",
-  ].join("\n\n");
+    mail.hideZinq ? mail.brand?.name || "" : "Zinq Mail",
+  ].filter(Boolean).join("\n\n");
   const paraHtml = mail.paragraphs.map((p) => `<p style="margin:0 0 14px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`);
   const codeHtml = mail.code
     ? `<p style="margin:4px 0 18px;font-size:28px;font-weight:600;letter-spacing:6px;color:#11151B">${escapeHtml(mail.code)}</p>`
@@ -75,8 +80,9 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
         .join("")}</table>`
     : "";
   const paras = [paraHtml[0] || "", codeHtml, factsHtml, ...paraHtml.slice(1)].join("");
+  const buttonColours = mail.accent && normalizeHex(mail.accent) ? companyColours(normalizeHex(mail.accent)!).light : null;
   const button = mail.action
-    ? `<p style="margin:22px 0 8px"><a href="${escapeHtml(mail.action.url)}" style="display:inline-block;background:#C94A1E;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:999px">${escapeHtml(mail.action.label)}</a></p>`
+    ? `<p style="margin:22px 0 8px"><a href="${escapeHtml(mail.action.url)}" style="display:inline-block;background:${buttonColours?.bg || "#C94A1E"};color:${buttonColours?.text || "#ffffff"};text-decoration:none;font-weight:600;font-size:14px;padding:11px 20px;border-radius:999px">${escapeHtml(mail.action.label)}</a></p>`
     : "";
   const foot = mail.footnote
     ? `<p style="margin:16px 0 0;font-size:13px;line-height:1.55;color:#5A6370">${escapeHtml(mail.footnote)}</p>`
@@ -85,7 +91,8 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
   // white card on a soft grey page, copper button, quiet footer. Tables and
   // inline styles only, so it looks the same in every mail app.
   const site = webmailUrl();
-  const sentBecause = mail.sentBecause || t("common.sentBecauseDefault");
+  // The default line names Zinq Mail, so it is left out when the company hides it.
+  const sentBecause = mail.sentBecause || (mail.hideZinq ? "" : t("common.sentBecauseDefault"));
   const tagline = mail.hideZinq ? "" : t("common.tagline");
   const header = mail.brand?.logoUrl
     ? `<img src="${escapeHtml(mail.brand.logoUrl)}" height="32" alt="${escapeHtml(mail.brand.name)}" style="display:block;height:32px;width:auto;max-width:200px;font-size:16px;font-weight:600;color:#11151B">`
@@ -101,7 +108,7 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
 ${header}
 </td></tr>
 <tr><td style="background:#ffffff;border-radius:18px;padding:26px 26px 22px;font-size:15px;line-height:1.6;color:#11151B">${paras}${button}${foot}</td></tr>
-<tr><td style="padding:14px 6px 0;font-size:12px;line-height:1.5;color:#7A828E">${escapeHtml(sentBecause)}${tagline ? `<br>${escapeHtml(tagline)}` : ""}</td></tr>
+<tr><td style="padding:14px 6px 0;font-size:12px;line-height:1.5;color:#7A828E">${[sentBecause, tagline].filter(Boolean).map(escapeHtml).join("<br>")}</td></tr>
 </table></div>`;
   return { text, html };
 }
@@ -126,7 +133,7 @@ export async function sendSystemEmail(mail: SystemEmail): Promise<boolean> {
       htmlBody: html,
       messageIdHeader: `<${crypto.randomUUID()}@zinq-system>`,
       inReplyTo: "",
-      attachments: [],
+      attachments: mail.attachments || [],
     });
     return true;
   } catch (err) {

@@ -481,6 +481,45 @@ test("booking page: meeting types, questions, places, daily limits, days off, gu
   assert.equal(b.deleteBookingType(db, "p1", b.listBookingTypes(db, "p1")[0].id).ok, false);
 });
 
+test("booking page: guest reminders go out once, nearest first, never late", async () => {
+  const b = await import("../src/lib/calendar/booking");
+  const { db, adapter } = setupFree();
+  saveBookingPage(db, "p1", { ...BOOKING, slug: "paula", noticeHours: 0, daysAhead: 7 });
+  const [type] = b.listBookingTypes(db, "p1");
+  assert.deepEqual(type.reminders, [24]); // the default
+  assert.ok(b.saveBookingType(db, "p1", type.id, { title: type.title, durationMin: 30, reminders: [1, 24, 7, 24] }, 3).ok);
+  assert.deepEqual(b.listBookingTypes(db, "p1")[0].reminders, [24, 1]);
+  adapter.execute("INSERT INTO calendars (id, user_id, name) VALUES ('cp', 'p1', 'Personal')");
+  const page = b.findPublicBookingPage(db, "paula")!;
+  const booked = new Date("2026-12-13T12:00:00.000Z");
+  const slot = b.listFreeSlots(db, page, booked).find((x) => x === "2026-12-15T08:00:00.000Z")!; // Tue 09:00 Berlin
+  const early = b.bookSlot(db, page, "cp", { name: "Ana", email: "ana@example.com", note: "", startAt: slot }, booked);
+  assert.ok(early.ok);
+  // Booked an hour before a 24-hour reminder would be due... not yet: nothing due on Sunday.
+  assert.equal(b.takeDueBookingReminders(db, booked).length, 0);
+  const dayBefore = new Date("2026-12-14T08:30:00.000Z");
+  const first = b.takeDueBookingReminders(db, dayBefore);
+  assert.deepEqual(first.map((r) => [r.email, r.hours]), [["ana@example.com", 24]]);
+  assert.equal(b.takeDueBookingReminders(db, dayBefore).length, 0); // only once
+  const hourBefore = new Date("2026-12-15T07:10:00.000Z");
+  assert.deepEqual(b.takeDueBookingReminders(db, hourBefore).map((r) => r.hours), [1]);
+  assert.equal(b.takeDueBookingReminders(db, hourBefore).length, 0);
+
+  // Booked 3 hours ahead: the 24-hour reminder is skipped, the 1-hour one still comes.
+  const late = new Date("2026-12-15T06:30:00.000Z");
+  const soon = b.listFreeSlots(db, page, late).find((x) => x === "2026-12-15T09:30:00.000Z")!;
+  const lateBooking = b.bookSlot(db, page, "cp", { name: "Bo", email: "bo@example.com", note: "", startAt: soon }, late);
+  assert.ok(lateBooking.ok);
+  assert.equal(b.takeDueBookingReminders(db, late).length, 0);
+  assert.deepEqual(b.takeDueBookingReminders(db, new Date("2026-12-15T08:35:00.000Z")).map((r) => [r.email, r.hours]), [["bo@example.com", 1]]);
+
+  // A cancelled booking gets no reminder.
+  const ahead = new Date("2026-12-13T12:00:00.000Z");
+  const third = b.bookSlot(db, page, "cp", { name: "Cy", email: "cy@example.com", note: "", startAt: "2026-12-16T08:00:00.000Z" }, ahead);
+  assert.ok(third.ok && b.guestCancelBooking(db, third.token, ahead));
+  assert.equal(b.takeDueBookingReminders(db, new Date("2026-12-15T08:30:00.000Z")).length, 0);
+});
+
 import { signSessionToken } from "../src/lib/auth";
 import { accountForToken, nextAccountsCookie, parseAccountsCookie, resolveExtraAccounts } from "../src/lib/security/account-switch";
 import { announcementRecipients, announcementSubject, deliverAnnouncementMail } from "../src/lib/superadmin/announcement-mail";

@@ -2,6 +2,7 @@ import { pruneZkSessionSecrets, sealPendingMessages } from "../lib/crypto/zk";
 import { processDueReminders, startStoredReminders } from "../lib/calendar/reminders";
 import { getDb } from "../lib/db";
 import { processDueFollowUpNudges } from "../lib/mail/followups";
+import { processDueBookingReminders } from "../lib/calendar/booking-emails";
 import {
   processNextJobs,
   registerJobHandler,
@@ -121,6 +122,7 @@ async function main() {
         await runStep("usage alerts", () => evaluateOrgUsageAlerts());
         await runStep("abuse scan", () => scanForAbuseSignals());
         await runStep("uptime", () => runUptimeChecks());
+        await runStep("booking reminders", () => processDueBookingReminders(getDb()));
       }
       // Every ~10 minutes: purge accounts whose grace period is over.
       if (tickCount % 120 === 1) {
