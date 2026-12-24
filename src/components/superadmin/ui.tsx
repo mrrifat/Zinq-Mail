@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { sendRequest } from "@/lib/client-request";
 
 export const cardCls = "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]";
 export const inputCls =
@@ -60,7 +61,7 @@ export function fmtBytes(bytes: number): string {
 }
 
 export async function postJson(url: string, body: unknown, method = "POST"): Promise<{ ok: boolean; data: Record<string, unknown> }> {
-  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await sendRequest(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
   return { ok: r.ok, data };
 }

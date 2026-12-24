@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Notice, SettingCard, buttonClass, fieldClass } from "./SettingsUi";
 import { ZinqSelect } from "@/components/ZinqSelect";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface Person {
   id: string;
@@ -54,7 +55,7 @@ export function DelegationCard() {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/settings/delegation", {
+      const r = await sendRequest("/api/settings/delegation", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), access }),
@@ -77,7 +78,8 @@ export function DelegationCard() {
   async function remove(id: string) {
     setBusy(true);
     try {
-      await fetch(`/api/settings/delegation?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const res = await sendRequest(`/api/settings/delegation?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
       await load();
       window.dispatchEvent(new Event("zinq:delegations-changed"));
     } finally {

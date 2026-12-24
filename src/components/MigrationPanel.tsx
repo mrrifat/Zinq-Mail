@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface MemberOption {
   id: string;
@@ -189,7 +190,7 @@ export function MigrationPanel({
     }
     setStarting(true);
     try {
-      const res = await fetch("/api/admin/migrations", {
+      const res = await sendRequest("/api/admin/migrations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
@@ -228,18 +229,20 @@ export function MigrationPanel({
   }
 
   async function handlePause(id: string) {
-    await fetch("/api/admin/migrations", {
+    const res = await sendRequest("/api/admin/migrations", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, action: "pause" }),
     });
+    if (await requestFailed(res, "Could not pause the import. Please try again.")) return;
     await loadJobs();
   }
 
   async function handleDeleteJob(id: string) {
-    await fetch(`/api/admin/migrations?id=${encodeURIComponent(id)}`, {
+    const res = await sendRequest(`/api/admin/migrations?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
+    if (await requestFailed(res, "Could not delete the import. Please try again.")) return;
     await loadJobs();
   }
 
@@ -252,7 +255,7 @@ export function MigrationPanel({
       fd.append("file", uploadFile);
       fd.append("userId", effectiveUploadUserId);
       fd.append("folder", uploadFolder);
-      const res = await fetch("/api/admin/migrations/upload", {
+      const res = await sendRequest("/api/admin/migrations/upload", {
         method: "POST",
         body: fd,
       });

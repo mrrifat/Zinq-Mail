@@ -21,6 +21,7 @@ import {
   Upload,
   Users,
   PanelLeft } from "lucide-react";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { EventDetails, whenText } from "@/components/calendar/EventDetails";
 import { EventForm, type SaveResult } from "@/components/calendar/EventForm";
@@ -560,7 +561,7 @@ export default function CalendarPage() {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   setShareMsg(null);
-                  const res = await fetch("/api/calendar/shares", {
+                  const res = await sendRequest("/api/calendar/shares", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ email: shareEmail, permission: sharePerm }),
@@ -615,9 +616,10 @@ export default function CalendarPage() {
                       <button
                         type="button"
                         onClick={async () => {
-                          await fetch(`/api/calendar/shares?id=${encodeURIComponent(s.id)}`, {
+                          const res = await sendRequest(`/api/calendar/shares?id=${encodeURIComponent(s.id)}`, {
                             method: "DELETE",
                           });
+                          if (await requestFailed(res, t("saveFailed"))) return;
                           setMyShares((prev) => prev.filter((x) => x.id !== s.id));
                         }}
                         className="text-[var(--env-muted)] hover:text-red-500 ml-2 cursor-pointer"
@@ -682,7 +684,7 @@ export default function CalendarPage() {
                   if (!file) return;
                   setImportNotice(null);
                   const ics = await file.text();
-                  const res = await fetch("/api/calendar/import", {
+                  const res = await sendRequest("/api/calendar/import", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ ics }),

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ImagePlus, Search, X } from "lucide-react";
+import { sendRequest } from "@/lib/client-request";
 
 interface Hit {
   slug: string;
@@ -72,7 +73,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/support", {
+      const r = await sendRequest("/api/support", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subject, message, browser: navigator.userAgent, screenshot: shot || undefined }),

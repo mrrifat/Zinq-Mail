@@ -22,6 +22,7 @@ import { TwoStepCard } from "./TwoStepCard";
 import { SecurityCheckup, type SecurityTab } from "./SecurityCheckup";
 import { describeUserAgent } from "@/lib/security/user-agent";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface SessionItem {
   id: string;
@@ -109,7 +110,7 @@ export function SectionSecurity({
     }
     setPwSaving(true);
     try {
-      const res = await fetch("/api/settings/password", {
+      const res = await sendRequest("/api/settings/password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPassword, newPassword, revokeOthers }),
@@ -130,7 +131,8 @@ export function SectionSecurity({
   }
 
   async function signOutOtherSessions() {
-    const res = await fetch("/api/sessions", { method: "DELETE" });
+    const res = await sendRequest("/api/sessions", { method: "DELETE" });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       setSessions((prev) => prev.filter((s) => s.isCurrent));
       setMsg({ type: "ok", text: t("signedOutAllOtherActive") });
@@ -139,11 +141,12 @@ export function SectionSecurity({
 
   async function createAppPassword(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/settings/app-passwords", {
+    const res = await sendRequest("/api/settings/app-passwords", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ label: newAppLabel || "Mail App" }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     const data = await res.json();
     if (res.ok) {
       setCreatedSecret(data.password);
@@ -161,10 +164,11 @@ export function SectionSecurity({
   }
 
   async function deleteAppPassword(id: string) {
-    const res = await fetch(
+    const res = await sendRequest(
       `/api/settings/app-passwords?id=${encodeURIComponent(id)}`,
       { method: "DELETE" }
     );
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       setAppPasswords((prev) => prev.filter((a) => a.id !== id));
     }
@@ -336,7 +340,7 @@ export function SectionSecurity({
                 setMsg(null);
                 setPhraseSaving(true);
                 try {
-                  const res = await fetch("/api/settings/recovery-phrase", {
+                  const res = await sendRequest("/api/settings/recovery-phrase", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ currentPassword: phrasePw }),
@@ -595,7 +599,7 @@ function PgpWkdCard() {
     e.preventDefault();
     setMsg("");
     setBusy(true);
-    const r = await fetch("/api/pgp", {
+    const r = await sendRequest("/api/pgp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "import", publicKeyArmored: armored }),
@@ -640,7 +644,7 @@ function PgpWkdCard() {
   async function turnOn() {
     setBusy(true);
     setMsg("");
-    const r = await fetch("/api/pgp", {
+    const r = await sendRequest("/api/pgp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "on" }),
@@ -655,26 +659,29 @@ function PgpWkdCard() {
 
   async function turnOff() {
     setBusy(true);
-    await fetch("/api/pgp", { method: "DELETE" });
+    const r = await sendRequest("/api/pgp", { method: "DELETE" });
     setBusy(false);
+    if (await requestFailed(r, "PGP was not turned off. Please try again.")) return;
     setConfirmOff(false);
     await load();
   }
 
   async function saveSetting(patch: { autoEncrypt?: boolean; autocrypt?: boolean }) {
+    const before = state;
     setState((s) => (s ? { ...s, ...patch } : s));
-    await fetch("/api/pgp", {
+    const r = await sendRequest("/api/pgp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "settings", ...patch }),
     });
+    if (await requestFailed(r, "The change was not saved. Please try again.")) setState(before);
   }
 
   async function exportKey(e: React.FormEvent) {
     e.preventDefault();
     setMsg("");
     setBusy(true);
-    const r = await fetch("/api/pgp", {
+    const r = await sendRequest("/api/pgp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "export", password, passphrase }),

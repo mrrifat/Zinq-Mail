@@ -6,6 +6,7 @@ import type { DomainSummary } from "@/lib/types";
 import { DnsSetupCard } from "./DnsSetupCard";
 import { DomainAddForm } from "./DomainAddForm";
 import type { DnsLookups } from "@/lib/mail/domain-setup";
+import { sendRequest } from "@/lib/client-request";
 
 interface DomainsModalProps {
   onClose: () => void;
@@ -50,7 +51,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
 
   /** Returns a plain error for the add-domain field, or null when the domain was added. */
   async function handleAddDomain(name: string): Promise<string | null> {
-    const res = await fetch("/api/domains", {
+    const res = await sendRequest("/api/domains", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
@@ -65,8 +66,9 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
   async function handleVerify(id: string) {
     setVerifyingIds((prev) => [...prev, id]);
     try {
-      const res = await fetch(`/api/domains/${id}/verify`, { method: "POST" });
-      const data = await res.json();
+      const res = await sendRequest(`/api/domains/${id}/verify`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return false;
       setVerifyResults((prev) => ({ ...prev, [id]: data }));
       // Every open card re-checks on a timer, so only refresh the rest of the
       // app when a domain actually went live.
@@ -75,10 +77,11 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
       if (data.verified && !wasLive) {
         await loadDomains();
         onUpdated();
-      } else if (res.ok && (data.sendingStatus ?? null) !== (before?.sendingStatus ?? null)) {
+      } else if ((data.sendingStatus ?? null) !== (before?.sendingStatus ?? null)) {
         // The sending service just issued or confirmed its records: show them.
         await loadDomains();
       }
+      return true;
     } finally {
       setVerifyingIds((prev) => prev.filter((v) => v !== id));
     }

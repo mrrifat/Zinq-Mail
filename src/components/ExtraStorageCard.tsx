@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { HardDrive, Loader2, Minus, Plus } from "lucide-react";
+import { sendRequest } from "@/lib/client-request";
 
 export interface StorageAddonInfo {
   available: boolean;
@@ -49,7 +50,7 @@ export function ExtraStorageCard({
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/cloud/billing/storage", {
+      const res = await sendRequest("/api/cloud/billing/storage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ blocks: next }),

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Empty, ErrorText, Section, StateText, btnSecondary, cardCls, fmtDate, inputCls, postJson } from "./ui";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface Check {
   key: string;
@@ -119,7 +120,8 @@ export function SystemPanel({ canWriteAnnouncements }: { canWriteAnnouncements: 
   async function end(id: string) {
     setBusy(true);
     try {
-      await fetch(`/api/superadmin/announcements?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const res = await sendRequest(`/api/superadmin/announcements?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (await requestFailed(res, "The change was not saved. Please try again.")) return;
       await loadAnnouncements();
     } finally {
       setBusy(false);

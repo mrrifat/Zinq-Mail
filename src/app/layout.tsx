@@ -6,6 +6,7 @@ import { SITE_URL } from "@/lib/marketing/site";
 import { PwaManager } from "@/components/PwaManager";
 import { MotionProvider } from "@/components/MotionProvider";
 import { HoverHints } from "@/components/HoverHints";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 
@@ -121,6 +122,7 @@ export default async function RootLayout({
         <MotionProvider />
         <PwaManager />
         <HoverHints />
+        <ErrorNotice />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>

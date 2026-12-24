@@ -10,6 +10,7 @@ import {
   Download,
   BarChart3,
 } from "lucide-react";
+import { sendRequest } from "@/lib/client-request";
 
 interface EeStatusPayload {
   status: {
@@ -148,7 +149,7 @@ export function EnterprisePanel({
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    const res = await fetch("/api/ee/retention", {
+    const res = await sendRequest("/api/ee/retention", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -176,7 +177,7 @@ export function EnterprisePanel({
     if (exporting) return;
     setExporting(true);
     try {
-      const res = await fetch("/api/ee/retention", {
+      const res = await sendRequest("/api/ee/retention", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: exportEmail, reason: exportReason }),
@@ -203,7 +204,7 @@ export function EnterprisePanel({
 
   async function saveSso(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/ee/sso", {
+    const res = await sendRequest("/api/ee/sso", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

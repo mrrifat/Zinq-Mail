@@ -55,6 +55,7 @@ import { SectionAppearance } from "@/components/settings/SectionAppearance";
 import { SectionShortcuts } from "@/components/settings/SectionShortcuts";
 import { SectionDevelopers } from "@/components/settings/SectionDevelopers";
 import { ActionButton, Notice } from "@/components/settings/SettingsUi";
+import { sendRequest } from "@/lib/client-request";
 
 type SectionId =
   | "account"
@@ -338,7 +339,7 @@ function SettingsPageInner() {
     setBanner(null);
     try {
       if (profileDirty) {
-        const pRes = await fetch("/api/settings", {
+        const pRes = await sendRequest("/api/settings", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(draftProfile),
@@ -353,7 +354,7 @@ function SettingsPageInner() {
       }
 
       if (prefsDirty) {
-        const res = await fetch("/api/settings/preferences", {
+        const res = await sendRequest("/api/settings/preferences", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(draftPrefs),

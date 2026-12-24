@@ -8,6 +8,7 @@ import type {
   SharedThreadStatus,
 } from "@/lib/mail/shared-collab";
 import type { SharedThreadViewer } from "@/lib/mail/shared-presence";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 const STATUS_LABELS: Record<SharedThreadStatus, string> = {
   open: "Open",
@@ -55,11 +56,12 @@ export function SharedCollabBar({
   }) {
     setSaving(true);
     try {
-      const res = await fetch(`/api/messages/${messageId}/shared-collab`, {
+      const res = await sendRequest(`/api/messages/${messageId}/shared-collab`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
       });
+      if (await requestFailed(res, "The change was not saved. Please try again.")) return;
       if (res.ok) {
         const data = (await res.json()) as { collab?: SharedThreadCollab };
         if (data.collab) onChange(data.collab);
@@ -154,11 +156,12 @@ export function SharedInternalNotes({
     if (!body.trim() || submitting) return;
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/messages/${messageId}/shared-collab`, {
+      const res = await sendRequest(`/api/messages/${messageId}/shared-collab`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body: body.trim() }),
       });
+      if (await requestFailed(res, "The note was not saved. Please try again.")) return;
       if (res.ok) {
         const data = await res.json();
         if (data.note) {
@@ -175,10 +178,11 @@ export function SharedInternalNotes({
   }
 
   async function removeNote(noteId: string) {
-    const res = await fetch(
+    const res = await sendRequest(
       `/api/messages/${messageId}/shared-collab?noteId=${encodeURIComponent(noteId)}`,
       { method: "DELETE" }
     );
+    if (await requestFailed(res, "The note was not deleted. Please try again.")) return;
     if (res.ok) {
       onChange({
         ...collab,

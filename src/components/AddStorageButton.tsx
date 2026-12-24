@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { sendRequest } from "@/lib/client-request";
 
 export function AddStorageButton({ token, size }: { token: string; size: string }) {
   const router = useRouter();
@@ -13,7 +14,7 @@ export function AddStorageButton({ token, size }: { token: string; size: string 
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/cloud/billing/storage/claim", {
+      const res = await sendRequest("/api/cloud/billing/storage/claim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }),

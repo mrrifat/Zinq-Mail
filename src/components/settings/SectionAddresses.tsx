@@ -11,6 +11,7 @@ import { AddressRequestCard } from "./AddressRequestCard";
 import { ThrowawayAddressCard } from "./ThrowawayAddressCard";
 import { PersonalUpgradeNotice } from "./PersonalUpgradeNotice";
 import { Notice, SectionHeader, SettingCard, SettingRow, StatusPill, buttonClass, fieldClass } from "./SettingsUi";
+import { sendRequest } from "@/lib/client-request";
 
 interface PersonalInfo {
   tier: "free" | "personal";
@@ -75,7 +76,7 @@ export function SectionAddresses({
   async function personalAction(action: "checkout" | "portal") {
     setPersonalBusy(true);
     setPersonalError("");
-    const res = await fetch("/api/free/personal", {
+    const res = await sendRequest("/api/free/personal", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action }),
@@ -93,7 +94,7 @@ export function SectionAddresses({
     e.preventDefault();
     setPersonalBusy(true);
     setPersonalError("");
-    const res = await fetch("/api/free/personal/aliases", {
+    const res = await sendRequest("/api/free/personal/aliases", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: aliasName, domain: aliasDomain }),
@@ -113,7 +114,7 @@ export function SectionAddresses({
     e.preventDefault();
     setOrgBusy(true);
     setOrgError("");
-    const res = await fetch("/api/cloud/create-org", {
+    const res = await sendRequest("/api/cloud/create-org", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orgName, planId: "solo" }),

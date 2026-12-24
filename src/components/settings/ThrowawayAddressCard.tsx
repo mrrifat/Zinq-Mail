@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { ActionButton, SettingCard, fieldClass } from "./SettingsUi";
+import { sendRequest } from "@/lib/client-request";
 
 interface Item {
   id: string;
@@ -53,7 +54,7 @@ export function ThrowawayAddressCard() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch("/api/settings/throwaway-addresses", {
+    const res = await sendRequest("/api/settings/throwaway-addresses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ note }),
@@ -70,7 +71,7 @@ export function ThrowawayAddressCard() {
 
   async function setActive(item: Item, active: boolean) {
     setError("");
-    const res = await fetch("/api/settings/throwaway-addresses", {
+    const res = await sendRequest("/api/settings/throwaway-addresses", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: item.id, active }),
@@ -85,7 +86,7 @@ export function ThrowawayAddressCard() {
 
   async function remove(item: Item) {
     if (!window.confirm(t("removeAddressForGoodMail", { address: item.address }))) return;
-    const res = await fetch(`/api/settings/throwaway-addresses?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/settings/throwaway-addresses?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
     if (res.ok) setItems((prev) => prev.filter((i) => i.id !== item.id));
     else setError(t("couldNotRemoveThatAddress"));
   }

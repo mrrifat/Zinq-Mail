@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BellRing, Copy, Mail, Search, UserPlus, Check } from "lucide-react";
 import { SenderAvatar } from "./SenderAvatar";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface Lookup {
   contact: { id: string; name: string; company: string; phone: string } | null;
@@ -72,12 +73,13 @@ export function SenderCard({
   }
 
   async function saveContact() {
-    const res = await fetch("/api/contacts", {
+    const res = await sendRequest("/api/contacts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, name: name || "" }),
-    }).catch(() => null);
-    if (res && res.ok) setSaved(true);
+    });
+    if (await requestFailed(res, "The contact was not saved. Please try again.")) return;
+    setSaved(true);
   }
 
   const displayName = info?.contact?.name || name || email;

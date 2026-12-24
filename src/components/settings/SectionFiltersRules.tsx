@@ -25,6 +25,7 @@ import {
   fieldLabelClass,
   Notice,
 } from "./SettingsUi";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 const FIELD_LABELS: Record<RuleCondition["field"], string> = {
   from: "From",
@@ -137,7 +138,7 @@ export function SectionFiltersRules() {
       enabled: true,
     };
 
-    const res = await fetch(
+    const res = await sendRequest(
       editingId ? `/api/settings/rules/${editingId}` : "/api/settings/rules",
       {
         method: editingId ? "PATCH" : "POST",
@@ -159,11 +160,12 @@ export function SectionFiltersRules() {
   }
 
   async function toggleRule(rule: MailRuleRow) {
-    const res = await fetch(`/api/settings/rules/${rule.id}`, {
+    const res = await sendRequest(`/api/settings/rules/${rule.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled: rule.enabled !== 1 }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const data = await res.json();
       setRules(data.rules || []);
@@ -171,7 +173,8 @@ export function SectionFiltersRules() {
   }
 
   async function deleteRule(id: string) {
-    const res = await fetch(`/api/settings/rules/${id}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/settings/rules/${id}`, { method: "DELETE" });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const data = await res.json();
       setRules(data.rules || []);
@@ -184,19 +187,21 @@ export function SectionFiltersRules() {
     const next = [...rules];
     const [moved] = next.splice(idx, 1);
     next.splice(target, 0, moved);
+    const before = rules;
     setRules(next);
-    await fetch("/api/settings/rules", {
+    const res = await sendRequest("/api/settings/rules", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orderedIds: next.map((r) => r.id) }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) setRules(before);
   }
 
   async function applyExisting() {
     setApplying(true);
     setStatusMsg(null);
     try {
-      const res = await fetch("/api/settings/rules/apply", { method: "POST" });
+      const res = await sendRequest("/api/settings/rules/apply", { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
         setStatusMsg({ type: "err", text: data.error || t("failedToApplyRules") });

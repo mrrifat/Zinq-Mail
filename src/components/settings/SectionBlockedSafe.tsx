@@ -15,6 +15,7 @@ import {
   SettingRow,
   ToggleSwitch,
 } from "./SettingsUi";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface SenderEntry {
   id: string;
@@ -53,7 +54,7 @@ export function SectionBlockedSafe({
 
   async function addEntry(listType: "blocked" | "safe", value: string) {
     setErrorMsg(null);
-    const res = await fetch("/api/settings/sender-lists", {
+    const res = await sendRequest("/api/settings/sender-lists", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ listType, entry: value }),
@@ -70,10 +71,11 @@ export function SectionBlockedSafe({
   }
 
   async function removeEntry(id: string) {
-    const res = await fetch(
+    const res = await sendRequest(
       `/api/settings/sender-lists?id=${encodeURIComponent(id)}`,
       { method: "DELETE" }
     );
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const data = await res.json();
       setBlocked(data.blocked || []);

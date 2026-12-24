@@ -1439,6 +1439,7 @@
     "cancel": "Cancel",
     "save": "Save group",
     "saveFailed": "Couldn't save the group. Check the name and try again.",
+    "deleteFailed": "The group was not deleted. Please try again.",
     "emailGroup": "Email this group",
     "edit": "Edit group",
     "delete": "Delete group"

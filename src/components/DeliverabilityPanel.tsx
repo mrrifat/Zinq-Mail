@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
+import { sendRequest } from "@/lib/client-request";
 
 interface DeliverabilityData {
   summary: {
@@ -82,7 +83,7 @@ function BlockedRecipients() {
     setBusy(email);
     setNote(null);
     try {
-      const res = await fetch("/api/admin/suppressions", {
+      const res = await sendRequest("/api/admin/suppressions", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),

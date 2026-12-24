@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Fingerprint, KeyRound, ShieldCheck, ShieldAlert, Smartphone, Trash2 } from "lucide-react";
 import { startRegistration } from "@simplewebauthn/browser";
 import { TotpQr } from "./TotpQr";
+import { sendRequest } from "@/lib/client-request";
 
 const inputStyle = { backgroundColor: "var(--env-canvas-bg)", borderColor: "var(--env-card-border)" };
 const secondaryStyle = { backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" };
@@ -191,7 +192,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
     setError("");
     setNote("");
     try {
-      const optRes = await fetch("/api/settings/passkeys", {
+      const optRes = await sendRequest("/api/settings/passkeys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ step: "options" }),
@@ -199,7 +200,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
       const opt = await optRes.json();
       if (!optRes.ok) throw new Error(opt.error || t("couldNotStart"));
       const response = await startRegistration({ optionsJSON: opt.options });
-      const verRes = await fetch("/api/settings/passkeys", {
+      const verRes = await sendRequest("/api/settings/passkeys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ step: "verify", flowToken: opt.flowToken, response }),
@@ -219,7 +220,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
 
   async function removePasskey(p: PasskeyItem) {
     if (!window.confirm(t("removeThePasskeyNameYou", { name: p.name }))) return;
-    const res = await fetch(`/api/settings/passkeys?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/settings/passkeys?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
     if (res.ok) {
       setNote(t("passkeyRemoved"));
       await reloadPasskeys();
@@ -233,7 +234,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
     setCodes(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/settings/2fa", { method: "POST" });
+      const res = await sendRequest("/api/settings/2fa", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || t("couldNotStartSetupTry"));
@@ -250,7 +251,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/settings/2fa", {
+      const res = await sendRequest("/api/settings/2fa", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
@@ -286,7 +287,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/settings/2fa", {
+      const res = await sendRequest("/api/settings/2fa", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password, code }),
@@ -314,7 +315,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/settings/2fa/recovery", {
+      const res = await sendRequest("/api/settings/2fa/recovery", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),

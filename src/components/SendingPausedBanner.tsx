@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import { sendRequest } from "@/lib/client-request";
 
 interface PauseStatus {
   paused: boolean;
@@ -56,7 +57,7 @@ export function SendingPausedBanner({ variant = "bar" }: { variant?: "bar" | "ca
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/sending-pause", {
+      const r = await sendRequest("/api/sending-pause", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message }),

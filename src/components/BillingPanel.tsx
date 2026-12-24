@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Check, CreditCard, ExternalLink, Loader2 } from "lucide-react";
 import { ExtraStorageCard, type StorageAddonInfo } from "@/components/ExtraStorageCard";
 import { ReferCard } from "@/components/ReferCard";
+import { sendRequest } from "@/lib/client-request";
 
 interface PlanOption {
   id: "solo" | "team" | "business" | "scale";
@@ -100,7 +101,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
     setBusy(planId);
     setError("");
     try {
-      const res = await fetch("/api/cloud/billing/checkout", {
+      const res = await sendRequest("/api/cloud/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planId, billing: cycle }),
@@ -124,7 +125,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
     setBusy("portal");
     setError("");
     try {
-      const res = await fetch("/api/cloud/billing/portal", { method: "POST" });
+      const res = await sendRequest("/api/cloud/billing/portal", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) throw new Error(data.error || "Could not open billing portal");
       window.open(data.url, "_blank", "noopener");

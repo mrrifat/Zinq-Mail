@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import { ActionButton, SettingCard, fieldClass } from "./SettingsUi";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface Req {
   id: string;
@@ -53,7 +54,7 @@ export function AddressRequestCard() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await fetch("/api/settings/address-requests", {
+    const res = await sendRequest("/api/settings/address-requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ localPart: name, domainId, reason }),
@@ -70,7 +71,8 @@ export function AddressRequestCard() {
   }
 
   async function cancel(id: string) {
-    const res = await fetch(`/api/settings/address-requests?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/settings/address-requests?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) setRequests((prev) => prev.filter((r) => r.id !== id));
   }
 

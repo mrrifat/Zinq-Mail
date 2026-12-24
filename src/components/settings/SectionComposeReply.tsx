@@ -29,6 +29,7 @@ import {
   SettingRow,
   ToggleSwitch,
 } from "./SettingsUi";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 const FONTS: UserPreferences["defaultFont"][] = [
   "Inter",
@@ -626,11 +627,12 @@ function TemplatesCard() {
     if (!name.trim()) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/templates", {
+      const res = await sendRequest("/api/templates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: name.trim(), subject, body }),
       });
+      if (await requestFailed(res, "The template was not saved. Please try again.")) return;
       if (res.ok) {
         const d = await res.json();
         if (d.template) setTemplates((prev) => [...prev, d.template]);
@@ -644,7 +646,8 @@ function TemplatesCard() {
   }
 
   async function removeTemplate(id: string) {
-    const res = await fetch(`/api/templates/${id}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/templates/${id}`, { method: "DELETE" });
+    if (await requestFailed(res, "The template was not deleted. Please try again.")) return;
     if (res.ok) {
       setTemplates((prev) => prev.filter((t) => t.id !== id));
     }
