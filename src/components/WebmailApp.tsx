@@ -17,7 +17,7 @@ import type { CompanySignature } from "@/lib/mail/company-signature";
 import type { SignatureDesign } from "@/lib/mail/signature-design";
 import type { InboxTab } from "@/lib/mail/inbox-tabs";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarInviteCard } from "./CalendarInviteCard";
+import { CalendarInviteCard, calendarAttachments } from "./CalendarInviteCard";
 import { DetectedEventBanner } from "./DetectedEventBanner";
 import { RecoveryEmailNudge } from "./RecoveryEmailNudge";
 import { AnnouncementBanner } from "./AnnouncementBanner";
@@ -5854,21 +5854,11 @@ export function WebmailApp({
                       )
                       )}
 
-                      {detail.message.attachments
-                        .filter(
-                          (att) =>
-                            att.filename.toLowerCase().endsWith(".ics") ||
-                            att.content_type.toLowerCase().includes("text/calendar")
-                        )
-                        .map((att) => (
-                          <CalendarInviteCard key={`ics-${att.id}`} attachmentId={att.id} />
-                        ))}
+                      {calendarAttachments(detail.message.attachments).map((att) => (
+                        <CalendarInviteCard key={`ics-${att.id}`} attachmentId={att.id} />
+                      ))}
 
-                      {!detail.message.attachments.some(
-                        (att) =>
-                          att.filename.toLowerCase().endsWith(".ics") ||
-                          att.content_type.toLowerCase().includes("text/calendar")
-                      ) && (
+                      {calendarAttachments(detail.message.attachments).length === 0 && (
                         <DetectedEventBanner
                           messageId={detail.message.id}
                           subject={detail.message.subject}

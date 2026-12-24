@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import {
   ArrowLeft,
@@ -13,32 +14,18 @@ import {
   Copy,
   Download,
   MapPin,
-  Pencil,
   Plus,
   Link2,
   Search,
   Smartphone,
-  Trash2,
   Upload,
   Users,
-  X, PanelLeft } from "lucide-react";
+  PanelLeft } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
-import { eventsToIcs } from "@/lib/dav/ical";
-
-interface CalendarEventItem {
-  id: string;
-  calendar_id?: string;
-  uid: string;
-  summary: string;
-  description: string;
-  location: string;
-  start_at: string;
-  end_at: string;
-  all_day: number;
-  owner_email?: string;
-  owner_name?: string;
-  permission?: "read" | "write";
-}
+import { EventDetails, whenText } from "@/components/calendar/EventDetails";
+import { EventForm, type SaveResult } from "@/components/calendar/EventForm";
+import { weekdayName } from "@/components/calendar/repeat-label";
+import { instancesBetween, type EventInstance, type PageEvent } from "@/components/calendar/types";
 
 interface CalendarShareItem {
   id: string;
@@ -49,7 +36,6 @@ interface CalendarShareItem {
 
 type CalendarView = "month" | "week" | "agenda";
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 function startOfDay(d: Date): Date {
@@ -70,64 +56,22 @@ function isSameDay(a: Date, b: Date): boolean {
   );
 }
 
-function toLocalInputValue(isoOrDate: string | Date): string {
-  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
-}
-
-function toDateInputValue(isoOrDate: string | Date): string {
-  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], {
+function formatTime(d: Date, locale: string): string {
+  return d.toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",
   });
 }
 
-function downloadEventIcs(ev: CalendarEventItem) {
-  const fmt = (iso: string) =>
-    new Date(iso)
-      .toISOString()
-      .replace(/[-:]/g, "")
-      .replace(/\.\d{3}Z$/, "Z");
-  const esc = (s: string) =>
-    s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Zinq Mail//Calendar//EN",
-    "BEGIN:VEVENT",
-    `UID:${ev.uid || `${ev.id}@zinq.local`}`,
-    `DTSTAMP:${fmt(new Date().toISOString())}`,
-    `DTSTART:${fmt(ev.start_at)}`,
-    `DTEND:${fmt(ev.end_at)}`,
-    `SUMMARY:${esc(ev.summary)}`,
-    ...(ev.location ? [`LOCATION:${esc(ev.location)}`] : []),
-    ...(ev.description ? [`DESCRIPTION:${esc(ev.description)}`] : []),
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ];
-  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${ev.summary.replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "event"}.ics`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+/** Days the agenda shows from the chosen date, and how far a search looks either way. */
+const AGENDA_DAYS = 60;
+const SEARCH_DAYS = 365;
 
 export default function CalendarPage() {
-  const [events, setEvents] = useState<CalendarEventItem[]>([]);
-  const [sharedEvents, setSharedEvents] = useState<CalendarEventItem[]>([]);
+  const t = useTranslations("calendar");
+  const locale = useLocale();
+  const [events, setEvents] = useState<PageEvent[]>([]);
+  const [sharedEvents, setSharedEvents] = useState<PageEvent[]>([]);
   const [sharedAllowed, setSharedAllowed] = useState(false);
   const [myShares, setMyShares] = useState<CalendarShareItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -151,20 +95,15 @@ export default function CalendarPage() {
   const [showMine, setShowMine] = useState(true);
   const [showShared, setShowShared] = useState(true);
 
-  // Event modal (create or edit)
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [summary, setSummary] = useState("");
-  const [location, setLocation] = useState("");
-  const [description, setDescription] = useState("");
-  const [allDay, setAllDay] = useState(false);
-  const [startAt, setStartAt] = useState("");
-  const [endAt, setEndAt] = useState("");
-  const [savingEvent, setSavingEvent] = useState(false);
-  const [formError, setFormError] = useState("");
-
-  // Inspected event (read-only or edit)
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEventItem | null>(null);
+  // The event form: a new event in a free slot, or a change to the event it was opened from.
+  const [form, setForm] = useState<{ editing: EventInstance | null; slot: { start: Date; end: Date } } | null>(null);
+  const [selected, setSelected] = useState<EventInstance | null>(null);
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 8000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   // Sharing, import/export & DAV copy
   const [shareEmail, setShareEmail] = useState("");
@@ -223,35 +162,19 @@ export default function CalendarPage() {
     };
   }, []);
 
-  const openCreateModal = useCallback((day?: Date, hour?: number) => {
-    const base = day ? startOfDay(day) : startOfDay(new Date());
-    const startH = hour !== undefined ? hour : 9;
-    const s = new Date(base.getFullYear(), base.getMonth(), base.getDate(), startH, 0);
-    const e = new Date(base.getFullYear(), base.getMonth(), base.getDate(), startH + 1, 0);
-    setEditingId(null);
-    setSummary("");
-    setLocation("");
-    setDescription("");
-    setAllDay(false);
-    setStartAt(toLocalInputValue(s));
-    setEndAt(toLocalInputValue(e));
-    setFormError("");
-    setSelectedEvent(null);
-    setModalOpen(true);
+  const openCreateModal = useCallback((day?: Date, hour = 9) => {
+    const base = startOfDay(day || new Date());
+    const at = (h: number) => new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, 0);
+    setSelected(null);
+    setForm({ editing: null, slot: { start: at(hour), end: at(hour + 1) } });
   }, []);
 
-  function openEditModal(ev: CalendarEventItem) {
-    setEditingId(ev.id);
-    setSummary(ev.summary);
-    setLocation(ev.location || "");
-    setDescription(ev.description || "");
-    const isAllDay = Boolean(ev.all_day);
-    setAllDay(isAllDay);
-    setStartAt(isAllDay ? toDateInputValue(ev.start_at) : toLocalInputValue(ev.start_at));
-    setEndAt(isAllDay ? toDateInputValue(ev.end_at) : toLocalInputValue(ev.end_at));
-    setFormError("");
-    setSelectedEvent(null);
-    setModalOpen(true);
+  function afterChange(invites: SaveResult | null) {
+    setForm(null);
+    setSelected(null);
+    if (invites?.failed.length) setNotice(t("invitesFailed", { list: invites.failed.join(", ") }));
+    else if (invites?.sent) setNotice(t("invitesSent", { count: invites.sent }));
+    void loadEvents();
   }
 
   // Keyboard shortcuts
@@ -268,8 +191,10 @@ export default function CalendarPage() {
         return;
       }
       if (e.key === "Escape") {
-        setModalOpen(false);
-        setSelectedEvent(null);
+        setForm(null);
+        setSelected(null);
+      } else if (form || selected || e.metaKey || e.ctrlKey || e.altKey) {
+        return;
       } else if (e.key.toLowerCase() === "n") {
         e.preventDefault();
         openCreateModal(cursorDate);
@@ -285,84 +210,7 @@ export default function CalendarPage() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cursorDate, openCreateModal]);
-
-  async function handleSaveEvent(e: React.FormEvent) {
-    e.preventDefault();
-    if (!summary.trim() || !startAt || !endAt) return;
-    setFormError("");
-    const startIso = allDay
-      ? new Date(`${startAt.slice(0, 10)}T00:00:00`).toISOString()
-      : new Date(startAt).toISOString();
-    const endIso = allDay
-      ? new Date(`${endAt.slice(0, 10)}T23:59:59`).toISOString()
-      : new Date(endAt).toISOString();
-
-    if (new Date(endIso) < new Date(startIso)) {
-      setFormError("End time must be after start time.");
-      return;
-    }
-
-    setSavingEvent(true);
-    try {
-      const res = await fetch("/api/calendar", {
-        method: editingId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(editingId ? { id: editingId } : {}),
-          summary: summary.trim(),
-          location: location.trim(),
-          description: description.trim(),
-          startAt: startIso,
-          endAt: endIso,
-          allDay,
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        setFormError(data?.error || "Could not save event.");
-        return;
-      }
-      setModalOpen(false);
-      await loadEvents();
-    } finally {
-      setSavingEvent(false);
-    }
-  }
-
-  async function handleDelete(id: string) {
-    const res = await fetch(`/api/calendar?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      setEvents((prev) => prev.filter((ev) => ev.id !== id));
-      setSharedEvents((prev) => prev.filter((ev) => ev.id !== id));
-      setSelectedEvent(null);
-      setModalOpen(false);
-    }
-  }
-
-  function applyDurationMinutes(mins: number) {
-    if (allDay || !startAt) return;
-    const s = new Date(startAt);
-    if (Number.isNaN(s.getTime())) return;
-    setEndAt(toLocalInputValue(new Date(s.getTime() + mins * 60_000)));
-  }
-
-  const visibleEvents = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const mine = showMine ? events.map((ev) => ({ ...ev, _shared: false })) : [];
-    const shared = showShared ? sharedEvents.map((ev) => ({ ...ev, _shared: true })) : [];
-    return [...mine, ...shared]
-      .filter((ev) =>
-        q
-          ? ev.summary.toLowerCase().includes(q) ||
-            (ev.location || "").toLowerCase().includes(q) ||
-            (ev.description || "").toLowerCase().includes(q)
-          : true
-      )
-      .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime());
-  }, [events, sharedEvents, showMine, showShared, searchQuery]);
+  }, [cursorDate, openCreateModal, form, selected]);
 
   // Month grid cells (6 rows × 7 cols = 42 days)
   const monthGridDays = useMemo(() => {
@@ -377,6 +225,26 @@ export default function CalendarPage() {
     const start = addDays(cursorDate, -cursorDate.getDay());
     return Array.from({ length: 7 }, (_, i) => addDays(start, i));
   }, [cursorDate]);
+
+  // Repeating events are filled in for the days on screen; a search looks a year each way.
+  const visibleEvents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let from = view === "month" ? monthGridDays[0] : view === "week" ? weekDays[0] : cursorDate;
+    let to = view === "month" ? addDays(monthGridDays[41], 1) : view === "week" ? addDays(weekDays[6], 1) : addDays(cursorDate, AGENDA_DAYS);
+    if (q && view === "agenda") {
+      from = addDays(cursorDate, -SEARCH_DAYS);
+      to = addDays(cursorDate, SEARCH_DAYS);
+    }
+    return [...(showMine ? instancesBetween(events, from, to, false) : []), ...(showShared ? instancesBetween(sharedEvents, from, to, true) : [])]
+      .filter(({ occurrence: o }) => !q || [o.summary, o.location, o.description].some((v) => v.toLowerCase().includes(q)))
+      .sort((a, b) => a.start.getTime() - b.start.getTime());
+  }, [events, sharedEvents, showMine, showShared, searchQuery, view, cursorDate, monthGridDays, weekDays]);
+  const onDay = (ev: EventInstance, day: Date) => ev.start < addDays(day, 1) && (ev.occurrence.allDay ? ev.end >= day : ev.end > day || isSameDay(ev.start, day));
+
+  // The week grid shows 6:00 to 22:00, and more when something happens outside that.
+  const timed = view === "week" ? visibleEvents.filter((ev) => !ev.occurrence.allDay) : [];
+  const allDayWeek = view === "week" ? visibleEvents.filter((ev) => ev.occurrence.allDay) : [];
+  const weekHours = HOURS.slice(Math.min(6, ...timed.map((ev) => ev.start.getHours())), Math.max(22, ...timed.map((ev) => ev.start.getHours() + 1)));
 
   function stepPeriod(dir: -1 | 1) {
     if (view === "month") {
@@ -393,12 +261,12 @@ export default function CalendarPage() {
       const start = weekDays[0];
       const end = weekDays[6];
       if (start.getMonth() === end.getMonth()) {
-        return `${start.toLocaleDateString(undefined, { month: "long" })} ${start.getFullYear()}`;
+        return `${start.toLocaleDateString(locale, { month: "long" })} ${start.getFullYear()}`;
       }
-      return `${start.toLocaleDateString(undefined, { month: "short" })} – ${end.toLocaleDateString(undefined, { month: "short", year: "numeric" })}`;
+      return `${start.toLocaleDateString(locale, { month: "short" })} – ${end.toLocaleDateString(locale, { month: "short", year: "numeric" })}`;
     }
-    return cursorDate.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-  }, [view, cursorDate, weekDays]);
+    return cursorDate.toLocaleDateString(locale, { month: "long", year: "numeric" });
+  }, [view, cursorDate, weekDays, locale]);
 
   const origin = useSyncExternalStore(
     () => () => {},
@@ -429,7 +297,7 @@ export default function CalendarPage() {
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/"
-            aria-label="Inbox"
+            aria-label={t("inbox")}
             style={{
               backgroundColor: "var(--env-canvas-bg)",
               borderColor: "var(--env-card-border)",
@@ -437,20 +305,18 @@ export default function CalendarPage() {
             className="h-8 inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium hover:bg-[var(--env-row-hover)] transition zinq-press shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Mail</span>
+            <span className="hidden sm:inline">{t("mail")}</span>
           </Link>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/zinq-mark.svg" alt="" className="h-5 w-5 rounded-lg hidden sm:block shrink-0" />
-          <span className="font-semibold text-sm tracking-[-0.01em] hidden md:inline">
-            Calendar
-          </span>
+          <span className="font-semibold text-sm tracking-[-0.01em] hidden md:inline">{t("calendar")}</span>
 
           <button
             type="button"
             onClick={toggleSide}
             aria-pressed={sideHidden}
-            aria-label={sideHidden ? "Show side panel" : "Hide side panel"}
-            title={sideHidden ? "Show side panel" : "Hide side panel"}
+            aria-label={sideHidden ? t("showSidePanel") : t("hideSidePanel")}
+            title={sideHidden ? t("showSidePanel") : t("hideSidePanel")}
             className="hidden lg:flex h-8 w-8 items-center justify-center rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
           >
             <PanelLeft className="h-4 w-4" />
@@ -462,16 +328,14 @@ export default function CalendarPage() {
             onClick={() => setCursorDate(today)}
             style={{ borderColor: "var(--env-card-border)" }}
             className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-full border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-            title="Today (T)"
-          >
-            Today
-          </button>
+            title={t("todayT")}
+          >{t("today")}</button>
           <div className="flex items-center">
             <button
               type="button"
               onClick={() => stepPeriod(-1)}
               className="h-8 w-8 flex items-center justify-center rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-              aria-label="Previous period"
+              aria-label={t("previousPeriod")}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -479,7 +343,7 @@ export default function CalendarPage() {
               type="button"
               onClick={() => stepPeriod(1)}
               className="h-8 w-8 flex items-center justify-center rounded-full text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-              aria-label="Next period"
+              aria-label={t("nextPeriod")}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -496,8 +360,8 @@ export default function CalendarPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search events"
-              aria-label="Search events"
+              placeholder={t("searchEvents")}
+              aria-label={t("searchEvents")}
               style={{
                 backgroundColor: "var(--env-canvas-bg)",
                 borderColor: "var(--env-card-border)",
@@ -513,13 +377,13 @@ export default function CalendarPage() {
             }}
             className="inline-flex rounded-full border p-0.5 gap-0.5"
             role="tablist"
-            aria-label="Calendar view"
+            aria-label={t("calendarView")}
           >
             {(
               [
-                ["month", "Month"],
-                ["week", "Week"],
-                ["agenda", "Agenda"],
+                ["month", t("month")],
+                ["week", t("week")],
+                ["agenda", t("agenda")],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -544,21 +408,22 @@ export default function CalendarPage() {
             href="/booking"
             style={{ borderColor: "var(--env-card-border)" }}
             className="h-9 px-3 rounded-full border text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
-            title="Booking page"
-            aria-label="Booking page"
+            title={t("bookingPage")}
+            aria-label={t("bookingPage")}
           >
             <Link2 className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Booking page</span>
+            <span className="hidden md:inline">{t("bookingPage")}</span>
           </Link>
 
           <button
             type="button"
             onClick={() => openCreateModal(cursorDate)}
             className="h-9 px-4 rounded-full sl-btn-primary text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            title="New event (N)"
+            title={t("newEventN")}
+            aria-label={t("newEvent")}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">New event</span>
+            <span className="hidden sm:inline">{t("newEvent")}</span>
           </button>
         </div>
       </header>
@@ -579,7 +444,7 @@ export default function CalendarPage() {
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold">
-                {cursorDate.toLocaleDateString(undefined, { month: "short", year: "numeric" })}
+                {cursorDate.toLocaleDateString(locale, { month: "short", year: "numeric" })}
               </span>
               <div className="flex items-center gap-0.5">
                 <button
@@ -588,7 +453,7 @@ export default function CalendarPage() {
                     setCursorDate(new Date(cursorDate.getFullYear(), cursorDate.getMonth() - 1, 1))
                   }
                   className="p-1 rounded hover:bg-[var(--env-row-hover)] text-[var(--env-muted)] cursor-pointer"
-                  aria-label="Previous month"
+                  aria-label={t("previousMonth")}
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -598,15 +463,15 @@ export default function CalendarPage() {
                     setCursorDate(new Date(cursorDate.getFullYear(), cursorDate.getMonth() + 1, 1))
                   }
                   className="p-1 rounded hover:bg-[var(--env-row-hover)] text-[var(--env-muted)] cursor-pointer"
-                  aria-label="Next month"
+                  aria-label={t("nextMonth")}
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
             <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] text-[var(--env-muted)] mb-1">
-              {WEEKDAYS.map((d) => (
-                <span key={d}>{d[0]}</span>
+              {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+                <span key={d}>{weekdayName(d, locale, "narrow")}</span>
               ))}
             </div>
             <div className="grid grid-cols-7 gap-0.5 text-center text-[11px]">
@@ -646,9 +511,7 @@ export default function CalendarPage() {
 
           {/* Calendars Toggle */}
           <div className="space-y-1.5">
-            <div className="text-[12px] font-medium text-[var(--env-muted)] px-1">
-              Calendars
-            </div>
+            <div className="text-[12px] font-medium text-[var(--env-muted)] px-1">{t("calendars")}</div>
             <label className="flex items-center gap-2.5 px-2 py-1.5 rounded-full hover:bg-[var(--env-row-hover)] cursor-pointer text-xs font-medium">
               <input
                 type="checkbox"
@@ -660,7 +523,7 @@ export default function CalendarPage() {
                 style={{ backgroundColor: "var(--env-accent)" }}
                 className="h-2.5 w-2.5 rounded-full shrink-0"
               />
-              <span className="flex-1">My Calendar</span>
+              <span className="flex-1">{t("myCalendar")}</span>
               <span className="text-[11px] text-[var(--env-muted)] tabular-nums">
                 {events.length}
               </span>
@@ -674,7 +537,7 @@ export default function CalendarPage() {
                   className="accent-emerald-600 rounded"
                 />
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
-                <span className="flex-1">Shared with me</span>
+                <span className="flex-1">{t("sharedWithMe")}</span>
                 <span className="text-[11px] text-[var(--env-muted)] tabular-nums">
                   {sharedEvents.length}
                 </span>
@@ -692,9 +555,7 @@ export default function CalendarPage() {
               className="rounded-2xl p-3.5 space-y-2.5 sl-shadow-soft"
             >
               <div className="flex items-center gap-2 text-xs font-semibold">
-                <Users className="w-3.5 h-3.5 text-[var(--env-accent-ink)]" />
-                Share with Teammates
-              </div>
+                <Users className="w-3.5 h-3.5 text-[var(--env-accent-ink)]" />{t("shareWithTeammates")}</div>
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -706,12 +567,12 @@ export default function CalendarPage() {
                   });
                   const data = await res.json();
                   if (!res.ok) {
-                    setShareMsg(data.error || "Could not share calendar");
+                    setShareMsg(data.error || t("shareFailed"));
                     return;
                   }
                   setShareEmail("");
                   setMyShares(data.myShares || []);
-                  setShareMsg("Calendar shared.");
+                  setShareMsg(t("calendarShared"));
                 }}
                 className="space-y-2"
               >
@@ -726,22 +587,20 @@ export default function CalendarPage() {
                 />
                 <div className="flex gap-1.5">
                   <ZinqSelect
-                    aria-label="Share permission"
+                    aria-label={t("sharePermission")}
                     size="xs"
                     className="flex-1"
                     value={sharePerm}
                     onChange={(v) => setSharePerm(v as "read" | "write")}
                     options={[
-                      { value: "read", label: "View only" },
-                      { value: "write", label: "Can edit" },
+                      { value: "read", label: t("viewOnly") },
+                      { value: "write", label: t("canEdit") },
                     ]}
                   />
                   <button
                     type="submit"
                     className="px-3 py-1.5 rounded-full sl-btn-primary text-xs font-semibold cursor-pointer"
-                  >
-                    Share
-                  </button>
+                  >{t("share")}</button>
                 </div>
                 {shareMsg && <p className="text-[11px] text-[var(--env-muted)]">{shareMsg}</p>}
               </form>
@@ -751,7 +610,7 @@ export default function CalendarPage() {
                     <li key={s.id} className="flex items-center justify-between text-[11px]">
                       <span className="truncate">
                         {s.target_email}{" "}
-                        <span className="text-[var(--env-muted)]">({s.permission})</span>
+                        <span className="text-[var(--env-muted)]">({s.permission === "write" ? t("canEdit") : t("viewOnly")})</span>
                       </span>
                       <button
                         type="button"
@@ -762,9 +621,7 @@ export default function CalendarPage() {
                           setMyShares((prev) => prev.filter((x) => x.id !== s.id));
                         }}
                         className="text-[var(--env-muted)] hover:text-red-500 ml-2 cursor-pointer"
-                      >
-                        Remove
-                      </button>
+                      >{t("remove")}</button>
                     </li>
                   ))}
                 </ul>
@@ -781,16 +638,12 @@ export default function CalendarPage() {
             className="rounded-2xl p-3.5 space-y-2.5 text-xs sl-shadow-soft"
           >
             <div className="flex items-center gap-2 font-semibold">
-              <Smartphone className="w-3.5 h-3.5 text-[var(--env-accent-ink)]" />
-              CalDAV / CardDAV Sync
-            </div>
-            <p className="text-[11px] text-[var(--env-muted)] leading-relaxed">
-              Sync with Apple Calendar, DAVx5, or Thunderbird using your email and password (or App Password).
-            </p>
+              <Smartphone className="w-3.5 h-3.5 text-[var(--env-accent-ink)]" />{t("caldavCarddavSync")}</div>
+            <p className="text-[11px] text-[var(--env-muted)] leading-relaxed">{t("syncWithAppleCalendarDavx5")}</p>
             <div className="space-y-2">
               {[
-                { label: "CalDAV URL", url: caldavUrl },
-                { label: "CardDAV URL", url: carddavUrl },
+                { label: t("caldavUrl"), url: caldavUrl },
+                { label: t("carddavUrl"), url: carddavUrl },
               ].map((item) => (
                 <div key={item.label}>
                   <div className="text-[10.5px] font-medium text-[var(--env-muted)] mb-1">
@@ -805,7 +658,7 @@ export default function CalendarPage() {
                       onClick={() => copyLink(item.url)}
                       style={{ borderColor: "var(--env-card-border)" }}
                       className="p-1.5 rounded-xl border hover:bg-[var(--env-row-hover)] cursor-pointer shrink-0"
-                      title={`Copy ${item.label}`}
+                      title={t("copyLabel", { name: item.label })}
                     >
                       {copiedUrl === item.url ? (
                         <Check className="w-3 h-3 text-emerald-500" />
@@ -836,10 +689,10 @@ export default function CalendarPage() {
                   });
                   const data = await res.json().catch(() => null);
                   if (!res.ok) {
-                    setImportNotice(data?.error || "Import failed");
+                    setImportNotice(data?.error || t("importFailed"));
                     return;
                   }
-                  setImportNotice(`Imported ${data.imported} event${data.imported === 1 ? "" : "s"}${data.skipped ? ` (${data.skipped} skipped)` : ""}.`);
+                  setImportNotice(t("imported", { count: data.imported }) + (data.skipped ? ` ${t("importSkipped", { count: data.skipped })}` : ""));
                   await loadEvents();
                 }}
               />
@@ -849,28 +702,14 @@ export default function CalendarPage() {
                 style={{ borderColor: "var(--env-card-border)" }}
                 className="flex-1 h-8 px-2.5 rounded-full border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
               >
-                <Upload className="w-3.5 h-3.5" />
-                Import .ics
-              </button>
-              <button
-                type="button"
-                disabled={events.length === 0}
-                onClick={() => {
-                  const ics = eventsToIcs(events);
-                  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = "zinq-calendar.ics";
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
+                <Upload className="w-3.5 h-3.5" />{t("importIcs")}</button>
+              <a
+                href="/api/calendar/export"
+                download
                 style={{ borderColor: "var(--env-card-border)" }}
-                className="flex-1 h-8 px-2.5 rounded-full border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-45 zinq-press"
+                className="flex-1 h-8 px-2.5 rounded-full border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
               >
-                <Download className="w-3.5 h-3.5" />
-                Export .ics
-              </button>
+                <Download className="w-3.5 h-3.5" />{t("exportIcs")}</a>
             </div>
             {importNotice && (
               <p className="text-[11px] text-[var(--env-muted)]">{importNotice}</p>
@@ -888,21 +727,19 @@ export default function CalendarPage() {
             className="flex-1 rounded-3xl overflow-hidden flex flex-col min-h-[540px] sl-shadow-soft"
           >
             {loading && visibleEvents.length === 0 ? (
-              <div className="flex-1 flex items-center justify-center text-xs text-[var(--env-muted)]">
-                Loading calendar…
-              </div>
+              <div className="flex-1 flex items-center justify-center text-xs text-[var(--env-muted)]">{t("loadingCalendar")}</div>
             ) : view === "month" ? (
               <div className="flex-1 flex flex-col">
                 <div
                   style={{ borderColor: "var(--env-card-border)" }}
                   className="grid grid-cols-7 border-b"
                 >
-                  {WEEKDAYS.map((d) => (
+                  {[0, 1, 2, 3, 4, 5, 6].map((d) => (
                     <div
                       key={d}
                       className="py-2 px-2 text-[11px] font-semibold text-[var(--env-muted)] text-center"
                     >
-                      {d}
+                      {weekdayName(d, locale, "short")}
                     </div>
                   ))}
                 </div>
@@ -910,11 +747,7 @@ export default function CalendarPage() {
                   {monthGridDays.map((day) => {
                     const inMonth = day.getMonth() === cursorDate.getMonth();
                     const isTodayCell = isSameDay(day, today);
-                    const dayEvents = visibleEvents.filter((ev) => {
-                      const s = startOfDay(new Date(ev.start_at));
-                      const e = startOfDay(new Date(ev.end_at));
-                      return day >= s && day <= e;
-                    });
+                    const dayEvents = visibleEvents.filter((ev) => onDay(ev, day));
                     return (
                       <div
                         key={day.toISOString()}
@@ -947,10 +780,10 @@ export default function CalendarPage() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setSelectedEvent(ev);
+                                setSelected(ev);
                               }}
                               style={
-                                ev._shared
+                                ev.shared
                                   ? undefined
                                   : {
                                       backgroundColor: "var(--env-nav-active)",
@@ -958,22 +791,22 @@ export default function CalendarPage() {
                                     }
                               }
                               className={`w-full text-left px-1.5 py-0.5 rounded-lg text-[11px] font-medium truncate cursor-pointer ${
-                                ev._shared
+                                ev.shared
                                   ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                   : ""
                               }`}
                             >
-                              {!ev.all_day && (
+                              {!ev.occurrence.allDay && (
                                 <span className="opacity-75 mr-1 tabular-nums">
-                                  {formatTime(ev.start_at)}
+                                  {formatTime(ev.start, locale)}
                                 </span>
                               )}
-                              {ev.summary}
+                              {ev.occurrence.summary}
                             </button>
                           ))}
                           {dayEvents.length > 3 && (
                             <div className="px-1 text-[10.5px] font-medium text-[var(--env-muted)]">
-                              +{dayEvents.length - 3} more
+                              {t("moreEvents", { count: dayEvents.length - 3 })}
                             </div>
                           )}
                         </div>
@@ -997,7 +830,7 @@ export default function CalendarPage() {
                         className="py-2 text-center border-l border-[var(--env-card-border)]"
                       >
                         <div className="text-[10.5px] font-medium text-[var(--env-muted)]">
-                          {WEEKDAYS[day.getDay()]}
+                          {weekdayName(day.getDay(), locale, "short")}
                         </div>
                         <div
                           style={
@@ -1018,27 +851,40 @@ export default function CalendarPage() {
                     );
                   })}
                 </div>
+                {allDayWeek.length > 0 && (
+                  <div style={{ borderColor: "var(--env-card-border)" }} className="grid grid-cols-[56px_repeat(7,1fr)] border-b shrink-0">
+                    <div className="pr-2 pt-1 text-right text-[10.5px] text-[var(--env-muted)]">{t("allDay")}</div>
+                    {weekDays.map((day) => (
+                      <div key={day.toISOString()} style={{ borderColor: "var(--env-card-border)" }} className="border-l p-1 space-y-1 min-w-0">
+                        {allDayWeek
+                          .filter((ev) => onDay(ev, day))
+                          .map((ev) => (
+                            <button
+                              key={ev.id}
+                              type="button"
+                              onClick={() => setSelected(ev)}
+                              style={ev.shared ? undefined : { backgroundColor: "var(--env-nav-active)", color: "var(--env-accent-ink)" }}
+                              className={`w-full text-left px-1.5 py-0.5 rounded-lg text-[11px] font-medium truncate cursor-pointer ${ev.shared ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : ""}`}
+                            >
+                              {ev.occurrence.summary}
+                            </button>
+                          ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="flex-1 overflow-y-auto">
-                  {HOURS.slice(6, 22).map((hr) => (
+                  {weekHours.map((hr) => (
                     <div
                       key={hr}
                       style={{ borderColor: "var(--env-card-border)" }}
                       className="grid grid-cols-[56px_repeat(7,1fr)] min-h-[48px] border-b"
                     >
                       <div className="pr-2 pt-1 text-right text-[10.5px] text-[var(--env-muted)] tabular-nums">
-                        {hr === 0
-                          ? "12 AM"
-                          : hr < 12
-                            ? `${hr} AM`
-                            : hr === 12
-                              ? "12 PM"
-                              : `${hr - 12} PM`}
+                        {new Date(2026, 0, 1, hr).toLocaleTimeString(locale, { hour: "numeric" })}
                       </div>
                       {weekDays.map((day) => {
-                        const slotEvents = visibleEvents.filter((ev) => {
-                          const s = new Date(ev.start_at);
-                          return isSameDay(s, day) && s.getHours() === hr;
-                        });
+                        const slotEvents = timed.filter((ev) => isSameDay(ev.start, day) && ev.start.getHours() === hr);
                         return (
                           <div
                             key={`${day.toISOString()}-${hr}`}
@@ -1052,10 +898,10 @@ export default function CalendarPage() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setSelectedEvent(ev);
+                                  setSelected(ev);
                                 }}
                                 style={
-                                  ev._shared
+                                  ev.shared
                                     ? undefined
                                     : {
                                         backgroundColor: "var(--env-nav-active)",
@@ -1063,12 +909,12 @@ export default function CalendarPage() {
                                       }
                                 }
                                 className={`w-full text-left px-1.5 py-1 rounded-lg text-[11px] font-medium truncate cursor-pointer ${
-                                  ev._shared
+                                  ev.shared
                                     ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                     : ""
                                 }`}
                               >
-                                {formatTime(ev.start_at)} {ev.summary}
+                                {formatTime(ev.start, locale)} {ev.occurrence.summary}
                               </button>
                             ))}
                           </div>
@@ -1084,60 +930,56 @@ export default function CalendarPage() {
                 {visibleEvents.length === 0 ? (
                   <div className="h-full min-h-[320px] flex flex-col items-center justify-center text-center">
                     <CalendarIcon className="w-8 h-8 text-[var(--env-muted)] opacity-50 mb-2" />
-                    <p className="text-sm font-semibold">No events scheduled</p>
+                    <p className="text-sm font-semibold">{t("nothingInRange")}</p>
                     <p className="text-xs text-[var(--env-muted)] mt-1">
-                      Press <kbd className="px-1.5 py-0.5 rounded border border-[var(--env-card-border)] font-mono text-[10px]">N</kbd> or click New event to add one.
+                      {t.rich("agendaHint", { key: (c) => <kbd className="px-1.5 py-0.5 rounded border border-[var(--env-card-border)] font-mono text-[10px]">{c}</kbd> })}
                     </p>
                   </div>
                 ) : (
                   visibleEvents.map((ev) => (
                     <div
                       key={ev.id}
-                      onClick={() => setSelectedEvent(ev)}
+                      onClick={() => setSelected(ev)}
                       style={{ borderColor: "var(--env-card-border)" }}
                       className="rounded-2xl border p-3.5 flex items-start justify-between gap-4 hover:bg-[var(--env-row-hover)] cursor-pointer transition"
                     >
                       <div className="flex items-start gap-3 min-w-0">
                         <span
-                          style={ev._shared ? undefined : { backgroundColor: "var(--env-accent)" }}
+                          style={ev.shared ? undefined : { backgroundColor: "var(--env-accent)" }}
                           className={`mt-1.5 h-2.5 w-2.5 rounded-full shrink-0 ${
-                            ev._shared ? "bg-emerald-500" : ""
+                            ev.shared ? "bg-emerald-500" : ""
                           }`}
                         />
                         <div className="min-w-0 space-y-1">
-                          <div className="text-sm font-semibold truncate">{ev.summary}</div>
+                          <div className="text-sm font-semibold truncate">{ev.occurrence.summary}</div>
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--env-muted)]">
                             <span className="inline-flex items-center gap-1 tabular-nums">
                               <Clock className="w-3.5 h-3.5" />
-                              {ev.all_day
-                                ? `${new Date(ev.start_at).toLocaleDateString()} · All day`
-                                : `${new Date(ev.start_at).toLocaleString()} – ${formatTime(ev.end_at)}`}
+                              {whenText(ev, locale, t("allDay"))}
                             </span>
-                            {ev.location && (
+                            {ev.occurrence.location && (
                               <span className="inline-flex items-center gap-1">
                                 <MapPin className="w-3.5 h-3.5" />
-                                {ev.location}
+                                {ev.occurrence.location}
                               </span>
                             )}
                           </div>
-                          {ev.description && (
+                          {ev.occurrence.description && (
                             <p className="text-xs text-[var(--env-muted)] line-clamp-2">
-                              {ev.description}
+                              {ev.occurrence.description}
                             </p>
                           )}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          downloadEventIcs(ev);
-                        }}
+                      <a
+                        href={`/api/calendar/export?id=${encodeURIComponent(ev.event.id)}`}
+                        download
+                        onClick={(e) => e.stopPropagation()}
                         className="p-1.5 rounded-xl text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] shrink-0 cursor-pointer"
-                        title="Download .ics"
+                        title={t("downloadIcs")}
                       >
                         <Download className="w-4 h-4" />
-                      </button>
+                      </a>
                     </div>
                   ))
                 )}
@@ -1147,248 +989,29 @@ export default function CalendarPage() {
         </main>
       </div>
 
-      {/* Event Detail Popover Modal */}
-      {selectedEvent && (
-        <div
-          className="zinq-modal fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-          onClick={() => setSelectedEvent(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: "var(--env-card-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="w-full max-w-md rounded-2xl border shadow-[var(--sl-shadow-float)] p-5 space-y-4"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-lg font-semibold leading-snug">
-                  {selectedEvent.summary}
-                </h2>
-                {selectedEvent.owner_email && (
-                  <span className="mt-1 inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">
-                    Shared by {selectedEvent.owner_name || selectedEvent.owner_email}
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedEvent(null)}
-                className="p-1.5 rounded-xl text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2 text-xs text-[var(--env-muted)]">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 shrink-0" />
-                <span>
-                  {selectedEvent.all_day
-                    ? `${new Date(selectedEvent.start_at).toLocaleDateString()} · All day`
-                    : `${new Date(selectedEvent.start_at).toLocaleString()} – ${formatTime(
-                        selectedEvent.end_at
-                      )}`}
-                </span>
-              </div>
-              {selectedEvent.location && (
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 shrink-0" />
-                  <span>{selectedEvent.location}</span>
-                </div>
-              )}
-              {selectedEvent.description && (
-                <p className="pt-2 border-t border-[var(--env-card-border)] text-current whitespace-pre-wrap leading-relaxed">
-                  {selectedEvent.description}
-                </p>
-              )}
-            </div>
-
-            <div className="pt-2 border-t border-[var(--env-card-border)] flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => downloadEventIcs(selectedEvent)}
-                style={{ borderColor: "var(--env-card-border)" }}
-                className="h-8 px-3 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Export .ics
-              </button>
-              {(!selectedEvent.permission || selectedEvent.permission === "write") && (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(selectedEvent.id)}
-                    className="h-8 px-3 rounded-full text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Delete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(selectedEvent)}
-                    className="h-8 px-3.5 rounded-full sl-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    Edit
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+      {selected && (
+        <EventDetails
+          instance={selected}
+          onEdit={() => {
+            setForm({ editing: selected, slot: { start: selected.start, end: selected.end } });
+            setSelected(null);
+          }}
+          onClose={() => {
+            // An answer or a new reminder may have been saved while it was open.
+            if (!selected.event.mine) void loadEvents();
+            setSelected(null);
+          }}
+          onChanged={afterChange}
+        />
       )}
-
-      {/* Create / Edit Event Modal */}
-      {modalOpen && (
+      {form && <EventForm editing={form.editing} slot={form.slot} onSaved={afterChange} onClose={() => setForm(null)} />}
+      {notice && (
         <div
-          className="zinq-modal fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-          onClick={() => setModalOpen(false)}
+          role="status"
+          style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] rounded-full border px-4 py-2 text-[13px] sl-shadow-float"
         >
-          <form
-            onSubmit={handleSaveEvent}
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: "var(--env-card-bg)",
-              borderColor: "var(--env-card-border)",
-            }}
-            className="w-full max-w-md rounded-2xl border shadow-[var(--sl-shadow-float)] p-5 space-y-3.5"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">
-                {editingId ? "Edit event" : "New event"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-xl text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <input
-              type="text"
-              required
-              autoFocus
-              placeholder="Event title"
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              style={{ borderColor: "var(--env-card-border)" }}
-              className="w-full px-3 py-2 rounded-xl border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
-            />
-
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
-                <input
-                  type="checkbox"
-                  checked={allDay}
-                  onChange={(e) => {
-                    const next = e.target.checked;
-                    setAllDay(next);
-                    if (next) {
-                      setStartAt(startAt.slice(0, 10) || toDateInputValue(cursorDate));
-                      setEndAt(endAt.slice(0, 10) || toDateInputValue(cursorDate));
-                    } else {
-                      setStartAt(`${startAt.slice(0, 10) || toDateInputValue(cursorDate)}T09:00`);
-                      setEndAt(`${endAt.slice(0, 10) || toDateInputValue(cursorDate)}T10:00`);
-                    }
-                  }}
-                  className="accent-[var(--env-accent)] rounded"
-                />
-                All-day event
-              </label>
-              {!allDay && (
-                <div className="flex items-center gap-1">
-                  {[
-                    { label: "30m", mins: 30 },
-                    { label: "1h", mins: 60 },
-                    { label: "2h", mins: 120 },
-                  ].map((d) => (
-                    <button
-                      key={d.label}
-                      type="button"
-                      onClick={() => applyDurationMinutes(d.mins)}
-                      style={{ borderColor: "var(--env-card-border)" }}
-                      className="px-2 py-0.5 rounded-lg border text-[11px] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-              <div>
-                <label className="block text-[11px] font-medium text-[var(--env-muted)] mb-1">
-                  Starts
-                </label>
-                <input
-                  type={allDay ? "date" : "datetime-local"}
-                  required
-                  value={startAt}
-                  onChange={(e) => setStartAt(e.target.value)}
-                  style={{ borderColor: "var(--env-card-border)" }}
-                  className="w-full px-2.5 py-1.5 rounded-xl border bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-[var(--env-muted)] mb-1">
-                  Ends
-                </label>
-                <input
-                  type={allDay ? "date" : "datetime-local"}
-                  required
-                  value={endAt}
-                  onChange={(e) => setEndAt(e.target.value)}
-                  style={{ borderColor: "var(--env-card-border)" }}
-                  className="w-full px-2.5 py-1.5 rounded-xl border bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
-                />
-              </div>
-            </div>
-
-            <input
-              type="text"
-              placeholder="Location or meeting link (optional)"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              style={{ borderColor: "var(--env-card-border)" }}
-              className="w-full px-3 py-2 rounded-xl border bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
-            />
-
-            <textarea
-              rows={3}
-              placeholder="Notes (optional)"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              style={{ borderColor: "var(--env-card-border)" }}
-              className="w-full px-3 py-2 rounded-xl border bg-transparent text-xs resize-none focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
-            />
-
-            {formError && <p className="text-xs text-red-600 dark:text-red-400">{formError}</p>}
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                style={{ borderColor: "var(--env-card-border)" }}
-                className="h-9 px-3.5 rounded-full border text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={savingEvent}
-                className="h-9 px-4 rounded-full sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
-              >
-                {savingEvent ? "Saving…" : editingId ? "Save changes" : "Create event"}
-              </button>
-            </div>
-          </form>
+          {notice}
         </div>
       )}
     </div>

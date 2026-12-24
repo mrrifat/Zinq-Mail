@@ -1,4 +1,5 @@
 import { pruneZkSessionSecrets, sealPendingMessages } from "../lib/crypto/zk";
+import { processDueReminders, startStoredReminders } from "../lib/calendar/reminders";
 import { getDb } from "../lib/db";
 import { processDueFollowUpNudges } from "../lib/mail/followups";
 import {
@@ -102,6 +103,8 @@ async function main() {
       await runStep("jobs", () => processNextJobs(20, workerId));
       // Zero-knowledge mailboxes: lock any stored mail that is still readable.
       await runStep("zero-knowledge sealing", () => sealPendingMessages(getDb(), 50));
+      if (tickCount === 1) await runStep("stored event reminders", () => startStoredReminders(getDb()));
+      await runStep("event reminders", () => processDueReminders(getDb()));
       if (!MAINTENANCE_ONLY) {
         await runStep("unsnooze", () => unsnoozeDueMessages());
         await runStep("follow-up nudges", () => processDueFollowUpNudges(getDb()));

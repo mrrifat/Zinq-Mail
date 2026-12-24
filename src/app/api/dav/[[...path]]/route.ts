@@ -7,7 +7,10 @@ import {
   ensureDefaultCalendar,
 } from "@/lib/dav/auth";
 import { contactToVCard, parseVCard } from "@/lib/dav/vcard";
-import { eventToIcs, parseIcsEvent } from "@/lib/dav/ical";
+import { readEvent } from "@/lib/calendar/event-ics";
+import { parseIcs, writeIcs } from "@/lib/calendar/ics-doc";
+import { phoneChange, phoneDelete } from "@/lib/calendar/phone-guests";
+import { calendarOf, findEventRow, removeEvent, saveCalendar, type EventRow } from "@/lib/calendar/store";
 
 function xmlEscape(s: string): string {
   return s
@@ -76,6 +79,7 @@ async function handleDav(
               <D:resourcetype><D:collection/></D:resourcetype>
               <D:current-user-principal><D:href>/api/dav/principals/me</D:href></D:current-user-principal>
               <C:calendar-home-set><D:href>/api/dav/calendars/</D:href></C:calendar-home-set>
+              <C:calendar-user-address-set><D:href>mailto:${xmlEscape(user.email)}</D:href></C:calendar-user-address-set>
               <CARD:addressbook-home-set><D:href>/api/dav/addressbooks/</D:href></CARD:addressbook-home-set>
             </D:prop>
             <D:status>HTTP/1.1 200 OK</D:status>
@@ -119,21 +123,11 @@ async function handleDav(
     if (parts.length === 2 && (davMethod === "PROPFIND" || davMethod === "REPORT")) {
       const events = db
         .prepare("SELECT * FROM calendar_events WHERE calendar_id = ? AND user_id = ?")
-        .all(cal.id, user.id) as Array<{
-        id: string;
-        uid: string;
-        summary: string;
-        description: string;
-        location: string;
-        start_at: string;
-        end_at: string;
-        etag: string;
-        ics_raw: string;
-      }>;
+        .all(cal.id, user.id) as unknown as Array<EventRow & { etag: string }>;
 
       const responses = events
         .map((ev) => {
-          const ics = ev.ics_raw || eventToIcs(ev);
+          const ics = writeIcs(calendarOf(ev));
           return `
             <D:response>
               <D:href>/api/dav/calendars/${cal.id}/${encodeURIComponent(ev.uid)}.ics</D:href>
@@ -165,21 +159,9 @@ async function handleDav(
           .prepare(
             "SELECT * FROM calendar_events WHERE calendar_id = ? AND user_id = ? AND uid = ?"
           )
-          .get(cal.id, user.id, uid) as
-          | {
-              id: string;
-              uid: string;
-              summary: string;
-              description: string;
-              location: string;
-              start_at: string;
-              end_at: string;
-              etag: string;
-              ics_raw: string;
-            }
-          | undefined;
+          .get(cal.id, user.id, uid) as unknown as (EventRow & { etag: string }) | undefined;
         if (!ev) return new NextResponse("Not found", { status: 404 });
-        return new NextResponse(ev.ics_raw || eventToIcs(ev), {
+        return new NextResponse(writeIcs(calendarOf(ev)), {
           status: 200,
           headers: {
             "Content-Type": "text/calendar; charset=utf-8",
@@ -190,62 +172,28 @@ async function handleDav(
 
       if (davMethod === "PUT") {
         const rawIcs = await req.text();
-        const parsed = parseIcsEvent(rawIcs);
-        const finalUid = parsed.uid || uid;
-        const etag = crypto.randomBytes(8).toString("hex");
-        const now = new Date().toISOString();
-
-        const existing = db
-          .prepare(
-            "SELECT id FROM calendar_events WHERE calendar_id = ? AND user_id = ? AND uid = ?"
-          )
-          .get(cal.id, user.id, finalUid) as { id: string } | undefined;
-
-        if (existing) {
-          db.prepare(
-            `UPDATE calendar_events
-             SET summary = ?, description = ?, location = ?, start_at = ?, end_at = ?, ics_raw = ?, etag = ?, updated_at = ?
-             WHERE id = ?`
-          ).run(
-            parsed.summary,
-            parsed.description,
-            parsed.location,
-            parsed.start_at,
-            parsed.end_at,
-            rawIcs,
-            etag,
-            now,
-            existing.id
-          );
-          return new NextResponse(null, { status: 204, headers: { ETag: `"${etag}"` } });
-        }
-
-        db.prepare(
-          `INSERT INTO calendar_events (
-            id, calendar_id, user_id, uid, summary, description, location, start_at, end_at, ics_raw, etag, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          crypto.randomUUID(),
-          cal.id,
-          user.id,
-          finalUid,
-          parsed.summary,
-          parsed.description,
-          parsed.location,
-          parsed.start_at,
-          parsed.end_at,
-          rawIcs,
-          etag,
-          now,
-          now
-        );
-        return new NextResponse(null, { status: 201, headers: { ETag: `"${etag}"` } });
+        const file = parseIcs(rawIcs);
+        // The app's own file is kept as it is, so nothing it stores gets lost.
+        const old = file && db.prepare("SELECT id FROM calendar_events WHERE calendar_id = ? AND user_id = ? AND uid = ?").get(cal.id, user.id, readEvent(file)?.uid || uid);
+        const row = old ? findEventRow(db, (old as { id: string }).id) : undefined;
+        const change = file && phoneChange(db, user, row ? calendarOf(row) : null, file, req.headers.get("user-agent") || "");
+        if (change?.problem) return new NextResponse(change.problem, { status: 403 });
+        const untouched = change?.cal === file;
+        const saved = change && saveCalendar(db, { calendarId: cal.id, userId: user.id }, change.cal, { raw: untouched ? rawIcs : undefined, uid });
+        if (!saved) return new NextResponse("No event in this calendar file", { status: 400 });
+        await change.tell();
+        // Without a version mark the app fetches the event again, and so gets the guests' answers kept here.
+        return new NextResponse(null, { status: saved.created ? 201 : 204, headers: untouched ? { ETag: `"${saved.etag}"` } : {} });
       }
 
       if (davMethod === "DELETE") {
-        db.prepare(
-          "DELETE FROM calendar_events WHERE calendar_id = ? AND user_id = ? AND uid = ?"
-        ).run(cal.id, user.id, uid);
+        const gone = db
+          .prepare("SELECT * FROM calendar_events WHERE calendar_id = ? AND user_id = ? AND uid = ?")
+          .get(cal.id, user.id, uid) as unknown as EventRow | undefined;
+        if (gone) {
+          removeEvent(db, gone);
+          await phoneDelete(db, user, calendarOf(gone), req.headers.get("user-agent") || "");
+        }
         return new NextResponse(null, { status: 204 });
       }
     }

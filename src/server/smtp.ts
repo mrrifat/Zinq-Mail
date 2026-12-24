@@ -34,6 +34,7 @@ import {
 } from "../lib/mail/imap-store";
 import { hasStorageCapacity } from "../lib/mail/message-cleanup";
 import { ingestDmarcForOwner, ingestDmarcFromMail } from "../lib/mail/dmarc-reports";
+import { handleCalendarMail } from "../lib/calendar/invites";
 import { clearFollowUpOnReply } from "../lib/mail/followups";
 import { screenIncomingMessage } from "../lib/mail/screener";
 import { checkSenderListStatus, evaluateInboundRulesAndLists } from "../lib/mail/rules-engine";
@@ -623,6 +624,10 @@ return new SMTPServer({
                   attKey
                 );
               }
+            }
+
+            if (tAttachments.length && !target.sharedAliasId && targetFolder !== "spam") {
+              handleCalendarMail(db, targetUserId, { fromEmail, dmarc: auth.dmarc, attachments: tAttachments });
             }
 
             addStorageUsage(db, targetUserId, rawBuffer.length);

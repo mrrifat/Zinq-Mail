@@ -14,8 +14,8 @@ process.env.ZINQ_JWT_SECRET = "test-secret-eco";
 const { getDb } = require("../src/lib/db") as typeof import("../src/lib/db");
 const { contactToVCard, parseVCard } =
   require("../src/lib/dav/vcard") as typeof import("../src/lib/dav/vcard");
-const { eventToIcs, parseIcsEvent } =
-  require("../src/lib/dav/ical") as typeof import("../src/lib/dav/ical");
+const { eventOf } =
+  require("../src/lib/calendar/store") as typeof import("../src/lib/calendar/store");
 const {
   classifyMessageAiSignals,
   summarizeInbox,
@@ -65,15 +65,20 @@ test("CalDAV & CardDAV: vCard and iCalendar round-trip", () => {
   assert.equal(parsedContact.name, "Alice Smith");
   assert.equal(parsedContact.company, "Zinq");
 
-  const ics = eventToIcs({
+  // Events saved before calendar files were kept are read from their columns.
+  const parsedEv = eventOf({
     id: "ev-1",
+    calendar_id: "cal-1",
+    user_id: "user-1",
     uid: "ev-1@zinq.local",
     summary: "Product Sync",
+    description: "",
     location: "Room A",
     start_at: "2026-12-08T10:00:00.000Z",
     end_at: "2026-12-08T11:00:00.000Z",
-  });
-  const parsedEv = parseIcsEvent(ics);
+    all_day: 0,
+  })!;
+  assert.equal(parsedEv.start, Date.UTC(2026, 11, 8, 10));
   assert.equal(parsedEv.uid, "ev-1@zinq.local");
   assert.equal(parsedEv.summary, "Product Sync");
   assert.equal(parsedEv.location, "Room A");

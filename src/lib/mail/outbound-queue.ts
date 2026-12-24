@@ -216,6 +216,8 @@ export async function deliverViaTransport(
   } else {
     // Pictures placed in the message go out as embedded images, not data URLs.
     const embedded = embedDataImages(payload.htmlBody || "");
+    // An invitation goes inside the message, where mail apps look for it to show Yes and No buttons.
+    const invite = payload.attachments.find((a) => /^text\/calendar\b.*\bmethod=\w+/i.test(a.contentType));
     raw = await new MailComposer({
       from: payload.fromName ? `"${payload.fromName}" <${payload.fromEmail}>` : payload.fromEmail,
       to: payload.to.length ? payload.to : payload.cc.length ? undefined : payload.recipients,
@@ -227,7 +229,12 @@ export async function deliverViaTransport(
       inReplyTo: payload.inReplyTo || undefined,
       references: payload.references || payload.inReplyTo || undefined,
       replyTo: payload.replyTo || undefined,
-      attachments: [...payload.attachments, ...embedded.attachments],
+      icalEvent: invite && {
+        method: /\bmethod=(\w+)/i.exec(invite.contentType)![1].toUpperCase(),
+        filename: invite.filename,
+        content: invite.content,
+      },
+      attachments: [...payload.attachments.filter((a) => a !== invite), ...embedded.attachments],
       headers: extraHeaders,
     })
       .compile()

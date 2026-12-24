@@ -9,6 +9,7 @@ import { withCompanySignature } from "@/lib/mail/company-signature";
 import { sendEmail } from "@/lib/mail/sender";
 import { searchAutocompleteContacts } from "@/lib/contacts";
 import { ensureDefaultCalendar } from "@/lib/dav/auth";
+import { buildNewEvent, saveCalendar } from "@/lib/calendar/store";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -278,22 +279,21 @@ export async function POST(req: NextRequest) {
           return toolError(id, "Event endAt must be after startAt.");
         }
         const cal = ensureDefaultCalendar(principal.userId);
-        const evId = crypto.randomUUID();
-        db.prepare(
-          `INSERT INTO calendar_events (id, calendar_id, user_id, uid, summary, location, start_at, end_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          evId,
-          cal.id,
-          principal.userId,
-          `${evId}@zinq.local`,
-          summary,
-          String(args.location || ""),
-          startDate.toISOString(),
-          endDate.toISOString()
+        const file = buildNewEvent(
+          {
+            summary: summary.slice(0, 200),
+            description: "",
+            location: String(args.location || "").slice(0, 300),
+            startAt: startDate.toISOString(),
+            endAt: endDate.toISOString(),
+            allDay: false,
+          },
+          principal
         );
+        const saved = saveCalendar(db, { calendarId: cal.id, userId: principal.userId }, file);
+        if (!saved) return toolError(id, "Those times aren't valid.");
         return jsonRpcResult(id, {
-          content: [{ type: "text", text: JSON.stringify({ eventId: evId }) }],
+          content: [{ type: "text", text: JSON.stringify({ eventId: saved.id }) }],
         });
       }
 

@@ -147,7 +147,7 @@ export function getSharedCalendarEvents(db: DatabaseSync, userId: string) {
   ensureCalendarSharesTable(db);
   return db
     .prepare(
-      `SELECT e.id, e.calendar_id, e.uid, e.summary, e.description, e.location,
+      `SELECT e.id, e.calendar_id, e.user_id, e.ics_raw, e.uid, e.summary, e.description, e.location,
               e.start_at, e.end_at, e.all_day,
               cs.permission, u.email AS owner_email, u.name AS owner_name
        FROM calendar_events e
@@ -159,6 +159,8 @@ export function getSharedCalendarEvents(db: DatabaseSync, userId: string) {
     .all(userId) as Array<{
     id: string;
     calendar_id: string;
+    user_id: string;
+    ics_raw: string;
     uid: string;
     summary: string;
     description: string;
