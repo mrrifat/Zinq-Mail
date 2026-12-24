@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# bijlage} other {# bijlagen}}",
     "snoozedUntilTime": "Gesnoozed tot {time}",
     "reminderSetForTime": "Herinnering ingesteld voor {time}",
+    "messageCount": "{count, plural, one {# bericht} other {# berichten}}",
     "deletedCountForever": "{count, plural, one {# bericht definitief verwijderd} other {# berichten definitief verwijderd}}",
     "blockSenderName": "{name} blokkeren",
     "today": "Vandaag",

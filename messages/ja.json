@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# 件の添付ファイル} other {# 件の添付ファイル}}",
     "snoozedUntilTime": "{time} までスヌーズしました",
     "reminderSetForTime": "{time} にリマインダーを設定しました",
+    "messageCount": "{count, plural, other {メッセージ # 件}}",
     "deletedCountForever": "{count, plural, other {# 件のメッセージを完全に削除しました}}",
     "blockSenderName": "{name} をブロック",
     "today": "今日",

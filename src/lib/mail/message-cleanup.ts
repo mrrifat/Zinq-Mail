@@ -101,10 +101,8 @@ export async function deleteMessageForever(
 
   for (const att of attachments) {
     freedBytes += att.size || 0;
-    if (att.storage_key) {
-      await blob.delete(att.storage_key);
-    }
   }
+  await Promise.all(attachments.filter((att) => att.storage_key).map((att) => blob.delete(att.storage_key)));
 
   // One received email can sit in several mailboxes and share its original.
   const original = msg.raw_storage_key;

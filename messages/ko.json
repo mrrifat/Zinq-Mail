@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {첨부파일 #개} other {첨부파일 #개}}",
     "snoozedUntilTime": "{time}까지 다시 알림",
     "reminderSetForTime": "{time}에 알림 설정됨",
+    "messageCount": "{count, plural, other {메일 #개}}",
     "deletedCountForever": "{count, plural, other {메일 #개를 영구 삭제했습니다}}",
     "blockSenderName": "{name} 차단",
     "today": "오늘",
