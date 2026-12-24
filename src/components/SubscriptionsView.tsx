@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { Ban, BellOff, Check, Inbox, Newspaper, Search } from "lucide-react";
 import { SenderAvatar } from "./SenderAvatar";
+import { sendRequest } from "@/lib/client-request";
 
 interface Subscription {
   sender: string;
@@ -67,7 +68,7 @@ export function SubscriptionsView({
   async function unsubscribe(s: Subscription) {
     setBusy(`${s.sender}:unsub`);
     try {
-      const res = await fetch(`/api/messages/${s.latestMessageId}/unsubscribe`, { method: "POST" });
+      const res = await sendRequest(`/api/messages/${s.latestMessageId}/unsubscribe`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         onToast(data.error || t("couldNotUnsubscribe"));
@@ -85,7 +86,7 @@ export function SubscriptionsView({
   async function block(s: Subscription) {
     setBusy(`${s.sender}:block`);
     try {
-      const res = await fetch("/api/settings/sender-lists", {
+      const res = await sendRequest("/api/settings/sender-lists", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ listType: "blocked", entry: s.sender }),
@@ -104,7 +105,7 @@ export function SubscriptionsView({
   async function clearInbox(s: Subscription) {
     setBusy(`${s.sender}:clear`);
     try {
-      const res = await fetch("/api/subscriptions", {
+      const res = await sendRequest("/api/subscriptions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sender: s.sender, action: "archive_all" }),

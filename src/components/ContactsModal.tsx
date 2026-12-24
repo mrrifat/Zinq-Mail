@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   X,
   Search,
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { ContactItem } from "@/lib/types";
 import { ContactGroupsPanel } from "./ContactGroupsPanel";
+import { requestFailed, sendRequest, showErrorNotice } from "@/lib/client-request";
 
 interface ContactsModalProps {
   onClose: () => void;
@@ -31,7 +32,11 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Only the newest search may fill the list; a slow older answer is dropped.
+  const searchRef = useRef(0);
+
   async function loadContacts(q = query) {
+    const search = ++searchRef.current;
     setLoading(true);
     try {
       const res = await fetch(
@@ -39,10 +44,12 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
       );
       if (res.ok) {
         const data = (await res.json()) as { contacts?: ContactItem[] };
-        setContacts(data.contacts || []);
+        if (search === searchRef.current) setContacts(data.contacts || []);
       }
+    } catch {
+      if (search === searchRef.current) showErrorNotice("Could not load your contacts. Check your connection.");
     } finally {
-      setLoading(false);
+      if (search === searchRef.current) setLoading(false);
     }
   }
 
@@ -51,10 +58,11 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
     fetch("/api/contacts")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { contacts?: ContactItem[] } | null) => {
-        if (active && data) setContacts(data.contacts || []);
+        if (active && data && searchRef.current === 0) setContacts(data.contacts || []);
       })
+      .catch(() => {})
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && searchRef.current === 0) setLoading(false);
       });
     return () => {
       active = false;
@@ -70,7 +78,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
       const isUpdate = Boolean(editing.id);
       const url = isUpdate ? `/api/contacts/${editing.id}` : "/api/contacts";
       const method = isUpdate ? "PATCH" : "POST";
-      const res = await fetch(url, {
+      const res = await sendRequest(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -95,7 +103,8 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
   }
 
   async function handleDelete(id: string) {
-    const res = await fetch(`/api/contacts/${id}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/contacts/${id}`, { method: "DELETE" });
+    if (await requestFailed(res, "The contact was not deleted. Please try again.")) return;
     if (res.ok) {
       setContacts((prev) => prev.filter((c) => c.id !== id));
     }
@@ -103,11 +112,12 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
 
   async function toggleFavorite(c: ContactItem) {
     const next = !c.is_favorite;
-    const res = await fetch(`/api/contacts/${c.id}`, {
+    const res = await sendRequest(`/api/contacts/${c.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ is_favorite: next }),
     });
+    if (await requestFailed(res, "The change was not saved. Please try again.")) return;
     if (res.ok) {
       setContacts((prev) =>
         prev.map((item) =>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -31,6 +31,7 @@ import {
   buttonClass,
   Notice,
 } from "./SettingsUi";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface LabelItem {
   id: string;
@@ -45,6 +46,46 @@ interface DeletedLabelUndo {
   name: string;
   color: string;
   messageIds: string[];
+}
+
+/** Saves once, on Enter or when leaving the field, not on every letter. Escape puts the old name back. */
+function LabelNameInput({
+  label,
+  name,
+  onSave,
+  className,
+}: {
+  label: string;
+  name: string;
+  onSave: (name: string) => Promise<boolean>;
+  className: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const cancelled = useRef(false);
+
+  async function commit() {
+    const next = (draft ?? name).trim();
+    if (!cancelled.current && next && next !== name) await onSave(next);
+    cancelled.current = false;
+    setDraft(null);
+  }
+
+  return (
+    <input
+      type="text"
+      aria-label={label}
+      value={draft ?? name}
+      maxLength={48}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => void commit()}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Escape") cancelled.current = true;
+        if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+      }}
+      className={className}
+    />
+  );
 }
 
 const SYSTEM_FOLDERS = [
@@ -156,11 +197,12 @@ export function SectionLabelsFolders({
     const trimmed = newName.trim();
     if (!trimmed) return;
     const fullName = newParent ? `${newParent}/${trimmed}` : trimmed;
-    const res = await fetch("/api/labels", {
+    const res = await sendRequest("/api/labels", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: fullName, color: newColor }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const data = await res.json();
       if (data.label) setLabels((prev) => [...prev, data.label]);
@@ -170,37 +212,39 @@ export function SectionLabelsFolders({
   }
 
   async function addSuggestedLabel(name: string, color: string) {
-    const res = await fetch("/api/labels", {
+    const res = await sendRequest("/api/labels", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, color }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const data = await res.json();
       if (data.label) setLabels((prev) => [...prev, data.label]);
     }
   }
 
-  async function renameLabel(id: string, name: string) {
-    setLabels((prev) => prev.map((l) => (l.id === id ? { ...l, name } : l)));
-    await fetch(`/api/labels/${id}`, {
+  /** Saves a label change; when it fails the list goes back to what is saved. */
+  async function patchLabel(id: string, patch: { name?: string; color?: string }) {
+    const before = labels.find((l) => l.id === id);
+    setLabels((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+    const res = await sendRequest(`/api/labels/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(patch),
     });
-  }
-
-  async function recolorLabel(id: string, color: string) {
-    setLabels((prev) => prev.map((l) => (l.id === id ? { ...l, color } : l)));
-    await fetch(`/api/labels/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ color }),
-    });
+    if (!(await requestFailed(res, t("somethingWentWrongTryAgain")))) return true;
+    if (before) {
+      setLabels((prev) =>
+        prev.map((l) => (l.id === id ? { ...l, name: before.name, color: before.color } : l))
+      );
+    }
+    return false;
   }
 
   async function deleteLabel(lbl: LabelItem) {
-    const res = await fetch(`/api/labels/${lbl.id}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/labels/${lbl.id}`, { method: "DELETE" });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const data = await res.json().catch(() => ({}));
       setLabels((prev) => prev.filter((l) => l.id !== lbl.id));
@@ -212,7 +256,7 @@ export function SectionLabelsFolders({
 
   async function undoDeleteLabel() {
     if (!undoItem) return;
-    const res = await fetch("/api/labels", {
+    const res = await sendRequest("/api/labels", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -221,6 +265,7 @@ export function SectionLabelsFolders({
         restoreMessageIds: undoItem.messageIds,
       }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const data = await res.json();
       if (data.label) setLabels((prev) => [...prev, data.label]);
@@ -261,11 +306,12 @@ export function SectionLabelsFolders({
   async function createOrgLabel(e: React.FormEvent) {
     e.preventDefault();
     if (!newOrgName.trim()) return;
-    const res = await fetch("/api/org-labels", {
+    const res = await sendRequest("/api/org-labels", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: newOrgName.trim(), color: newOrgColor }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const data = await res.json();
       if (data.orgLabel) setOrgLabels((prev) => [...prev, data.orgLabel]);
@@ -273,22 +319,22 @@ export function SectionLabelsFolders({
     }
   }
 
-  async function updateOrgLabel(
-    id: string,
-    patch: { name?: string; color?: string }
-  ) {
-    setOrgLabels((prev) =>
-      prev.map((l) => (l.id === id ? { ...l, ...patch } : l))
-    );
-    await fetch(`/api/org-labels/${id}`, {
+  async function updateOrgLabel(id: string, patch: { name?: string; color?: string }) {
+    const before = orgLabels.find((l) => l.id === id);
+    setOrgLabels((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+    const res = await sendRequest(`/api/org-labels/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
     });
+    if (!(await requestFailed(res, t("somethingWentWrongTryAgain")))) return true;
+    if (before) setOrgLabels((prev) => prev.map((l) => (l.id === id ? before : l)));
+    return false;
   }
 
   async function deleteOrgLabel(id: string) {
-    const res = await fetch(`/api/org-labels/${id}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/org-labels/${id}`, { method: "DELETE" });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       setOrgLabels((prev) => prev.filter((l) => l.id !== id));
     }
@@ -472,11 +518,10 @@ export function SectionLabelsFolders({
                       title={t("changeColour")}
                       className="size-5 rounded-full shrink-0 ring-1 ring-inset ring-black/15 hover:scale-110 transition-transform cursor-pointer"
                     />
-                    <input
-                      type="text"
-                      aria-label={t("renameName", { name: lbl.name })}
-                      value={lbl.name}
-                      onChange={(e) => renameLabel(lbl.id, e.target.value)}
+                    <LabelNameInput
+                      label={t("renameName", { name: lbl.name })}
+                      name={lbl.name}
+                      onSave={(name) => patchLabel(lbl.id, { name })}
                       className={`${fieldClass} font-medium flex-1 max-w-[240px]`}
                     />
                     <span className="text-xs text-[var(--env-muted)] tabular-nums whitespace-nowrap">
@@ -560,7 +605,7 @@ export function SectionLabelsFolders({
                         key={c.id}
                         type="button"
                         onClick={() => {
-                          void recolorLabel(lbl.id, c.dot);
+                          void patchLabel(lbl.id, { color: c.dot });
                           setOpenColorId(null);
                         }}
                         style={{ backgroundColor: c.dot }}
@@ -587,7 +632,7 @@ export function SectionLabelsFolders({
                         type="color"
                         aria-label={t("customColourForName", { name: lbl.name })}
                         value={dotColor}
-                        onChange={(e) => void recolorLabel(lbl.id, e.target.value)}
+                        onChange={(e) => void patchLabel(lbl.id, { color: e.target.value })}
                         className="size-7 rounded-md cursor-pointer border-0 bg-transparent"
                       />
                     )}
@@ -661,13 +706,10 @@ export function SectionLabelsFolders({
                       className="h-3.5 w-3.5 rounded-full shrink-0"
                     />
                     {isOrgAdmin ? (
-                      <input
-                        type="text"
-                        aria-label={t("renameSharedLabelName", { name: ol.name })}
-                        value={ol.name}
-                        onChange={(e) =>
-                          void updateOrgLabel(ol.id, { name: e.target.value })
-                        }
+                      <LabelNameInput
+                        label={t("renameSharedLabelName", { name: ol.name })}
+                        name={ol.name}
+                        onSave={(name) => updateOrgLabel(ol.id, { name })}
                         className={`${fieldClass} font-medium`}
                       />
                     ) : (

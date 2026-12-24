@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { PenLine, X } from "lucide-react";
 import { quoteStart } from "@/lib/mail/quote";
+import { sendRequest } from "@/lib/client-request";
 
 /**
  * "Help me write" panel inside the compose window. Writes a new email or a
@@ -101,7 +102,7 @@ export function AiWriterPanel({
     setTurningOn(true);
     setError("");
     try {
-      const res = await fetch("/api/settings/preferences", {
+      const res = await sendRequest("/api/settings/preferences", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ aiAssist: true }),
@@ -117,7 +118,7 @@ export function AiWriterPanel({
     setBusy(label);
     setError("");
     try {
-      const res = await fetch("/api/ai/write", {
+      const res = await sendRequest("/api/ai/write", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

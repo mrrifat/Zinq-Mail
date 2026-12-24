@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { X } from "lucide-react";
 import type { LabelItem } from "@/lib/types";
+import { sendRequest } from "@/lib/client-request";
 
 export function LabelFilterModal({
   initialFrom,
@@ -74,7 +75,7 @@ export function LabelFilterModal({
 
     setSaving(true);
     try {
-      const res = await fetch("/api/settings/rules", {
+      const res = await sendRequest("/api/settings/rules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -93,7 +94,7 @@ export function LabelFilterModal({
       }
 
       if (applyExisting) {
-        const applyRes = await fetch("/api/settings/rules/apply", {
+        const applyRes = await sendRequest("/api/settings/rules/apply", {
           method: "POST",
         });
         if (applyRes.ok) {

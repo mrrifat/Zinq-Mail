@@ -13,6 +13,7 @@ import {
   unsealAll,
 } from "@/lib/crypto/zk-client";
 import { ActionButton, Notice, SettingCard, StatusPill, fieldClass, fieldLabelClass } from "./SettingsUi";
+import { sendRequest } from "@/lib/client-request";
 
 type Step = "idle" | "confirm" | "phrase";
 type Made = Awaited<ReturnType<typeof createZkKeys>>;
@@ -87,7 +88,7 @@ export function ZkCard() {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/zk", {
+      const res = await sendRequest("/api/zk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password, ...made.upload }),
@@ -129,7 +130,7 @@ export function ZkCard() {
         return;
       }
       if (!status.turningOff) {
-        const res = await fetch("/api/zk/turn-off", {
+        const res = await sendRequest("/api/zk/turn-off", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ password: offSecret }),
@@ -153,7 +154,7 @@ export function ZkCard() {
         );
         return;
       }
-      const fin = await fetch("/api/zk/turn-off", { method: "DELETE" });
+      const fin = await sendRequest("/api/zk/turn-off", { method: "DELETE" });
       if (!fin.ok) {
         setError(t("someMailIsStillEncrypted"));
         return;

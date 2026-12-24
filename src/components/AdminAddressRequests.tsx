@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { sendRequest } from "@/lib/client-request";
 
 interface Req {
   id: string;
@@ -40,7 +41,7 @@ export function AdminAddressRequests({ onApproved }: { onApproved?: () => void }
   async function decide(id: string, action: "approve" | "decline") {
     setBusy(id);
     setError("");
-    const res = await fetch("/api/admin/address-requests", {
+    const res = await sendRequest("/api/admin/address-requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, action }),

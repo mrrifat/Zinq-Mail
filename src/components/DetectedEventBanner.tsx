@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarPlus, Check, X } from "lucide-react";
 import { detectEventFromEmail } from "@/lib/mail/event-detector";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface DetectedEventBannerProps {
   messageId: string;
@@ -37,7 +38,7 @@ export function DetectedEventBanner({
     if (!detected || saving) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/calendar", {
+      const res = await sendRequest("/api/calendar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -47,7 +48,8 @@ export function DetectedEventBanner({
           allDay: false,
         }),
       });
-      if (res.ok) setAddedFor(messageId);
+      if (await requestFailed(res, "The event was not added. Please try again.")) return;
+      setAddedFor(messageId);
     } finally {
       setSaving(false);
     }

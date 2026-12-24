@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { sendRequest } from "@/lib/client-request";
 
 interface Info {
   allowed: boolean;
@@ -58,7 +59,7 @@ export function AdminDeleteOrgCard() {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/admin/org-deletion", {
+      const r = await sendRequest("/api/admin/org-deletion", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password, totpCode: totp || undefined, confirmName: confirm, immediate }),
@@ -86,7 +87,7 @@ export function AdminDeleteOrgCard() {
     setBusy(true);
     setError("");
     try {
-      const r = await fetch("/api/admin/org-deletion", { method: "DELETE" });
+      const r = await sendRequest("/api/admin/org-deletion", { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) setError(d.error || "Something went wrong.");
       await load();

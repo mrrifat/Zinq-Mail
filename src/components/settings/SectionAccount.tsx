@@ -22,6 +22,7 @@ import {
   buttonClass,
   fieldClass,
 } from "./SettingsUi";
+import { sendRequest } from "@/lib/client-request";
 
 const AVATAR_COLOR_NAMES = ["Slate", "Graphite", "Sage", "Steel blue", "Bronze", "Plum"];
 const MAX_PHOTO_BYTES = 300 * 1024;
@@ -101,7 +102,7 @@ export function SectionAccount({
     setPhotoBusy(true);
     setPhotoError("");
     try {
-      const res = await fetch("/api/settings/avatar", {
+      const res = await sendRequest("/api/settings/avatar", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ avatarDataUrl: next }),

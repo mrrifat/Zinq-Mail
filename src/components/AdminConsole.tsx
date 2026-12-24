@@ -56,6 +56,7 @@ import { CompanySignatureCard } from "./CompanySignatureCard";
 import { DeliverabilityPanel } from "./DeliverabilityPanel";
 import { LogsTracePanel } from "./LogsTracePanel";
 import { UsageReportPanel } from "./UsageReportPanel";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface OrgInfo {
   id: string;
@@ -475,10 +476,12 @@ export function AdminConsole() {
   async function handleVerifyDomain(id: string) {
     setVerifyingId(id);
     try {
-      const res = await fetch(`/api/domains/${id}/verify`, { method: "POST" });
-      const data = await res.json();
+      const res = await sendRequest(`/api/domains/${id}/verify`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return false;
       setVerifyResults((prev) => ({ ...prev, [id]: data }));
       await loadAll();
+      return true;
     } finally {
       setVerifyingId("");
     }
@@ -487,7 +490,7 @@ export function AdminConsole() {
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
     if (createMode === "invite") {
-      const res = await fetch("/api/admin/invites", {
+      const res = await sendRequest("/api/admin/invites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -513,7 +516,7 @@ export function AdminConsole() {
       return;
     }
 
-    const res = await fetch("/api/admin/users", {
+    const res = await sendRequest("/api/admin/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -536,7 +539,7 @@ export function AdminConsole() {
   }
 
   async function handleResendInvite(inv: InviteRow) {
-    const res = await fetch(`/api/admin/invites/${inv.id}`, { method: "POST" });
+    const res = await sendRequest(`/api/admin/invites/${inv.id}`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return notify(data.error || "Could not resend invitation");
     notify(`Invitation resent to ${inv.personal_email}`);
@@ -544,7 +547,7 @@ export function AdminConsole() {
   }
 
   async function handleCancelInvite(inv: InviteRow) {
-    const res = await fetch(`/api/admin/invites/${inv.id}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/admin/invites/${inv.id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return notify(data.error || "Could not cancel invitation");
     notify(`Cancelled invitation for ${inv.email}`);
@@ -556,7 +559,7 @@ export function AdminConsole() {
     if (!offboardUser) return;
     setOffboardBusy(true);
     try {
-      const res = await fetch(`/api/admin/users/${offboardUser.id}/offboard`, {
+      const res = await sendRequest(`/api/admin/users/${offboardUser.id}/offboard`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -578,7 +581,7 @@ export function AdminConsole() {
   }
 
   async function handleRequirePasswordChange(u: MemberRow) {
-    const res = await fetch(`/api/admin/users/${u.id}`, {
+    const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ requirePasswordChange: true }),
@@ -591,7 +594,7 @@ export function AdminConsole() {
   }
 
   async function handleReleaseQuarantine(id: string) {
-    const res = await fetch(`/api/admin/quarantine/${id}/release`, { method: "POST" });
+    const res = await sendRequest(`/api/admin/quarantine/${id}/release`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return notify(data.error || "Could not release message");
     notify("Message released to inbox");
@@ -599,7 +602,7 @@ export function AdminConsole() {
   }
 
   async function handleDeleteQuarantine(id: string) {
-    const res = await fetch(`/api/admin/quarantine/${id}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/admin/quarantine/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return notify(data.error || "Could not delete message");
     notify("Quarantined message deleted");
@@ -608,7 +611,7 @@ export function AdminConsole() {
 
   async function handleBulkImport(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/users/bulk", {
+    const res = await sendRequest("/api/admin/users/bulk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ domainId: newDomainId || domains[0]?.id, csv: csvText }),
@@ -622,7 +625,7 @@ export function AdminConsole() {
 
   async function handleChangeRole(u: MemberRow, role: "owner" | "admin" | "member") {
     if (role === u.role) return;
-    const res = await fetch(`/api/admin/users/${u.id}`, {
+    const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ role }),
@@ -635,7 +638,7 @@ export function AdminConsole() {
 
   async function toggleSuspend(u: MemberRow) {
     const next = u.status === "suspended" ? "active" : "suspended";
-    const res = await fetch(`/api/admin/users/${u.id}`, {
+    const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: next }),
@@ -649,7 +652,7 @@ export function AdminConsole() {
   async function handleResetPassword(u: MemberRow) {
     const pwd = window.prompt(`New password for ${u.email} (at least 8 characters):`);
     if (!pwd) return;
-    const res = await fetch(`/api/admin/users/${u.id}/reset-password`, {
+    const res = await sendRequest(`/api/admin/users/${u.id}/reset-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ newPassword: pwd }),
@@ -682,7 +685,7 @@ export function AdminConsole() {
     }
     setBulkBusy(true);
     try {
-      const res = await fetch("/api/admin/users/bulk", {
+      const res = await sendRequest("/api/admin/users/bulk", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userIds: selectedUserIds, action, quotaMb }),
@@ -736,7 +739,7 @@ export function AdminConsole() {
     if (!quotaMb || quotaMb < 50) return notify("Enter a valid storage size in GB");
     setDetailSaving(true);
     try {
-      const res = await fetch(`/api/admin/users/${detailUserId}`, {
+      const res = await sendRequest(`/api/admin/users/${detailUserId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -759,7 +762,7 @@ export function AdminConsole() {
 
   async function handleResetTotp(u: MemberRow) {
     if (!window.confirm(`Disable 2FA for ${u.email}? They will need to set it up again.`)) return;
-    const res = await fetch(`/api/admin/users/${u.id}`, {
+    const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ resetTotp: true }),
@@ -772,7 +775,7 @@ export function AdminConsole() {
   }
 
   async function handleRevokeUserSessions(u: MemberRow) {
-    const res = await fetch(`/api/admin/users/${u.id}`, {
+    const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ revokeSessions: true }),
@@ -785,7 +788,7 @@ export function AdminConsole() {
 
   async function handleOffboardUser(u: MemberRow) {
     if (!window.confirm(`Offboard ${u.email}? This suspends their mailbox and signs out all devices.`)) return;
-    const res = await fetch(`/api/admin/users/${u.id}`, {
+    const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -807,7 +810,7 @@ export function AdminConsole() {
     if (!input) return;
     const gb = Number(input);
     if (!Number.isFinite(gb) || gb <= 0) return notify("Enter a number of GB, like 20");
-    const res = await fetch(`/api/admin/users/${u.id}`, {
+    const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ quotaMb: Math.round(gb * 1024) }),
@@ -834,7 +837,7 @@ export function AdminConsole() {
   async function handleCreateAlias(e: React.FormEvent) {
     e.preventDefault();
     const targets = aliasTargets.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
-    const res = await fetch("/api/admin/aliases", {
+    const res = await sendRequest("/api/admin/aliases", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ localPart: aliasLocal, domainId: aliasDomainId || domains[0]?.id, type: aliasType, targets }),
@@ -850,7 +853,8 @@ export function AdminConsole() {
 
   async function handleDeleteAlias(a: AliasRow) {
     if (!window.confirm(`Remove ${a.address}? Mail sent to it will bounce.`)) return;
-    const res = await fetch(`/api/admin/aliases/${a.id}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/admin/aliases/${a.id}`, { method: "DELETE" });
+    if (await requestFailed(res, "Could not remove the address. Please try again.")) return;
     if (res.ok) {
       if (editingAliasId === a.id) setEditingAliasId(null);
       notify(`Removed ${a.address}`);
@@ -920,7 +924,7 @@ export function AdminConsole() {
       } else if (a.type === "group") {
         payload.groupSettings = { postPermission: editGroupPermission };
       }
-      const res = await fetch(`/api/admin/aliases/${a.id}`, {
+      const res = await sendRequest(`/api/admin/aliases/${a.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -937,12 +941,12 @@ export function AdminConsole() {
 
   async function handleDeleteDomain(id: string, name: string) {
     if (!window.confirm(`Remove ${name}? Mail to this domain will stop being accepted.`)) return;
-    const res = await fetch(`/api/domains/${id}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/domains/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     if (res.status === 409 && data.canMoveTo?.id) {
       const target = data.canMoveTo as { id: string; name: string };
       if (!window.confirm(`${data.error}\n\nMove those mailboxes to @${target.name} and remove ${name}?`)) return;
-      const moveRes = await fetch(`/api/domains/${id}?moveTo=${encodeURIComponent(target.id)}`, {
+      const moveRes = await sendRequest(`/api/domains/${id}?moveTo=${encodeURIComponent(target.id)}`, {
         method: "DELETE",
       });
       const moveData = await moveRes.json().catch(() => ({}));
@@ -958,7 +962,7 @@ export function AdminConsole() {
 
   /** Returns a plain error for the add-domain field, or null when the domain was added. */
   async function handleAddDomain(name: string): Promise<string | null> {
-    const res = await fetch("/api/domains", {
+    const res = await sendRequest("/api/domains", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
@@ -972,11 +976,12 @@ export function AdminConsole() {
   }
 
   async function handleSetCatchAll(domainId: string, userId: string) {
-    const res = await fetch(`/api/domains/${domainId}`, {
+    const res = await sendRequest(`/api/domains/${domainId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ catchAllUserId: userId || null }),
     });
+    if (await requestFailed(res, "Could not change the catch-all. Please try again.")) return;
     if (res.ok) {
       notify(userId ? "Catch-all turned on" : "Catch-all turned off");
       void loadAll();
@@ -985,7 +990,7 @@ export function AdminConsole() {
 
   async function handleSaveOrg(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/org", {
+    const res = await sendRequest("/api/admin/org", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: orgName, defaultQuotaMb, applyToExisting: applyQuotaToAll }),
@@ -1006,7 +1011,7 @@ export function AdminConsole() {
         .split(/[,;\s]+/)
         .map((s) => s.trim())
         .filter(Boolean);
-      const res = await fetch("/api/admin/org-mail-policy", {
+      const res = await sendRequest("/api/admin/org-mail-policy", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1029,7 +1034,7 @@ export function AdminConsole() {
   async function saveBranding(patch: BrandingPatch & { bimiSvg?: string }) {
     setSavingBranding(true);
     try {
-      const res = await fetch("/api/admin/branding", {
+      const res = await sendRequest("/api/admin/branding", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),

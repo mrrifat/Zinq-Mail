@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Users, Plus, Trash2, Edit3, Mail } from "lucide-react";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface Group {
   id: string;
@@ -45,8 +46,9 @@ export function ContactGroupsPanel({ onComposeTo }: { onComposeTo: (emails: stri
   }
 
   async function remove(id: string) {
-    const res = await fetch(`/api/contacts/groups/${id}`, { method: "DELETE" }).catch(() => null);
-    if (res?.ok) setGroups((prev) => prev.filter((g) => g.id !== id));
+    const res = await sendRequest(`/api/contacts/groups/${id}`, { method: "DELETE" });
+    if (await requestFailed(res, t("deleteFailed"))) return;
+    setGroups((prev) => prev.filter((g) => g.id !== id));
   }
 
   return (

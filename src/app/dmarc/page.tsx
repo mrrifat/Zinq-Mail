@@ -12,6 +12,7 @@ import {
   SettingCard,
   StatusPill,
 } from "@/components/settings/SettingsUi";
+import { sendRequest } from "@/lib/client-request";
 
 interface DmarcReportRow {
   id: string;
@@ -128,7 +129,7 @@ export default function DmarcPage() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const res = await fetch("/api/dmarc/reports", {
+      const res = await sendRequest("/api/dmarc/reports", {
         method: "POST",
         body: form,
       });
@@ -154,7 +155,7 @@ export default function DmarcPage() {
     setUploading(true);
     setUploadMsg("");
     try {
-      const res = await fetch("/api/dmarc/reports", {
+      const res = await sendRequest("/api/dmarc/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "scan_inbox" }),

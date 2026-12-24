@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Check, Mail, Plus, Trash2 } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
+import { sendRequest } from "@/lib/client-request";
 
 interface Task {
   id: string;
@@ -67,7 +68,7 @@ export default function TasksPage() {
     if (!title.trim()) return;
     setBusy(true);
     setError("");
-    const res = await fetch("/api/tasks", {
+    const res = await sendRequest("/api/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title, dueDate: due }),
@@ -84,7 +85,7 @@ export default function TasksPage() {
     setError("");
     const before = tasks;
     setTasks((prev) => (prev || []).map((t) => (t.id === id ? { ...t, ...body } : t)));
-    const res = await fetch("/api/tasks", {
+    const res = await sendRequest("/api/tasks", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...body }),
@@ -98,7 +99,7 @@ export default function TasksPage() {
 
   async function remove(id: string) {
     setError("");
-    const res = await fetch(`/api/tasks?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/tasks?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) setTasks((prev) => (prev || []).filter((t) => t.id !== id));
     else setError("Could not delete the task.");
   }

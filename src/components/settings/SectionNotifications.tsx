@@ -16,6 +16,7 @@ import {
   ToggleSwitch,
 } from "./SettingsUi";
 import { PushDiagnostics, type PushTestRun } from "./PushDiagnostics";
+import { sendRequest } from "@/lib/client-request";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -199,7 +200,7 @@ export function SectionNotifications({
         const existing = await reg.pushManager.getSubscription();
         if (existing) {
           await existing.unsubscribe();
-          await fetch("/api/push/subscribe", {
+          await sendRequest("/api/push/subscribe", {
             method: "DELETE",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ endpoint: existing.endpoint }),
@@ -273,7 +274,7 @@ export function SectionNotifications({
         return;
       }
 
-      const saveRes = await fetch("/api/push/subscribe", {
+      const saveRes = await sendRequest("/api/push/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

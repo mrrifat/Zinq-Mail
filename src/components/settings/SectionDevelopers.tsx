@@ -20,6 +20,7 @@ import {
   Notice,
 } from "./SettingsUi";
 import { McpConnect } from "./McpConnect";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface ApiKeyItem {
   id: string;
@@ -97,18 +98,20 @@ export function SectionDevelopers() {
   }, []);
 
   async function revokeOAuthApp(id: string) {
-    await fetch(`/api/oauth/apps?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    const res = await sendRequest(`/api/oauth/apps?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     await load();
   }
 
   async function createKey(e: React.FormEvent) {
     e.preventDefault();
     if (!keyName.trim()) return;
-    const res = await fetch("/api/settings/developer", {
+    const res = await sendRequest("/api/settings/developer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind: "api_key", name: keyName.trim() }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const d = await res.json();
       setNewRawKey(d.rawKey || "");
@@ -118,16 +121,17 @@ export function SectionDevelopers() {
   }
 
   async function revokeKey(id: string) {
-    await fetch(`/api/settings/developer?kind=api_key&id=${encodeURIComponent(id)}`, {
+    const res = await sendRequest(`/api/settings/developer?kind=api_key&id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     await load();
   }
 
   async function createWebhook(e: React.FormEvent) {
     e.preventDefault();
     if (!webhookUrl.trim()) return;
-    const res = await fetch("/api/settings/developer", {
+    const res = await sendRequest("/api/settings/developer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -136,6 +140,7 @@ export function SectionDevelopers() {
         events: ["message.received", "message.sent"],
       }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const d = await res.json();
       setNewSecret(d.secret || "");
@@ -145,19 +150,21 @@ export function SectionDevelopers() {
   }
 
   async function deleteWebhook(id: string) {
-    await fetch(`/api/settings/developer?kind=webhook&id=${encodeURIComponent(id)}`, {
+    const res = await sendRequest(`/api/settings/developer?kind=webhook&id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     await load();
   }
 
   async function testWebhooks() {
     setTestMsg("");
-    const res = await fetch("/api/settings/developer", {
+    const res = await sendRequest("/api/settings/developer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind: "test_webhook" }),
     });
+    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
     if (res.ok) {
       const d = await res.json();
       setTestMsg(t("testSentToWebhooks", { count: d.delivered }));

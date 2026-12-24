@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { ListChecks, X } from "lucide-react";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 type Result =
   | { status: "ok"; keyPoints: string[]; actions: Array<{ task: string; owner: string }>; messageCount: number }
@@ -55,12 +56,13 @@ export function ConversationSummary({ messageId, onClose }: { messageId: string;
   async function turnOn() {
     setTurningOn(true);
     try {
-      const res = await fetch("/api/settings/preferences", {
+      const res = await sendRequest("/api/settings/preferences", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ aiAssist: true }),
       });
-      if (res.ok) setAttempt((n) => n + 1);
+      if (await requestFailed(res, "Could not turn it on. Please try again.")) return;
+      setAttempt((n) => n + 1);
     } finally {
       setTurningOn(false);
     }

@@ -29,6 +29,7 @@ import {
   sendingStateFor,
 } from "@/lib/mail/domain-setup";
 import { DnsStepWizard } from "./DnsStepWizard";
+import { sendRequest, showErrorNotice } from "@/lib/client-request";
 
 interface DnsSetupCardProps {
   domain: DomainSummary;
@@ -40,7 +41,8 @@ interface DnsSetupCardProps {
   };
   verifying?: boolean;
   /** Runs a live DNS check. When it returns a promise we wait for it. */
-  onVerify?: () => void | Promise<void>;
+  /** Resolves to false when the check itself could not run. */
+  onVerify?: () => Promise<boolean>;
   /** The console already shows the domain name and status above the card. */
   hideTitle?: boolean;
   /** Shown once the domain is live, so the next step is one click away. */
@@ -129,11 +131,15 @@ export function DnsSetupCard({
     verifyRef.current = onVerify;
   }, [onVerify]);
 
-  const runCheck = useCallback(async () => {
+  const runCheck = useCallback(async (askedByUser = false) => {
     if (!verifyRef.current || busyRef.current) return;
     busyRef.current = true;
     try {
-      await verifyRef.current();
+      if (!(await verifyRef.current())) {
+        // The automatic checks simply try again later.
+        if (askedByUser) showErrorNotice("Could not check the domain. Please try again.");
+        return;
+      }
       setCheckedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
     } finally {
       busyRef.current = false;
@@ -167,7 +173,7 @@ export function DnsSetupCard({
   function checkNow() {
     ticksRef.current = 0;
     setAutoOn(true);
-    void runCheck();
+    void runCheck(true);
   }
 
   // Find the DNS provider as soon as the setup card opens.
@@ -286,7 +292,7 @@ export function DnsSetupCard({
     setCfRunning(true);
     setCfStatus("");
     try {
-      const res = await fetch(`/api/domains/${domain.id}/cloudflare`, {
+      const res = await sendRequest(`/api/domains/${domain.id}/cloudflare`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ zoneId: cfZoneId, apiToken: cfToken }),

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface Row {
   id: string;
@@ -39,7 +40,8 @@ export function AdminDelegationsPanel() {
   async function remove(id: string) {
     setBusy(id);
     try {
-      await fetch(`/api/admin/delegations?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const res = await sendRequest(`/api/admin/delegations?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (await requestFailed(res, "Could not remove the access. Please try again.")) return;
       await load();
     } finally {
       setBusy("");

@@ -43,6 +43,7 @@ import { SystemPanel } from "@/components/superadmin/SystemPanel";
 import { OrgDeleteSection } from "@/components/superadmin/OrgDeleteSection";
 import { OrgNotesSection } from "@/components/superadmin/OrgNotesSection";
 import { applyZinqTheme, resolveActiveTheme, type ThemeId } from "@/lib/themes";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 interface SuperOrgRow {
   id: string;
@@ -391,11 +392,12 @@ export default function SuperAdminPage() {
   }
 
   async function updateOrg(orgId: string, patch: Record<string, string>) {
-    await fetch("/api/superadmin/orgs", {
+    const res = await sendRequest("/api/superadmin/orgs", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ orgId, ...patch }),
     });
+    if (await requestFailed(res, "The change was not saved. Please try again.")) return;
     await load();
   }
 
@@ -403,18 +405,19 @@ export default function SuperAdminPage() {
     caseId: string,
     action: "investigating" | "resolve" | "suspend" | "unsuspend"
   ) {
-    await fetch("/api/superadmin/abuse", {
+    const res = await sendRequest("/api/superadmin/abuse", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ caseId, action }),
     });
+    if (await requestFailed(res, "The change was not saved. Please try again.")) return;
     await load();
   }
 
   async function handleAddIp(e: React.FormEvent) {
     e.preventDefault();
     if (!newIp.trim()) return;
-    const res = await fetch("/api/superadmin/ips", {
+    const res = await sendRequest("/api/superadmin/ips", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -423,6 +426,7 @@ export default function SuperAdminPage() {
         startWarmup: newWarmup,
       }),
     });
+    if (await requestFailed(res, "The change was not saved. Please try again.")) return;
     if (res.ok) {
       setNewIp("");
       await load();
@@ -430,29 +434,32 @@ export default function SuperAdminPage() {
   }
 
   async function handleIpStatus(id: string, status: "warming" | "active" | "paused") {
-    await fetch("/api/superadmin/ips", {
+    const res = await sendRequest("/api/superadmin/ips", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
     });
+    if (await requestFailed(res, "The change was not saved. Please try again.")) return;
     await load();
   }
 
   async function handleDeleteIp(id: string) {
-    await fetch(`/api/superadmin/ips?id=${encodeURIComponent(id)}`, {
+    const res = await sendRequest(`/api/superadmin/ips?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
+    if (await requestFailed(res, "The change was not saved. Please try again.")) return;
     await load();
   }
 
   async function handleAddStaff(e: React.FormEvent) {
     e.preventDefault();
     if (!staffEmail.trim()) return;
-    const res = await fetch("/api/superadmin/staff", {
+    const res = await sendRequest("/api/superadmin/staff", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: staffEmail.trim(), staffRole }),
     });
+    if (await requestFailed(res, "The change was not saved. Please try again.")) return;
     if (res.ok) {
       setStaffEmail("");
       await load();
@@ -460,9 +467,10 @@ export default function SuperAdminPage() {
   }
 
   async function handleRemoveStaff(id: string) {
-    await fetch(`/api/superadmin/staff?id=${encodeURIComponent(id)}`, {
+    const res = await sendRequest(`/api/superadmin/staff?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
+    if (await requestFailed(res, "The change was not saved. Please try again.")) return;
     await load();
   }
 
@@ -913,11 +921,13 @@ export default function SuperAdminPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            void fetch("/api/superadmin/abuse", {
+                            void sendRequest("/api/superadmin/abuse", {
                               method: "POST",
                               headers: { "Content-Type": "application/json" },
                               body: JSON.stringify({ action: "scan" }),
-                            }).then(() => load())
+                            }).then(async (res) => {
+                              if (!(await requestFailed(res, "That did not work. Please try again."))) await load();
+                            })
                           }
                           className="h-8 px-3 rounded-full sl-btn-primary text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                         >
@@ -1161,11 +1171,13 @@ export default function SuperAdminPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            void fetch("/api/admin/jobs", {
+                            void sendRequest("/api/admin/jobs", {
                               method: "POST",
                               headers: { "Content-Type": "application/json" },
                               body: JSON.stringify({ action: "process" }),
-                            }).then(() => load())
+                            }).then(async (res) => {
+                              if (!(await requestFailed(res, "That did not work. Please try again."))) await load();
+                            })
                           }
                           className="h-8 px-3 rounded-full sl-btn-primary text-xs font-medium cursor-pointer"
                         >

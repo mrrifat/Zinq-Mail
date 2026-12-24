@@ -13,6 +13,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { StatusPill, buttonClass } from "./SettingsUi";
+import { requestFailed, sendRequest } from "@/lib/client-request";
 
 export interface PushTestRun {
   sentAt: string;
@@ -248,11 +249,12 @@ export function PushDiagnostics({
   async function removeDevice(id: string) {
     setRemoving(id);
     try {
-      await fetch("/api/push/subscribe", {
+      const res = await sendRequest("/api/push/subscribe", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
+      if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
       setDevices((list) => list.filter((d) => d.id !== id));
       if (devices.find((d) => d.id === id)?.thisDevice) void runChecks();
     } finally {

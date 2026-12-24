@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { SettingCard } from "./SettingsUi";
+import { sendRequest } from "@/lib/client-request";
 
 /**
  * Recovery email with proof of ownership: the address is saved only after
@@ -37,7 +38,7 @@ export function RecoveryEmailCard() {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/settings/recovery-email", {
+      const res = await sendRequest("/api/settings/recovery-email", {
         method,
         headers: body ? { "Content-Type": "application/json" } : undefined,
         body: body ? JSON.stringify(body) : undefined,

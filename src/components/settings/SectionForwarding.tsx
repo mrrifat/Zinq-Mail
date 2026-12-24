@@ -14,6 +14,7 @@ import {
   buttonClass,
   fieldClass,
 } from "./SettingsUi";
+import { sendRequest } from "@/lib/client-request";
 
 export function SectionForwarding({
   forwardTo,
@@ -35,7 +36,7 @@ export function SectionForwarding({
 
   async function sendVerification() {
     setMsg(null);
-    const res = await fetch("/api/settings/forwarding/verify", {
+    const res = await sendRequest("/api/settings/forwarding/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ forwardTo }),
@@ -58,7 +59,7 @@ export function SectionForwarding({
   async function confirmCode(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
-    const res = await fetch("/api/settings/forwarding/verify", {
+    const res = await sendRequest("/api/settings/forwarding/verify", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ forwardTo, code }),

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { eventLabel, formatEventTime, isWarningEvent } from "./settings/SecurityExtras";
+import { sendRequest } from "@/lib/client-request";
 
 interface OrgSecurityData {
   policy: { require2fa: boolean; ipAllowlist: string[] };
@@ -60,7 +61,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
     setSaving(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/security", {
+      const res = await sendRequest("/api/admin/security", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
