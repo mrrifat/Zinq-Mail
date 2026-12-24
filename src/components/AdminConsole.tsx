@@ -278,6 +278,9 @@ function EmptyState({ icon: Icon, title, text, action }: { icon: React.ElementTy
 
 /* ---------- console ---------- */
 
+const SHARED_REPLY_SUBJECT = "We received your message";
+const SHARED_REPLY_BODY = "Thanks for reaching out. Someone from our team will reply soon.";
+
 export function AdminConsole() {
   const [tab, setTab] = useState<Tab>(() =>
     typeof window === "undefined"
@@ -2522,6 +2525,13 @@ export function AdminConsole() {
                                     setEditSharedSettings((prev) => ({
                                       ...prev,
                                       autoReplyEnabled: e.target.checked,
+                                      // Start from real text: an empty message sends nothing.
+                                      ...(e.target.checked && !prev.autoReplySubject.trim()
+                                        ? { autoReplySubject: SHARED_REPLY_SUBJECT }
+                                        : {}),
+                                      ...(e.target.checked && !prev.autoReplyBody.trim()
+                                        ? { autoReplyBody: SHARED_REPLY_BODY }
+                                        : {}),
                                     }))
                                   }
                                   className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[#E8693A]"
@@ -2543,7 +2553,7 @@ export function AdminConsole() {
                                       autoReplySubject: e.target.value,
                                     }))
                                   }
-                                  placeholder="We received your message"
+                                  placeholder={SHARED_REPLY_SUBJECT}
                                   className={inputCls}
                                 />
                               </div>
@@ -2558,9 +2568,12 @@ export function AdminConsole() {
                                       autoReplyBody: e.target.value,
                                     }))
                                   }
-                                  placeholder="Thanks for reaching out. Someone from our team will reply soon."
+                                  placeholder={SHARED_REPLY_BODY}
                                   className={`${inputCls} !h-auto py-2`}
                                 />
+                                {!editSharedSettings.autoReplyBody.trim() && (
+                                  <p className="mt-1 text-[12px] text-[var(--env-muted)]">The message is empty, so no replies are sent.</p>
+                                )}
                               </div>
                             </div>
                           )}

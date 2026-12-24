@@ -746,6 +746,7 @@
     "leaveBlankToStartImmediately": "Leave blank to start immediately.",
     "endDateOptional": "End date (optional)",
     "leaveBlankUntilManuallyDisabled": "The last day replies are sent. Leave blank to keep going until you turn it off.",
+    "autoReplyEmpty": "Your message is empty, so no replies are sent. Write one below.",
     "autoReplyEnded": "Your end date has passed, so replies are no longer sent. Choose a later date or clear it to start again.",
     "replyAudience": "Reply audience",
     "responseContent": "Response content",

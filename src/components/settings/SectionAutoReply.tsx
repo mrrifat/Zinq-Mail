@@ -57,7 +57,14 @@ export function SectionAutoReply({
             id="toggle-autoreply"
             label={t("turnOnAutomaticReplies")}
             checked={enabled}
-            onChange={(val) => onServerChange({ autoReplyEnabled: val })}
+            onChange={(val) =>
+              onServerChange({
+                autoReplyEnabled: val,
+                // Start from real text: an empty message sends nothing.
+                ...(val && !subject.trim() ? { autoReplySubject: t("outOfOffice") } : {}),
+                ...(val && !body.trim() ? { autoReplyBody: t("thankYouForYourEmail") } : {}),
+              })
+            }
           />
         </SettingRow>
 
@@ -90,6 +97,7 @@ export function SectionAutoReply({
           />
         </SettingRow>
 
+        {enabled && !body.trim() && <Notice tone="warn">{t("autoReplyEmpty")}</Notice>}
         {ended && <Notice tone="warn">{t("autoReplyEnded")}</Notice>}
 
         <SettingRow label={t("replyAudience")}>
