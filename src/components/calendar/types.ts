@@ -1,3 +1,4 @@
+import { fromShown, toShown } from "@/lib/date-display";
 import { occurrencesBetween, type CalendarEvent, type Occurrence } from "@/lib/calendar/recurrence";
 
 /** One stored event as /api/calendar returns it. */
@@ -13,7 +14,7 @@ export interface PageEvent extends CalendarEvent {
   permission?: "read" | "write";
 }
 
-/** One date of an event, placed in this browser's time. */
+/** One date of an event, placed in the time zone the person sees (toShown). */
 export interface EventInstance {
   id: string;
   event: PageEvent;
@@ -34,14 +35,14 @@ function localDate(utcMidnight: number): Date {
 
 export function instancesBetween(events: PageEvent[], from: Date, to: Date, shared: boolean): EventInstance[] {
   return events.flatMap((event) =>
-    occurrencesBetween(event, from.getTime() - DAY, to.getTime() + DAY)
+    occurrencesBetween(event, fromShown(from).getTime() - DAY, fromShown(to).getTime() + DAY)
       .map((o) => ({
         id: `${event.id}:${o.key}`,
         event,
         occurrence: o,
         shared,
-        start: o.allDay ? localDate(o.startMs) : new Date(o.startMs),
-        end: o.allDay ? localDate(o.endMs - DAY) : new Date(o.endMs),
+        start: o.allDay ? localDate(o.startMs) : toShown(new Date(o.startMs)),
+        end: o.allDay ? localDate(o.endMs - DAY) : toShown(new Date(o.endMs)),
       }))
       .filter((i) => i.start < to && (i.occurrence.allDay ? i.end >= from : i.end > from || i.start >= from))
   );

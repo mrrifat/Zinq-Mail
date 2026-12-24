@@ -1,5 +1,6 @@
 "use client";
 
+import { showDay } from "@/lib/date-display";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -85,7 +86,7 @@ function deviceName(ua: string): string {
 function formatDate(value: string): string {
   const d = new Date(value.includes("T") ? value : `${value.replace(" ", "T")}Z`);
   if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return showDay(d);
 }
 
 function sameKey(a: ArrayBuffer | null | undefined, b: string | null): boolean | null {

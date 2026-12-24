@@ -1,5 +1,6 @@
 "use client";
 
+import { showWallDay, showWallDayTime, type DayOptions } from "@/lib/date-display";
 import { useState } from "react";
 import { Bell, Check, Clock, Download, HelpCircle, MapPin, Pencil, Repeat, Trash2, Users, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -14,11 +15,11 @@ type Answer = "accepted" | "tentative" | "declined";
 
 /** "Thu, 24 Dec 2026, 10:00 – 10:30", in the person's language. */
 export function whenText(i: EventInstance, locale: string, allDayText: string): string {
-  const day: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", year: "numeric" };
+  const day: DayOptions = { weekday: "short", day: "numeric", month: "short", year: "numeric" };
   const time: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
   const sameDay = i.start.toDateString() === i.end.toDateString();
-  if (i.occurrence.allDay) return `${i.start.toLocaleDateString(locale, day)}${sameDay ? "" : ` – ${i.end.toLocaleDateString(locale, day)}`} · ${allDayText}`;
-  return `${i.start.toLocaleString(locale, { ...day, ...time })} – ${sameDay ? i.end.toLocaleTimeString(locale, time) : i.end.toLocaleString(locale, { ...day, ...time })}`;
+  if (i.occurrence.allDay) return `${showWallDay(i.start, day, locale)}${sameDay ? "" : ` – ${showWallDay(i.end, day, locale)}`} · ${allDayText}`;
+  return `${showWallDayTime(i.start, day, time, locale)} – ${sameDay ? i.end.toLocaleTimeString(locale, time) : showWallDayTime(i.end, day, time, locale)}`;
 }
 
 export function EventDetails({

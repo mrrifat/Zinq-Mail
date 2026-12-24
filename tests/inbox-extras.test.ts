@@ -14,8 +14,9 @@ process.env.ZINQ_JWT_SECRET = "test-secret-key-for-inbox-extras";
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { getDb } = require("../src/lib/db") as typeof import("../src/lib/db");
 const search = require("../src/lib/mail/search") as typeof import("../src/lib/mail/search");
-const { snoozeChoices, toLocalInputValue } =
+const { snoozeChoices } =
   require("../src/lib/mail/snooze-times") as typeof import("../src/lib/mail/snooze-times");
+const { toInputValue } = require("../src/lib/date-display") as typeof import("../src/lib/date-display");
 const { attachmentPreviewKind, previewContentType } =
   require("../src/lib/mail/attachment-preview") as typeof import("../src/lib/mail/attachment-preview");
 const { markAllRead, emptyFolder } =
@@ -134,7 +135,7 @@ test("Snooze: choices follow the local day of the week", () => {
 
   // Every choice is in the future.
   for (const c of [...m, ...s]) assert.ok(c.at.getTime() > monday.getTime() || c.at > saturday);
-  assert.equal(toLocalInputValue(new Date(2026, 0, 5, 7, 3)), "2026-01-05T07:03");
+  assert.equal(toInputValue(new Date(2026, 0, 5, 7, 3)), "2026-01-05T07:03");
 });
 
 test("Attachment preview: only safe types open inline", () => {

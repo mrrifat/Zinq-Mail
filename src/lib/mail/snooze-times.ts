@@ -1,7 +1,9 @@
 /**
- * Snooze and reminder choices, worked out in the person's own local time
- * (the browser's clock), the way other mail apps offer them.
+ * Snooze and reminder choices, worked out in the person's own time (the zone
+ * from Settings, or the device's), the way other mail apps offer them.
  */
+import { fromShown, showTime, toShown } from "../date-display";
+
 export interface SnoozeChoice {
   id: "later" | "tomorrow" | "weekend" | "nextweek";
   label: string;
@@ -14,10 +16,11 @@ function atHour(base: Date, dayOffset: number, hour: number): Date {
   const d = new Date(base);
   d.setDate(d.getDate() + dayOffset);
   d.setHours(hour, 0, 0, 0);
-  return d;
+  return fromShown(d);
 }
 
-export function snoozeChoices(now: Date = new Date()): SnoozeChoice[] {
+export function snoozeChoices(at: Date = new Date()): SnoozeChoice[] {
+  const now = toShown(at);
   const choices: SnoozeChoice[] = [];
   const day = now.getDay(); // 0 Sunday ... 6 Saturday
 
@@ -27,7 +30,7 @@ export function snoozeChoices(now: Date = new Date()): SnoozeChoice[] {
   later.setMinutes(0, 0, 0);
   later.setHours(later.getHours() + 3);
   if (later.getDate() === now.getDate() && later.getHours() <= 21) {
-    choices.push({ id: "later", label: "Later today", at: later });
+    choices.push({ id: "later", label: "Later today", at: fromShown(later) });
   }
 
   choices.push({ id: "tomorrow", label: "Tomorrow", at: atHour(now, 1, MORNING_HOUR) });
@@ -47,16 +50,10 @@ export function snoozeChoices(now: Date = new Date()): SnoozeChoice[] {
   return choices;
 }
 
-/** Value for <input type="datetime-local"> in local time, e.g. 2026-12-21T08:00. */
-export function toLocalInputValue(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 /** Short label for a choice's time: "6:00 PM", "Mon 8:00 AM". */
 export function formatChoiceTime(at: Date, now: Date = new Date(), hour12 = true): string {
-  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12 });
-  if (at.toDateString() === now.toDateString()) return time;
-  const weekday = at.toLocaleDateString([], { weekday: "short" });
+  const time = showTime(at, { hour: "numeric", minute: "2-digit", hour12 });
+  if (toShown(at).toDateString() === toShown(now).toDateString()) return time;
+  const weekday = toShown(at).toLocaleDateString([], { weekday: "short" });
   return `${weekday} ${time}`;
 }

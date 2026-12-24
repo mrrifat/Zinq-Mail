@@ -1,5 +1,6 @@
 "use client";
 
+import { fromInputValue, shownTimeZone } from "@/lib/date-display";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -117,10 +118,10 @@ export function EventForm({
           summary: summary.trim(),
           location: location.trim(),
           description: description.trim(),
-          startAt: allDay ? startAt : new Date(startAt).toISOString(),
-          endAt: allDay ? endAt : new Date(endAt).toISOString(),
+          startAt: allDay ? startAt : fromInputValue(startAt).toISOString(),
+          endAt: allDay ? endAt : fromInputValue(endAt).toISOString(),
           allDay,
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          timezone: shownTimeZone(),
           reminders,
           // Left out when nothing changed, so a rule set on a phone stays exactly as it was.
           ...(wholeSeries && (!editing || ruleChanged) ? { repeat: rule } : {}),

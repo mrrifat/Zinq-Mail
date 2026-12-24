@@ -1,5 +1,6 @@
 "use client";
 
+import { toShown, useDateDisplay } from "@/lib/date-display";
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -71,6 +72,7 @@ const SEARCH_DAYS = 365;
 export default function CalendarPage() {
   const t = useTranslations("calendar");
   const locale = useLocale();
+  const { timeZone } = useDateDisplay(true);
   const [events, setEvents] = useState<PageEvent[]>([]);
   const [sharedEvents, setSharedEvents] = useState<PageEvent[]>([]);
   const [sharedAllowed, setSharedAllowed] = useState(false);
@@ -91,7 +93,7 @@ export default function CalendarPage() {
       localStorage.setItem("zinq_calendar_side_hidden", v ? "0" : "1");
       return !v;
     });
-  const [cursorDate, setCursorDate] = useState<Date>(() => startOfDay(new Date()));
+  const [cursorDate, setCursorDate] = useState<Date>(() => startOfDay(toShown(new Date())));
   const [searchQuery, setSearchQuery] = useState("");
   const [showMine, setShowMine] = useState(true);
   const [showShared, setShowShared] = useState(true);
@@ -164,7 +166,7 @@ export default function CalendarPage() {
   }, []);
 
   const openCreateModal = useCallback((day?: Date, hour = 9) => {
-    const base = startOfDay(day || new Date());
+    const base = startOfDay(day || toShown(new Date()));
     const at = (h: number) => new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, 0);
     setSelected(null);
     setForm({ editing: null, slot: { start: at(hour), end: at(hour + 1) } });
@@ -200,7 +202,7 @@ export default function CalendarPage() {
         e.preventDefault();
         openCreateModal(cursorDate);
       } else if (e.key.toLowerCase() === "t") {
-        setCursorDate(startOfDay(new Date()));
+        setCursorDate(startOfDay(toShown(new Date())));
       } else if (e.key.toLowerCase() === "m") {
         setView("month");
       } else if (e.key.toLowerCase() === "w") {
@@ -239,7 +241,9 @@ export default function CalendarPage() {
     return [...(showMine ? instancesBetween(events, from, to, false) : []), ...(showShared ? instancesBetween(sharedEvents, from, to, true) : [])]
       .filter(({ occurrence: o }) => !q || [o.summary, o.location, o.description].some((v) => v.toLowerCase().includes(q)))
       .sort((a, b) => a.start.getTime() - b.start.getTime());
-  }, [events, sharedEvents, showMine, showShared, searchQuery, view, cursorDate, monthGridDays, weekDays]);
+    // Events are placed in the chosen time zone, so they move when it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, sharedEvents, showMine, showShared, searchQuery, view, cursorDate, monthGridDays, weekDays, timeZone]);
   const onDay = (ev: EventInstance, day: Date) => ev.start < addDays(day, 1) && (ev.occurrence.allDay ? ev.end >= day : ev.end > day || isSameDay(ev.start, day));
 
   // The week grid shows 6:00 to 22:00, and more when something happens outside that.
@@ -283,7 +287,7 @@ export default function CalendarPage() {
     setTimeout(() => setCopiedUrl(""), 2000);
   }
 
-  const today = startOfDay(new Date());
+  const today = startOfDay(toShown(new Date()));
 
   return (
     <div

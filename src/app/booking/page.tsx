@@ -1,5 +1,6 @@
 "use client";
 
+import { showDayTime, useDateDisplay } from "@/lib/date-display";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -49,10 +50,11 @@ const toMin = (t: string) => {
   return (h || 0) * 60 + (m || 0);
 };
 const fmtWhen = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  showDayTime(new Date(iso), { weekday: "short", day: "numeric", month: "short" }, { hour: "2-digit", minute: "2-digit" });
 
 /** The booking page: your public link, the times people booked, and the hours they can book. */
 export default function BookingPage() {
+  useDateDisplay(true);
   const [loaded, setLoaded] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [reason, setReason] = useState("");

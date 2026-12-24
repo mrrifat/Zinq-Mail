@@ -1,5 +1,6 @@
 "use client";
 
+import { applyDateDisplay } from "@/lib/date-display";
 import { useLocale, useTranslations } from "next-intl";
 import { localeDir } from "@/i18n/locales";
 import { syncLocaleCookie } from "@/i18n/client";
@@ -272,6 +273,7 @@ function SettingsPageInner() {
           const d = await prefRes.json();
           if (active && d.preferences) {
             syncLocaleCookie(d.preferences.language);
+            applyDateDisplay(d.preferences);
             // Match the inbox's device appearance rather than an older account preference.
             const deviceAppearance = localStorage.getItem("zinq_theme_id")
               ? { themeId: resolveActiveTheme(), followSystemDark: resolveStarlightMode() === "system" }
@@ -365,6 +367,7 @@ function SettingsPageInner() {
           return;
         }
         applyMotion(data.preferences.motion);
+        applyDateDisplay(data.preferences);
         setSavedPrefs(data.preferences);
         setDraftPrefs(data.preferences);
         syncLocaleCookie(data.preferences.language);

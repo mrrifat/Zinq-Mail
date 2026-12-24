@@ -1,5 +1,6 @@
 "use client";
 
+import { showDay } from "@/lib/date-display";
 import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { sendRequest } from "@/lib/client-request";
@@ -20,7 +21,7 @@ const btnSecondary =
 
 function fmtDate(iso: string): string {
   const d = new Date(iso);
-  return Number.isFinite(d.getTime()) ? d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+  return Number.isFinite(d.getTime()) ? showDay(d, { day: "numeric", month: "short" }) : "";
 }
 
 /**

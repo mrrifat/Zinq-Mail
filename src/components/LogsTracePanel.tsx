@@ -1,5 +1,6 @@
 "use client";
 
+import { showNumericDay } from "@/lib/date-display";
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, RefreshCw, Search } from "lucide-react";
 
@@ -36,7 +37,7 @@ function fmtWhen(iso: string): string {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   if (days < 30) return `${days}d ago`;
-  return new Date(ts).toLocaleDateString();
+  return showNumericDay(new Date(ts));
 }
 
 export function LogsTracePanel() {

@@ -1,5 +1,6 @@
 "use client";
 
+import { showDay } from "@/lib/date-display";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Notice, SettingCard, buttonClass, fieldClass, fieldLabelClass } from "./SettingsUi";
@@ -63,7 +64,7 @@ export function DeleteAccountCard({ email }: { email: string }) {
   }
 
   const when = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+    showDay(new Date(iso), { day: "numeric", month: "long", year: "numeric" });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

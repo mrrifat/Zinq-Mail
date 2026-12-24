@@ -1,5 +1,6 @@
 "use client";
 
+import { showDay } from "@/lib/date-display";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Check, Copy, ExternalLink, Plug, ShieldCheck } from "lucide-react";
@@ -76,7 +77,7 @@ export function mcpInstallTargets(mcpUrl: string) {
 function formatDay(value: string): string {
   if (!value) return "";
   const d = new Date(value.includes("T") ? value : value.replace(" ", "T") + "Z");
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? "" : showDay(d);
 }
 
 const secondaryStyle = { backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" };

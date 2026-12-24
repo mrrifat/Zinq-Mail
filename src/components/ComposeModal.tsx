@@ -1,5 +1,7 @@
 "use client";
 
+import { tzOffsetMs } from "@/lib/calendar/timezones";
+import { fromInputValue, fromShown, showDay, showDayTime, shownTimeZone, showTime, toShown } from "@/lib/date-display";
 import { useTranslations } from "next-intl";
 import React, { useEffect, useRef, useState } from "react";
 import { ZinqSelect } from "./ZinqSelect";
@@ -154,7 +156,7 @@ function parseEmailList(raw: string): string[] {
 }
 
 function nextSchedulePresets(): Array<{ label: string; iso: string }> {
-  const now = new Date();
+  const now = toShown(new Date());
   const tomorrow8 = new Date(now);
   tomorrow8.setDate(now.getDate() + 1);
   tomorrow8.setHours(8, 0, 0, 0);
@@ -169,9 +171,9 @@ function nextSchedulePresets(): Array<{ label: string; iso: string }> {
   monday8.setHours(8, 0, 0, 0);
 
   return [
-    { label: "Tomorrow 8:00 AM", iso: tomorrow8.toISOString() },
-    { label: "Tomorrow 1:00 PM", iso: tomorrow13.toISOString() },
-    { label: "Monday 8:00 AM", iso: monday8.toISOString() },
+    { label: "Tomorrow 8:00 AM", iso: fromShown(tomorrow8).toISOString() },
+    { label: "Tomorrow 1:00 PM", iso: fromShown(tomorrow13).toISOString() },
+    { label: "Monday 8:00 AM", iso: fromShown(monday8).toISOString() },
   ];
 }
 
@@ -608,7 +610,7 @@ export function ComposeModal({
       const link = await done.json().catch(() => ({}));
       if (!done.ok || !link.url) return fail(link.error || `Could not finish "${file.name}"`);
       setBigUploads((prev) => prev.filter((u) => u.key !== key));
-      const until = new Date(link.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      const until = showDay(new Date(link.expiresAt), { month: "short", day: "numeric" });
       const line = `${link.filename} (${formatFileSize(link.size)}): ${link.url}\nDownload link, works until ${until}.`;
       setBody((prev) => {
         const { own, tail } = splitComposeBody(prev);
@@ -637,7 +639,7 @@ export function ComposeModal({
       ? recipientOffset.offset
       : null;
   // Only worth showing when they live in another time zone.
-  const showTheirTime = theirOffset !== null && theirOffset !== -new Date().getTimezoneOffset();
+  const showTheirTime = theirOffset !== null && theirOffset !== Math.round(tzOffsetMs(shownTimeZone(), Math.floor(new Date().getTime() / 1000) * 1000) / 60_000);
   const theirMorning = showTheirTime ? nextHourAtOffset(theirOffset, 9) : null;
 
   // A designed signature shows as it will look, under the message, not as its plain text.
@@ -908,7 +910,7 @@ export function ComposeModal({
         onSent(t("draftSaved"));
       } else if (data.status === "scheduled") {
         onSent(
-          t("scheduledForTime", { time: new Date(data.sendAt).toLocaleString() })
+          t("scheduledForTime", { time: showDayTime(new Date(data.sendAt)) })
         );
       } else if (data.status === "undo_pending" && onUndoPending) {
         onUndoPending({
@@ -1652,7 +1654,7 @@ export function ComposeModal({
                         <span className="flex items-center gap-1.5">
                           <Globe className="h-3.5 w-3.5 text-[var(--env-muted)]" />{t("theirMorning900Am")}</span>
                         <span className="block text-[11.5px] text-[var(--env-muted)] pl-5">
-                          {t("yourTimeWithOffset", { time: theirMorning.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }), offset: formatOffset(theirOffset!) })}
+                          {t("yourTimeWithOffset", { time: `${toShown(theirMorning).toLocaleDateString(undefined, { weekday: "short" })} ${showTime(theirMorning)}`, offset: formatOffset(theirOffset!) })}
                         </span>
                       </button>
                     )}
@@ -1677,7 +1679,7 @@ export function ComposeModal({
                         type="button"
                         disabled={!customSendAt}
                         onClick={() => {
-                          const dt = new Date(customSendAt);
+                          const dt = fromInputValue(customSendAt);
                           if (!Number.isNaN(dt.getTime())) {
                             sendNow(dt.toISOString());
                           }
@@ -1711,7 +1713,7 @@ export function ComposeModal({
 
               {savedAt && (
                 <span className="text-[11.5px] text-[var(--env-muted)] tabular-nums" aria-live="polite">
-                  {t("draftSavedAt", { time: savedAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) })}
+                  {t("draftSavedAt", { time: showTime(savedAt) })}
                 </span>
               )}
               {showTheirTime && isNightAt(theirOffset!) && !showScheduleMenu && (

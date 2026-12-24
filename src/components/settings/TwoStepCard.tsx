@@ -1,5 +1,6 @@
 "use client";
 
+import { showDay } from "@/lib/date-display";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Fingerprint, KeyRound, ShieldCheck, ShieldAlert, Smartphone, Trash2 } from "lucide-react";
@@ -123,7 +124,7 @@ interface PasskeyItem {
 function shortDate(value: string | null): string {
   if (!value) return "";
   const d = new Date(value.includes("T") ? value : value.replace(" ", "T") + "Z");
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? value : showDay(d);
 }
 
 export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolean }) {

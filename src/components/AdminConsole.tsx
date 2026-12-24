@@ -1,5 +1,6 @@
 "use client";
 
+import { showNumericDay } from "@/lib/date-display";
 import React, { useEffect, useMemo, useState } from "react";
 import { SendingPausedBanner } from "./SendingPausedBanner";
 import Link from "next/link";
@@ -168,7 +169,7 @@ function relDate(iso: string): string {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   if (days < 30) return `${days}d ago`;
-  return new Date(ts).toLocaleDateString();
+  return showNumericDay(new Date(ts));
 }
 
 function formatBytes(bytes: number): string {
@@ -1584,7 +1585,7 @@ export function AdminConsole() {
                         {expired ? (
                           <StatusPill tone="warning">Expired</StatusPill>
                         ) : (
-                          new Date(inv.expires_at).toLocaleDateString()
+                          showNumericDay(new Date(inv.expires_at))
                         )}
                       </td>
                       <td className="px-4 py-2.5 text-right space-x-2">

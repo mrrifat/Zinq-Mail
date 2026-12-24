@@ -1,5 +1,6 @@
 "use client";
 
+import { showDayTime } from "@/lib/date-display";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Check, Copy, Laptop, Lock, Trash2 } from "lucide-react";
@@ -44,7 +45,7 @@ function formatSessionTime(value: string | null | undefined): string {
   if (!value) return "unknown";
   const d = new Date(value.includes("T") ? value : value.replace(" ", "T") + "Z");
   if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return showDayTime(d, { month: "short", day: "numeric" });
 }
 
 export function SectionSecurity({

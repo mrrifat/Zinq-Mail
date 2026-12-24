@@ -1,5 +1,6 @@
 "use client";
 
+import { applyDateDisplay, fromInputValue, showDayTime, showTime, showWallDay, toInputValue, toShown, useDateDisplay } from "@/lib/date-display";
 import { useLocale, useTranslations } from "next-intl";
 import {
   clearOfflineMail,
@@ -140,7 +141,7 @@ import { MessageSecurityNotice } from "./MessageSecurityNotice";
 import { addTrustedImageSender, shouldAutoShowImages } from "@/lib/mail/trusted-images";
 import { combineSearchQuery, type SavedSearch } from "@/lib/mail/search";
 import { GO_TO_KEYS, SHORTCUTS } from "@/lib/mail/shortcuts";
-import { formatChoiceTime, snoozeChoices, toLocalInputValue } from "@/lib/mail/snooze-times";
+import { formatChoiceTime, snoozeChoices } from "@/lib/mail/snooze-times";
 import { ActionButton } from "./settings/SettingsUi";
 import { mergeRefreshedList } from "@/lib/mail/list-merge";
 import { saveUnfinishedDeletes, takeUnfinishedDeletes } from "@/lib/mail/unfinished-deletes";
@@ -247,25 +248,26 @@ function parseDate(iso: string): Date {
 
 /** List date: locale/preference time today, else short date ("2 Dec"). */
 function formatListDate(iso: string, timeFormat: "12h" | "24h" = "24h"): string {
-  const date = parseDate(iso);
-  const now = new Date();
+  const at = parseDate(iso);
+  const date = toShown(at);
+  const now = toShown(new Date());
   if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString(undefined, {
+    return showTime(at, {
       hour: timeFormat === "24h" ? "2-digit" : "numeric",
       minute: "2-digit",
       hour12: timeFormat !== "24h",
     });
   }
   if (date.getFullYear() === now.getFullYear()) {
-    return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    return showWallDay(date, { day: "numeric", month: "short" });
   }
-  return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return showWallDay(date, { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** Section heading for the message list: Today, Yesterday or Earlier. */
 function dateBucket(iso: string): "today" | "yesterday" | "earlier" {
-  const date = parseDate(iso);
-  const now = new Date();
+  const date = toShown(parseDate(iso));
+  const now = toShown(new Date());
   if (date.toDateString() === now.toDateString()) return "today";
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
@@ -275,15 +277,16 @@ function dateBucket(iso: string): "today" | "yesterday" | "earlier" {
 
 /** Reading pane date ("Mon 7 Dec, 4:36 pm"), using the same 12h/24h choice as the list. */
 function formatFullDate(iso: string, timeFormat: "12h" | "24h" = "24h"): string {
-  const date = parseDate(iso);
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  const day = date.toLocaleDateString(undefined, {
+  const at = parseDate(iso);
+  const date = toShown(at);
+  const sameYear = date.getFullYear() === toShown(new Date()).getFullYear();
+  const day = showWallDay(date, {
     weekday: "short",
     day: "numeric",
     month: "short",
     ...(sameYear ? {} : { year: "numeric" }),
   });
-  const time = date.toLocaleTimeString(undefined, {
+  const time = showTime(at, {
     hour: timeFormat === "24h" ? "2-digit" : "numeric",
     minute: "2-digit",
     hour12: timeFormat !== "24h",
@@ -357,6 +360,8 @@ export function WebmailApp({
   const [orgLabels] = useState<LabelItem[]>(initialOrgLabels);
   const [collapsedLabelParents, setCollapsedLabelParents] = useState<Record<string, boolean>>({});
   const [timeFormat, setTimeFormat] = useState<"12h" | "24h">("24h");
+  // Dates below follow the time zone and date format from Settings.
+  useDateDisplay();
   const [sidebarPrefs, setSidebarPrefs] = useState<
     Record<string, { hidden?: boolean; hideInList?: boolean; showUnread?: boolean; order?: number }>
   >({});
@@ -1514,6 +1519,7 @@ export function WebmailApp({
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.preferences) {
+          applyDateDisplay(d.preferences);
           setMotion(applyMotion(d.preferences.motion));
           shortcutsEnabledRef.current = d.preferences.shortcutsEnabled !== false;
           setLanguage(d.preferences.language || "en");
@@ -4538,7 +4544,7 @@ export function WebmailApp({
                           <div className="min-w-0">
                             <div className="text-xs font-semibold truncate">{t("toJoin", { join: item.to_emails.join(", ") })}</div>
                             <div className="text-xs truncate mt-0.5">{item.subject}</div>
-                            <div className="text-[11px] text-copper-700 dark:text-copper-400 mt-0.5">{t("scheduled2")}{" "}{new Date(item.send_at).toLocaleString()}
+                            <div className="text-[11px] text-copper-700 dark:text-copper-400 mt-0.5">{t("scheduled2")}{" "}{showDayTime(new Date(item.send_at))}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -5603,7 +5609,7 @@ export function WebmailApp({
                                   setTimePicker({
                                     mode: "snooze",
                                     messageId: detail.message.id,
-                                    value: toLocalInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
+                                    value: toInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
                                   });
                                 }}
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
@@ -5634,7 +5640,7 @@ export function WebmailApp({
                                   setTimePicker({
                                     mode: "remind",
                                     messageId: detail.message.id,
-                                    value: toLocalInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
+                                    value: toInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
                                   });
                                 }}
                                 className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
@@ -6346,7 +6352,7 @@ export function WebmailApp({
             onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
-              const at = new Date(timePicker.value);
+              const at = fromInputValue(timePicker.value);
               if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) {
                 showToast(t("pickATimeInThe"));
                 return;
@@ -6367,7 +6373,7 @@ export function WebmailApp({
               required
               autoFocus
               value={timePicker.value}
-              min={toLocalInputValue(new Date())}
+              min={toInputValue(new Date())}
               onChange={(e) => setTimePicker({ ...timePicker, value: e.target.value })}
               style={{ borderColor: "var(--env-card-border)" }}
               className="w-full px-3 py-2 rounded-lg border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
@@ -6559,7 +6565,7 @@ export function WebmailApp({
                       setTimePicker({
                         mode: "snooze",
                         messageId: row.id,
-                        value: toLocalInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
+                        value: toInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
                       });
                     }}
                     className="w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-left cursor-pointer hover:bg-[var(--env-row-hover)] focus-visible:bg-[var(--env-row-hover)] outline-none"

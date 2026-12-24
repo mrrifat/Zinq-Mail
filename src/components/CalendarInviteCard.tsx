@@ -1,5 +1,6 @@
 "use client";
 
+import { showDayTime, showTime, showWallDay } from "@/lib/date-display";
 import React, { useEffect, useState } from "react";
 import { Calendar, Check, HelpCircle, MapPin, Repeat, Users, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -101,15 +102,12 @@ export function CalendarInviteCard({ attachmentId }: { attachmentId: string }) {
     }
   }
 
-  const zone = invite.all_day ? "UTC" : undefined;
-  const startStr = new Date(invite.start_at).toLocaleString(locale, {
-    dateStyle: "medium",
-    timeStyle: invite.all_day ? undefined : "short",
-    timeZone: zone,
-  });
-  const endStr = new Date(invite.end_at).toLocaleTimeString(locale, {
-    timeStyle: "short",
-  });
+  // An all-day date is the same day in every zone.
+  const [y, m, d] = invite.start_at.slice(0, 10).split("-").map(Number);
+  const startStr = invite.all_day
+    ? showWallDay(new Date(y, m - 1, d), { day: "numeric", month: "short", year: "numeric" }, locale)
+    : showDayTime(new Date(invite.start_at), undefined, undefined, locale);
+  const endStr = showTime(new Date(invite.end_at), undefined, locale);
 
   const cancelled = invite.method === "CANCEL";
   const answer = invite.method === "REPLY" ? invite.guests[0] : undefined;

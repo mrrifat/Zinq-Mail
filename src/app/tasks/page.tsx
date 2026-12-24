@@ -1,5 +1,6 @@
 "use client";
 
+import { showWallDay, toShown, useDateDisplay } from "@/lib/date-display";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Check, Mail, Plus, Trash2 } from "lucide-react";
@@ -17,7 +18,7 @@ interface Task {
 }
 
 function todayKey() {
-  const d = new Date();
+  const d = toShown(new Date());
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
@@ -28,7 +29,7 @@ function dueLabel(due: string, today: string) {
   const diff = Math.round((d.getTime() - new Date(`${today}T00:00:00`).getTime()) / 86_400_000);
   if (diff === 1) return "Tomorrow";
   if (diff === -1) return "Yesterday";
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  return showWallDay(d, { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 
 export default function TasksPage() {
@@ -39,6 +40,7 @@ export default function TasksPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showDone, setShowDone] = useState(false);
+  useDateDisplay(true);
   const today = todayKey();
 
   useEffect(() => {

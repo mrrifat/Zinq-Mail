@@ -11,6 +11,7 @@ import { ReferCard } from "@/components/ReferCard";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import { DeleteAccountCard } from "./DeleteAccountCard";
 import { DelegationCard } from "./DelegationCard";
+import { TimeZonePicker } from "./TimeZonePicker";
 import {
   ActionButton,
   Notice,
@@ -26,19 +27,6 @@ import { sendRequest } from "@/lib/client-request";
 
 const AVATAR_COLOR_NAMES = ["Slate", "Graphite", "Sage", "Steel blue", "Bronze", "Plum"];
 const MAX_PHOTO_BYTES = 300 * 1024;
-
-const TIMEZONES = [
-  "UTC",
-  "America/New_York",
-  "America/Chicago",
-  "America/Los_Angeles",
-  "Europe/London",
-  "Europe/Berlin",
-  "Asia/Dhaka",
-  "Asia/Singapore",
-  "Asia/Tokyo",
-  "Australia/Sydney",
-];
 
 function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return "0 MB";
@@ -266,15 +254,7 @@ export function SectionAccount({
         description={t("controlsTimestampsInTheMessage")}
       >
         <SettingRow label={t("timeZone")} htmlFor="account-timezone">
-          <ZinqSelect
-            id="account-timezone"
-            size="xs"
-            align="right"
-            className="min-w-[180px]"
-            value={prefs.timezone}
-            onChange={(v) => onPrefsChange({ timezone: v })}
-            options={TIMEZONES.map((tz) => ({ value: tz, label: tz }))}
-          />
+          <TimeZonePicker id="account-timezone" value={prefs.timezone} onChange={(v) => onPrefsChange({ timezone: v })} />
         </SettingRow>
 
         <SettingRow
@@ -296,15 +276,19 @@ export function SectionAccount({
           />
         </SettingRow>
 
-        <SettingRow label={t("dateFormat")}>
-          <SegmentedControl
-            ariaLabel="Date format"
+        <SettingRow label={t("dateFormat")} htmlFor="account-date-format">
+          <ZinqSelect
+            id="account-date-format"
+            size="xs"
+            align="right"
+            className="min-w-[180px]"
             value={prefs.dateFormat}
-            onChange={(val) => onPrefsChange({ dateFormat: val })}
+            onChange={(v) => onPrefsChange({ dateFormat: v as UserPreferences["dateFormat"] })}
             options={[
-              { value: "YYYY-MM-DD", label: "YYYY-MM-DD" },
-              { value: "MM/DD/YYYY", label: "MM/DD/YYYY" },
-              { value: "DD/MM/YYYY", label: "DD/MM/YYYY" },
+              { value: "auto", label: t("automatic") },
+              { value: "DD/MM/YYYY", label: "24/12/2026" },
+              { value: "MM/DD/YYYY", label: "12/24/2026" },
+              { value: "ISO", label: "2026-12-24" },
             ]}
           />
         </SettingRow>

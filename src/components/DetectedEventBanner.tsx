@@ -1,5 +1,6 @@
 "use client";
 
+import { showDayTime } from "@/lib/date-display";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarPlus, Check, X } from "lucide-react";
@@ -72,10 +73,7 @@ export function DetectedEventBanner({
             Event detected: {detected.summary}
           </div>
           <div className="text-[11px] text-[var(--env-muted)]">
-            {detected.startAt.toLocaleString([], {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}
+            {showDayTime(detected.startAt)}
           </div>
         </div>
       </div>

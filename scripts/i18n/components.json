@@ -81,6 +81,11 @@
   },
   {
     "namespace": "settings",
+    "component": "TimeZonePicker",
+    "file": "src/components/settings/TimeZonePicker.tsx"
+  },
+  {
+    "namespace": "settings",
     "component": "SectionAddresses",
     "file": "src/components/settings/SectionAddresses.tsx"
   },

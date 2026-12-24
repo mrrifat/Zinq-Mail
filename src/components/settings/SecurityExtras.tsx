@@ -1,5 +1,6 @@
 "use client";
 
+import { showDayTime } from "@/lib/date-display";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import type { UserPreferences } from "@/lib/settings/preferences";
@@ -56,7 +57,7 @@ export function eventLabel(type: string): string {
 export function formatEventTime(value: string): string {
   const iso = value.includes("T") ? value : `${value.replace(" ", "T")}Z`;
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
+  return Number.isNaN(d.getTime()) ? value : showDayTime(d);
 }
 
 export function isWarningEvent(type: string): boolean {

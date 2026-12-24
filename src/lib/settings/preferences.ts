@@ -24,9 +24,14 @@ export const signatureItemSchema = z.object({
 
 export const userPreferencesSchema = z.object({
   // 1. Account
+  // "UTC" means automatic (the device's zone); someone who picks UTC gets "Etc/UTC".
   timezone: z.string().min(1).max(80).default("UTC"),
   language: z.enum(LOCALE_CODES).default("en"),
-  dateFormat: z.enum(["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"]).default("YYYY-MM-DD"),
+  // "YYYY-MM-DD" was saved for everyone while this setting did nothing, so it means automatic too.
+  dateFormat: z
+    .enum(["auto", "ISO", "YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"])
+    .transform((v) => (v === "YYYY-MM-DD" ? "auto" : v))
+    .default("auto"),
   timeFormat: z.enum(["12h", "24h"]).default("12h"),
 
   // 2. Mail layout

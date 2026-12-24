@@ -1,5 +1,6 @@
 "use client";
 
+import { showNumericDay } from "@/lib/date-display";
 import React, { useEffect, useState } from "react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { ShieldAlert, Upload, Inbox, Globe, RefreshCw, CheckCircle2, XCircle } from "lucide-react";
@@ -266,7 +267,7 @@ export default function DmarcPage() {
                           {r.reporter_org || "Unknown sender"}
                         </span>
                         <span className="shrink-0 text-[12px] text-[var(--env-muted)] tabular-nums">
-                          {new Date(r.date_end).toLocaleDateString()}
+                          {showNumericDay(new Date(r.date_end))}
                         </span>
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2 text-[12.5px] text-[var(--env-muted)]">

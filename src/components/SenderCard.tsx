@@ -1,5 +1,6 @@
 "use client";
 
+import { showNumericDay } from "@/lib/date-display";
 import { useEffect, useRef, useState } from "react";
 import { BellRing, Copy, Mail, Search, UserPlus, Check } from "lucide-react";
 import { SenderAvatar } from "./SenderAvatar";
@@ -136,7 +137,7 @@ export function SenderCard({
               : info.messageCount === 0
                 ? "No other emails from this address"
                 : `${info.messageCount} ${info.messageCount === 1 ? "email" : "emails"} from this address${
-                    info.lastAt ? `, last on ${new Date(info.lastAt).toLocaleDateString()}` : ""
+                    info.lastAt ? `, last on ${showNumericDay(new Date(info.lastAt))}` : ""
                   }`}
             {info?.blocked && <span className="block text-red-600 dark:text-red-400">This sender is blocked</span>}
             {!verified && (

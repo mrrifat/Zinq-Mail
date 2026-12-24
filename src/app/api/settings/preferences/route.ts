@@ -6,6 +6,7 @@ import {
   parsePreferencesPatch,
   saveUserPreferences,
 } from "@/lib/settings/preferences";
+import { isValidTimezone } from "@/lib/calendar/timezones";
 import { companySignatureFor } from "@/lib/mail/company-signature";
 import { releaseAllScreenerPending } from "@/lib/mail/screener";
 
@@ -48,6 +49,9 @@ export async function PUT(req: NextRequest) {
   // which proves the user can receive mail there.
   const { recoveryEmail: _ignored, ...patch } = parsed.data;
   void _ignored;
+  if (patch.timezone && !isValidTimezone(patch.timezone)) {
+    return NextResponse.json({ error: "Unknown time zone" }, { status: 400 });
+  }
   const db = getDb();
   const wasScreening = getUserPreferences(db, user.id).screenerEnabled;
   const preferences = saveUserPreferences(db, user.id, patch);
