@@ -739,7 +739,6 @@
     "startDateOptional": "开始日期（可选）",
     "leaveBlankToStartImmediately": "留空则立即开始。",
     "endDateOptional": "结束日期（可选）",
-    "leaveBlankUntilManuallyDisabled": "留空则持续至手动关闭。",
     "replyAudience": "回复对象",
     "responseContent": "回复内容",
     "subject": "主题",

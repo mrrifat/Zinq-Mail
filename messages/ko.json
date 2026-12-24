@@ -739,7 +739,6 @@
     "startDateOptional": "시작일 (선택 사항)",
     "leaveBlankToStartImmediately": "비워 두면 즉시 시작합니다.",
     "endDateOptional": "종료일 (선택 사항)",
-    "leaveBlankUntilManuallyDisabled": "비워 두면 직접 끌 때까지 유지됩니다.",
     "replyAudience": "응답 대상",
     "responseContent": "응답 내용",
     "subject": "제목",

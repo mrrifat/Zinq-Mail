@@ -739,7 +739,6 @@
     "startDateOptional": "Startdatum (optional)",
     "leaveBlankToStartImmediately": "Leer lassen, um sofort zu starten.",
     "endDateOptional": "Enddatum (optional)",
-    "leaveBlankUntilManuallyDisabled": "Leer lassen, bis du es manuell abschaltest.",
     "replyAudience": "Empfängerkreis",
     "responseContent": "Antworttext",
     "subject": "Betreff",

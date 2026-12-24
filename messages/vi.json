@@ -739,7 +739,6 @@
     "startDateOptional": "Ngày bắt đầu (không bắt buộc)",
     "leaveBlankToStartImmediately": "Để trống để bắt đầu ngay.",
     "endDateOptional": "Ngày kết thúc (không bắt buộc)",
-    "leaveBlankUntilManuallyDisabled": "Để trống cho đến khi tắt thủ công.",
     "replyAudience": "Đối tượng nhận phản hồi",
     "responseContent": "Nội dung phản hồi",
     "subject": "Tiêu đề",

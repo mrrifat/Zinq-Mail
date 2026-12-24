@@ -739,7 +739,8 @@
     "startDateOptional": "Fecha de inicio (opcional)",
     "leaveBlankToStartImmediately": "Déjalo en blanco para empezar de inmediato.",
     "endDateOptional": "Fecha de fin (opcional)",
-    "leaveBlankUntilManuallyDisabled": "Déjalo en blanco hasta que lo desactives manualmente.",
+    "leaveBlankUntilManuallyDisabled": "El último día en que se enviarán respuestas. Déjalo en blanco para mantenerlo activo hasta que lo desactives.",
+    "autoReplyEnded": "La fecha de finalización ya pasó, por lo que ya no se envían respuestas. Elige una fecha posterior o bórrala para empezar de nuevo.",
     "replyAudience": "A quién responder",
     "responseContent": "Contenido de la respuesta",
     "subject": "Asunto",
@@ -1439,6 +1440,7 @@
     "cancel": "Cancelar",
     "save": "Guardar grupo",
     "saveFailed": "No se pudo guardar el grupo. Revisa el nombre.",
+    "deleteFailed": "No se ha podido eliminar el grupo. Inténtalo de nuevo.",
     "emailGroup": "Escribir a este grupo",
     "edit": "Editar grupo",
     "delete": "Eliminar grupo"

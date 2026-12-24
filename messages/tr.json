@@ -739,7 +739,6 @@
     "startDateOptional": "Başlangıç tarihi (isteğe bağlı)",
     "leaveBlankToStartImmediately": "Hemen başlatmak için boş bırakın.",
     "endDateOptional": "Bitiş tarihi (isteğe bağlı)",
-    "leaveBlankUntilManuallyDisabled": "Elle kapatılana kadar boş bırakın.",
     "replyAudience": "Yanıt hedef kitlesi",
     "responseContent": "Yanıt içeriği",
     "subject": "Konu",

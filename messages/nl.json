@@ -739,7 +739,6 @@
     "startDateOptional": "Startdatum (optioneel)",
     "leaveBlankToStartImmediately": "Laat leeg om direct te beginnen.",
     "endDateOptional": "Einddatum (optioneel)",
-    "leaveBlankUntilManuallyDisabled": "Laat leeg om handmatig uit te zetten.",
     "replyAudience": "Doelgroep voor antwoord",
     "responseContent": "Inhoud van antwoord",
     "subject": "Onderwerp",

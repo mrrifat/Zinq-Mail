@@ -739,7 +739,6 @@
     "startDateOptional": "تاريخ البدء (اختياري)",
     "leaveBlankToStartImmediately": "اتركه فارغًا للبدء فورًا.",
     "endDateOptional": "تاريخ الانتهاء (اختياري)",
-    "leaveBlankUntilManuallyDisabled": "اتركه فارغًا حتى يتم إيقافه يدويًا.",
     "replyAudience": "متلقو الرد",
     "responseContent": "محتوى الرد",
     "subject": "الموضوع",

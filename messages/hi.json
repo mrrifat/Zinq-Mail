@@ -739,7 +739,6 @@
     "startDateOptional": "शुरुआती तारीख़ (वैकल्पिक)",
     "leaveBlankToStartImmediately": "तुरंत शुरू करने के लिए खाली छोड़ दें।",
     "endDateOptional": "अंतिम तारीख़ (वैकल्पिक)",
-    "leaveBlankUntilManuallyDisabled": "मैन्युअल रूप से बंद करने तक खाली छोड़ दें।",
     "replyAudience": "जवाब प्राप्तकर्ता",
     "responseContent": "जवाब की सामग्री",
     "subject": "विषय",

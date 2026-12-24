@@ -739,7 +739,6 @@
     "startDateOptional": "開始日（任意）",
     "leaveBlankToStartImmediately": "空欄にするとすぐに開始します。",
     "endDateOptional": "終了日（任意）",
-    "leaveBlankUntilManuallyDisabled": "空欄にすると手動でオフにするまで続きます。",
     "replyAudience": "返信の対象",
     "responseContent": "返信内容",
     "subject": "件名",

@@ -739,7 +739,6 @@
     "startDateOptional": "Tanggal mulai (opsional)",
     "leaveBlankToStartImmediately": "Kosongkan agar langsung aktif.",
     "endDateOptional": "Tanggal berakhir (opsional)",
-    "leaveBlankUntilManuallyDisabled": "Kosongkan sampai dinonaktifkan secara manual.",
     "replyAudience": "Penerima balasan",
     "responseContent": "Isi balasan",
     "subject": "Subjek",

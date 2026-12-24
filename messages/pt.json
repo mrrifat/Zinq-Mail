@@ -739,7 +739,6 @@
     "startDateOptional": "Data de início (opcional)",
     "leaveBlankToStartImmediately": "Deixe em branco para começar imediatamente.",
     "endDateOptional": "Data de término (opcional)",
-    "leaveBlankUntilManuallyDisabled": "Deixe em branco até desativar manualmente.",
     "replyAudience": "Quem recebe a resposta",
     "responseContent": "Conteúdo da resposta",
     "subject": "Assunto",

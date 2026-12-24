@@ -739,7 +739,6 @@
     "startDateOptional": "Дата начала (необязательно)",
     "leaveBlankToStartImmediately": "Оставьте пустым, чтобы начать сразу.",
     "endDateOptional": "Дата окончания (необязательно)",
-    "leaveBlankUntilManuallyDisabled": "Оставьте пустым до ручного отключения.",
     "replyAudience": "Кому отвечать",
     "responseContent": "Текст ответа",
     "subject": "Тема",
