@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, X } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
+import { BookingTypeEditor, type BookingTypeView } from "@/components/booking/BookingTypeEditor";
 
 interface Page {
   slug: string;
@@ -18,6 +19,15 @@ interface Page {
   daysAhead: number;
   intro: string;
   bufferMin: number;
+  daysOff: string[];
+  hideBranding: boolean;
+}
+
+interface Plan {
+  tier: "standard" | "extras";
+  maxTypes: number;
+  brandColour: boolean;
+  hideZinqBranding: boolean;
 }
 
 interface Booking {
@@ -27,6 +37,9 @@ interface Booking {
   name: string;
   email: string;
   note: string;
+  typeTitle: string;
+  location: string;
+  answers: Array<{ label: string; value: string }>;
 }
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -59,7 +72,14 @@ export default function BookingPage() {
     daysAhead: 14,
     intro: "",
     bufferMin: 0,
+    daysOff: [],
+    hideBranding: false,
   });
+  const [types, setTypes] = useState<BookingTypeView[]>([]);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [maxQuestions, setMaxQuestions] = useState(5);
+  const [editing, setEditing] = useState<BookingTypeView | "new" | null>(null);
+  const [dayOff, setDayOff] = useState("");
   const [savedSlug, setSavedSlug] = useState("");
   const [slugNote, setSlugNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,6 +105,9 @@ export default function BookingPage() {
         if (Array.isArray(d.durations)) setDurations(d.durations);
         if (Array.isArray(d.buffers)) setBuffers(d.buffers);
         setBookings(d.bookings || []);
+        setTypes(d.types || []);
+        setPlan(d.plan || null);
+        if (d.maxQuestions) setMaxQuestions(d.maxQuestions);
         if (d.page) {
           setForm(d.page);
           setSavedSlug(d.page.slug);
@@ -140,6 +163,8 @@ export default function BookingPage() {
     setSavedSlug(data.page.slug);
     setSlugNote("");
     setSaved(true);
+    const fresh = await fetch("/api/calendar/booking", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (fresh?.types) setTypes(fresh.types);
   }
 
   async function copy() {
@@ -170,6 +195,21 @@ export default function BookingPage() {
   const labelCls = "mb-1 block text-xs font-medium text-[var(--env-muted)]";
   const card = "rounded-3xl bg-[var(--env-card-bg)] p-4 sm:p-5 sl-shadow-soft";
 
+  // The first meeting type's name and length are also the page's own.
+  function typesChanged(next: BookingTypeView[]) {
+    setTypes(next);
+    setEditing(null);
+    if (next[0]) setForm((f) => ({ ...f, title: next[0].title, durationMin: next[0].durationMin }));
+  }
+
+  async function removeType(t: BookingTypeView) {
+    if (!window.confirm(`Delete "${t.title}"? Its link stops working. Bookings already made stay in your calendar.`)) return;
+    const res = await fetch(`/api/calendar/booking/types?id=${encodeURIComponent(t.id)}`, { method: "DELETE" }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) return setError(data?.error || "Could not delete it.");
+    typesChanged(data.types);
+  }
+
   function BookingRow({ b }: { b: Booking }) {
     return (
       <li className="flex items-start gap-3 py-2.5">
@@ -186,6 +226,14 @@ export default function BookingPage() {
               </>
             )}
           </p>
+          {(b.typeTitle || b.location) && (
+            <p className="truncate text-xs text-[var(--env-muted)]">{[b.typeTitle, b.location].filter(Boolean).join(" · ")}</p>
+          )}
+          {b.answers.map((a) => (
+            <p key={a.label} className="mt-0.5 line-clamp-2 text-xs text-[var(--env-muted)]">
+              <span className="font-medium text-[var(--env-text)]">{a.label}:</span> {a.value}
+            </p>
+          ))}
           {b.note && <p className="mt-1 line-clamp-2 text-xs text-[var(--env-muted)]">{b.note}</p>}
         </div>
         <button
@@ -276,6 +324,83 @@ export default function BookingPage() {
             )}
 
             {savedSlug && (
+              <section className={card} aria-label="Meeting types">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-semibold">Meeting types</h2>
+                  {plan && types.length < plan.maxTypes && !editing && (
+                    <button
+                      type="button"
+                      onClick={() => setEditing("new")}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add
+                    </button>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-[var(--env-muted)]">
+                  Each has its own link and length. With more than one, your main link lets people choose.
+                  {plan && types.length >= plan.maxTypes && plan.tier === "standard" && " Your plan has up to 3. Business and up have more."}
+                </p>
+                <ul className="mt-2 divide-y divide-[var(--env-card-border)]">
+                  {types.map((t) => (
+                    <li key={t.id} className="flex items-center gap-2 py-2.5">
+                      <div className="min-w-0 flex-1">
+                        <p className={`truncate text-sm font-medium ${t.enabled ? "" : "text-[var(--env-muted)]"}`}>
+                          {t.title}
+                          {!t.enabled && " (off)"}
+                        </p>
+                        <p className="truncate font-mono text-xs text-[var(--env-muted)]">
+                          {t.durationMin} min · /book/{savedSlug}/{t.slug}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        title="Copy link"
+                        aria-label={`Copy link to ${t.title}`}
+                        onClick={() => void navigator.clipboard.writeText(`${origin}/book/${savedSlug}/${t.slug}`).catch(() => {})}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Change"
+                        aria-label={`Change ${t.title}`}
+                        onClick={() => setEditing(t)}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      {types.length > 1 && (
+                        <button
+                          type="button"
+                          title="Delete"
+                          aria-label={`Delete ${t.title}`}
+                          onClick={() => void removeType(t)}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-red-600 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {editing && (
+                  <BookingTypeEditor
+                    key={editing === "new" ? "new" : editing.id}
+                    type={editing === "new" ? null : editing}
+                    durations={durations}
+                    maxQuestions={maxQuestions}
+                    pageSlug={savedSlug}
+                    onClose={() => setEditing(null)}
+                    onSaved={typesChanged}
+                  />
+                )}
+              </section>
+            )}
+
+            {savedSlug && (
               <section className={card} aria-label="Bookings">
                 <h2 className="text-sm font-semibold">Upcoming bookings</h2>
                 {upcoming.length === 0 ? (
@@ -336,7 +461,7 @@ export default function BookingPage() {
                 </p>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-[1fr_130px]">
+              {!savedSlug && <div className="grid gap-3 sm:grid-cols-[1fr_130px]">
                 <div>
                   <label htmlFor="bk-title" className={labelCls}>
                     Name of the meeting
@@ -355,7 +480,7 @@ export default function BookingPage() {
                     ))}
                   </select>
                 </div>
-              </div>
+              </div>}
 
               <div>
                 <label htmlFor="bk-intro" className={labelCls}>
@@ -435,6 +560,56 @@ export default function BookingPage() {
                 </div>
               </div>
               <p className="text-xs text-[var(--env-muted)]">Hours are in {form.timezone}. Visitors see them in their own time zone.</p>
+
+              <div>
+                <span className={labelCls}>Days off</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {form.daysOff.map((d) => (
+                    <span key={d} className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--env-row-hover)] pl-3 pr-1 text-xs">
+                      {new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+                      <button
+                        type="button"
+                        aria-label={`Remove day off ${d}`}
+                        onClick={() => set({ daysOff: form.daysOff.filter((x) => x !== d) })}
+                        className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-[var(--env-card-bg)] cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                  <input aria-label="Add a day off" type="date" value={dayOff} onChange={(e) => setDayOff(e.target.value)} className={`${fieldCls} w-40`} />
+                  <button
+                    type="button"
+                    disabled={!dayOff}
+                    onClick={() => {
+                      set({ daysOff: [...new Set([...form.daysOff, dayOff])].sort() });
+                      setDayOff("");
+                    }}
+                    className="inline-flex h-8 items-center rounded-full px-3 text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50"
+                  >
+                    Add
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-[var(--env-muted)]">Nobody can book on these days, like holidays. Remember to save.</p>
+              </div>
+
+              <div className="rounded-2xl border border-[var(--env-card-border)] px-3.5 py-3">
+                <label className={`flex items-center justify-between gap-3 text-sm font-medium ${plan?.hideZinqBranding ? "cursor-pointer" : "opacity-60"}`}>
+                  Hide Zinq Mail on the page and in guest emails
+                  <input
+                    type="checkbox"
+                    disabled={!plan?.hideZinqBranding}
+                    checked={form.hideBranding && Boolean(plan?.hideZinqBranding)}
+                    onChange={(e) => set({ hideBranding: e.target.checked })}
+                    className="h-4 w-4 accent-[var(--env-accent)]"
+                  />
+                </label>
+                <p className="mt-1 text-xs text-[var(--env-muted)]">
+                  {plan?.tier === "extras"
+                    ? "Your company logo and colour from Admin > Organisation show on the page."
+                    : "Business and up: your company logo and colour on the page, and no Zinq Mail branding."}
+                </p>
+              </div>
 
               {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
               <div className="flex items-center justify-end gap-3">

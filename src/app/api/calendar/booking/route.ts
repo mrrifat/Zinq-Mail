@@ -8,11 +8,15 @@ import {
   BOOKING_MAX_DAYS_AHEAD,
   bookingBlockedReason,
   cancelBooking,
+  BOOKING_LOCATION_KINDS,
+  BOOKING_MAX_QUESTIONS,
   getBookingPage,
+  listBookingTypes,
   listBookings,
   saveBookingPage,
   slugProblem,
 } from "@/lib/calendar/booking";
+import { bookingPlanFor } from "@/lib/calendar/booking-plans";
 import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
 import { getEmailLocaleForAddress, getEmailTranslator } from "@/lib/mail/email-i18n";
 
@@ -36,7 +40,11 @@ export async function GET(req: NextRequest) {
     allowed: !reason,
     reason,
     page: getBookingPage(db, user.id),
+    types: listBookingTypes(db, user.id),
+    plan: bookingPlanFor(db, user.id),
     bookings: listBookings(db, user.id),
+    locationKinds: BOOKING_LOCATION_KINDS,
+    maxQuestions: BOOKING_MAX_QUESTIONS,
     durations: BOOKING_DURATIONS,
     buffers: BOOKING_BUFFERS,
     maxDaysAhead: BOOKING_MAX_DAYS_AHEAD,
@@ -56,6 +64,8 @@ const schema = z.object({
   slug: z.string().max(60).optional(),
   intro: z.string().max(1000).optional(),
   bufferMin: z.number().int().optional(),
+  daysOff: z.array(z.string().max(10)).max(400).optional(),
+  hideBranding: z.boolean().optional(),
 });
 
 export async function PUT(req: NextRequest) {
@@ -63,7 +73,10 @@ export async function PUT(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Please fill in every field." }, { status: 400 });
-  const res = saveBookingPage(getDb(), user.id, parsed.data);
+  const db = getDb();
+  // Hiding Zinq Mail is a Business extra; on other plans the choice is not kept.
+  const hideBranding = Boolean(parsed.data.hideBranding) && bookingPlanFor(db, user.id).hideZinqBranding;
+  const res = saveBookingPage(db, user.id, { ...parsed.data, hideBranding });
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json({ ok: true, page: res.page });
 }

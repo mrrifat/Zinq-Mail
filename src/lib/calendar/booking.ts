@@ -43,6 +43,10 @@ export interface BookingPage {
   /** A short welcome text shown at the top of the public page. */
   intro: string;
   bufferMin: number;
+  /** Dates nobody can book ("2026-12-31"), in the page's time zone. */
+  daysOff: string[];
+  /** Hide "Zinq Mail" on the public page and in the guest's emails (Business and up). */
+  hideBranding: boolean;
 }
 
 interface Row {
@@ -59,6 +63,8 @@ interface Row {
   days_ahead: number;
   intro?: string | null;
   buffer_min?: number | string | null;
+  days_off?: string | null;
+  hide_branding?: number | string | null;
 }
 
 const readyDbs = new WeakSet<object>();
@@ -87,6 +93,44 @@ function ensureTable(db: DatabaseSync) {
   const cols = (db.prepare("PRAGMA table_info(booking_pages)").all() as Array<{ name: string }>).map((c) => c.name);
   if (!cols.includes("intro")) db.exec("ALTER TABLE booking_pages ADD COLUMN intro TEXT NOT NULL DEFAULT ''");
   if (!cols.includes("buffer_min")) db.exec("ALTER TABLE booking_pages ADD COLUMN buffer_min INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("days_off")) db.exec("ALTER TABLE booking_pages ADD COLUMN days_off TEXT NOT NULL DEFAULT '[]'");
+  if (!cols.includes("hide_branding")) db.exec("ALTER TABLE booking_pages ADD COLUMN hide_branding INTEGER NOT NULL DEFAULT 0");
+  // Meeting types: each has its own link (/book/<page>/<type>), length, questions and place.
+  db.prepare(
+    `CREATE TABLE IF NOT EXISTS booking_types (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      title TEXT NOT NULL,
+      duration_min INTEGER NOT NULL DEFAULT 30,
+      intro TEXT NOT NULL DEFAULT '',
+      location_kind TEXT NOT NULL DEFAULT '',
+      location_value TEXT NOT NULL DEFAULT '',
+      questions TEXT NOT NULL DEFAULT '[]',
+      max_per_day INTEGER NOT NULL DEFAULT 0,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      position INTEGER NOT NULL DEFAULT 0,
+      UNIQUE (user_id, slug)
+    )`
+  ).run();
+  // One row per booking: who booked, their answers, and the secret for their change-or-cancel link.
+  db.prepare(
+    `CREATE TABLE IF NOT EXISTS booking_entries (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      type_id TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      answers TEXT NOT NULL DEFAULT '[]',
+      location TEXT NOT NULL DEFAULT '',
+      token TEXT NOT NULL UNIQUE,
+      start_at TEXT NOT NULL,
+      end_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      cancelled_at TEXT NOT NULL DEFAULT ''
+    )`
+  ).run();
   readyDbs.add(db);
 }
 
@@ -117,7 +161,20 @@ function toPage(r: Row): BookingPage {
     daysAhead: Number(r.days_ahead),
     intro: r.intro || "",
     bufferMin: Number(r.buffer_min || 0),
+    daysOff: parseList(r.days_off).filter((d): d is string => typeof d === "string" && DATE_RE.test(d)),
+    hideBranding: Number(r.hide_branding || 0) === 1,
   };
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseList(raw: string | null | undefined): unknown[] {
+  try {
+    const v = JSON.parse(raw || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Why this person can't have a booking page, or "" when they can. */
@@ -131,11 +188,13 @@ export function getBookingPage(db: DatabaseSync, userId: string): BookingPage | 
   return row ? toPage(row) : null;
 }
 
-export type BookingPageInput = Omit<BookingPage, "slug" | "intro" | "bufferMin"> & {
+export type BookingPageInput = Omit<BookingPage, "slug" | "intro" | "bufferMin" | "daysOff" | "hideBranding"> & {
   /** A link name the person picks, like "sam" for /book/sam. Empty keeps the current one. */
   slug?: string;
   intro?: string;
   bufferMin?: number;
+  daysOff?: string[];
+  hideBranding?: boolean;
 };
 
 /** Why a link name can't be used by this person, or "" when it can. */
@@ -174,6 +233,8 @@ export function saveBookingPage(
   const intro = (input.intro || "").replace(/\r/g, "").trim().slice(0, 300);
   const bufferMin = input.bufferMin ?? 0;
   if (!(BOOKING_BUFFERS as readonly number[]).includes(bufferMin)) return bad("Pick a break length from the list.");
+  const daysOff = [...new Set((input.daysOff || []).filter((d) => DATE_RE.test(d)))].sort().slice(-200);
+  const hideBranding = input.hideBranding ? 1 : 0;
   const existing = db.prepare("SELECT slug FROM booking_pages WHERE user_id = ?").get(userId) as { slug: string } | undefined;
   const wanted = (input.slug || "").trim().toLowerCase();
   if (wanted && wanted !== existing?.slug) {
@@ -182,10 +243,10 @@ export function saveBookingPage(
   }
   // Without a chosen name the link is random, so it can't be guessed from someone's name or address.
   const slug = wanted || existing?.slug || crypto.randomBytes(9).toString("base64url").toLowerCase().replace(/[^a-z0-9]/g, "x");
-  const values = [input.enabled ? 1 : 0, title, input.durationMin, JSON.stringify(weekdays), startMin, endMin, input.timezone, input.noticeHours, input.daysAhead, intro, bufferMin, slug];
+  const values = [input.enabled ? 1 : 0, title, input.durationMin, JSON.stringify(weekdays), startMin, endMin, input.timezone, input.noticeHours, input.daysAhead, intro, bufferMin, JSON.stringify(daysOff), hideBranding, slug];
   if (existing) {
     db.prepare(
-      "UPDATE booking_pages SET enabled = ?, title = ?, duration_min = ?, weekdays = ?, start_min = ?, end_min = ?, timezone = ?, notice_hours = ?, days_ahead = ?, intro = ?, buffer_min = ?, slug = ? WHERE user_id = ?"
+      "UPDATE booking_pages SET enabled = ?, title = ?, duration_min = ?, weekdays = ?, start_min = ?, end_min = ?, timezone = ?, notice_hours = ?, days_ahead = ?, intro = ?, buffer_min = ?, days_off = ?, hide_branding = ?, slug = ? WHERE user_id = ?"
     ).run(...values, userId);
     if (slug !== existing.slug) {
       // The old link keeps working, so links already shared don't break.
@@ -195,9 +256,14 @@ export function saveBookingPage(
     }
   } else {
     db.prepare(
-      "INSERT INTO booking_pages (enabled, title, duration_min, weekdays, start_min, end_min, timezone, notice_hours, days_ahead, intro, buffer_min, slug, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO booking_pages (enabled, title, duration_min, weekdays, start_min, end_min, timezone, notice_hours, days_ahead, intro, buffer_min, days_off, hide_branding, slug, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ).run(...values, userId);
     db.prepare("DELETE FROM booking_old_slugs WHERE slug = ? AND user_id = ?").run(slug, userId);
+  }
+  // The page's name and length are those of its first meeting type.
+  const first = listBookingTypes(db, userId)[0];
+  if (first && (first.title !== title || first.durationMin !== input.durationMin)) {
+    db.prepare("UPDATE booking_types SET title = ?, duration_min = ? WHERE id = ?").run(title, input.durationMin, first.id);
   }
   return { ok: true, page: getBookingPage(db, userId)! };
 }
@@ -225,14 +291,19 @@ export function zonedToUtc(year: number, month: number, day: number, minutes: nu
   return new Date(guess - tzOffsetMs(tz, new Date(first)));
 }
 
-interface PublicPage extends BookingPage {
+export interface PublicPage extends BookingPage {
   userId: string;
   ownerName: string;
   ownerEmail: string;
+  /** The meeting type being booked; title, length and welcome text above are its own. */
+  type: BookingType;
 }
 
-/** A switched-on page of an active, paid account; anything else looks like it doesn't exist. */
-export function findPublicBookingPage(db: DatabaseSync, slug: string): PublicPage | null {
+/**
+ * A switched-on page of an active, paid account; anything else looks like it
+ * doesn't exist. Without a type name it is the first meeting type that is on.
+ */
+export function findPublicBookingPage(db: DatabaseSync, slug: string, typeSlug = ""): PublicPage | null {
   ensureTable(db);
   slug = slug.toLowerCase();
   if (!/^[a-z0-9-]{3,40}$/.test(slug)) return null;
@@ -242,7 +313,25 @@ export function findPublicBookingPage(db: DatabaseSync, slug: string): PublicPag
   const row = (old ? db.prepare(`${sql}b.user_id = ?`).get(old.user_id) : db.prepare(`${sql}b.slug = ?`).get(slug)) as (Row & { owner_name: string; owner_email: string; owner_status: string }) | undefined;
   if (!row || Number(row.enabled) !== 1 || row.owner_status !== "active") return null;
   if (bookingBlockedReason(db, row.user_id)) return null;
-  return { ...toPage(row), userId: row.user_id, ownerName: row.owner_name, ownerEmail: row.owner_email };
+  const types = listBookingTypes(db, row.user_id).filter((t) => t.enabled);
+  const type = typeSlug ? types.find((t) => t.slug === typeSlug.toLowerCase()) : types[0];
+  if (!type) return null;
+  const page = toPage(row);
+  return {
+    ...page,
+    title: type.title,
+    durationMin: type.durationMin,
+    intro: type.intro || page.intro,
+    userId: row.user_id,
+    ownerName: row.owner_name,
+    ownerEmail: row.owner_email,
+    type,
+  };
+}
+
+/** The meeting types on a page that is on, for the page that lists them. */
+export function publicBookingTypes(db: DatabaseSync, page: PublicPage): BookingType[] {
+  return listBookingTypes(db, page.userId).filter((t) => t.enabled);
 }
 
 /** Free start times (ISO, UTC) on the page, soonest first. Busy times come from the person's own calendar. */
@@ -266,9 +355,12 @@ export function listFreeSlots(db: DatabaseSync, page: PublicPage, now = new Date
   // "Today" in the page's time zone.
   const local = new Date(now.getTime() + tzOffsetMs(page.timezone, now));
   const slots: string[] = [];
+  const daysOff = new Set(page.daysOff || []);
   for (let i = 0; i <= page.daysAhead; i++) {
     const day = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + i));
     if (!page.weekdays.includes(day.getUTCDay())) continue;
+    if (daysOff.has(day.toISOString().slice(0, 10))) continue;
+    if (page.type?.maxPerDay && bookedOnDay(db, page, day) >= page.type.maxPerDay) continue;
     for (let m = page.startMin; m + page.durationMin <= page.endMin; m += page.durationMin) {
       const start = zonedToUtc(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), m, page.timezone).getTime();
       if (start < earliest) continue;
@@ -348,6 +440,12 @@ export interface BookingRequest {
   name: string;
   email: string;
   note: string;
+  /** Answers to the meeting type's questions, in the same order. */
+  answers?: string[];
+  /** The guest's number, for a phone call. */
+  phone?: string;
+  /** Moving a booking keeps the guest's change-or-cancel link. */
+  keepToken?: string;
 }
 
 /**
@@ -360,7 +458,9 @@ export function bookSlot(
   calendarId: string,
   req: BookingRequest,
   now = new Date()
-): { ok: true; eventId: string; startAt: string; endAt: string } | { ok: false; error: string; status: number } {
+):
+  | { ok: true; eventId: string; startAt: string; endAt: string; token: string; location: string; answers: BookingAnswer[] }
+  | { ok: false; error: string; status: number } {
   const name = req.name.trim().slice(0, 80);
   const email = req.email.trim().toLowerCase().slice(0, 200);
   const note = req.note.trim().slice(0, 500);
@@ -368,6 +468,18 @@ export function bookSlot(
   // The name is repeated in emails we send, so it must not carry a link or line breaks.
   if (/[\r\n<>]|:\/\/|www\./i.test(name)) return { ok: false, error: "Please enter just your name, without links.", status: 400 };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Please enter a valid email address.", status: 400 };
+  const answers: BookingAnswer[] = [];
+  const questions = page.type?.questions || [];
+  for (let i = 0; i < questions.length; i++) {
+    const value = String(req.answers?.[i] ?? "").replace(/\r/g, "").trim().slice(0, 500);
+    if (questions[i].required && !value) return { ok: false, error: `Please answer: ${questions[i].label}`, status: 400 };
+    if (value) answers.push({ label: questions[i].label, value });
+  }
+  const phone = String(req.phone || "").trim().slice(0, 40);
+  if (page.type?.locationKind === "phone" && !/^\+?[0-9 ()./-]{6,40}$/.test(phone)) {
+    return { ok: false, error: "Please enter a phone number we can call.", status: 400 };
+  }
+  const location = meetingLocation(page.type, phone);
   const startMs = new Date(req.startAt).getTime();
   const startIso = Number.isFinite(startMs) ? new Date(startMs).toISOString() : "";
   if (!startIso || !listFreeSlots(db, page, now).includes(startIso)) {
@@ -385,14 +497,31 @@ export function bookSlot(
   const uid = `booking-${id}@zinq.local`;
   const endIso = new Date(startMs + page.durationMin * 60_000).toISOString();
   const summary = `${page.title}: ${name}`.slice(0, 200);
-  const description = [`Booked through your booking page by ${name} (${email}).`, note ? `Their note: ${note}` : ""].filter(Boolean).join("\n\n");
-  const icsRaw = eventToIcs({ id, uid, summary, description, location: "", start_at: startIso, end_at: endIso, all_day: 0 });
+  const description = [
+    `Booked through your booking page by ${name} (${email}).`,
+    ...answers.map((a) => `${a.label}: ${a.value}`),
+    note ? `Their note: ${note}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const icsRaw = eventToIcs({ id, uid, summary, description, location, start_at: startIso, end_at: endIso, all_day: 0 });
   db.prepare(
     `INSERT INTO calendar_events (id, calendar_id, user_id, uid, summary, description, location, start_at, end_at, all_day, ics_raw, etag)
-     VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?, ?)`
-  ).run(id, calendarId, page.userId, uid, summary, description, startIso, endIso, icsRaw, crypto.randomBytes(8).toString("hex"));
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+  ).run(id, calendarId, page.userId, uid, summary, description, location, startIso, endIso, icsRaw, crypto.randomBytes(8).toString("hex"));
   db.prepare("INSERT INTO booking_log (id, user_id, created_at) VALUES (?, ?, ?)").run(id, page.userId, now.toISOString());
-  return { ok: true, eventId: id, startAt: startIso, endAt: endIso };
+  const eventId = id;
+  const token = req.keepToken || crypto.randomBytes(18).toString("base64url");
+  db.prepare(
+    `INSERT INTO booking_entries (id, user_id, type_id, name, email, note, answers, location, token, start_at, end_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(eventId, page.userId, page.type?.id || "", name, email, note, JSON.stringify(answers), location, token, startIso, endIso, now.toISOString());
+  return { ok: true, eventId, startAt: startIso, endAt: endIso, token, location, answers };
+}
+
+export interface BookingAnswer {
+  label: string;
+  value: string;
 }
 
 export interface Booking {
@@ -402,24 +531,365 @@ export interface Booking {
   name: string;
   email: string;
   note: string;
+  typeId: string;
+  typeTitle: string;
+  location: string;
+  answers: BookingAnswer[];
 }
 
 /** Times people booked through the page, newest last. They live in the calendar as normal events. */
 export function listBookings(db: DatabaseSync, userId: string): Booking[] {
+  ensureTable(db);
   const rows = db
-    .prepare("SELECT id, description, start_at, end_at FROM calendar_events WHERE user_id = ? AND uid LIKE 'booking-%@zinq.local' ORDER BY start_at")
-    .all(userId) as unknown as Array<{ id: string; description: string; start_at: string; end_at: string }>;
+    .prepare(
+      `SELECT e.id, e.description, e.start_at, e.end_at, e.location, b.type_id, b.name, b.email, b.note, b.answers, t.title AS type_title
+       FROM calendar_events e LEFT JOIN booking_entries b ON b.id = e.id LEFT JOIN booking_types t ON t.id = b.type_id
+       WHERE e.user_id = ? AND e.uid LIKE 'booking-%@zinq.local' ORDER BY e.start_at`
+    )
+    .all(userId) as unknown as Array<{
+    id: string;
+    description: string;
+    start_at: string;
+    end_at: string;
+    location: string | null;
+    type_id: string | null;
+    name: string | null;
+    email: string | null;
+    note: string | null;
+    answers: string | null;
+    type_title: string | null;
+  }>;
   return rows.map((r) => {
+    // Bookings made before the entries table only have the event text.
     const who = /by (.+) \(([^()\s]+@[^()\s]+)\)\./.exec(r.description || "");
     const note = /Their note: ([\s\S]*)$/.exec(r.description || "");
-    return { id: r.id, startAt: r.start_at, endAt: r.end_at, name: who?.[1] || "", email: who?.[2] || "", note: note?.[1] || "" };
+    return {
+      id: r.id,
+      startAt: r.start_at,
+      endAt: r.end_at,
+      name: r.name ?? who?.[1] ?? "",
+      email: r.email ?? who?.[2] ?? "",
+      note: r.note ?? note?.[1] ?? "",
+      typeId: r.type_id || "",
+      typeTitle: r.type_title || "",
+      location: r.location || "",
+      answers: parseList(r.answers).filter((a): a is BookingAnswer => Boolean(a && typeof (a as BookingAnswer).label === "string")),
+    };
   });
 }
 
 /** Cancels a booking: the event leaves the calendar. Returns it so the guest can be told. */
-export function cancelBooking(db: DatabaseSync, userId: string, id: string): Booking | null {
+export function cancelBooking(db: DatabaseSync, userId: string, id: string, now = new Date()): Booking | null {
   const booking = listBookings(db, userId).find((b) => b.id === id);
   if (!booking) return null;
   db.prepare("DELETE FROM calendar_events WHERE id = ? AND user_id = ?").run(id, userId);
+  db.prepare("UPDATE booking_entries SET cancelled_at = ? WHERE id = ?").run(now.toISOString(), id);
   return booking;
+}
+
+/* ---------- Meeting types ---------- */
+
+export const BOOKING_LOCATION_KINDS = ["", "video", "phone", "place", "custom"] as const;
+export type BookingLocationKind = (typeof BOOKING_LOCATION_KINDS)[number];
+export const BOOKING_MAX_QUESTIONS = 5;
+
+export interface BookingQuestion {
+  label: string;
+  required: boolean;
+}
+
+export interface BookingType {
+  id: string;
+  slug: string;
+  title: string;
+  durationMin: number;
+  intro: string;
+  /** "" none, "video" a video link (made for each booking when left empty), "phone" we call the guest, "place" an address, "custom" any text. */
+  locationKind: BookingLocationKind;
+  locationValue: string;
+  questions: BookingQuestion[];
+  /** Most bookings of this type on one day; 0 = no limit. */
+  maxPerDay: number;
+  enabled: boolean;
+}
+
+interface TypeRow {
+  id: string;
+  slug: string;
+  title: string;
+  duration_min: number | string;
+  intro: string;
+  location_kind: string;
+  location_value: string;
+  questions: string;
+  max_per_day: number | string;
+  enabled: number | string;
+}
+
+function toType(r: TypeRow): BookingType {
+  return {
+    id: r.id,
+    slug: r.slug,
+    title: r.title,
+    durationMin: Number(r.duration_min),
+    intro: r.intro || "",
+    locationKind: ((BOOKING_LOCATION_KINDS as readonly string[]).includes(r.location_kind) ? r.location_kind : "") as BookingLocationKind,
+    locationValue: r.location_value || "",
+    questions: parseList(r.questions)
+      .filter((q): q is BookingQuestion => Boolean(q && typeof (q as BookingQuestion).label === "string"))
+      .map((q) => ({ label: q.label, required: Boolean(q.required) })),
+    maxPerDay: Number(r.max_per_day || 0),
+    enabled: Number(r.enabled) === 1,
+  };
+}
+
+/** The person's meeting types in order. A page made before types existed gets one from its own name and length. */
+export function listBookingTypes(db: DatabaseSync, userId: string): BookingType[] {
+  ensureTable(db);
+  const rows = db.prepare("SELECT * FROM booking_types WHERE user_id = ? ORDER BY position, title").all(userId) as unknown as TypeRow[];
+  if (rows.length) return rows.map(toType);
+  const page = db.prepare("SELECT title, duration_min FROM booking_pages WHERE user_id = ?").get(userId) as
+    | { title: string; duration_min: number | string }
+    | undefined;
+  if (!page) return [];
+  db.prepare("INSERT INTO booking_types (id, user_id, slug, title, duration_min, position) VALUES (?, ?, ?, ?, ?, 0)").run(
+    crypto.randomUUID(),
+    userId,
+    typeSlugFrom(page.title, []),
+    page.title || "Meeting",
+    Number(page.duration_min) || 30
+  );
+  return listBookingTypes(db, userId);
+}
+
+function typeSlugFrom(title: string, taken: string[]): string {
+  const base =
+    title
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 30) || "meeting";
+  const ok = (s: string) => SLUG_RE.test(s) && !taken.includes(s);
+  if (ok(base)) return base;
+  for (let n = 2; n < 100; n++) if (ok(`${base}-${n}`)) return `${base}-${n}`;
+  return `meeting-${crypto.randomBytes(3).toString("hex")}`;
+}
+
+export interface BookingTypeInput {
+  title: string;
+  slug?: string;
+  durationMin: number;
+  intro?: string;
+  locationKind?: string;
+  locationValue?: string;
+  questions?: Array<{ label: string; required?: boolean }>;
+  maxPerDay?: number;
+  enabled?: boolean;
+}
+
+/** Adds a meeting type (no id) or changes one. maxTypes comes from the person's plan. */
+export function saveBookingType(
+  db: DatabaseSync,
+  userId: string,
+  id: string | null,
+  input: BookingTypeInput,
+  maxTypes: number
+): { ok: true; type: BookingType } | { ok: false; error: string; status: number } {
+  ensureTable(db);
+  const bad = (error: string, status = 400) => ({ ok: false as const, error, status });
+  const page = getBookingPage(db, userId);
+  if (!page) return bad("Set up your booking page first.");
+  const types = listBookingTypes(db, userId);
+  const current = id ? types.find((t) => t.id === id) : undefined;
+  if (id && !current) return bad("That meeting type was not found.", 404);
+  if (!id && types.length >= maxTypes) {
+    return bad(maxTypes <= 3 ? `Your plan has up to ${maxTypes} meeting types. Business and up have more.` : `You can have up to ${maxTypes} meeting types.`, 403);
+  }
+  const title = input.title.trim().slice(0, 80);
+  if (!title) return bad("Give the meeting type a name, like \"Intro call\".");
+  if (!(BOOKING_DURATIONS as readonly number[]).includes(input.durationMin)) return bad("Pick a meeting length from the list.");
+  if (page.endMin - page.startMin < input.durationMin) return bad("Your booking hours are too short for a meeting this long.");
+  const others = types.filter((t) => t.id !== id).map((t) => t.slug);
+  const wanted = (input.slug || "").trim().toLowerCase();
+  if (wanted && !SLUG_RE.test(wanted)) return bad("Use 3 to 40 lowercase letters, numbers or dashes for the link.");
+  if (wanted && others.includes(wanted)) return bad("Another meeting type already uses that link.");
+  const slug = wanted || current?.slug || typeSlugFrom(title, others);
+  const kind = (input.locationKind || "") as BookingLocationKind;
+  if (!(BOOKING_LOCATION_KINDS as readonly string[]).includes(kind)) return bad("Pick where you meet from the list.");
+  const locationValue = (input.locationValue || "").replace(/[\r\n]+/g, " ").trim().slice(0, 300);
+  if (kind === "video" && locationValue && !/^https:\/\/\S+$/.test(locationValue)) return bad("The video link must start with https://");
+  if ((kind === "place" || kind === "custom") && !locationValue) return bad("Say where you meet.");
+  const questions = (input.questions || [])
+    .map((q) => ({ label: String(q.label || "").replace(/[\r\n]+/g, " ").trim().slice(0, 120), required: Boolean(q.required) }))
+    .filter((q) => q.label);
+  if (questions.length > BOOKING_MAX_QUESTIONS) return bad(`Ask up to ${BOOKING_MAX_QUESTIONS} questions.`);
+  const maxPerDay = input.maxPerDay ?? 0;
+  if (!Number.isInteger(maxPerDay) || maxPerDay < 0 || maxPerDay > BOOKING_MAX_PER_DAY) return bad(`The daily limit must be between 0 and ${BOOKING_MAX_PER_DAY}.`);
+  const enabled = input.enabled === false ? 0 : 1;
+  if (!enabled && types.filter((t) => t.enabled && t.id !== id).length === 0) return bad("Keep at least one meeting type on.");
+  const intro = (input.intro || "").replace(/\r/g, "").trim().slice(0, 300);
+  const values = [slug, title, input.durationMin, intro, kind, locationValue, JSON.stringify(questions), maxPerDay, enabled];
+  const typeId = current?.id || crypto.randomUUID();
+  if (current) {
+    db.prepare(
+      "UPDATE booking_types SET slug = ?, title = ?, duration_min = ?, intro = ?, location_kind = ?, location_value = ?, questions = ?, max_per_day = ?, enabled = ? WHERE id = ?"
+    ).run(...values, typeId);
+  } else {
+    db.prepare(
+      "INSERT INTO booking_types (slug, title, duration_min, intro, location_kind, location_value, questions, max_per_day, enabled, id, user_id, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).run(...values, typeId, userId, types.length);
+  }
+  // The first type's name and length are also the page's.
+  const first = listBookingTypes(db, userId)[0];
+  if (first?.id === typeId) db.prepare("UPDATE booking_pages SET title = ?, duration_min = ? WHERE user_id = ?").run(title, input.durationMin, userId);
+  return { ok: true, type: listBookingTypes(db, userId).find((t) => t.id === typeId)! };
+}
+
+/** Removes a meeting type. Bookings already made stay in the calendar. The last one can't go. */
+export function deleteBookingType(db: DatabaseSync, userId: string, id: string): { ok: true } | { ok: false; error: string; status: number } {
+  const types = listBookingTypes(db, userId);
+  if (!types.some((t) => t.id === id)) return { ok: false, error: "That meeting type was not found.", status: 404 };
+  if (types.length === 1) return { ok: false, error: "Keep at least one meeting type.", status: 400 };
+  db.prepare("DELETE FROM booking_types WHERE id = ? AND user_id = ?").run(id, userId);
+  const left = listBookingTypes(db, userId);
+  left.forEach((t, i) => db.prepare("UPDATE booking_types SET position = ? WHERE id = ?").run(i, t.id));
+  if (!left.some((t) => t.enabled)) db.prepare("UPDATE booking_types SET enabled = 1 WHERE id = ?").run(left[0].id);
+  db.prepare("UPDATE booking_pages SET title = ?, duration_min = ? WHERE user_id = ?").run(left[0].title, left[0].durationMin, userId);
+  return { ok: true };
+}
+
+/** Where the meeting happens, as the guest and the calendar see it. A video meeting with no fixed link gets its own room. */
+export function meetingLocation(type: BookingType | undefined, phone: string): string {
+  if (!type) return "";
+  if (type.locationKind === "video") return type.locationValue || `https://meet.jit.si/zinq-${crypto.randomBytes(9).toString("base64url")}`;
+  if (type.locationKind === "phone") return phone ? `Phone call: ${phone}` : "";
+  return type.locationValue;
+}
+
+/** How many bookings of this type are on a day (in the page's time zone). */
+function bookedOnDay(db: DatabaseSync, page: PublicPage, day: Date): number {
+  const y = day.getUTCFullYear();
+  const m = day.getUTCMonth() + 1;
+  const d = day.getUTCDate();
+  const from = zonedToUtc(y, m, d, 0, page.timezone).toISOString();
+  const to = zonedToUtc(y, m, d, 1440, page.timezone).toISOString();
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM booking_entries b JOIN calendar_events e ON e.id = b.id
+       WHERE b.user_id = ? AND b.type_id = ? AND b.cancelled_at = '' AND b.start_at >= ? AND b.start_at < ?`
+    )
+    .get(page.userId, page.type.id, from, to) as { n: number | string } | undefined;
+  return Number(row?.n ?? 0);
+}
+
+/* ---------- The guest's change-or-cancel link ---------- */
+
+export interface GuestBooking {
+  id: string;
+  startAt: string;
+  endAt: string;
+  name: string;
+  email: string;
+  note: string;
+  answers: BookingAnswer[];
+  location: string;
+  cancelled: boolean;
+  /** The page and meeting type, to offer new times; null when the page is off or the type is gone. */
+  page: PublicPage | null;
+  userId: string;
+  ownerName: string;
+  ownerEmail: string;
+  title: string;
+}
+
+export function findBookingByToken(db: DatabaseSync, token: string): GuestBooking | null {
+  ensureTable(db);
+  if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) return null;
+  const row = db
+    .prepare(
+      `SELECT b.*, (SELECT COUNT(*) FROM calendar_events e WHERE e.id = b.id) AS live, u.name AS owner_name, u.email AS owner_email,
+         p.slug AS page_slug, t.slug AS type_slug, t.title AS type_title
+       FROM booking_entries b JOIN users u ON u.id = b.user_id
+       LEFT JOIN booking_pages p ON p.user_id = b.user_id LEFT JOIN booking_types t ON t.id = b.type_id
+       WHERE b.token = ?`
+    )
+    .get(token) as
+    | {
+        id: string;
+        user_id: string;
+        name: string;
+        email: string;
+        note: string;
+        answers: string;
+        location: string;
+        start_at: string;
+        end_at: string;
+        cancelled_at: string;
+        live: number | string;
+        owner_name: string;
+        owner_email: string;
+        page_slug: string | null;
+        type_slug: string | null;
+        type_title: string | null;
+      }
+    | undefined;
+  if (!row) return null;
+  const page = row.page_slug && row.type_slug ? findPublicBookingPage(db, row.page_slug, row.type_slug) : null;
+  return {
+    id: row.id,
+    startAt: row.start_at,
+    endAt: row.end_at,
+    name: row.name,
+    email: row.email,
+    note: row.note,
+    answers: parseList(row.answers) as BookingAnswer[],
+    location: row.location,
+    cancelled: Boolean(row.cancelled_at) || Number(row.live) === 0,
+    page,
+    userId: row.user_id,
+    ownerName: row.owner_name,
+    ownerEmail: row.owner_email,
+    title: row.type_title || "Meeting",
+  };
+}
+
+/** The guest cancels their own booking. */
+export function guestCancelBooking(db: DatabaseSync, token: string, now = new Date()): GuestBooking | null {
+  const booking = findBookingByToken(db, token);
+  if (!booking || booking.cancelled || new Date(booking.startAt).getTime() <= now.getTime()) return null;
+  cancelBooking(db, booking.userId, booking.id, now);
+  return booking;
+}
+
+/** The guest moves their booking to another free time. The link in their email keeps working. */
+export function guestMoveBooking(
+  db: DatabaseSync,
+  token: string,
+  startAt: string,
+  calendarId: string,
+  now = new Date()
+): { ok: true; before: GuestBooking; startAt: string; endAt: string; location: string } | { ok: false; error: string; status: number } {
+  const booking = findBookingByToken(db, token);
+  if (!booking || booking.cancelled) return { ok: false, error: "This booking was cancelled.", status: 404 };
+  if (new Date(booking.startAt).getTime() <= now.getTime()) return { ok: false, error: "This meeting has already started.", status: 400 };
+  if (!booking.page) return { ok: false, error: "This booking page is no longer taking bookings. Reply to your confirmation email instead.", status: 409 };
+  const page = booking.page;
+  // Free the old time first, so the guest can move it by a few minutes; put it back if the new time fails.
+  db.prepare("UPDATE booking_entries SET token = ? WHERE id = ?").run(`moved-${booking.id}`, booking.id);
+  const questions = page.type.questions.map((q) => booking.answers.find((a) => a.label === q.label)?.value || "");
+  const phone = /^Phone call: (.+)$/.exec(booking.location)?.[1] || "";
+  const oldEvent = db.prepare("SELECT * FROM calendar_events WHERE id = ?").get(booking.id) as Record<string, string | number> | undefined;
+  db.prepare("DELETE FROM calendar_events WHERE id = ?").run(booking.id);
+  const res = bookSlot(db, page, calendarId, { startAt, name: booking.name, email: booking.email, note: booking.note, answers: questions, phone, keepToken: token }, now);
+  if (!res.ok) {
+    if (oldEvent) {
+      const cols = Object.keys(oldEvent);
+      db.prepare(`INSERT INTO calendar_events (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).run(...cols.map((c) => oldEvent[c]));
+    }
+    db.prepare("UPDATE booking_entries SET token = ? WHERE id = ?").run(token, booking.id);
+    return res;
+  }
+  db.prepare("UPDATE booking_entries SET cancelled_at = ? WHERE id = ?").run(now.toISOString(), booking.id);
+  return { ok: true, before: booking, startAt: res.startAt, endAt: res.endAt, location: res.location };
 }

@@ -386,13 +386,99 @@ test("booking page: claim a link name, old links keep working, breaks, bookings 
   assert.ok(made.ok);
   const list = listBookings(db, "u1");
   assert.equal(list.length, 1);
-  assert.deepEqual({ ...list[0], id: "" }, { id: "", startAt: slots[0], endAt: "2026-12-14T10:00:00.000Z", name: "Ana (Acme)", email: "ana@example.com", note: "Line one\nLine two" });
+  const { startAt, endAt, name, email, note } = list[0];
+  assert.deepEqual({ startAt, endAt, name, email, note }, { startAt: slots[0], endAt: "2026-12-14T10:00:00.000Z", name: "Ana (Acme)", email: "ana@example.com", note: "Line one\nLine two" });
   // Only the owner can cancel, and a normal event is not a booking.
   assert.equal(cancelBooking(db, "p1", list[0].id), null);
   assert.equal(cancelBooking(db, "u1", "e1"), null);
   assert.equal(cancelBooking(db, "u1", list[0].id)?.email, "ana@example.com");
   assert.equal(listBookings(db, "u1").length, 0);
   assert.ok(listFreeSlots(db, page, now).includes(slots[0]));
+});
+
+test("booking page: meeting types, questions, places, daily limits, days off, guest change-or-cancel link", async () => {
+  const b = await import("../src/lib/calendar/booking");
+  const { bookingPlanFor } = await import("../src/lib/calendar/booking-plans");
+  const { db, adapter } = setupFree();
+  // p1 is on Zinq Personal: booking, but not the Business extras.
+  const plan = bookingPlanFor(db, "p1");
+  assert.deepEqual([plan.tier, plan.maxTypes, plan.hideZinqBranding], ["standard", 3, false]);
+  const saved = saveBookingPage(db, "p1", { ...BOOKING, slug: "paula", daysOff: ["2026-12-15", "bad"], hideBranding: true });
+  assert.ok(saved.ok && saved.page.daysOff.join() === "2026-12-15");
+  // A page made before types existed gets one from its own name and length.
+  const [first] = b.listBookingTypes(db, "p1");
+  assert.equal(first.title, "Intro call");
+  assert.equal(first.slug, "intro-call");
+
+  const demo = b.saveBookingType(db, "p1", null, {
+    title: "Demo",
+    durationMin: 60,
+    locationKind: "video",
+    questions: [{ label: "Company", required: true }, { label: "Anything else" }],
+    maxPerDay: 1,
+  }, plan.maxTypes);
+  assert.ok(demo.ok);
+  if (!demo.ok) return;
+  assert.equal(b.saveBookingType(db, "p1", null, { title: "Bad", durationMin: 60, locationKind: "place" }, 3).ok, false); // no address
+  assert.equal(b.saveBookingType(db, "p1", null, { title: "Bad", durationMin: 60, locationKind: "video", locationValue: "http://x" }, 3).ok, false);
+  assert.equal(b.saveBookingType(db, "p1", null, { title: "Third", durationMin: 15, locationKind: "phone" }, 3).ok, true);
+  const tooMany = b.saveBookingType(db, "p1", null, { title: "Fourth", durationMin: 15 }, 3);
+  assert.equal(!tooMany.ok && tooMany.status, 403);
+  // Renaming the first type renames the page; the page's own save keeps them together.
+  const renamed = b.saveBookingType(db, "p1", first.id, { title: "Hello", durationMin: 30 }, 3);
+  assert.ok(renamed.ok && b.getBookingPage(db, "p1")!.title === "Hello");
+
+  adapter.execute("INSERT INTO calendars (id, user_id, name) VALUES ('cp', 'p1', 'Personal')");
+  const now = new Date("2026-12-13T12:00:00.000Z"); // Sunday
+  const page = b.findPublicBookingPage(db, "paula", "demo")!;
+  assert.equal(page.title, "Demo");
+  assert.equal(page.durationMin, 60);
+  assert.equal(b.findPublicBookingPage(db, "paula")!.title, "Hello");
+  assert.equal(b.findPublicBookingPage(db, "paula", "nope"), null);
+  assert.equal(b.publicBookingTypes(db, page).length, 3);
+  const slots = b.listFreeSlots(db, page, now);
+  // Tuesday 15 Dec is a day off.
+  assert.ok(!slots.some((x) => x.startsWith("2026-12-15")));
+  assert.equal(slots[0], "2026-12-14T08:00:00.000Z");
+
+  const guest = { name: "Omar", email: "omar@example.com", note: "" };
+  const missing = b.bookSlot(db, page, "cp", { ...guest, startAt: slots[0], answers: [""] }, now);
+  assert.ok(!missing.ok && /Company/.test(missing.error));
+  const made = b.bookSlot(db, page, "cp", { ...guest, startAt: slots[0], answers: ["Acme", ""] }, now);
+  assert.ok(made.ok);
+  if (!made.ok) return;
+  assert.match(made.location, /^https:\/\/meet\.jit\.si\/zinq-/);
+  assert.deepEqual(made.answers, [{ label: "Company", value: "Acme" }]);
+  // One Demo a day: Monday is now full for Demo, but the other types still offer it.
+  assert.ok(!b.listFreeSlots(db, page, now).some((x) => x.startsWith("2026-12-14")));
+  assert.ok(b.listFreeSlots(db, b.findPublicBookingPage(db, "paula")!, now).some((x) => x.startsWith("2026-12-14")));
+  const listed = b.listBookings(db, "p1")[0];
+  assert.equal(listed.typeTitle, "Demo");
+  assert.equal(listed.location, made.location);
+
+  // The guest's link: move to another time (same link keeps working), then cancel.
+  const g = b.findBookingByToken(db, made.token)!;
+  assert.equal(g.cancelled, false);
+  assert.equal(b.findBookingByToken(db, "x".repeat(24)), null);
+  const later = b.listFreeSlots(db, page, now).find((x) => x.startsWith("2026-12-16"))!;
+  const moved = b.guestMoveBooking(db, made.token, later, "cp", now);
+  assert.ok(moved.ok && moved.startAt === later);
+  assert.equal(b.listBookings(db, "p1").length, 1);
+  assert.equal(b.findBookingByToken(db, made.token)!.startAt, later);
+  // Monday is free for Demo again.
+  assert.ok(b.listFreeSlots(db, page, now).some((x) => x.startsWith("2026-12-14")));
+  // A taken or made-up time is refused and the booking stays where it was.
+  const bad = b.guestMoveBooking(db, made.token, "2026-12-14T08:10:00.000Z", "cp", now);
+  assert.equal(bad.ok, false);
+  assert.equal(b.listBookings(db, "p1")[0].startAt, later);
+  assert.ok(b.guestCancelBooking(db, made.token, now));
+  assert.equal(b.listBookings(db, "p1").length, 0);
+  assert.equal(b.findBookingByToken(db, made.token)!.cancelled, true);
+  assert.equal(b.guestCancelBooking(db, made.token, now), null);
+
+  // Deleting a type: the last one can't go.
+  for (const t of b.listBookingTypes(db, "p1").slice(1)) assert.ok(b.deleteBookingType(db, "p1", t.id).ok);
+  assert.equal(b.deleteBookingType(db, "p1", b.listBookingTypes(db, "p1")[0].id).ok, false);
 });
 
 import { signSessionToken } from "../src/lib/auth";

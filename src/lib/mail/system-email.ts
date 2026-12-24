@@ -46,6 +46,8 @@ export interface SystemEmail {
   fromName?: string;
   /** Company shown at the top instead of Zinq Mail (Business plan and larger). */
   brand?: { name: string; logoUrl: string };
+  /** No Zinq Mail name or tagline anywhere: the brand's name is shown at the top instead (Business plan and larger). */
+  hideZinq?: boolean;
   /** Recipient language for the shared footer and text direction. */
   locale?: Locale;
 }
@@ -84,9 +86,11 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
   // inline styles only, so it looks the same in every mail app.
   const site = webmailUrl();
   const sentBecause = mail.sentBecause || t("common.sentBecauseDefault");
-  const tagline = t("common.tagline");
+  const tagline = mail.hideZinq ? "" : t("common.tagline");
   const header = mail.brand?.logoUrl
     ? `<img src="${escapeHtml(mail.brand.logoUrl)}" height="32" alt="${escapeHtml(mail.brand.name)}" style="display:block;height:32px;width:auto;max-width:200px;font-size:16px;font-weight:600;color:#11151B">`
+    : mail.hideZinq && mail.brand?.name
+    ? `<div style="font-size:16px;font-weight:600;letter-spacing:-0.01em;color:#11151B">${escapeHtml(mail.brand.name)}</div>`
     : `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td><img src="${escapeHtml(site)}/icon-192.png" width="28" height="28" alt="" style="display:block;border-radius:7px"></td>
 <td style="padding-left:9px;font-size:16px;font-weight:600;letter-spacing:-0.01em;color:#11151B">Zinq Mail</td>
@@ -97,7 +101,7 @@ export function renderSystemEmail(mail: SystemEmail): { text: string; html: stri
 ${header}
 </td></tr>
 <tr><td style="background:#ffffff;border-radius:18px;padding:26px 26px 22px;font-size:15px;line-height:1.6;color:#11151B">${paras}${button}${foot}</td></tr>
-<tr><td style="padding:14px 6px 0;font-size:12px;line-height:1.5;color:#7A828E">${escapeHtml(sentBecause)}<br>${escapeHtml(tagline)}</td></tr>
+<tr><td style="padding:14px 6px 0;font-size:12px;line-height:1.5;color:#7A828E">${escapeHtml(sentBecause)}${tagline ? `<br>${escapeHtml(tagline)}` : ""}</td></tr>
 </table></div>`;
   return { text, html };
 }

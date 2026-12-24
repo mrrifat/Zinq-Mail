@@ -1568,7 +1568,21 @@
       "guestNext": "To change or cancel it, reply to this email. Your reply goes to {owner}.",
       "addToGoogle": "Add to Google Calendar",
       "calendarDetails": "Booked with {email}",
-      "guestFootnote": "You got this because someone entered this address on a Zinq Mail booking page. If that wasn't you, ignore this email."
+      "guestFootnote": "You got this because someone entered this address on a Zinq Mail booking page. If that wasn't you, ignore this email.",
+      "guestFootnotePlain": "You got this because someone entered this address on a booking page. If that wasn't you, ignore this email.",
+      "where": "Where",
+      "phone": "Phone",
+      "guestNextManage": "To pick a new time or cancel, use the button below. To reach {owner}, reply to this email.",
+      "manageAction": "Change or cancel",
+      "was": "Was",
+      "movedSubject": "Moved: {title} with {guestName}",
+      "movedBody": "{guestName} moved their booking to a new time. Your calendar is updated.",
+      "guestMovedSubject": "New time: {title} with {owner}",
+      "guestMovedBody": "Hi {guestName}, your meeting with {owner} has a new time.",
+      "guestCancelledOwnerSubject": "Cancelled: {title} with {guestName}",
+      "guestCancelledOwnerBody": "{guestName} cancelled their booking. It's gone from your calendar.",
+      "guestCancelledSubject": "Cancelled: {title} with {owner}",
+      "guestCancelledBody": "Hi {guestName}, your booking with {owner} is cancelled."
     },
     "sendingPause": {
       "kindManual": "Sending is paused",
