@@ -1,5 +1,6 @@
 import { folderForDelivery } from "./mutes";
 import crypto from "node:crypto";
+import { handleCalendarMail } from "../calendar/invites";
 import {
   FREE_FOOTER_HTML,
   FREE_FOOTER_TEXT,
@@ -541,6 +542,14 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
               key
             );
           }
+        }
+
+        if (input.attachments?.length && !target.sharedAliasId) {
+          handleCalendarMail(db, target.userId, {
+            fromEmail: input.fromEmail,
+            dmarc: "pass",
+            attachments: input.attachments.map((a) => ({ ...a, content: Buffer.from(a.contentBase64, "base64") })),
+          });
         }
 
         addStorageUsage(db, target.userId, messageBytes);

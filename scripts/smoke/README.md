@@ -14,6 +14,7 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
    - `node scripts/smoke/mail-apps.mjs` (SMTP submission + IMAP)
    - `node scripts/smoke/leak.mjs http://localhost:3005` (one company can't see or change another's data)
    - `node scripts/smoke/features.mjs http://localhost:3005` (2FA, CSV import, attachments, CalDAV/CardDAV, IMAP import, export)
+   - `node scripts/smoke/calendar.mjs http://localhost:3005` (repeating events, guests and their answers, one date changed or removed, CalDAV, reminders; needs the worker)
    - `node scripts/smoke/billing.mjs http://localhost:3005` (trial, Creem checkout, webhooks, plan change, cancel, blocking)
    - `node scripts/smoke/affiliate.mjs http://localhost:3005` (affiliate links: ?via= cookie, referral saved at sign-up, affiliate_code sent to Creem, a refused code never blocks payment, in-app refer-a-team links and free months, payments made without an account)
    - `node scripts/smoke/storage.mjs http://localhost:3005` (extra storage: buy, change, stop, the plan stays untouched, members refused). Needs `CREEM_PRODUCT_STORAGE_MONTHLY=prod_storage`.

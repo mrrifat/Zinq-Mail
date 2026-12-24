@@ -5,14 +5,13 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { ensureDefaultCalendar } from "@/lib/dav/auth";
-import {
-  buildIcsReply,
-  eventToIcs,
-  parseIcsInvite,
-  type RsvpPartstat,
-} from "@/lib/dav/ical";
+import { eventBlocks, mainBlock, newCalendar, readEvent, recurrenceWall, setGuestStatus, setReminders, uidOf } from "@/lib/calendar/event-ics";
+import { parseIcs, type IcsBlock } from "@/lib/calendar/ics-doc";
+import { emailAnswer, findEventByUid, invitedAddress, mergeInvite, methodOf } from "@/lib/calendar/invites";
+import { occurrenceKey } from "@/lib/calendar/recurrence";
+import { calendarOf, deleteFromEvent, findEventRow, removeEvent, saveCalendar, type EventRow } from "@/lib/calendar/store";
+import { wallToUtc } from "@/lib/calendar/timezones";
 import { getBlobStorage } from "@/lib/storage/blob";
-import { sendEmail } from "@/lib/mail/sender";
 
 let ensured = false;
 function ensureRsvpTable() {
@@ -36,23 +35,13 @@ async function loadUserIcsAttachment(attachmentId: string, userId: string) {
   const db = getDb();
   const att = db
     .prepare(
-      `SELECT a.id, a.filename, a.content_type, a.storage_key, a.content_base64,
-              m.subject, m.message_id_header, m.thread_id
+      `SELECT a.id, a.storage_key, a.content_base64, m.message_id_header, m.thread_id
        FROM attachments a
        JOIN messages m ON m.id = a.message_id
        WHERE a.id = ? AND m.user_id = ?`
     )
     .get(attachmentId, userId) as
-    | {
-        id: string;
-        filename: string;
-        content_type: string;
-        storage_key: string;
-        content_base64: string;
-        subject: string;
-        message_id_header: string;
-        thread_id: string;
-      }
+    | { id: string; storage_key: string; content_base64: string; message_id_header: string; thread_id: string }
     | undefined;
 
   if (!att) return null;
@@ -60,234 +49,148 @@ async function loadUserIcsAttachment(attachmentId: string, userId: string) {
   if (isAttachmentSealed(db, att.id)) return null;
 
   let buffer: Buffer | null = null;
-  if (att.storage_key) {
-    buffer = await getBlobStorage().get(att.storage_key);
-  }
-  if (!buffer && att.content_base64) {
-    buffer = Buffer.from(att.content_base64, "base64");
-  }
-  if (!buffer) return null;
+  if (att.storage_key) buffer = await getBlobStorage().get(att.storage_key);
+  if (!buffer && att.content_base64) buffer = Buffer.from(att.content_base64, "base64");
+  const cal = buffer && parseIcs(buffer.toString("utf8"));
+  const first = cal && eventBlocks(cal)[0];
+  return cal && first && uidOf(first) ? { att, cal } : null;
+}
 
-  return { att, icsText: buffer.toString("utf8") };
+/** An answer to one date of a series is kept apart from the answer to the whole series. */
+function answerKey(cal: IcsBlock): string {
+  const first = mainBlock(cal) || eventBlocks(cal)[0];
+  const at = recurrenceWall(first, readEvent(cal)?.tz || "UTC");
+  return at === null ? uidOf(first) : `${uidOf(first)}#${occurrenceKey(at)}`;
 }
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const attachmentId = new URL(req.url).searchParams.get("attachmentId") || "";
-  if (!attachmentId) {
-    return NextResponse.json({ error: "attachmentId required" }, { status: 400 });
-  }
-
+  if (!attachmentId) return NextResponse.json({ error: "attachmentId required" }, { status: 400 });
   const loaded = await loadUserIcsAttachment(attachmentId, user.id);
-  if (!loaded) {
-    return NextResponse.json({ error: "Invite not found" }, { status: 404 });
-  }
-
-  const invite = parseIcsInvite(loaded.icsText);
-  if (!invite.uid) {
-    return NextResponse.json({ error: "Invalid calendar invite" }, { status: 400 });
-  }
+  if (!loaded) return NextResponse.json({ error: "Invite not found" }, { status: 404 });
+  const ev = readEvent(loaded.cal);
+  if (!ev) return NextResponse.json({ error: "Invalid calendar invite" }, { status: 400 });
 
   ensureRsvpTable();
   const db = getDb();
-  const rsvpRow = db
-    .prepare(
-      "SELECT status FROM calendar_invite_responses WHERE user_id = ? AND event_uid = ?"
-    )
-    .get(user.id, invite.uid) as { status: string } | undefined;
-
-  const calRow = db
-    .prepare("SELECT id FROM calendar_events WHERE user_id = ? AND uid = ?")
-    .get(user.id, invite.uid) as { id: string } | undefined;
-
-  const attendeeMatch = invite.attendees.find(
-    (a) => a.email === user.email.toLowerCase()
-  );
-  const fallbackStatus =
-    attendeeMatch?.partstat === "ACCEPTED"
-      ? "accepted"
-      : attendeeMatch?.partstat === "TENTATIVE"
-      ? "tentative"
-      : attendeeMatch?.partstat === "DECLINED"
-      ? "declined"
-      : null;
+  const saved = db
+    .prepare("SELECT status FROM calendar_invite_responses WHERE user_id = ? AND event_uid = ?")
+    .get(user.id, answerKey(loaded.cal)) as { status: string } | undefined;
+  const row = findEventByUid(db, user.id, ev.uid);
+  const current = row && readEvent(calendarOf(row));
+  const me = invitedAddress(db, user.email, ev.guests);
+  const listed = ev.guests.find((g) => g.email === me)?.status;
+  // After a new time the old answer no longer counts: the calendar has the latest state.
+  const inCalendar = current && !current.changed.length ? current.guests.find((g) => g.email === me)?.status : undefined;
+  const status = inCalendar || saved?.status || listed;
+  const zone = ev.allDay ? "UTC" : ev.tz;
 
   return NextResponse.json({
-    invite,
-    myStatus: rsvpRow?.status ?? fallbackStatus,
-    inCalendar: Boolean(calRow),
+    invite: {
+      uid: ev.uid,
+      method: methodOf(loaded.cal),
+      summary: ev.summary,
+      description: ev.description,
+      location: ev.location,
+      start_at: new Date(wallToUtc(ev.start, zone)).toISOString(),
+      end_at: new Date(wallToUtc(ev.end, zone)).toISOString(),
+      start_day: new Date(ev.start).toISOString().slice(0, 10),
+      timezone: zone,
+      all_day: ev.allDay,
+      single_date: !mainBlock(loaded.cal),
+      rule: ev.rule,
+      organizerEmail: ev.organizer?.email || "",
+      organizerName: ev.organizer?.name || "",
+      guests: ev.guests,
+    },
+    mine: ev.organizer?.email === user.email.toLowerCase(),
+    myStatus: status && status !== "waiting" ? status : null,
+    eventId: row?.id || null,
   });
 }
 
-const rsvpSchema = z.object({
-  attachmentId: z.string().min(1),
-  status: z.enum(["accepted", "tentative", "declined"]),
-  sendReply: z.boolean().default(true),
-});
-
-const PARTSTAT_MAP: Record<"accepted" | "tentative" | "declined", RsvpPartstat> = {
-  accepted: "ACCEPTED",
-  tentative: "TENTATIVE",
-  declined: "DECLINED",
-};
-
-const LABEL_MAP: Record<"accepted" | "tentative" | "declined", string> = {
-  accepted: "Accepted",
-  tentative: "Tentative",
-  declined: "Declined",
-};
+const rsvpSchema = z
+  .object({
+    /** Answer an invitation in an email, or an event already in the calendar. */
+    attachmentId: z.string().min(1).optional(),
+    eventId: z.string().min(1).optional(),
+    status: z.enum(["accepted", "tentative", "declined"]),
+    sendReply: z.boolean().default(true),
+  })
+  .refine((v) => v.attachmentId || v.eventId, "Invalid RSVP request");
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = rsvpSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid RSVP request" },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid RSVP request" }, { status: 400 });
   }
+  const { status } = parsed.data;
+  const db = getDb();
 
-  const loaded = await loadUserIcsAttachment(parsed.data.attachmentId, user.id);
-  if (!loaded) {
-    return NextResponse.json({ error: "Invite not found" }, { status: 404 });
+  let invite: IcsBlock;
+  let row: EventRow | undefined;
+  let reply: { inReplyTo?: string; threadId?: string } = {};
+  if (parsed.data.attachmentId) {
+    const loaded = await loadUserIcsAttachment(parsed.data.attachmentId, user.id);
+    if (!loaded) return NextResponse.json({ error: "Invite not found" }, { status: 404 });
+    if (["CANCEL", "REPLY"].includes(methodOf(loaded.cal))) {
+      return NextResponse.json({ error: "This email doesn't ask for an answer." }, { status: 400 });
+    }
+    invite = loaded.cal;
+    row = findEventByUid(db, user.id, uidOf(eventBlocks(invite)[0]));
+    reply = { inReplyTo: loaded.att.message_id_header, threadId: loaded.att.thread_id };
+  } else {
+    row = findEventRow(db, parsed.data.eventId!);
+    if (!row || row.user_id !== user.id) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+    invite = calendarOf(row);
   }
-
-  const invite = parseIcsInvite(loaded.icsText);
-  if (!invite.uid) {
-    return NextResponse.json({ error: "Invalid calendar invite" }, { status: 400 });
-  }
+  const ev = readEvent(invite);
+  if (!ev) return NextResponse.json({ error: "Invalid calendar invite" }, { status: 400 });
 
   ensureRsvpTable();
-  const db = getDb();
-  const now = new Date().toISOString();
-
   db.prepare(
     `INSERT INTO calendar_invite_responses (id, user_id, event_uid, status, updated_at)
      VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(user_id, event_uid) DO UPDATE SET
        status = excluded.status,
        updated_at = excluded.updated_at`
-  ).run(crypto.randomUUID(), user.id, invite.uid, parsed.data.status, now);
+  ).run(crypto.randomUUID(), user.id, answerKey(invite), status, new Date().toISOString());
 
-  if (parsed.data.status === "declined") {
-    db.prepare("DELETE FROM calendar_events WHERE user_id = ? AND uid = ?").run(
-      user.id,
-      invite.uid
-    );
-  } else {
-    const cal = ensureDefaultCalendar(user.id);
-    const existing = db
-      .prepare("SELECT id FROM calendar_events WHERE user_id = ? AND uid = ?")
-      .get(user.id, invite.uid) as { id: string } | undefined;
-
-    const eventId = existing?.id || crypto.randomUUID();
-    const etag = crypto.randomBytes(8).toString("hex");
-    const icsRaw = eventToIcs({
-      id: eventId,
-      uid: invite.uid,
-      summary: invite.summary,
-      description: invite.description,
-      location: invite.location,
-      start_at: invite.start_at,
-      end_at: invite.end_at,
-      all_day: invite.all_day ? 1 : 0,
-    });
-
-    if (existing) {
-      db.prepare(
-        `UPDATE calendar_events
-         SET summary = ?, description = ?, location = ?, start_at = ?, end_at = ?, all_day = ?, ics_raw = ?, etag = ?
-         WHERE id = ? AND user_id = ?`
-      ).run(
-        invite.summary,
-        invite.description,
-        invite.location,
-        invite.start_at,
-        invite.end_at,
-        invite.all_day ? 1 : 0,
-        icsRaw,
-        etag,
-        existing.id,
-        user.id
-      );
+  // The organizer's own copy never changes from here.
+  const mine = ev.organizer?.email === user.email.toLowerCase();
+  if (!mine) {
+    const stored = row ? calendarOf(row) : null;
+    const old = stored && readEvent(stored);
+    const at = mainBlock(invite) ? null : recurrenceWall(eventBlocks(invite)[0], old?.tz || ev.tz);
+    if (status === "declined") {
+      const left = stored && at !== null && old?.rule ? deleteFromEvent(stored, "this", occurrenceKey(at)).after : null;
+      if (row && left) saveCalendar(db, { id: row.id, calendarId: row.calendar_id, userId: user.id }, left);
+      else if (row) removeEvent(db, row);
     } else {
-      db.prepare(
-        `INSERT INTO calendar_events (
-          id, calendar_id, user_id, uid, summary, description, location, start_at, end_at, all_day, ics_raw, etag
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        eventId,
-        cal.id,
-        user.id,
-        invite.uid,
-        invite.summary,
-        invite.description,
-        invite.location,
-        invite.start_at,
-        invite.end_at,
-        invite.all_day ? 1 : 0,
-        icsRaw,
-        etag
-      );
+      // An older email must not put an old time back into the calendar.
+      const stale = old && at === null && old.sequence > ev.sequence;
+      const alarms = stored ? (mainBlock(stored) || eventBlocks(stored)[0]).blocks.filter((b) => b.name === "VALARM") : defaultReminder(ev.allDay);
+      const cal = stale ? stored! : mergeInvite(stored, invite, alarms);
+      const me = invitedAddress(db, user.email, ev.guests);
+      for (const b of eventBlocks(cal)) if (me && (at === null || recurrenceWall(b, ev.tz) === at)) setGuestStatus(b, me, status);
+      const calendarId = row?.calendar_id || ensureDefaultCalendar(user.id).id;
+      saveCalendar(db, { id: row?.id, calendarId, userId: user.id }, cal);
     }
   }
 
-  let replied = false;
-  if (
-    parsed.data.sendReply &&
-    invite.organizerEmail &&
-    invite.organizerEmail !== user.email.toLowerCase()
-  ) {
-    const replyIcs = buildIcsReply({
-      uid: invite.uid,
-      summary: invite.summary,
-      start_at: invite.start_at,
-      end_at: invite.end_at,
-      organizerEmail: invite.organizerEmail,
-      attendeeEmail: user.email,
-      attendeeName: user.name,
-      partstat: PARTSTAT_MAP[parsed.data.status],
-    });
-    const replyBuf = Buffer.from(replyIcs, "utf8");
-    const statusLabel = LABEL_MAP[parsed.data.status];
-    try {
-      await sendEmail({
-        senderUserId: user.id,
-        fromEmail: user.email,
-        fromName: user.name,
-        to: [invite.organizerEmail],
-        subject: `${statusLabel}: ${invite.summary}`,
-        textBody: `${user.name || user.email} ${statusLabel.toLowerCase()} your invitation to "${invite.summary}".`,
-        htmlBody: `<p><strong>${user.name || user.email}</strong> ${statusLabel.toLowerCase()} your invitation to <em>${invite.summary}</em>.</p>`,
-        inReplyTo: loaded.att.message_id_header || undefined,
-        threadId: loaded.att.thread_id || undefined,
-        attachments: [
-          {
-            filename: "invite.ics",
-            contentType: "text/calendar; method=REPLY; charset=UTF-8",
-            size: replyBuf.length,
-            contentBase64: replyBuf.toString("base64"),
-          },
-        ],
-      });
-      replied = true;
-    } catch {
-      // Calendar update still succeeded even if outbound reply failed
-      replied = false;
-    }
-  }
+  const replied = parsed.data.sendReply && !mine ? await emailAnswer(db, user, invite, status, reply) : false;
+  return NextResponse.json({ ok: true, status, replied });
+}
 
-  return NextResponse.json({
-    ok: true,
-    status: parsed.data.status,
-    replied,
-  });
+/** An accepted meeting reminds 10 minutes before, like one made here. */
+function defaultReminder(allDay: boolean): IcsBlock[] {
+  if (allDay) return [];
+  const ev = newCalendar("x").blocks[0];
+  setReminders(ev, [10]);
+  return ev.blocks;
 }

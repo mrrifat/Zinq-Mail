@@ -203,5 +203,35 @@
     "namespace": "settings",
     "component": "CompanySignatureSection",
     "file": "src/components/settings/CompanySignatureSection.tsx"
+  },
+  {
+    "namespace": "calendar",
+    "component": "CalendarPage",
+    "file": "src/app/calendar/page.tsx"
+  },
+  {
+    "namespace": "calendar",
+    "component": "EventForm",
+    "file": "src/components/calendar/EventForm.tsx"
+  },
+  {
+    "namespace": "calendar",
+    "component": "EventDetails",
+    "file": "src/components/calendar/EventDetails.tsx"
+  },
+  {
+    "namespace": "calendar",
+    "component": "ReminderPicker",
+    "file": "src/components/calendar/ReminderPicker.tsx"
+  },
+  {
+    "namespace": "calendar",
+    "component": "ScopeDialog",
+    "file": "src/components/calendar/ScopeDialog.tsx"
+  },
+  {
+    "namespace": "calendar",
+    "component": "CalendarInviteCard",
+    "file": "src/components/CalendarInviteCard.tsx"
   }
 ]

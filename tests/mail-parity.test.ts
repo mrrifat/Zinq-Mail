@@ -590,7 +590,7 @@ test("signed-in marker round trip: only our own sites, in order, ending at the w
 });
 
 test("booking page: repeating events keep their time busy every time they happen", async () => {
-  const { repeatStarts } = await import("../src/lib/calendar/booking");
+  const { ruleStarts } = await import("../src/lib/calendar/recurrence");
   const { googleCalendarUrl, bookingIcs } = await import("../src/lib/calendar/booking-links");
   const DAY = 86_400_000;
   const start = Date.UTC(2026, 11, 7, 10, 0); // a Monday
@@ -598,14 +598,14 @@ test("booking page: repeating events keep their time busy every time they happen
   const to = Date.UTC(2026, 11, 28);
   const iso = (ms: number[]) => ms.map((m) => new Date(m).toISOString().slice(0, 16));
 
-  assert.deepEqual(repeatStarts(start, "BEGIN:VEVENT\r\nSUMMARY:x\r\nEND:VEVENT", from, to), [start], "no rule: just the event");
-  assert.deepEqual(iso(repeatStarts(start, "RRULE:FREQ=WEEKLY", from, to)), ["2026-12-14T10:00", "2026-12-21T10:00"]);
-  assert.deepEqual(iso(repeatStarts(start, "RRULE:FREQ=WEEKLY;INTERVAL=2", from, to)), ["2026-12-21T10:00"]);
-  assert.deepEqual(iso(repeatStarts(start, "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", from, from + 3 * DAY)), ["2026-12-14T10:00", "2026-12-16T10:00"]);
-  assert.equal(repeatStarts(start, "RRULE:FREQ=DAILY", from, to).length, 14);
-  assert.deepEqual(repeatStarts(start, "RRULE:FREQ=DAILY;COUNT=3", from, to), [], "a rule that already ended");
-  assert.deepEqual(iso(repeatStarts(start, "RRULE:FREQ=DAILY;UNTIL=20261215T235959Z", from, to)), ["2026-12-14T10:00", "2026-12-15T10:00"]);
-  assert.deepEqual(iso(repeatStarts(Date.UTC(2026, 10, 20, 9), "RRULE:FREQ=MONTHLY", from, to)), ["2026-12-20T09:00"]);
+  assert.deepEqual(ruleStarts("", start, start, to, "UTC"), [start], "no rule: just the event");
+  assert.deepEqual(iso(ruleStarts("FREQ=WEEKLY", start, from, to, "UTC")), ["2026-12-14T10:00", "2026-12-21T10:00"]);
+  assert.deepEqual(iso(ruleStarts("FREQ=WEEKLY;INTERVAL=2", start, from, to, "UTC")), ["2026-12-21T10:00"]);
+  assert.deepEqual(iso(ruleStarts("FREQ=WEEKLY;BYDAY=MO,WE", start, from, from + 3 * DAY, "UTC")), ["2026-12-14T10:00", "2026-12-16T10:00"]);
+  assert.equal(ruleStarts("FREQ=DAILY", start, from, to, "UTC").length, 14);
+  assert.deepEqual(ruleStarts("FREQ=DAILY;COUNT=3", start, from, to, "UTC"), [], "a rule that already ended");
+  assert.deepEqual(iso(ruleStarts("FREQ=DAILY;UNTIL=20261215T235959Z", start, from, to, "UTC")), ["2026-12-14T10:00", "2026-12-15T10:00"]);
+  assert.deepEqual(iso(ruleStarts("FREQ=MONTHLY", Date.UTC(2026, 10, 20, 9), from, to, "UTC")), ["2026-12-20T09:00"]);
 
   const url = googleCalendarUrl("Intro call with Sam", "2026-12-21T10:00:00.000Z", "2026-12-21T10:30:00.000Z", "Booked");
   assert.ok(url.includes("dates=20261221T100000Z%2F20261221T103000Z"));
