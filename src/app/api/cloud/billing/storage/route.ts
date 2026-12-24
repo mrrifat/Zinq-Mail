@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       orgId,
       blocks,
       customerEmail: getOrgContact(db, orgId) || user.email,
-      successUrl: `${baseUrl}/admin?billing=success`,
+      successUrl: `${baseUrl}/admin?billing=storage-success`,
     });
     return NextResponse.json({ checkoutUrl });
   } catch (err) {

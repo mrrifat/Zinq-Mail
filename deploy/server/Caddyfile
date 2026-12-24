@@ -26,6 +26,15 @@
 # Pass the app exactly one, trusted client IP (rate limits, sign-in alerts,
 # IP allowlists read X-Forwarded-For).
 (app) {
+	# Payment notices from Creem wait while a deploy restarts the app, so a plan
+	# isn't late. The buffer keeps the body so it can be sent again.
+	@creem path /api/webhooks/creem
+	reverse_proxy @creem web:3000 {
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Real-IP {client_ip}
+		lb_try_duration 30s
+		request_buffers 1MiB
+	}
 	reverse_proxy web:3000 {
 		header_up X-Forwarded-For {client_ip}
 		header_up X-Real-IP {client_ip}

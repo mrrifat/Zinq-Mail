@@ -3090,7 +3090,7 @@ export function AdminConsole() {
                 {tab === "import" && <MigrationPanel users={users} domains={domains} onNotify={notify} />}
                 {tab === "deliverability" && <DeliverabilityPanel />}
                 {tab === "logs" && <LogsTracePanel />}
-                {tab === "billing" && <BillingPanel onNotify={notify} />}
+                {tab === "billing" && <BillingPanel onNotify={notify} onPlanChanged={() => void loadAll()} />}
                 {tab === "enterprise" && <OrgSecurityPanel onNotify={notify} />}
                 {tab === "enterprise" && <EnterprisePanel onNotify={notify} edition={edition} onSeePlans={() => setTab("billing")} />}
               </div>

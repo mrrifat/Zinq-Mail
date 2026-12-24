@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CreditCard, ExternalLink, Loader2 } from "lucide-react";
 import { ExtraStorageCard, type StorageAddonInfo } from "@/components/ExtraStorageCard";
 import { ReferCard } from "@/components/ReferCard";
 import { sendRequest } from "@/lib/client-request";
+import { PAYMENT_CHECK_MS, PAYMENT_WAIT_MS, paidItemFromUrl, paymentHasArrived, type PaidItem } from "@/lib/cloud/payment-return";
 
 interface PlanOption {
   id: "solo" | "team" | "business" | "scale";
@@ -66,36 +67,78 @@ const STATE_LABEL: Record<BillingInfo["access"]["state"], string> = {
   canceled: "Canceled",
 };
 
-export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) {
+export function BillingPanel({
+  onNotify,
+  onPlanChanged,
+}: {
+  onNotify: (msg: string) => void;
+  /** The rest of the console shows the plan too, so it reloads after a payment. */
+  onPlanChanged?: () => void;
+}) {
   const [info, setInfo] = useState<BillingInfo | null>(null);
   const [cycle, setCycle] = useState<"yearly" | "monthly" | "once">("yearly");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [paid, setPaid] = useState<PaidItem | null>(() =>
+    typeof window === "undefined" ? null : paidItemFromUrl(window.location.search)
+  );
+  const [slow, setSlow] = useState(false);
+
+  // The parent passes new functions on every render. Reading them from a ref
+  // keeps the effects below from starting over each time a message shows.
+  const callbacks = useRef({ onNotify, onPlanChanged });
+  useEffect(() => {
+    callbacks.current = { onNotify, onPlanChanged };
+  });
 
   const load = useCallback(async () => {
     const res = await fetch("/api/cloud/billing", { cache: "no-store" });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) {
       setError(data?.error || "Could not load billing");
-      return;
+      return null;
     }
+    setError("");
     setInfo(data);
     if (data.access?.billingCycle === "monthly" || data.access?.billingCycle === "once") setCycle(data.access.billingCycle);
+    return data as BillingInfo;
   }, []);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => void load());
-    // Coming back from Creem checkout: the webhook may land a few seconds later.
-    if (typeof window !== "undefined" && window.location.search.includes("billing=success")) {
-      onNotify("Payment received. It shows here in a few seconds.");
-      const t = setTimeout(() => void load(), 4000);
-      return () => {
-        cancelAnimationFrame(id);
-        clearTimeout(t);
-      };
-    }
+    if (paid) return;
+    const id = requestAnimationFrame(() => void load().catch(() => setError("Could not load billing")));
     return () => cancelAnimationFrame(id);
-  }, [load, onNotify]);
+  }, [load, paid]);
+
+  // Back from Creem: their notice can reach us a little later than the buyer
+  // does, so look again until the payment shows, then stop.
+  useEffect(() => {
+    if (!paid) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const startedAt = Date.now();
+    const check = async () => {
+      const data = await load().catch(() => null);
+      if (stopped) return;
+      if (data && paymentHasArrived(paid, data)) {
+        // A reload or bookmark of this address must not announce the payment again.
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}?billing=open`);
+        setPaid(null);
+        setSlow(false);
+        callbacks.current.onNotify(paid === "storage" ? "Payment received. Your extra storage is ready." : "Payment received. Your plan is active.");
+        callbacks.current.onPlanChanged?.();
+        return;
+      }
+      const late = Date.now() - startedAt > PAYMENT_WAIT_MS;
+      if (late) setSlow(true);
+      timer = setTimeout(() => void check(), late ? PAYMENT_CHECK_MS * 10 : PAYMENT_CHECK_MS);
+    };
+    timer = setTimeout(() => void check(), 0);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [load, paid]);
 
   async function choose(planId: PlanOption["id"]) {
     setBusy(planId);
@@ -149,6 +192,19 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
 
   return (
     <div className="space-y-5">
+      {paid && (
+        <div role="status" className="flex items-start gap-3 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-5 text-sm">
+          <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
+          <div>
+            <div className="font-semibold">{paid === "storage" ? "Adding your extra storage" : "Switching on your plan"}</div>
+            <p className="mt-1 text-[var(--env-muted)]">
+              {slow
+                ? "This is taking longer than usual. Please don't pay again. You can leave this page, and if nothing has changed in an hour, write to support@zinqmail.com."
+                : "We're waiting for the payment confirmation. This usually takes a few seconds."}
+            </p>
+          </div>
+        </div>
+      )}
       <div
         className={`rounded-2xl border p-5 ${
           alert
@@ -290,7 +346,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
                   </ul>
                   <button
                     type="button"
-                    disabled={(isCurrent && cycle !== "once") || tooSmall || !available || Boolean(busy)}
+                    disabled={(isCurrent && cycle !== "once") || tooSmall || !available || Boolean(busy) || Boolean(paid)}
                     onClick={() => void choose(p.id)}
                     className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--env-accent)] px-3 py-2 text-sm font-semibold text-[var(--env-text)] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -318,7 +374,7 @@ export function BillingPanel({ onNotify }: { onNotify: (msg: string) => void }) 
         </div>
       )}
 
-      {access.state !== "exempt" && info.isOwner !== false && info.storageAddon && info.usage && (
+      {access.state !== "exempt" && info.isOwner !== false && info.storageAddon && info.usage && !paid && (
         <ExtraStorageCard
           key={info.storageAddon.current?.blocks ?? 0}
           addon={info.storageAddon}
