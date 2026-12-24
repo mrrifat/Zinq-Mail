@@ -134,6 +134,8 @@ interface ComposeModalProps {
   undoSendSeconds?: number;
   initial?: ComposeInitialData;
   onClose: () => void;
+  /** The bin button: close, and remove the saved draft (undefined when nothing was saved). */
+  onDiscard: (savedDraft: Promise<string | undefined>) => void;
   onSent: (summary: string) => void;
   onUndoPending?: (payload: UndoPendingPayload) => void;
   /** Send & archive: moves the conversation being answered to Archive. */
@@ -191,6 +193,7 @@ export function ComposeModal({
   undoSendSeconds = 5,
   initial,
   onClose,
+  onDiscard,
   onSent,
   onArchiveThread,
   onUndoPending,
@@ -387,6 +390,12 @@ export function ComposeModal({
       .then((d) => {
         if (d?.addresses?.length) {
           setAddresses(d.addresses);
+          // An imported draft can carry a sender that isn't an address here.
+          const canSendAs = (addr: string) =>
+            d.addresses.some((a: AddressOption) => a.address.toLowerCase() === addr.toLowerCase());
+          if (initial?.draftId && !canSendAs(initialFrom)) {
+            setSelectedFrom(defaultFromAddress && canSendAs(defaultFromAddress) ? defaultFromAddress : fromEmail);
+          }
           const resolved = resolveSignature(initialFrom, d.addresses);
           if (!initial?.textBody && resolved && resolved !== lastAppliedSigRef.current) {
             const prev = lastAppliedSigRef.current;
@@ -769,6 +778,13 @@ export function ComposeModal({
     if (sending) return;
     if (isDirty) void handleSubmit(true);
     else onClose();
+  }
+
+  /** An autosave still on its way finishes first, so it can't bring the draft back. */
+  function discard() {
+    if (sending) return;
+    sendingRef.current = true;
+    onDiscard((autosaveRef.current ?? Promise.resolve()).then(() => draftIdRef.current));
   }
   const closeAndSaveRef = useRef(closeAndSave);
   useEffect(() => {
@@ -1873,7 +1889,8 @@ export function ComposeModal({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={discard}
+              disabled={sending}
               className="h-8 w-8 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition cursor-pointer"
               title={t("discard")}
               aria-label={t("discard")}

@@ -14,7 +14,7 @@ import { getDb } from "../src/lib/db";
 import { getBlobStorage } from "../src/lib/storage/blob";
 import { hashPassword } from "../src/lib/auth";
 import { generateDkimKeyPair } from "../src/lib/mail/dkim";
-import { importMboxBuffer, parseMboxMessages } from "../src/lib/mail/importer";
+import { importMboxBuffer, importRawEmlMessage, parseMboxMessages } from "../src/lib/mail/importer";
 import { runImapMigration } from "../src/lib/mail/imap-migrator";
 import { createImapServer } from "../src/server/imap";
 
@@ -94,6 +94,28 @@ test("Phase 3: parseMboxMessages & importMboxBuffer deduplicate on re-import", a
   );
   assert.equal(second.imported, 0);
   assert.equal(second.skipped, 2);
+});
+
+test("an imported draft without a sender belongs to the mailbox owner, and its preview shows no styling", async () => {
+  await seedMigrationUsers();
+  const html = (body: string) =>
+    `<html><head><style type="text/css">P {margin-top:0;margin-bottom:0;}</style></head><body><!-- note -->${body}</body></html>`;
+  const add = (folder: string, id: string) =>
+    importRawEmlMessage(getDb(), getBlobStorage(), {
+      userId: "dst-user",
+      folder,
+      rawBuffer: Buffer.from(
+        `To: a@other.test\r\nSubject: hello\r\nMessage-ID: <${id}@other.test>\r\nContent-Type: text/html\r\n\r\n${html("<div></div>")}`
+      ),
+    });
+  await add("drafts", "nofrom-draft");
+  await add("inbox", "nofrom-inbox");
+  const row = (id: string) =>
+    getDb()
+      .prepare("SELECT from_email, from_name, snippet FROM messages WHERE message_id_header = ?")
+      .get(`<${id}@other.test>`) as { from_email: string; from_name: string; snippet: string };
+  assert.deepEqual({ ...row("nofrom-draft") }, { from_email: "dst@example.com", from_name: "Dest User", snippet: "" });
+  assert.equal(row("nofrom-inbox").from_email, "imported@unknown");
 });
 
 test("Phase 3: resumable IMAP migration copies mail & checkpoints cursor_state", async () => {

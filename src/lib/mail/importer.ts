@@ -121,8 +121,15 @@ export async function importRawEmlMessage(
   }
 
   const fromEntry = parsed.from?.value?.[0];
-  const fromEmail = fromEntry?.address?.toLowerCase() || "imported@unknown";
-  const fromName = fromEntry?.name || "";
+  // An unsent draft often has no sender yet: it belongs to the mailbox owner.
+  const owner =
+    !fromEntry?.address && opts.folder === "drafts"
+      ? (db.prepare("SELECT email, name FROM users WHERE id = ?").get(opts.userId) as
+          | { email: string; name: string | null }
+          | undefined)
+      : undefined;
+  const fromEmail = fromEntry?.address?.toLowerCase() || owner?.email || "imported@unknown";
+  const fromName = fromEntry?.name || owner?.name || "";
   const toEmails = extractAddresses(parsed.to);
   const ccEmails = extractAddresses(parsed.cc);
   const subject = parsed.subject || "(No subject)";
@@ -130,7 +137,11 @@ export async function importRawEmlMessage(
   const htmlBody = typeof parsed.html === "string" ? parsed.html : "";
   const snippet = (
     textBody.trim() ||
-    htmlBody.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
+    htmlBody
+      .replace(/<(style|script|title)\b[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ").trim()
   ).slice(0, 140);
 
   const createdAt =

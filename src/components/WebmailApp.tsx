@@ -1958,6 +1958,24 @@ export function WebmailApp({
   }
   const lastMoveRef = useRef<Record<string, string> | null>(null);
 
+  /** Only this draft goes to Trash, never the rest of its conversation. */
+  async function discardDraft(savedDraft: Promise<string | undefined>) {
+    const id = await savedDraft;
+    if (!id) return;
+    setMessages((prev) => prev.filter((m) => m.id !== id));
+    const res = await fetch(`/api/messages/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folder: "trash" }),
+    }).catch(() => null);
+    void fetchMessages();
+    if (!res?.ok) {
+      showToast(t("couldNotMoveTheMessage"));
+      return;
+    }
+    showToast(t("movedToTrash"), { label: t("undo"), run: () => void undoMove({ [id]: "drafts" }) });
+  }
+
   // "Reply later" / "Set aside": the conversation leaves the inbox and waits
   // in its pile; pile null takes it out again.
   async function setRowsPile(rowIdList: string[], pile: "reply_later" | "set_aside" | null) {
@@ -6088,6 +6106,10 @@ export function WebmailApp({
           undoSendSeconds={composePrefs.undoSendSeconds}
           initial={composeInitial}
           onClose={() => setComposeOpen(false)}
+          onDiscard={(savedDraft) => {
+            setComposeOpen(false);
+            void discardDraft(savedDraft);
+          }}
           onSent={(summary) => {
             setComposeOpen(false);
             showToast(summary);
