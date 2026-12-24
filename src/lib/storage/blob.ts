@@ -10,6 +10,8 @@ import type { DbAdapter } from "./db-adapter";
 
 export interface BlobStorage {
   readonly driver: "local" | "s3";
+  /** Where the files are, so two regions set to the same bucket count as one store. */
+  readonly location?: string;
   put(key: string, data: Buffer, contentType?: string): Promise<void>;
   get(key: string): Promise<Buffer | null>;
   delete(key: string): Promise<void>;
@@ -75,6 +77,7 @@ export function s3EncryptionParams(endpoint?: string): { ServerSideEncryption?: 
 
 export class S3BlobStorage implements BlobStorage {
   readonly driver = "s3" as const;
+  readonly location: string;
   private readonly client: S3Client;
   private readonly sse: { ServerSideEncryption?: "AES256" };
 
@@ -87,6 +90,7 @@ export class S3BlobStorage implements BlobStorage {
       secretAccessKey?: string;
     }
   ) {
+    this.location = `${(options.endpoint || "").replace(/\/+$/, "")}|${bucket}`;
     this.sse = s3EncryptionParams(options.endpoint);
     this.client = new S3Client({
       region: options.region || "auto",
@@ -230,18 +234,25 @@ class FallbackBlobStorage implements BlobStorage {
   put(key: string, data: Buffer, contentType?: string) {
     return this.primary.put(key, data, contentType);
   }
+  /** The other stores, without any that is the same bucket as one already listed. */
+  private distinctOthers(): BlobStorage[] {
+    const seen = [this.primary];
+    for (const store of this.others()) {
+      if (!seen.some((s) => s === store || (s.location && s.location === store.location))) seen.push(store);
+    }
+    return seen.slice(1);
+  }
   async get(key: string): Promise<Buffer | null> {
     const first = await this.primary.get(key);
     if (first) return first;
-    for (const store of this.others()) {
-      if (store === this.primary) continue;
+    for (const store of this.distinctOthers()) {
       const found = await store.get(key).catch(() => null);
       if (found) return found;
     }
     return null;
   }
   async delete(key: string): Promise<void> {
-    const stores = [this.primary, ...this.others().filter((s) => s !== this.primary)];
+    const stores = [this.primary, ...this.distinctOthers()];
     await Promise.all(stores.map((s) => s.delete(key).catch(() => undefined)));
   }
 }

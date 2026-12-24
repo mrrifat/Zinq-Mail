@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# lampiran} other {# lampiran}}",
     "snoozedUntilTime": "Ditunda hingga {time}",
     "reminderSetForTime": "Pengingat diatur untuk {time}",
+    "messageCount": "{count, plural, other {# pesan}}",
     "deletedCountForever": "{count, plural, one {# pesan dihapus selamanya} other {# pesan dihapus selamanya}}",
     "blockSenderName": "Blokir {name}",
     "today": "Hari ini",

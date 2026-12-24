@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# pièce jointe} other {# pièces jointes}}",
     "snoozedUntilTime": "En attente jusqu'à {time}",
     "reminderSetForTime": "Rappel défini pour {time}",
+    "messageCount": "{count, plural, one {# message} other {# messages}}",
     "deletedCountForever": "{count, plural, one {# message supprimé définitivement} other {# messages supprimés définitivement}}",
     "blockSenderName": "Bloquer {name}",
     "today": "Aujourd'hui",

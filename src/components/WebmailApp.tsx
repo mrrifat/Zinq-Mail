@@ -141,6 +141,8 @@ import { addTrustedImageSender, shouldAutoShowImages } from "@/lib/mail/trusted-
 import { combineSearchQuery, type SavedSearch } from "@/lib/mail/search";
 import { GO_TO_KEYS, SHORTCUTS } from "@/lib/mail/shortcuts";
 import { formatChoiceTime, snoozeChoices, toLocalInputValue } from "@/lib/mail/snooze-times";
+import { ActionButton } from "./settings/SettingsUi";
+import { mergeRefreshedList } from "@/lib/mail/list-merge";
 import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
 import { SharedCollabBar, SharedInternalNotes } from "./SharedCollabPanel";
 import type { SharedThreadCollab } from "@/lib/mail/shared-collab";
@@ -1059,17 +1061,9 @@ export function WebmailApp({
         }
         // A background refresh of the same list keeps any older pages the
         // user already loaded with "Load more" instead of dropping them.
-        setMessages((prev) => {
-          if (!sameList || prev.length <= firstPage.length) return firstPage;
-          const ids = new Set(firstPage.map((m) => m.id));
-          const oldest = firstPage[firstPage.length - 1]?.created_at;
-          const older = prev.filter(
-            (m) => !ids.has(m.id) && (!oldest || m.created_at < oldest)
-          );
-          return [...firstPage, ...older];
-        });
+        setMessages((prev) => (sameList ? mergeRefreshedList(prev, firstPage, Boolean(data.nextCursor)) : firstPage));
         setNextCursor((prevCursor) =>
-          sameList && prevCursor && messagesLengthRef.current > firstPage.length
+          sameList && data.nextCursor && prevCursor && messagesLengthRef.current > firstPage.length
             ? prevCursor
             : data.nextCursor || null
         );
@@ -2167,36 +2161,53 @@ export function WebmailApp({
   // Holds the folder the question was asked in, so switching folders drops it.
   const [emptyConfirmFolder, setEmptyConfirmFolder] = useState("");
   const emptyConfirm = emptyConfirmFolder === folder;
-  const [emptying, setEmptying] = useState(false);
+  // The folder being emptied right now: its rows are hidden until the server is done.
+  const [emptyingFolder, setEmptyingFolder] = useState("");
+  const canEmptyFolder =
+    (folder === "trash" || folder === "spam") &&
+    !activeLabelId &&
+    !activeOrgLabelId &&
+    !activeSharedId &&
+    !activeDelegateId;
+  const emptyingHere = canEmptyFolder && emptyingFolder === folder;
+  const folderTotal = counts[folder]?.total ?? messages.length;
   async function emptyCurrentFolder() {
-    if (folder !== "trash" && folder !== "spam") return;
-    setEmptying(true);
+    if (!canEmptyFolder || emptyingFolder) return;
+    const shownIds = messages.map((m) => m.id);
+    setEmptyingFolder(folder);
+    setEmptyConfirmFolder("");
+    setCheckedIds([]);
+    setSelectedId("");
+    setDetail(null);
     try {
       let deleted = 0;
-      // The server removes up to 2000 at a time; keep going until it's empty.
-      for (let round = 0; round < 50; round++) {
+      // The server removes a few hundred at a time; keep going until it's empty.
+      for (;;) {
         const res = await fetch("/api/messages/bulk", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "empty", folder }),
         }).catch(() => null);
-        if (!res || !res.ok) {
-          const err = res ? await res.json().catch(() => null) : null;
-          showToast(err?.error || t("couldNotEmptyThisFolder"));
+        const data = res ? await res.json().catch(() => null) : null;
+        if (!res?.ok || !data) {
+          showToast(data?.error || t("couldNotEmptyThisFolder"));
           break;
         }
-        const data = await res.json();
         deleted += data.deleted || 0;
-        if (!data.remaining || !data.deleted) break;
+        if (!data.remaining) {
+          if (deleted) showToast(t("deletedCountForever", { count: deleted }));
+          break;
+        }
+        if (!data.deleted) {
+          showToast(t("couldNotEmptyThisFolder"));
+          break;
+        }
       }
-      if (deleted) void forgetMessages(messages.map((m) => m.id));
-      if (deleted) showToast(t("deletedCountForever", { count: deleted }));
-      setSelectedId("");
-      setDetail(null);
-      void fetchMessages();
+      if (deleted) void forgetMessages(shownIds);
+      // Whichever folder is open by now, not the one this started in.
+      await fetchMessagesRef.current();
     } finally {
-      setEmptying(false);
-      setEmptyConfirmFolder("");
+      setEmptyingFolder("");
     }
   }
 
@@ -4004,11 +4015,13 @@ export function WebmailApp({
                   </button>
                 ) : (
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className="hidden xl:inline whitespace-nowrap text-[12px] text-[var(--env-muted)] tabular-nums mr-1">
-                    {searchQuery
-                      ? t("lengthResults", { length: filteredMessages.length })
-                      : `${filteredMessages.length} ${filteredMessages.length === 1 ? "message" : "messages"}`}
-                  </span>
+                  {!canEmptyFolder && (
+                    <span className="hidden xl:inline whitespace-nowrap text-[12px] text-[var(--env-muted)] tabular-nums mr-1">
+                      {searchQuery
+                        ? t("lengthResults", { length: filteredMessages.length })
+                        : t("messageCount", { count: filteredMessages.length })}
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={fetchMessages}
@@ -4036,56 +4049,69 @@ export function WebmailApp({
                         <CheckCheck className="h-4 w-4" />
                       </button>
                     )}
-                  {(folder === "trash" || folder === "spam") &&
-                    !activeLabelId &&
-                    !activeOrgLabelId &&
-                    !activeSharedId &&
-                    !activeDelegateId &&
-                    messages.length > 0 &&
-                    (emptyConfirm ? (
-                      <span className="inline-flex items-center gap-1">
-                        <span className="hidden sm:inline text-[12px] text-[var(--env-muted)] whitespace-nowrap">{t("deleteCountForever", { count: counts[folder]?.total ?? messages.length })}</span>
-                        <button
-                          type="button"
-                          disabled={emptying}
-                          onClick={() => void emptyCurrentFolder()}
-                          className="h-7 px-2 rounded-md text-[12.5px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 cursor-pointer whitespace-nowrap"
-                        >
-                          {emptying ? t("deleting") : t("delete")}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={emptying}
-                          onClick={() => setEmptyConfirmFolder("")}
-                          className="h-7 px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-                        >{t("cancel")}</button>
+                  {!canEmptyFolder && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSummarizeInbox()}
+                      className="h-7 w-7 sm:w-auto sm:px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center justify-center cursor-pointer"
+                      title={t("summarize")}
+                      aria-label={t("summarize")}
+                    >
+                      <FileText className="h-4 w-4 sm:hidden" />
+                      <span className="hidden sm:inline">
+                        {loadingSummary ? t("summarizing") : t("summarize")}
                       </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setEmptyConfirmFolder(folder)}
-                        className="h-7 px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                        title={folder === "trash" ? t("deleteEverythingInTrashForever") : t("deleteEverythingInSpamForever")}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        <span className="hidden sm:inline">{folder === "trash" ? t("emptyTrash") : t("emptySpam")}</span>
-                      </button>
-                    ))}
-                  <button
-                    type="button"
-                    onClick={() => void handleSummarizeInbox()}
-                    className="h-7 w-7 sm:w-auto sm:px-2 rounded-md text-[12.5px] font-medium text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] inline-flex items-center justify-center cursor-pointer"
-                    title={t("summarize")}
-                    aria-label={t("summarize")}
-                  >
-                    <FileText className="h-4 w-4 sm:hidden" />
-                    <span className="hidden sm:inline">
-                      {loadingSummary ? t("summarizing") : t("summarize")}
-                    </span>
-                  </button>
+                    </button>
+                  )}
                 </div>
                 )}
               </div>
+
+              {/* Its own row: the header has no room for the question in a narrow list. */}
+              {canEmptyFolder && (messages.length > 0 || emptyingHere) && (
+                <div className="mx-3 mb-1.5 flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-2 text-[12.5px]">
+                  {emptyingHere ? (
+                    <span role="status" className="inline-flex items-center gap-2 text-[var(--env-muted)]">
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden />
+                      {t("deleting")}
+                    </span>
+                  ) : emptyConfirm ? (
+                    <>
+                      <span className="min-w-0 font-medium">{t("deleteCountForever", { count: folderTotal })}</span>
+                      <span className="ml-auto inline-flex items-center gap-1.5">
+                        <ActionButton variant="ghost" size="sm" onClick={() => setEmptyConfirmFolder("")}>
+                          {t("cancel")}
+                        </ActionButton>
+                        <ActionButton
+                          variant="destructive"
+                          size="sm"
+                          disabled={Boolean(emptyingFolder)}
+                          onClick={() => void emptyCurrentFolder()}
+                        >
+                          {t("delete")}
+                        </ActionButton>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="min-w-0 text-[var(--env-muted)] tabular-nums">
+                        {searchQuery
+                          ? t("lengthResults", { length: filteredMessages.length })
+                          : t("messageCount", { count: listFilter === "all" ? folderTotal : filteredMessages.length })}
+                      </span>
+                      <ActionButton
+                        size="sm"
+                        className="ml-auto"
+                        onClick={() => setEmptyConfirmFolder(folder)}
+                        title={folder === "trash" ? t("deleteEverythingInTrashForever") : t("deleteEverythingInSpamForever")}
+                      >
+                        <Trash2 strokeWidth={1.75} />
+                        {folder === "trash" ? t("emptyTrash") : t("emptySpam")}
+                      </ActionButton>
+                    </>
+                  )}
+                </div>
+              )}
 
               {folder === "screener" && !activeLabelId && !activeOrgLabelId && !activeSharedId && !activeDelegateId && (
                 <div className="mx-4 mb-2 flex items-start gap-3 rounded-lg border border-[var(--env-card-border)] px-3 py-2.5 text-[12.5px]">
@@ -4415,7 +4441,7 @@ export function WebmailApp({
                       ))}
                     </div>
                   )
-                ) : loadingList && messages.length === 0 ? (
+                ) : emptyingHere ? null : loadingList && messages.length === 0 ? (
                   <div aria-hidden className="divide-y divide-[var(--env-card-border)]">
                     {[0, 1, 2, 3, 4, 5].map((i) => (
                       <div key={i} className="px-4 py-3.5 flex gap-3 animate-pulse">
