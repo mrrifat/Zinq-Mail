@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { renderSystemEmail } from "../mail/system-email";
+import { sendSystemEmail } from "../mail/system-email";
 import { getEmailTranslator, resolveEmailLocale } from "../mail/email-i18n";
 import type { Locale } from "../../i18n/locales";
 import type { DatabaseSync } from "node:sqlite";
@@ -132,63 +132,24 @@ export async function sendInviteEmail(input: {
   brand?: { name: string; logoUrl: string };
   locale?: Locale;
 }): Promise<{ sent: boolean; error?: string }> {
-  const domain = (
-    process.env.ZINQ_SYSTEM_MAIL_DOMAIN ||
-    process.env.ZINQ_DEFAULT_DOMAIN ||
-    "zinqmail.com"
-  ).trim();
   const locale = resolveEmailLocale(input.locale);
   const t = getEmailTranslator(locale);
-  const fromEmail = `no-reply@${domain}`;
-  const subject = t("invite.subject", { orgName: input.orgName });
-  const textBody = [
-    t("invite.greeting", { name: input.recipientName }),
-    "",
-    t("invite.invited", { inviterName: input.inviterName, orgName: input.orgName }),
-    t("invite.newAddressText", { mailboxEmail: input.mailboxEmail }),
-    "",
-    t("invite.activateText"),
-    input.inviteUrl,
-    "",
-    t("invite.ignoreText"),
-    "",
-    "Zinq Mail",
-  ].join("\n");
-
-  const { html: htmlBody } = renderSystemEmail({
+  const sent = await sendSystemEmail({
     locale,
-    subject,
+    to: input.personalEmail,
+    subject: t("invite.subject", { orgName: input.orgName }),
+    heading: t("invite.heading", { orgName: input.orgName }),
     brand: input.brand,
     paragraphs: [
-      t("invite.greeting", { name: input.recipientName }),
-      t("invite.invitedHtml", { inviterName: input.inviterName, orgName: input.orgName, mailboxEmail: input.mailboxEmail }),
+      `${t("invite.greeting", { name: input.recipientName })}\n${t("invite.invited", { inviterName: input.inviterName, orgName: input.orgName })}`,
+      t("invite.next"),
     ],
+    facts: [[t("invite.factAddress"), input.mailboxEmail]],
+    preview: t("invite.invited", { inviterName: input.inviterName, orgName: input.orgName }),
     action: { label: t("invite.action"), url: input.inviteUrl },
-    footnote: t("invite.footnote", { url: input.inviteUrl }),
+    showLink: true,
+    footnote: t("invite.expires"),
     sentBecause: t("invite.sentBecause", { inviterName: input.inviterName }),
   });
-  try {
-    const { deliverViaTransport } = await import("../mail/outbound-queue");
-    const id = crypto.randomUUID();
-    await deliverViaTransport({
-      fromEmail,
-      fromName: "Zinq Mail",
-      to: [input.personalEmail],
-      cc: [],
-      bcc: [],
-      recipients: [input.personalEmail],
-      subject,
-      textBody,
-      htmlBody,
-      messageIdHeader: `<${id}@zinq-invite>`,
-      inReplyTo: "",
-      attachments: [],
-    });
-    return { sent: true };
-  } catch (err) {
-    return {
-      sent: false,
-      error: err instanceof Error ? err.message : "Failed to send invite email",
-    };
-  }
+  return sent ? { sent: true } : { sent: false, error: "Failed to send invite email" };
 }

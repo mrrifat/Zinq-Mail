@@ -299,12 +299,29 @@ export function ensureLinkedImagesVisible(html: string): string {
   });
 }
 
+/**
+ * Zinq Mail's own emails (system-email.ts) bring their dark colours along. They
+ * follow the app's theme here, not the computer's, and blend into the reading
+ * pane instead of sitting on their own page colour.
+ */
+export function isZinqSystemEmail(html: string): boolean {
+  // Anything written around it (a reply, a signature) means it needs the normal treatment.
+  const outside = html
+    .replace(/<(head|style)\b[\s\S]*?<\/\1>/gi, "")
+    .replace(/<div class="zq-sys"[\s\S]*<!--\/zq-sys-->/, "");
+  return html.includes('<div class="zq-sys"') && html.includes("<!--/zq-sys-->") && !outside.replace(/<[^>]*>/g, "").trim();
+}
+
 export function buildEmailSrcDoc(
-  bodyHtml: string,
+  rawBodyHtml: string,
   isDark: boolean,
   showRemote: boolean,
   themeId?: ThemeId
 ): string {
+  const isSystem = isZinqSystemEmail(rawBodyHtml);
+  const bodyHtml = rawBodyHtml.includes('<div class="zq-sys"')
+    ? rawBodyHtml.replace(/@media \(prefers-color-scheme: dark\)/g, isSystem && isDark ? "@media all" : "@media not all")
+    : rawBodyHtml;
   const hasOwnBg = hasExplicitBackground(bodyHtml);
   const useDarkSurface = isDark && !hasOwnBg;
   const textColor = useDarkSurface ? "#e2e8f0" : "#1e293b";
@@ -314,7 +331,7 @@ export function buildEmailSrcDoc(
     ? "rgba(255,255,255,0.08)"
     : "rgba(15,23,42,0.06)";
   const bodySurface =
-    isDark && hasOwnBg
+    isDark && hasOwnBg && !isSystem
       ? "background: #ffffff; border-radius: 10px; padding: 12px;"
       : "background: transparent; padding: 0;";
   const ctaBg = useDarkSurface ? "#e2e8f0" : "#1f2937";
@@ -390,6 +407,7 @@ export function buildEmailSrcDoc(
   }
   img { max-width: 100% !important; height: auto !important; border-radius: 8px; }
   table img { border-radius: 0; }
+  ${isSystem ? ".zq-sys { background: transparent !important; padding: 4px 0 !important; }" : ""}
   .zq-img-link-fallback {
     display: ${showRemote ? "none" : "inline"};
     color: ${linkColor};

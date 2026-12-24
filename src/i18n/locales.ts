@@ -42,3 +42,12 @@ export function pickLocale(acceptLanguage: string | null | undefined): Locale {
   }
   return DEFAULT_LOCALE;
 }
+
+/** The language someone is signing up in: the one they picked, or their browser's. */
+export function signupLocale(req: {
+  cookies: { get(name: string): { value: string } | undefined };
+  headers: { get(name: string): string | null };
+}): Locale {
+  const picked = req.cookies.get(LOCALE_COOKIE)?.value;
+  return isLocale(picked) ? picked : pickLocale(req.headers.get("accept-language"));
+}

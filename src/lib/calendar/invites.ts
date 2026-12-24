@@ -2,7 +2,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { getEmailTranslator, getUserEmailLocale } from "../mail/email-i18n";
 import type { SendMailInput } from "../mail/sender";
-import { escapeHtml } from "../mail/system-email";
+import { escapeHtml, renderSystemEmail } from "../mail/system-email";
 import {
   eventBlocks,
   finishCalendar,
@@ -99,19 +99,25 @@ export async function emailGuests(
   ];
   const outro = kind === "cancelled" ? "" : t("calendar.howToAnswer");
   const text = [intro, facts.map(([k, v]) => `${k}: ${v}`).join("\n"), kind === "cancelled" ? "" : info.notes, outro].filter(Boolean).join("\n\n");
-  const html = [
-    `<p>${escapeHtml(intro)}</p>`,
-    `<p>${facts.map(([k, v]) => `<strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}`).join("<br>")}</p>`,
-    info.notes && kind !== "cancelled" ? `<p>${escapeHtml(info.notes).replace(/\n/g, "<br>")}</p>` : "",
-    outro ? `<p>${escapeHtml(outro)}</p>` : "",
-  ].join("");
+  const subject = t(`calendar.${kind}Subject`, { title: info.title, when: info.when });
+  const { html } = renderSystemEmail({
+    locale,
+    subject,
+    heading: info.title,
+    paragraphs: [intro, ...(info.notes && kind !== "cancelled" ? [info.notes] : [])],
+    facts,
+    footnote: outro || undefined,
+    // It goes out as the organizer, so their name is at the top, not ours.
+    brand: { name, logoUrl: "" },
+    hideZinq: true,
+  });
   try {
     const result = await send({
       senderUserId: organizer.id,
       fromEmail: organizer.email,
       fromName: organizer.name,
       to: guests,
-      subject: t(`calendar.${kind}Subject`, { title: info.title, when: info.when }),
+      subject,
       textBody: text,
       htmlBody: html,
       attachments: [calendarAttachment(file, method)],

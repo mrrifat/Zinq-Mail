@@ -1,3 +1,4 @@
+import { signupLocale } from "@/i18n/locales";
 import { isHttps, keepOtherAccounts } from "@/lib/security/login-flow";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -211,7 +212,7 @@ export async function POST(req: NextRequest) {
   );
 
   createDefaultLabelsForUser(db, userId, { orgId });
-  seedWelcomeMessages(db, userId, primaryEmail, parsed.data.name, chosenDomain, "member");
+  seedWelcomeMessages(db, userId, primaryEmail, parsed.data.name, chosenDomain, "member", signupLocale(req));
 
   // Hold the same name on the other free domain for this user. It receives
   // nothing and can't be sent from until a paid upgrade switches it on.

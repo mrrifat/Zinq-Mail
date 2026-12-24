@@ -8,7 +8,8 @@ import {
   createForwardingCode,
 } from "@/lib/settings/forwarding";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { sendEmail } from "@/lib/mail/sender";
+import { sendSystemEmail } from "@/lib/mail/system-email";
+import { getEmailTranslator, getUserEmailLocale } from "@/lib/mail/email-i18n";
 
 const requestSchema = z.object({
   forwardTo: z.string().email().max(254),
@@ -53,18 +54,22 @@ export async function POST(req: NextRequest) {
   // the code is confirmed (PUT).
   const code = createForwardingCode(user.id, parsed.data.forwardTo.trim());
 
-  try {
-    await sendEmail({
-      senderUserId: user.id,
-      fromEmail: user.email,
-      fromName: user.name,
-      to: [parsed.data.forwardTo.trim()],
-      subject: "Verify email forwarding from Zinq Mail",
-      textBody: `Your Zinq Mail forwarding verification code is: ${code}\n\nEnter this code in Settings > Forwarding to activate forwarding.`,
-      htmlBody: `<p>Your Zinq Mail forwarding verification code is: <strong>${code}</strong></p><p>Enter this code in Settings &rarr; Forwarding to activate forwarding.</p>`,
-    });
-  } catch {
-    // Even if outbound relay is unconfigured in local dev, code is issued cleanly
+  const locale = getUserEmailLocale(getDb(), user.id);
+  const t = getEmailTranslator(locale);
+  const sent = await sendSystemEmail({
+    locale,
+    to: parsed.data.forwardTo.trim(),
+    fallbackDomain: user.email.split("@")[1],
+    subject: t("forwardingCode.subject", { code }),
+    heading: t("forwardingCode.heading"),
+    paragraphs: [t("forwardingCode.body", { email: user.email }), t("forwardingCode.next")],
+    code,
+    footnote: t("forwardingCode.footnote"),
+    sentBecause: t("forwardingCode.sentBecause", { email: user.email }),
+  });
+  // In local development there is often no relay; the code is in devHint then.
+  if (!sent && process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "We couldn't send the code. Please try again in a few minutes." }, { status: 502 });
   }
 
   return NextResponse.json({

@@ -192,6 +192,7 @@ function tellReferrer(db: DatabaseSync, userId: string, plan: RewardPlan) {
       to,
       subject: t("referral.earnedSubject"),
       paragraphs: [t("referral.earnedIntro"), how[plan]],
+      sentBecause: t("referral.sentBecause"),
       action: { label: t("referral.action"), url: `${webmailUrl()}/settings?tab=account` },
     }).catch(() => false);
   } catch (err) {

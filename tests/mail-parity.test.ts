@@ -43,6 +43,7 @@ function addMessage(adapter: SqliteAdapter, id: string, userId: string, threadId
 
 test("new mailboxes get one welcome, and admins also get domain setup steps", () => {
   const { db } = setup();
+  db.exec("UPDATE domains SET verified = 0");
   seedWelcomeMessages(db, "u1", "maya@acme.test", "Maya", "acme.test", "owner");
   seedWelcomeMessages(db, "u1", "maya@acme.test", "Maya", "acme.test", "owner");
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM messages WHERE user_id = 'u1'").get() as { n: number }).n, 2);
@@ -584,20 +585,20 @@ test("announcement mail: reaches the right people once, in the branded layout", 
   const mail = renderSystemEmail({ to: "a@b.c", subject: "s", paragraphs: ["<script>x</script>"], action: { label: "Open", url: "https://x.test/?a=1&b=2" } });
   assert.ok(!mail.html.includes("<script>"));
   assert.match(mail.html, /background:#C94A1E/);
-  assert.match(mail.html, /icon-192\.png/);
+  assert.match(mail.html, /zinq-mark-96\.png/);
 });
 
 import { buildLoginAlert } from "../src/lib/security/login-alerts";
 
 test("every email Zinq Mail sends itself uses the branded layout", () => {
   const alert = buildLoginAlert({ email: "maya@acme.test", ip: "203.0.113.9", userAgent: "<b>agent</b>", when: new Date("2026-12-14T10:00:00Z"), appUrl: "https://app.zinq.test/" });
-  assert.match(alert.html, /icon-192\.png/);
+  assert.match(alert.html, /zinq-mark-96\.png/);
   assert.match(alert.html, /203\.0\.113\.9/);
   assert.ok(!alert.html.includes("<b>agent</b>"));
   const code = renderSystemEmail({ subject: "s", paragraphs: ["Hi, your code is", "It expires in 15 minutes."], code: "482913" });
   assert.match(code.html, /482913/);
   assert.match(code.text, /482913/);
-  assert.ok(code.html.indexOf("482913") < code.html.indexOf("It expires"));
+  assert.ok(code.html.indexOf("482913") < code.html.lastIndexOf("It expires"));
 });
 
 import { siteHintNext, siteHintStart } from "../src/lib/security/signed-in-hint";
@@ -650,4 +651,55 @@ test("booking page: repeating events keep their time busy every time they happen
   assert.ok(url.includes("dates=20261221T100000Z%2F20261221T103000Z"));
   const ics = bookingIcs("Intro, call", "2026-12-21T10:00:00.000Z", "2026-12-21T10:30:00.000Z", "Line one\nLine two");
   assert.ok(ics.includes("DTSTART:20261221T100000Z") && ics.includes("SUMMARY:Intro\\, call") && ics.includes("DESCRIPTION:Line one\\nLine two"));
+});
+
+import { buildEmailSrcDoc, isZinqSystemEmail } from "../src/components/EmailBody";
+import { buildBounceBodies, explainBounce } from "../src/lib/mail/bounce-notice";
+import { emailDocument } from "../src/lib/mail/system-email";
+
+test("our own emails follow the reader's theme, and only when nothing is written around them", () => {
+  const { html } = renderSystemEmail({ subject: "Hello", paragraphs: ["Text"] });
+  const dark = buildEmailSrcDoc(html, true, true);
+  assert.match(dark, /@media all\{/);
+  assert.ok(!dark.includes("background: #ffffff; border-radius: 10px"), "no white frame around it");
+  assert.match(buildEmailSrcDoc(html, false, true), /@media not all\{/);
+  assert.ok(isZinqSystemEmail(emailDocument(html)), "also when it came back from outside as a full page");
+  const reply = `<p>See below</p><blockquote>${html}</blockquote>`;
+  assert.ok(!isZinqSystemEmail(reply));
+  assert.match(buildEmailSrcDoc(reply, true, true), /@media not all\{/);
+});
+
+test("every email has a title, a preview line, a reason and a text version with the link", () => {
+  const url = "https://x.test/a?b=1&c=2";
+  const mail = renderSystemEmail({ subject: "Reset it", heading: "Choose a new password", paragraphs: ["Hi"], action: { label: "Reset", url }, showLink: true, sentBecause: "Because." });
+  assert.match(mail.html, /<h1[^>]*>Choose a new password<\/h1>/);
+  assert.equal(mail.html.split("https://x.test/a?b=1&amp;c=2").length - 1, 3, "button, visible link and its target");
+  assert.ok(mail.text.includes(url) && mail.text.includes("Because."));
+  const plain = renderSystemEmail({ subject: "Booked", paragraphs: ["p"], hideZinq: true, brand: { name: "Biz", logoUrl: "" } });
+  assert.ok(!/Zinq Mail|zinqmail/.test(plain.text) && !/>[^<]*Zinq Mail/.test(plain.html));
+});
+
+test("the welcome fits the person: free sign-up, team member, or someone who still has a domain to connect", () => {
+  const { db } = setup();
+  const add = db.prepare("INSERT INTO users (id, email, name, password_hash, domain_id, org_id, storage_quota_bytes) VALUES (?, ?, 'P', 'x', 'd1', ?, 1073741824)");
+  add.run("wf", "f@zinqmail.app", FREE_ORG_ID);
+  add.run("wm", "wm@acme.test", "o1");
+  add.run("wa", "wa@acme.test", "o1");
+  seedWelcomeMessages(db, "wf", "f@zinqmail.app", "P", "zinqmail.app", "member", "es");
+  seedWelcomeMessages(db, "wm", "wm@acme.test", "P", "acme.test", "member");
+  seedWelcomeMessages(db, "wa", "wa@acme.test", "P", "acme.test", "admin");
+  const texts = (id: string) => (db.prepare("SELECT text_body FROM messages WHERE user_id = ?").all(id) as Array<{ text_body: string }>).map((r) => r.text_body);
+  assert.ok(!/organi[sz]ation|your team set up/i.test(texts("wf")[0]), "nobody set a free address up for them");
+  assert.match(texts("wf")[0], /1 GB/);
+  assert.match(texts("wm")[0], /team set up this address/);
+  assert.equal(texts("wa").length, 1, "no domain steps once the domain works");
+  assert.match(texts("wa")[0], /Invite your team/);
+});
+
+test("a delivery notice keeps the technical details, escaped", () => {
+  const input = { senderUserId: "u", fromEmail: "a@b.test", recipient: "x@y.test", subject: "<b>Hi</b>", smtpCode: 550, diagnostic: "no such user <x>" };
+  const { html, text } = buildBounceBodies(input, explainBounce({ smtpCode: 550, message: "no such user", recipient: "x@y.test" }));
+  assert.match(html, /Address not found/);
+  assert.ok(html.includes("no such user &lt;x&gt;") && !html.includes("<b>Hi</b>"));
+  assert.match(text, /Technical details[\s\S]*Recipient: x@y\.test/);
 });

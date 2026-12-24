@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { renderSystemEmail } from "./system-email";
 import type { DatabaseSync } from "node:sqlite";
 import type { BlobStorage } from "../storage/blob";
 
@@ -190,22 +191,15 @@ export function protectedNotice(input: {
 }): { text: string; html: string } {
   const who = input.fromName ? `${input.fromName} (${input.fromEmail})` : input.fromEmail;
   const until = new Date(input.expiresAt).toUTCString().replace(/:\d\d GMT$/, " UTC");
-  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const text = [
-    `${who} sent you a password-protected email.`,
-    "",
-    `Open it here: ${input.link}`,
-    input.hint ? `Password hint: ${input.hint}` : "",
-    "",
-    `Ask the sender for the password. The link works until ${until}.`,
-  ]
-    .filter((l, i, a) => l || (a[i - 1] ?? "x") !== "")
-    .join("\n");
-  const html =
-    `<div style="font-family:system-ui,-apple-system,sans-serif;line-height:1.6;color:#111827">` +
-    `<p>${esc(who)} sent you a password-protected email.</p>` +
-    `<p><a href="${esc(input.link)}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#C94A1E;color:#fff;text-decoration:none;font-weight:600">Open the email</a></p>` +
-    (input.hint ? `<p style="color:#4b5563">Password hint: ${esc(input.hint)}</p>` : "") +
-    `<p style="color:#6b7280;font-size:13px">Ask the sender for the password. The link works until ${esc(until)}.</p></div>`;
-  return { text, html };
+  return renderSystemEmail({
+    subject: `${who} sent you a password-protected email`,
+    heading: "You have a password-protected email",
+    paragraphs: [`${who} sent you a password-protected email.`, "Ask the sender for the password, then open the email with the button below."],
+    facts: [...(input.hint ? ([["Password hint", input.hint]] as Array<[string, string]>) : []), ["Works until", until]],
+    action: { label: "Open the email", url: input.link },
+    showLink: true,
+    // It goes out as the sender, so their name is at the top, not ours.
+    brand: { name: input.fromName || input.fromEmail, logoUrl: "" },
+    hideZinq: true,
+  });
 }

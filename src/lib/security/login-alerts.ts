@@ -1,9 +1,10 @@
 import crypto from "node:crypto";
-import { renderSystemEmail } from "../mail/system-email";
-import { getEmailTranslator, resolveEmailLocale } from "../mail/email-i18n";
+import { emailDocument, renderSystemEmail, webmailUrl } from "../mail/system-email";
+import { formatEmailDate, getEmailTranslator, resolveEmailLocale } from "../mail/email-i18n";
 import type { Locale } from "../../i18n/locales";
 import type { DatabaseSync } from "node:sqlite";
 import { allocateImapUid, notifyMailboxChange } from "../mail/imap-store";
+import { isValidTimezone } from "../calendar/timezones";
 import { getUserPreferences } from "../settings/preferences";
 import { logSecurityEvent } from "./events";
 import { describeUserAgent } from "./user-agent";
@@ -50,35 +51,21 @@ function fromAddress(): string {
   return `security-noreply@${domain}`;
 }
 
-function formatWhen(d: Date): string {
-  return d.toUTCString().replace("GMT", "UTC");
+/** The person's own time zone when they picked one, always with its name. */
+function formatWhen(d: Date, locale: Locale, timezone?: string): string {
+  const zone = timezone && isValidTimezone(timezone) ? timezone : "UTC";
+  return formatEmailDate(d, locale, { dateStyle: "full", timeStyle: "short", timeZone: zone }) + ` (${zone.replace(/_/g, " ")})`;
 }
 
-export function buildLoginAlert(input: { email: string; ip: string; userAgent: string; when: Date; appUrl: string; locale?: Locale }) {
+export function buildLoginAlert(input: { email: string; ip: string; userAgent: string; when: Date; appUrl: string; locale?: Locale; timezone?: string }) {
   const locale = resolveEmailLocale(input.locale);
   const t = getEmailTranslator(locale);
   const device = describeUserAgent(input.userAgent);
-  const ip = input.ip || t("loginAlert.ipUnknown");
-  const when = formatWhen(input.when);
   const subject = t("loginAlert.subject", { email: input.email });
-  const text = [
-    t("loginAlert.intro", { email: input.email }),
-    "",
-    `${t("loginAlert.device")}: ${device}`,
-    `${t("loginAlert.ipAddress")}: ${ip}`,
-    `${t("loginAlert.time")}: ${when}`,
-    "",
-    t("loginAlert.ifYou"),
-    "",
-    t("loginAlert.ifNotYouText"),
-    input.appUrl.replace(/\/+$/, ""),
-    t("loginAlert.ifNotYou2fa"),
-    "",
-    t("loginAlert.signOff"),
-  ].join("\n");
-  const { html } = renderSystemEmail({
+  const { text, html } = renderSystemEmail({
     locale,
     subject,
+    heading: t("loginAlert.heading"),
     paragraphs: [
       t("loginAlert.intro", { email: input.email }),
       t("loginAlert.ifYou"),
@@ -86,10 +73,10 @@ export function buildLoginAlert(input: { email: string; ip: string; userAgent: s
     ],
     facts: [
       [t("loginAlert.device"), device],
-      [t("loginAlert.ipAddress"), ip],
-      [t("loginAlert.time"), when],
+      [t("loginAlert.ipAddress"), input.ip || t("loginAlert.ipUnknown")],
+      [t("loginAlert.time"), formatWhen(input.when, locale, input.timezone)],
     ],
-    action: { label: t("loginAlert.action"), url: `${input.appUrl.replace(/\/+$/, "")}/settings?section=security` },
+    action: { label: t("loginAlert.action"), url: `${input.appUrl.replace(/\/+$/, "")}/settings?tab=security` },
     sentBecause: t("loginAlert.sentBecause", { email: input.email }),
   });
   return { subject, text, html, device };
@@ -121,7 +108,7 @@ function deliverToInbox(db: DatabaseSync, userId: string, email: string, alert: 
   notifyMailboxChange(userId, "inbox");
 }
 
-async function deliverToRecoveryEmail(to: string, alert: { subject: string; text: string; html: string }) {
+async function deliverToRecoveryEmail(to: string, alert: { subject: string; text: string; html: string }, locale: Locale) {
   const { deliverViaTransport } = await import("../mail/outbound-queue");
   const id = crypto.randomUUID();
   await deliverViaTransport({
@@ -133,7 +120,7 @@ async function deliverToRecoveryEmail(to: string, alert: { subject: string; text
     recipients: [to],
     subject: alert.subject,
     textBody: alert.text,
-    htmlBody: alert.html,
+    htmlBody: emailDocument(alert.html, locale),
     messageIdHeader: `<${id}@zinq-security>`,
     inReplyTo: "",
     attachments: [],
@@ -166,8 +153,7 @@ export async function maybeSendLoginAlert(
 
     const locale = resolveEmailLocale(prefs.language);
     const t = getEmailTranslator(locale);
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://mail.zinqmail.com";
-    const alert = buildLoginAlert({ email: user.email, ip: meta.ip, userAgent: meta.userAgent, when: new Date(), appUrl, locale });
+    const alert = buildLoginAlert({ email: user.email, ip: meta.ip, userAgent: meta.userAgent, when: new Date(), appUrl: webmailUrl(), locale, timezone: prefs.timezone });
     deliverToInbox(db, user.id, user.email, alert);
 
     try {
@@ -184,7 +170,7 @@ export async function maybeSendLoginAlert(
 
     const recovery = (prefs.recoveryEmail || "").trim();
     if (recovery && recovery.toLowerCase() !== user.email.toLowerCase() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recovery)) {
-      deliverToRecoveryEmail(recovery, alert).catch((err) =>
+      deliverToRecoveryEmail(recovery, alert, locale).catch((err) =>
         console.warn("[login-alert] recovery email not sent:", err instanceof Error ? err.message : err)
       );
     }

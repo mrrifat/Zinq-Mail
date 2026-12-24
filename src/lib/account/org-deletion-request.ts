@@ -97,6 +97,7 @@ export async function requestOrgDeletion(
           t("orgDeletion.deletedBody", { email: by.email, name: org.name }),
           t("orgDeletion.deletedNext"),
         ],
+        sentBecause: t("orgDeletion.sentBecause", { name: org.name }),
       });
       if (sent) emailed++;
     }
@@ -140,6 +141,7 @@ export async function requestOrgDeletion(
           : t("orgDeletion.scheduledCancelStaff"),
       ],
       action: by.kind === "owner" ? { label: t("orgDeletion.action"), url: `${webmailUrl()}/admin` } : undefined,
+      sentBecause: t("orgDeletion.sentBecause", { name: org.name }),
     });
     if (sent) emailed++;
   }

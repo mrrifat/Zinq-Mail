@@ -119,6 +119,7 @@ const billingUrl = () => `${webmailUrl()}/admin?billing=open`;
 function orgEmail(kind: OrgNoticeKind, name: string, dateMs: number | null, locale: Locale = "en"): Omit<SystemEmail, "to"> {
   const t = getEmailTranslator(locale);
   const d = dateMs ? niceDate(dateMs, locale) : "";
+  const sentBecause = t("billing.orgSentBecause", { name });
   switch (kind) {
     case "trial_ends_soon":
       return {
@@ -129,6 +130,7 @@ function orgEmail(kind: OrgNoticeKind, name: string, dateMs: number | null, loca
           t("billing.trialEndsSoonNext"),
         ],
         action: { label: t("billing.choosePlan"), url: billingUrl() },
+        sentBecause,
       };
     case "trial_ended":
       return {
@@ -139,6 +141,7 @@ function orgEmail(kind: OrgNoticeKind, name: string, dateMs: number | null, loca
           t("billing.trialEndedNext"),
         ],
         action: { label: t("billing.choosePlan"), url: billingUrl() },
+        sentBecause,
       };
     case "payment_failed":
       return {
@@ -149,6 +152,7 @@ function orgEmail(kind: OrgNoticeKind, name: string, dateMs: number | null, loca
           t("billing.paymentFailedNext"),
         ],
         action: { label: t("billing.updatePayment"), url: billingUrl() },
+        sentBecause,
       };
     case "once_ends_14d":
     case "once_ends_3d":
@@ -160,6 +164,7 @@ function orgEmail(kind: OrgNoticeKind, name: string, dateMs: number | null, loca
           t("billing.onceEndsNext"),
         ],
         action: { label: t("billing.renew"), url: billingUrl() },
+        sentBecause,
       };
     case "canceled":
       return {
@@ -174,7 +179,8 @@ function orgEmail(kind: OrgNoticeKind, name: string, dateMs: number | null, loca
               t("billing.canceledBodyNow", { name }),
               t("billing.canceledNextNow"),
             ],
-        action: { label: t("billing.billingAction"), url: billingUrl() },
+        action: { label: t("billing.openBilling"), url: billingUrl() },
+        sentBecause,
       };
   }
 }
@@ -204,16 +210,25 @@ function orgUpgradeEmail(db: DatabaseSync, orgId: string, planId: PlanId, locale
 
 function personalEmail(kind: "personal_activated" | "payment_failed" | "canceled", dateMs: number | null, locale: Locale = "en"): Omit<SystemEmail, "to"> {
   const t = getEmailTranslator(locale);
-  const url = `${webmailUrl()}/`;
+  // Payment and cancelling for Personal live on this page.
+  const planUrl = `${webmailUrl()}/settings?tab=addresses`;
   if (kind === "personal_activated") {
     return {
       locale,
       subject: t("billing.personalActiveSubject"),
       paragraphs: [
         t("billing.personalActiveBody"),
-        t("billing.personalActiveLimits"),
+        t("billing.personalActiveNow"),
       ],
-      action: { label: t("billing.personalActiveAction"), url: `${url}settings?tab=addresses&personal=success` },
+      bullets: [
+        t("billing.personalGetStorage"),
+        t("billing.personalGetAddresses"),
+        t("billing.personalGetAliases"),
+        t("billing.personalGetAttachments"),
+        t("billing.personalGetFooter"),
+        t("billing.personalGetSupport"),
+      ],
+      action: { label: t("billing.personalActiveAction"), url: `${planUrl}&personal=success` },
       footnote: t("billing.creemReceiptFootnote"),
       sentBecause: t("billing.personalActiveSentBecause"),
     };
@@ -224,9 +239,10 @@ function personalEmail(kind: "personal_activated" | "payment_failed" | "canceled
       subject: t("billing.personalFailedSubject"),
       paragraphs: [
         t("billing.personalFailedBody"),
-        t("billing.personalFailedNext"),
+        t("billing.personalFailedKeep"),
       ],
-      action: { label: t("billing.updatePayment"), url },
+      action: { label: t("billing.updatePayment"), url: planUrl },
+      sentBecause: t("billing.personalSentBecause"),
     };
   }
   return {
@@ -235,7 +251,8 @@ function personalEmail(kind: "personal_activated" | "payment_failed" | "canceled
     paragraphs: dateMs && dateMs > Date.now()
       ? [t("billing.personalCanceledUntil", { date: niceDate(dateMs, locale) })]
       : [t("billing.personalCanceledNow")],
-    action: { label: t("billing.accountSettings"), url },
+    action: { label: t("billing.accountSettings"), url: planUrl },
+    sentBecause: t("billing.personalSentBecause"),
   };
 }
 

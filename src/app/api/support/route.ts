@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { searchDocs } from "@/lib/docs/search";
-import { escapeHtml } from "@/lib/mail/system-email";
+import { renderSystemEmail } from "@/lib/mail/system-email";
 import { getIndividualTierById } from "@/lib/free/personal";
 import { getUserPreferences } from "@/lib/settings/preferences";
 
@@ -67,12 +67,13 @@ export async function POST(req: NextRequest) {
     ["Plan", plan],
     ["Browser", (browser || req.headers.get("user-agent") || "").slice(0, 400)],
   ];
-  const text = `${message}\n\n--\n${facts.map(([k, v]) => `${k}: ${v}`).join("\n")}`;
-  const html = `<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111827">
-<p style="white-space:pre-wrap">${escapeHtml(message)}</p>
-<table style="margin-top:16px;font-size:12px;color:#4B5563;border-top:1px solid #E5E7EB;padding-top:8px">
-${facts.map(([k, v]) => `<tr><td style="padding-right:12px">${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join("")}
-</table></div>`;
+  const { text, html } = renderSystemEmail({
+    subject,
+    paragraphs: [message],
+    details: { title: "Account", rows: facts },
+    replyTo,
+    sentBecause: "Sent from the support form in Zinq Mail. Reply to answer them.",
+  });
 
   let attachment: { filename: string; content: Buffer; contentType: string } | null = null;
   if (screenshot) {

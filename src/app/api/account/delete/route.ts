@@ -127,7 +127,9 @@ export async function POST(req: NextRequest) {
         t("accountDeletion.changeMind"),
       ],
       action: { label: t("accountDeletion.action"), url: `${webmailUrl()}/account/cancel-deletion?token=${cancelToken}` },
+      showLink: true,
       footnote: t("accountDeletion.footnote"),
+      sentBecause: t("accountDeletion.sentBecause", { email: user.email }),
     });
   }
 

@@ -84,7 +84,9 @@ export function saveUnclaimedPurchase(
       t("unclaimed.body3"),
     ],
     action: { label: t("unclaimed.action"), url: claimUrl(token) },
+    showLink: true,
     footnote: t("unclaimed.footnote"),
+    sentBecause: t("unclaimed.sentBecause"),
   }).catch(() => false);
 }
 

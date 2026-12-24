@@ -112,7 +112,7 @@ test("welcome mail: domain setup steps go only to owners and admins", () => {
   db.prepare("INSERT INTO organisations (id, name, slug) VALUES ('org-w', 'W', 'org-w')").run();
   db.prepare(
     `INSERT INTO domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, verified, org_id)
-     VALUES ('d-w', 'example.test', 'zinq', 'pub', 'priv', 1, 'org-w')`
+     VALUES ('d-w', 'example.test', 'zinq', 'pub', 'priv', 0, 'org-w')`
   ).run();
   for (const [id, role] of [["w-member", "member"], ["w-admin", "admin"]]) {
     db.prepare(

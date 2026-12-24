@@ -16,7 +16,7 @@ import {
   type PauseScope,
 } from "@/lib/superadmin/sending-health";
 import { orgDeletionRecipients } from "@/lib/account/org-deletion";
-import { sendSystemEmail } from "@/lib/mail/system-email";
+import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
 import { getEmailTranslator, getOrgEmailLocale, getUserEmailLocale } from "@/lib/mail/email-i18n";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { getUserPreferences } from "@/lib/settings/preferences";
@@ -115,6 +115,8 @@ export async function POST(req: NextRequest) {
             t("sendingPause.manualPausedNext"),
           ]
         : [t("sendingPause.manualResumedBody", { name, reason }), t("sendingPause.manualResumedNext")],
+      action: { label: parsed.data.paused ? t("sendingPause.askReview") : t("sendingPause.openInbox"), url: webmailUrl() },
+      sentBecause: t("sendingPause.sentBecause", { name }),
     });
   }
   return NextResponse.json({ ok: true });

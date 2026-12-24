@@ -1454,56 +1454,55 @@
   },
   "emails": {
     "common": {
-      "sentBecauseDefault": "You got this email because of something that happened in a Zinq Mail account.",
-      "tagline": "Zinq Mail. Business email that just works."
+      "sentBecauseDefault": "You got this because of a change in a Zinq Mail account linked to this address.",
+      "tagline": "Zinq Mail. Business email that just works.",
+      "help": "Need help? Write to {email}.",
+      "linkFallback": "If the button doesn't work, copy this link into your browser:"
     },
     "passwordReset": {
       "subject": "Reset your Zinq Mail password",
       "greeting": "Hi {name},",
-      "body": "Use the button below within 30 minutes to choose a new password for {email}.",
+      "body": "Someone asked to reset the password for {email}. Use the button below within 30 minutes to choose a new one.",
       "action": "Reset password",
-      "footnote": "If you did not ask for this, you can safely ignore this email. Your password stays the same.",
-      "sentBecause": "You got this email because a password reset was requested for {email}, and this is its recovery address."
+      "footnote": "If you didn't ask for this, ignore this email. Your password stays the same.",
+      "sentBecause": "You got this email because a password reset was requested for {email}, and this is its recovery address.",
+      "heading": "Choose a new password"
     },
     "signupCode": {
       "subject": "{code} is your Zinq Mail verification code",
       "greetingNamed": "Hi {name},",
-      "greetingGeneric": "Hi,",
-      "bodyText": "Your Zinq Mail verification code is {code}",
-      "bodyLead": "{greeting} Your Zinq Mail verification code is",
-      "expires": "It expires in 15 minutes.",
+      "expires": "The code works for 15 minutes. Never share it: we won't ask you for it.",
       "ignoreRecovery": "If you didn't add this address to a Zinq Mail account, you can ignore this email.",
       "ignoreSignup": "If you didn't try to sign up for Zinq Mail, you can ignore this email.",
-      "sentBecause": "You got this email because this address was entered on Zinq Mail."
+      "sentBecause": "You got this email because this address was entered on Zinq Mail.",
+      "heading": "Your verification code",
+      "enter": "Enter this code on the Zinq Mail page to confirm your email address:"
     },
     "loginAlert": {
       "subject": "New sign-in to {email}",
-      "intro": "Someone just signed in to your Zinq Mail account {email} from a device we haven't seen before.",
+      "intro": "Someone signed in to {email} from a device or network we haven't seen before.",
       "device": "Device",
       "ipAddress": "IP address",
       "ipUnknown": "unknown",
       "time": "Time",
       "ifYou": "If this was you, you don't need to do anything.",
-      "ifNotYouText": "If it wasn't you, change your password now and sign out the other device in Settings > Security:",
-      "ifNotYou2fa": "Turning on two-factor authentication stops this happening again.",
       "ifNotYou": "If it wasn't you, change your password now and sign out the other device in Settings > Security. Turning on two-factor authentication stops this happening again.",
       "action": "Review sign-ins",
       "sentBecause": "You got this email because of a new sign-in to {email}. Sent by Zinq Mail Security.",
-      "signOff": "Zinq Mail Security",
       "pushTitle": "New sign-in to your account",
-      "pushBody": "{device}, IP {ip}. Not you? Change your password."
+      "pushBody": "{device}, IP {ip}. Not you? Change your password.",
+      "heading": "New sign-in to your account"
     },
     "invite": {
       "subject": "You are invited to {orgName} on Zinq Mail",
       "greeting": "Hi {name},",
       "invited": "{inviterName} invited you to join {orgName} on Zinq Mail.",
-      "newAddressText": "Your new email address will be: {mailboxEmail}",
-      "invitedHtml": "{inviterName} invited you to join {orgName} on Zinq Mail. Your new email address will be {mailboxEmail}.",
-      "activateText": "Set your password and activate your mailbox using this one-time link (valid for 7 days):",
-      "ignoreText": "If you were not expecting this invitation, you can ignore this email.",
       "action": "Accept invitation",
-      "footnote": "This one-time link works for 7 days. If the button does not work, copy this address into your browser: {url}",
-      "sentBecause": "You got this email because {inviterName} invited you. If you were not expecting it, you can ignore it."
+      "sentBecause": "You got this email because {inviterName} invited you. If you were not expecting it, you can ignore it.",
+      "heading": "Join {orgName} on Zinq Mail",
+      "factAddress": "Your new address",
+      "next": "Accept the invitation to choose your password and open your new mailbox.",
+      "expires": "The link works once, for 7 days. After that, ask for a new invitation."
     },
     "billing": {
       "yourOrg": "your organisation",
@@ -1527,7 +1526,6 @@
       "canceledNextUntil": "After that, sending stops. Incoming mail keeps arriving, and you can subscribe again at any time.",
       "canceledBodyNow": "The subscription for {name} is cancelled.",
       "canceledNextNow": "Sending has stopped. Incoming mail keeps arriving, and you can subscribe again at any time.",
-      "billingAction": "Billing",
       "unlimitedMailboxes": "unlimited mailboxes",
       "upToMailboxes": "up to {count} mailboxes",
       "unlimitedDomains": "unlimited domains",
@@ -1540,17 +1538,26 @@
       "creemReceiptFootnote": "Your payment receipt comes separately from Creem, our payment partner.",
       "orgActiveSentBecause": "You got this because the {planName} plan became active for {name}.",
       "personalActiveSubject": "Welcome to Zinq Personal",
-      "personalActiveBody": "Your $2/month Zinq Personal plan is now active. Your mail, contacts, calendar and password are unchanged.",
-      "personalActiveLimits": "You now have 10 GB storage, both free-domain addresses in one inbox, up to 5 extra aliases, 20 throwaway addresses, tagged addresses, a booking page, 25 MB attachments, no Zinq footer and priority support.",
+      "personalActiveBody": "Your Zinq Personal plan is active, at $2 a month. Your mail, contacts, calendar and password are unchanged.",
       "personalActiveAction": "Explore your new features",
       "personalActiveSentBecause": "You got this because your Zinq Personal plan became active.",
       "personalFailedSubject": "Your Zinq Personal payment didn't go through",
       "personalFailedBody": "We couldn't take the $2 payment for Zinq Personal.",
-      "personalFailedNext": "Update your card to keep 10 GB, mail apps and your extra addresses.",
       "personalCanceledSubject": "Zinq Personal is cancelled",
       "personalCanceledUntil": "Zinq Personal is cancelled. You keep it until {date}, then your account moves to Zinq Free.",
       "personalCanceledNow": "Zinq Personal is cancelled and your account is back on Zinq Free. Your mail and addresses stay.",
-      "accountSettings": "Account settings"
+      "accountSettings": "Account settings",
+      "openBilling": "Open billing",
+      "orgSentBecause": "You got this because you handle billing for {name} on Zinq Mail.",
+      "personalSentBecause": "You got this because you have Zinq Personal.",
+      "personalActiveNow": "You now have:",
+      "personalGetStorage": "10 GB of storage",
+      "personalGetAddresses": "Both of your free-domain addresses in one inbox",
+      "personalGetAliases": "Up to 5 extra addresses, 20 throwaway addresses and tagged addresses",
+      "personalGetAttachments": "Attachments up to 25 MB",
+      "personalGetFooter": "No Zinq footer on your emails",
+      "personalGetSupport": "A booking page and priority support",
+      "personalFailedKeep": "Update your card to keep your 10 GB and extra addresses, and to keep the Zinq footer off your emails."
     },
     "booking": {
       "defaultMeeting": "Meeting",
@@ -1621,14 +1628,17 @@
       "manualPausedBody": "We've paused outgoing mail for {name}. {reason}",
       "manualPausedNext": "Incoming mail still arrives. When you've found the cause, ask for a review from your inbox and we'll take another look.",
       "manualResumedBody": "Outgoing mail for {name} works again. {reason}",
-      "manualResumedNext": "Thanks for your patience."
+      "manualResumedNext": "Thanks for your patience.",
+      "sentBecause": "You got this because it affects sending for {name}.",
+      "openInbox": "Open your inbox"
     },
     "accountDeletion": {
       "subject": "Your Zinq Mail account will be deleted",
       "body": "You asked us to delete {email}. It's switched off now, and on {date} we'll permanently delete its mail, contacts and settings.",
       "changeMind": "Changed your mind? Cancel before then and everything stays as it was.",
       "action": "Cancel deletion",
-      "footnote": "If you didn't ask for this, cancel now and change your password."
+      "footnote": "If you didn't ask for this, cancel now and change your password.",
+      "sentBecause": "You got this because this is the recovery address for {email}."
     },
     "orgDeletion": {
       "deletedSubject": "{name} has been deleted",
@@ -1646,7 +1656,8 @@
       "planEndedNext": "On {date} we'll permanently delete every mailbox, message and domain. Until then incoming mail still arrives and everyone can sign in to export their mail.",
       "planEndedKeep": "To keep everything, choose a plan before that day. Nothing is deleted once you do.",
       "planEndedSoonSubject": "Reminder: {name} will be erased on {date}",
-      "planEndedAction": "Choose a plan"
+      "planEndedAction": "Choose a plan",
+      "sentBecause": "You got this because you are an owner or the billing contact of {name}."
     },
     "referral": {
       "earnedSubject": "You earned a free month of Zinq Mail",
@@ -1661,7 +1672,8 @@
       "refundYearlySubject": "This year of Zinq Mail is free",
       "refundMonthlyBody": "Thanks for referring a team to Zinq Mail. We've refunded today's monthly payment in full, so this month is free.",
       "refundYearlyBody": "Thanks for referring teams to Zinq Mail. You earned 12 free months, so we've refunded today's yearly payment in full.",
-      "refundNext": "The refund goes back to the card you paid with and usually shows up within 5 to 10 days. Your plan keeps running as normal."
+      "refundNext": "The refund goes back to the card you paid with and usually shows up within 5 to 10 days. Your plan keeps running as normal.",
+      "sentBecause": "You got this because you referred a team to Zinq Mail."
     },
     "unclaimed": {
       "subject": "Finish setting up Zinq Mail",
@@ -1669,7 +1681,8 @@
       "body2": "Use the button below to create your team. The plan you paid for is added as soon as you finish, with no second payment.",
       "body3": "Already have a Zinq team? Sign in as its owner first, then open the same link.",
       "action": "Set up my team",
-      "footnote": "Keep this link private: it attaches your payment to whoever uses it first."
+      "footnote": "Keep this link private: it attaches your payment to whoever uses it first.",
+      "sentBecause": "You got this because this address was used to pay for Zinq Mail."
     },
     "unclaimedStorage": {
       "subject": "Add your {size} to your Zinq team",
@@ -1702,18 +1715,29 @@
     "welcome": {
       "subject": "Welcome to Zinq Mail: your mailbox is ready",
       "greeting": "Hi {name},",
-      "body": "Your mailbox is ready. Send and receive mail, use the calendar and contacts, and connect your phone or desktop mail app.",
-      "nextAdmin": "To finish setting up your organisation, open Domains & DNS and follow the step-by-step checks.",
-      "nextMember": "Your organisation has already set up this address for you. Your mail is waiting in your inbox.",
-      "factMailbox": "Mailbox",
-      "actionAdmin": "Open your admin console",
+      "actionAdmin": "Connect your domain",
       "actionMember": "Open your inbox",
       "sentBecause": "You got this because your new Zinq Mail mailbox was created.",
       "domainSubject": "Finish setting up {domain}",
       "domainBody": "To receive and send mail as @{domain}, add a few DNS records at the company that runs your domain.",
       "domainNext": "Open Domains & DNS and press \"Connect automatically\", or follow the steps one by one: MX, SPF, DKIM and DMARC. Each step says what the record does and checks it for you.",
       "domainAction": "Open Domains & DNS",
-      "domainSentBecause": "You got this because you manage {domain} on Zinq Mail."
+      "domainSentBecause": "You got this because you manage {domain} on Zinq Mail.",
+      "heading": "Your mailbox is ready",
+      "introFree": "Your new address works now. You can send and receive mail, and your calendar and contacts are in the same place.",
+      "introMember": "Your team set up this address for you. You can send and receive mail, and your calendar and contacts are in the same place.",
+      "introAdmin": "Your account for {domain} is ready. Next, connect the domain so mail can reach you. The other email in your inbox shows how.",
+      "factAddress": "Your address",
+      "factStorage": "Storage",
+      "stepsTitle": "Good things to do first",
+      "stepImport": "Bring your old email",
+      "stepImportText": "Copy messages from the mailbox you use today.",
+      "stepApps": "Set up your phone or computer",
+      "stepAppsText": "Use Zinq Mail in the mail app you already have.",
+      "stepRecovery": "Add a recovery email",
+      "stepRecoveryText": "It's how you get back in if you forget your password.",
+      "stepTeam": "Invite your team",
+      "stepTeamText": "Create mailboxes for the people you work with."
     },
     "announcement": {
       "prefixIncident": "Service problem",
@@ -1743,7 +1767,16 @@
       "declinedSubject": "Declined: {title}",
       "acceptedBody": "{name} accepted your invitation to \"{title}\".",
       "tentativeBody": "{name} might come to \"{title}\".",
-      "declinedBody": "{name} declined your invitation to \"{title}\"."
+      "declinedBody": "{name} declined your invitation to \"{title}\".",
+      "reminderSentBecause": "You got this because you set a reminder on this event."
+    },
+    "forwardingCode": {
+      "subject": "{code} is your Zinq Mail forwarding code",
+      "heading": "Confirm email forwarding",
+      "body": "{email} wants to forward its email to this address. To allow it, enter this code in Settings > Forwarding:",
+      "next": "Nothing is forwarded until the code is entered.",
+      "footnote": "If you don't know this person, ignore this email and don't share the code.",
+      "sentBecause": "You got this because {email} entered your address in Zinq Mail."
     }
   },
   "appearance": {

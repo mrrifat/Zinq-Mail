@@ -35,6 +35,8 @@ function putInInbox(db: DatabaseSync, userId: string, email: string, o: Occurren
   const { text, html } = renderSystemEmail({
     locale,
     subject,
+    heading: o.summary,
+    sentBecause: t("calendar.reminderSentBecause"),
     paragraphs: [t("calendar.reminderBody", { title: o.summary })],
     facts,
     action: { label: t("calendar.openCalendar"), url: `${webmailUrl()}/calendar` },

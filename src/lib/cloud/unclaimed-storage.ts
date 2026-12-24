@@ -78,7 +78,9 @@ export function saveUnclaimedStorage(db: DatabaseSync, p: UnclaimedStorage & { c
     subject: t("unclaimedStorage.subject", { size }),
     paragraphs: [t("unclaimedStorage.body1", { size }), t("unclaimedStorage.body2"), t("unclaimedStorage.body3")],
     action: { label: t("unclaimedStorage.action"), url: `${webmailUrl()}/add-storage?claim=${token}` },
+    showLink: true,
     footnote: t("unclaimed.footnote"),
+    sentBecause: t("unclaimed.sentBecause"),
   }).catch(() => false);
 }
 

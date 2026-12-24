@@ -1,3 +1,4 @@
+import { signupLocale } from "@/i18n/locales";
 import { isHttps, keepOtherAccounts } from "@/lib/security/login-flow";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -153,7 +154,7 @@ export async function POST(req: NextRequest) {
   );
 
   createDefaultLabelsForUser(db, userId, { orgId });
-  seedWelcomeMessages(db, userId, email, parsed.data.ownerName, parsed.data.domainName, "owner");
+  seedWelcomeMessages(db, userId, email, parsed.data.ownerName, parsed.data.domainName, "owner", signupLocale(req));
 
   // The verified address is where password resets, sign-in alerts and
   // billing mail go until the new mailbox can receive mail.

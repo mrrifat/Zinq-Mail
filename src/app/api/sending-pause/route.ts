@@ -6,7 +6,7 @@ import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getPauseForUser } from "@/lib/mail/sender-protection";
 import { recordAppeal } from "@/lib/superadmin/sending-health";
-import { escapeHtml } from "@/lib/mail/system-email";
+import { renderSystemEmail, webmailUrl } from "@/lib/mail/system-email";
 
 export const dynamic = "force-dynamic";
 
@@ -62,12 +62,14 @@ export async function POST(req: Request) {
     ["Reason shown", pause.reason],
   ];
   const message = parsed.data.message;
-  const text = `${message}\n\n--\n${facts.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nReview it in Superadmin > Sending health.`;
-  const html = `<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:#111827">
-<p style="white-space:pre-wrap">${escapeHtml(message)}</p>
-<table style="margin-top:16px;font-size:12px;color:#4B5563;border-top:1px solid #E5E7EB;padding-top:8px">
-${facts.map(([k, v]) => `<tr><td style="padding-right:12px;vertical-align:top">${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join("")}
-</table><p style="font-size:12px;color:#4B5563">Review it in Superadmin &gt; Sending health.</p></div>`;
+  const { text, html } = renderSystemEmail({
+    subject: "Sending review request",
+    paragraphs: [message],
+    details: { title: "Account", rows: facts },
+    action: { label: "Open Sending health", url: `${webmailUrl()}/superadmin` },
+    replyTo: user.email,
+    sentBecause: "Someone whose sending is paused asked for a review. Reply to answer them.",
+  });
 
   const to = (process.env.ZINQ_SUPPORT_EMAIL || "support@zinqmail.com").trim();
   const domain = (process.env.ZINQ_SYSTEM_MAIL_DOMAIN || process.env.ZINQ_DEFAULT_DOMAIN || "zinqmail.com").trim();

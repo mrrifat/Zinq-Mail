@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
+import { renderSystemEmail } from "./system-email";
 import { addStorageUsage } from "./routing";
 import { getBlobStorage, normalizeDataRegion } from "../storage/blob";
 
@@ -245,14 +246,6 @@ function ensureNoticeTable(db: DatabaseSync) {
   noticeTableReady.add(db);
 }
 
-function esc(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 function angle(id: string): string {
   const t = id.trim();
   if (!t) return "";
@@ -279,49 +272,23 @@ export function buildBounceBodies(
   const reply = (input.diagnostic || "").trim();
   const codeLine = [input.smtpCode ? String(input.smtpCode) : "", ex.status].filter(Boolean).join(" ");
 
-  const textLines = [
-    ex.title,
-    "",
-    ex.explanation,
-    "",
-    ex.advice,
-    "",
-    "Technical details",
-    `Recipient: ${input.recipient}`,
-    `Status: ${codeLine}`,
-  ];
-  if (input.remoteMta) textLines.push(`Receiving server: ${input.remoteMta}`);
-  if (reply) textLines.push(`Server reply: ${reply}`);
-  if (input.attempts && input.attempts > 1) textLines.push(`Attempts: ${input.attempts}`);
-  textLines.push(`Original subject: ${input.subject || "(No subject)"}`);
-  const text = textLines.join("\n");
-
-  const row = (label: string, value: string, mono = false) =>
-    `<tr><td style="padding:3px 16px 3px 0;color:#6B7280;white-space:nowrap;vertical-align:top">${esc(label)}</td>` +
-    `<td style="padding:3px 0;color:#111827;word-break:break-word;${mono ? "font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;" : ""}">${esc(value)}</td></tr>`;
-
-  const details = [
-    row("Recipient", input.recipient),
-    row("Status", codeLine),
-    input.remoteMta ? row("Receiving server", input.remoteMta) : "",
-    reply ? row("Server reply", reply, true) : "",
-    input.attempts && input.attempts > 1 ? row("Attempts", String(input.attempts)) : "",
-    row("Original subject", input.subject || "(No subject)"),
-  ].join("");
-
-  // Calm, quiet layout: an icon-free heading, two short paragraphs and a
-  // muted details box. Inline styles only, since mail clients strip <style>.
-  const html = `<div style="font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.55;color:#111827;max-width:560px">
-<p style="margin:0 0 4px;font-size:12px;color:#6B7280">${failed ? "Message not delivered" : "Still trying"}</p>
-<h2 style="margin:0 0 12px;font-size:18px;line-height:1.35;font-weight:600;color:#111827">${esc(ex.title)}</h2>
-<p style="margin:0 0 10px">${esc(ex.explanation)}</p>
-<p style="margin:0 0 20px;color:#374151">${esc(ex.advice)}</p>
-<div style="border:1px solid #E5E7EB;border-radius:8px;padding:12px 14px;background:#F9FAFB">
-<p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#374151">Technical details</p>
-<table role="presentation" style="border-collapse:collapse;font-size:13px;line-height:1.5">${details}</table>
-</div>
-</div>`;
-
+  const { text, html } = renderSystemEmail({
+    subject,
+    heading: ex.title,
+    paragraphs: [ex.explanation, ex.advice],
+    details: {
+      title: "Technical details",
+      rows: [
+        ["Recipient", input.recipient],
+        ["Original subject", input.subject || "(No subject)"],
+        ["Status", codeLine],
+        ...(input.remoteMta ? ([["Receiving server", input.remoteMta]] as Array<[string, string]>) : []),
+        ...(reply ? ([["Server reply", reply]] as Array<[string, string]>) : []),
+        ...(input.attempts && input.attempts > 1 ? ([["Attempts", String(input.attempts)]] as Array<[string, string]>) : []),
+      ],
+    },
+    noHeader: true,
+  });
   return { text, html, subject };
 }
 

@@ -60,6 +60,7 @@ async function notify(db: DatabaseSync, row: OrgDeletionRow, kind: "erase_schedu
       t("orgDeletion.planEndedNext", { date }),
       t("orgDeletion.planEndedKeep"),
     ],
+    sentBecause: t("orgDeletion.sentBecause", { name }),
     action: { label: t("orgDeletion.planEndedAction"), url: `${webmailUrl()}/admin?billing=open` },
   });
 }

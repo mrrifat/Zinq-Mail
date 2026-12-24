@@ -70,7 +70,7 @@ test("the logo goes out as a hosted picture, never as SVG or data", () => cloud(
   upsertOrgBranding(db, "biz", { logoDataUrl: "data:image/svg+xml;base64,AAAA" });
   assert.equal(companyEmailLogoUrl(db, "biz", "https://app.test"), "");
   assert.ok(renderSystemEmail({ subject: "s", paragraphs: ["p"], brand: { name: "Biz", logoUrl: url } }).html.includes(url));
-  assert.ok(renderSystemEmail({ subject: "s", paragraphs: ["p"], brand: { name: "Biz", logoUrl: "" } }).html.includes("/icon-192.png"));
+  assert.ok(renderSystemEmail({ subject: "s", paragraphs: ["p"], brand: { name: "Biz", logoUrl: "" } }).html.includes("/zinq-mark-96.png"));
 }));
 
 test("mail that has no signature yet gets it once, under the text and above the earlier email", () => {

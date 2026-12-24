@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { renderSystemEmail } from "../mail/system-email";
+import { sendSystemEmail } from "../mail/system-email";
 import { getEmailTranslator, resolveEmailLocale } from "../mail/email-i18n";
 import type { Locale } from "../../i18n/locales";
 import type { DatabaseSync } from "node:sqlite";
@@ -126,40 +126,19 @@ export async function sendSignupCodeEmail(
   purpose: "signup" | "recovery" = "signup",
   locale?: Locale
 ): Promise<boolean> {
-  const domain = (process.env.ZINQ_SYSTEM_MAIL_DOMAIN || process.env.ZINQ_DEFAULT_DOMAIN || "zinqmail.com").trim();
   const resolved = resolveEmailLocale(locale);
   const t = getEmailTranslator(resolved);
-  const greeting = name.trim() ? t("signupCode.greetingNamed", { name: name.trim() }) : t("signupCode.greetingGeneric");
-  const ignore = purpose === "recovery" ? t("signupCode.ignoreRecovery") : t("signupCode.ignoreSignup");
-  const subject = t("signupCode.subject", { code });
-  const textBody = `${greeting}\n\n${t("signupCode.bodyText", { code })}\n\n${t("signupCode.expires")} ${ignore}\n\nZinq Mail`;
-  const { html: htmlBody } = renderSystemEmail({
+  return sendSystemEmail({
     locale: resolved,
-    subject,
-    paragraphs: [t("signupCode.bodyLead", { greeting }), t("signupCode.expires")],
+    to,
+    subject: t("signupCode.subject", { code }),
+    heading: t("signupCode.heading"),
+    paragraphs: [
+      name.trim() ? `${t("signupCode.greetingNamed", { name: name.trim() })}\n${t("signupCode.enter")}` : t("signupCode.enter"),
+      t("signupCode.expires"),
+    ],
     code,
-    footnote: ignore,
+    footnote: purpose === "recovery" ? t("signupCode.ignoreRecovery") : t("signupCode.ignoreSignup"),
     sentBecause: t("signupCode.sentBecause"),
   });
-  try {
-    const { deliverViaTransport } = await import("../mail/outbound-queue");
-    await deliverViaTransport({
-      fromEmail: `no-reply@${domain}`,
-      fromName: "Zinq Mail",
-      to: [to],
-      cc: [],
-      bcc: [],
-      recipients: [to],
-      subject,
-      textBody,
-      htmlBody,
-      messageIdHeader: `<${crypto.randomUUID()}@zinq-signup>`,
-      inReplyTo: "",
-      attachments: [],
-    });
-    return true;
-  } catch (err) {
-    console.error("[Signup] could not send verification code", err);
-    return false;
-  }
 }

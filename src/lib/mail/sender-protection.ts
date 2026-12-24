@@ -186,6 +186,7 @@ export async function autoPause(
         t("sendingPause.autoAppeal"),
       ],
       action: { label: t("sendingPause.askReview"), url: where },
+      sentBecause: t("sendingPause.sentBecause", { name }),
     });
   }
   await tellPlatformOwners(name, reason);

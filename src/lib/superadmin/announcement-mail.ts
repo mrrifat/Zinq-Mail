@@ -64,6 +64,7 @@ export function deliverAnnouncementMail(
       locale,
       to: "",
       subject,
+      heading: subject.slice(0, subject.indexOf(": ")),
       paragraphs: [a.message],
       action: a.level === "info" ? undefined : { label: t("announcement.actionStatus"), url: `${webmailUrl()}/status` },
       sentBecause: t("announcement.sentBecause"),

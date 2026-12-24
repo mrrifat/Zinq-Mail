@@ -1,13 +1,12 @@
 import { orgPasswordError } from "@/lib/security/password-policy";
 import { NextRequest, NextResponse } from "next/server";
-import { renderSystemEmail } from "@/lib/mail/system-email";
+import { sendSystemEmail } from "@/lib/mail/system-email";
 import { getEmailTranslator, resolveEmailLocale } from "@/lib/mail/email-i18n";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getUserPreferences } from "@/lib/settings/preferences";
-import { sendEmail } from "@/lib/mail/sender";
 import { publicOrigin } from "@/lib/site/gate";
 import { logSecurityEvent } from "@/lib/security/events";
 import {
@@ -91,27 +90,24 @@ export async function POST(req: NextRequest) {
         const domain = user.email.split("@")[1] || process.env.ZINQ_DEFAULT_DOMAIN || "zinqmail.com";
         const locale = resolveEmailLocale(prefs.language);
         const t = getEmailTranslator(locale);
-        const subject = t("passwordReset.subject");
-        const { text: textBody, html: htmlBody } = renderSystemEmail({
+        // From Zinq Mail itself, not as the person: their own domain may not be
+        // set up yet, their sending may be paused, and a copy in their Sent
+        // folder would hand the link to anyone else who can read the mailbox.
+        await sendSystemEmail({
           locale,
-          subject,
+          to: recoveryEmail,
+          fallbackDomain: domain,
+          subject: t("passwordReset.subject"),
+          heading: t("passwordReset.heading"),
           paragraphs: [
             t("passwordReset.greeting", { name: user.name || user.email }),
             t("passwordReset.body", { email: user.email }),
           ],
           action: { label: t("passwordReset.action"), url: resetUrl },
+          showLink: true,
           footnote: t("passwordReset.footnote"),
           sentBecause: t("passwordReset.sentBecause", { email: user.email }),
         });
-        await sendEmail({
-          senderUserId: user.id,
-          fromEmail: `no-reply@${domain}`,
-          fromName: "Zinq Mail",
-          to: [recoveryEmail],
-          subject,
-          textBody,
-          htmlBody,
-        }).catch(() => {});
       }
     }
 

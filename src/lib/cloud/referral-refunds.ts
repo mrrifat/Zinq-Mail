@@ -105,6 +105,7 @@ export async function refundRenewalForReferrals(db: DatabaseSync, orgId: string,
           need === 1 ? t("referral.refundMonthlyBody") : t("referral.refundYearlyBody"),
           t("referral.refundNext"),
         ],
+        sentBecause: t("referral.sentBecause"),
       }).catch(() => false);
     }
     return "refunded";
