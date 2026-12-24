@@ -50,6 +50,8 @@ export interface DeliveryPayload {
   pool?: "free" | "paid";
   /** Person-to-person mail: add the sender's Autocrypt key and encrypt when every recipient has a key. */
   pgp?: boolean;
+  /** Marks an automatic reply, so other mail systems never answer it. */
+  automatic?: boolean;
 }
 
 export interface OutboundQueueRow {
@@ -235,7 +237,7 @@ export async function deliverViaTransport(
         content: invite.content,
       },
       attachments: [...payload.attachments.filter((a) => a !== invite), ...embedded.attachments],
-      headers: extraHeaders,
+      headers: payload.automatic ? { ...extraHeaders, "Auto-Submitted": "auto-replied", "X-Auto-Response-Suppress": "All" } : extraHeaders,
     })
       .compile()
       .build();

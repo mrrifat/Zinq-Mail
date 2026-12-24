@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
+  Notice,
   SectionHeader,
   SegmentedControl,
   SettingCard,
@@ -32,6 +33,10 @@ export function SectionAutoReply({
   onPrefsChange: (patch: Partial<UserPreferences>) => void;
 }) {
   const t = useTranslations("settings");
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const ended = enabled && prefs.autoReplyEnd !== "" && prefs.autoReplyEnd < today;
   return (
     <div className="space-y-5">
       <SectionHeader
@@ -65,7 +70,7 @@ export function SectionAutoReply({
             id="autoreply-start"
             type="date"
             value={prefs.autoReplyStart}
-            onChange={(e) => onPrefsChange({ autoReplyStart: e.target.value })}
+            onChange={(e) => onPrefsChange({ autoReplyStart: e.target.value, autoReplyTimezone: zone })}
             className={`${fieldClass} w-full sm:w-44`}
           />
         </SettingRow>
@@ -78,11 +83,14 @@ export function SectionAutoReply({
           <input
             id="autoreply-end"
             type="date"
+            min={prefs.autoReplyStart || undefined}
             value={prefs.autoReplyEnd}
-            onChange={(e) => onPrefsChange({ autoReplyEnd: e.target.value })}
+            onChange={(e) => onPrefsChange({ autoReplyEnd: e.target.value, autoReplyTimezone: zone })}
             className={`${fieldClass} w-full sm:w-44`}
           />
         </SettingRow>
+
+        {ended && <Notice tone="warn">{t("autoReplyEnded")}</Notice>}
 
         <SettingRow label={t("replyAudience")}>
           <SegmentedControl

@@ -1,3 +1,4 @@
+import { answerIncoming } from "../lib/mail/auto-reply";
 import { sealIfZk } from "../lib/crypto/zk";
 import { pushNewMail } from "../lib/mail/new-mail-push";
 import { folderForDelivery } from "../lib/mail/mutes";
@@ -631,6 +632,34 @@ return new SMTPServer({
             }
 
             addStorageUsage(db, targetUserId, rawBuffer.length);
+            // People on Zinq are answered when they send; this is for everyone else.
+            if (target.autoReply && !resolveLocalRecipient(db, fromEmail)) {
+              const header = (name: string) => {
+                const v = parsed.headers?.get(name);
+                return typeof v === "string" ? v : v ? JSON.stringify(v) : "";
+              };
+              void answerIncoming(db, target.autoReply, {
+                fromEmail,
+                envelopeFrom: mailFromAddr,
+                recipient,
+                addressedTo: [...toEmails, ...ccEmails],
+                subject,
+                textBody,
+                htmlBody,
+                messageIdHeader,
+                references: referencesHeader,
+                folder: targetFolder,
+                auth,
+                headers: {
+                  // mailparser gathers List-* headers under "list".
+                  listId: header("list-id") || header("list"),
+                  listUnsubscribe: header("list-unsubscribe"),
+                  precedence: header("precedence"),
+                  autoSubmitted: header("auto-submitted"),
+                  suppress: header("x-auto-response-suppress"),
+                },
+              });
+            }
             clearFollowUpOnReply(db, targetUserId, threadId);
             // Zero-knowledge mailbox: every check above has run; lock it now.
             if (!target.sharedAliasId) await sealIfZk(db, targetUserId, msgId);

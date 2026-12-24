@@ -28,7 +28,6 @@ import {
 import { evaluateSpam } from "../src/lib/mail/spam";
 import {
   resolveLocalRecipient,
-  canSendAutoReply,
 } from "../src/lib/mail/routing";
 
 test("sanitizeEmailHtml strips scripts, iframes, event handlers, and javascript URLs", () => {
@@ -260,16 +259,6 @@ test("resolveLocalRecipient handles distribution groups, shared inboxes, and sus
   assert.equal(pm?.postmasterOrgId, "o1");
   const nobody = resolveLocalRecipient(db, "nobody@acme.test");
   assert.equal(nobody?.localTargets.length, 0);
-});
-
-test("canSendAutoReply enforces 24-hour cooldown and skips noreply", () => {
-  const db = new DatabaseSync(":memory:");
-  const adapter = new SqliteAdapter(db);
-  runMigrations(adapter);
-
-  assert.equal(canSendAutoReply(db, "u1", "noreply@github.com"), false);
-  assert.equal(canSendAutoReply(db, "u1", "client@example.com"), true);
-  assert.equal(canSendAutoReply(db, "u1", "client@example.com"), false);
 });
 
 test("shared DMARC report address is accepted on Zinq Cloud only", () => {

@@ -4,19 +4,14 @@ import { dmarcReportAddress } from "./dmarc-address";
 import { getGroupPostPermission } from "./org-mail-policy";
 import { isAddressRetired } from "../account/deletion";
 import { getIndividualTierById } from "../free/personal";
+import { personalAutoReply, sharedAutoReply, type AutoReply } from "./auto-reply";
 import { lookupThrowawayAddress } from "./throwaway";
 
 export interface ResolvedDeliveryPlan {
   localTargets: Array<{
     userId: string;
     sharedAliasId?: string;
-    autoReply?: {
-      userId: string;
-      fromEmail: string;
-      fromName: string;
-      subject: string;
-      body: string;
-    };
+    autoReply?: AutoReply;
   }>;
   externalForwards: string[];
   rejectedReason?: string;
@@ -137,6 +132,7 @@ export function resolveLocalRecipient(
       localTargets.push({
         userId: firstMember.id,
         sharedAliasId: alias.id,
+        autoReply: sharedAutoReply(db, alias.id, clean, firstMember.id),
       });
       return { localTargets, externalForwards };
     }
@@ -224,16 +220,7 @@ export function resolveLocalRecipient(
 
     localTargets.push({
       userId: user.id,
-      autoReply:
-        user.auto_reply_enabled === 1 && user.auto_reply_body.trim()
-          ? {
-              userId: user.id,
-              fromEmail: user.email,
-              fromName: user.name,
-              subject: user.auto_reply_subject || "Out of Office",
-              body: user.auto_reply_body,
-            }
-          : undefined,
+      autoReply: personalAutoReply(db, user),
     });
 
     if (user.forward_to && user.forward_to.includes("@")) {
@@ -327,40 +314,6 @@ export function resolveLocalRecipient(
     return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox storage quota exceeded", reject: { code: 452, enhanced: "4.2.2" } };
   }
   return { localTargets: [], externalForwards: [], rejectedReason: "Mailbox does not exist on local domain", reject: { code: 550, enhanced: "5.1.1" } };
-}
-
-export function canSendAutoReply(
-  db: DatabaseSync,
-  userId: string,
-  senderEmail: string
-): boolean {
-  const clean = senderEmail.trim().toLowerCase();
-  if (
-    !clean ||
-    clean.includes("noreply") ||
-    clean.includes("no-reply") ||
-    clean.includes("mailer-daemon")
-  ) {
-    return false;
-  }
-
-  const recent = db
-    .prepare(
-      `SELECT replied_at FROM auto_reply_log
-       WHERE user_id = ? AND sender_email = ?
-         AND datetime(replied_at, '+24 hours') > datetime('now')`
-    )
-    .get(userId, clean);
-
-  if (recent) return false;
-
-  db.prepare(
-    `INSERT INTO auto_reply_log (user_id, sender_email, replied_at)
-     VALUES (?, ?, datetime('now'))
-     ON CONFLICT(user_id, sender_email) DO UPDATE SET replied_at = datetime('now')`
-  ).run(userId, clean);
-
-  return true;
 }
 
 export function addStorageUsage(

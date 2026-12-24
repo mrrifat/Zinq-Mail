@@ -69,6 +69,8 @@ export const userPreferencesSchema = z.object({
   // 5. Automatic replies
   autoReplyStart: z.string().max(32).default(""),
   autoReplyEnd: z.string().max(32).default(""),
+  // The zone of the device the dates were picked on, so they start and end at midnight there.
+  autoReplyTimezone: z.string().max(80).default(""),
   autoReplyAudience: z.enum(["everyone", "domain", "contacts"]).default("everyone"),
 
   // 6. Forwarding

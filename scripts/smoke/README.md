@@ -29,6 +29,7 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
 
    - `node scripts/smoke/account-delete.mjs http://localhost:3005` (delete my account, cancel link, purge after 14 days, address never reused). Needs free signups open.
    - `node scripts/smoke/billing-notices.mjs http://localhost:3005` (billing emails from webhooks and the hourly sweep, each sent once)
+   - `node scripts/smoke/auto-reply.mjs http://localhost:3005` (automatic replies to outside senders: dates, who gets them, once per sender, never to lists or unproven senders, shared inboxes). Start the mail server with `NODE_OPTIONS="--require ./scripts/smoke/fake-spf.cjs"`.
    - `node scripts/smoke/delegation.mjs http://localhost:3005` (mailbox delegation: read and send-as, other orgs refused, admins remove)
    - `node scripts/smoke/support.mjs http://localhost:3005` (Help panel search and contact form)
    - `node scripts/smoke/bounces.mjs http://localhost:3005` (550 5.1.1 for unknown mailboxes, no open relay, Mailgun failure webhooks turned into one bounce notice in the sender's conversation, per-company do-not-send list that only the owner sees and clears, full mailboxes never blocked). Needs `MAILGUN_WEBHOOK_SIGNING_KEY` set to the same value for the app and the script (default `mg_test`).

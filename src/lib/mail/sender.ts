@@ -13,13 +13,13 @@ import { scanAttachmentsWithClamAv } from "./clamav";
 import { evaluateOutboundDlp } from "../compliance/dlp";
 import {
   addStorageUsage,
-  canSendAutoReply,
   isUnprovenForeignDomain, resolveLocalRecipient,
 } from "./routing";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { applyAutoLabelsForMessage } from "../labels/auto-label";
 import { pushNewMail } from "./new-mail-push";
 import { getUserPreferences } from "../settings/preferences";
+import { autoReplyHtml, claimAutoReply } from "./auto-reply";
 import { poolForPlan, selectSendingIpForPlan } from "./ip-pools";
 import { dispatchWebhookEvent } from "../api/webhooks";
 import { checkAndRecordOutboundSend, senderOnTrial, TRIAL_FOOTER_HTML, TRIAL_FOOTER_TEXT } from "../cloud/plans";
@@ -71,6 +71,8 @@ export interface SendMailInput {
   messageIdHeader?: string;
   rawMessage?: Buffer;
   attachments?: OutgoingAttachment[];
+  /** An automatic reply: marked as one, not kept in Sent, no bounce notice, never retried. */
+  automatic?: boolean;
 }
 
 export interface DeliveryOutcome {
@@ -105,7 +107,7 @@ export async function sendEmail(input: SendMailInput): Promise<{
 }> {
   const result = await sendEmailUnnotified(input);
   const failed = result.outcomes.filter((o) => o.status === "failed");
-  if (failed.length) {
+  if (failed.length && !input.automatic) {
     const db = getDb();
     const sent = db
       .prepare("SELECT message_id_header FROM messages WHERE id = ? AND user_id = ?")
@@ -336,52 +338,54 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
     await blob.put(sentRawKey, input.rawMessage, "message/rfc822");
   }
 
-  const sentUid = allocateImapUid(db, input.senderUserId, "sent");
+  if (!input.automatic) {
+    const sentUid = allocateImapUid(db, input.senderUserId, "sent");
 
-  // 1. Store in sender's Sent folder
-  db.prepare(
-    `INSERT INTO messages (
-      id, user_id, thread_id, folder, from_email, from_name,
-      to_emails, cc_emails, bcc_emails, subject, snippet,
-      text_body, html_body, is_read, is_starred, imap_uid,
-      message_id_header, in_reply_to, raw_storage_key, references_header
-    ) VALUES (?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?)`
-  ).run(
-    sentMsgId,
-    input.senderUserId,
-    threadId,
-    input.fromEmail,
-    input.fromName,
-    JSON.stringify(input.to),
-    JSON.stringify(cc),
-    JSON.stringify(bcc),
-    input.subject || "(No subject)",
-    snippet,
-    input.textBody,
-    input.htmlBody,
-    sentUid,
-    messageIdHeader,
-    input.inReplyTo || "",
-    sentRawKey,
-    input.references || ""
-  );
-  notifyMailboxChange(input.senderUserId, "sent");
+    // 1. Store in sender's Sent folder
+    db.prepare(
+      `INSERT INTO messages (
+        id, user_id, thread_id, folder, from_email, from_name,
+        to_emails, cc_emails, bcc_emails, subject, snippet,
+        text_body, html_body, is_read, is_starred, imap_uid,
+        message_id_header, in_reply_to, raw_storage_key, references_header
+      ) VALUES (?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?, ?, ?)`
+    ).run(
+      sentMsgId,
+      input.senderUserId,
+      threadId,
+      input.fromEmail,
+      input.fromName,
+      JSON.stringify(input.to),
+      JSON.stringify(cc),
+      JSON.stringify(bcc),
+      input.subject || "(No subject)",
+      snippet,
+      input.textBody,
+      input.htmlBody,
+      sentUid,
+      messageIdHeader,
+      input.inReplyTo || "",
+      sentRawKey,
+      input.references || ""
+    );
+    notifyMailboxChange(input.senderUserId, "sent");
 
-  try {
-    applyAutoLabelsForMessage(db, {
-      userId: input.senderUserId,
-      messageId: sentMsgId,
-      direction: "outbound",
-      fromEmail: input.fromEmail,
-      toEmails: [...input.to, ...cc, ...bcc],
-      subject: input.subject || "(No subject)",
-      textBody: input.textBody,
-      htmlBody: input.htmlBody,
-      hasAttachment: Boolean(input.attachments?.length),
-      sizeBytes: input.rawMessage?.length ?? 0,
-    });
-  } catch (err) {
-    console.warn("[Zinq Mail] outbound auto-label skipped:", err);
+    try {
+      applyAutoLabelsForMessage(db, {
+        userId: input.senderUserId,
+        messageId: sentMsgId,
+        direction: "outbound",
+        fromEmail: input.fromEmail,
+        toEmails: [...input.to, ...cc, ...bcc],
+        subject: input.subject || "(No subject)",
+        textBody: input.textBody,
+        htmlBody: input.htmlBody,
+        hasAttachment: Boolean(input.attachments?.length),
+        sizeBytes: input.rawMessage?.length ?? 0,
+      });
+    } catch (err) {
+      console.warn("[Zinq Mail] outbound auto-label skipped:", err);
+    }
   }
 
   const sentAttachmentRefs: QueuedAttachmentRef[] = [];
@@ -424,7 +428,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
     Buffer.byteLength(input.textBody || "", "utf8") +
     Buffer.byteLength(input.htmlBody || "", "utf8") +
     attachmentTotalBytes;
-  addStorageUsage(db, input.senderUserId, messageBytes);
+  if (!input.automatic) addStorageUsage(db, input.senderUserId, messageBytes);
 
   // 2. Partition recipients into local vs external
   const allRecipients = Array.from(
@@ -557,7 +561,8 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
         // Trigger Out-of-Office auto-reply if enabled
         if (
           target.autoReply &&
-          canSendAutoReply(db, target.userId, input.fromEmail)
+          !input.automatic &&
+          claimAutoReply(db, target.autoReply, input.fromEmail)
         ) {
           const oooId = crypto.randomUUID();
           db.prepare(
@@ -573,10 +578,10 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             target.autoReply.fromEmail,
             target.autoReply.fromName,
             JSON.stringify([input.fromEmail]),
-            `Re: ${target.autoReply.subject}`,
+            target.autoReply.subject,
             target.autoReply.body.slice(0, 140),
             target.autoReply.body,
-            `<p>${target.autoReply.body.replace(/\n/g, "<br/>")}</p>`,
+            autoReplyHtml(target.autoReply.body),
             `<${crypto.randomUUID()}@${senderDomainName || "zinq.local"}>`,
             messageIdHeader
           );
@@ -689,7 +694,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
         }
         return { messageId: sentMsgId, threadId, outcomes };
       }
-      recordHourlySend(db, input.senderUserId, externalRecipients.length);
+      if (!input.automatic) recordHourlySend(db, input.senderUserId, externalRecipients.length);
     }
 
     const dkimConfig = senderDomain
@@ -716,7 +721,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
     const queueTransient = (recipientsToQueue: string[], err: unknown) => {
       const classified = classifyDeliveryError(err);
       for (const r of recipientsToQueue) {
-        if (classified.transient) {
+        if (classified.transient && !input.automatic) {
           enqueueOutboundRetry(db, {
             sentMessageId: sentMsgId,
             senderUserId: input.senderUserId,
@@ -782,6 +787,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
           localAddress: selectedIp?.ip_address,
           pool: senderPool,
           pgp: true,
+          automatic: input.automatic,
         });
         for (const r of externalRecipients) {
           outcomes.push({
@@ -817,6 +823,7 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
             localAddress: selectedIp?.ip_address,
             pool: senderPool,
             pgp: true,
+            automatic: input.automatic,
           });
           outcomes.push({
             recipient,
