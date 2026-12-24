@@ -63,6 +63,7 @@ export function runHousekeeping(
     ["uptime_checks", "DELETE FROM uptime_checks WHERE checked_at < ?", [ago(RETENTION_DAYS.uptimeChecks)]],
     ["security_events", `DELETE FROM security_events WHERE ${tooOld} AND ${notOnHold}`, [logCutoff, logCutoffIso]],
     ["audit_logs", `DELETE FROM audit_logs WHERE ${tooOld} AND ${notOnHold}`, [logCutoff, logCutoffIso]],
+    ["forward_queue", "DELETE FROM forward_queue WHERE status IN ('sent', 'failed') AND created_at < ?", [logCutoff]],
     ["mail_events", `DELETE FROM mail_events WHERE ${tooOld}`, [logCutoff, logCutoffIso]],
     ["forwarding_verifications", "DELETE FROM forwarding_verifications WHERE expires_at < ?", [now]],
   ];

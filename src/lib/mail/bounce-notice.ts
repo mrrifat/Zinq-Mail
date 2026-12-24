@@ -225,6 +225,8 @@ export interface BounceNoticeInput {
   remoteMta?: string;
   attempts?: number;
   local?: "suppressed" | "sending_blocked" | "not_sent" | "expired" | "delayed";
+  /** The message was forwarded by fromEmail, not written there. */
+  forwarded?: { from: string };
   /** Dedupe key: a notice with the same key is written once. */
   dedupeKey?: string;
   now?: Date;
@@ -421,6 +423,20 @@ export async function deliverBounceNotice(
     recipient: input.recipient,
     local: input.local,
   });
+  if (input.forwarded) {
+    const what = input.forwarded.from ? `An email from ${input.forwarded.from}` : "New email";
+    if (ex.kind === "delayed") {
+      ex.explanation = `${what} to ${input.fromEmail} hasn't been forwarded to ${input.recipient} yet because the receiving server isn't accepting it right now.`;
+    } else if (input.local === "suppressed") {
+      ex.title = "Forwarding stopped for this address";
+      ex.explanation = `${input.fromEmail} no longer forwards to ${input.recipient}, because earlier mail to that address bounced as non-existent or was marked as spam there.`;
+      ex.advice =
+        "Change the forwarding address. If you're sure it works now, an admin can remove it from the blocked list in Admin > Deliverability.";
+    } else {
+      ex.explanation = `${what} to ${input.fromEmail} couldn't be forwarded to ${input.recipient}.`;
+      ex.advice = "Check that the forwarding address is right and still accepts mail. The sender was not told, so contact them if you need the email again.";
+    }
+  }
 
   const user = db
     .prepare(

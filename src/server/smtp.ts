@@ -46,6 +46,7 @@ import { createImapServer } from "./imap";
 import { mailProxyPortsEnabled, proxyPortFor, smtpUseProxyOption } from "../lib/mail/proxy-protocol";
 import { startHousekeeping } from "../lib/maintenance/cleanup";
 import { startOutboundQueueWorker } from "../lib/mail/outbound-queue";
+import { checkForwarding, forwardingLoop, queueForwards, sendForwardsNow } from "../lib/mail/forwarding";
 import { applySharedInboxDefaultsOnInbound } from "../lib/mail/shared-inbox-settings";
 import { recordTrackersForMessage } from "../lib/mail/tracker-stats";
 import { prefetchEmailImages } from "../lib/mail/image-cache";
@@ -102,6 +103,14 @@ function rcptRejection(recipient: string, plan: ResolvedDeliveryPlan): SmtpError
   return smtpError(r.code, r.enhanced, text[r.enhanced] || plan.rejectedReason || "Mailbox unavailable");
 }
 
+/** The refusal for an address that only forwards mail and can't right now. */
+function forwardRejection(recipient: string, check: { temporary: boolean; reason: string }): SmtpError {
+  console.warn(`[Zinq SMTP] Not accepting mail for ${recipient}: ${check.reason}`);
+  return check.temporary
+    ? smtpError(451, "4.7.1", `${recipient} cannot take more mail right now, try again later`)
+    : smtpError(550, "5.1.1", `The address ${recipient} no longer accepts mail`);
+}
+
 function declaredSize(session: SMTPServerSession): number {
   const from = session.envelope.mailFrom;
   if (!from || typeof from === "boolean") return 0;
@@ -142,6 +151,12 @@ return new SMTPServer({
 
       if (plan.localTargets.length === 0 && plan.externalForwards.length === 0) {
         return callback(rcptRejection(recipient, plan));
+      }
+
+      // Nobody here keeps a copy: say no now if it can't be forwarded either.
+      if (plan.forwardSource && !plan.localTargets.length) {
+        const forward = checkForwarding(db, plan.forwardSource, plan.externalForwards);
+        if (!forward.ok) return callback(forwardRejection(recipient, forward));
       }
 
       // RFC 1870: the sender may announce the size in MAIL FROM. If it would
@@ -313,6 +328,11 @@ return new SMTPServer({
         // (452 4.2.2) before anything is saved, so no copy is lost or doubled.
         for (const recipient of recipients) {
           const plan = resolveLocalRecipient(db, recipient, fromEmail);
+          if (plan?.forwardSource && !plan.localTargets.length) {
+            const forward = checkForwarding(db, plan.forwardSource, plan.externalForwards);
+            if (!forward.ok) return callback(forwardRejection(recipient, forward));
+            continue;
+          }
           if (!plan || !plan.localTargets.length || plan.externalForwards.length) continue;
           if (plan.postmasterOrgId) continue;
           const roomy = plan.localTargets.some(
@@ -324,9 +344,21 @@ return new SMTPServer({
           }
         }
 
+        // An address that only forwards never passes spam on. When nobody else
+        // gets the message, refuse it so the sender knows.
+        const forwardOnly = (recipient: string) => {
+          const plan = resolveLocalRecipient(db, recipient, fromEmail);
+          return Boolean(plan?.forwardSource && !plan.localTargets.length);
+        };
+        if (spam.isSpam && recipients.every(forwardOnly)) {
+          return callback(smtpError(550, "5.7.1", "Message refused because it looks like spam"));
+        }
+
         for (const recipient of recipients) {
           const plan = resolveLocalRecipient(db, recipient, fromEmail);
           if (!plan) continue;
+          // What happened to the forwarding mailbox's own copy.
+          let ownCopy: { id: string; folder: string } | "held" | null = null;
 
           // Shared DMARC report address: file each report under the
           // organization that owns its domain. Never stored as mail.
@@ -366,6 +398,7 @@ return new SMTPServer({
                 kind: "spam",
                 rawMessage: rawBuffer,
               });
+              if (targetUserId === plan.forwardSource?.userId) ownCopy = "held";
               continue;
             }
             const cap = hasStorageCapacity(db, targetUserId, rawBuffer.length);
@@ -500,6 +533,8 @@ return new SMTPServer({
                 console.warn("[Zinq SMTP] auto-label skipped:", err);
               }
             }
+
+            if (targetUserId === plan.forwardSource?.userId) ownCopy = { id: msgId, folder: targetFolder };
 
             const imapUid = target.sharedAliasId
               ? 0
@@ -665,12 +700,37 @@ return new SMTPServer({
             if (!target.sharedAliasId) await sealIfZk(db, targetUserId, msgId);
           }
 
+          if (plan.forwardSource) {
+            // A mailbox forwards what it keeps itself, so its own filters,
+            // safe and blocked senders decide. Aliases and groups go by the spam check.
+            const own = ownCopy as { id: string; folder: string } | "held" | null;
+            const unwanted = own ? own === "held" || own.folder === "spam" || own.folder === "trash" : spam.isSpam;
+            const stop = unwanted ? "spam or filtered" : forwardingLoop(rawBuffer, plan.forwardSource.address, mailFromAddr);
+            const allowed = stop ? null : checkForwarding(db, plan.forwardSource, plan.externalForwards);
+            if (allowed?.ok) {
+              await queueForwards(db, {
+                source: plan.forwardSource,
+                recipients: allowed.recipients,
+                userId: allowed.userId,
+                raw: rawBuffer,
+                fromEmail,
+                fromName,
+                subject,
+                messageIdHeader,
+                localMessageId: own && own !== "held" ? own.id : undefined,
+              });
+            } else {
+              console.warn(`[Zinq SMTP] ${recipient} did not forward this message: ${stop || (allowed && !allowed.ok ? allowed.reason : "")}`);
+            }
+          }
+
           console.log(
             `[Zinq SMTP] ${folder.toUpperCase()} "${subject}" -> ${recipient} (targets=${plan.localTargets.length}, SPF=${auth.spf}, DKIM=${auth.dkim}, DMARC=${auth.dmarc}, spam=${spam.score})`
           );
         }
 
         callback();
+        sendForwardsNow();
       } catch (err) {
         console.error("[Zinq SMTP] Parse/delivery error:", err);
         // Temporary: the sending server keeps the message and retries.
@@ -782,6 +842,7 @@ if (mailProxyPortsEnabled()) {
 }
 
 startOutboundQueueWorker(Number(process.env.ZINQ_QUEUE_INTERVAL_MS || 30_000));
+setInterval(sendForwardsNow, Number(process.env.ZINQ_QUEUE_INTERVAL_MS || 30_000)).unref();
 console.log("[Zinq Queue] Outbound retry queue worker started");
 startMailboxEventListener();
 startHousekeeping();

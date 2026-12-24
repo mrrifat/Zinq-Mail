@@ -7,6 +7,14 @@ import { getIndividualTierById } from "../free/personal";
 import { personalAutoReply, sharedAutoReply, type AutoReply } from "./auto-reply";
 import { lookupThrowawayAddress } from "./throwaway";
 
+/** The address that forwards mail outside Zinq. */
+export interface ForwardSource {
+  address: string;
+  orgId: string;
+  /** Set for a mailbox's own forwarding; empty for an alias or group. */
+  userId?: string;
+}
+
 export interface ResolvedDeliveryPlan {
   localTargets: Array<{
     userId: string;
@@ -14,6 +22,8 @@ export interface ResolvedDeliveryPlan {
     autoReply?: AutoReply;
   }>;
   externalForwards: string[];
+  /** Set whenever externalForwards is not empty. */
+  forwardSource?: ForwardSource;
   rejectedReason?: string;
   /**
    * SMTP reply for a refused recipient: code plus RFC 3463 enhanced status,
@@ -183,19 +193,24 @@ export function resolveLocalRecipient(
     if (!localTargets.length && !externalForwards.length && fullTargets > 0) {
       return { localTargets, externalForwards, rejectedReason: "Mailbox storage quota exceeded", reject: { code: 452, enhanced: "4.2.2" } };
     }
-    return { localTargets, externalForwards };
+    return {
+      localTargets,
+      externalForwards,
+      ...(externalForwards.length ? { forwardSource: { address: clean, orgId: alias.org_id } } : {}),
+    };
   }
 
   // 2. Direct mailbox lookup
   const user = db
     .prepare(
-      `SELECT id, email, name, status, storage_used_bytes, storage_quota_bytes,
+      `SELECT id, org_id, email, name, status, storage_used_bytes, storage_quota_bytes,
               forward_to, auto_reply_enabled, auto_reply_subject, auto_reply_body
        FROM users WHERE lower(email) = ?`
     )
     .get(clean) as
     | {
         id: string;
+        org_id: string;
         email: string;
         name: string;
         status: string;
@@ -235,7 +250,13 @@ export function resolveLocalRecipient(
       }
     }
 
-    return { localTargets, externalForwards };
+    return {
+      localTargets,
+      externalForwards,
+      ...(externalForwards.length
+        ? { forwardSource: { address: clean, orgId: user.org_id || domain.org_id, userId: user.id } }
+        : {}),
+    };
   }
 
   // 2a. Throwaway addresses (paid only): deliver to the owner's mailbox, or

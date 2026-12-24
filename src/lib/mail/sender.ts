@@ -1,4 +1,5 @@
 import { folderForDelivery } from "./mutes";
+import { moveAfterForward } from "./forwarding";
 import crypto from "node:crypto";
 import { handleCalendarMail } from "../calendar/invites";
 import {
@@ -437,6 +438,8 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
 
   const outcomes: DeliveryOutcome[] = [];
   const externalRecipients: string[] = [];
+  /** Copies kept by mailboxes that forward: moved once the forwarded one is out ("After forwarding" in Settings). */
+  const forwardingCopies: Array<{ messageId: string; userId: string; to: string[] }> = [];
 
   for (const recipient of allRecipients) {
     const plan = isUnprovenForeignDomain(db, recipient, input.fromEmail)
@@ -458,6 +461,9 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
 
       for (const target of plan.localTargets) {
         const inboxMsgId = crypto.randomUUID();
+        if (target.userId === plan.forwardSource?.userId) {
+          forwardingCopies.push({ messageId: inboxMsgId, userId: target.userId, to: plan.externalForwards });
+        }
         let inboxRawKey = "";
         if (input.rawMessage) {
           inboxRawKey = `raw/${inboxMsgId}.eml`;
@@ -835,6 +841,11 @@ async function sendEmailUnnotified(input: SendMailInput): Promise<{
         }
       }
     }
+  }
+
+  for (const copy of forwardingCopies) {
+    const sent = (r: string) => outcomes.some((o) => o.recipient === r && (o.status === "relayed" || o.status === "mx_sent"));
+    if (copy.to.every(sent)) moveAfterForward(db, copy.messageId, getUserPreferences(db, copy.userId).forwardMode);
   }
 
   return { messageId: sentMsgId, threadId, outcomes };

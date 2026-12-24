@@ -288,6 +288,15 @@ export async function purgeUserData(
     // No quarantine table on this install.
   }
 
+  try {
+    const waiting = db.prepare("SELECT raw_key FROM forward_queue WHERE user_id = ? AND status IN ('pending', 'processing')").all(userId) as Array<{
+      raw_key: string;
+    }>;
+    for (const r of waiting) keys.add(r.raw_key);
+  } catch {
+    // Nothing was ever forwarded on this install.
+  }
+
   let blobs = 0;
   for (const key of keys) {
     // Never remove a blob another user's message still points at.

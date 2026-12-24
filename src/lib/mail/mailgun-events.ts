@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { addSuppression } from "./suppression";
+import { findForward } from "./forwarding";
 import { deliverBounceNotice, explainBounce } from "./bounce-notice";
 import { recordMailEvent } from "../superadmin/sending-health";
 import { checkAfterMailEvent } from "./sender-protection";
@@ -105,18 +106,29 @@ export async function handleMailgunEvent(
   const enhanced = ds["enhanced-code"] || "";
   const smtpCode = Number(ds.code || 0) || undefined;
 
+  const forward = findForward(db, messageId, recipient);
+
   if (eventType === "complained") {
     addSuppression(db, recipient, "complaint", senderDomain, "Marked your mail as spam");
     recordMailEvent(db, "complained", recipient, senderDomain, now, headerFrom || senderAddress, {
       detail: "Marked as spam",
     });
-    await protect(db, headerFrom || senderAddress, senderDomain, now);
+    // Someone marking forwarded mail as spam says nothing about what this organisation writes.
+    if (!forward) await protect(db, headerFrom || senderAddress, senderDomain, now);
     return;
   }
 
   if (eventType !== "failed") return;
   const reason = (evt.reason || "").toLowerCase();
-  const sender = findSender(db, messageId, headerFrom || senderAddress);
+  const sender = forward
+    ? {
+        userId: forward.user_id,
+        fromEmail: forward.via_address,
+        subject: forward.subject,
+        createdAt: forward.created_at,
+      }
+    : findSender(db, messageId, headerFrom || senderAddress);
+  const forwarded = forward ? { from: forward.original_from } : undefined;
 
   if (evt.severity === "temporary") {
     if (!sender) return;
@@ -134,6 +146,7 @@ export async function handleMailgunEvent(
       remoteMta: ds["mx-host"],
       attempts: ds["attempt-no"],
       local: "delayed",
+      forwarded,
       dedupeKey: `delay:${messageId || evt.id}:${recipient}`,
       now,
     });
@@ -156,8 +169,9 @@ export async function handleMailgunEvent(
     addSuppression(db, recipient, "complaint", senderDomain, "Marked your mail as spam");
   }
   // Mailgun refusing an address that is already on its list never reached
-  // anyone: it doesn't count against the sender's bounce rate.
-  if (!suppressedByMailgun) {
+  // anyone: it doesn't count against the sender's bounce rate. Neither does
+  // a forwarded email the destination refused.
+  if (!suppressedByMailgun && !forward) {
     recordMailEvent(db, "bounced", recipient, senderDomain, now, headerFrom || senderAddress, {
       detail: [smtpCode, enhanced, diagnostic].filter(Boolean).join(" ") || reason,
       hard,
@@ -178,6 +192,7 @@ export async function handleMailgunEvent(
     remoteMta: ds["mx-host"],
     attempts: ds["attempt-no"],
     local: suppressedByMailgun ? "suppressed" : reason === "old" ? "expired" : undefined,
+    forwarded,
     dedupeKey: `fail:${messageId || evt.id}:${recipient}`,
     now,
   });

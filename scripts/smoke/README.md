@@ -11,6 +11,7 @@ These scripts drive a real running instance over HTTP, SMTP and IMAP.
    `CREEM_PRODUCT_<PLAN>_<CYCLE>` ids used in billing.mjs (prod_team_m, prod_biz_y, ...).
 4. Run, in order, on a fresh database:
    - `node scripts/smoke/smoke.mjs http://localhost:3005` (signup, send, receive, admin, settings, pages)
+   - `node scripts/smoke/forwarding.mjs http://localhost:3005` (mail from outside forwarded to outside addresses; needs `DATABASE_URL`)
    - `node scripts/smoke/mail-apps.mjs` (SMTP submission + IMAP)
    - `node scripts/smoke/leak.mjs http://localhost:3005` (one company can't see or change another's data)
    - `node scripts/smoke/features.mjs http://localhost:3005` (2FA, CSV import, attachments, CalDAV/CardDAV, IMAP import, export)
