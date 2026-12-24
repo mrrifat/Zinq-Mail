@@ -4,7 +4,8 @@ import net from "node:net";
 export function isPrivateOrReservedIp(ip: string): boolean {
   const clean = ip.replace(/^\[|\]$/g, "").toLowerCase();
   if (!clean) return true;
-  if (clean === "::1" || clean === "::" || clean.startsWith("fc") || clean.startsWith("fd") || clean.startsWith("fe80")) {
+  // Private IPv6 ranges. Only for addresses: host names such as fcm.googleapis.com also start with "fc".
+  if (clean.includes(":") && (clean === "::1" || clean === "::" || /^f[cd]/.test(clean))) {
     return true;
   }
   if (clean.startsWith("::ffff:")) {
@@ -19,7 +20,7 @@ export function isPrivateOrReservedIp(ip: string): boolean {
     return isPrivateOrReservedIp(rest);
   }
   // Link-local is fe80::/10 (fe80 to febf); NAT64 and other embedded-IPv4 forms are refused outright.
-  if (/^fe[89ab]/.test(clean) || clean.startsWith("64:ff9b:") || clean.startsWith("::ffff:0:")) return true;
+  if ((clean.includes(":") && /^fe[89ab]/.test(clean)) || clean.startsWith("64:ff9b:") || clean.startsWith("::ffff:0:")) return true;
   if (net.isIPv4(clean)) {
     const [a, b] = clean.split(".").map(Number);
     if (a === 10 || a === 127 || a === 0) return true;

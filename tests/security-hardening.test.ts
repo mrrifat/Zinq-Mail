@@ -11,7 +11,7 @@ import { getDb } from "../src/lib/db";
 import { ScimProtectedError, scimDeleteUser, scimSyncGroup, scimUpdateUser } from "../src/lib/compliance/scim";
 import { isUnprovenForeignDomain, resolveLocalRecipient } from "../src/lib/mail/routing";
 import { sanitizeEmailHtml } from "../src/lib/sanitize-html";
-import { isPrivateOrReservedIp, isSafePublicUrl } from "../src/lib/ssrf";
+import { assertPublicHost, isPrivateOrReservedIp, isSafePublicUrl } from "../src/lib/ssrf";
 import { resolvePlatformRole } from "../src/lib/superadmin-auth";
 import { findWritableMessage } from "../src/lib/mail/message-access";
 import { setSharedInboxMemberRoles } from "../src/lib/mail/shared-inbox-settings";
@@ -100,6 +100,13 @@ test("Outside requests: private and disguised private addresses are refused", as
   assert.equal(await isSafePublicUrl("ftp://example.com/"), false);
   assert.equal(await isSafePublicUrl("https://user:pass@8.8.8.8/"), false);
   assert.equal(await isSafePublicUrl("https://8.8.8.8/"), true);
+  // Host names that start like a private IPv6 address are not addresses (fcm.googleapis.com delivers push notifications).
+  for (const host of ["fcm.googleapis.com", "fc2.com", "fda.gov", "fe80.example.com"]) {
+    assert.doesNotThrow(() => assertPublicHost(`https://${host}/`), host);
+  }
+  for (const ip of ["fc00::1", "fd12:3456::1", "fe80::1"]) {
+    assert.throws(() => assertPublicHost(`https://[${ip}]/`), ip);
+  }
 });
 
 test("HTML clean-up: event handlers are removed however they are attached", () => {

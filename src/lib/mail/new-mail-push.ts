@@ -29,7 +29,11 @@ export function pushNewMail(
       body: msg.subject || "(No subject)",
       url: "/",
       tag: `msg-${msg.id}`,
-    }).catch(() => {});
+    })
+      .then(({ results }) => {
+        for (const r of results) if (!r.ok) console.warn(`[Zinq Push] new-mail alert not delivered via ${r.service}: ${r.reason}`);
+      })
+      .catch((err) => console.warn("[Zinq Push] new-mail alert failed:", err));
   } catch (err) {
     console.warn("[Zinq Push] new-mail alert skipped:", err);
   }
