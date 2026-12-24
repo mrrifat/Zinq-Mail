@@ -27,7 +27,11 @@ function mergeEmails(base: EmailMessages, over?: RawMessages["emails"]): EmailMe
   if (!over) return base;
   const out = { ...base } as Record<string, Record<string, string>>;
   for (const [group, entries] of Object.entries(base)) {
-    out[group] = { ...entries, ...(over[group] || {}) };
+    const own = over[group] || {};
+    // An email is in one language, never half and half: until every line of a
+    // group is translated, it stays in English. Only the shared footer is mixed.
+    const complete = Object.keys(entries).every((key) => own[key]);
+    out[group] = complete || group === "common" ? { ...entries, ...own } : entries;
   }
   return out as EmailMessages;
 }

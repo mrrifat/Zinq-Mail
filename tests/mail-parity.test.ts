@@ -703,3 +703,17 @@ test("a delivery notice keeps the technical details, escaped", () => {
   assert.ok(html.includes("no such user &lt;x&gt;") && !html.includes("<b>Hi</b>"));
   assert.match(text, /Technical details[\s\S]*Recipient: x@y\.test/);
 });
+
+import { getEmailTranslator } from "../src/lib/mail/email-i18n";
+import enMessages from "../messages/en.json";
+import esMessages from "../messages/es.json";
+
+test("an email is never half translated", () => {
+  const en = enMessages.emails as Record<string, Record<string, string>>;
+  const es = esMessages.emails as Record<string, Record<string, string>>;
+  const t = getEmailTranslator("es") as unknown as { raw(key: string): string };
+  for (const group of Object.keys(en).filter((g) => g !== "common")) {
+    const complete = Object.keys(en[group]).every((k) => es[group]?.[k]);
+    for (const k of Object.keys(en[group])) assert.equal(t.raw(`${group}.${k}`), complete ? es[group][k] : en[group][k], `${group}.${k}`);
+  }
+});
