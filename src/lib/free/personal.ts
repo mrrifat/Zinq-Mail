@@ -298,7 +298,7 @@ export function addPersonalAlias(
 }
 
 /**
- * Personal months given as a referral reward have no Creem subscription, so
+ * Personal given by Zinq staff has no Creem subscription, so
  * no webhook ends them: switch those users back to Free once the date passes.
  * Returns how many were ended.
  */

@@ -1580,21 +1580,6 @@
       "scheduledCancelStaff": "Denk je dat dit een vergissing is? Beantwoord deze mail naar support@zinqmail.com voor die tijd.",
       "action": "Beheerinstellingen openen"
     },
-    "referral": {
-      "earnedSubject": "Je hebt een gratis maand Zinq Mail verdiend",
-      "earnedIntro": "Een team dat je hebt doorverwezen heeft zojuist betaald voor Zinq Mail, dus je hebt een gratis maand verdiend.",
-      "howAdded": "We hebben hem al toegevoegd: je proefperiode of vooruitbetaalde jaar loopt nu 30 dagen langer door.",
-      "howPersonal": "We hebben hem al toegevoegd: je hebt 30 dagen extra Zinq Personal (10 GB, geen voettekst, extra adressen). Dit stopt vanzelf, je hoeft niets te betalen.",
-      "howMonthly": "Je volgende maandelijkse Zinq-betaling wordt automatisch volledig terugbetaald. Je hoeft niets te doen.",
-      "howYearly": "Gratis maanden worden opgespaard op je account. Zodra je er {max} hebt, wordt je volgende jaarlijkse betaling automatisch volledig terugbetaald.",
-      "howLater": "Deze blijft bewaard op je account en wordt toegevoegd zodra je een team start op Zinq.",
-      "action": "Mijn doorverwijzingen bekijken",
-      "refundMonthlySubject": "Deze maand Zinq Mail is gratis",
-      "refundYearlySubject": "Dit jaar Zinq Mail is gratis",
-      "refundMonthlyBody": "Bedankt dat je een team hebt doorverwezen naar Zinq Mail. We hebben de maandelijkse betaling van vandaag volledig terugbetaald, dus deze maand is gratis.",
-      "refundYearlyBody": "Bedankt dat je teams hebt doorverwezen naar Zinq Mail. Je hebt 12 gratis maanden verdiend, dus we hebben de jaarlijkse betaling van vandaag volledig terugbetaald.",
-      "refundNext": "Het bedrag wordt teruggestort op de kaart waarmee je betaalde en is meestal binnen 5 tot 10 dagen zichtbaar. Je abonnement loopt gewoon door."
-    },
     "unclaimed": {
       "subject": "Maak het instellen van Zinq Mail af",
       "body1": "Bedankt voor je aankoop van Zinq Mail {plan}. Je betaling is gelukt, maar er is nog geen Zinq-account aan gekoppeld.",

@@ -1608,21 +1608,6 @@
       "planEndedSoonSubject": "Rappel : {name} sera supprimé le {date}",
       "planEndedAction": "Choisir un forfait"
     },
-    "referral": {
-      "earnedSubject": "Vous avez gagné un mois gratuit de Zinq Mail",
-      "earnedIntro": "Une équipe que vous avez parrainée vient de payer pour Zinq Mail : vous avez donc gagné un mois gratuit.",
-      "howAdded": "Nous l'avons déjà ajouté : votre essai ou votre année prépayée est prolongé de 30 jours.",
-      "howPersonal": "Nous l'avons déjà ajouté : vous bénéficiez de Zinq Personal pendant 30 jours supplémentaires (10 GB, sans pied de page, adresses supplémentaires). Il s'arrête de lui-même, rien à payer.",
-      "howMonthly": "Votre prochain paiement mensuel Zinq sera intégralement remboursé, automatiquement. Vous n'avez rien à faire.",
-      "howYearly": "Les mois gratuits s'accumulent sur votre compte. Une fois que vous en avez {max}, votre prochain paiement annuel est intégralement remboursé, automatiquement.",
-      "howLater": "C'est enregistré sur votre compte et sera ajouté dès que vous créerez une équipe sur Zinq.",
-      "action": "Voir mes parrainages",
-      "refundMonthlySubject": "Ce mois de Zinq Mail est gratuit",
-      "refundYearlySubject": "Cette année de Zinq Mail est gratuite",
-      "refundMonthlyBody": "Merci d'avoir parrainé une équipe sur Zinq Mail. Nous avons intégralement remboursé le paiement mensuel d'aujourd'hui : ce mois est donc gratuit.",
-      "refundYearlyBody": "Merci d'avoir parrainé des équipes sur Zinq Mail. Vous avez gagné 12 mois gratuits, nous avons donc intégralement remboursé le paiement annuel d'aujourd'hui.",
-      "refundNext": "Le remboursement est effectué sur la carte utilisée lors du paiement et apparaît généralement sous 5 à 10 jours. Votre forfait continue normalement."
-    },
     "unclaimed": {
       "subject": "Terminez la configuration de Zinq Mail",
       "body1": "Merci d'avoir souscrit à Zinq Mail {plan}. Votre paiement a été effectué, mais aucun compte Zinq n'y est encore associé.",

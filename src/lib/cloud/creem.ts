@@ -7,7 +7,6 @@ import { extraStorageBytes, handleStorageEvent } from "./storage-addon";
 import { setSharedStorage } from "./storage-limits";
 import { ensureBillingTables } from "./billing-access";
 import { FREE_ORG_ID } from "../free/constants";
-import { rewardReferral } from "./referrals";
 import { saveUnclaimedPurchase, takeUnclaimedPurchase } from "./unclaimed";
 import { findPersonalUser, getPersonalPlan, savePersonalPlan } from "../free/personal";
 
@@ -57,8 +56,6 @@ export async function createCreemCheckoutSession(input: {
   billing: BillingCycle;
   customerEmail: string;
   successUrl: string;
-  /** Creem affiliate code to credit. A bad code is dropped, never blocks payment. */
-  affiliateCode?: string | null;
 }): Promise<{ checkoutUrl: string; checkoutId: string }> {
   const apiKey = process.env.CREEM_API_KEY?.trim();
   if (!apiKey) {
@@ -71,37 +68,25 @@ export async function createCreemCheckoutSession(input: {
     );
   }
 
-  const send = (affiliateCode: string | null) =>
-    fetch(`${getCreemApiBase()}/v1/checkouts`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
+  const res = await fetch(`${getCreemApiBase()}/v1/checkouts`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+    },
+    // Partner sales need nothing from us: Creem reads its own cookie on its checkout page.
+    body: JSON.stringify({
+      product_id: productId,
+      success_url: input.successUrl,
+      request_id: `${input.orgId}:${input.planId}:${input.billing}:${Date.now()}`,
+      customer: { email: input.customerEmail },
+      metadata: {
+        orgId: input.orgId,
+        planId: input.planId,
+        billing: input.billing,
       },
-      body: JSON.stringify({
-        product_id: productId,
-        success_url: input.successUrl,
-        request_id: `${input.orgId}:${input.planId}:${input.billing}:${Date.now()}`,
-        customer: { email: input.customerEmail },
-        ...(affiliateCode ? { affiliate_code: affiliateCode } : {}),
-        metadata: {
-          orgId: input.orgId,
-          planId: input.planId,
-          billing: input.billing,
-          ...(affiliateCode ? { affiliateCode } : {}),
-        },
-      }),
-    });
-
-  const affiliateCode = input.affiliateCode || null;
-  let res = await send(affiliateCode);
-  // Creem answers 400 for an unknown or inactive affiliate code. The customer
-  // should still be able to pay, so try once more without it.
-  if (res.status === 400 && affiliateCode) {
-    console.warn(`[Zinq Billing] Creem refused affiliate code ${affiliateCode}; checking out without it`);
-    res = await send(null);
-  }
-
+    }),
+  });
   if (!res.ok) {
     const text = await res.text().catch(() => "Creem API error");
     throw new Error(`Creem checkout failed (${res.status}): ${text.slice(0, 160)}`);
@@ -387,7 +372,7 @@ export function handleCreemWebhookEvent(
 
   // Extra storage is its own subscription. Checked before the plans, so buying
   // or ending it can never change a team's plan. No orgId in the result: the
-  // plan emails and referral refunds must not run for it.
+  // plan emails must not run for it.
   const storage = handleStorageEvent(db, eventType, {
     productId,
     subscriptionId,
@@ -456,10 +441,6 @@ export function handleCreemWebhookEvent(
       stillCanceling: (obj.status || sub?.status || "").toLowerCase() === "scheduled_cancel",
       eventType,
     });
-    // A real payment (not a trial start or plan edit) earns the referrer a free month.
-    if (eventType === "checkout.completed" || eventType === "subscription.paid") {
-      rewardReferral(db, orgId);
-    }
     markSeen();
     return { handled: true, eventType, orgId, orgActivated: activation.activated, orgPlanId: activation.planId, orgPlanChange: activation.change };
   }
@@ -563,25 +544,16 @@ export async function createPersonalCheckout(input: {
   userId: string;
   email: string;
   successUrl: string;
-  affiliateCode?: string | null;
 }): Promise<string> {
   const productId = getPersonalProductId();
   if (!productId) throw new Error("CREEM_PRODUCT_PERSONAL_MONTHLY is not configured");
-  const body = (code: string | null) => ({
+  const data = await creemPost<{ checkout_url?: string }>("/v1/checkouts", {
     product_id: productId,
     success_url: input.successUrl,
     request_id: `personal:${input.userId}:${Date.now()}`,
     customer: { email: input.email },
-    ...(code ? { affiliate_code: code } : {}),
-    metadata: { kind: "personal", userId: input.userId, ...(code ? { affiliateCode: code } : {}) },
+    metadata: { kind: "personal", userId: input.userId },
   });
-  let data: { checkout_url?: string };
-  try {
-    data = await creemPost<{ checkout_url?: string }>("/v1/checkouts", body(input.affiliateCode || null));
-  } catch (err) {
-    if (!input.affiliateCode) throw err;
-    data = await creemPost<{ checkout_url?: string }>("/v1/checkouts", body(null));
-  }
   if (!data.checkout_url) throw new Error("Creem response missing checkout_url");
   return data.checkout_url;
 }

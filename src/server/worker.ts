@@ -157,7 +157,7 @@ async function main() {
         await runStep("ended plans", () => schedulePlanEndedErasures(getDb()));
         await runStep("extra storage of ended plans", () => sweepStorageAddons(getDb()));
         await runStep("mailbox limits", () => sweepMailboxLimits(getDb()));
-        await runStep("reward Personal expiry", () => expireUnpaidPersonalPlans(getDb()));
+        await runStep("gifted Personal expiry", () => expireUnpaidPersonalPlans(getDb()));
       }
     } finally {
       running = false;

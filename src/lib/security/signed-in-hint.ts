@@ -1,5 +1,4 @@
 import type { NextResponse } from "next/server";
-import { refCookieDomain } from "../cloud/affiliate-config";
 import { FREE_DOMAINS } from "../free/constants";
 
 /**
@@ -10,13 +9,20 @@ import { FREE_DOMAINS } from "../free/constants";
  */
 export const SIGNED_IN_HINT_COOKIE = "zinq_signed_in";
 
+/** Cookie domain that covers zinqmail.com and app.zinqmail.com, if we're on it. */
+function siteCookieDomain(host: string): string | undefined {
+  const h = host.split(":")[0].toLowerCase();
+  const m = h.match(/(?:^|\.)(zinqmail\.com)$/);
+  return m ? `.${m[1]}` : undefined;
+}
+
 export function setSignedInHint(res: NextResponse, host: string, secure: boolean, signedIn: boolean) {
   res.cookies.set(SIGNED_IN_HINT_COOKIE, signedIn ? "1" : "", {
     path: "/",
     sameSite: "lax",
     secure,
     maxAge: signedIn ? 60 * 60 * 24 * 14 : 0,
-    domain: refCookieDomain(host),
+    domain: siteCookieDomain(host),
   });
 }
 
@@ -32,7 +38,7 @@ const HOP_PATH = "/api/site-hint";
 const SITES: readonly string[] = FREE_DOMAINS;
 
 function isOwnWebmailHost(host: string): boolean {
-  return /^[a-z0-9.-]{1,200}$/.test(host) && refCookieDomain(host) !== undefined;
+  return /^[a-z0-9.-]{1,200}$/.test(host) && siteCookieDomain(host) !== undefined;
 }
 
 /** First stop of the round trip, or null when this host has no other sites to tell. */

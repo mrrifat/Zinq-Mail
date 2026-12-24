@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CreditCard, ExternalLink, Loader2 } from "lucide-react";
 import { ExtraStorageCard, type StorageAddonInfo } from "@/components/ExtraStorageCard";
-import { ReferCard } from "@/components/ReferCard";
 import { sendRequest } from "@/lib/client-request";
 import { PAYMENT_CHECK_MS, PAYMENT_WAIT_MS, paidItemFromUrl, paymentHasArrived, type PaidItem } from "@/lib/cloud/payment-return";
 
@@ -387,8 +386,6 @@ export function BillingPanel({
           onChanged={() => void load()}
         />
       )}
-
-      <ReferCard />
     </div>
   );
 }

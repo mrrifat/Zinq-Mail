@@ -7,7 +7,6 @@ import { Check, Copy, ImagePlus } from "lucide-react";
 import { AVATAR_COLORS, getAvatarColor, getInitials } from "@/lib/avatar";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import Link from "next/link";
-import { ReferCard } from "@/components/ReferCard";
 import { ZinqSelect } from "@/components/ZinqSelect";
 import { DeleteAccountCard } from "./DeleteAccountCard";
 import { DelegationCard } from "./DelegationCard";
@@ -353,8 +352,6 @@ export function SectionAccount({
           </div>
         </div>
       </SettingCard>
-
-      <ReferCard compact />
 
       <DelegationCard />
 

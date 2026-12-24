@@ -1580,21 +1580,6 @@
       "scheduledCancelStaff": "Jika Anda merasa ini kesalahan, balas ke support@zinqmail.com sebelum tanggal tersebut.",
       "action": "Buka pengaturan Admin"
     },
-    "referral": {
-      "earnedSubject": "Anda mendapatkan satu bulan gratis Zinq Mail",
-      "earnedIntro": "Tim yang Anda referensikan baru saja membayar Zinq Mail, jadi Anda mendapatkan satu bulan gratis.",
-      "howAdded": "Kami sudah menambahkannya: masa uji coba atau paket tahunan prabayar Anda kini berjalan 30 hari lebih lama.",
-      "howPersonal": "Kami sudah menambahkannya: Anda mendapatkan Zinq Personal selama 30 hari tambahan (10 GB, tanpa footer, alamat tambahan). Masa aktifnya berakhir sendiri, tidak perlu membayar apa pun.",
-      "howMonthly": "Pembayaran bulanan Zinq Anda berikutnya akan dikembalikan penuh secara otomatis. Anda tidak perlu melakukan apa pun.",
-      "howYearly": "Bulan gratis akan terakumulasi di akun Anda. Begitu mencapai {max}, pembayaran tahunan Anda berikutnya akan dikembalikan penuh secara otomatis.",
-      "howLater": "Ini tersimpan di akun Anda dan akan langsung ditambahkan begitu Anda membuat tim di Zinq.",
-      "action": "Lihat referensi saya",
-      "refundMonthlySubject": "Bulan ini di Zinq Mail gratis",
-      "refundYearlySubject": "Tahun ini di Zinq Mail gratis",
-      "refundMonthlyBody": "Terima kasih telah mereferensikan sebuah tim ke Zinq Mail. Kami telah mengembalikan penuh pembayaran bulanan hari ini, jadi bulan ini gratis.",
-      "refundYearlyBody": "Terima kasih telah mereferensikan beberapa tim ke Zinq Mail. Anda memperoleh 12 bulan gratis, jadi kami telah mengembalikan penuh pembayaran tahunan hari ini.",
-      "refundNext": "Pengembalian dana dikirim kembali ke kartu yang Anda gunakan dan biasanya muncul dalam 5 hingga 10 hari. Paket Anda tetap berjalan seperti biasa."
-    },
     "unclaimed": {
       "subject": "Selesaikan penyiapan Zinq Mail",
       "body1": "Terima kasih telah membeli Zinq Mail {plan}. Pembayaran Anda berhasil, tetapi belum ada akun Zinq yang terhubung dengannya.",

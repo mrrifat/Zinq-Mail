@@ -1591,21 +1591,6 @@
       "planEndedSoonSubject": "Lembrete: {name} será excluído em {date}",
       "planEndedAction": "Escolher um plano"
     },
-    "referral": {
-      "earnedSubject": "Você ganhou um mês grátis de Zinq Mail",
-      "earnedIntro": "Uma equipe que você indicou acabou de pagar pelo Zinq Mail, então você ganhou um mês grátis.",
-      "howAdded": "Já adicionamos o bônus: seu período de teste ou ano pré-pago agora dura 30 dias a mais.",
-      "howPersonal": "Já adicionamos o bônus: você tem mais 30 dias de Zinq Personal (10 GB, sem rodapé e com endereços extras). Ele termina sozinho, sem nada a pagar.",
-      "howMonthly": "Seu próximo pagamento mensal do Zinq será reembolsado integralmente, de forma automática. Você não precisa fazer nada.",
-      "howYearly": "Os meses grátis se acumulam na sua conta. Quando você tiver {max}, seu próximo pagamento anual será reembolsado integralmente, de forma automática.",
-      "howLater": "O bônus está salvo na sua conta e será aplicado assim que você criar uma equipe no Zinq.",
-      "action": "Ver minhas indicações",
-      "refundMonthlySubject": "Este mês do Zinq Mail é grátis",
-      "refundYearlySubject": "Este ano do Zinq Mail é grátis",
-      "refundMonthlyBody": "Obrigado por indicar uma equipe para o Zinq Mail. Reembolsamos integralmente o pagamento mensal de hoje, então este mês é grátis.",
-      "refundYearlyBody": "Obrigado por indicar equipes para o Zinq Mail. Você acumulou 12 meses grátis, então reembolsamos integralmente o pagamento anual de hoje.",
-      "refundNext": "O reembolso volta para o cartão usado no pagamento e costuma aparecer em 5 a 10 dias. Seu plano continua funcionando normalmente."
-    },
     "unclaimed": {
       "subject": "Conclua a configuração do Zinq Mail",
       "body1": "Obrigado por assinar o Zinq Mail {plan}. Seu pagamento foi aprovado, mas ainda não há nenhuma conta do Zinq vinculada a ele.",

@@ -13,14 +13,7 @@ import { getOrgUsageSummary, ZINQ_PLANS } from "@/lib/cloud/plans";
 import { extraStorageBytes } from "@/lib/cloud/storage-addon";
 import { planTooSmallReason } from "@/lib/cloud/storage-limits";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
-import { cleanAffiliateCode, getOrgReferral, REF_COOKIE } from "@/lib/cloud/affiliate";
 import { getOrgContact } from "@/lib/cloud/signup-verify";
-import { findReferrerByCode } from "@/lib/cloud/referrals";
-
-function creemAffiliateCode(db: ReturnType<typeof getDb>, code: string | null): string | null {
-  if (!code || findReferrerByCode(db, code)) return null;
-  return code;
-}
 
 const checkoutSchema = z.object({
   planId: z.enum(["solo", "team", "business", "scale"]),
@@ -81,12 +74,6 @@ export async function POST(req: NextRequest) {
       // Receipts go to the verified contact address: the new mailbox may not receive mail yet.
       customerEmail: getOrgContact(getDb(), orgId) || user.email,
       successUrl: `${baseUrl}/admin?billing=success`,
-      // The affiliate saved at sign-up wins; otherwise a link clicked since.
-      // Our own refer-a-team codes stay with us; only Creem partner codes go to Creem.
-      affiliateCode: creemAffiliateCode(
-        db,
-        getOrgReferral(orgId) || cleanAffiliateCode(req.cookies.get(REF_COOKIE)?.value)
-      ),
     });
     return NextResponse.json(session);
   } catch (err) {

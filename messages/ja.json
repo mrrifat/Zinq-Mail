@@ -1591,21 +1591,6 @@
       "planEndedSoonSubject": "リマインダー：{name}は{date}に削除されます",
       "planEndedAction": "プランを選択"
     },
-    "referral": {
-      "earnedSubject": "Zinq Mail の無料1か月分を獲得しました",
-      "earnedIntro": "ご紹介いただいたチームが Zinq Mail をご契約されたため、無料1か月分を獲得されました。",
-      "howAdded": "すでに適用済みです。無料トライアルまたは前払い年額の期限が30日間延長されました。",
-      "howPersonal": "すでに適用済みです。Zinq Personal をさらに30日間（10 GB、フッターなし、追加アドレス）ご利用いただけます。期間終了後は自動で終了するため、お支払いは不要です。",
-      "howMonthly": "次回の月額お支払い分を自動で全額返金いたします。お客様側での操作は必要ありません。",
-      "howYearly": "無料期間はアカウントに蓄積されます。{max}か月分貯まると、次回の年額お支払い分を自動で全額返金いたします。",
-      "howLater": "アカウントに保管されており、Zinq でチームを開始した際に自動で適用されます。",
-      "action": "紹介状況を確認",
-      "refundMonthlySubject": "今月の Zinq Mail は無料になりました",
-      "refundYearlySubject": "今年の Zinq Mail は無料になりました",
-      "refundMonthlyBody": "チームを Zinq Mail にご紹介いただきありがとうございます。本日の月額お支払い分を全額返金しましたので、今月は無料です。",
-      "refundYearlyBody": "複数のチームを Zinq Mail にご紹介いただきありがとうございます。無料12か月分が貯まりましたので、本日の年額お支払い分を全額返金しました。",
-      "refundNext": "返金はお支払いに使用されたカードへ戻され、通常5〜10日ほどで反映されます。プランはそのまま継続されます。"
-    },
     "unclaimed": {
       "subject": "Zinq Mail の設定を完了してください",
       "body1": "Zinq Mail {plan} をご購入いただきありがとうございます。お支払いは完了していますが、まだ Zinq アカウントに紐付けられていません。",

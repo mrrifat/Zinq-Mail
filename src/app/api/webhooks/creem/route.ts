@@ -6,7 +6,6 @@ import {
   type CreemWebhookPayload,
 } from "@/lib/cloud/creem";
 import { sendWebhookBillingNotice } from "@/lib/billing/notices";
-import { refundRenewalForReferrals } from "@/lib/cloud/referral-refunds";
 
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
@@ -33,10 +32,6 @@ export async function POST(req: NextRequest) {
         planId: res.orgPlanId,
         planChange: res.orgPlanChange,
       }).catch((err) => console.error("[billing-notice] webhook email failed", err));
-    }
-    // A renewal by a team that earned free referral months is refunded automatically.
-    if (!res.duplicate && res.handled && res.orgId && res.eventType === "subscription.paid") {
-      await refundRenewalForReferrals(db, res.orgId, (payload.object || {}) as Record<string, unknown>);
     }
     return NextResponse.json(res);
   } catch (err) {

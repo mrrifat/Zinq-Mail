@@ -1591,21 +1591,6 @@
       "planEndedSoonSubject": "Erinnerung: {name} wird am {date} gelöscht",
       "planEndedAction": "Abo auswählen"
     },
-    "referral": {
-      "earnedSubject": "Du hast einen kostenlosen Monat Zinq Mail verdient",
-      "earnedIntro": "Ein Team, das du empfohlen hast, hat gerade für Zinq Mail bezahlt. Deshalb hast du einen kostenlosen Monat verdient.",
-      "howAdded": "Wir haben ihn schon gutgeschrieben: Deine Testphase oder dein vorausbezahltes Jahr läuft jetzt 30 Tage länger.",
-      "howPersonal": "Wir haben ihn schon gutgeschrieben: Du hast Zinq Personal für 30 weitere Tage (10 GB, kein Footer, zusätzliche Adressen). Es endet von selbst, du musst nichts bezahlen.",
-      "howMonthly": "Deine nächste monatliche Zinq-Zahlung wird automatisch vollständig erstattet. Du musst nichts weiter tun.",
-      "howYearly": "Kostenlose Monate sammeln sich auf deinem Konto an. Sobald du {max} hast, wird deine nächste Jahreszahlung automatisch vollständig erstattet.",
-      "howLater": "Er ist auf deinem Konto gespeichert und wird gutgeschrieben, sobald du ein Team bei Zinq startest.",
-      "action": "Meine Empfehlungen ansehen",
-      "refundMonthlySubject": "Dieser Monat Zinq Mail ist kostenlos",
-      "refundYearlySubject": "Dieses Jahr Zinq Mail ist kostenlos",
-      "refundMonthlyBody": "Danke, dass du ein Team für Zinq Mail empfohlen hast. Wir haben die heutige Monatszahlung vollständig erstattet, dieser Monat ist also kostenlos.",
-      "refundYearlyBody": "Danke, dass du Teams für Zinq Mail empfohlen hast. Du hast 12 kostenlose Monate verdient, deshalb haben wir die heutige Jahreszahlung vollständig erstattet.",
-      "refundNext": "Die Erstattung geht zurück auf die Karte, mit der du bezahlt hast, und erscheint normalerweise innerhalb von 5 bis 10 Tagen. Dein Tarif läuft normal weiter."
-    },
     "unclaimed": {
       "subject": "Richte Zinq Mail fertig ein",
       "body1": "Danke für deinen Kauf von Zinq Mail {plan}. Deine Zahlung war erfolgreich, aber es ist noch kein Zinq-Konto damit verknüpft.",

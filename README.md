@@ -88,7 +88,7 @@ npx tsc --noEmit -p .
 npm run lint
 ```
 
-Production runs on PostgreSQL, so changes to SQL, sending, billing, auth or storage should also pass the Postgres smoke suites in [scripts/smoke/README.md](./scripts/smoke/README.md) (`smoke`, `mail-apps`, `leak`, `features`, `billing`, `affiliate`, `onetime`, `eu`, `free`, `personal`, `security`, `roles`).
+Production runs on PostgreSQL, so changes to SQL, sending, billing, auth or storage should also pass the Postgres smoke suites in [scripts/smoke/README.md](./scripts/smoke/README.md) (`smoke`, `mail-apps`, `leak`, `features`, `billing`, `unclaimed`, `onetime`, `eu`, `free`, `personal`, `security`, `roles`).
 
 ## Outbound Port 25
 

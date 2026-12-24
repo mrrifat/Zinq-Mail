@@ -1580,21 +1580,6 @@
       "scheduledCancelStaff": "Jeśli to pomyłka, odpowiedz na support@zinqmail.com przed tą datą.",
       "action": "Otwórz ustawienia administratora"
     },
-    "referral": {
-      "earnedSubject": "Przyznano bezpłatny miesiąc Zinq Mail",
-      "earnedIntro": "Polecony zespół właśnie opłacił Zinq Mail, więc przyznano jeden bezpłatny miesiąc.",
-      "howAdded": "Już dodano: okres próbny lub opłacony rok trwa teraz o 30 dni dłużej.",
-      "howPersonal": "Już dodano: Zinq Personal przez kolejne 30 dni (10 GB, bez stopki, dodatkowe adresy). Kończy się samoczynnie, bez opłat.",
-      "howMonthly": "Następna miesięczna płatność Zinq zostanie automatycznie zwrócona w całości. Nie trzeba nic robić.",
-      "howYearly": "Bezpłatne miesiące sumują się na koncie. Po zebraniu {max} następna roczna płatność zostanie automatycznie zwrócona w całości.",
-      "howLater": "Jest zapisany na koncie i zostanie dodany od razu po założeniu zespołu w Zinq.",
-      "action": "Zobacz polecenia",
-      "refundMonthlySubject": "Ten miesiąc Zinq Mail jest bezpłatny",
-      "refundYearlySubject": "Ten rok Zinq Mail jest bezpłatny",
-      "refundMonthlyBody": "Dziękujemy za polecenie zespołu w Zinq Mail. Dzisiejsza płatność miesięczna została w całości zwrócona, więc ten miesiąc jest bezpłatny.",
-      "refundYearlyBody": "Dziękujemy za polecenie zespołów w Zinq Mail. Zebrano 12 bezpłatnych miesięcy, więc dzisiejsza płatność roczna została w całości zwrócona.",
-      "refundNext": "Zwrot trafia na kartę używaną przy płatności i zwykle jest widoczny w ciągu 5 do 10 dni. Plan działa normalnie."
-    },
     "unclaimed": {
       "subject": "Dokończ konfigurację Zinq Mail",
       "body1": "Dziękujemy za zakup Zinq Mail {plan}. Płatność przeszła, ale nie jest jeszcze połączona z żadnym kontem Zinq.",

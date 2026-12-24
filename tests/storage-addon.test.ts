@@ -66,7 +66,7 @@ test("Extra storage: a payment adds space and leaves the plan alone", () => {
   assert.equal(canBuyStorage(db, "org-s"), true);
   const res = storage(db, "subscription.paid", 2);
   assert.equal(res.handled, true);
-  assert.equal(res.orgId, undefined, "no plan emails or referral refunds");
+  assert.equal(res.orgId, undefined, "no plan emails");
   assert.deepEqual({ ...org(db) }, { plan_id: "team", billing_status: "active", q: team + 2 * STORAGE_BLOCK_BYTES, sub: "sub_plan" });
   storage(db, "subscription.active", 2);
   assert.equal(org(db).q, team + 2 * STORAGE_BLOCK_BYTES, "a second event does not add it twice");

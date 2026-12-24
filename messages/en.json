@@ -1680,22 +1680,6 @@
       "planEndedAction": "Choose a plan",
       "sentBecause": "You got this because you are an owner or the billing contact of {name}."
     },
-    "referral": {
-      "earnedSubject": "You earned a free month of Zinq Mail",
-      "earnedIntro": "A team you referred just paid for Zinq Mail, so you've earned one free month.",
-      "howAdded": "We've already added it: your trial or prepaid year now runs 30 days longer.",
-      "howPersonal": "We've already added it: you have Zinq Personal for 30 more days (10 GB, no footer, extra addresses). It ends on its own, nothing to pay.",
-      "howMonthly": "Your next monthly Zinq payment will be refunded in full, automatically. You don't need to do anything.",
-      "howYearly": "Free months add up on your account. Once you have {max}, your next yearly payment is refunded in full, automatically.",
-      "howLater": "It's saved on your account and is added as soon as you start a team on Zinq.",
-      "action": "See my referrals",
-      "refundMonthlySubject": "This month of Zinq Mail is free",
-      "refundYearlySubject": "This year of Zinq Mail is free",
-      "refundMonthlyBody": "Thanks for referring a team to Zinq Mail. We've refunded today's monthly payment in full, so this month is free.",
-      "refundYearlyBody": "Thanks for referring teams to Zinq Mail. You earned 12 free months, so we've refunded today's yearly payment in full.",
-      "refundNext": "The refund goes back to the card you paid with and usually shows up within 5 to 10 days. Your plan keeps running as normal.",
-      "sentBecause": "You got this because you referred a team to Zinq Mail."
-    },
     "unclaimed": {
       "subject": "Finish setting up Zinq Mail",
       "body1": "Thanks for buying Zinq Mail {plan}. Your payment went through, but there is no Zinq account linked to it yet.",

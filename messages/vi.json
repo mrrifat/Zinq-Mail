@@ -1580,21 +1580,6 @@
       "scheduledCancelStaff": "Nếu bạn nghĩ đây là nhầm lẫn, hãy trả lời đến support@zinqmail.com trước ngày đó.",
       "action": "Mở cài đặt Quản trị"
     },
-    "referral": {
-      "earnedSubject": "Bạn đã nhận được một tháng miễn phí Zinq Mail",
-      "earnedIntro": "Một nhóm bạn giới thiệu vừa thanh toán Zinq Mail, nên bạn đã nhận được một tháng miễn phí.",
-      "howAdded": "Chúng tôi đã cộng sẵn: bản dùng thử hoặc năm trả trước của bạn được gia hạn thêm 30 ngày.",
-      "howPersonal": "Chúng tôi đã cộng sẵn: bạn có thêm 30 ngày Zinq Personal (10 GB, không chân trang, thêm địa chỉ). Gói tự kết thúc, không mất phí.",
-      "howMonthly": "Khoản thanh toán hằng tháng tiếp theo của bạn sẽ được hoàn lại toàn bộ tự động. Bạn không cần làm gì thêm.",
-      "howYearly": "Các tháng miễn phí sẽ cộng dồn trên tài khoản của bạn. Khi đủ {max} tháng, khoản thanh toán hằng năm tiếp theo sẽ được hoàn lại toàn bộ tự động.",
-      "howLater": "Tháng miễn phí đã được lưu vào tài khoản và sẽ áp dụng ngay khi bạn tạo nhóm trên Zinq.",
-      "action": "Xem lượt giới thiệu của tôi",
-      "refundMonthlySubject": "Tháng Zinq Mail này được miễn phí",
-      "refundYearlySubject": "Năm Zinq Mail này được miễn phí",
-      "refundMonthlyBody": "Cảm ơn bạn đã giới thiệu một nhóm đến Zinq Mail. Chúng tôi đã hoàn lại toàn bộ khoản thanh toán tháng hôm nay, nên tháng này hoàn toàn miễn phí.",
-      "refundYearlyBody": "Cảm ơn bạn đã giới thiệu các nhóm đến Zinq Mail. Bạn đã đủ 12 tháng miễn phí, nên chúng tôi đã hoàn lại toàn bộ khoản thanh toán năm hôm nay.",
-      "refundNext": "Khoản hoàn tiền sẽ quay về thẻ bạn đã thanh toán và thường hiện trong 5 đến 10 ngày. Gói của bạn vẫn chạy bình thường."
-    },
     "unclaimed": {
       "subject": "Hoàn tất thiết lập Zinq Mail",
       "body1": "Cảm ơn bạn đã mua Zinq Mail {plan}. Thanh toán đã hoàn tất, nhưng chưa có tài khoản Zinq nào liên kết với giao dịch này.",

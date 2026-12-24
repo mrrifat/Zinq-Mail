@@ -1580,21 +1580,6 @@
       "scheduledCancelStaff": "如果您认为这是误操作，请在此之前回复至 support@zinqmail.com。",
       "action": "打开管理设置"
     },
-    "referral": {
-      "earnedSubject": "您获得了一个月的免费 Zinq Mail",
-      "earnedIntro": "您推荐的团队刚刚完成了 Zinq Mail 付费，因此您获得了 1 个月的免费时长。",
-      "howAdded": "我们已自动为您加上：您的试用期或预付年度套餐已延长 30 天。",
-      "howPersonal": "我们已自动为您加上：您额外获得了 30 天的 Zinq Personal（10 GB 空间、无页脚、额外邮箱地址）。到期后自动结束，无需付费。",
-      "howMonthly": "您的下一次 Zinq 月度扣款将自动全额退回，您无需进行任何操作。",
-      "howYearly": "免费月数会在您的账户中累计。集满 {max} 个月后，您的下一次年度扣款将自动全额退回。",
-      "howLater": "奖励已保存在您的账户中，在您创建 Zinq 团队后立即生效。",
-      "action": "查看我的推荐",
-      "refundMonthlySubject": "本月 Zinq Mail 免费",
-      "refundYearlySubject": "本年 Zinq Mail 免费",
-      "refundMonthlyBody": "感谢您向 Zinq Mail 推荐团队。我们已全额退回今天的月度付款，因此本月免费。",
-      "refundYearlyBody": "感谢您向 Zinq Mail 推荐团队。您已累计获得 12 个免费月数，因此我们已全额退回今天的年度付款。",
-      "refundNext": "退款将原路退回至您的付款银行卡，通常在 5 至 10 天内到账。您的套餐继续正常运行。"
-    },
     "unclaimed": {
       "subject": "完成 Zinq Mail 设置",
       "body1": "感谢购买 Zinq Mail {plan}。您的付款已成功，但尚未关联到任何 Zinq 账户。",

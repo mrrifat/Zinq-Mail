@@ -12,7 +12,6 @@ import {
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
-import { REF_COOKIE, saveOrgReferral } from "@/lib/cloud/affiliate";
 import { claimPurchase } from "@/lib/cloud/creem";
 import { sendClaimedPlanNotice } from "@/lib/billing/notices";
 import { generateDkimKeyPair } from "@/lib/mail/dkim";
@@ -161,9 +160,6 @@ export async function POST(req: NextRequest) {
   // billing mail go until the new mailbox can receive mail.
   saveUserPreferences(db, userId, { recoveryEmail: contactEmail });
   saveOrgContact(db, orgId, contactEmail);
-
-  // Credit the affiliate whose link brought this visitor, if any.
-  saveOrgReferral(orgId, req.cookies.get(REF_COOKIE)?.value);
 
   // Paid before having an account: switch the new team straight onto that plan.
   const claimedPlan = parsed.data.claimToken ? claimPurchase(db, orgId, parsed.data.claimToken) : null;

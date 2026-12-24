@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { cleanAffiliateCode, REF_COOKIE } from "@/lib/cloud/affiliate";
 import { createCreemPortalLink, createPersonalCheckout, getPersonalProductId } from "@/lib/cloud/creem";
 import {
   getIndividualTier,
@@ -58,7 +57,6 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       email: user.email,
       successUrl: personalCheckoutSuccessUrl(origin),
-      affiliateCode: cleanAffiliateCode(req.cookies.get(REF_COOKIE)?.value),
     });
     return NextResponse.json({ url });
   } catch (err) {

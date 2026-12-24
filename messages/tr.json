@@ -1580,21 +1580,6 @@
       "scheduledCancelStaff": "Bunun bir hata olduğunu düşünüyorsanız o tarihten önce support@zinqmail.com adresini yanıtlayın.",
       "action": "Yönetici ayarlarını aç"
     },
-    "referral": {
-      "earnedSubject": "Bir ücretsiz Zinq Mail ayı kazandınız",
-      "earnedIntro": "Önerdiğiniz bir ekip az önce Zinq Mail için ödeme yaptı, bu yüzden bir ücretsiz ay kazandınız.",
-      "howAdded": "Zaten ekledik: deneme süreniz veya ön ödemeli yılınız artık 30 gün daha uzun.",
-      "howPersonal": "Zaten ekledik: 30 gün daha Zinq Personal'ınız var (10 GB, altbilgi yok, ek adresler). Kendiliğinden sona erer, ödeme gerekmez.",
-      "howMonthly": "Bir sonraki aylık Zinq ödemeniz otomatik olarak tamamen iade edilecektir. Bir şey yapmanıza gerek yok.",
-      "howYearly": "Ücretsiz aylar hesabınızda birikir. {max} aya ulaştığınızda bir sonraki yıllık ödemeniz otomatik olarak tamamen iade edilir.",
-      "howLater": "Hesabınıza kaydedildi ve Zinq'te bir ekip başlattığınız anda eklenecektir.",
-      "action": "Önerilerimi gör",
-      "refundMonthlySubject": "Zinq Mail'in bu ayı ücretsiz",
-      "refundYearlySubject": "Zinq Mail'in bu yılı ücretsiz",
-      "refundMonthlyBody": "Zinq Mail'e bir ekip önerdiğiniz için teşekkürler. Bugünkü aylık ödemenizi tamamen iade ettik, bu ay ücretsiz.",
-      "refundYearlyBody": "Zinq Mail'e ekipler önerdiğiniz için teşekkürler. 12 ücretsiz ay kazandınız, bu yüzden bugünkü yıllık ödemenizi tamamen iade ettik.",
-      "refundNext": "İade, ödeme yaptığınız karta döner ve genellikle 5 ila 10 gün içinde görünür. Planınız normal şekilde devam eder."
-    },
     "unclaimed": {
       "subject": "Zinq Mail kurulumunu tamamlayın",
       "body1": "Zinq Mail {plan} satın aldığınız için teşekkürler. Ödemeniz alındı, ancak henüz buna bağlı bir Zinq hesabı yok.",
