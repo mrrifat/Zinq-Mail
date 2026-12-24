@@ -197,6 +197,79 @@ test("Empty Trash: deletes only the person's own trash", async () => {
   assert.equal(spamRes.deleted, 1);
 });
 
+test("Empty trash deletes several messages at once, and their files first", async () => {
+  const { db, userId } = seedUser();
+  for (let i = 0; i < 20; i++) {
+    const id = addMessage(db, userId, { folder: "trash" });
+    db.prepare("UPDATE messages SET raw_storage_key = ? WHERE id = ?").run(`raw/${id}.eml`, id);
+  }
+  // Two copies share one original: it goes once, with the last copy.
+  const pair = [addMessage(db, userId, { folder: "trash" }), addMessage(db, userId, { folder: "trash" })];
+  for (const id of pair) db.prepare("UPDATE messages SET raw_storage_key = ? WHERE id = ?").run(`raw/shared-${userId}.eml`, id);
+
+  const removed: string[] = [];
+  let running = 0;
+  let most = 0;
+  const slowStore = {
+    ...getBlobStorage(),
+    async delete(key: string) {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+      removed.push(key);
+    },
+  } as unknown as ReturnType<typeof getBlobStorage>;
+  const res = await emptyFolder(db, slowStore, userId, "trash");
+  assert.deepEqual(res, { deleted: 22, remaining: 0, legalHold: false });
+  assert.equal(removed.length, 21);
+  assert.equal(new Set(removed).size, 21);
+  assert.ok(most > 1 && most <= 8, `ran ${most} at once`);
+});
+
+test("Refreshing the list: an emptied folder shows nothing, loaded older pages stay", () => {
+  const { mergeRefreshedList } = require("../src/lib/mail/list-merge") as typeof import("../src/lib/mail/list-merge");
+  const mail = (id: string, day: number) => ({ id, created_at: `2024-10-0${day} 10:00:00` });
+  const [a, b, c, d] = [mail("a", 4), mail("b", 3), mail("c", 2), mail("d", 1)];
+  assert.deepEqual(mergeRefreshedList([a, b, c], [], false), []);
+  // Deleted elsewhere: the one page is the whole folder.
+  assert.deepEqual(mergeRefreshedList([a, b, c], [a, b], false), [a, b]);
+  // More on the server: older pages already loaded are kept, removed newer mail goes.
+  assert.deepEqual(mergeRefreshedList([a, b, c, d], [a, c], true), [a, c, d]);
+});
+
+test("Two regions set to the same bucket are asked once per file", async () => {
+  const { S3BlobStorage } = require("../src/lib/storage/blob") as typeof import("../src/lib/storage/blob");
+  const keep = { ...process.env };
+  const globals = globalThis as Record<string, unknown>;
+  const cached = ["__zinqBlob", "__zinqBlobByRegion", "__zinqBlobReader"].map((k) => [k, globals[k]] as const);
+  const original = S3BlobStorage.prototype.delete;
+  const asked: string[] = [];
+  S3BlobStorage.prototype.delete = async function () {
+    asked.push(this.location);
+  };
+  const reset = () => cached.forEach(([k]) => delete globals[k]);
+  try {
+    process.env.ZINQ_S3_BUCKET = "mail";
+    process.env.ZINQ_S3_ENDPOINT = "https://s3.us.example.com";
+    reset();
+    await getBlobStorage().delete("raw/x.eml");
+    assert.equal(asked.length, 1);
+
+    // A separate EU bucket is still cleared too.
+    process.env.ZINQ_S3_BUCKET_EU = "mail-eu";
+    process.env.ZINQ_S3_ENDPOINT_EU = "https://s3.eu.example.com";
+    asked.length = 0;
+    reset();
+    await getBlobStorage().delete("raw/x.eml");
+    assert.deepEqual(asked.sort(), ["https://s3.eu.example.com|mail-eu", "https://s3.us.example.com|mail"]);
+  } finally {
+    S3BlobStorage.prototype.delete = original;
+    process.env = keep;
+    cached.forEach(([k, v]) => (v === undefined ? delete globals[k] : (globals[k] = v)));
+  }
+});
+
 const screener = require("../src/lib/mail/screener") as typeof import("../src/lib/mail/screener");
 const { emlFilename } = require("../src/lib/mail/eml") as typeof import("../src/lib/mail/eml");
 const { SHORTCUTS, GO_TO_KEYS } = require("../src/lib/mail/shortcuts") as typeof import("../src/lib/mail/shortcuts");

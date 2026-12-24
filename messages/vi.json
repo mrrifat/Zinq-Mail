@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# tệp đính kèm} other {# tệp đính kèm}}",
     "snoozedUntilTime": "Đã tạm ẩn đến {time}",
     "reminderSetForTime": "Đã đặt lời nhắc vào {time}",
+    "messageCount": "{count, plural, other {# thư}}",
     "deletedCountForever": "{count, plural, other {Đã xóa vĩnh viễn # thư}}",
     "blockSenderName": "Chặn {name}",
     "today": "Hôm nay",

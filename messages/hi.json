@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# अटैचमेंट} other {# अटैचमेंट}}",
     "snoozedUntilTime": "{time} तक स्नूज़ किया गया",
     "reminderSetForTime": "{time} के लिए अनुस्मारक सेट किया गया",
+    "messageCount": "{count, plural, one {# संदेश} other {# संदेश}}",
     "deletedCountForever": "{count, plural, one {# संदेश हमेशा के लिए हटाया गया} other {# संदेश हमेशा के लिए हटाए गए}}",
     "blockSenderName": "{name} को ब्लॉक करें",
     "today": "आज",

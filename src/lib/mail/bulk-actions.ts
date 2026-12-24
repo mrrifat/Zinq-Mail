@@ -58,8 +58,10 @@ export function markAllRead(
   return changed;
 }
 
-/** Most messages one "Empty" call removes; the button can be pressed again. */
-export const EMPTY_FOLDER_BATCH = 2000;
+/** Most messages one "Empty" call removes; the webmail calls again until nothing is left. */
+export const EMPTY_FOLDER_BATCH = 200;
+/** Messages deleted at the same time: each one waits on file storage. */
+const EMPTY_FOLDER_PARALLEL = 8;
 
 /**
  * Permanently deletes everything in the person's own Trash or Spam, through
@@ -84,10 +86,14 @@ export async function emptyFolder(
     .all(userId, folder) as Array<{ id: string }>;
 
   let deleted = 0;
-  for (const row of rows) {
-    const res = await permanentlyDeleteMessage(db, blob, row.id, userId);
-    if (res.deleted) deleted += 1;
-  }
+  const queue = rows.map((row) => row.id);
+  const deleteNext = async () => {
+    for (let id = queue.shift(); id; id = queue.shift()) {
+      const res = await permanentlyDeleteMessage(db, blob, id, userId);
+      if (res.deleted) deleted += 1;
+    }
+  };
+  await Promise.all(Array.from({ length: EMPTY_FOLDER_PARALLEL }, deleteNext));
   const left = db
     .prepare(
       "SELECT COUNT(*) as c FROM messages WHERE user_id = ? AND folder = ? AND COALESCE(shared_alias_id, '') = ''"

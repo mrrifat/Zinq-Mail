@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# ek} other {# ek}}",
     "snoozedUntilTime": "{time} tarihine kadar ertelendi",
     "reminderSetForTime": "{time} için hatırlatıcı ayarlandı",
+    "messageCount": "{count, plural, one {# ileti} other {# ileti}}",
     "deletedCountForever": "{count, plural, one {# ileti kalıcı olarak silindi} other {# ileti kalıcı olarak silindi}}",
     "blockSenderName": "{name} göndericisini engelle",
     "today": "Bugün",

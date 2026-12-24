@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# вложение} few {# вложения} many {# вложений} other {# вложения}}",
     "snoozedUntilTime": "Отложено до {time}",
     "reminderSetForTime": "Напоминание установлено на {time}",
+    "messageCount": "{count, plural, one {# письмо} few {# письма} many {# писем} other {# письма}}",
     "deletedCountForever": "{count, plural, one {Удалено # письмо навсегда} few {Удалено # письма навсегда} many {Удалено # писем навсегда} other {Удалено # письма навсегда}}",
     "blockSenderName": "Заблокировать {name}",
     "today": "Сегодня",

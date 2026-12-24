@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# attachment} other {# attachments}}",
     "snoozedUntilTime": "Snoozed until {time}",
     "reminderSetForTime": "Reminder set for {time}",
+    "messageCount": "{count, plural, one {# message} other {# messages}}",
     "deletedCountForever": "{count, plural, one {Deleted # message forever} other {Deleted # messages forever}}",
     "blockSenderName": "Block {name}",
     "today": "Today",

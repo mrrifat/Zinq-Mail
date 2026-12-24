@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# مرفق} two {# مرفقان} few {# مرفقات} many {# مرفقًا} other {# مرفق}}",
     "snoozedUntilTime": "مؤجّلة حتى {time}",
     "reminderSetForTime": "تم تعيين التذكير في {time}",
+    "messageCount": "{count, plural, zero {لا رسائل} one {رسالة واحدة} two {رسالتان} few {# رسائل} many {# رسالة} other {# رسالة}}",
     "deletedCountForever": "{count, plural, zero {لم تُحذف أي رسالة نهائيًا} one {حُذفت رسالة واحدة نهائيًا} two {حُذفت رسالتان نهائيًا} few {حُذفت # رسائل نهائيًا} many {حُذفت # رسالة نهائيًا} other {حُذفت # رسالة نهائيًا}}",
     "blockSenderName": "حظر {name}",
     "today": "اليوم",

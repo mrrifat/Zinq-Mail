@@ -209,6 +209,7 @@
     "attachmentCount": "{count, plural, one {# 个附件} other {# 个附件}}",
     "snoozedUntilTime": "已设为在 {time} 稍后提醒",
     "reminderSetForTime": "已设置 {time} 提醒",
+    "messageCount": "{count, plural, other {# 封邮件}}",
     "deletedCountForever": "{count, plural, other {已永久删除 # 封邮件}}",
     "blockSenderName": "屏蔽 {name}",
     "today": "今天",
