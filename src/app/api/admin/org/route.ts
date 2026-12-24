@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getOrgUsageSummary } from "@/lib/cloud/plans";
+import { mailboxLimitError } from "@/lib/cloud/storage-limits";
 import { getZinqEdition } from "@/lib/edition";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 
@@ -85,6 +86,11 @@ export async function PATCH(req: NextRequest) {
 
   const db = getDb();
   const orgId = actor.org_id || "org-default";
+
+  if (parsed.data.defaultQuotaMb !== undefined) {
+    const tooBig = mailboxLimitError(db, orgId, Math.round(parsed.data.defaultQuotaMb * 1024 * 1024));
+    if (tooBig) return NextResponse.json({ error: tooBig }, { status: 400 });
+  }
 
   if (parsed.data.name) {
     db.prepare("UPDATE organisations SET name = ? WHERE id = ?").run(

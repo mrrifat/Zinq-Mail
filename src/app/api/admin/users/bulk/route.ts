@@ -7,6 +7,7 @@ import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
 import { canGrantRole, checkUserChange } from "@/lib/roles";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
+import { mailboxLimitError } from "@/lib/cloud/storage-limits";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition } from "@/lib/edition";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
@@ -160,6 +161,10 @@ export async function PATCH(req: NextRequest) {
 
   const db = getDb();
   const orgId = actor.org_id || "org-default";
+  if (parsed.data.action === "set_quota") {
+    const tooBig = mailboxLimitError(db, orgId, Math.round((parsed.data.quotaMb as number) * 1024 * 1024));
+    if (tooBig) return NextResponse.json({ error: tooBig }, { status: 400 });
+  }
   const updated: string[] = [];
   const skipped: Array<{ id: string; reason: string }> = [];
 

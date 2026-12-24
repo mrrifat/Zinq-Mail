@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createDefaultLabelsForUser, getDb } from "@/lib/db";
 import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
 import { canGrantRole } from "@/lib/roles";
+import { mailboxLimitError } from "@/lib/cloud/storage-limits";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition } from "@/lib/edition";
 import { recordAdminAudit } from "@/lib/admin-audit";
@@ -123,6 +124,8 @@ export async function POST(req: NextRequest) {
   const quotaBytes = parsed.data.quotaMb
     ? Math.round(parsed.data.quotaMb * 1024 * 1024)
     : (org?.default_quota_bytes ?? 5368709120);
+  const tooBig = mailboxLimitError(db, orgId, quotaBytes);
+  if (tooBig) return NextResponse.json({ error: tooBig }, { status: 400 });
 
   const policyError = orgPasswordError(db, orgId, parsed.data.password);
   if (policyError) return NextResponse.json({ error: policyError }, { status: 400 });

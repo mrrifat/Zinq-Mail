@@ -15,6 +15,7 @@ import { companyBrandingFor, getUserAvatar } from "@/lib/branding";
 import { ensureExistingMailboxesLabelsReset } from "@/lib/labels/schema";
 import { listUserLabelsWithCounts } from "@/app/api/labels/route";
 import { listOrgLabels } from "@/lib/labels/org-labels";
+import { FREE_ORG_ID } from "@/lib/free/constants";
 import { getIndividualTier } from "@/lib/free/personal";
 import { getOrgUsageSummary } from "@/lib/cloud/plans";
 
@@ -90,6 +91,10 @@ export async function GET(req: NextRequest) {
     usedBytes: number;
     quotaBytes: number;
   };
+  // A team shares its plan's storage, so the mailbox limits don't add up to it.
+  if (isCloudEdition() && user.org_id && user.org_id !== FREE_ORG_ID) {
+    orgStorage.quotaBytes = getOrgUsageSummary(db, user.org_id)?.pooledQuotaBytes || orgStorage.quotaBytes;
+  }
 
   const userAvatarUrl = getUserAvatar(db, user.id);
 

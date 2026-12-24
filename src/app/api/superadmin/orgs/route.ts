@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { extraStorageBytes } from "@/lib/cloud/storage-addon";
+import { setSharedStorage } from "@/lib/cloud/storage-limits";
 import { getClientIp } from "@/lib/rate-limit";
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
 import { getPlatformActor } from "@/lib/superadmin-auth";
@@ -57,15 +58,15 @@ export async function PATCH(req: NextRequest) {
     const plan = ZINQ_PLANS[parsed.data.planId as PlanId];
     db.prepare(
       `UPDATE organisations
-       SET plan_id = ?, pooled_quota_bytes = ?, max_mailboxes = ?, max_domains = ?
+       SET plan_id = ?, max_mailboxes = ?, max_domains = ?
        WHERE id = ?`
     ).run(
       plan.id,
-      plan.pooledStorageBytes + extraStorageBytes(db, parsed.data.orgId),
       plan.maxMailboxes,
       plan.maxDomains,
       parsed.data.orgId
     );
+    setSharedStorage(db, parsed.data.orgId, plan.pooledStorageBytes + extraStorageBytes(db, parsed.data.orgId));
   }
   if (parsed.data.billingStatus) {
     db.prepare("UPDATE organisations SET billing_status = ? WHERE id = ?").run(

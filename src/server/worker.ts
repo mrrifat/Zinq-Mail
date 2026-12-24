@@ -26,6 +26,7 @@ import { runBillingNoticeSweep } from "../lib/billing/notices";
 import { runPrivacyReportSweep } from "../lib/mail/privacy-report-email";
 import { expireUnpaidPersonalPlans } from "../lib/free/personal";
 import { sweepStorageAddons } from "../lib/cloud/storage-addon";
+import { sweepMailboxLimits } from "../lib/cloud/storage-limits";
 import { isCloudEdition } from "../lib/edition";
 
 function registerBuiltinHandlers() {
@@ -155,6 +156,7 @@ async function main() {
         await runStep("billing notices", () => runBillingNoticeSweep(getDb()));
         await runStep("ended plans", () => schedulePlanEndedErasures(getDb()));
         await runStep("extra storage of ended plans", () => sweepStorageAddons(getDb()));
+        await runStep("mailbox limits", () => sweepMailboxLimits(getDb()));
         await runStep("reward Personal expiry", () => expireUnpaidPersonalPlans(getDb()));
       }
     } finally {

@@ -7,7 +7,7 @@ import { checkUserChange } from "@/lib/roles";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { setMustChangePassword } from "@/lib/admin/invites";
-import { isCloudEdition } from "@/lib/edition";
+import { mailboxLimitError } from "@/lib/cloud/storage-limits";
 import { logSecurityEvent } from "@/lib/security/events";
 
 const patchUserSchema = z.object({
@@ -208,17 +208,8 @@ export async function PATCH(
 
   if (parsed.data.quotaMb !== undefined) {
     const quotaBytes = Math.round(parsed.data.quotaMb * 1024 * 1024);
-    if (isCloudEdition()) {
-      const orgRow = db
-        .prepare("SELECT pooled_quota_bytes FROM organisations WHERE id = ?")
-        .get(target.org_id) as { pooled_quota_bytes: number } | undefined;
-      if (orgRow && orgRow.pooled_quota_bytes > 0 && quotaBytes > orgRow.pooled_quota_bytes) {
-        return NextResponse.json(
-          { error: "Mailbox quota cannot exceed your plan's pooled storage limit" },
-          { status: 400 }
-        );
-      }
-    }
+    const tooBig = mailboxLimitError(db, target.org_id, quotaBytes);
+    if (tooBig) return NextResponse.json({ error: tooBig }, { status: 400 });
     db.prepare("UPDATE users SET storage_quota_bytes = ? WHERE id = ?").run(
       quotaBytes,
       id

@@ -87,6 +87,39 @@ const dom = (await db.query("select id from domains where org_id=$1", [orgId])).
 await req(c, "POST", "/api/admin/users", { name: "Mem", username: "mem", domainId: dom.id, password: "Mem-pass-1234" });
 const mc = (await req("", "POST", "/api/auth/login", { email: `mem@store${stamp}.com`, password: "Mem-pass-1234" })).cookie;
 check("members can't change storage", (await req(mc, "POST", "/api/cloud/billing/storage", { blocks: 1 })).status === 403, "403");
+
+// Moving to a smaller plan: every mailbox limit has to follow.
+const limits = async () => Object.fromEntries((await db.query("select role, storage_quota_bytes as q from users where org_id=$1", [orgId])).rows.map((r) => [r.role, Number(r.q) / GB]));
+check("the owner can use everything on Business", (await limits()).owner === 850, JSON.stringify(await limits()));
+await db.query("insert into domains (id, name, dkim_selector, dkim_public_key, dkim_private_key, org_id) values ($1, $2, 'zinq', 'x', 'x', $3)", [`d2-${stamp}`, `second${stamp}.com`, orgId]);
+const refused = await req(c, "POST", "/api/cloud/billing/checkout", { planId: "solo", billing: "monthly" });
+const solo = (await billing()).plans.find((p) => p.id === "solo");
+check("Solo is refused with 2 domains", refused.status === 400 && /2 domains; Solo allows 1/.test(refused.data?.error) && solo.tooSmall === refused.data.error, refused.data?.error);
+await db.query("delete from domains where id=$1", [`d2-${stamp}`]);
+await db.query("update users set storage_used_bytes=$1 where org_id=$2 and role='owner'", [120 * GB, orgId]);
+const full = await req(c, "POST", "/api/cloud/billing/checkout", { planId: "solo", billing: "monthly" });
+check("Solo is refused with 120 GB in use", full.status === 400 && /Solo has 115 GB/.test(full.data?.error), full.data?.error);
+await db.query("update users set storage_used_bytes=0 where org_id=$1", [orgId]);
+await webhook("subscription.update", { id: `sub_plan_${stamp}`, object: "subscription", product: { id: "prod_solo_m" }, customer: { id: `cust_${stamp}` }, metadata: { orgId } });
+let l = await limits();
+check("after moving to Solo the owner has 15 + 100 GB, the member keeps 5", l.owner === 115 && l.member === 5, JSON.stringify(l));
+const list = (await req(c, "GET", "/api/admin/users")).data?.users || [];
+const ownerRow = list.find((u) => u.role === "owner");
+check("the Mailboxes page shows it", Number(ownerRow?.storage_quota_bytes) === 115 * GB, ownerRow?.storage_quota_bytes);
+check("Settings shows the shared storage", Number((await req(c, "GET", "/api/auth/me")).data?.orgStorage?.quotaBytes) === 115 * GB, "");
+const memId = list.find((u) => u.role === "member")?.id;
+const over = 200 * 1024;
+const tries = [
+  await req(c, "PATCH", `/api/admin/users/${memId}`, { quotaMb: over }),
+  await req(c, "PATCH", "/api/admin/users/bulk", { userIds: [memId], action: "set_quota", quotaMb: over }),
+  await req(c, "PATCH", "/api/admin/org", { defaultQuotaMb: over, applyToExisting: true }),
+  await req(c, "POST", "/api/admin/users", { name: "Big", username: "big", domainId: dom.id, password: "Big-pass-1234", quotaMb: over }),
+];
+l = await limits();
+check("no mailbox can get more than the team shares", tries.every((t) => t.status === 400 && /up to 115 GB/.test(t.data?.error)) && l.member === 5, tries.map((t) => t.status).join(","));
+await webhook("subscription.update", { id: `sub_plan_${stamp}`, object: "subscription", product: { id: "prod_team_m" }, customer: { id: `cust_${stamp}` }, metadata: { orgId } });
+l = await limits();
+check("moving up again gives the owner the new space", l.owner === 250 && l.member === 5, JSON.stringify(l));
 if (process.env.PRINT_COOKIE) fs.writeFileSync(process.env.PRINT_COOKIE, JSON.stringify({ c, orgId, stamp }));
 await db.end();
 process.exit(failed ? 1 : 0);

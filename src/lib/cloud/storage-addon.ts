@@ -4,6 +4,7 @@ import { FREE_ORG_ID } from "../free/constants";
 import { getOrgBillingAccess } from "./billing-access";
 import { cancelCreemSubscription, creemGet, creemPost } from "./creem-api";
 import { ZINQ_PLANS, type PlanId } from "./plans";
+import { setSharedStorage } from "./storage-limits";
 import { dropUnclaimedStorage, saveUnclaimedStorage, takeUnclaimedStorage } from "./unclaimed-storage";
 
 /**
@@ -87,10 +88,7 @@ function applyStorageLimit(db: DatabaseSync, orgId: string) {
   const org = db.prepare("SELECT plan_id FROM organisations WHERE id = ?").get(orgId) as { plan_id: string } | undefined;
   if (!org) return;
   const plan = ZINQ_PLANS[org.plan_id as PlanId] || ZINQ_PLANS.business;
-  db.prepare("UPDATE organisations SET pooled_quota_bytes = ? WHERE id = ?").run(
-    plan.pooledStorageBytes + extraStorageBytes(db, orgId),
-    orgId
-  );
+  setSharedStorage(db, orgId, plan.pooledStorageBytes + extraStorageBytes(db, orgId));
 }
 
 function setBlocks(db: DatabaseSync, orgId: string, subscriptionId: string, blocks: number) {

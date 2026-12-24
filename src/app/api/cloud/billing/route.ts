@@ -6,12 +6,14 @@ import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 import { getCreemProductId } from "@/lib/cloud/creem";
 import {
   canBuyStorage,
+  extraStorageBytes,
   getStorageAddon,
   getStorageProductId,
   STORAGE_BLOCK_BYTES,
   STORAGE_BLOCK_PRICE_USD,
   STORAGE_MAX_BLOCKS,
 } from "@/lib/cloud/storage-addon";
+import { planTooSmallReason } from "@/lib/cloud/storage-limits";
 import { getOrgUsageSummary, oneTimeYearPriceUsd, ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 
 const SELLABLE: PlanId[] = ["solo", "team", "business", "scale"];
@@ -33,6 +35,7 @@ export async function GET() {
     .prepare("SELECT creem_customer_id, creem_subscription_id FROM organisations WHERE id = ?")
     .get(orgId) as { creem_customer_id: string | null; creem_subscription_id: string | null } | undefined;
 
+  const extraStorage = extraStorageBytes(db, orgId);
   return NextResponse.json({
     access,
     currentPlan: usage?.plan.id || null,
@@ -66,6 +69,7 @@ export async function GET() {
       yearlyPriceUsd: ZINQ_PLANS[id].yearlyPriceUsd,
       monthlyPriceUsd: ZINQ_PLANS[id].monthlyPriceUsd,
       oneTimeYearPriceUsd: oneTimeYearPriceUsd(id),
+      tooSmall: usage ? planTooSmallReason(usage, ZINQ_PLANS[id], extraStorage) : null,
       available: {
         yearly: Boolean(getCreemProductId(id, "yearly")),
         monthly: Boolean(getCreemProductId(id, "monthly")),

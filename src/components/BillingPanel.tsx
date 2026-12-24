@@ -13,6 +13,8 @@ interface PlanOption {
   maxMailboxes: number;
   maxDomains: number;
   pooledStorageBytes: number;
+  /** Why the team can't move to this plan, or null when it fits. */
+  tooSmall?: string | null;
   yearlyPriceUsd: number;
   monthlyPriceUsd: number;
   oneTimeYearPriceUsd?: number;
@@ -305,7 +307,7 @@ export function BillingPanel({
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {info.plans.map((p) => {
               const isCurrent = info.currentPlan === p.id && access.state === "active" && (access.billingCycle || cycle) === cycle;
-              const tooSmall = info.usage ? p.maxMailboxes > 0 && info.usage.mailboxCount > p.maxMailboxes : false;
+              const tooSmall = Boolean(p.tooSmall);
               const price = cycle === "monthly" ? p.monthlyPriceUsd : p.yearlyPriceUsd;
               const available = Boolean(p.available[cycle]) && info.checkoutReady;
               const subscribed = info.hasSubscription && access.state === "active" && access.billingCycle !== "once";
@@ -344,6 +346,7 @@ export function BillingPanel({
                       <li key={f} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />{f}</li>
                     ))}
                   </ul>
+                  {p.tooSmall && !isCurrent && <p className="mt-3 text-xs text-[var(--env-muted)]">{p.tooSmall}</p>}
                   <button
                     type="button"
                     disabled={(isCurrent && cycle !== "once") || tooSmall || !available || Boolean(busy) || Boolean(paid)}

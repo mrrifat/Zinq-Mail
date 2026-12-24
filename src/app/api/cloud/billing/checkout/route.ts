@@ -10,6 +10,8 @@ import {
   upgradeCreemSubscription,
 } from "@/lib/cloud/creem";
 import { getOrgUsageSummary, ZINQ_PLANS } from "@/lib/cloud/plans";
+import { extraStorageBytes } from "@/lib/cloud/storage-addon";
+import { planTooSmallReason } from "@/lib/cloud/storage-limits";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 import { cleanAffiliateCode, getOrgReferral, REF_COOKIE } from "@/lib/cloud/affiliate";
 import { getOrgContact } from "@/lib/cloud/signup-verify";
@@ -41,15 +43,8 @@ export async function POST(req: NextRequest) {
 
   // Don't let a team pick a band smaller than what they already use.
   const usage = getOrgUsageSummary(db, orgId);
-  const target = ZINQ_PLANS[planId];
-  if (usage && target.maxMailboxes > 0 && usage.mailboxCount > target.maxMailboxes) {
-    return NextResponse.json(
-      {
-        error: `You have ${usage.mailboxCount} mailboxes; ${target.name} allows ${target.maxMailboxes}. Remove some or pick a bigger plan.`,
-      },
-      { status: 400 }
-    );
-  }
+  const tooSmall = usage && planTooSmallReason(usage, ZINQ_PLANS[planId], extraStorageBytes(db, orgId));
+  if (tooSmall) return NextResponse.json({ error: tooSmall }, { status: 400 });
 
   const org = db
     .prepare("SELECT billing_status, creem_subscription_id FROM organisations WHERE id = ?")

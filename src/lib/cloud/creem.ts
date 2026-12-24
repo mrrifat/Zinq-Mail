@@ -4,6 +4,7 @@ import { recordAuditEvent } from "../../../ee/src/audit";
 import { ZINQ_PLANS, type PlanId } from "./plans";
 import { creemPost, getCreemApiBase } from "./creem-api";
 import { extraStorageBytes, handleStorageEvent } from "./storage-addon";
+import { setSharedStorage } from "./storage-limits";
 import { ensureBillingTables } from "./billing-access";
 import { FREE_ORG_ID } from "../free/constants";
 import { rewardReferral } from "./referrals";
@@ -273,13 +274,12 @@ function applyTeamPlan(
   db.prepare(
     `UPDATE organisations
      SET plan_id = ?, billing_status = 'active',
-         pooled_quota_bytes = ?, max_mailboxes = ?, max_domains = ?,
+         max_mailboxes = ?, max_domains = ?,
          creem_customer_id = CASE WHEN ? != '' THEN ? ELSE creem_customer_id END,
          creem_subscription_id = CASE WHEN ? != '' THEN ? ELSE creem_subscription_id END
      WHERE id = ?`
   ).run(
     planDef.id,
-    planDef.pooledStorageBytes + extraStorageBytes(db, orgId),
     planDef.maxMailboxes,
     planDef.maxDomains,
     p.customerId,
@@ -288,6 +288,7 @@ function applyTeamPlan(
     p.subscriptionId,
     orgId
   );
+  setSharedStorage(db, orgId, planDef.pooledStorageBytes + extraStorageBytes(db, orgId));
   const once = p.cycle === "once" && !p.subscriptionId;
   saveOrgBilling(db, orgId, {
     billingCycle: p.cycle,
