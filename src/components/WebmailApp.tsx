@@ -35,9 +35,7 @@ import {
   FolderOpen,
   Search,
   RefreshCw,
-  Globe,
   Settings,
-  LogOut,
   Plus,
   PenSquare,
   Paperclip,
@@ -67,9 +65,7 @@ import {
   Users,
   Newspaper,
   UserRound,
-  LifeBuoy,
   Check,
-  Copy,
   Columns2,
   Rows3,
   Smartphone,
@@ -93,7 +89,6 @@ import {
   Filter,
   PanelRight,
   PanelLeft,
-  ArrowUpCircle,
   ListChecks,
   Layers,
 } from "lucide-react";
@@ -106,7 +101,6 @@ import type {
   SharedInboxItem,
   UserProfile,
 } from "@/lib/types";
-import { getAvatarColor, getInitials } from "@/lib/avatar";
 import type { ThemeId } from "@/lib/themes";
 import {
   applyStarlightAppearance,
@@ -126,6 +120,8 @@ import {
   getLabelDotColor,
 } from "@/lib/labels/palette";
 import { SenderAvatar } from "./SenderAvatar";
+import { AccountMenu } from "./AccountMenu";
+import { OwnAvatarContext } from "./UserAvatar";
 import { LabelFilterModal } from "./LabelFilterModal";
 import {
   ComposeModal,
@@ -148,7 +144,6 @@ import { saveUnfinishedDeletes, takeUnfinishedDeletes } from "@/lib/mail/unfinis
 import { TRANSLATE_EVENT, TranslatableEmailBody, TranslatedSubject } from "./EmailTranslate";
 import { SharedCollabBar, SharedInternalNotes } from "./SharedCollabPanel";
 import type { SharedThreadCollab } from "@/lib/mail/shared-collab";
-import { HelpPanel } from "./HelpPanel";
 import { AttachmentPreview } from "./AttachmentPreview";
 import { MovePicker } from "./MovePicker";
 import { SenderCard } from "./SenderCard";
@@ -309,7 +304,7 @@ export function WebmailApp({
   individualTier = null,
   isPlatformAdmin = false,
   companyBranding = null,
-  userAvatarUrl: _userAvatarUrl = "",
+  userAvatarUrl = "",
   initialLabels,
   initialOrgLabels = [],
   sharedInboxes,
@@ -653,7 +648,6 @@ export function WebmailApp({
   });
   const [appsOpen, setAppsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
   useEffect(() => {
     if (!quickSettingsOpen) return;
@@ -663,7 +657,6 @@ export function WebmailApp({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [quickSettingsOpen]);
-  const [copiedEmail, setCopiedEmail] = useState(false);
   const [layoutMode, setLayoutMode] = useState<"column" | "row">(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("zinq_layout") === "row" ? "row" : "column";
@@ -2390,27 +2383,6 @@ export function WebmailApp({
     }
   }
 
-  async function handleLogout() {
-    // The copies on this device go first, even when there is no connection.
-    await clearOfflineMail();
-    const res = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-    if (!res) {
-      showToast(t("connectToSignOut"));
-      return;
-    }
-    const data = await res.json().catch(() => ({}));
-    // Another account was signed in here too: reload straight into it.
-    if (data?.switchedTo) return window.location.assign("/");
-    try {
-      if (typeof data?.siteHintUrl === "string" && localStorage.getItem("zinq_sites_told") === "1") {
-        localStorage.removeItem("zinq_sites_told");
-        return window.location.assign(data.siteHintUrl);
-      }
-    } catch {}
-    onRefreshSession();
-  }
-
-  // Other accounts signed in on this browser (account switching).
   // Every address this mailbox sends from, so Reply all never includes yourself.
   const myAddressesRef = useRef<Set<string>>(new Set([user.email.toLowerCase()]));
   useEffect(() => {
@@ -2421,29 +2393,10 @@ export function WebmailApp({
       })
       .catch(() => undefined);
   }, []);
-  const [otherAccounts, setOtherAccounts] = useState<Array<{ userId: string; email: string; name: string; avatarColor: string }>>([]);
-  useEffect(() => {
-    fetch("/api/auth/accounts")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (Array.isArray(d?.accounts)) setOtherAccounts(d.accounts);
-      })
-      .catch(() => {});
-  }, []);
-  async function switchAccount(userId: string) {
-    const res = await fetch("/api/auth/accounts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    }).catch(() => null);
-    if (res?.ok) {
-      window.location.assign("/");
-      return;
-    }
-    const data = res ? await res.json().catch(() => ({})) : {};
-    showToast(data?.error || t("couldNotSwitchAccount"));
-    setOtherAccounts((prev) => prev.filter((a) => a.userId !== userId));
-  }
+  const ownAvatar = useMemo(
+    () => ({ email: user.email.toLowerCase(), color: user.avatar_color, photoUrl: userAvatarUrl }),
+    [user.email, user.avatar_color, userAvatarUrl]
+  );
 
   function openReply(msg: MessageDetail, forward = false, all = false) {
     const others = all
@@ -2759,6 +2712,7 @@ export function WebmailApp({
   const navRowBase = `relative w-full ${dense ? "h-7 text-[13px] gap-2.5" : "h-8 text-sm gap-3"} px-3 rounded-xl flex items-center transition duration-200 cursor-pointer`;
 
   return (
+    <OwnAvatarContext.Provider value={ownAvatar}>
     <div
       dir={localeDir(language)}
       style={
@@ -3180,158 +3134,23 @@ export function WebmailApp({
             <PanelRight className="h-4 w-4" />
           </button>
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setQuickSettingsOpen(false);
-                setAccountMenuOpen((v) => !v);
-              }}
-              className="flex h-10 items-center gap-2.5 rounded-full pl-3 pr-1 text-sm font-medium transition-colors duration-200 hover:bg-[var(--env-sidebar-hover)] cursor-pointer"
-              title={`${user.name} (${user.email})`}
-              aria-expanded={accountMenuOpen}
-            >
-              <span className="hidden md:inline">
-                {user.name}
-              </span>
-              <span className="sl-bg-brand flex size-8 items-center justify-center rounded-full text-xs font-semibold">
-                {getInitials(user.name, user.email)}
-              </span>
-            </button>
-
-            {accountMenuOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setAccountMenuOpen(false)}
-                />
-                <div
-                  style={{
-                    backgroundColor: "var(--env-card-bg)",
-                    borderColor: "var(--env-card-border)",
-                  }}
-                  className="zinq-popover origin-top-right absolute right-0 top-full mt-1.5 w-72 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-2 z-50 space-y-1 text-[#111827] dark:text-[#EEF1EA]"
-                >
-                  <div className="px-3 py-2.5 border-b border-[var(--env-card-border)] flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold truncate">
-                        {user.name}
-                      </div>
-                      <div className="text-[12px] text-[var(--env-muted)] truncate">
-                        {user.email}
-                      </div>
-                      <span className="mt-1.5 inline-block rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[10px] font-medium">
-                        {planLabel || (edition === "free" ? t("freePlan") : t("businessPlan"))}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(user.email);
-                        setCopiedEmail(true);
-                        setTimeout(() => setCopiedEmail(false), 1500);
-                      }}
-                      className="p-1.5 rounded-lg hover:bg-[var(--env-row-hover)] text-[var(--env-muted)] cursor-pointer shrink-0 transition"
-                      title={t("copyEmailAddress")}
-                    >
-                      {copiedEmail ? (
-                        <Check className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </div>
-                  <Link
-                    href="/settings"
-                    onClick={() => setAccountMenuOpen(false)}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
-                  >
-                    <Settings className="h-3.5 w-3.5" />{t("settings")}</Link>
-                  {individualTier && (
-                    <Link
-                      href="/settings?tab=addresses"
-                      onClick={() => setAccountMenuOpen(false)}
-                      className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
-                    >
-                      <ArrowUpCircle className="h-3.5 w-3.5" />
-                      {individualTier === "free" ? t("upgradePlan") : t("useYourOwnDomain")}
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      setHelpOpen(true);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition cursor-pointer text-left"
-                  >
-                    <LifeBuoy className="h-3.5 w-3.5" />{t("help")}</button>
-                  {edition !== "free" &&
-                    (user.role === "owner" || user.role === "admin") && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAccountMenuOpen(false);
-                          setDomainsOpen(true);
-                        }}
-                        className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition cursor-pointer text-left"
-                      >
-                        <Globe className="h-3.5 w-3.5" />{t("domainsDns")}</button>
-                      <Link
-                        href="/admin"
-                        onClick={() => setAccountMenuOpen(false)}
-                        className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
-                      >
-                        <Building2 className="h-3.5 w-3.5" />{t("adminConsole")}</Link>
-                    </>
-                  )}
-                  <div className="border-t border-[var(--env-card-border)] my-1" />
-                  {otherAccounts.map((a) => (
-                    <button
-                      key={a.userId}
-                      type="button"
-                      onClick={() => void switchAccount(a.userId)}
-                      title={t("switchToEmail", { email: a.email })}
-                      className="w-full px-3 py-2 rounded-xl text-xs flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition cursor-pointer text-left"
-                    >
-                      <span
-                        style={{ backgroundColor: a.avatarColor || "var(--env-muted)" }}
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white"
-                      >
-                        {(a.name || a.email).slice(0, 1).toUpperCase()}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium">{a.name}</span>
-                        <span className="block truncate text-[11px] text-[var(--env-muted)]">{a.email}</span>
-                      </span>
-                    </button>
-                  ))}
-                  <a
-                    href="/login?add=1"
-                    className="w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition text-left"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    {otherAccounts.length ? t("addAnotherAccount") : t("switchAccount")}
-                  </a>
-                  <div className="border-t border-[var(--env-card-border)] my-1" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      void handleLogout();
-                    }}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2.5 hover:bg-red-50 dark:hover:bg-red-500/10 transition cursor-pointer text-left"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />{t("signOut")}</button>
-                </div>
-              </>
-            )}
-          </div>
+          <AccountMenu
+            user={user}
+            photoUrl={userAvatarUrl}
+            planLabel={planLabel}
+            individualTier={individualTier}
+            edition={edition}
+            open={accountMenuOpen}
+            onOpenChange={(open) => {
+              if (open) setQuickSettingsOpen(false);
+              setAccountMenuOpen(open);
+            }}
+            onOpenDomains={() => setDomainsOpen(true)}
+            onSignedOut={onRefreshSession}
+          />
         </div>
       </header>
 
-      {helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}
 
       <div className="flex-1 flex min-h-0">
         {/* Starlight left workspace rail (desktop) */}
@@ -6681,5 +6500,6 @@ export function WebmailApp({
         </a>
       </nav>
     </div>
+    </OwnAvatarContext.Provider>
   );
 }

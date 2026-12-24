@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { getAvatarColor, getInitials } from "@/lib/avatar";
+import { OwnAvatarContext, UserAvatar } from "./UserAvatar";
 
 const CONSUMER_DOMAINS = new Set([
   "gmail.com",
@@ -51,8 +52,15 @@ export function SenderAvatar({
   const domain = extractDomain(email);
   const showDomainLogo =
     verified && Boolean(domain) && !CONSUMER_DOMAINS.has(domain) && !imgFailed;
-  const bg = getAvatarColor(undefined, email || name || "zinq");
+  const own = useContext(OwnAvatarContext);
+  // Only proven mail: a forged copy of our own address must not carry our photo.
+  const mine = verified && own !== null && own.email === email.trim().toLowerCase() ? own : null;
+  const bg = getAvatarColor(mine?.color, email || name || "zinq");
   const initials = getInitials(name, email);
+
+  if (mine?.photoUrl) {
+    return <UserAvatar name={name} email={email} photoUrl={mine.photoUrl} className={className} />;
+  }
 
   return (
     <span

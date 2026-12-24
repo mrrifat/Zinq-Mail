@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, SESSION_COOKIE } from "@/lib/auth";
+import { getUserAvatarUrls } from "@/lib/branding";
 import { getDb } from "@/lib/db";
 import { isHttps } from "@/lib/security/login-flow";
 import { ACCOUNTS_COOKIE, nextAccountsCookie, parseAccountsCookie, resolveExtraAccounts } from "@/lib/security/account-switch";
@@ -19,8 +20,18 @@ const cookieOptions = (req: NextRequest) => ({
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const accounts = await resolveExtraAccounts(getDb(), parseAccountsCookie(req.cookies.get(ACCOUNTS_COOKIE)?.value), user.id);
-  return NextResponse.json({ accounts: accounts.map(({ userId, email, name, avatarColor }) => ({ userId, email, name, avatarColor })) });
+  const db = getDb();
+  const accounts = await resolveExtraAccounts(db, parseAccountsCookie(req.cookies.get(ACCOUNTS_COOKIE)?.value), user.id);
+  const photos = getUserAvatarUrls(db, accounts.map((a) => a.userId));
+  return NextResponse.json({
+    accounts: accounts.map(({ userId, email, name, avatarColor }) => ({
+      userId,
+      email,
+      name,
+      avatarColor,
+      avatarUrl: photos.get(userId) || "",
+    })),
+  });
 }
 
 const schema = z.object({ userId: z.string().min(1).max(100) });

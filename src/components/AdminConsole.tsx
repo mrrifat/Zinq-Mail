@@ -4,7 +4,8 @@ import { showNumericDay } from "@/lib/date-display";
 import React, { useEffect, useMemo, useState } from "react";
 import { SendingPausedBanner } from "./SendingPausedBanner";
 import Link from "next/link";
-import { getAvatarColor, getInitials } from "@/lib/avatar";
+import { AccountMenu } from "./AccountMenu";
+import { UserAvatar } from "./UserAvatar";
 import { ZinqSelect } from "./ZinqSelect";
 import {
   Users,
@@ -80,6 +81,8 @@ interface MemberRow {
   forward_to?: string;
   last_seen_at?: string | null;
   created_at?: string;
+  avatar_color?: string;
+  avatar_url?: string;
 }
 
 interface InviteRow {
@@ -238,17 +241,6 @@ function StatusPill({ tone, children }: { tone: "success" | "warning" | "danger"
   );
 }
 
-function Avatar({ name, email, size = 32, avatarColor }: { name: string; email: string; size?: number; avatarColor?: string | null }) {
-  return (
-    <span
-      className="shrink-0 inline-grid place-items-center rounded-full text-white font-semibold"
-      style={{ width: size, height: size, backgroundColor: getAvatarColor(avatarColor, email), fontSize: size * 0.36 }}
-    >
-      {getInitials(name, email)}
-    </span>
-  );
-}
-
 function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
@@ -293,9 +285,15 @@ export function AdminConsole() {
   );
   const [org, setOrg] = useState<OrgInfo | null>(null);
   const [edition, setEdition] = useState<string>("community");
+  const [me, setMe] = useState<{
+    user: { name: string; email: string; role: string; avatar_color: string };
+    userAvatarUrl: string;
+    planLabel: string;
+    edition: string;
+  } | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [actorId, setActorId] = useState<string>("");
   const [actorRole, setActorRole] = useState<string>("admin");
-  const [actorAvatarColor, setActorAvatarColor] = useState<string | null>(null);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [billing, setBilling] = useState<{ state: string; trialDaysLeft: number | null; message: string | null } | null>(null);
@@ -437,9 +435,14 @@ export function AdminConsole() {
         setPolicyMaxAttMb(Number(policyData.policy.maxAttachmentMb || 0));
       }
       if (meData?.user) {
+        setMe({
+          user: meData.user,
+          userAvatarUrl: meData.userAvatarUrl || "",
+          planLabel: meData.planLabel || "",
+          edition: meData.edition || "community",
+        });
         setActorId(meData.user.id || "");
         setActorRole(meData.user.role || "admin");
-        setActorAvatarColor(meData.user.avatar_color || null);
         setIsPlatformAdmin(meData.isPlatformAdmin === true);
       }
 
@@ -1401,7 +1404,7 @@ export function AdminConsole() {
             .slice(0, 5)
             .map((u) => (
               <li key={u.id} className="px-5 py-3 flex items-center gap-3">
-                <Avatar name={u.name} email={u.email} avatarColor={u.id === actorId ? actorAvatarColor : undefined} />
+                <UserAvatar name={u.name} email={u.email} color={u.avatar_color} photoUrl={u.avatar_url} className="size-8 text-[11.5px]" />
                 <div className="min-w-0 flex-1">
                   <div className="text-[13.5px] font-medium truncate">{u.name}</div>
                   <div className="text-[12.5px] text-[var(--env-muted)] truncate">{u.email}</div>
@@ -1834,7 +1837,7 @@ export function AdminConsole() {
                         onClick={() => void openUserDetail(u)}
                         className="flex items-center gap-3 text-left cursor-pointer group/person"
                       >
-                        <Avatar name={u.name} email={u.email} avatarColor={u.id === actorId ? actorAvatarColor : undefined} />
+                        <UserAvatar name={u.name} email={u.email} color={u.avatar_color} photoUrl={u.avatar_url} className="size-8 text-[11.5px]" />
                         <div className="min-w-0">
                           <div className="font-medium truncate group-hover/person:text-[#B4481C] dark:group-hover/person:text-[#E8693A] transition">
                             {u.name}
@@ -1938,7 +1941,13 @@ export function AdminConsole() {
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 {detailData?.user && (
-                  <Avatar name={detailData.user.name} email={detailData.user.email} avatarColor={detailData.user.id === actorId ? actorAvatarColor : undefined} />
+                  <UserAvatar
+                    name={detailData.user.name}
+                    email={detailData.user.email}
+                    color={users.find((u) => u.id === detailData.user.id)?.avatar_color}
+                    photoUrl={users.find((u) => u.id === detailData.user.id)?.avatar_url}
+                    className="size-8 text-[11.5px]"
+                  />
                 )}
                 <div className="min-w-0">
                   <h2 className="text-[16px] font-semibold truncate">
@@ -3051,6 +3060,17 @@ export function AdminConsole() {
             <Link href="/" className="lg:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[var(--env-card-border)] text-[13px] font-medium">
               <Send className="h-3.5 w-3.5" /> Mail
             </Link>
+            {me && (
+              <AccountMenu
+                user={me.user}
+                photoUrl={me.userAvatarUrl}
+                planLabel={me.planLabel}
+                edition={me.edition}
+                open={accountMenuOpen}
+                onOpenChange={setAccountMenuOpen}
+                onOpenDomains={() => setTab("domains")}
+              />
+            )}
           </div>
         </header>
 

@@ -222,6 +222,22 @@ export function getUserAvatar(db: DatabaseSync, userId: string): string {
   return row?.avatar_data_url || "";
 }
 
+/** Address of each person's uploaded photo, for the given people who have one. */
+export function getUserAvatarUrls(db: DatabaseSync, userIds: string[]): Map<string, string> {
+  ensureBrandingTables(db);
+  const find = db.prepare("SELECT updated_at FROM user_avatars WHERE user_id = ? AND avatar_data_url != ''");
+  const urls = new Map<string, string>();
+  for (const id of userIds) {
+    const row = find.get(id) as { updated_at: string } | undefined;
+    if (row) urls.set(id, userAvatarUrl(id, row.updated_at));
+  }
+  return urls;
+}
+
+export function userAvatarUrl(userId: string, updatedAt: string): string {
+  return `/api/avatar/user?id=${encodeURIComponent(userId)}&v=${encodeURIComponent(String(updatedAt))}`;
+}
+
 export function setUserAvatar(
   db: DatabaseSync,
   userId: string,

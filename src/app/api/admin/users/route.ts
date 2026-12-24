@@ -7,6 +7,7 @@ import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
 import { canGrantRole } from "@/lib/roles";
 import { mailboxLimitError } from "@/lib/cloud/storage-limits";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
+import { ensureBrandingTables, userAvatarUrl } from "@/lib/branding";
 import { isCloudEdition } from "@/lib/edition";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
@@ -29,19 +30,23 @@ export async function GET() {
   const db = getDb();
   const orgId = actor.org_id || "org-default";
   ensureInviteTables(db);
-  const users = db
+  ensureBrandingTables(db);
+  const rows = db
     .prepare(
       `SELECT u.id, u.email, u.name, u.role, u.status, u.domain_id,
               u.storage_quota_bytes, u.storage_used_bytes, u.forward_to,
-              u.totp_enabled, u.created_at,
+              u.totp_enabled, u.created_at, u.avatar_color,
+              ua.updated_at as photo_at,
               COALESCE(f.must_change_password, 0) as must_change_password,
               (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) as last_seen_at
        FROM users u
        LEFT JOIN user_security_flags f ON f.user_id = u.id
+       LEFT JOIN user_avatars ua ON ua.user_id = u.id AND ua.avatar_data_url != ''
        WHERE u.org_id = ?
        ORDER BY u.created_at ASC`
     )
-    .all(orgId);
+    .all(orgId) as Array<{ id: string; photo_at: string | null } & Record<string, unknown>>;
+  const users = rows.map(({ photo_at, ...u }) => ({ ...u, avatar_url: photo_at ? userAvatarUrl(u.id, photo_at) : "" }));
 
   const invites = listPendingInvites(db, orgId);
 

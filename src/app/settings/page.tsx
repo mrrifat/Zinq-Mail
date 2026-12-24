@@ -31,7 +31,7 @@ import {
   Code2,
   X,
 } from "lucide-react";
-import { getAvatarColor, getInitials } from "@/lib/avatar";
+import { AccountMenu } from "@/components/AccountMenu";
 import { applyZinqTheme, resolveActiveTheme, resolveStarlightMode, syncCompanyBranding, systemThemeIdFor, type ThemeId } from "@/lib/themes";
 import {
   DEFAULT_USER_PREFERENCES,
@@ -190,6 +190,8 @@ function SettingsPageInner() {
 
   const [saving, setSaving] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState("");
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const leavingRef = useRef(false);
   const mainRef = useRef<HTMLElement | null>(null);
   const [banner, setBanner] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
@@ -320,7 +322,10 @@ function SettingsPageInner() {
 
   useEffect(() => {
     if (!isDirty) return;
+    leavingRef.current = false;
     const handler = (e: BeforeUnloadEvent) => {
+      // Already asked by confirmLeave.
+      if (leavingRef.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -455,7 +460,12 @@ function SettingsPageInner() {
 
   if (!user) return null;
 
-  const avatarBg = getAvatarColor(draftProfile.avatarColor, user.email);
+  function confirmLeave() {
+    if (!isDirty) return true;
+    if (!window.confirm(t("youHaveUnsavedChangesLeave"))) return false;
+    leavingRef.current = true;
+    return true;
+  }
 
   return (
     <div
@@ -469,14 +479,7 @@ function SettingsPageInner() {
           <Link
             href="/"
             onClick={(e) => {
-              if (
-                isDirty &&
-                !window.confirm(
-                  t("youHaveUnsavedChangesLeave")
-                )
-              ) {
-                e.preventDefault();
-              }
+              if (!confirmLeave()) e.preventDefault();
             }}
             style={{
               backgroundColor: "var(--env-card-bg)",
@@ -489,32 +492,18 @@ function SettingsPageInner() {
           <h1 className="text-lg md:text-xl font-semibold tracking-tight truncate">{t("settings")}</h1>
         </div>
 
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="text-right hidden sm:block min-w-0">
-            <div className="text-sm font-medium truncate">
-              {draftProfile.name || user.name}
-            </div>
-            <div className="text-xs text-[var(--env-muted)] truncate">
-              {user.email}
-            </div>
-          </div>
-          {avatarUrl ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={avatarUrl}
-              alt=""
-              className="size-9 rounded-full object-cover shrink-0"
-            />
-          ) : (
-            <div
-              style={{ backgroundColor: avatarBg }}
-              className="size-9 rounded-full text-xs font-semibold text-white flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              {getInitials(draftProfile.name || user.name, user.email)}
-            </div>
-          )}
-        </div>
+        <AccountMenu
+          user={{ ...user, name: draftProfile.name || user.name, avatar_color: draftProfile.avatarColor }}
+          photoUrl={avatarUrl}
+          planLabel={planLabel}
+          individualTier={individualTier}
+          edition={edition}
+          open={accountMenuOpen}
+          onOpenChange={setAccountMenuOpen}
+          showEmail
+          hideSettings
+          beforeLeave={confirmLeave}
+        />
       </header>
 
       {/* Main 2-Column Settings Shell */}
