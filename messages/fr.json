@@ -1653,7 +1653,14 @@
       "domainBody": "Pour recevoir et envoyer des e-mails avec @{domain}, ajoutez quelques enregistrements DNS chez l'hébergeur qui gère votre domaine.",
       "domainNext": "Ouvrez Domaines et DNS et cliquez sur « Connecter automatiquement », ou suivez les étapes une par une : MX, SPF, DKIM et DMARC. Chaque étape explique le rôle de l'enregistrement et le vérifie pour vous.",
       "domainAction": "Ouvrir Domaines et DNS",
-      "domainSentBecause": "Vous avez reçu cet e-mail car vous gérez {domain} sur Zinq Mail."
+      "domainSentBecause": "Vous avez reçu cet e-mail car vous gérez {domain} sur Zinq Mail.",
+      "stepImportText": "Copiez les messages depuis la boîte mail que vous utilisez actuellement.",
+      "stepApps": "Consultez vos e-mails sur votre téléphone ou votre ordinateur",
+      "stepAppsText": "Ajoutez cette adresse à l'application de messagerie que vous utilisez déjà.",
+      "stepRecovery": "Ajoutez une adresse e-mail de récupération",
+      "stepRecoveryText": "Elle vous permettra de vous reconnecter si vous oubliez votre mot de passe.",
+      "stepTeam": "Invitez votre équipe",
+      "stepTeamText": "Créez des boîtes mail pour les personnes avec qui vous travaillez."
     },
     "announcement": {
       "prefixIncident": "Incident de service",
@@ -1683,13 +1690,51 @@
       "declinedSubject": "Refusé : {title}",
       "acceptedBody": "{name} a accepté votre invitation à \"{title}\".",
       "tentativeBody": "{name} participera peut-être à \"{title}\".",
-      "declinedBody": "{name} a décliné votre invitation à \"{title}\"."
+      "declinedBody": "{name} a décliné votre invitation à \"{title}\".",
+      "reminderSentBecause": "Vous recevez ce message car vous avez défini un rappel pour cet événement."
+    },
+    "forwardingCode": {
+      "subject": "{code} est votre code de transfert Zinq Mail",
+      "heading": "Confirmer le transfert d'e-mails",
+      "body": "{email} souhaite transférer ses e-mails vers cette adresse. Pour l'autoriser, saisissez ce code dans Paramètres > Transfert :",
+      "next": "Aucun e-mail ne sera transféré tant que le code n'aura pas été saisi.",
+      "footnote": "Si vous ne connaissez pas cette personne, ignorez cet e-mail et ne partagez pas le code.",
+      "sentBecause": "Vous recevez ce message car {email} a saisi votre adresse dans Zinq Mail."
     }
   },
   "appearance": {
     "company": "Entreprise",
     "pureBlack": "Noir pur",
-    "pureBlackHelp": "Un noir véritable au lieu d'un gris foncé en mode sombre. Idéal sur les téléphones à écran OLED."
+    "pureBlackHelp": "Un noir véritable au lieu d'un gris foncé en mode sombre. Idéal sur les téléphones à écran OLED.",
+    "mode": "Apparence",
+    "modes": {
+      "light": "Clair",
+      "dark": "Sombre",
+      "system": "Système"
+    },
+    "theme": "Thème",
+    "palettes": {
+      "copper": "Cuivre",
+      "ocean": "Océan",
+      "forest": "Forêt",
+      "violet": "Violet",
+      "rose": "Rose",
+      "teal": "Sarcelle",
+      "cream": "Crème",
+      "amber": "Ambre",
+      "graphite": "Graphite"
+    },
+    "density": "Densité",
+    "densities": {
+      "comfortable": "Confortable",
+      "compact": "Compact"
+    },
+    "textSize": "Taille du texte",
+    "textSizes": {
+      "small": "Petite",
+      "default": "Par défaut",
+      "large": "Grande"
+    }
   },
   "calendar": {
     "repeatNone": "Ne se répète pas",
@@ -1732,6 +1777,50 @@
     "delete": "Supprimer",
     "edit": "Modifier",
     "newEvent": "Nouvel événement",
-    "editEvent": "Modifier l'événement"
+    "editEvent": "Modifier l'événement",
+    "eventTitle": "Titre de l'événement",
+    "allDayEvent": "Événement toute la journée",
+    "allDay": "Toute la journée",
+    "shortMinutes": "{count} min",
+    "shortHours": "{count} h",
+    "starts": "Début",
+    "ends": "Fin",
+    "repeat": "Répéter",
+    "every": "Tous les",
+    "unitDAILY": "{count, plural, one {jour} other {jours}}",
+    "unitWEEKLY": "{count, plural, one {semaine} other {semaines}}",
+    "unitMONTHLY": "{count, plural, one {mois} other {mois}}",
+    "unitYEARLY": "{count, plural, one {an} other {ans}}",
+    "onDays": "Ces jours",
+    "repeatEnds": "Fin de la répétition",
+    "endsNever": "Jamais",
+    "endsOn": "Date de fin",
+    "endsAfter": "Nombre de fois",
+    "times": "{count, plural, one {fois} other {fois}}",
+    "guests": "Invités",
+    "guestsPlaceholder": "Ajouter des adresses e-mail",
+    "locationPlaceholder": "Lieu ou lien de réunion (facultatif)",
+    "notesPlaceholder": "Notes (facultatif)",
+    "saving": "Enregistrement…",
+    "saveChanges": "Enregistrer les modifications",
+    "saveAndTell": "Enregistrer et prévenir les invités",
+    "createEvent": "Créer l'événement",
+    "createAndInvite": "Créer et inviter",
+    "saveFailed": "Impossible d'enregistrer. Veuillez réessayer.",
+    "endBeforeStart": "La fin doit être postérieure au début.",
+    "badGuest": "\"{address}\" n'est pas une adresse e-mail valide.",
+    "badRepeatEnd": "Choisissez une date de fin postérieure au début.",
+    "sharedBy": "Partagé par {name}",
+    "organizer": "Organisateur : {name}",
+    "guestYes": "Participe",
+    "guestMaybe": "Peut-être",
+    "guestNo": "Ne participe pas",
+    "guestWaiting": "En attente de réponse",
+    "areYouComing": "Participez-vous ?",
+    "yes": "Oui",
+    "maybe": "Peut-être",
+    "no": "Non",
+    "exportIcs": "Exporter .ics",
+    "invitesSent": "{count, plural, one {# invité prévenu par e-mail.} other {# invités prévenus par e-mail.}}"
   }
 }
