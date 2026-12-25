@@ -547,7 +547,11 @@
     "showEarlierMessages": "Afficher les messages précédents",
     "blockedTrackersCount": "{count, plural, one {# traceur bloqué} other {# traceurs bloqués}}",
     "trackedLinksCount": "{count, plural, one {# lien suivi} other {# liens suivis}}",
-    "lengthCompanies": "{length} entreprises"
+    "lengthCompanies": "{length} entreprises",
+    "spamLinksAndImagesOff": "Cet e-mail est dans les spams, ses liens et images sont donc désactivés.",
+    "spamLinksAndImagesOn": "Cet e-mail est dans les spams. Méfiez-vous de ses liens.",
+    "turnOnLinksAndImages": "Activer les liens et les images",
+    "notSpam": "Non-spam"
   },
   "settings": {
     "askForAnotherAddress": "Demander une autre adresse",
@@ -678,7 +682,12 @@
     "shownWhereverYourPhotoCan": "Affichée partout où votre photo ne peut pas l'être.",
     "theColourBehindYourInitials": "La couleur derrière vos initiales.",
     "regionalTimeFormat": "Format régional et horaire",
+    "controlsTimestampsInTheMessage": "Affichage des dates et des heures dans vos e-mails et votre calendrier.",
     "timeZone": "Fuseau horaire",
+    "searchTimeZones": "Rechercher une ville ou un fuseau horaire",
+    "sameAsThisDevice": "Identique à cet appareil",
+    "automatic": "Automatique",
+    "noTimeZoneFound": "Aucun fuseau horaire trouvé. Essayez la grande ville la plus proche.",
     "language": "Langue",
     "languageUsedForMenusAnd": "Langue utilisée pour les menus et boutons. Vos e-mails reçus ne sont pas modifiés.",
     "dateFormat": "Format de date",
@@ -741,6 +750,7 @@
     "leaveBlankToStartImmediately": "Laissez vide pour commencer immédiatement.",
     "endDateOptional": "Date de fin (facultative)",
     "leaveBlankUntilManuallyDisabled": "Dernier jour d'envoi des réponses. Laissez vide pour continuer jusqu'à ce que vous le désactiviez.",
+    "autoReplyEmpty": "Votre message est vide, aucune réponse automatique n'est donc envoyée. Écrivez-en un ci-dessous.",
     "autoReplyEnded": "La date de fin est dépassée, les réponses ne sont donc plus envoyées. Choisissez une date ultérieure ou effacez-la pour recommencer.",
     "replyAudience": "Destinataires de la réponse",
     "responseContent": "Contenu de la réponse",
@@ -1448,23 +1458,42 @@
   },
   "emails": {
     "common": {
-      "tagline": "Zinq Mail. La messagerie professionnelle qui fonctionne tout simplement."
+      "sentBecauseDefault": "Vous recevez cet e-mail en raison d'une modification apportée à un compte Zinq Mail associé à cette adresse.",
+      "tagline": "Zinq Mail. La messagerie professionnelle qui fonctionne tout simplement.",
+      "help": "Besoin d'aide ? Écrivez à {email}.",
+      "linkFallback": "Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :"
     },
     "passwordReset": {
       "subject": "Réinitialisez votre mot de passe Zinq Mail",
       "greeting": "Bonjour {name},",
+      "body": "Une demande de réinitialisation de mot de passe a été effectuée pour {email}. Utilisez le bouton ci-dessous dans les 30 minutes pour en choisir un nouveau.",
       "action": "Réinitialiser le mot de passe",
-      "sentBecause": "Vous avez reçu cet e-mail car une réinitialisation de mot de passe a été demandée pour {email}, et il s'agit de son adresse de récupération."
+      "footnote": "Si vous n'avez pas demandé cette réinitialisation, ignorez cet e-mail. Votre mot de passe restera inchangé.",
+      "sentBecause": "Vous avez reçu cet e-mail car une réinitialisation de mot de passe a été demandée pour {email}, et il s'agit de son adresse de récupération.",
+      "heading": "Choisissez un nouveau mot de passe"
+    },
+    "addressReminder": {
+      "subject": "Vos adresses Zinq Mail",
+      "heading": "Vos adresses Zinq Mail",
+      "preview": "La liste que vous avez demandée se trouve à l'intérieur.",
+      "body": "{count, plural, one {Ce compte utilise cette adresse comme e-mail de récupération :} other {Ces comptes utilisent cette adresse comme e-mail de récupération :}}",
+      "action": "Se connecter",
+      "footnote": "Vous avez aussi oublié votre mot de passe ? Cliquez sur « Mot de passe oublié ? » sur la page de connexion et saisissez l'adresse Zinq Mail figurant dans cet e-mail. Si vous n'avez pas demandé cette liste, vous pouvez ignorer cet e-mail.",
+      "sentBecause": "Vous recevez cet e-mail car quelqu'un a demandé quels comptes Zinq Mail utilisent cette adresse de récupération."
     },
     "signupCode": {
       "subject": "{code} est votre code de vérification Zinq Mail",
       "greetingNamed": "Bonjour {name},",
+      "expires": "Ce code est valable 15 minutes. Ne le transmettez à personne : nous ne vous le demanderons jamais.",
       "ignoreRecovery": "Si vous n'avez pas ajouté cette adresse à un compte Zinq Mail, vous pouvez ignorer cet e-mail.",
       "ignoreSignup": "Si vous n'avez pas tenté de vous inscrire à Zinq Mail, vous pouvez ignorer cet e-mail.",
-      "sentBecause": "Vous avez reçu cet e-mail car cette adresse a été saisie sur Zinq Mail."
+      "sentBecause": "Vous avez reçu cet e-mail car cette adresse a été saisie sur Zinq Mail.",
+      "heading": "Votre code de vérification",
+      "enter": "Saisissez ce code sur la page Zinq Mail pour confirmer votre adresse e-mail :"
     },
     "loginAlert": {
       "subject": "Nouvelle connexion à {email}",
+      "intro": "Une connexion à {email} a été effectuée depuis un appareil ou un réseau inconnu.",
       "device": "Appareil",
       "ipAddress": "Adresse IP",
       "ipUnknown": "inconnue",
@@ -1474,14 +1503,19 @@
       "action": "Vérifier les connexions",
       "sentBecause": "Vous avez reçu cet e-mail en raison d'une nouvelle connexion à {email}. Envoyé par la sécurité Zinq Mail.",
       "pushTitle": "Nouvelle connexion à votre compte",
-      "pushBody": "{device}, IP {ip}. Ce n'est pas vous ? Changez votre mot de passe."
+      "pushBody": "{device}, IP {ip}. Ce n'est pas vous ? Changez votre mot de passe.",
+      "heading": "Nouvelle connexion à votre compte"
     },
     "invite": {
       "subject": "Vous êtes invité à rejoindre {orgName} sur Zinq Mail",
       "greeting": "Bonjour {name},",
       "invited": "{inviterName} vous a invité à rejoindre {orgName} sur Zinq Mail.",
       "action": "Accepter l'invitation",
-      "sentBecause": "Vous avez reçu cet e-mail car {inviterName} vous a invité. Si vous ne l'attendiez pas, vous pouvez l'ignorer."
+      "sentBecause": "Vous avez reçu cet e-mail car {inviterName} vous a invité. Si vous ne l'attendiez pas, vous pouvez l'ignorer.",
+      "heading": "Rejoignez {orgName} sur Zinq Mail",
+      "factAddress": "Votre nouvelle adresse",
+      "next": "Acceptez l'invitation pour choisir votre mot de passe et ouvrir votre nouvelle boîte e-mail.",
+      "expires": "Ce lien est à usage unique et valable 7 jours. Passé ce délai, demandez une nouvelle invitation."
     },
     "billing": {
       "yourOrg": "votre organisation",
@@ -1509,6 +1543,7 @@
       "creemReceiptFootnote": "Votre reçu de paiement vous est envoyé séparément par Creem, notre partenaire de paiement.",
       "orgActiveSentBecause": "Vous avez reçu cet e-mail car le forfait {planName} a été activé pour {name}.",
       "personalActiveSubject": "Bienvenue sur Zinq Personal",
+      "personalActiveBody": "Votre forfait Zinq Personal est actif, au tarif de 2 $ par mois. Vos e-mails, contacts, calendrier et mot de passe restent inchangés.",
       "personalActiveAction": "Découvrir vos nouvelles fonctionnalités",
       "personalActiveSentBecause": "Vous avez reçu cet e-mail car votre forfait Zinq Personal a été activé.",
       "personalFailedSubject": "Votre paiement Zinq Personal n'a pas abouti",
@@ -1516,7 +1551,37 @@
       "personalCanceledSubject": "Zinq Personal est annulé",
       "personalCanceledUntil": "Zinq Personal est annulé. Vous le conservez jusqu'au {date}, puis votre compte passera à Zinq Free.",
       "personalCanceledNow": "Zinq Personal est annulé et votre compte est repassé sur Zinq Free. Vos e-mails et vos adresses sont conservés.",
-      "accountSettings": "Paramètres du compte"
+      "accountSettings": "Paramètres du compte",
+      "openBilling": "Ouvrir la facturation",
+      "orgSentBecause": "Vous recevez cet e-mail car vous gérez la facturation pour {name} sur Zinq Mail.",
+      "personalSentBecause": "Vous recevez cet e-mail car vous disposez du forfait Zinq Personal.",
+      "personalActiveNow": "Vous bénéficiez désormais de :",
+      "personalGetStorage": "10 Go de stockage",
+      "personalGetAddresses": "Vos deux adresses sur domaine gratuit dans une seule boîte de réception",
+      "personalGetAliases": "Jusqu'à 5 adresses supplémentaires, 20 adresses jetables et des adresses étiquetées",
+      "personalGetAttachments": "Pièces jointes jusqu'à 25 Mo",
+      "personalGetFooter": "Aucun pied de page Zinq sur vos e-mails",
+      "personalGetSupport": "Une page de réservation et une assistance prioritaire",
+      "personalFailedKeep": "Mettez à jour votre carte pour conserver vos 10 Go et vos adresses supplémentaires, et retirer le pied de page Zinq de vos e-mails.",
+      "planChangedSubject": "Votre forfait Zinq est désormais {planName}",
+      "cycleChangedSubject": "Votre facturation Zinq {planName} a changé",
+      "planStartedBody": "Merci d'avoir choisi Zinq Mail. {name} est désormais sur le forfait {planName}.",
+      "planChangedBody": "{name} est passé du forfait {fromPlan} au forfait {planName}.",
+      "cycleChangedBody": "{name} reste sur le forfait {planName}, avec une nouvelle période de facturation.",
+      "planKeeps": "Vos e-mails, adresses et mots de passe restent inchangés.",
+      "factPlan": "Forfait",
+      "factPrice": "Prix",
+      "factRenews": "Renouvellement le",
+      "factEnds": "Prend fin le",
+      "factStorage": "Stockage partagé",
+      "factMailboxes": "Boîtes e-mail",
+      "factDomains": "Domaines",
+      "unlimited": "Illimité",
+      "upTo": "Jusqu'à {count}",
+      "priceMonthly": "{price} $ par mois",
+      "priceYearly": "{price} $ par an",
+      "priceOnce": "{price} $ payés en une fois pour 12 mois",
+      "planReceipt": "Il s'agit du tarif habituel du forfait, hors taxes, réductions ou stockage supplémentaire. Votre reçu de paiement vous est envoyé séparément par Creem, notre partenaire de paiement."
     },
     "booking": {
       "defaultMeeting": "Rendez-vous",
@@ -1558,7 +1623,14 @@
       "guestCancelledOwnerSubject": "Annulé : {title} avec {guestName}",
       "guestCancelledOwnerBody": "{guestName} a annulé sa réservation. Elle a été supprimée de votre calendrier.",
       "guestCancelledSubject": "Annulé : {title} avec {owner}",
-      "guestCancelledBody": "Bonjour {guestName}, votre réservation avec {owner} est annulée."
+      "guestCancelledBody": "Bonjour {guestName}, votre réservation avec {owner} est annulée.",
+      "reminderSubjectHour": "Commence bientôt : {title} avec {owner}",
+      "reminderSubjectDay": "Rappel : {title} avec {owner}",
+      "reminderBodyHour": "Bonjour {guestName}, votre rendez-vous avec {owner} commence dans environ une heure.",
+      "reminderBodyDays": "Bonjour {guestName}, ceci est un rappel pour votre rendez-vous avec {owner}.",
+      "newMissedApp": "Impossible de créer un lien {app} pour cette réservation ; une salle de visioconférence gratuite est utilisée à la place. Vérifiez votre connexion à {app} sur votre page de réservation.",
+      "newNextBookings": "L'événement est dans votre calendrier. Vous pouvez l'annuler sur votre page de réservation, et votre invité peut le déplacer ou l'annuler via le lien reçu par e-mail. Pour lui écrire, répondez à cet e-mail.",
+      "seeBookings": "Voir vos réservations"
     },
     "sendingPause": {
       "kindManual": "L'envoi est en pause",
@@ -1581,14 +1653,17 @@
       "manualPausedBody": "Nous avons mis en pause les e-mails sortants pour {name}. {reason}",
       "manualPausedNext": "Les e-mails entrants continuent d'arriver. Une fois la cause identifiée, demandez un réexamen depuis votre boîte de réception et nous regarderons à nouveau.",
       "manualResumedBody": "Les e-mails sortants pour {name} fonctionnent à nouveau. {reason}",
-      "manualResumedNext": "Merci pour votre patience."
+      "manualResumedNext": "Merci pour votre patience.",
+      "sentBecause": "Vous recevez cet e-mail car cela a une incidence sur l'envoi de messages pour {name}.",
+      "openInbox": "Ouvrir votre boîte de réception"
     },
     "accountDeletion": {
       "subject": "Votre compte Zinq Mail va être supprimé",
       "body": "Vous avez demandé la suppression de {email}. Il est maintenant désactivé, et le {date}, nous supprimerons définitivement ses e-mails, ses contacts et ses paramètres.",
       "changeMind": "Vous avez changé d'avis ? Annulez avant cette date et tout restera tel quel.",
       "action": "Annuler la suppression",
-      "footnote": "Si vous n'êtes pas à l'origine de cette demande, annulez immédiatement et changez votre mot de passe."
+      "footnote": "Si vous n'êtes pas à l'origine de cette demande, annulez immédiatement et changez votre mot de passe.",
+      "sentBecause": "Vous recevez cet e-mail car cette adresse sert de récupération pour {email}."
     },
     "orgDeletion": {
       "deletedSubject": "{name} a été supprimé",
@@ -1606,7 +1681,8 @@
       "planEndedNext": "Le {date}, nous supprimerons définitivement toutes les boîtes mail, tous les messages et tous les domaines. D'ici là, les e-mails entrants continuent d'arriver et chacun peut se connecter pour exporter ses e-mails.",
       "planEndedKeep": "Pour tout conserver, choisissez un forfait avant cette date. Rien ne sera supprimé une fois votre choix fait.",
       "planEndedSoonSubject": "Rappel : {name} sera supprimé le {date}",
-      "planEndedAction": "Choisir un forfait"
+      "planEndedAction": "Choisir un forfait",
+      "sentBecause": "Vous recevez cet e-mail car vous êtes propriétaire ou contact de facturation pour {name}."
     },
     "unclaimed": {
       "subject": "Terminez la configuration de Zinq Mail",
@@ -1614,7 +1690,8 @@
       "body2": "Utilisez le bouton ci-dessous pour créer votre équipe. Le forfait que vous avez payé est ajouté dès la fin de l'inscription, sans second paiement.",
       "body3": "Vous avez déjà une équipe Zinq ? Connectez-vous d'abord en tant que propriétaire, puis ouvrez ce même lien.",
       "action": "Configurer mon équipe",
-      "footnote": "Gardez ce lien privé : il associe votre paiement à la première personne qui l'utilise."
+      "footnote": "Gardez ce lien privé : il associe votre paiement à la première personne qui l'utilise.",
+      "sentBecause": "Vous recevez cet e-mail car cette adresse a été utilisée pour payer Zinq Mail."
     },
     "unclaimedStorage": {
       "subject": "Ajoutez vos {size} à votre équipe Zinq",
@@ -1647,6 +1724,7 @@
     "welcome": {
       "subject": "Bienvenue sur Zinq Mail : votre boîte mail est prête",
       "greeting": "Bonjour {name},",
+      "actionAdmin": "Connecter votre domaine",
       "actionMember": "Ouvrir votre boîte de réception",
       "sentBecause": "Vous avez reçu cet e-mail car votre nouvelle boîte mail Zinq Mail a été créée.",
       "domainSubject": "Terminez la configuration de {domain}",
@@ -1654,6 +1732,10 @@
       "domainNext": "Ouvrez Domaines et DNS et cliquez sur « Connecter automatiquement », ou suivez les étapes une par une : MX, SPF, DKIM et DMARC. Chaque étape explique le rôle de l'enregistrement et le vérifie pour vous.",
       "domainAction": "Ouvrir Domaines et DNS",
       "domainSentBecause": "Vous avez reçu cet e-mail car vous gérez {domain} sur Zinq Mail.",
+      "heading": "Votre boîte e-mail est prête",
+      "introFree": "Votre nouvelle adresse fonctionne dès maintenant. Vous pouvez envoyer et recevoir des e-mails, et retrouver vos contacts ainsi que votre calendrier au même endroit.",
+      "introMember": "Votre équipe a configuré cette adresse pour vous. Vous pouvez envoyer et recevoir des e-mails, et retrouver vos contacts ainsi que votre calendrier au même endroit.",
+      "introAdmin": "Votre compte pour {domain} est prêt. Vous devez maintenant connecter votre domaine afin de pouvoir recevoir vos e-mails. L'autre message présent dans votre boîte de réception vous explique la marche à suivre.",
       "stepImportText": "Copiez les messages depuis la boîte mail que vous utilisez actuellement.",
       "stepApps": "Consultez vos e-mails sur votre téléphone ou votre ordinateur",
       "stepAppsText": "Ajoutez cette adresse à l'application de messagerie que vous utilisez déjà.",

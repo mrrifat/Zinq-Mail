@@ -547,7 +547,11 @@
     "showEarlierMessages": "Mostrar mensajes anteriores",
     "blockedTrackersCount": "{count, plural, one {Se bloqueó # rastreador} other {Se bloquearon # rastreadores}}",
     "trackedLinksCount": "{count, plural, one {# enlace rastreado} other {# enlaces rastreados}}",
-    "lengthCompanies": "{length} empresas"
+    "lengthCompanies": "{length} empresas",
+    "spamLinksAndImagesOff": "Este correo está en Spam, por lo que sus enlaces e imágenes están desactivados.",
+    "spamLinksAndImagesOn": "Este correo está en Spam. Ten cuidado con sus enlaces.",
+    "turnOnLinksAndImages": "Activar enlaces e imágenes",
+    "notSpam": "No es spam"
   },
   "settings": {
     "askForAnotherAddress": "Solicitar otra dirección",
