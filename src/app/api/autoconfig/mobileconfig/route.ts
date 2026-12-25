@@ -4,6 +4,7 @@ import {
   buildAppleMobileConfig,
   resolveMailClientConfig,
 } from "@/lib/mail/autoconfig";
+import { signMobileConfig } from "@/lib/mail/profile-signing";
 
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
@@ -18,6 +19,12 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  // The link is public (a phone opens it from the QR code), so take only a plain
+  // address: its text is shown on the phone in a profile we sign.
+  if (email.length > 254 || !/^[^\s@<>"']+@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*$/u.test(email.trim())) {
+    return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
+  }
+
   const cfg = resolveMailClientConfig({
     email,
     displayName: user?.name,
@@ -28,10 +35,14 @@ export async function GET(req: NextRequest) {
   });
 
   const safeFilename = cfg.email.replace(/[^a-z0-9._@-]/gi, "_");
-  return new NextResponse(buildAppleMobileConfig(cfg), {
+  const profile = buildAppleMobileConfig(cfg);
+  const signed = await signMobileConfig(profile, cfg.mailHost);
+  return new NextResponse(signed ? new Uint8Array(signed) : profile, {
     status: 200,
     headers: {
-      "Content-Type": "application/x-apple-aspen-config; charset=utf-8",
+      "Content-Type": signed
+        ? "application/x-apple-aspen-config"
+        : "application/x-apple-aspen-config; charset=utf-8",
       "Content-Disposition": `attachment; filename="zinq-mail-${safeFilename}.mobileconfig"`,
     },
   });

@@ -3,8 +3,6 @@ import { sealIfZk } from "../lib/crypto/zk";
 import { pushNewMail } from "../lib/mail/new-mail-push";
 import { folderForDelivery } from "../lib/mail/mutes";
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { SMTPServer, type SMTPServerSession } from "smtp-server";
 import { simpleParser, AddressObject } from "mailparser";
 import { getDb } from "../lib/db";
@@ -14,6 +12,7 @@ import { evaluateSpam } from "../lib/mail/spam";
 import { pingClamd, scanRawMessage } from "../lib/mail/clamav";
 import { holdMessageInQuarantine } from "../lib/mail/quarantine";
 import { checkSmime, saveSmimeResult } from "../lib/mail/smime";
+import { loadTlsOptions } from "../lib/mail/tls-files";
 import {
   decryptIncoming,
   findEncryptedPayload,
@@ -60,27 +59,6 @@ function extractAddresses(
     .flatMap((obj) => obj.value || [])
     .map((v) => v.address?.toLowerCase() || "")
     .filter(Boolean);
-}
-
-function loadTlsOptions(): { key: Buffer; cert: Buffer } | null {
-  const certPath =
-    process.env.SMTP_TLS_CERT ||
-    (process.env.SMTP_TLS_DIR
-      ? path.join(process.env.SMTP_TLS_DIR, "fullchain.pem")
-      : "");
-  const keyPath =
-    process.env.SMTP_TLS_KEY ||
-    (process.env.SMTP_TLS_DIR
-      ? path.join(process.env.SMTP_TLS_DIR, "privkey.pem")
-      : "");
-
-  if (certPath && keyPath && fs.existsSync(certPath) && fs.existsSync(keyPath)) {
-    return {
-      cert: fs.readFileSync(certPath),
-      key: fs.readFileSync(keyPath),
-    };
-  }
-  return null;
 }
 
 type SmtpError = Error & { responseCode?: number };

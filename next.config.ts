@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
     // Passkey checks break when bundled (minified ASN.1 class names: "Cannot get schema for ... target").
     "@simplewebauthn/server",
     "@node-saml/node-saml",
+    "pkijs",
+    "asn1js",
   ],
   turbopack: {
     rules: {
