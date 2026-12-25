@@ -3,7 +3,7 @@
 import { showDayTime } from "@/lib/date-display";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Check, Copy, Laptop, Lock, Trash2 } from "lucide-react";
+import { Check, Laptop, Lock } from "lucide-react";
 import type { UserPreferences } from "@/lib/settings/preferences";
 import {
   ActionButton,
@@ -18,6 +18,7 @@ import {
 } from "./SettingsUi";
 import { SecurityExtras } from "./SecurityExtras";
 import { RecoveryEmailCard } from "./RecoveryEmailCard";
+import { APP_PASSWORDS_ID, AppPasswordsCard } from "./AppPasswordsCard";
 import { ZkCard } from "./ZkCard";
 import { TwoStepCard } from "./TwoStepCard";
 import { SecurityCheckup, type SecurityTab } from "./SecurityCheckup";
@@ -32,13 +33,6 @@ interface SessionItem {
   created_at: string;
   last_seen_at: string;
   isCurrent: boolean;
-}
-
-interface AppPasswordItem {
-  id: string;
-  label: string;
-  last_used_at: string | null;
-  created_at: string;
 }
 
 function formatSessionTime(value: string | null | undefined): string {
@@ -78,23 +72,17 @@ export function SectionSecurity({
   const [generatedPhrase, setGeneratedPhrase] = useState<string | null>(null);
   const [phraseSaving, setPhraseSaving] = useState(false);
 
-  // Sessions & App passwords
+  // Sessions
   const [sessions, setSessions] = useState<SessionItem[]>([]);
-  const [appPasswords, setAppPasswords] = useState<AppPasswordItem[]>([]);
-  const [newAppLabel, setNewAppLabel] = useState("");
-  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
-  const [copiedSecret, setCopiedSecret] = useState(false);
 
   useEffect(() => {
     let active = true;
     Promise.all([
       fetch("/api/sessions").then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/settings/app-passwords").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/settings/recovery-phrase").then((r) => (r.ok ? r.json() : null)),
-    ]).then(([s, a, rp]) => {
+    ]).then(([s, rp]) => {
       if (!active) return;
       if (s?.sessions) setSessions(s.sessions);
-      if (a?.appPasswords) setAppPasswords(a.appPasswords);
       if (typeof rp?.configured === "boolean") setPhraseConfigured(rp.configured);
     });
     return () => {
@@ -137,41 +125,6 @@ export function SectionSecurity({
     if (res.ok) {
       setSessions((prev) => prev.filter((s) => s.isCurrent));
       setMsg({ type: "ok", text: t("signedOutAllOtherActive") });
-    }
-  }
-
-  async function createAppPassword(e: React.FormEvent) {
-    e.preventDefault();
-    const res = await sendRequest("/api/settings/app-passwords", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ label: newAppLabel || "Mail App" }),
-    });
-    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
-    const data = await res.json();
-    if (res.ok) {
-      setCreatedSecret(data.password);
-      setNewAppLabel("");
-      setAppPasswords((prev) => [
-        {
-          id: data.id,
-          label: data.label,
-          last_used_at: null,
-          created_at: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
-    }
-  }
-
-  async function deleteAppPassword(id: string) {
-    const res = await sendRequest(
-      `/api/settings/app-passwords?id=${encodeURIComponent(id)}`,
-      { method: "DELETE" }
-    );
-    if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
-    if (res.ok) {
-      setAppPasswords((prev) => prev.filter((a) => a.id !== id));
     }
   }
 
@@ -319,6 +272,10 @@ export function SectionSecurity({
       </section>
 
           <TwoStepCard initialTotpEnabled={initialTotpEnabled} />
+
+          <div id={APP_PASSWORDS_ID} className="scroll-mt-6">
+            <AppPasswordsCard />
+          </div>
 
           <div id="sign-in-alerts" className="scroll-mt-6">
             <SecurityExtras part="alerts" prefs={prefs} onPrefsChange={onPrefsChange} />
@@ -493,74 +450,6 @@ export function SectionSecurity({
               {showAllSessions ? t("showFewer") : t("showAllLengthSessions", { length: sessions.length })}
             </button>
           )}
-        </div>
-      </SettingCard>
-
-      <SettingCard
-        title={t("appPasswords")}
-        description={t("separatePasswordsForMailApps")}
-      >
-        <div className="py-2 space-y-3">
-          {createdSecret && (
-            <div className="zinq-surface-enter rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[13px] font-semibold">{t("copyThisPasswordNowIt")}</div>
-                <code className="mt-1 block text-sm font-mono break-all">{createdSecret}</code>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(createdSecret);
-                  setCopiedSecret(true);
-                  setTimeout(() => setCopiedSecret(false), 1500);
-                }}
-                className={buttonClass("secondary", "sm")}
-              >
-                {copiedSecret ? (
-                  <Check className="w-3.5 h-3.5" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-                {copiedSecret ? t("copied") : t("copy")}
-              </button>
-            </div>
-          )}
-
-          <form onSubmit={createAppPassword} className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              value={newAppLabel}
-              onChange={(e) => setNewAppLabel(e.target.value)}
-              placeholder={t("nameItForExampleApple")}
-              aria-label={t("appPasswordLabel")}
-              className={`${fieldClass} flex-1`}
-            />
-            <button
-              type="submit"
-              className={buttonClass("secondary")}
-            >{t("createPassword")}</button>
-          </form>
-
-          {appPasswords.map((ap) => (
-            <div
-              key={ap.id}
-              className="py-2.5 flex items-center justify-between gap-3 border-t border-[var(--env-border-subtle,var(--env-card-border))]"
-            >
-              <div>
-                <div className="text-sm font-medium">{ap.label}</div>
-                <div className="text-xs text-[var(--env-muted)] tabular-nums">{t("createdCreatedat", { createdat: ap.created_at })}</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => deleteAppPassword(ap.id)}
-                aria-label={t("removeLabel", { label: ap.label })}
-                title={t("removeLabel", { label: ap.label })}
-                className="p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" strokeWidth={1.75} />
-              </button>
-            </div>
-          ))}
         </div>
       </SettingCard>
 

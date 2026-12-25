@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, QrCode } from "lucide-react";
 import QRCode from "qrcode";
-import Link from "next/link";
+import { APP_PASSWORDS_ID, APP_PASSWORD_NAME_ID, AppPasswordsCard } from "./AppPasswordsCard";
 import { SectionHeader, SettingCard, SettingRow, buttonClass } from "./SettingsUi";
 
 export function SectionEmailApps({ userEmail }: { userEmail: string }) {
@@ -37,6 +37,11 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
       setCopied(key);
       setTimeout(() => setCopied(null), 1500);
     });
+  }
+
+  function goToAppPasswords() {
+    document.getElementById(APP_PASSWORDS_ID)?.scrollIntoView({ block: "start" });
+    document.getElementById(APP_PASSWORD_NAME_ID)?.focus({ preventScroll: true });
   }
 
   function CopyValue({ id, value, label }: { id: string; value: string; label: string }) {
@@ -127,9 +132,13 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
           label={t("password")}
           description={t("useAnAppPasswordNot")}
         >
-          <Link href="/settings?tab=security" className={buttonClass("secondary", "sm")}>{t("createAnAppPassword")}</Link>
+          <button type="button" onClick={goToAppPasswords} className={buttonClass("secondary", "sm")}>{t("createAnAppPassword")}</button>
         </SettingRow>
       </SettingCard>
+
+      <div id={APP_PASSWORDS_ID} className="scroll-mt-6">
+        <AppPasswordsCard />
+      </div>
     </div>
   );
 }
