@@ -85,13 +85,13 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "Zinq Mail",
     locale: "en_US",
-    images: [{ url: "/og-image.png?v=2", width: 1200, height: 630, alt: "Zinq Mail" }],
+    images: [{ url: "/og-image.png?v=3", width: 1200, height: 630, alt: "Zinq Mail" }],
   },
   twitter: {
     card: "summary_large_image",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
-    images: ["/og-image.png?v=2"],
+    images: ["/og-image.png?v=3"],
   },
 };
 
