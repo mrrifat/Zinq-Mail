@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { showDay } from "@/lib/date-display";
 import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -31,6 +32,7 @@ function fmtDate(iso: string): string {
  * "bar" sits above the message list in webmail; "card" is for Admin > Overview.
  */
 export function SendingPausedBanner({ variant = "bar" }: { variant?: "bar" | "card" }) {
+  const tr = useTranslations("webmail");
   const [status, setStatus] = useState<PauseStatus | null>(null);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -65,7 +67,7 @@ export function SendingPausedBanner({ variant = "bar" }: { variant?: "bar" | "ca
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setError(d.error || "We couldn't send your request. Email support@zinqmail.com instead.");
+        setError(d.error || tr("weCouldnTSendYour"));
         return;
       }
       setStatus((s) => (s ? { ...s, appeal: { at: new Date().toISOString() } } : s));
@@ -75,46 +77,40 @@ export function SendingPausedBanner({ variant = "bar" }: { variant?: "bar" | "ca
     }
   }
 
-  const who = status.scope === "org" ? "your organisation" : "your account";
+  const who = status.scope === "org" ? tr("yourOrganisation") : tr("yourAccount");
   const action = status.appeal ? (
-    <span className="text-[13px] text-[var(--env-muted,#4B5563)]">
-      Review requested {fmtDate(status.appeal.at)}. We&apos;ll email you.
-    </span>
+    <span className="text-[13px] text-[var(--env-muted,#4B5563)]">{tr("reviewRequestedFmtdateWeLl", { fmtDate: fmtDate(status.appeal.at) })}</span>
   ) : status.canAppeal ? (
     !open && (
-      <button type="button" className={btnSecondary} onClick={() => setOpen(true)}>
-        Ask for a review
-      </button>
+      <button type="button" className={btnSecondary} onClick={() => setOpen(true)}>{tr("askForAReview")}</button>
     )
   ) : (
-    <span className="text-[13px] text-[var(--env-muted,#4B5563)]">Ask an owner or admin to request a review.</span>
+    <span className="text-[13px] text-[var(--env-muted,#4B5563)]">{tr("askAnOwnerOrAdmin")}</span>
   );
 
   const form = open && (
     <div className="mt-3 space-y-2 max-w-xl">
       <label className="block">
-        <span className="block text-[12.5px] font-medium mb-1">What happened, and what have you changed?</span>
+        <span className="block text-[12.5px] font-medium mb-1">{tr("whatHappenedAndWhatHave")}</span>
         <textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           rows={3}
           maxLength={3000}
-          placeholder="For example: a contact list was out of date. We removed the old addresses."
+          placeholder={tr("forExampleAContactList")}
           className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border,#E5E7EB)] bg-[var(--env-card-bg,#fff)] text-[13px] text-[var(--env-text)] placeholder:text-[var(--env-muted,#6B7280)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent,#C94A1E)]/20"
         />
       </label>
       {error && <p className="text-[12.5px] text-[var(--env-danger)]">{error}</p>}
       <div className="flex gap-2">
         <button type="button" className={btnSecondary} disabled={busy || message.trim().length < 20} onClick={send}>
-          {busy ? "Sending..." : "Send request"}
+          {busy ? tr("sending2") : tr("sendRequest")}
         </button>
         <button
           type="button"
           className="h-8 px-3 text-[13px] text-[var(--env-muted,#4B5563)] hover:text-[var(--env-text)] cursor-pointer"
           onClick={() => setOpen(false)}
-        >
-          Cancel
-        </button>
+        >{tr("cancel")}</button>
       </div>
     </div>
   );
@@ -129,10 +125,8 @@ export function SendingPausedBanner({ variant = "bar" }: { variant?: "bar" | "ca
           <div className="flex items-start gap-3 min-w-0 flex-1 basis-[16rem]">
             <AlertTriangle className="h-5 w-5 mt-0.5 shrink-0 text-[var(--env-danger)]" strokeWidth={1.75} />
             <div className="min-w-0">
-              <div className="text-[14px] font-semibold">Sending is paused for {who}</div>
-              <p className="text-[13px] text-[var(--env-muted,#4B5563)] mt-0.5">
-                {status.reason} Incoming mail still arrives.
-              </p>
+              <div className="text-[14px] font-semibold">{tr("sendingIsPausedFor")}{" "}{who}</div>
+              <p className="text-[13px] text-[var(--env-muted,#4B5563)] mt-0.5">{tr("reasonIncomingMailStillArrives", { reason: status.reason ?? "" })}</p>
             </div>
           </div>
           <div className="shrink-0">{action}</div>
@@ -150,8 +144,8 @@ export function SendingPausedBanner({ variant = "bar" }: { variant?: "bar" | "ca
       <div className="flex items-start gap-2">
         <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-[var(--env-danger)]" strokeWidth={1.75} />
         <div className="min-w-0 flex-1">
-          <div className="font-medium">Sending is paused for {who}</div>
-          <p className="text-[var(--env-muted,#4B5563)] mt-0.5 leading-relaxed">{status.reason} Incoming mail still arrives.</p>
+          <div className="font-medium">{tr("sendingIsPausedFor")}{" "}{who}</div>
+          <p className="text-[var(--env-muted,#4B5563)] mt-0.5 leading-relaxed">{status.reason}{" "}{tr("incomingMailStillArrives")}</p>
           {!open && <div className="mt-2">{action}</div>}
         </div>
       </div>

@@ -155,7 +155,7 @@ function parseEmailList(raw: string): string[] {
   return parseRecipients(raw).valid;
 }
 
-function nextSchedulePresets(): Array<{ label: string; iso: string }> {
+function nextSchedulePresets(): Array<{ labelKey: string; iso: string }> {
   const now = toShown(new Date());
   const tomorrow8 = new Date(now);
   tomorrow8.setDate(now.getDate() + 1);
@@ -171,9 +171,9 @@ function nextSchedulePresets(): Array<{ label: string; iso: string }> {
   monday8.setHours(8, 0, 0, 0);
 
   return [
-    { label: "Tomorrow 8:00 AM", iso: fromShown(tomorrow8).toISOString() },
-    { label: "Tomorrow 1:00 PM", iso: fromShown(tomorrow13).toISOString() },
-    { label: "Monday 8:00 AM", iso: fromShown(monday8).toISOString() },
+    { labelKey: "tomorrow8am", iso: fromShown(tomorrow8).toISOString() },
+    { labelKey: "tomorrow1pm", iso: fromShown(tomorrow13).toISOString() },
+    { labelKey: "monday8am", iso: fromShown(monday8).toISOString() },
   ];
 }
 
@@ -854,13 +854,13 @@ export function ComposeModal({
     if (!isDraft && !skipChecks) {
       const typed = splitComposeBody(body).own;
       const problems = [
-        askNoSubject && !subject.trim() ? "it has no subject" : "",
+        askNoSubject && !subject.trim() ? t("sendCheckNoSubject") : "",
         askMissingAttachment && attachments.length === 0 && /\battach(ed|ment|ments|ing)?\b/i.test(typed)
-          ? "you mention an attachment but nothing is attached"
+          ? t("sendCheckMissingAttachment")
           : "",
       ].filter(Boolean);
       if (problems.length) {
-        setSendCheck({ message: `Before this goes: ${problems.join(", and ")}.`, sendAt });
+        setSendCheck({ message: t("sendCheckMessage", { problems: problems.join(t("sendCheckJoinAnd")) }), sendAt });
         return;
       }
     }
@@ -1078,7 +1078,7 @@ export function ComposeModal({
             <div className="px-4 py-2 flex items-center gap-2">
               <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">{t("to")}</span>
               <EmailAutocompleteInput
-                ariaLabel="To recipients"
+                ariaLabel={t("toRecipients")}
                 focusOnMount={!initial?.to}
                 value={to}
                 onChange={setTo}
@@ -1097,7 +1097,7 @@ export function ComposeModal({
                 <div className="px-4 py-2 flex items-center gap-2">
                   <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">{t("cc")}</span>
                   <EmailAutocompleteInput
-                    ariaLabel="Cc recipients"
+                    ariaLabel={t("ccRecipients")}
                     value={cc}
                     onChange={setCc}
                     placeholder="cc@example.com"
@@ -1107,7 +1107,7 @@ export function ComposeModal({
                 <div className="px-4 py-2 flex items-center gap-2">
                   <span className="text-xs font-medium text-[var(--env-muted)] w-11 shrink-0">{t("bcc")}</span>
                   <EmailAutocompleteInput
-                    ariaLabel="Bcc recipients"
+                    ariaLabel={t("bccRecipients")}
                     value={bcc}
                     onChange={setBcc}
                     placeholder="bcc@example.com"
@@ -1666,12 +1666,12 @@ export function ComposeModal({
                     )}
                     {nextSchedulePresets().map((preset) => (
                       <button
-                        key={preset.label}
+                        key={preset.labelKey}
                         type="button"
                         onClick={() => sendNow(preset.iso)}
                         className="zq-menu-item"
                       >
-                        {preset.label}
+                        {t(preset.labelKey)}
                       </button>
                     ))}
                     <div className="pt-1.5 mt-1.5 border-t border-[var(--env-card-border)] space-y-1.5 px-1">

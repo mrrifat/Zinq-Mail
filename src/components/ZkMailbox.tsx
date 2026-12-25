@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import type { PrivateKey } from "openpgp";
 import { Lock } from "lucide-react";
@@ -95,6 +96,7 @@ export function ZkUnlockDialog({
   status: ZkStatus;
   onOpened: (key: PrivateKey) => void;
 }) {
+  const t = useTranslations("webmail");
   const [password, setPassword] = useState("");
   const [fallback, setFallback] = useState("");
   const [needFallback, setNeedFallback] = useState(false);
@@ -116,7 +118,7 @@ export function ZkUnlockDialog({
         }
         setNeedFallback(true);
         setError(
-          "That password doesn't open your encrypted mail. If you changed your password, enter your old password or your recovery phrase below."
+          t("thatPasswordDoesnTOpen")
         );
         return;
       }
@@ -124,7 +126,7 @@ export function ZkUnlockDialog({
         (await openLockedKey(status.privateKeyPassword, fallback)) ||
         (await openLockedKey(status.privateKeyPhrase, normalizePhrase(fallback)));
       if (!key) {
-        setError("That old password or recovery phrase doesn't open your encrypted mail.");
+        setError(t("thatOldPasswordOrRecovery"));
         return;
       }
       // Lock it again with the current password; the server checks it is the account's.
@@ -135,7 +137,7 @@ export function ZkUnlockDialog({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setError(data.error || "Could not save. Check your current password and try again.");
+        setError(data.error || t("couldNotSaveCheckYour"));
         return;
       }
       await rememberOpenedKey(userId, key);
@@ -153,17 +155,11 @@ export function ZkUnlockDialog({
       >
         <div className="flex items-center gap-2">
           <Lock className="size-4 text-[var(--env-muted)]" strokeWidth={1.75} />
-          <h2 id="zk-unlock-title" className="text-[15px] font-semibold">
-            Unlock your mail
-          </h2>
+          <h2 id="zk-unlock-title" className="text-[15px] font-semibold">{t("unlockYourMail")}</h2>
         </div>
-        <p className="text-[13px] text-[var(--env-muted)]">
-          Your mail is encrypted with zero-knowledge encryption. Enter your password to open it in this browser.
-        </p>
+        <p className="text-[13px] text-[var(--env-muted)]">{t("yourMailIsEncryptedWith")}</p>
         <div>
-          <label htmlFor="zk-password" className={fieldLabelClass}>
-            Password
-          </label>
+          <label htmlFor="zk-password" className={fieldLabelClass}>{t("password")}</label>
           <input
             id="zk-password"
             type="password"
@@ -177,9 +173,7 @@ export function ZkUnlockDialog({
         </div>
         {needFallback && (
           <div>
-            <label htmlFor="zk-fallback" className={fieldLabelClass}>
-              Old password or recovery phrase
-            </label>
+            <label htmlFor="zk-fallback" className={fieldLabelClass}>{t("oldPasswordOrRecoveryPhrase")}</label>
             <input
               id="zk-fallback"
               type="password"
@@ -194,7 +188,7 @@ export function ZkUnlockDialog({
         {error && <Notice tone="err">{error}</Notice>}
         <div className="flex justify-end gap-2">
           <ActionButton type="submit" variant="primary" disabled={busy}>
-            {busy ? "Unlocking…" : "Unlock"}
+            {busy ? t("unlocking") : t("unlock")}
           </ActionButton>
         </div>
       </form>

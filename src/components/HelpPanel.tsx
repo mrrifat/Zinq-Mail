@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ImagePlus, Search, X } from "lucide-react";
 import { sendRequest } from "@/lib/client-request";
@@ -12,6 +13,7 @@ interface Hit {
 
 /** Account menu > Help: search the docs, or write to support. */
 export function HelpPanel({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("webmail");
   const [view, setView] = useState<"search" | "contact" | "sent">("search");
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -53,11 +55,11 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
     setError("");
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      setError("Attach a PNG, JPEG or WebP image.");
+      setError(t("attachAPngJpegOr"));
       return;
     }
     if (file.size > 3 * 1024 * 1024) {
-      setError("The screenshot is over 3 MB.");
+      setError(t("theScreenshotIsOver3"));
       return;
     }
     const reader = new FileReader();
@@ -80,13 +82,13 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setError(d.error || "Could not send your message.");
+        setError(d.error || t("couldNotSendYourMessage"));
         return;
       }
       setReplyTo(d.replyTo || "");
       setView("sent");
     } catch {
-      setError("Network error. Try again.");
+      setError(t("networkErrorTryAgain"));
     } finally {
       setBusy(false);
     }
@@ -105,7 +107,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Help"
+        aria-label={t("help")}
         onClick={(e) => e.stopPropagation()}
         style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
         className="w-full max-w-lg max-h-[88vh] rounded-2xl border shadow-[var(--sl-shadow-float)] flex flex-col overflow-hidden text-[var(--env-text)] "
@@ -116,21 +118,21 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={() => setView("search")}
               className="p-1.5 -ml-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-              aria-label="Back to help"
-              title="Back"
+              aria-label={t("backToHelp")}
+              title={t("back")}
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
           )}
           <h2 className="flex-1 text-[15px] font-semibold">
-            {view === "search" ? "Help" : view === "contact" ? "Contact support" : "Message sent"}
+            {view === "search" ? t("help") : view === "contact" ? t("contactSupport") : t("messageSent")}
           </h2>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-            aria-label="Close help"
-            title="Close"
+            aria-label={t("closeHelp")}
+            title={t("close")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -145,13 +147,13 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                   autoFocus
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search help, for example: set up iPhone"
-                  aria-label="Search help"
+                  placeholder={t("searchHelpForExampleSet")}
+                  aria-label={t("searchHelp")}
                   className={`${input} h-10 pl-9`}
                 />
               </div>
               {q.trim() && hits.length === 0 && (
-                <p className="text-[13px] text-[var(--env-muted)]">No articles match. Try other words, or write to us.</p>
+                <p className="text-[13px] text-[var(--env-muted)]">{t("noArticlesMatchTryOther")}</p>
               )}
               {hits.length > 0 && (
                 <ul className="divide-y divide-[var(--env-card-border)] -mx-1">
@@ -171,12 +173,8 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                 </ul>
               )}
               <div className="pt-1 flex items-center justify-between gap-3 border-t border-[var(--env-card-border)] pt-4">
-                <a href="/docs" target="_blank" rel="noreferrer" className="text-[13px] font-medium underline">
-                  Browse all help articles
-                </a>
-                <button type="button" className={secondary} onClick={() => setView("contact")}>
-                  Contact support
-                </button>
+                <a href="/docs" target="_blank" rel="noreferrer" className="text-[13px] font-medium underline">{t("browseAllHelpArticles")}</a>
+                <button type="button" className={secondary} onClick={() => setView("contact")}>{t("contactSupport")}</button>
               </div>
             </>
           )}
@@ -184,9 +182,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
           {view === "contact" && (
             <form onSubmit={send} className="space-y-3">
               <div>
-                <label htmlFor="help-subject" className="block text-[13px] font-medium mb-1">
-                  Subject
-                </label>
+                <label htmlFor="help-subject" className="block text-[13px] font-medium mb-1">{t("subject")}</label>
                 <input
                   id="help-subject"
                   required
@@ -199,9 +195,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                 />
               </div>
               <div>
-                <label htmlFor="help-message" className="block text-[13px] font-medium mb-1">
-                  What happened?
-                </label>
+                <label htmlFor="help-message" className="block text-[13px] font-medium mb-1">{t("whatHappened")}</label>
                 <textarea
                   id="help-message"
                   required
@@ -216,7 +210,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
               <div className="flex items-center gap-2 text-[13px]">
                 <label className={`${secondary} inline-flex items-center gap-1.5 h-8`}>
                   <ImagePlus className="h-4 w-4" />
-                  {shot ? "Change screenshot" : "Add a screenshot"}
+                  {shot ? t("changeScreenshot") : t("addAScreenshot")}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -227,33 +221,25 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                 {shot && (
                   <span className="truncate text-[var(--env-muted)]">
                     {shot.filename}{" "}
-                    <button type="button" className="underline cursor-pointer" onClick={() => setShot(null)}>
-                      Remove
-                    </button>
+                    <button type="button" className="underline cursor-pointer" onClick={() => setShot(null)}>{t("remove")}</button>
                   </span>
                 )}
               </div>
-              <p className="text-[12px] text-[var(--env-muted)]">
-                We include your account id, plan and browser so we can help faster. We never see your mail.
-              </p>
+              <p className="text-[12px] text-[var(--env-muted)]">{t("weIncludeYourAccountId")}</p>
               {error && <p className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
               <div className="flex gap-2">
                 <button type="submit" disabled={busy} className="h-9 px-4 rounded-full sl-btn-primary text-sm font-medium cursor-pointer">
-                  {busy ? "Sending..." : "Send"}
+                  {busy ? t("sending2") : t("send")}
                 </button>
-                <button type="button" className={secondary} onClick={() => setView("search")}>
-                  Cancel
-                </button>
+                <button type="button" className={secondary} onClick={() => setView("search")}>{t("cancel")}</button>
               </div>
             </form>
           )}
 
           {view === "sent" && (
             <div className="space-y-3 text-[14px] leading-6">
-              <p>Thanks. We&apos;ve got your message and will reply to {replyTo || "your address"}, usually within one working day.</p>
-              <button type="button" className={secondary} onClick={onClose}>
-                Close
-              </button>
+              <p>{t("thanksWeVeGotYour")}{" "}{replyTo || t("yourAddress")}{t("usuallyWithinOneWorkingDay")}</p>
+              <button type="button" className={secondary} onClick={onClose}>{t("close")}</button>
             </div>
           )}
         </div>

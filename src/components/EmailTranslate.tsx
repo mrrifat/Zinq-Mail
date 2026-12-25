@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Languages, Loader2, RotateCcw, X } from "lucide-react";
 import { emailTextForTranslation, type PartialTranslation, type TranslateLanguage } from "@/lib/i18n/translate";
@@ -120,6 +121,7 @@ function LanguageMenu({
   disabled?: boolean;
   exclude?: string;
 }) {
+  const t = useTranslations("webmail");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -154,9 +156,7 @@ function LanguageMenu({
           role="listbox"
           className="zq-menu zinq-popover absolute left-0 top-full z-50 mt-1.5 w-56 max-h-72 overflow-y-auto"
         >
-          <div className="px-2.5 pb-1 pt-0.5 text-[12px] font-medium text-[var(--env-muted)]">
-            Translate to
-          </div>
+          <div className="px-2.5 pb-1 pt-0.5 text-[12px] font-medium text-[var(--env-muted)]">{t("translateTo")}</div>
           {languages
             .filter((l) => l.code !== exclude)
             .map((l) => (
@@ -217,6 +217,7 @@ export function TranslatableEmailBody({
   warnTrackedLinks?: boolean;
   onStopWarningTrackedLinks?: () => void;
 }) {
+  const tr = useTranslations("webmail");
   const [languages, setLanguages] = useState<TranslateLanguage[]>([]);
   const [target, setTarget] = useState("");
   const [source, setSource] = useState("");
@@ -411,10 +412,9 @@ export function TranslatableEmailBody({
           {phase === "offer" && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
               <div className="flex flex-wrap items-center gap-x-1">
-                <span>
-                  This email is in <strong className="font-semibold">{fromName}</strong>.
+                <span>{tr("thisEmailIsIn")}{" "}<strong className="font-semibold">{fromName}</strong>.
                 </span>
-                <span className="text-[var(--env-muted)]">Translate to</span>
+                <span className="text-[var(--env-muted)]">{tr("translateTo")}</span>
                 <LanguageMenu languages={languages} value={target} onPick={pickLanguage} exclude={source} />
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -422,9 +422,7 @@ export function TranslatableEmailBody({
                   type="button"
                   onClick={() => translate(target)}
                   className="inline-flex h-7 items-center rounded-md border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-2.5 text-[12px] font-medium transition hover:bg-[var(--env-row-hover)] cursor-pointer"
-                >
-                  Translate
-                </button>
+                >{tr("translate")}</button>
                 <button
                   type="button"
                   onClick={() => {
@@ -432,17 +430,14 @@ export function TranslatableEmailBody({
                     void translate(target);
                   }}
                   className="inline-flex h-7 items-center rounded-md px-2 text-[12px] font-medium text-[var(--env-muted)] transition hover:bg-[var(--env-row-hover)] hover:text-inherit cursor-pointer"
-                >
-                  Always translate {fromName}
-                </button>
+                >{tr("alwaysTranslateFromname", { fromName: fromName })}</button>
               </div>
             </div>
           )}
 
           {phase === "loading" && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 leading-6">
-              <span>
-                Translating{fromName ? ` from ${fromName}` : ""} to{" "}
+              <span>{tr("translating")}{fromName ? tr("fromFromname", { fromName }) : ""}{" "}{tr("to2")}{" "}
                 <strong className="font-semibold">{nameOf(target)}</strong>…
                   {progress && progress.percent > 0 && (
                   <span className="ml-1 tabular-nums text-[var(--env-muted)]">{progress.percent}%</span>
@@ -454,7 +449,7 @@ export function TranslatableEmailBody({
                   onClick={() => setShowOriginal((v) => !v)}
                   className="text-[12px] font-semibold text-[var(--env-accent-ink,var(--env-accent))] hover:underline cursor-pointer"
                 >
-                  {showOriginal ? "Show translation" : "Show original"}
+                  {showOriginal ? tr("showTranslation") : tr("showOriginal")}
                 </button>
               )}
             </div>
@@ -462,14 +457,13 @@ export function TranslatableEmailBody({
 
           {phase === "error" && (
             <div className="flex flex-wrap items-center gap-x-3 leading-6">
-              <span>Translation isn&apos;t available right now.</span>
+              <span>{tr("translationIsnTAvailableRight")}</span>
               <button
                 type="button"
                 onClick={() => translate(target)}
                 className="inline-flex items-center gap-1 font-semibold text-[var(--env-accent-ink,var(--env-accent))] hover:underline cursor-pointer"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Try again
-              </button>
+                <RotateCcw className="h-3.5 w-3.5" />{" "}{tr("tryAgain")}</button>
             </div>
           )}
 
@@ -477,12 +471,11 @@ export function TranslatableEmailBody({
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <div className="flex flex-wrap items-center gap-x-1">
                 {showOriginal ? (
-                  <span>
-                    Showing the original{fromName ? ` in ${fromName}` : ""}.
+                  <span>{tr("showingTheOriginal")}{fromName ? tr("inFromname", { fromName }) : ""}.
                   </span>
                 ) : (
                   <>
-                    <span>Translated{fromName ? ` from ${fromName}` : ""} to</span>
+                    <span>{tr("translated")}{fromName ? tr("fromFromname", { fromName }) : ""}{" "}{tr("to2")}</span>
                     <LanguageMenu languages={languages} value={target} onPick={pickLanguage} exclude={source} />
                   </>
                 )}
@@ -493,7 +486,7 @@ export function TranslatableEmailBody({
                   onClick={() => setShowOriginal((v) => !v)}
                   className="font-semibold text-[var(--env-accent-ink,var(--env-accent))] hover:underline cursor-pointer"
                 >
-                  {showOriginal ? "Show translation" : "Show original"}
+                  {showOriginal ? tr("showTranslation") : tr("showOriginal")}
                 </button>
                 {source && (
                   <>
@@ -504,9 +497,7 @@ export function TranslatableEmailBody({
                       aria-pressed={automatic}
                       className="inline-flex items-center gap-1 hover:text-inherit hover:underline cursor-pointer"
                     >
-                      {automatic && <Check className="h-3.5 w-3.5 text-[var(--env-accent)]" />}
-                      Always translate {fromName}
-                    </button>
+                      {automatic && <Check className="h-3.5 w-3.5 text-[var(--env-accent)]" />}{tr("alwaysTranslateFromname", { fromName: fromName })}</button>
                   </>
                 )}
               </div>
@@ -519,8 +510,8 @@ export function TranslatableEmailBody({
             type="button"
             onClick={() => setPhase("idle")}
             className="-mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--env-muted)] transition hover:bg-[var(--env-row-hover)] hover:text-inherit cursor-pointer"
-            title="Dismiss"
-            aria-label="Dismiss"
+            title={tr("dismiss")}
+            aria-label={tr("dismiss")}
           >
             <X className="h-4 w-4" />
           </button>

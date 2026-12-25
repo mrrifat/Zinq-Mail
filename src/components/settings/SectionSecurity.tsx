@@ -478,6 +478,7 @@ function Fingerprint({ value }: { value: string }) {
 }
 
 function PgpWkdCard() {
+  const t = useTranslations("settings");
   const [state, setState] = useState<{
     on: boolean;
     ownKey: boolean;
@@ -507,7 +508,7 @@ function PgpWkdCard() {
     });
     setBusy(false);
     if (!r.ok) {
-      setMsg((await r.json().catch(() => ({}))).error || "Could not save the key.");
+      setMsg((await r.json().catch(() => ({}))).error || t("couldNotSaveTheKey"));
       return;
     }
     setArmored("");
@@ -552,7 +553,7 @@ function PgpWkdCard() {
     });
     setBusy(false);
     if (!r.ok) {
-      setMsg((await r.json().catch(() => ({}))).error || "Could not turn on PGP.");
+      setMsg((await r.json().catch(() => ({}))).error || t("couldNotTurnOnPgp"));
       return;
     }
     await load();
@@ -590,7 +591,7 @@ function PgpWkdCard() {
     setBusy(false);
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
-      setMsg(d.error || "Could not download the key.");
+      setMsg(d.error || t("couldNotDownloadTheKey"));
       return;
     }
     download(`${state?.email || "zinq"}-private-key.asc`, d.privateKey);
@@ -605,32 +606,30 @@ function PgpWkdCard() {
 
   return (
     <SettingCard
-      title="PGP encryption"
-      description="Send and receive encrypted mail with anyone who uses PGP, such as Proton, Thunderbird or Mailvelope users. Zinq makes and looks after the keys for you."
+      title={t("pgpEncryption")}
+      description={t("sendAndReceiveEncryptedMail")}
     >
       {!state ? (
-        <div className="py-4 text-[13px] text-[var(--env-muted)]">Loading...</div>
+        <div className="py-4 text-[13px] text-[var(--env-muted)]">{t("loading2")}</div>
       ) : state.ownKey ? (
         <>
-          <SettingRow label="Your own public key is published" description={`Key for ${state.email}. You hold the private key, so read encrypted mail in your own PGP app.`}>
-            <ActionButton variant="danger" size="sm" onClick={() => void turnOff()} disabled={busy}>
-              Remove key
-            </ActionButton>
+          <SettingRow label={t("yourOwnPublicKeyIs")} description={t("keyForEmailYouHold", { email: state.email })}>
+            <ActionButton variant="danger" size="sm" onClick={() => void turnOff()} disabled={busy}>{t("removeKey")}</ActionButton>
           </SettingRow>
           <div className="py-4">
-            <div className="text-[13px] text-[var(--env-muted)]">Fingerprint</div>
+            <div className="text-[13px] text-[var(--env-muted)]">{t("fingerprint")}</div>
             <Fingerprint value={fp} />
           </div>
         </>
       ) : !state.on ? (
         <>
           <SettingRow
-            label="Turn on PGP for this address"
-            description="Creates your key and publishes it, so other people's mail apps can encrypt mail to you."
+            label={t("turnOnPgpForThis")}
+            description={t("createsYourKeyAndPublishes")}
           >
             <ActionButton onClick={() => void turnOn()} disabled={busy}>
               <Lock className="w-3.5 h-3.5" aria-hidden />
-              {busy ? "Creating key..." : "Turn on PGP"}
+              {busy ? t("creatingKey") : t("turnOnPgp")}
             </ActionButton>
           </SettingRow>
           <div className="py-4">
@@ -639,28 +638,20 @@ function PgpWkdCard() {
                 type="button"
                 onClick={() => setShowImport(true)}
                 className="text-left text-[13px] font-medium text-[var(--env-muted)] hover:text-current underline underline-offset-2 cursor-pointer"
-              >
-                I already have a PGP key and want to keep the private key myself
-              </button>
+              >{t("iAlreadyHaveAPgp")}</button>
             ) : (
               <form onSubmit={importKey} className="space-y-3">
-                <p className="text-[13px] text-[var(--env-muted)]">
-                  Paste your public key. Zinq publishes it so people can encrypt mail to you, and you read that mail in your own PGP app. Zinq can&apos;t open it.
-                </p>
+                <p className="text-[13px] text-[var(--env-muted)]">{t("pasteYourPublicKeyZinq")}</p>
                 <textarea
                   rows={5}
-                  placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"
+                  placeholder={t("beginPgpPublicKeyBlock")}
                   value={armored}
                   onChange={(e) => setArmored(e.target.value)}
                   className="w-full rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] px-3 py-2 text-[12px] font-mono text-[var(--env-text)] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
                 />
                 <div className="flex gap-2">
-                  <ActionButton type="submit" disabled={busy || !armored.trim()}>
-                    Publish my public key
-                  </ActionButton>
-                  <ActionButton variant="ghost" onClick={() => setShowImport(false)}>
-                    Cancel
-                  </ActionButton>
+                  <ActionButton type="submit" disabled={busy || !armored.trim()}>{t("publishMyPublicKey")}</ActionButton>
+                  <ActionButton variant="ghost" onClick={() => setShowImport(false)}>{t("cancel")}</ActionButton>
                 </div>
               </form>
             )}
@@ -668,65 +659,57 @@ function PgpWkdCard() {
         </>
       ) : (
         <>
-          <SettingRow label="PGP is on" description={`Key for ${state.email}`}>
+          <SettingRow label={t("pgpIsOn")} description={t("keyForEmail", { email: state.email })}>
             <span className="inline-flex items-center gap-1.5 text-[13px] text-emerald-700 dark:text-emerald-400">
-              <Check className="w-4 h-4" aria-hidden />
-              Active
-            </span>
+              <Check className="w-4 h-4" aria-hidden />{t("active")}</span>
           </SettingRow>
           <div className="py-4">
-            <div className="text-[13px] text-[var(--env-muted)]">Fingerprint</div>
+            <div className="text-[13px] text-[var(--env-muted)]">{t("fingerprint")}</div>
             <Fingerprint value={fp} />
           </div>
           <SettingRow
-            label="Encrypt automatically"
-            description="When every recipient has a PGP key, your message is encrypted and signed before it leaves Zinq."
+            label={t("encryptAutomatically")}
+            description={t("whenEveryRecipientHasA")}
             htmlFor="toggle-pgp-auto"
           >
             <ToggleSwitch
               id="toggle-pgp-auto"
-              label="Encrypt automatically"
+              label={t("encryptAutomatically")}
               checked={state.autoEncrypt}
               onChange={(v) => void saveSetting({ autoEncrypt: v })}
             />
           </SettingRow>
           <SettingRow
-            label="Share my key in every email"
-            description="Adds your public key to the message headers (Autocrypt), so people can reply encrypted."
+            label={t("shareMyKeyInEvery")}
+            description={t("addsYourPublicKeyTo")}
             htmlFor="toggle-pgp-autocrypt"
           >
             <ToggleSwitch
               id="toggle-pgp-autocrypt"
-              label="Share my key in every email"
+              label={t("shareMyKeyInEvery")}
               checked={state.autocrypt}
               onChange={(v) => void saveSetting({ autocrypt: v })}
             />
           </SettingRow>
           <SettingRow
-            label="Your keys"
-            description="Use the private key to read encrypted mail in a mail app such as Thunderbird."
+            label={t("yourKeys")}
+            description={t("useThePrivateKeyTo")}
           >
             <div className="flex flex-wrap gap-2">
               <ActionButton
                 size="sm"
                 onClick={() => download(`${state.email}-public-key.asc`, state.publicKey)}
-              >
-                Public key
-              </ActionButton>
-              <ActionButton size="sm" onClick={() => setShowExport((v) => !v)}>
-                Private key
-              </ActionButton>
+              >{t("publicKey")}</ActionButton>
+              <ActionButton size="sm" onClick={() => setShowExport((v) => !v)}>{t("privateKey")}</ActionButton>
             </div>
           </SettingRow>
           {showExport && (
             <form onSubmit={exportKey} className="py-4 space-y-3 max-w-[420px]">
-              <p className="text-[13px] text-[var(--env-muted)]">
-                Confirm your password, then choose a passphrase to lock the key file. You will need that passphrase when you add the key to a mail app.
-              </p>
+              <p className="text-[13px] text-[var(--env-muted)]">{t("confirmYourPasswordThenChoose")}</p>
               <input
                 type="password"
                 autoComplete="current-password"
-                placeholder="Your Zinq password"
+                placeholder={t("yourZinqPassword")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={inputCls}
@@ -734,47 +717,35 @@ function PgpWkdCard() {
               <input
                 type="password"
                 autoComplete="new-password"
-                placeholder="Passphrase for the key file (8+ characters)"
+                placeholder={t("passphraseForTheKeyFile")}
                 value={passphrase}
                 onChange={(e) => setPassphrase(e.target.value)}
                 className={inputCls}
               />
               <div className="flex gap-2">
-                <ActionButton type="submit" disabled={busy || !password || passphrase.length < 8}>
-                  Download private key
-                </ActionButton>
-                <ActionButton variant="ghost" onClick={() => setShowExport(false)}>
-                  Cancel
-                </ActionButton>
+                <ActionButton type="submit" disabled={busy || !password || passphrase.length < 8}>{t("downloadPrivateKey")}</ActionButton>
+                <ActionButton variant="ghost" onClick={() => setShowExport(false)}>{t("cancel")}</ActionButton>
               </div>
             </form>
           )}
           <SettingRow
-            label="Turn off PGP"
-            description="Deletes your keys. Encrypted mail you receive later can't be opened here."
+            label={t("turnOffPgp")}
+            description={t("deletesYourKeysEncryptedMail")}
           >
             {confirmOff ? (
               <div className="flex gap-2">
-                <ActionButton variant="danger" size="sm" onClick={() => void turnOff()} disabled={busy}>
-                  Delete keys
-                </ActionButton>
-                <ActionButton variant="ghost" size="sm" onClick={() => setConfirmOff(false)}>
-                  Keep
-                </ActionButton>
+                <ActionButton variant="danger" size="sm" onClick={() => void turnOff()} disabled={busy}>{t("deleteKeys")}</ActionButton>
+                <ActionButton variant="ghost" size="sm" onClick={() => setConfirmOff(false)}>{t("keep")}</ActionButton>
               </div>
             ) : (
-              <ActionButton variant="danger" size="sm" onClick={() => setConfirmOff(true)}>
-                Turn off
-              </ActionButton>
+              <ActionButton variant="danger" size="sm" onClick={() => setConfirmOff(true)}>{t("turnOff")}</ActionButton>
             )}
           </SettingRow>
         </>
       )}
       {msg && <p className="pt-3 text-[13px] text-red-600 dark:text-red-400">{msg}</p>}
       {!state?.ownKey && (
-      <p className="pt-4 text-[12.5px] text-[var(--env-muted)] max-w-[560px]">
-        Zinq keeps your private key on our servers so webmail, search and mail apps keep working. That protects your mail on its way between providers, but it is not zero-access encryption.
-      </p>
+      <p className="pt-4 text-[12.5px] text-[var(--env-muted)] max-w-[560px]">{t("zinqKeepsYourPrivateKey")}</p>
       )}
     </SettingCard>
   );

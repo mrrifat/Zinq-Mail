@@ -3,6 +3,7 @@
 import { showDayTime, useDateDisplay } from "@/lib/date-display";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, Pencil, Plus, Trash2, Video, X } from "lucide-react";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { VideoApps, videoResult } from "@/components/booking/VideoApps";
@@ -45,18 +46,23 @@ interface Booking {
   answers: Array<{ label: string; value: string }>;
 }
 
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const toMin = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return (h || 0) * 60 + (m || 0);
 };
-const fmtWhen = (iso: string) =>
-  showDayTime(new Date(iso), { weekday: "short", day: "numeric", month: "short" }, { hour: "2-digit", minute: "2-digit" });
+const fmtWhen = (iso: string, locale: string) =>
+  showDayTime(new Date(iso), { weekday: "short", day: "numeric", month: "short" }, { hour: "2-digit", minute: "2-digit" }, locale);
 
 /** The booking page: your public link, the times people booked, and the hours they can book. */
 export default function BookingPage() {
   useDateDisplay(true);
+  const t = useTranslations("booking");
+  const locale = useLocale();
+  const weekdays = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2026, 0, 4 + i, 12)).toLocaleDateString(locale, { weekday: "short", timeZone: "UTC" })),
+    [locale]
+  );
   const [loaded, setLoaded] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [reason, setReason] = useState("");
@@ -66,7 +72,7 @@ export default function BookingPage() {
   const [form, setForm] = useState<Page>({
     slug: "",
     enabled: true,
-    title: "Meeting",
+    title: t("meeting"),
     durationMin: 30,
     weekdays: [1, 2, 3, 4, 5],
     startMin: 540,
@@ -107,7 +113,7 @@ export default function BookingPage() {
         if (r.status === 401) return setSignedOut(true);
         const d = await r.json().catch(() => null);
         if (!d) return;
-        setReason(d.allowed ? "" : d.reason || "Not available on this plan.");
+        setReason(d.allowed ? "" : d.reason || t("notOnPlan"));
         if (Array.isArray(d.durations)) setDurations(d.durations);
         if (Array.isArray(d.buffers)) setBuffers(d.buffers);
         setBookings(d.bookings || []);
@@ -115,7 +121,7 @@ export default function BookingPage() {
         setPlan(d.plan || null);
         setApps(d.meetingApps || []);
         // Back from Google or Zoom: say how it went, once.
-        const note = videoResult(window.location.search);
+        const note = videoResult(window.location.search, t);
         if (note) {
           setVideoNote(note);
           window.history.replaceState(null, "", "/booking");
@@ -131,7 +137,7 @@ export default function BookingPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   // Tell people as they type whether the link name they want is free.
   useEffect(() => {
@@ -144,11 +150,11 @@ export default function BookingPage() {
     const timer = setTimeout(() => {
       fetch(`/api/calendar/booking?check=${encodeURIComponent(name)}`, { cache: "no-store" })
         .then((r) => r.json())
-        .then((d) => setSlugNote(d.available ? "This link name is free." : d.problem || "This link name can't be used."))
+        .then((d) => setSlugNote(d.available ? t("slugFree") : d.problem || t("slugUnavailable")))
         .catch(() => {});
     }, 400);
     return () => clearTimeout(timer);
-  }, [form.slug, savedSlug, loaded, reason]);
+  }, [form.slug, savedSlug, loaded, reason, t]);
 
   const set = (patch: Partial<Page>) => {
     setSaved(false);
@@ -156,6 +162,8 @@ export default function BookingPage() {
   };
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const link = savedSlug ? `${origin}/book/${savedSlug}` : "";
+  const linkPrefix = `${origin.replace(/^https?:\/\//, "")}/book/`;
+  const typePath = (slug: string) => `/book/${savedSlug}/${slug}`;
   const [now] = useState(() => Date.now());
   const upcoming = useMemo(() => bookings.filter((b) => new Date(b.endAt).getTime() >= now), [bookings, now]);
   const past = useMemo(() => bookings.filter((b) => new Date(b.endAt).getTime() < now).reverse(), [bookings, now]);
@@ -171,7 +179,7 @@ export default function BookingPage() {
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
     setBusy(false);
-    if (!res?.ok) return setError(data?.error || "Could not save.");
+    if (!res?.ok) return setError(data?.error || t("couldNotSave"));
     setForm(data.page);
     setSavedSlug(data.page.slug);
     setSlugNote("");
@@ -186,20 +194,20 @@ export default function BookingPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      setError("Could not copy. Select the link and copy it yourself.");
+      setError(t("copyFailed"));
     }
   }
 
   async function cancel(b: Booking) {
     const future = new Date(b.startAt).getTime() > Date.now();
     const ask = future
-      ? `Cancel the booking with ${b.name || "this person"}? We'll email them that it's cancelled.`
-      : "Remove this past booking from your calendar?";
+      ? t("cancelFutureConfirm", { name: b.name || t("thisPerson") })
+      : t("cancelPastConfirm");
     if (!window.confirm(ask)) return;
     setCancelling(b.id);
     const res = await fetch(`/api/calendar/booking?id=${encodeURIComponent(b.id)}`, { method: "DELETE" }).catch(() => null);
     setCancelling("");
-    if (!res?.ok) return setError("Could not cancel that booking. Please try again.");
+    if (!res?.ok) return setError(t("cancelFailed"));
     setBookings((list) => list.filter((x) => x.id !== b.id));
   }
 
@@ -215,11 +223,11 @@ export default function BookingPage() {
     if (next[0]) setForm((f) => ({ ...f, title: next[0].title, durationMin: next[0].durationMin }));
   }
 
-  async function removeType(t: BookingTypeView) {
-    if (!window.confirm(`Delete "${t.title}"? Its link stops working. Bookings already made stay in your calendar.`)) return;
-    const res = await fetch(`/api/calendar/booking/types?id=${encodeURIComponent(t.id)}`, { method: "DELETE" }).catch(() => null);
+  async function removeType(tp: BookingTypeView) {
+    if (!window.confirm(t("deleteTypeConfirm", { title: tp.title }))) return;
+    const res = await fetch(`/api/calendar/booking/types?id=${encodeURIComponent(tp.id)}`, { method: "DELETE" }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
-    if (!res?.ok) return setError(data?.error || "Could not delete it.");
+    if (!res?.ok) return setError(data?.error || t("deleteFailed"));
     typesChanged(data.types);
   }
 
@@ -227,9 +235,9 @@ export default function BookingPage() {
     return (
       <li className="flex items-start gap-3 py-2.5">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{fmtWhen(b.startAt)}</p>
+          <p className="text-sm font-medium">{fmtWhen(b.startAt, locale)}</p>
           <p className="truncate text-xs text-[var(--env-muted)]">
-            {b.name || "Someone"}
+            {b.name || t("someone")}
             {b.email && (
               <>
                 {" · "}
@@ -253,8 +261,8 @@ export default function BookingPage() {
           type="button"
           disabled={cancelling === b.id}
           onClick={() => void cancel(b)}
-          aria-label={`Cancel booking with ${b.name || "this person"}`}
-          title="Cancel booking"
+          aria-label={t("cancelBookingAria", { name: b.name || t("thisPerson") })}
+          title={t("cancelBooking")}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-red-600 cursor-pointer disabled:opacity-50"
         >
           <X className="h-4 w-4" />
@@ -272,80 +280,76 @@ export default function BookingPage() {
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium hover:bg-[var(--env-row-hover)] zinq-press"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Mail
+          {t("backToMail")}
         </Link>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/zinq-mark.svg" alt="" className="h-5 w-5 shrink-0 rounded-lg" />
-        <h1 className="text-sm font-semibold tracking-[-0.01em]">Booking page</h1>
+        <h1 className="text-sm font-semibold tracking-[-0.01em]">{t("pageTitle")}</h1>
         <Link href="/calendar" className="ml-auto text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]">
-          Calendar
+          {t("calendarLink")}
         </Link>
       </header>
 
       <main className="mx-auto max-w-3xl space-y-4 px-3 pb-10 pt-2 sm:px-6">
         {signedOut ? (
           <div className={`${card} text-center text-sm`}>
-            <p className="text-[var(--env-muted)]">Sign in to see your booking page.</p>
+            <p className="text-[var(--env-muted)]">{t("signInPrompt")}</p>
             <Link href="/" className="mt-3 inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold sl-btn-primary">
-              Sign in
+              {t("signIn")}
             </Link>
           </div>
         ) : !loaded ? (
-          <div className={`${card} text-center text-xs text-[var(--env-muted)]`}>Loading...</div>
+          <div className={`${card} text-center text-xs text-[var(--env-muted)]`}>{t("loading")}</div>
         ) : reason ? (
           <div className={card}>
             <CalendarClock className="h-6 w-6 text-[var(--env-accent-ink)]" />
             <p className="mt-2 text-sm">{reason}</p>
-            <p className="mt-1 text-xs text-[var(--env-muted)]">
-              Share one link and let people pick a free time. They only see which times are free, never your events.
-            </p>
+            <p className="mt-1 text-xs text-[var(--env-muted)]">{t("planIntro")}</p>
             <Link href="/settings?tab=addresses" className="mt-3 inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold sl-btn-primary">
-              See plans
+              {t("seePlans")}
             </Link>
           </div>
         ) : (
           <>
             {link ? (
-              <section className={card} aria-label="Your booking link">
+              <section className={card} aria-label={t("yourLink")}>
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-sm font-semibold">Your booking link</h2>
+                  <h2 className="text-sm font-semibold">{t("yourLink")}</h2>
                   <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${form.enabled ? "bg-[var(--env-row-hover)] text-[var(--env-accent-ink)]" : "bg-[var(--env-row-hover)] text-[var(--env-muted)]"}`}>
-                    {form.enabled ? "On" : "Off"}
+                    {form.enabled ? t("on") : t("off")}
                   </span>
                 </div>
                 <div className="mt-2 flex items-center gap-2 rounded-2xl bg-[var(--env-row-hover)] px-3 py-2">
                   <span className="min-w-0 flex-1 truncate font-mono text-xs">{link}</span>
                   <button type="button" onClick={() => void copy()} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover:bg-[var(--env-card-bg)] cursor-pointer">
                     {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copied ? "Copied" : "Copy"}
+                    {copied ? t("copied") : t("copy")}
                   </button>
                   <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover:bg-[var(--env-card-bg)]">
                     <ExternalLink className="h-3.5 w-3.5" />
-                    Open
+                    {t("open")}
                   </a>
                 </div>
-                {!form.enabled && <p className="mt-2 text-xs text-[var(--env-muted)]">The page is off, so nobody can book. Turn it on below.</p>}
+                {!form.enabled && <p className="mt-2 text-xs text-[var(--env-muted)]">{t("pageOffNotice")}</p>}
               </section>
             ) : (
               <section className={card}>
                 <CalendarClock className="h-6 w-6 text-[var(--env-accent-ink)]" />
-                <h2 className="mt-2 text-sm font-semibold">Claim your booking page</h2>
-                <p className="mt-0.5 text-xs text-[var(--env-muted)]">
-                  Pick a link name, set your hours and share the link. People only see which times are free, never your events.
-                </p>
+                <h2 className="mt-2 text-sm font-semibold">{t("claimTitle")}</h2>
+                <p className="mt-0.5 text-xs text-[var(--env-muted)]">{t("claimIntro")}</p>
               </section>
             )}
 
             {savedSlug && apps.length > 0 && (
-              <section className={card} aria-label="Video meetings">
+              <section className={card} aria-label={t("videoTitle")}>
                 <VideoApps apps={apps} note={videoNote} onChange={setApps} onNote={setVideoNote} />
               </section>
             )}
 
             {savedSlug && (
-              <section className={card} aria-label="Meeting types">
+              <section className={card} aria-label={t("meetingTypes")}>
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-sm font-semibold">Meeting types</h2>
+                  <h2 className="text-sm font-semibold">{t("meetingTypes")}</h2>
                   {plan && types.length < plan.maxTypes && !editing && (
                     <button
                       type="button"
@@ -353,55 +357,55 @@ export default function BookingPage() {
                       className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Add
+                      {t("add")}
                     </button>
                   )}
                 </div>
                 <p className="mt-0.5 text-xs text-[var(--env-muted)]">
-                  Each has its own link and length. With more than one, your main link lets people choose.
-                  {plan && types.length >= plan.maxTypes && plan.tier === "standard" && " Your plan has up to 3. Business and up have more."}
+                  {t("meetingTypesIntro")}
+                  {plan && types.length >= plan.maxTypes && plan.tier === "standard" && t("meetingTypesLimit")}
                 </p>
                 <ul className="mt-2 divide-y divide-[var(--env-card-border)]">
-                  {types.map((t) => (
-                    <li key={t.id} className="flex items-center gap-2 py-2.5">
+                  {types.map((tp) => (
+                    <li key={tp.id} className="flex items-center gap-2 py-2.5">
                       <div className="min-w-0 flex-1">
-                        <p className={`truncate text-sm font-medium ${t.enabled ? "" : "text-[var(--env-muted)]"}`}>
-                          {t.title}
-                          {!t.enabled && " (off)"}
+                        <p className={`truncate text-sm font-medium ${tp.enabled ? "" : "text-[var(--env-muted)]"}`}>
+                          {tp.title}
+                          {!tp.enabled && ` ${t("typeOff")}`}
                         </p>
                         <p className="truncate font-mono text-xs text-[var(--env-muted)]">
-                          {t.durationMin} min · /book/{savedSlug}/{t.slug}
+                          {t("shortMin", { count: tp.durationMin })} · {typePath(tp.slug)}
                         </p>
-                        {whereSummary(t, apps) ? (
+                        {whereSummary(tp, apps, t) ? (
                           <p className="truncate text-xs text-[var(--env-muted)]">
                             <Video className="mr-1 inline h-3 w-3 align-[-1px]" />
-                            {whereSummary(t, apps)}
+                            {whereSummary(tp, apps, t)}
                           </p>
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setEditing({ ...t, locationKind: "video" })}
+                            onClick={() => setEditing({ ...tp, locationKind: "video" })}
                             className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
                           >
                             <Video className="h-3 w-3" />
-                            Add your Zoom or Google Meet link
+                            {t("addVideoLink")}
                           </button>
                         )}
                       </div>
                       <button
                         type="button"
-                        title="Copy link"
-                        aria-label={`Copy link to ${t.title}`}
-                        onClick={() => void navigator.clipboard.writeText(`${origin}/book/${savedSlug}/${t.slug}`).catch(() => {})}
+                        title={t("copyLink")}
+                        aria-label={t("copyLinkAria", { title: tp.title })}
+                        onClick={() => void navigator.clipboard.writeText(`${origin}/book/${savedSlug}/${tp.slug}`).catch(() => {})}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
                       >
                         <Copy className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
-                        title="Change"
-                        aria-label={`Change ${t.title}`}
-                        onClick={() => setEditing(t)}
+                        title={t("change")}
+                        aria-label={t("changeAria", { title: tp.title })}
+                        onClick={() => setEditing(tp)}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" />
@@ -409,9 +413,9 @@ export default function BookingPage() {
                       {types.length > 1 && (
                         <button
                           type="button"
-                          title="Delete"
-                          aria-label={`Delete ${t.title}`}
-                          onClick={() => void removeType(t)}
+                          title={t("delete")}
+                          aria-label={t("deleteAria", { title: tp.title })}
+                          onClick={() => void removeType(tp)}
                           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-red-600 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -436,10 +440,10 @@ export default function BookingPage() {
             )}
 
             {savedSlug && (
-              <section className={card} aria-label="Bookings">
-                <h2 className="text-sm font-semibold">Upcoming bookings</h2>
+              <section className={card} aria-label={t("bookings")}>
+                <h2 className="text-sm font-semibold">{t("upcomingBookings")}</h2>
                 {upcoming.length === 0 ? (
-                  <p className="mt-1 text-xs text-[var(--env-muted)]">Nobody has booked yet. New bookings show here and in your calendar.</p>
+                  <p className="mt-1 text-xs text-[var(--env-muted)]">{t("noBookings")}</p>
                 ) : (
                   <ul className="divide-y divide-[var(--env-card-border)]">
                     {upcoming.map((b) => (
@@ -450,7 +454,7 @@ export default function BookingPage() {
                 {past.length > 0 && (
                   <>
                     <button type="button" onClick={() => setShowPast((v) => !v)} className="mt-2 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">
-                      {showPast ? "Hide past bookings" : `Show past bookings (${past.length})`}
+                      {showPast ? t("hidePast") : t("showPast", { count: past.length })}
                     </button>
                     {showPast && (
                       <ul className="divide-y divide-[var(--env-card-border)]">
@@ -465,23 +469,23 @@ export default function BookingPage() {
             )}
 
             <form onSubmit={save} className={`${card} space-y-4`}>
-              <h2 className="text-sm font-semibold">Settings</h2>
+              <h2 className="text-sm font-semibold">{t("settings")}</h2>
               <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--env-card-border)] px-3.5 py-3 text-sm font-medium">
-                People can book times
+                {t("pageEnabled")}
                 <input type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} className="h-4 w-4 accent-[var(--env-accent)]" />
               </label>
 
               <div>
                 <label htmlFor="bk-slug" className={labelCls}>
-                  Link name
+                  {t("linkName")}
                 </label>
                 <div className="flex items-center gap-1.5">
-                  <span className="shrink-0 font-mono text-xs text-[var(--env-muted)]">{origin.replace(/^https?:\/\//, "")}/book/</span>
+                  <span className="shrink-0 font-mono text-xs text-[var(--env-muted)]">{linkPrefix}</span>
                   <input
                     id="bk-slug"
                     value={form.slug}
                     maxLength={40}
-                    placeholder="your-name"
+                    placeholder={t("linkNamePlaceholder")}
                     autoCapitalize="none"
                     spellCheck={false}
                     onChange={(e) => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
@@ -489,57 +493,54 @@ export default function BookingPage() {
                   />
                 </div>
                 <p className="mt-1 text-xs text-[var(--env-muted)]">
-                  {slugNote ||
-                    (savedSlug
-                      ? "Change it any time. Links you shared before keep working."
-                      : "Leave it empty for a random link that can't be guessed.")}
+                  {slugNote || (savedSlug ? t("slugChangeHint") : t("slugEmptyHint"))}
                 </p>
               </div>
 
               {!savedSlug && <div className="grid gap-3 sm:grid-cols-[1fr_130px]">
                 <div>
                   <label htmlFor="bk-title" className={labelCls}>
-                    Name of the meeting
+                    {t("meetingName")}
                   </label>
                   <input id="bk-title" required maxLength={80} value={form.title} onChange={(e) => set({ title: e.target.value })} className={`${fieldCls} w-full`} />
                 </div>
                 <div>
                   <label htmlFor="bk-duration" className={labelCls}>
-                    Length
+                    {t("length")}
                   </label>
                   <ZinqSelect
                     id="bk-duration"
                     size="field"
                     value={String(form.durationMin)}
                     onChange={(v) => set({ durationMin: Number(v) })}
-                    options={durations.map((d) => ({ value: String(d), label: `${d} minutes` }))}
+                    options={durations.map((d) => ({ value: String(d), label: t("minutes", { count: d }) }))}
                   />
                 </div>
               </div>}
 
               <div>
                 <label htmlFor="bk-intro" className={labelCls}>
-                  Welcome text (optional)
+                  {t("welcomeTextOptional")}
                 </label>
                 <textarea
                   id="bk-intro"
                   rows={2}
                   maxLength={300}
                   value={form.intro}
-                  placeholder="What the meeting is for, or what to prepare."
+                  placeholder={t("introPlaceholder")}
                   onChange={(e) => set({ intro: e.target.value })}
                   className={`${fieldCls} h-auto w-full py-2`}
                 />
               </div>
 
               <div>
-                <span className={labelCls}>Days</span>
+                <span className={labelCls}>{t("days")}</span>
                 <div className="flex flex-wrap gap-1.5">
-                  {DAYS.map((d, i) => {
+                  {weekdays.map((d, i) => {
                     const on = form.weekdays.includes(i);
                     return (
                       <button
-                        key={d}
+                        key={i}
                         type="button"
                         aria-pressed={on}
                         onClick={() => set({ weekdays: on ? form.weekdays.filter((x) => x !== i) : [...form.weekdays, i] })}
@@ -559,52 +560,52 @@ export default function BookingPage() {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div>
                   <label htmlFor="bk-from" className={labelCls}>
-                    From
+                    {t("from")}
                   </label>
                   <input id="bk-from" type="time" required value={toTime(form.startMin)} onChange={(e) => set({ startMin: toMin(e.target.value) })} className={`${fieldCls} w-full`} />
                 </div>
                 <div>
                   <label htmlFor="bk-to" className={labelCls}>
-                    To
+                    {t("to")}
                   </label>
                   <input id="bk-to" type="time" required value={toTime(form.endMin)} onChange={(e) => set({ endMin: toMin(e.target.value) })} className={`${fieldCls} w-full`} />
                 </div>
                 <div>
                   <label htmlFor="bk-buffer" className={labelCls}>
-                    Break between meetings
+                    {t("breakBetween")}
                   </label>
                   <ZinqSelect
                     id="bk-buffer"
                     size="field"
                     value={String(form.bufferMin)}
                     onChange={(v) => set({ bufferMin: Number(v) })}
-                    options={buffers.map((b) => ({ value: String(b), label: b === 0 ? "None" : `${b} minutes` }))}
+                    options={buffers.map((b) => ({ value: String(b), label: b === 0 ? t("none") : t("minutes", { count: b }) }))}
                   />
                 </div>
                 <div>
                   <label htmlFor="bk-notice" className={labelCls}>
-                    Hours of notice you need
+                    {t("noticeHours")}
                   </label>
                   <input id="bk-notice" type="number" min={0} max={168} required value={form.noticeHours} onChange={(e) => set({ noticeHours: Number(e.target.value) })} className={`${fieldCls} w-full`} />
                 </div>
                 <div>
                   <label htmlFor="bk-ahead" className={labelCls}>
-                    Days ahead people can book
+                    {t("daysAhead")}
                   </label>
                   <input id="bk-ahead" type="number" min={1} max={60} required value={form.daysAhead} onChange={(e) => set({ daysAhead: Number(e.target.value) })} className={`${fieldCls} w-full`} />
                 </div>
               </div>
-              <p className="text-xs text-[var(--env-muted)]">Hours are in {form.timezone}. Visitors see them in their own time zone.</p>
+              <p className="text-xs text-[var(--env-muted)]">{t("timezoneHint", { zone: form.timezone })}</p>
 
               <div>
-                <span className={labelCls}>Days off</span>
+                <span className={labelCls}>{t("daysOff")}</span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {form.daysOff.map((d) => (
                     <span key={d} className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--env-row-hover)] pl-3 pr-1 text-xs">
-                      {new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
+                      {new Date(`${d}T12:00:00Z`).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
                       <button
                         type="button"
-                        aria-label={`Remove day off ${d}`}
+                        aria-label={t("removeDayOffAria", { date: d })}
                         onClick={() => set({ daysOff: form.daysOff.filter((x) => x !== d) })}
                         className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-[var(--env-card-bg)] cursor-pointer"
                       >
@@ -612,7 +613,7 @@ export default function BookingPage() {
                       </button>
                     </span>
                   ))}
-                  <input aria-label="Add a day off" type="date" value={dayOff} onChange={(e) => setDayOff(e.target.value)} className={`${fieldCls} w-40`} />
+                  <input aria-label={t("addDayOffAria")} type="date" value={dayOff} onChange={(e) => setDayOff(e.target.value)} className={`${fieldCls} w-40`} />
                   <button
                     type="button"
                     disabled={!dayOff}
@@ -622,15 +623,15 @@ export default function BookingPage() {
                     }}
                     className="inline-flex h-8 items-center rounded-full px-3 text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50"
                   >
-                    Add
+                    {t("add")}
                   </button>
                 </div>
-                <p className="mt-1 text-xs text-[var(--env-muted)]">Nobody can book on these days, like holidays. Remember to save.</p>
+                <p className="mt-1 text-xs text-[var(--env-muted)]">{t("daysOffHint")}</p>
               </div>
 
               <div className="rounded-2xl border border-[var(--env-card-border)] px-3.5 py-3">
                 <label className={`flex items-center justify-between gap-3 text-sm font-medium ${plan?.hideZinqBranding ? "cursor-pointer" : "opacity-60"}`}>
-                  Hide Zinq Mail on the page and in guest emails
+                  {t("hideBranding")}
                   <input
                     type="checkbox"
                     disabled={!plan?.hideZinqBranding}
@@ -640,17 +641,15 @@ export default function BookingPage() {
                   />
                 </label>
                 <p className="mt-1 text-xs text-[var(--env-muted)]">
-                  {plan?.tier === "extras"
-                    ? "Your company logo and colour from Admin > Organisation show on the page."
-                    : "Business and up: your company logo and colour on the page, and no Zinq Mail branding."}
+                  {plan?.tier === "extras" ? t("brandingExtrasHint") : t("brandingStandardHint")}
                 </p>
               </div>
 
               {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
               <div className="flex items-center justify-end gap-3">
-                {saved && <span className="text-xs text-[var(--env-muted)]">Saved</span>}
+                {saved && <span className="text-xs text-[var(--env-muted)]">{t("saved")}</span>}
                 <button type="submit" disabled={busy} className="inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold sl-btn-primary disabled:opacity-50">
-                  {busy ? "Saving" : savedSlug ? "Save" : "Claim booking page"}
+                  {busy ? t("saving") : savedSlug ? t("save") : t("claimButton")}
                 </button>
               </div>
             </form>

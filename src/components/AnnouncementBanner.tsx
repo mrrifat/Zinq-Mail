@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Megaphone, Wrench, X } from "lucide-react";
 
@@ -21,6 +22,7 @@ function dismissedIds(): string[] {
 
 /** Notices from Zinq Mail (maintenance, incidents) above the message list. */
 export function AnnouncementBanner() {
+  const tr = useTranslations("webmail");
   const [items, setItems] = useState<Notice[]>([]);
 
   useEffect(() => {
@@ -77,15 +79,15 @@ export function AnnouncementBanner() {
           )}
           <span className="min-w-0 flex-1 break-words">
             <span className="font-semibold">
-              {n.level === "incident" ? "Service problem: " : n.level === "maintenance" ? "Planned maintenance: " : "From Zinq Mail: "}
+              {n.level === "incident" ? tr("announcementIncidentPrefix") : n.level === "maintenance" ? tr("announcementMaintenancePrefix") : tr("announcementInfoPrefix")}{" "}
             </span>
             {n.message}
           </span>
           <button
             type="button"
             onClick={() => dismiss(n.id)}
-            title="Close"
-            aria-label="Close notice"
+            title={tr("close")}
+            aria-label={tr("closeNotice")}
             className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer opacity-70 hover:opacity-100"
           >
             <X className="h-3.5 w-3.5" />

@@ -238,5 +238,245 @@
     "namespace": "calendar",
     "component": "CalendarInviteCard",
     "file": "src/components/CalendarInviteCard.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "AuthView",
+    "file": "src/components/AuthView.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "TwoFactorSetupPanel",
+    "file": "src/components/LoginSecuritySteps.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "PasskeySignInButton",
+    "file": "src/components/LoginSecuritySteps.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "PasswordInputWithGenerator",
+    "file": "src/components/PasswordInputWithGenerator.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "CloudSignupPage",
+    "file": "src/app/signup/page.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "ForgotPasswordInner",
+    "file": "src/app/forgot-password/page.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "AcceptInvitePage",
+    "file": "src/app/invite/[token]/page.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "ZinqFreeSignupForm",
+    "file": "src/app/free/page.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "OAuthAuthorizeInner",
+    "file": "src/app/oauth/authorize/page.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "WelcomeRecoveryPhrasePage",
+    "file": "src/app/welcome/page.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "CancelDeletion",
+    "file": "src/app/account/cancel-deletion/CancelDeletion.tsx"
+  },
+  {
+    "namespace": "auth",
+    "component": "StatusPage",
+    "file": "src/app/status/page.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "AiWriterPanel",
+    "file": "src/components/AiWriterPanel.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "HelpPanel",
+    "file": "src/components/HelpPanel.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "ContactsModal",
+    "file": "src/components/ContactsModal.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "ConversationSummary",
+    "file": "src/components/ConversationSummary.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "SenderCard",
+    "file": "src/components/SenderCard.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "TranslatedSubject",
+    "file": "src/components/EmailTranslate.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "LanguageMenu",
+    "file": "src/components/EmailTranslate.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "TranslatableEmailBody",
+    "file": "src/components/EmailTranslate.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "MessageSecurityNotice",
+    "file": "src/components/MessageSecurityNotice.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "SharedCollabBar",
+    "file": "src/components/SharedCollabPanel.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "SharedInternalNotes",
+    "file": "src/components/SharedCollabPanel.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "AttachmentPreview",
+    "file": "src/components/AttachmentPreview.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "ZkUnlockDialog",
+    "file": "src/components/ZkMailbox.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "DetectedEventBanner",
+    "file": "src/components/DetectedEventBanner.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "AnnouncementBanner",
+    "file": "src/components/AnnouncementBanner.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "OneTimeCodeCard",
+    "file": "src/components/OneTimeCodeCard.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "ThemePicker",
+    "file": "src/components/ThemePicker.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "RecoveryEmailNudge",
+    "file": "src/components/RecoveryEmailNudge.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "SendingPausedBanner",
+    "file": "src/components/SendingPausedBanner.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "RowContextMenu",
+    "file": "src/components/RowContextMenu.tsx"
+  },
+  {
+    "namespace": "webmail",
+    "component": "TasksPage",
+    "file": "src/app/tasks/page.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "PgpWkdCard",
+    "file": "src/components/settings/SectionSecurity.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "Fingerprint",
+    "file": "src/components/settings/SectionSecurity.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "AiAssistCard",
+    "file": "src/components/settings/SectionComposeReply.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "TemplatesCard",
+    "file": "src/components/settings/SectionComposeReply.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "DoorbellCard",
+    "file": "src/components/settings/SectionNotifications.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "LabelNameInput",
+    "file": "src/components/settings/SectionLabelsFolders.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "AppPasswordsCard",
+    "file": "src/components/settings/AppPasswordsCard.tsx"
+  },
+  {
+    "namespace": "settings",
+    "component": "TotpQr",
+    "file": "src/components/settings/TotpQr.tsx"
+  },
+  {
+    "namespace": "booking",
+    "component": "BookingPage",
+    "file": "src/app/booking/page.tsx"
+  },
+  {
+    "namespace": "booking",
+    "component": "BookingShell",
+    "file": "src/components/booking/BookingShell.tsx"
+  },
+  {
+    "namespace": "booking",
+    "component": "SlotPicker",
+    "file": "src/components/booking/BookingShell.tsx"
+  },
+  {
+    "namespace": "booking",
+    "component": "BookingTypeEditor",
+    "file": "src/components/booking/BookingTypeEditor.tsx"
+  },
+  {
+    "namespace": "booking",
+    "component": "PublicBooking",
+    "file": "src/components/booking/PublicBooking.tsx"
+  },
+  {
+    "namespace": "booking",
+    "component": "VideoApps",
+    "file": "src/components/booking/VideoApps.tsx"
+  },
+  {
+    "namespace": "booking",
+    "component": "MeetingPage",
+    "file": "src/app/meeting/[token]/page.tsx"
   }
 ]

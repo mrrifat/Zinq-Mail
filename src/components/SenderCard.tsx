@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { showNumericDay } from "@/lib/date-display";
 import { useEffect, useRef, useState } from "react";
 import { BellRing, Copy, Mail, Search, UserPlus, Check } from "lucide-react";
@@ -38,6 +39,7 @@ export function SenderCard({
   inDoorbell?: boolean;
   className?: string;
 }) {
+  const t = useTranslations("webmail");
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState<Lookup | null>(null);
   const [copied, setCopied] = useState(false);
@@ -79,7 +81,7 @@ export function SenderCard({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, name: name || "" }),
     });
-    if (await requestFailed(res, "The contact was not saved. Please try again.")) return;
+    if (await requestFailed(res, t("contactNotSaved"))) return;
     setSaved(true);
   }
 
@@ -113,7 +115,7 @@ export function SenderCard({
       {open && (
         <div
           role="dialog"
-          aria-label={`About ${displayName}`}
+          aria-label={t("aboutDisplayname", { displayName })}
           onMouseEnter={() => show(0)}
           onMouseLeave={hide}
           onFocus={() => show(0)}
@@ -133,15 +135,15 @@ export function SenderCard({
           </div>
           <div className="mt-2 text-[12px] text-[var(--env-muted)]">
             {!info
-              ? "Loading..."
+              ? t("loading2")
               : info.messageCount === 0
-                ? "No other emails from this address"
-                : `${info.messageCount} ${info.messageCount === 1 ? "email" : "emails"} from this address${
-                    info.lastAt ? `, last on ${showNumericDay(new Date(info.lastAt))}` : ""
-                  }`}
-            {info?.blocked && <span className="block text-red-600 dark:text-red-400">This sender is blocked</span>}
+                ? t("noOtherEmailsFromThis")
+                : info.lastAt
+                  ? t("emailsFromAddressLastOn", { count: info.messageCount, date: showNumericDay(new Date(info.lastAt)) })
+                  : t("emailsFromAddress", { count: info.messageCount })}
+            {info?.blocked && <span className="block text-red-600 dark:text-red-400">{t("thisSenderIsBlocked")}</span>}
             {!verified && (
-              <span className="block">This sender&apos;s address could not be verified.</span>
+              <span className="block">{t("thisSenderSAddressCould")}</span>
             )}
           </div>
           <div className="mt-2 border-t border-[var(--env-card-border)] pt-1.5 space-y-0.5">
@@ -154,7 +156,7 @@ export function SenderCard({
               }}
             >
               <Mail className="h-4 w-4 text-[var(--env-muted)]" />
-              <span>New message</span>
+              <span>{t("newMessage")}</span>
             </button>
             <button
               type="button"
@@ -165,7 +167,7 @@ export function SenderCard({
               }}
             >
               <Search className="h-4 w-4 text-[var(--env-muted)]" />
-              <span>Emails from this sender</span>
+              <span>{t("emailsFromThisSender")}</span>
             </button>
             <button
               type="button"
@@ -177,23 +179,23 @@ export function SenderCard({
               }}
             >
               {copied ? <Check className="h-4 w-4 text-[var(--env-muted)]" /> : <Copy className="h-4 w-4 text-[var(--env-muted)]" />}
-              <span>{copied ? "Copied" : "Copy address"}</span>
+              <span>{copied ? t("copied") : t("copyAddress")}</span>
             </button>
             {onDoorbell && (
               <button
                 type="button"
                 className={actionClass}
                 onClick={() => onDoorbell(email)}
-                title="Doorbell senders can notify you even when other mail stays quiet"
+                title={t("doorbellSendersCanNotifyYou")}
               >
                 <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
-                <span>{inDoorbell ? "Remove from Doorbell" : "Add to Doorbell"}</span>
+                <span>{inDoorbell ? t("removeFromDoorbell") : t("addToDoorbell")}</span>
               </button>
             )}
             {info && !info.contact && (
               <button type="button" className={actionClass} onClick={() => void saveContact()} disabled={saved}>
                 {saved ? <Check className="h-4 w-4 text-[var(--env-muted)]" /> : <UserPlus className="h-4 w-4 text-[var(--env-muted)]" />}
-                <span>{saved ? "Saved to contacts" : "Add to contacts"}</span>
+                <span>{saved ? t("savedToContacts") : t("addToContacts")}</span>
               </button>
             )}
           </div>

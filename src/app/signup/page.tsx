@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -17,13 +18,14 @@ declare global {
 }
 
 const PLANS = [
-  { id: "solo", name: "Solo", price: "$4", monthly: "$5", people: "up to 3 people" },
-  { id: "team", name: "Team", price: "$19", monthly: "$24", people: "up to 15 people" },
-  { id: "business", name: "Business", price: "$49", monthly: "$59", people: "up to 50 people" },
-  { id: "scale", name: "Scale", price: "$149", monthly: "$179", people: "up to 200 people" },
+  { id: "solo", name: "Solo", price: "$4", monthly: "$5", peopleKey: "upTo3People" },
+  { id: "team", name: "Team", price: "$19", monthly: "$24", peopleKey: "upTo15People" },
+  { id: "business", name: "Business", price: "$49", monthly: "$59", peopleKey: "upTo50People" },
+  { id: "scale", name: "Scale", price: "$149", monthly: "$179", peopleKey: "upTo200People" },
 ] as const;
 
 export default function CloudSignupPage() {
+  const t = useTranslations("auth");
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [signedInAs, setSignedInAs] = useState("");
@@ -72,7 +74,7 @@ export default function CloudSignupPage() {
             setClaimPlan(info.planName || "");
             if (PLANS.some((p) => p.id === info.planId)) setPlanId(info.planId);
           } else {
-            setError("This setup link has already been used or is not valid. Contact support@zinqmail.com if you paid.");
+            setError(t("thisSetupLinkHasAlready"));
           }
         };
         if (d?.user?.email) setSignedInAs(d.user.email);
@@ -91,7 +93,7 @@ export default function CloudSignupPage() {
         if (res.ok) router.replace("/admin?billing=success");
         // Not a team owner here, so there is no team to add it to.
         else if (res.status === 403) await applyClaimToNewTeam();
-        else setError(data.error || "We couldn't add this purchase to your team.");
+        else setError(data.error || t("weCouldnTAddThis"));
       })
       .catch(() => {});
     return () => {
@@ -132,7 +134,7 @@ export default function CloudSignupPage() {
     e?.preventDefault();
     setError("");
     if (!ownerName.trim() || !contactEmail.trim()) {
-      setError("Enter your name and current email address.");
+      setError(t("enterYourNameAndCurrent"));
       return;
     }
     setLoading(true);
@@ -150,7 +152,7 @@ export default function CloudSignupPage() {
       if (widgetId.current) window.turnstile?.reset(widgetId.current);
       setTurnstileToken("");
       if (!res.ok) {
-        setError(data.error || "We couldn't send the code. Try again.");
+        setError(data.error || t("weCouldnTSendThe"));
         return;
       }
       setCodeSent(true);
@@ -172,7 +174,7 @@ export default function CloudSignupPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "That code didn't work.");
+        setError(data.error || t("thatCodeDidnTWork2"));
         return;
       }
       setVerifiedToken(data.verifiedToken);
@@ -187,7 +189,7 @@ export default function CloudSignupPage() {
     e.preventDefault();
     setError("");
     if (!orgName.trim() || !domainName.trim()) {
-      setError("Enter your company name and domain to continue.");
+      setError(t("enterYourCompanyNameAnd"));
       return;
     }
     setStep(3);
@@ -216,7 +218,7 @@ export default function CloudSignupPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Could not create organization");
+        setError(data.error || t("couldNotCreateOrganization"));
         return;
       }
       // A full page load when switching from another account, so nothing of it stays in memory.
@@ -238,19 +240,14 @@ export default function CloudSignupPage() {
       <div className="max-w-lg mx-auto space-y-6">
         <div className="flex items-center justify-between">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-6 w-auto" />
-          <Link href={signedInAs ? "/login?add=1" : "/login"} prefetch={false} className="text-[13px] font-medium text-[var(--env-accent-ink)] hover:underline">
-            Already have an account? Sign in
-          </Link>
+          <img src="/zinq-logo.svg" alt={t("zinqMail")} className="h-6 w-auto" />
+          <Link href={signedInAs ? "/login?add=1" : "/login"} prefetch={false} className="text-[13px] font-medium text-[var(--env-accent-ink)] hover:underline">{t("alreadyHaveAnAccountSign")}</Link>
         </div>
 
         {signedInAs && (
           <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-4 py-3 text-[13px] text-[var(--env-muted)]">
-            You&apos;re signed in as <span className="font-medium text-[var(--env-text)] break-all">{signedInAs}</span>. You can create
-            another account here. This one stays signed in, and you can switch between them from the account menu.{" "}
-            <Link href="/" prefetch={false} className="font-medium text-[var(--env-accent-ink)] hover:underline">
-              Go to my inbox
-            </Link>
+            {t("signedInAsSwitchHint", { email: signedInAs })}{" "}
+            <Link href="/" prefetch={false} className="font-medium text-[var(--env-accent-ink)] hover:underline">{t("goToMyInbox")}</Link>
           </div>
         )}
 
@@ -258,32 +255,28 @@ export default function CloudSignupPage() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
-                {claim ? "Set up your team" : "Start your 14-day free trial"}
+                {claim ? t("setUpYourTeam") : t("startYour14DayFree")}
               </h1>
               <p className="text-[13px] text-[var(--env-muted)] mt-1">
                 {claim
-                  ? `Your ${claimPlan || "Zinq Mail"} payment is waiting. Create your team and it is added right away.`
-                  : "One flat price per company. No card required during trial."}
+                  ? t("claimPaymentWaiting", { plan: claimPlan || "Zinq Mail" })
+                  : t("oneFlatPricePerCompany")}
               </p>
             </div>
-            <span className="text-[13px] text-[var(--env-muted)] tabular-nums shrink-0">
-              Step {step} of 3
-            </span>
+            <span className="text-[13px] text-[var(--env-muted)] tabular-nums shrink-0">{t("stepStepOf3", { step: step })}</span>
           </div>
 
           {step === 1 ? (
             <form onSubmit={codeSent ? verifyCode : sendCode} data-form-type="register,step" className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="signup-name" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
-                    Your name
-                  </label>
+                  <label htmlFor="signup-name" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">{t("yourName")}</label>
                   <input
                     required
                     autoFocus
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
-                    placeholder="Your full name"
+                    placeholder={t("yourFullName")}
                     id="signup-name"
                     name="name"
                     autoComplete="name"
@@ -293,9 +286,7 @@ export default function CloudSignupPage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="signup-contact-email" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
-                    Current email
-                  </label>
+                  <label htmlFor="signup-contact-email" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">{t("currentEmail")}</label>
                   <input
                     required
                     type="email"
@@ -311,15 +302,11 @@ export default function CloudSignupPage() {
                   />
                 </div>
               </div>
-              <p className="text-[13px] text-[var(--env-muted)] -mt-2">
-                We use this address to confirm it&apos;s you, for password resets and for billing until your new mailbox is ready.
-              </p>
+              <p className="text-[13px] text-[var(--env-muted)] -mt-2">{t("weUseThisAddressTo")}</p>
 
               {codeSent && (
                 <div>
-                  <label htmlFor="signup-code" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
-                    6-digit code sent to {contactEmail.trim()}
-                  </label>
+                  <label htmlFor="signup-code" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">{t("n6DigitCodeSentTo", { trim: contactEmail.trim() })}</label>
                   <input
                     required
                     autoFocus
@@ -341,9 +328,7 @@ export default function CloudSignupPage() {
                       onClick={() => void sendCode()}
                       disabled={loading || (Boolean(siteKey) && !turnstileToken)}
                       className="font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer disabled:opacity-50"
-                    >
-                      Send a new code
-                    </button>
+                    >{t("sendANewCode")}</button>
                     <button
                       type="button"
                       onClick={() => {
@@ -352,9 +337,7 @@ export default function CloudSignupPage() {
                         setError("");
                       }}
                       className="text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer"
-                    >
-                      Use a different email
-                    </button>
+                    >{t("useADifferentEmail")}</button>
                   </div>
                 </div>
               )}
@@ -380,16 +363,14 @@ export default function CloudSignupPage() {
                 disabled={loading || (!codeSent && Boolean(siteKey) && !turnstileToken)}
                 className="w-full h-9 rounded-full sl-btn-primary font-medium text-sm flex items-center justify-center cursor-pointer disabled:opacity-50"
               >
-                {loading ? "Please wait..." : codeSent ? "Verify email" : "Send code"}
+                {loading ? t("pleaseWait") : codeSent ? t("verifyEmail") : t("sendCode")}
               </button>
             </form>
           ) : step === 2 ? (
             <form onSubmit={handleNextStep} data-form-type="register,step" className="space-y-5">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="signup-company" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
-                    Company name
-                  </label>
+                  <label htmlFor="signup-company" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">{t("companyName")}</label>
                   <input
                     required
                     autoFocus
@@ -399,14 +380,12 @@ export default function CloudSignupPage() {
                     data-form-type="company,company_name"
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
-                    placeholder="Company name"
+                    placeholder={t("companyName")}
                     className={inputClass}
                   />
                 </div>
                 <div>
-                  <label htmlFor="signup-domain" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
-                    Your domain
-                  </label>
+                  <label htmlFor="signup-domain" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">{t("yourDomain")}</label>
                   <input
                     required
                     id="signup-domain"
@@ -415,7 +394,7 @@ export default function CloudSignupPage() {
                     data-form-type="website"
                     value={domainName}
                     onChange={(e) => setDomainName(e.target.value)}
-                    placeholder="yourcompany.com"
+                    placeholder={t("yourcompanyCom")}
                     className={inputClass}
                   />
                 </div>
@@ -423,7 +402,7 @@ export default function CloudSignupPage() {
 
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-medium text-[var(--env-muted)]">Plan</span>
+                  <span className="text-[13px] font-medium text-[var(--env-muted)]">{t("plan")}</span>
                   <div className="inline-flex rounded-lg border border-[var(--env-card-border)] p-0.5 bg-[var(--env-canvas-bg)] text-[12.5px]">
                     <button
                       type="button"
@@ -433,9 +412,7 @@ export default function CloudSignupPage() {
                           ? "bg-[var(--env-card-bg)] text-[var(--env-text)]"
                           : "text-[var(--env-muted)] hover:text-[var(--env-text)]"
                       }`}
-                    >
-                      Yearly, save 17%
-                    </button>
+                    >{t("yearlySave17")}</button>
                     <button
                       type="button"
                       onClick={() => setBillingCycle("monthly")}
@@ -444,9 +421,7 @@ export default function CloudSignupPage() {
                           ? "bg-[var(--env-card-bg)] text-[var(--env-text)]"
                           : "text-[var(--env-muted)] hover:text-[var(--env-text)]"
                       }`}
-                    >
-                      Monthly
-                    </button>
+                    >{t("monthly")}</button>
                   </div>
                 </div>
 
@@ -467,10 +442,10 @@ export default function CloudSignupPage() {
                       >
                         <span>
                           <span className="font-semibold text-[var(--env-text)]">{p.name}</span>
-                          <span className="text-[var(--env-muted)]"> · {p.people}</span>
+                          <span className="text-[var(--env-muted)]"> · {t(p.peopleKey)}</span>
                         </span>
                         <span className="font-semibold tabular-nums text-[var(--env-text)]">
-                          {price}/mo
+                          {t("pricePerMo", { price })}
                         </span>
                       </button>
                     );
@@ -487,17 +462,13 @@ export default function CloudSignupPage() {
               <button
                 type="submit"
                 className="w-full h-9 rounded-full sl-btn-primary font-medium text-sm flex items-center justify-center cursor-pointer"
-              >
-                Continue
-              </button>
+              >{t("continue")}</button>
             </form>
           ) : (
             <form onSubmit={handleSubmit} data-form-type="register,step,final" className="space-y-5">
               <AccountNameField email={newAddress} />
               <div>
-                <label htmlFor="signup-username" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
-                  Your new email address
-                </label>
+                <label htmlFor="signup-username" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">{t("yourNewEmailAddress")}</label>
                 <div className="flex items-center rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] zinq-input-focus">
                   <input
                     required
@@ -510,37 +481,31 @@ export default function CloudSignupPage() {
                     data-form-type="email,local_part"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="you"
+                    placeholder={t("you")}
                     className="flex-1 min-w-0 h-9 px-3 bg-transparent text-sm text-[var(--env-text)] placeholder:text-[var(--env-muted)] outline-none"
                   />
                   <span className="pr-3 text-sm text-[var(--env-muted)] truncate">@{domainName.trim().toLowerCase()}</span>
                 </div>
-                <p className="text-[12.5px] text-[var(--env-muted)] mt-1">
-                  Verified contact: {verifiedEmail}
-                </p>
+                <p className="text-[12.5px] text-[var(--env-muted)] mt-1">{t("verifiedContactVerifiedemail", { verifiedEmail: verifiedEmail })}</p>
               </div>
 
               <div>
-                <label htmlFor="signup-password" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
-                  Password
-                </label>
+                <label htmlFor="signup-password" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">{t("password")}</label>
                 <PasswordInputWithGenerator
                   id="signup-password"
                   value={password}
                   onChange={setPassword}
                   minLength={10}
-                  placeholder="At least 10 characters"
+                  placeholder={t("atLeast10Characters")}
                 />
               </div>
 
               <div className="space-y-2">
-                <span className="block text-[13px] font-medium text-[var(--env-muted)]">
-                  Data region
-                </span>
+                <span className="block text-[13px] font-medium text-[var(--env-muted)]">{t("dataRegion")}</span>
                 <div className="grid sm:grid-cols-2 gap-2.5">
                   {[
-                    { id: "eu" as const, label: "European Union (GDPR)" },
-                    { id: "us" as const, label: "United States" },
+                    { id: "eu" as const, label: t("europeanUnionGdpr") },
+                    { id: "us" as const, label: t("unitedStates") },
                   ].map((r) => {
                     const active = dataRegion === r.id;
                     return (
@@ -575,21 +540,18 @@ export default function CloudSignupPage() {
                     setStep(2);
                   }}
                   className="h-9 px-4 rounded-full border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-sm font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] cursor-pointer"
-                >
-                  Back
-                </button>
+                >{t("back")}</button>
                 <button
                   type="submit"
                   disabled={loading}
                   className="flex-1 h-9 rounded-full sl-btn-primary font-medium text-sm flex items-center justify-center cursor-pointer"
                 >
-                  {loading ? "Creating workspace..." : "Start free trial"}
+                  {loading ? t("creatingWorkspace") : t("startFreeTrial")}
                 </button>
               </div>
-              <p className="text-center text-xs text-[var(--env-muted)]">
-                By continuing you agree to our{" "}
-                <Link href="/terms" className="underline">Terms</Link> and{" "}
-                <Link href="/privacy" className="underline">Privacy Policy</Link>.
+              <p className="text-center text-xs text-[var(--env-muted)]">{t("byContinuingYouAgreeTo")}{" "}
+                <Link href="/terms" className="underline">{t("terms")}</Link>{" "}{t("and")}{" "}
+                <Link href="/privacy" className="underline">{t("privacyPolicy")}</Link>.
               </p>
             </form>
           )}

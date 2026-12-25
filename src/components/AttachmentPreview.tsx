@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { ChevronLeft, ChevronRight, Download, ExternalLink, X } from "lucide-react";
 import { attachmentPreviewKind } from "@/lib/mail/attachment-preview";
@@ -29,6 +30,7 @@ export function AttachmentPreview({
   onIndexChange: (next: number) => void;
   onClose: () => void;
 }) {
+  const t = useTranslations("webmail");
   const att = attachments[index];
   const kind = att ? attachmentPreviewKind(att.content_type, att.filename) : null;
   const hasPrev = index > 0;
@@ -63,7 +65,7 @@ export function AttachmentPreview({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Preview of ${att.filename}`}
+      aria-label={t("previewOfFilename", { filename: att.filename })}
       className="zinq-scrim fixed inset-0 z-[100] flex flex-col bg-black/80 text-white"
       onClick={onClose}
     >
@@ -75,8 +77,7 @@ export function AttachmentPreview({
           <div className="truncate text-sm font-medium">{att.filename}</div>
           {attachments.length > 1 && (
             <div className="text-[12px] text-white/70 tabular-nums">
-              {index + 1} of {attachments.length}
-            </div>
+              {index + 1}{" "}{t("ofLength", { length: attachments.length })}</div>
           )}
         </div>
         <a
@@ -84,8 +85,8 @@ export function AttachmentPreview({
           target="_blank"
           rel="noopener noreferrer"
           className="rounded-lg p-2 hover:bg-white/10"
-          title="Open in new tab"
-          aria-label="Open in new tab"
+          title={t("openInNewTab")}
+          aria-label={t("openInNewTab")}
         >
           <ExternalLink className="h-5 w-5" />
         </a>
@@ -93,8 +94,8 @@ export function AttachmentPreview({
           href={downloadUrl}
           download={att.url ? att.filename : undefined}
           className="rounded-lg p-2 hover:bg-white/10"
-          title="Download"
-          aria-label="Download"
+          title={t("download")}
+          aria-label={t("download")}
         >
           <Download className="h-5 w-5" />
         </a>
@@ -102,8 +103,8 @@ export function AttachmentPreview({
           type="button"
           onClick={onClose}
           className="rounded-lg p-2 hover:bg-white/10 cursor-pointer"
-          title="Close"
-          aria-label="Close preview"
+          title={t("close")}
+          aria-label={t("closePreview")}
         >
           <X className="h-5 w-5" />
         </button>
@@ -118,8 +119,8 @@ export function AttachmentPreview({
               onIndexChange(index - 1);
             }}
             className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-2 hover:bg-black/60 cursor-pointer"
-            title="Previous attachment"
-            aria-label="Previous attachment"
+            title={t("previousAttachment")}
+            aria-label={t("previousAttachment")}
           >
             <ChevronLeft className="h-6 w-6" />
           </button>
@@ -156,8 +157,8 @@ export function AttachmentPreview({
               onIndexChange(index + 1);
             }}
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-2 hover:bg-black/60 cursor-pointer"
-            title="Next attachment"
-            aria-label="Next attachment"
+            title={t("nextAttachment")}
+            aria-label={t("nextAttachment")}
           >
             <ChevronRight className="h-6 w-6" />
           </button>

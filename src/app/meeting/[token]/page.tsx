@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { CalendarCheck, CalendarX } from "lucide-react";
 import type { CompanyBranding } from "@/lib/company-look";
 import { BookingShell, SlotPicker, fmtLong } from "@/components/booking/BookingShell";
@@ -20,6 +21,8 @@ interface Info {
 /** The guest's own page for one booking, from the link in their email: move it or cancel it. */
 export default function MeetingPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
+  const t = useTranslations("booking");
+  const locale = useLocale();
   const [info, setInfo] = useState<Info | null>(null);
   const [missing, setMissing] = useState("");
   const [moving, setMoving] = useState(false);
@@ -31,7 +34,7 @@ export default function MeetingPage({ params }: { params: Promise<{ token: strin
   async function load() {
     const r = await fetch(`/api/booking/manage/${encodeURIComponent(token)}`, { cache: "no-store" }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) return setMissing(d?.error || "This booking link isn't valid.");
+    if (!r?.ok) return setMissing(d?.error || t("invalidLink"));
     setInfo(d);
   }
 
@@ -51,7 +54,7 @@ export default function MeetingPage({ params }: { params: Promise<{ token: strin
     }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    if (!r?.ok) return setError(d?.error || "That didn't work. Please try again.");
+    if (!r?.ok) return setError(d?.error || t("actionFailed"));
     setDone(message);
     setMoving(false);
     setSlot("");
@@ -65,20 +68,20 @@ export default function MeetingPage({ params }: { params: Promise<{ token: strin
     <BookingShell branding={info?.page?.companyBranding} hideZinq={info?.page?.hideZinq} ready={Boolean(info || missing)}>
       {missing ? (
         <div className={card}>
-          <h1 className="text-lg font-semibold">Booking not found</h1>
+          <h1 className="text-lg font-semibold">{t("notFoundTitle")}</h1>
           <p className="mt-1 text-sm text-[var(--env-muted)]">{missing}</p>
         </div>
       ) : !info ? (
-        <div className={`${card} text-sm text-[var(--env-muted)]`}>Loading...</div>
+        <div className={`${card} text-sm text-[var(--env-muted)]`}>{t("loading")}</div>
       ) : (
         <>
           <div className={card}>
             {info.cancelled ? <CalendarX className="h-7 w-7 text-[var(--env-muted)]" /> : <CalendarCheck className="h-7 w-7 text-[var(--env-accent-ink)]" />}
             <h1 className="mt-3 text-xl font-semibold tracking-tight">
-              {info.title} with {info.ownerName}
+              {t("meetingWith", { title: info.title, owner: info.ownerName })}
             </h1>
             <p className={`mt-1 text-sm ${info.cancelled ? "text-[var(--env-muted)] line-through" : ""}`}>
-              {fmtLong(info.startAt)} ({myZone})
+              {fmtLong(info.startAt, locale)} ({myZone})
             </p>
             {info.location && !info.cancelled && (
               <p className="mt-1 break-words text-sm text-[var(--env-muted)]">
@@ -91,24 +94,24 @@ export default function MeetingPage({ params }: { params: Promise<{ token: strin
                 )}
               </p>
             )}
-            {info.cancelled && <p className="mt-2 text-sm">This booking is cancelled.</p>}
+            {info.cancelled && <p className="mt-2 text-sm">{t("bookingCancelled")}</p>}
             {done && <p className="mt-2 text-sm font-medium">{done}</p>}
             {info.canChange && !moving && (
               <div className="mt-4 flex flex-wrap gap-2">
                 {info.slots.length > 0 && (
                   <button type="button" onClick={() => setMoving(true)} className="inline-flex h-10 items-center rounded-full px-5 text-sm font-semibold sl-btn-primary cursor-pointer">
-                    Pick a new time
+                    {t("pickNewTime")}
                   </button>
                 )}
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    if (window.confirm(`Cancel your booking with ${info.ownerName}?`)) void change({ action: "cancel" }, "Cancelled. We've let them know.");
+                    if (window.confirm(t("guestCancelConfirm", { owner: info.ownerName }))) void change({ action: "cancel" }, t("guestCancelled"));
                   }}
                   className="inline-flex h-10 items-center rounded-full border border-[var(--env-card-border)] px-5 text-sm font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50"
                 >
-                  Cancel booking
+                  {t("cancelBooking")}
                 </button>
               </div>
             )}
@@ -122,13 +125,13 @@ export default function MeetingPage({ params }: { params: Promise<{ token: strin
                 <button
                   type="button"
                   disabled={!slot || busy}
-                  onClick={() => void change({ action: "move", startAt: slot }, "Moved. We've emailed you both the new time.")}
+                  onClick={() => void change({ action: "move", startAt: slot }, t("guestMoved"))}
                   className="inline-flex h-10 items-center rounded-full px-5 text-sm font-semibold sl-btn-primary disabled:opacity-50 cursor-pointer"
                 >
-                  {busy ? "Moving" : slot ? `Move to ${fmtLong(slot)}` : "Pick a time"}
+                  {busy ? t("moving") : slot ? t("moveTo", { when: fmtLong(slot, locale) }) : t("pickTime")}
                 </button>
                 <button type="button" onClick={() => setMoving(false)} className="inline-flex h-10 items-center rounded-full px-5 text-sm font-medium hover:bg-[var(--env-row-hover)] cursor-pointer">
-                  Keep the current time
+                  {t("keepCurrentTime")}
                 </button>
               </div>
             </div>

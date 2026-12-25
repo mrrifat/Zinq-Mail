@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useState } from "react";
 import { PenLine, X } from "lucide-react";
 import { quoteStart } from "@/lib/mail/quote";
@@ -32,18 +33,18 @@ function quotedPart(tail: string): string {
   return i === -1 ? "" : tail.slice(i);
 }
 
-const TONES: Array<{ id: "friendly" | "professional" | "short"; label: string }> = [
-  { id: "friendly", label: "Friendly" },
-  { id: "professional", label: "Professional" },
-  { id: "short", label: "Short" },
+const TONES: Array<{ id: "friendly" | "professional" | "short"; labelKey: string }> = [
+  { id: "friendly", labelKey: "toneFriendly" },
+  { id: "professional", labelKey: "toneProfessional" },
+  { id: "short", labelKey: "toneShort" },
 ];
 
-const REWRITES: Array<{ id: "improve" | "shorter" | "formal" | "friendly" | "fix"; label: string }> = [
-  { id: "improve", label: "Improve" },
-  { id: "shorter", label: "Shorter" },
-  { id: "formal", label: "More formal" },
-  { id: "friendly", label: "Friendlier" },
-  { id: "fix", label: "Fix spelling" },
+const REWRITES: Array<{ id: "improve" | "shorter" | "formal" | "friendly" | "fix"; labelKey: string }> = [
+  { id: "improve", labelKey: "rewriteImprove" },
+  { id: "shorter", labelKey: "rewriteShorter" },
+  { id: "formal", labelKey: "rewriteMoreFormal" },
+  { id: "friendly", labelKey: "rewriteFriendlier" },
+  { id: "fix", labelKey: "rewriteFixSpelling" },
 ];
 
 export function useAiWriterStatus(): [AiWriterStatus | null, (s: AiWriterStatus) => void] {
@@ -90,6 +91,7 @@ export function AiWriterPanel({
   onApply: (next: { body: string; subject?: string }) => void;
   onClose: () => void;
 }) {
+  const tr = useTranslations("webmail");
   const [tone, setTone] = useState<"friendly" | "professional" | "short">("friendly");
   const [busy, setBusy] = useState<string>("");
   const [error, setError] = useState("");
@@ -108,7 +110,7 @@ export function AiWriterPanel({
         body: JSON.stringify({ aiAssist: true }),
       });
       if (res.ok) onStatusChange({ ...status, enabled: true });
-      else setError("Couldn't turn it on. Please try again.");
+      else setError(tr("couldnTTurnItOn"));
     } finally {
       setTurningOn(false);
     }
@@ -131,7 +133,7 @@ export function AiWriterPanel({
       };
       if (!res.ok || !data.body) {
         if (data.reason === "not_opted_in") onStatusChange({ ...status, enabled: false });
-        setError(data.error || "The writer couldn't answer just now. Please try again.");
+        setError(data.error || tr("theWriterCouldnTAnswer"));
         return;
       }
       onUndoChange({ body, subject });
@@ -141,7 +143,7 @@ export function AiWriterPanel({
         subject: !subject.trim() && data.subject ? data.subject : undefined,
       });
     } catch {
-      setError("The writer couldn't answer just now. Please try again.");
+      setError(tr("theWriterCouldnTAnswer"));
     } finally {
       setBusy("");
     }
@@ -155,19 +157,19 @@ export function AiWriterPanel({
       style={{ borderColor: "var(--env-card-border)" }}
       className="px-4 py-3 border-t bg-[var(--env-card-bg)] space-y-2.5"
       role="region"
-      aria-label="Help me write"
+      aria-label={tr("helpMeWrite")}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[13px] font-medium">
           <PenLine className="h-4 w-4 text-[var(--env-muted)]" aria-hidden />
-          {isReply ? "Help me reply" : "Help me write"}
+          {isReply ? tr("helpMeReply") : tr("helpMeWrite")}
         </div>
         <button
           type="button"
           onClick={onClose}
           className="h-7 w-7 flex items-center justify-center rounded-md text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
-          title="Close writer"
-          aria-label="Close writer"
+          title={tr("closeWriter")}
+          aria-label={tr("closeWriter")}
         >
           <X className="h-4 w-4" />
         </button>
@@ -175,10 +177,7 @@ export function AiWriterPanel({
 
       {!status.enabled ? (
         <div className="space-y-2">
-          <p className="text-[13px] text-[var(--env-muted)] leading-relaxed">
-            The writer uses AI. When you use it, your note and the email you are replying to are
-            sent to our AI provider, which does not train on them.
-          </p>
+          <p className="text-[13px] text-[var(--env-muted)] leading-relaxed">{tr("theWriterUsesAiWhen")}</p>
           <button
             type="button"
             disabled={turningOn}
@@ -186,7 +185,7 @@ export function AiWriterPanel({
             style={{ borderColor: "var(--env-card-border)" }}
             className={`${chip} hover:bg-[var(--env-row-hover)]`}
           >
-            {turningOn ? "Turning on..." : "Turn on AI help"}
+            {turningOn ? tr("turningOn") : tr("turnOnAiHelp")}
           </button>
         </div>
       ) : (
@@ -215,10 +214,10 @@ export function AiWriterPanel({
               maxLength={1000}
               placeholder={
                 isReply
-                  ? "What do you want to say? For example: say yes, Thursday works, ask for the agenda"
-                  : "What is this email about? For example: ask Sam for the March invoice"
+                  ? tr("whatDoYouWantTo")
+                  : tr("whatIsThisEmailAbout")
               }
-              aria-label="What should the email say"
+              aria-label={tr("whatShouldTheEmailSay")}
               style={{
                 backgroundColor: "var(--env-canvas-bg)",
                 borderColor: "var(--env-card-border)",
@@ -229,7 +228,7 @@ export function AiWriterPanel({
           <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="radiogroup"
-              aria-label="Tone"
+              aria-label={tr("tone")}
               style={{ borderColor: "var(--env-card-border)" }}
               className="inline-flex rounded-md border p-0.5"
             >
@@ -246,7 +245,7 @@ export function AiWriterPanel({
                       : "text-[var(--env-muted)] hover:text-current"
                   }`}
                 >
-                  {t.label}
+                  {tr(t.labelKey)}
                 </button>
               ))}
             </div>
@@ -269,13 +268,13 @@ export function AiWriterPanel({
               style={{ borderColor: "var(--env-card-border)" }}
               className={`${chip} hover:bg-[var(--env-row-hover)]`}
             >
-              {busy === "write" ? "Writing..." : hasOwnText ? "Write again" : "Write"}
+              {busy === "write" ? tr("writing") : hasOwnText ? tr("writeAgain") : tr("write")}
             </button>
           </div>
 
           {hasOwnText && (
             <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none]">
-              <span className="text-[12px] text-[var(--env-muted)] mr-1 shrink-0">Rewrite:</span>
+              <span className="text-[12px] text-[var(--env-muted)] mr-1 shrink-0">{tr("rewrite")}</span>
               {REWRITES.map((r) => (
                 <button
                   key={r.id}
@@ -285,7 +284,7 @@ export function AiWriterPanel({
                   style={{ borderColor: "var(--env-card-border)" }}
                   className={`${chip} h-7 px-2.5 text-[12px] shrink-0 hover:bg-[var(--env-row-hover)]`}
                 >
-                  {busy === r.id ? "Working..." : r.label}
+                  {busy === r.id ? tr("working") : tr(r.labelKey)}
                 </button>
               ))}
             </div>
@@ -296,9 +295,9 @@ export function AiWriterPanel({
               {error ? (
                 <span className="text-red-600 dark:text-red-400">{error}</span>
               ) : status.limited ? (
-                "You've reached today's AI limit. Please try again tomorrow."
+                tr("youVeReachedTodayS")
               ) : (
-                "Check the text before you send it. AI can make mistakes."
+                tr("checkTheTextBeforeYou")
               )}
             </p>
             {undo && !busy && (
@@ -309,9 +308,7 @@ export function AiWriterPanel({
                   onUndoChange(null);
                 }}
                 className="text-[12px] font-medium underline underline-offset-2 hover:no-underline cursor-pointer shrink-0"
-              >
-                Undo
-              </button>
+              >{tr("undo")}</button>
             )}
           </div>
         </>

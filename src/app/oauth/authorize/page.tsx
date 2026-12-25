@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { UserAvatar } from "@/components/UserAvatar";
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -61,6 +62,7 @@ function returnTarget(redirectUri: string): string {
 }
 
 function Shell({ themeId, children }: { themeId: ThemeId; children: React.ReactNode }) {
+  const t = useTranslations("auth");
   return (
     <div
       style={{ backgroundColor: "var(--env-canvas-bg)", color: "var(--env-text)" }}
@@ -70,7 +72,7 @@ function Shell({ themeId, children }: { themeId: ThemeId; children: React.ReactN
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={isThemeDark(themeId) ? "/zinq-logo-dark.svg" : "/zinq-logo.svg"}
-          alt="Zinq Mail"
+          alt={t("zinqMail")}
           className="h-6 w-auto mb-6"
         />
         <div
@@ -80,9 +82,9 @@ function Shell({ themeId, children }: { themeId: ThemeId; children: React.ReactN
           {children}
         </div>
         <nav className="mt-5 flex gap-5 text-xs text-[var(--env-muted)]">
-          <Link href="/privacy" className="hover:underline">Privacy</Link>
-          <Link href="/terms" className="hover:underline">Terms</Link>
-          <Link href="/docs" className="hover:underline">Help</Link>
+          <Link href="/privacy" className="hover:underline">{t("privacy")}</Link>
+          <Link href="/terms" className="hover:underline">{t("terms")}</Link>
+          <Link href="/docs" className="hover:underline">{t("help")}</Link>
         </nav>
       </div>
     </div>
@@ -90,6 +92,7 @@ function Shell({ themeId, children }: { themeId: ThemeId; children: React.ReactN
 }
 
 function OAuthAuthorizeInner() {
+  const t = useTranslations("auth");
   const searchParams = useSearchParams();
   const clientId = searchParams.get("client_id") || "";
   const redirectUri = searchParams.get("redirect_uri") || "";
@@ -153,7 +156,7 @@ function OAuthAuthorizeInner() {
         setClientError("");
       } else {
         const err = await clientRes.json().catch(() => ({}));
-        setClientError(err.error || "Invalid OAuth authorization request");
+        setClientError(err.error || t("invalidOauthAuthorizationRequest"));
       }
     } finally {
       setLoading(false);
@@ -183,13 +186,13 @@ function OAuthAuthorizeInner() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.redirectTo) {
-        setSubmitError(data.error || "Could not finish connecting. Try again.");
+        setSubmitError(data.error || t("couldNotFinishConnectingTry"));
         setSubmitting(null);
         return;
       }
       window.location.href = data.redirectTo;
     } catch {
-      setSubmitError("Network error. Check your connection and try again.");
+      setSubmitError(t("networkErrorCheckYourConnection"));
       setSubmitting(null);
     }
   }
@@ -211,9 +214,7 @@ function OAuthAuthorizeInner() {
       <div
         style={{ backgroundColor: "var(--env-canvas-bg)" }}
         className="min-h-screen flex items-center justify-center text-sm text-[var(--env-muted)]"
-      >
-        Loading...
-      </div>
+      >{t("loading")}</div>
     );
   }
 
@@ -221,11 +222,8 @@ function OAuthAuthorizeInner() {
     return (
       <Shell themeId={themeId}>
         <div className="p-6 sm:p-8">
-          <h1 className="text-lg font-semibold">This link can&apos;t be used</h1>
-          <p className="mt-2 text-sm text-[var(--env-muted)]">
-            The app that sent you here made a request Zinq Mail can&apos;t accept: {clientError}.
-            Go back to the app and start connecting again.
-          </p>
+          <h1 className="text-lg font-semibold">{t("thisLinkCanTBe")}</h1>
+          <p className="mt-2 text-sm text-[var(--env-muted)]">{t("theAppThatSentYou", { clientError: clientError })}</p>
         </div>
       </Shell>
     );
@@ -245,7 +243,7 @@ function OAuthAuthorizeInner() {
     );
   }
 
-  const appName = clientInfo?.client_name || "This app";
+  const appName = clientInfo?.client_name || t("thisApp");
   const target = returnTarget(clientInfo?.redirect_uri || redirectUri);
   const busy = submitting !== null || switching;
 
@@ -259,9 +257,7 @@ function OAuthAuthorizeInner() {
           <ClientLogo name={appName} />
         </div>
 
-        <h1 className="mt-5 text-xl font-semibold leading-snug">
-          {appName} wants to access your Zinq Mail account
-        </h1>
+        <h1 className="mt-5 text-xl font-semibold leading-snug">{t("appnameWantsToAccessYour", { appName: appName })}</h1>
 
         <div
           style={{ borderColor: "var(--env-card-border)" }}
@@ -279,11 +275,11 @@ function OAuthAuthorizeInner() {
             style={{ color: "var(--env-accent-ink)" }}
             className="shrink-0 text-xs font-medium hover:underline disabled:opacity-50"
           >
-            {switching ? "Signing out..." : "Switch account"}
+            {switching ? t("signingOut") : t("switchAccount")}
           </button>
         </div>
 
-        <p className="mt-6 text-sm font-medium">This will let {appName}:</p>
+        <p className="mt-6 text-sm font-medium">{t("thisWillLetAppname", { appName: appName })}</p>
         <ul
           style={{ borderColor: "var(--env-card-border)" }}
           className="mt-2 divide-y border-y"
@@ -304,9 +300,14 @@ function OAuthAuthorizeInner() {
         </ul>
 
         <p className="mt-5 text-xs leading-relaxed text-[var(--env-muted)]">
-          Only allow apps you trust. {appName} will be able to use your mail as described above
-          {target ? <>, and you&apos;ll be sent back to <span className="font-medium text-[var(--env-text)]">{target}</span></> : null}.
-          You can remove its access at any time in Settings, under API, MCP &amp; webhooks.
+          {t("onlyAllowAppsYouTrust", { appName })}{" "}
+          {target ? (
+            <>
+              {t("andYouLlBeSent")}{" "}
+              <span className="font-medium text-[var(--env-text)]">{target}</span>
+            </>
+          ) : null}
+          . {t("removeAccessAnytimeSettings")}
         </p>
 
         {submitError && (
@@ -323,7 +324,7 @@ function OAuthAuthorizeInner() {
             style={{ borderColor: "var(--env-card-border)" }}
             className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-[var(--env-row-hover)] disabled:opacity-50"
           >
-            {submitting === "deny" ? "Cancelling..." : "Cancel"}
+            {submitting === "deny" ? t("cancelling") : t("cancel")}
           </button>
           <button
             type="button"
@@ -331,7 +332,7 @@ function OAuthAuthorizeInner() {
             onClick={() => void decide("allow")}
             className="rounded-md px-5 py-2 text-sm font-semibold bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-[var(--env-on-accent)] disabled:opacity-50"
           >
-            {submitting === "allow" ? "Allowing..." : "Allow"}
+            {submitting === "allow" ? t("allowing") : t("allow")}
           </button>
         </div>
       </div>
