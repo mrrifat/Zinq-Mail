@@ -100,8 +100,8 @@ export const DOC_PAGES: DocPage[] = [
         ],
       },
       {
-        id: "free-and-superadmin",
-        title: "Personal addresses and platform admin",
+        id: "personal-addresses",
+        title: "Personal addresses",
         paragraphs: [
           ...(FREE_MAIL_ENABLED
             ? [
@@ -110,7 +110,6 @@ export const DOC_PAGES: DocPage[] = [
             : [
                 "Free personal addresses on @zinqmail.app and @zinq.im aren't open yet. Organisations can use the 14-day trial in the meantime.",
               ]),
-          "Whoever runs the platform manages organisations, storage and plans from /superadmin.",
         ],
       },
     ],
