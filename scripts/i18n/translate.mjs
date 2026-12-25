@@ -119,6 +119,7 @@ const placeholders = (s) => {
   const text = String(s).replace(/(\b(?:zero|one|two|few|many|other)|=\d+)\s*\{/g, "");
   return [...new Set([...text.matchAll(/\{(\w+)/g)].map((m) => m[1]))].sort().join(",");
 };
+const numbers = (s) => (String(s).match(/\d+(?:[.,]\d+)*/g) || []).sort().join(" ");
 
 async function askOne(p, prompt) {
   const base = p.base.replace(/\/+$/, "");
@@ -269,20 +270,22 @@ async function translateLocale(code, language) {
       failed += Object.keys(batch).length;
     }
   }
-  // A string that failed keeps its old translation (marked for a retry next
-  // run) if the English is unchanged; otherwise English shows instead.
-  const retry = new Set();
+  // A string that failed keeps its old translation and is retried next run.
+  // If the English changed, the old one stays only while it still states the
+  // same numbers and {names}; otherwise the correct English shows instead.
+  const kept = new Map(); // key -> the English the kept translation was made from
   for (const k of keys) {
-    // null = an older failed run already kept this one; keep it again.
-    if (!(k in next) && k in current && (oldSource[k] == null || oldSource[k] === en[k])) {
-      next[k] = current[k];
-      retry.add(k);
-    }
+    if (k in next || !(k in current)) continue;
+    const old = oldSource[k];
+    if (old == null || old === en[k]) kept.set(k, null); // null = retry
+    else if (numbers(old) === numbers(en[k]) && placeholders(old) === placeholders(en[k])) kept.set(k, old);
+    else continue;
+    next[k] = current[k];
   }
   // Same order as English.
   const ordered = Object.fromEntries(Object.keys(en).filter((k) => k in next).map((k) => [k, next[k]]));
   write(`${code}.json`, unflatten(ordered));
-  source[code] = Object.fromEntries(Object.keys(ordered).map((k) => [k, retry.has(k) ? null : en[k]]));
+  source[code] = Object.fromEntries(Object.keys(ordered).map((k) => [k, kept.has(k) ? kept.get(k) : en[k]]));
   console.log(`${code}: ${keys.length} new or changed, ${Object.keys(ordered).length}/${Object.keys(en).length} translated`);
 }
 
