@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { AlertOctagon, MoreHorizontal } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-html";
 import { linkifyEmailHtml, plainTextEmailHtml } from "@/lib/mail/linkify";
 import { trimQuotedHtml, trimQuotedText } from "@/lib/mail/quoted-history";
@@ -27,6 +27,10 @@ interface EmailBodyProps {
   warnTrackedLinks?: boolean;
   /** The reader ticked "Don't ask again" on the tracked-link warning. */
   onStopWarningTrackedLinks?: () => void;
+  /** The email is in Spam: links and remote images stay off until the reader turns them on. */
+  inSpam?: boolean;
+  /** Moves the email out of Spam. */
+  onNotSpam?: () => void;
 }
 
 /** A long tracker link shown short: the site, then a trimmed path. */
@@ -446,6 +450,17 @@ export function buildEmailSrcDoc(
 </html>`;
 }
 
+/** The same document with every link switched off: nothing to click, open in a tab or copy. */
+function withoutLinks(srcDoc: string): string {
+  if (typeof DOMParser === "undefined") return srcDoc;
+  const doc = new DOMParser().parseFromString(srcDoc, "text/html");
+  doc.querySelectorAll("*").forEach((el) => {
+    el.removeAttribute("href");
+    el.removeAttribute("xlink:href");
+  });
+  return `<!doctype html>\n${doc.documentElement.outerHTML}`;
+}
+
 /** Give `current` the content of `next`, touching only the parts that differ. */
 function updateChildren(current: Node, next: Node) {
   const now = Array.from(current.childNodes);
@@ -475,6 +490,8 @@ export function EmailBody({
   blockTrackers = true,
   warnTrackedLinks = true,
   onStopWarningTrackedLinks,
+  inSpam = false,
+  onNotSpam,
 }: EmailBodyProps) {
   const t = useTranslations("reader");
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -485,7 +502,9 @@ export function EmailBody({
   const [height, setHeight] = useState(40);
   // Remember which email the reader allowed, so a different email starts blocked.
   const [remoteAllowedFor, setRemoteAllowedFor] = useState<string | null>(null);
-  const showRemote = autoShowRemote || remoteAllowedFor === messageId;
+  // In Spam nothing loads by itself, not even for a sender whose images are always shown.
+  const showRemote = (autoShowRemote && !inSpam) || remoteAllowedFor === messageId;
+  const linksOff = inSpam && remoteAllowedFor !== messageId;
   const [showTrackerList, setShowTrackerList] = useState(false);
   // Which email's earlier conversation the reader unfolded.
   const [quotedOpenFor, setQuotedOpenFor] = useState<string | null>(null);
@@ -600,9 +619,12 @@ export function EmailBody({
   });
   const bodyHtml = privacy.html;
   const remote = hasRemoteContent(bodyHtml);
-  const srcDoc = buildEmailSrcDoc(bodyHtml, isDark, showRemote, themeId);
+  // In Spam the notice above the email turns images on together with links.
+  const offerImages = remote && !showRemote && !inSpam;
+  const builtDoc = buildEmailSrcDoc(bodyHtml, isDark, showRemote, themeId);
+  const srcDoc = linksOff ? withoutLinks(builtDoc) : builtDoc;
   // The frame reloads only for another email or look; a new body for the same email is swapped in.
-  const frameKey = [messageId, Boolean(htmlBody), isDark, showRemote, themeId, companyLinkColour(isDark)].join("|");
+  const frameKey = [messageId, Boolean(htmlBody), isDark, showRemote, linksOff, themeId, companyLinkColour(isDark)].join("|");
   const [loaded, setLoaded] = useState({ key: frameKey, doc: srcDoc });
   if (loaded.key !== frameKey) setLoaded({ key: frameKey, doc: srcDoc });
   const frameDoc = loaded.key === frameKey ? loaded.doc : srcDoc;
@@ -718,7 +740,7 @@ export function EmailBody({
       showLatestRef.current = null;
       observer?.disconnect();
     };
-  }, [measure, frameDoc, showRemote]);
+  }, [measure, frameDoc, showRemote, linksOff]);
 
   useEffect(() => {
     srcDocRef.current = srcDoc;
@@ -727,11 +749,36 @@ export function EmailBody({
 
   return (
     <>
-      {((remote && !showRemote) || privacy.trackers.length > 0) && (
+      {inSpam && (
+        <div
+          role="note"
+          className="zq-no-print mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--sl-muted,var(--env-row-hover))] px-3 py-2 text-[13px]"
+        >
+          <AlertOctagon className="h-4 w-4 shrink-0 text-[var(--env-muted)]" strokeWidth={1.75} aria-hidden />
+          <span className="min-w-0 flex-1 basis-[14rem]">{linksOff ? t("spamLinksAndImagesOff") : t("spamLinksAndImagesOn")}</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {linksOff && (
+              <button
+                type="button"
+                onClick={() => setRemoteAllowedFor(messageId)}
+                className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
+              >{t("turnOnLinksAndImages")}</button>
+            )}
+            {onNotSpam && (
+              <button
+                type="button"
+                onClick={onNotSpam}
+                className="font-medium text-[var(--env-text,inherit)] underline cursor-pointer"
+              >{t("notSpam")}</button>
+            )}
+          </div>
+        </div>
+      )}
+      {(offerImages || privacy.trackers.length > 0) && (
         <div
           className={`mb-2 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--env-muted)] ${
             // Only the tracker pill: show it on its own, without a box around it.
-            remote && !showRemote ? "rounded-lg border border-black/10 dark:border-white/15 px-3 py-2" : ""
+            offerImages ? "rounded-lg border border-black/10 dark:border-white/15 px-3 py-2" : ""
           }`}
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -752,11 +799,11 @@ export function EmailBody({
                   : t("lengthCompanies", { length: privacy.trackers.length })}
               </button>
             )}
-            {remote && !showRemote && (
+            {offerImages && (
               <span>{t("externalImagesAreHiddenTo")}</span>
             )}
           </div>
-          {remote && !showRemote && (
+          {offerImages && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <button
                 type="button"
@@ -854,10 +901,10 @@ export function EmailBody({
         </div>
       )}
       <iframe
-        key={showRemote ? "remote" : "blocked"}
+        key={linksOff ? "links-off" : showRemote ? "remote" : "blocked"}
         ref={frameRef}
         title={t("emailContent")}
-        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        sandbox={linksOff ? "allow-same-origin" : "allow-same-origin allow-popups allow-popups-to-escape-sandbox"}
         srcDoc={frameDoc}
         style={{ height }}
         className="w-full border-0 bg-transparent block"
