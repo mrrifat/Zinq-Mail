@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { showDayTime } from "@/lib/date-display";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
@@ -22,6 +23,7 @@ export function DetectedEventBanner({
   htmlBody,
   messageDate,
 }: DetectedEventBannerProps) {
+  const t = useTranslations("webmail");
   const [dismissedFor, setDismissedFor] = useState<string>("");
   const [addedFor, setAddedFor] = useState<string>("");
   const [saving, setSaving] = useState(false);
@@ -49,7 +51,7 @@ export function DetectedEventBanner({
           allDay: false,
         }),
       });
-      if (await requestFailed(res, "The event was not added. Please try again.")) return;
+      if (await requestFailed(res, t("eventNotAdded"))) return;
       setAddedFor(messageId);
     } finally {
       setSaving(false);
@@ -69,9 +71,7 @@ export function DetectedEventBanner({
           <CalendarPlus className="h-3.5 w-3.5" />
         </span>
         <div className="min-w-0">
-          <div className="font-semibold truncate">
-            Event detected: {detected.summary}
-          </div>
+          <div className="font-semibold truncate">{t("eventDetectedSummary", { summary: detected.summary })}</div>
           <div className="text-[12px] text-[var(--env-muted)]">
             {showDayTime(detected.startAt)}
           </div>
@@ -84,9 +84,7 @@ export function DetectedEventBanner({
             href="/calendar"
             className="h-7 px-2.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1"
           >
-            <Check className="h-3.5 w-3.5" />
-            Added · View
-          </Link>
+            <Check className="h-3.5 w-3.5" />{t("addedView")}</Link>
         ) : (
           <button
             type="button"
@@ -94,14 +92,14 @@ export function DetectedEventBanner({
             onClick={() => void handleAdd()}
             className="h-7 px-3 rounded-lg btn-zinq-primary font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
           >
-            {saving ? "Adding…" : "Add to Calendar"}
+            {saving ? t("adding") : t("addToCalendar")}
           </button>
         )}
         <button
           type="button"
           onClick={() => setDismissedFor(messageId)}
           className="p-1 rounded-md text-[var(--env-muted)] hover:text-current cursor-pointer"
-          aria-label="Dismiss detected event"
+          aria-label={t("dismissDetectedEvent")}
         >
           <X className="h-3.5 w-3.5" />
         </button>

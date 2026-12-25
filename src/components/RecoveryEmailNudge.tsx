@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
@@ -17,6 +18,7 @@ function snoozed(): boolean {
 
 /** A quiet reminder in the inbox for accounts that have no recovery email yet. */
 export function RecoveryEmailNudge() {
+  const t = useTranslations("webmail");
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -54,18 +56,14 @@ export function RecoveryEmailNudge() {
 
   return (
     <div className="px-3 py-2 border-b border-[var(--env-card-border,#E5E7EB)] flex items-center justify-between gap-3 text-[13px]">
-      <span className="text-[var(--env-muted,#4B5563)]">
-        Add a recovery email so you can get back in if you forget your password.
-      </span>
+      <span className="text-[var(--env-muted,#4B5563)]">{t("addARecoveryEmailSo")}</span>
       <span className="flex items-center gap-1 shrink-0">
-        <Link href="/settings?tab=security" className="font-medium underline underline-offset-2 hover:no-underline">
-          Add recovery email
-        </Link>
+        <Link href="/settings?tab=security" className="font-medium underline underline-offset-2 hover:no-underline">{t("addRecoveryEmail")}</Link>
         <button
           type="button"
           onClick={later}
-          title="Remind me in a week"
-          aria-label="Remind me in a week"
+          title={t("remindMeInAWeek")}
+          aria-label={t("remindMeInAWeek")}
           className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />

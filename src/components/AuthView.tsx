@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useState } from "react";
 import { Terminal } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
@@ -12,13 +13,13 @@ import { AccountNameField } from "./AccountNameField";
 import { PasswordInputWithGenerator } from "./PasswordInputWithGenerator";
 import Link from "next/link";
 
-const SSO_ERRORS: Record<string, string> = {
-  not_set_up: "Company sign-in isn't set up for that email address. Sign in with your password instead.",
-  provider: "Your company's login didn't answer as expected. Try again, or ask your administrator to check the setup.",
-  expired: "That sign-in took too long or was opened in another browser. Try again.",
-  refused: "Your company's login didn't confirm who you are. Try again, or ask your administrator to check the setup.",
-  no_mailbox: "Your company confirmed who you are, but there is no active mailbox with that email address here.",
-  blocked_ip: "Your organisation doesn't allow sign-ins from this network.",
+const SSO_ERROR_KEYS: Record<string, string> = {
+  not_set_up: "ssoErrorNotSetUp",
+  provider: "ssoErrorProvider",
+  expired: "ssoErrorExpired",
+  refused: "ssoErrorRefused",
+  no_mailbox: "ssoErrorNoMailbox",
+  blocked_ip: "ssoErrorBlockedIp",
 };
 
 interface AuthViewProps {
@@ -45,6 +46,7 @@ export function AuthView({
   onSelectTheme: _onSelectTheme,
   onSuccess,
 }: AuthViewProps) {
+  const t = useTranslations("auth");
   const [mode, setMode] = useState<"login" | "register">(
     hasUsers ? "login" : allowSignup ? "register" : "login"
   );
@@ -77,13 +79,13 @@ export function AuthView({
     url.searchParams.delete("sso_error");
     window.history.replaceState(null, "", url);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setError(SSO_ERRORS[reason] || SSO_ERRORS.provider);
-  }, []);
+    setError(t(SSO_ERROR_KEYS[reason] || SSO_ERROR_KEYS.provider));
+  }, [t]);
 
   function companySignIn() {
     const domain = email.trim().split("@")[1];
     if (!domain) {
-      setError("Type your work email address first, then choose company account.");
+      setError(t("typeYourWorkEmailAddress"));
       return;
     }
     window.location.assign(`/api/ee/sso/login?domain=${encodeURIComponent(domain)}`);
@@ -122,12 +124,12 @@ export function AuthView({
           setDeletion({ purgeAfter: data.purgeAfter, cancelToken: data.cancelToken });
           return;
         }
-        setError(data.error || "Sign in failed");
+        setError(data.error || t("signInFailed"));
         return;
       }
       onSuccess();
     } catch {
-      setError("Network error while signing in");
+      setError(t("networkErrorWhileSigningIn"));
     } finally {
       setLoading(false);
     }
@@ -145,13 +147,13 @@ export function AuthView({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Could not cancel the deletion");
+        setError(data.error || t("couldNotCancelTheDeletion"));
         return;
       }
       setDeletion(null);
-      setNotice("Deletion cancelled. Your account is back. Sign in to continue.");
+      setNotice(t("deletionCancelledYourAccountIs"));
     } catch {
-      setError("Network error");
+      setError(t("networkError"));
     } finally {
       setLoading(false);
     }
@@ -174,12 +176,12 @@ export function AuthView({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Registration failed");
+        setError(data.error || t("registrationFailed"));
         return;
       }
       onSuccess();
     } catch {
-      setError("Network error while creating mailbox");
+      setError(t("networkErrorWhileCreatingMailbox"));
     } finally {
       setLoading(false);
     }
@@ -192,12 +194,12 @@ export function AuthView({
       const res = await fetch("/api/auth/demo", { method: "POST" });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        setError(data?.error || "Could not launch demo inbox");
+        setError(data?.error || t("couldNotLaunchDemoInbox"));
         return;
       }
       onSuccess();
     } catch {
-      setError("Network error");
+      setError(t("networkError"));
     } finally {
       setLoading(false);
     }
@@ -216,7 +218,7 @@ export function AuthView({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={isDarkTheme ? "/zinq-logo-dark.svg" : "/zinq-logo.svg"}
-            alt="Zinq Mail"
+            alt={t("zinqMail")}
             className="h-6 w-auto"
           />
         )}
@@ -233,12 +235,12 @@ export function AuthView({
         >
           <div className="mb-6">
             <h1 className="text-[18px] leading-6 font-semibold tracking-[-0.01em]">
-              {mode === "register" ? "Set up your server" : `Sign in to ${companyBranding?.name || "Zinq Mail"}`}
+              {mode === "register" ? t("setUpYourServer") : t("signInToName", { name: companyBranding?.name || "Zinq Mail" })}
             </h1>
             <p className="mt-1 text-[13px] text-[var(--env-muted)]">
               {mode === "register"
-                ? "Create the first administrator mailbox for this server."
-                : "Enter your email and password to open your inbox."}
+                ? t("createTheFirstAdministratorMailbox")
+                : t("enterYourEmailAndPassword")}
             </p>
           </div>
 
@@ -257,15 +259,13 @@ export function AuthView({
           {mode === "login" && deletion ? (
             <div className="space-y-4">
               <p className="text-sm leading-6">
-                Your account is scheduled for deletion on{" "}
-                <span className="font-medium">
-                  {new Date(deletion.purgeAfter).toLocaleDateString(undefined, {
+                {t("accountScheduledDeletionUntil", {
+                  date: new Date(deletion.purgeAfter).toLocaleDateString(undefined, {
                     day: "numeric",
                     month: "long",
                     year: "numeric",
-                  })}
-                </span>
-                . Until then you can keep it.
+                  }),
+                })}
               </p>
               <button
                 type="button"
@@ -273,15 +273,13 @@ export function AuthView({
                 disabled={loading}
                 className="w-full h-9 rounded-full sl-btn-primary text-sm font-medium cursor-pointer disabled:opacity-50"
               >
-                {loading ? "Cancelling..." : "Cancel deletion"}
+                {loading ? t("cancelling") : t("cancelDeletion")}
               </button>
               <button
                 type="button"
                 onClick={() => setDeletion(null)}
                 className="w-full h-9 rounded-full border border-[var(--env-card-border)] text-sm cursor-pointer"
-              >
-                Keep the deletion
-              </button>
+              >{t("keepTheDeletion")}</button>
             </div>
           ) : mode === "login" && setupToken ? (
             <TwoFactorSetupPanel
@@ -295,11 +293,11 @@ export function AuthView({
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (newPassword.length < 10) {
-                  setError("Password must be at least 10 characters");
+                  setError(t("passwordMustBeAtLeast"));
                   return;
                 }
                 if (newPassword !== confirmNewPassword) {
-                  setError("Passwords do not match");
+                  setError(t("passwordsDoNotMatch"));
                   return;
                 }
                 setLoading(true);
@@ -312,12 +310,12 @@ export function AuthView({
                   });
                   const data = await res.json();
                   if (!res.ok) {
-                    setError(data.error || "Could not update password");
+                    setError(data.error || t("couldNotUpdatePassword"));
                     return;
                   }
                   onSuccess();
                 } catch {
-                  setError("Network error while updating password");
+                  setError(t("networkErrorWhileUpdatingPassword"));
                 } finally {
                   setLoading(false);
                 }
@@ -325,16 +323,10 @@ export function AuthView({
               className="space-y-4"
             >
               <AccountNameField email={email} />
-              <div className="text-sm font-semibold text-[var(--env-ink)]">
-                Choose a new password
-              </div>
-              <p className="text-xs text-[var(--env-muted)]">
-                Your administrator set a temporary password. Choose your own password (at least 10 characters) to continue.
-              </p>
+              <div className="text-sm font-semibold text-[var(--env-ink)]">{t("chooseANewPassword")}</div>
+              <p className="text-xs text-[var(--env-muted)]">{t("yourAdministratorSetATemporary")}</p>
               <div>
-                <label htmlFor="login-new-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  New password
-                </label>
+                <label htmlFor="login-new-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{t("newPassword")}</label>
                 <input
                   type="password"
                   required
@@ -346,14 +338,12 @@ export function AuthView({
                   data-form-type="password,new"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="At least 10 characters"
+                  placeholder={t("atLeast10Characters")}
                   className="w-full px-3 py-2 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-input-bg)] text-sm"
                 />
               </div>
               <div>
-                <label htmlFor="login-confirm-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  Confirm new password
-                </label>
+                <label htmlFor="login-confirm-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{t("confirmNewPassword")}</label>
                 <input
                   type="password"
                   required
@@ -364,7 +354,7 @@ export function AuthView({
                   data-form-type="password,confirmation"
                   value={confirmNewPassword}
                   onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  placeholder="Repeat password"
+                  placeholder={t("repeatPassword")}
                   className="w-full px-3 py-2 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-input-bg)] text-sm"
                 />
               </div>
@@ -373,15 +363,13 @@ export function AuthView({
                 disabled={loading}
                 className="w-full py-2.5 rounded-xl bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-[var(--env-on-accent)] text-sm font-medium transition disabled:opacity-50 cursor-pointer"
               >
-                {loading ? "Saving..." : "Set password and sign in"}
+                {loading ? t("saving") : t("setPasswordAndSignIn")}
               </button>
             </form>
           ) : mode === "login" ? (
             <form onSubmit={handleLogin} data-form-type="login" className="space-y-4">
               <div>
-                <label htmlFor="login-email" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  Email address
-                </label>
+                <label htmlFor="login-email" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{t("emailAddress")}</label>
                 <input
                   type="email"
                   required
@@ -392,14 +380,12 @@ export function AuthView({
                   data-form-type="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={`name@${domains[0]?.name || "yourcompany.com"}`}
+                  placeholder={t("emailPlaceholder", { domain: domains[0]?.name || "yourcompany.com" })}
                   className="w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-transparent text-sm transition zinq-input-focus"
                 />
               </div>
               <div>
-                <label htmlFor="login-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  Password
-                </label>
+                <label htmlFor="login-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{t("password")}</label>
                 <input
                   type="password"
                   required
@@ -416,16 +402,12 @@ export function AuthView({
                   <Link
                     href="/forgot-password"
                     className="text-xs font-medium text-[var(--env-accent-ink)] hover:underline"
-                  >
-                    Forgot password?
-                  </Link>
+                  >{t("forgotPassword")}</Link>
                 </div>
               </div>
               {requires2fa && (
                 <div>
-                  <label htmlFor="login-code" className="block text-xs font-medium text-[var(--env-muted)] mb-1.5">
-                    Authenticator or backup code
-                  </label>
+                  <label htmlFor="login-code" className="block text-xs font-medium text-[var(--env-muted)] mb-1.5">{t("authenticatorOrBackupCode")}</label>
                   <input
                     type="text"
                     required
@@ -436,7 +418,7 @@ export function AuthView({
                     data-form-type="otp,code"
                     value={totpCode}
                     onChange={(e) => setTotpCode(e.target.value)}
-                    placeholder="123456 or ABCD-EFGH"
+                    placeholder={t("n123456OrAbcdEfgh")}
                     style={{ borderColor: "var(--env-card-border)" }}
                     className="w-full h-10 px-3 rounded-xl border bg-transparent text-sm font-mono tracking-widest transition focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20"
                   />
@@ -447,24 +429,20 @@ export function AuthView({
                 disabled={loading}
                 className="w-full h-9 rounded-full sl-btn-primary text-sm font-medium flex items-center justify-center cursor-pointer"
               >
-                {loading ? "Signing in..." : "Sign in"}
+                {loading ? t("signingIn") : t("signIn")}
               </button>
               {passkeysWorkHere && <PasskeySignInButton onSuccess={onSuccess} onError={setError} />}
               <button
                 type="button"
                 onClick={companySignIn}
                 className="w-full text-center text-xs font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
-              >
-                Sign in with company account (SSO)
-              </button>
+              >{t("signInWithCompanyAccount")}</button>
             </form>
           ) : (
             <form onSubmit={handleRegister} data-form-type="register" className="space-y-4">
               <AccountNameField email={registerAddress} />
               <div>
-                <label htmlFor="register-name" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  Full name
-                </label>
+                <label htmlFor="register-name" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{t("fullName")}</label>
                 <input
                   type="text"
                   required
@@ -475,15 +453,13 @@ export function AuthView({
                   data-form-type="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Your full name"
+                  placeholder={t("yourFullName")}
                   style={{ borderColor: "var(--env-card-border)" }}
                   className="w-full h-9 px-3 rounded-xl border bg-transparent text-sm focus:outline-none focus:border-[var(--env-accent)] focus:ring-2 focus:ring-[var(--env-accent)]/20"
                 />
               </div>
               <div>
-                <label htmlFor="register-username" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  Mailbox address
-                </label>
+                <label htmlFor="register-username" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{t("mailboxAddress")}</label>
                 <div
                   style={{ borderColor: "var(--env-card-border)" }}
                   className="flex rounded-lg border bg-transparent overflow-hidden focus-within:ring-2 focus-within:ring-[var(--env-accent)]/20"
@@ -499,14 +475,14 @@ export function AuthView({
                     data-form-type="email,local_part"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="you"
+                    placeholder={t("you")}
                     className="flex-1 min-w-0 h-9 px-3 bg-transparent text-sm focus:outline-none"
                   />
                   <span className="flex items-center px-1 text-[var(--env-muted)] text-sm">
                     @
                   </span>
                   <ZinqSelect
-                    aria-label="Domain"
+                    aria-label={t("domain")}
                     size="sm"
                     align="right"
                     className="min-w-[140px]"
@@ -520,15 +496,13 @@ export function AuthView({
                 </div>
               </div>
               <div>
-                <label htmlFor="register-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  Password
-                </label>
+                <label htmlFor="register-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{t("password")}</label>
                 <PasswordInputWithGenerator
                   id="register-password"
                   value={password}
                   onChange={setPassword}
                   minLength={6}
-                  placeholder="At least 6 characters"
+                  placeholder={t("atLeast6Characters")}
                 />
               </div>
               <button
@@ -536,10 +510,9 @@ export function AuthView({
                 disabled={loading}
                 className="w-full h-9 rounded-full sl-btn-primary text-sm font-medium flex items-center justify-center cursor-pointer"
               >
-                {loading ? "Creating..." : "Create mailbox"}
+                {loading ? t("creating") : t("createMailbox")}
               </button>
-              <p className="text-center text-xs text-[var(--env-muted)]">
-                Already set up?{" "}
+              <p className="text-center text-xs text-[var(--env-muted)]">{t("alreadySetUp")}{" "}
                 <button
                   type="button"
                   onClick={() => {
@@ -547,9 +520,7 @@ export function AuthView({
                     setError("");
                   }}
                   className="font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
-                >
-                  Sign in
-                </button>
+                >{t("signIn")}</button>
               </p>
             </form>
           )}
@@ -563,26 +534,21 @@ export function AuthView({
                 style={{ borderColor: "var(--env-card-border)" }}
                 className="w-full h-9 rounded-full border text-xs font-medium hover:bg-[var(--env-row-hover)] flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Terminal className="h-3.5 w-3.5 text-[var(--env-muted)]" />
-                Open demo inbox
-              </button>
+                <Terminal className="h-3.5 w-3.5 text-[var(--env-muted)]" />{t("openDemoInbox")}</button>
             </div>
           )}
         </div>
         {mode === "login" && !companyBranding && (
-          <p className="mt-4 text-xs text-[var(--env-muted)]">
-            New to Zinq?{" "}
-            <Link href="/signup" className="font-medium text-[var(--env-accent-ink)] hover:underline">
-              Start a free trial
-            </Link>
+          <p className="mt-4 text-xs text-[var(--env-muted)]">{t("newToZinq")}{" "}
+            <Link href="/signup" className="font-medium text-[var(--env-accent-ink)] hover:underline">{t("startAFreeTrial")}</Link>
           </p>
         )}
         <footer className="mt-6 flex items-center gap-4 text-xs text-[var(--env-muted)]">
-          <Link href="/privacy" className="hover:underline">Privacy</Link>
+          <Link href="/privacy" className="hover:underline">{t("privacy")}</Link>
           <span aria-hidden className="opacity-40">/</span>
-          <Link href="/terms" className="hover:underline">Terms</Link>
+          <Link href="/terms" className="hover:underline">{t("terms")}</Link>
           <span aria-hidden className="opacity-40">/</span>
-          <Link href="/security" className="hover:underline">Security</Link>
+          <Link href="/security" className="hover:underline">{t("security")}</Link>
         </footer>
       </main>
     </div>

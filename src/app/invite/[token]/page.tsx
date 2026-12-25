@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import QRCode from "qrcode";
@@ -22,6 +23,7 @@ interface TotpSetup {
 }
 
 export default function AcceptInvitePage() {
+  const t = useTranslations("auth");
   const params = useParams<{ token: string }>();
   const router = useRouter();
   const token = typeof params?.token === "string" ? params.token : "";
@@ -31,7 +33,7 @@ export default function AcceptInvitePage() {
   const [branding, setBranding] = useState<CompanyBranding | null>(null);
   const [totp, setTotp] = useState<TotpSetup | null>(null);
   const [qrUrl, setQrUrl] = useState("");
-  const [error, setError] = useState(token ? "" : "Missing invitation link.");
+  const [error, setError] = useState(() => (token ? "" : t("missingInvitationLink")));
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -48,7 +50,7 @@ export default function AcceptInvitePage() {
         const data = await res.json();
         if (!active) return;
         if (!res.ok) {
-          setError(data.error || "This invitation is invalid or has expired.");
+          setError(data.error || t("thisInvitationIsInvalidOr"));
           return;
         }
         setInvite(data.invite);
@@ -61,7 +63,7 @@ export default function AcceptInvitePage() {
         }
       })
       .catch(() => {
-        if (active) setError("Could not load invitation.");
+        if (active) setError(t("couldNotLoadInvitation"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -75,15 +77,15 @@ export default function AcceptInvitePage() {
     e.preventDefault();
     setError("");
     if (password.length < 10) {
-      setError("Password must be at least 10 characters.");
+      setError(t("passwordMustBeAtLeast2"));
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(t("passwordsDoNotMatch2"));
       return;
     }
     if (enable2fa && !/^\d{6}$/.test(totpCode.trim())) {
-      setError("Enter the 6-digit code from your authenticator app.");
+      setError(t("enterThe6DigitCode"));
       return;
     }
 
@@ -102,7 +104,7 @@ export default function AcceptInvitePage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Could not activate mailbox.");
+        setError(data.error || t("couldNotActivateMailbox"));
         return;
       }
       if (Array.isArray(data.recoveryCodes) && data.recoveryCodes.length > 0) {
@@ -111,7 +113,7 @@ export default function AcceptInvitePage() {
       }
       router.push("/");
     } catch {
-      setError("Network error while activating mailbox.");
+      setError(t("networkErrorWhileActivatingMailbox"));
     } finally {
       setSubmitting(false);
     }
@@ -125,22 +127,18 @@ export default function AcceptInvitePage() {
             <CompanyLogo branding={branding} />
           ) : (
             <>
-              <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-7 dark:hidden" />
-              <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-7 hidden dark:block" />
+              <img src="/zinq-logo.svg" alt={t("zinqMail")} className="h-7 dark:hidden" />
+              <img src="/zinq-logo-dark.svg" alt={t("zinqMail")} className="h-7 hidden dark:block" />
             </>
           )}
         </div>
 
         {loading ? (
-          <p className="text-[14px] text-[var(--env-muted)]">
-            Checking invitation...
-          </p>
+          <p className="text-[14px] text-[var(--env-muted)]">{t("checkingInvitation")}</p>
         ) : recoveryCodes ? (
           <div className="space-y-4">
-            <h1 className="text-[18px] font-semibold">Save your recovery codes</h1>
-            <p className="text-[13.5px] text-[var(--env-muted)]">
-              Your mailbox is active with two-factor authentication. Keep these single-use backup codes in a safe place.
-            </p>
+            <h1 className="text-[18px] font-semibold">{t("saveYourRecoveryCodes")}</h1>
+            <p className="text-[13.5px] text-[var(--env-muted)]">{t("yourMailboxIsActiveWith")}</p>
             <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[var(--env-canvas-bg)] border border-[var(--env-card-border)] font-mono text-[13px]">
               {recoveryCodes.map((c) => (
                 <div key={c}>{c}</div>
@@ -150,29 +148,22 @@ export default function AcceptInvitePage() {
               type="button"
               onClick={() => router.push("/")}
               className="w-full h-9 rounded-full text-[14px] font-medium transition cursor-pointer sl-btn-primary"
-            >
-              Open inbox
-            </button>
+            >{t("openInbox")}</button>
           </div>
         ) : !invite ? (
           <div className="space-y-4">
-            <h1 className="text-[18px] font-semibold">Invitation unavailable</h1>
+            <h1 className="text-[18px] font-semibold">{t("invitationUnavailable")}</h1>
             <p className="text-[14px] text-[var(--env-danger)]">
-              {error || "This invitation is invalid or has expired."}
+              {error || t("thisInvitationIsInvalidOr")}
             </p>
-            <p className="text-[13px] text-[var(--env-muted)]">
-              Ask your administrator to send a new invitation.
-            </p>
+            <p className="text-[13px] text-[var(--env-muted)]">{t("askYourAdministratorToSend")}</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} data-form-type="register" className="space-y-4">
             <AccountNameField email={invite.email} />
             <div>
-              <h1 className="text-[18px] font-semibold tracking-[-0.01em]">
-                Activate your mailbox
-              </h1>
-              <p className="mt-1 text-[13.5px] text-[var(--env-muted)]">
-                You have been invited to {invite.orgName} as{" "}
+              <h1 className="text-[18px] font-semibold tracking-[-0.01em]">{t("activateYourMailbox")}</h1>
+              <p className="mt-1 text-[13.5px] text-[var(--env-muted)]">{t("youHaveBeenInvitedTo", { orgName: invite.orgName })}{" "}
                 <span className="font-medium text-[var(--env-text)]">
                   {invite.email}
                 </span>
@@ -187,9 +178,7 @@ export default function AcceptInvitePage() {
             )}
 
             <div>
-              <label htmlFor="invite-password" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
-                Password
-              </label>
+              <label htmlFor="invite-password" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">{t("password")}</label>
               <input
                 type="password"
                 required
@@ -201,15 +190,13 @@ export default function AcceptInvitePage() {
                 data-form-type="password,new"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 10 characters"
+                placeholder={t("atLeast10Characters")}
                 className="w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
               />
             </div>
 
             <div>
-              <label htmlFor="invite-confirm" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">
-                Confirm password
-              </label>
+              <label htmlFor="invite-confirm" className="block text-[13px] font-medium text-[var(--env-muted)] mb-1">{t("confirmPassword")}</label>
               <input
                 type="password"
                 required
@@ -220,7 +207,7 @@ export default function AcceptInvitePage() {
                 data-form-type="password,confirmation"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Repeat your password"
+                placeholder={t("repeatYourPassword")}
                 className="w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] text-[14px] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
               />
             </div>
@@ -232,22 +219,17 @@ export default function AcceptInvitePage() {
                   checked={enable2fa}
                   onChange={(e) => setEnable2fa(e.target.checked)}
                   className="rounded border-[var(--env-card-border)]"
-                />
-                Set up two-factor authentication now (optional)
-              </label>
+                />{t("setUpTwoFactorAuthentication")}</label>
 
               {enable2fa && totp && (
                 <div className="mt-3 p-3.5 rounded-xl bg-[var(--env-canvas-bg)] border border-[var(--env-card-border)] space-y-3">
-                  <p className="text-[12.5px] text-[var(--env-muted)]">
-                    Scan this code with your authenticator app, then enter the 6-digit code below.
-                  </p>
+                  <p className="text-[12.5px] text-[var(--env-muted)]">{t("scanThisCodeWithYour")}</p>
                   {qrUrl && (
                     <div className="flex justify-center">
-                      <img src={qrUrl} alt="2FA QR code" className="w-36 h-36 rounded-lg bg-[var(--env-card-bg)] p-1.5" />
+                      <img src={qrUrl} alt={t("n2faQrCode")} className="w-36 h-36 rounded-lg bg-[var(--env-card-bg)] p-1.5" />
                     </div>
                   )}
-                  <div className="text-[12px] text-[var(--env-muted)]">
-                    Manual key:{" "}
+                  <div className="text-[12px] text-[var(--env-muted)]">{t("manualKey")}{" "}
                     <code className="font-mono text-[var(--env-text)] select-all">
                       {totp.secret}
                     </code>
@@ -259,10 +241,10 @@ export default function AcceptInvitePage() {
                     name="code"
                     autoComplete="one-time-code"
                     data-form-type="otp,code"
-                    aria-label="6-digit code"
+                    aria-label={t("n6DigitCode")}
                     value={totpCode}
                     onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
-                    placeholder="6-digit code"
+                    placeholder={t("n6DigitCode")}
                     className="w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[14px] font-mono focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
                   />
                 </div>
@@ -274,7 +256,7 @@ export default function AcceptInvitePage() {
               disabled={submitting}
               className="w-full h-9 rounded-full text-[14px] font-medium transition disabled:opacity-50 cursor-pointer sl-btn-primary"
             >
-              {submitting ? "Activating..." : "Activate mailbox"}
+              {submitting ? t("activating") : t("activateMailbox")}
             </button>
           </form>
         )}

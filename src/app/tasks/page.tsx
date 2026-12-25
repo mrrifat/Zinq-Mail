@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { showWallDay, toShown, useDateDisplay } from "@/lib/date-display";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -33,6 +34,7 @@ function dueLabel(due: string, today: string) {
 }
 
 export default function TasksPage() {
+  const tr = useTranslations("webmail");
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [title, setTitle] = useState("");
@@ -77,7 +79,7 @@ export default function TasksPage() {
     });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setError(data?.error || "Could not add the task.");
+    if (!res.ok) return setError(data?.error || tr("couldNotAddTheTask2"));
     setTasks((prev) => [data.task as Task, ...(prev || [])]);
     setTitle("");
     setDue("");
@@ -95,7 +97,7 @@ export default function TasksPage() {
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       setTasks(before);
-      setError(data?.error || "Could not save the change.");
+      setError(data?.error || tr("couldNotSaveTheChange"));
     }
   }
 
@@ -103,7 +105,7 @@ export default function TasksPage() {
     setError("");
     const res = await sendRequest(`/api/tasks?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) setTasks((prev) => (prev || []).filter((t) => t.id !== id));
-    else setError("Could not delete the task.");
+    else setError(tr("couldNotDeleteTheTask"));
   }
 
   const fieldCls =
@@ -117,7 +119,7 @@ export default function TasksPage() {
           type="button"
           role="checkbox"
           aria-checked={t.done}
-          aria-label={t.done ? `Mark "${t.title}" as not done` : `Mark "${t.title}" as done`}
+          aria-label={t.done ? tr("markTitleAsNotDone", { title: t.title }) : tr("markTitleAsDone", { title: t.title })}
           onClick={() => void patch(t.id, { done: !t.done })}
           className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer ${
             t.done
@@ -133,7 +135,7 @@ export default function TasksPage() {
             {t.dueDate && (
               <span className={`inline-flex items-center gap-1 ${overdue ? "text-red-600 dark:text-red-400" : ""}`}>
                 <CalendarDays className="h-3.5 w-3.5" />
-                {overdue ? `Was due ${dueLabel(t.dueDate, today).toLowerCase()}` : dueLabel(t.dueDate, today)}
+                {overdue ? tr("wasDueLabel", { label: dueLabel(t.dueDate, today).toLowerCase() }) : dueLabel(t.dueDate, today)}
               </span>
             )}
             {t.messageId && (
@@ -142,7 +144,7 @@ export default function TasksPage() {
                 className="inline-flex min-w-0 items-center gap-1 hover:text-[var(--env-accent-ink)]"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Open the email: {t.messageSubject || "(No subject)"}</span>
+                <span className="truncate">{tr("openTheEmail")}{" "}{t.messageSubject || tr("noSubject")}</span>
               </Link>
             )}
           </div>
@@ -150,7 +152,7 @@ export default function TasksPage() {
         {!t.done && (
           <input
             type="date"
-            aria-label={`Due date for "${t.title}"`}
+            aria-label={tr("dueDateForTitle", { title: t.title })}
             value={t.dueDate}
             onChange={(e) => void patch(t.id, { dueDate: e.target.value })}
             className="hidden h-8 rounded-lg border border-[var(--env-card-border)] bg-transparent px-2 text-xs text-[var(--env-muted)] sm:block"
@@ -158,7 +160,7 @@ export default function TasksPage() {
         )}
         <button
           type="button"
-          aria-label={`Delete "${t.title}"`}
+          aria-label={tr("deleteTitle", { title: t.title })}
           onClick={() => void remove(t.id)}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-red-600 cursor-pointer"
         >
@@ -176,76 +178,61 @@ export default function TasksPage() {
           style={{ borderColor: "var(--env-card-border)" }}
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium hover:bg-[var(--env-row-hover)] zinq-press"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Mail
-        </Link>
+          <ArrowLeft className="h-3.5 w-3.5" />{tr("mail")}</Link>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/zinq-mark.svg" alt="" className="h-5 w-5 shrink-0 rounded-lg" />
-        <h1 className="text-sm font-semibold tracking-[-0.01em]">Tasks</h1>
-        <Link href="/calendar" className="ml-auto text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]">
-          Calendar
-        </Link>
+        <h1 className="text-sm font-semibold tracking-[-0.01em]">{tr("tasks")}</h1>
+        <Link href="/calendar" className="ml-auto text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)]">{tr("calendar")}</Link>
       </header>
 
       <main className="mx-auto max-w-3xl space-y-4 px-3 pb-10 pt-2 sm:px-6">
         {signedOut ? (
           <div className="rounded-3xl bg-[var(--env-card-bg)] p-8 text-center text-sm sl-shadow-soft">
-            <p className="text-[var(--env-muted)]">Sign in to see your tasks.</p>
-            <Link href="/" className="mt-3 inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold sl-btn-primary">
-              Sign in
-            </Link>
+            <p className="text-[var(--env-muted)]">{tr("signInToSeeYour")}</p>
+            <Link href="/" className="mt-3 inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold sl-btn-primary">{tr("signIn")}</Link>
           </div>
         ) : (
           <>
             <form onSubmit={add} className="flex flex-wrap items-center gap-2 rounded-3xl bg-[var(--env-card-bg)] p-3 sl-shadow-soft">
-              <label htmlFor="task-title" className="sr-only">
-                New task
-              </label>
+              <label htmlFor="task-title" className="sr-only">{tr("newTask")}</label>
               <input
                 id="task-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Add a task"
+                placeholder={tr("addATask")}
                 maxLength={200}
                 className={`${fieldCls} min-w-[180px] flex-1`}
               />
-              <label htmlFor="task-due" className="sr-only">
-                Due date
-              </label>
+              <label htmlFor="task-due" className="sr-only">{tr("dueDate")}</label>
               <input id="task-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} className={`${fieldCls} w-[150px]`} />
               <button
                 type="submit"
                 disabled={busy || !title.trim()}
                 className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold sl-btn-primary disabled:opacity-50"
               >
-                <Plus className="h-4 w-4" />
-                Add
-              </button>
+                <Plus className="h-4 w-4" />{tr("add")}</button>
             </form>
             {error && <p className="px-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
 
-            <section aria-label="Open tasks" className="overflow-hidden rounded-3xl bg-[var(--env-card-bg)] sl-shadow-soft">
+            <section aria-label={tr("openTasks")} className="overflow-hidden rounded-3xl bg-[var(--env-card-bg)] sl-shadow-soft">
               {tasks === null ? (
-                <p className="p-8 text-center text-xs text-[var(--env-muted)]">Loading tasks...</p>
+                <p className="p-8 text-center text-xs text-[var(--env-muted)]">{tr("loadingTasks")}</p>
               ) : open.length === 0 ? (
-                <p className="p-8 text-center text-sm text-[var(--env-muted)]">
-                  Nothing to do. Add a task above, or open an email and choose More, then Add to tasks.
-                </p>
+                <p className="p-8 text-center text-sm text-[var(--env-muted)]">{tr("nothingToDoAddA")}</p>
               ) : (
                 <ul className="divide-y divide-[var(--env-border-subtle)]">{open.map(row)}</ul>
               )}
             </section>
 
             {done.length > 0 && (
-              <section aria-label="Finished tasks">
+              <section aria-label={tr("finishedTasks")}>
                 <button
                   type="button"
                   aria-expanded={showDone}
                   onClick={() => setShowDone((v) => !v)}
                   className="px-2 py-1 text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer"
                 >
-                  {showDone ? "Hide" : "Show"} finished ({done.length})
-                </button>
+                  {showDone ? tr("hide") : tr("show")}{" "}{tr("finishedLength", { length: done.length })}</button>
                 {showDone && (
                   <ul className="mt-2 divide-y divide-[var(--env-border-subtle)] overflow-hidden rounded-3xl bg-[var(--env-card-bg)] sl-shadow-soft">
                     {done.map(row)}

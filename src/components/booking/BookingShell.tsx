@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { SITE_URL } from "@/lib/marketing/site";
 import { CompanyLogo } from "@/components/CompanyLogo";
@@ -24,6 +25,7 @@ export function BookingShell({
   ready: boolean;
   children: React.ReactNode;
 }) {
+  const t = useTranslations("booking");
   const [dark, setDark] = useState(false);
   useEffect(() => {
     applyZinqTheme(resolveActiveTheme(), { persist: false });
@@ -54,7 +56,7 @@ export function BookingShell({
         {branding?.logoUrl ? (
           <CompanyLogo branding={branding} />
         ) : ready && !hideZinq ? (
-          <a href={SITE_URL} className="inline-block rounded-md" aria-label="Zinq Mail home">
+          <a href={SITE_URL} className="inline-block rounded-md" aria-label={t("homeAria")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/zinq-logo.svg" alt="Zinq Mail" width={296} height={72} className="h-6 w-auto dark:hidden" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -70,11 +72,13 @@ export function BookingShell({
 
         {ready && !hideZinq && (
           <p className="px-1 pt-2 text-center text-xs text-[var(--env-muted)]">
-            Scheduling by{" "}
-            <a href={SITE_URL} className="font-medium text-[var(--env-text)] underline-offset-2 hover:underline">
-              Zinq Mail
-            </a>
-            , private email with a calendar and your own booking page.
+            {t.rich("schedulingBy", {
+              brand: (chunks) => (
+                <a href={SITE_URL} className="font-medium text-[var(--env-text)] underline-offset-2 hover:underline">
+                  {chunks}
+                </a>
+              ),
+            })}
           </p>
         )}
       </main>
@@ -87,12 +91,15 @@ const dayKey = (iso: string) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-export const fmtLong = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+export const fmtTime = (iso: string, locale?: string) =>
+  new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+export const fmtLong = (iso: string, locale?: string) =>
+  new Date(iso).toLocaleString(locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 /** Days, then times on the chosen day, in the visitor's own time zone. */
 export function SlotPicker({ slots, slot, onPick }: { slots: string[]; slot: string; onPick: (iso: string) => void }) {
+  const t = useTranslations("booking");
+  const locale = useLocale();
   const days = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const s of slots) {
@@ -106,7 +113,7 @@ export function SlotPicker({ slots, slot, onPick }: { slots: string[]; slot: str
 
   return (
     <>
-      <h2 className="text-sm font-semibold">Pick a day</h2>
+      <h2 className="text-sm font-semibold">{t("pickDay")}</h2>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
         {[...days.keys()].map((k) => {
           const d = new Date(`${k}T12:00:00`);
@@ -124,15 +131,15 @@ export function SlotPicker({ slots, slot, onPick }: { slots: string[]; slot: str
                 on ? "border-transparent bg-[var(--env-accent)] font-semibold text-[var(--env-on-accent)]" : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
               }`}
             >
-              <span>{d.toLocaleDateString(undefined, { weekday: "short" })}</span>
+              <span>{d.toLocaleDateString(locale, { weekday: "short" })}</span>
               <span className="text-base font-semibold">{d.getDate()}</span>
-              <span className={on ? "" : "text-[var(--env-muted)]"}>{d.toLocaleDateString(undefined, { month: "short" })}</span>
+              <span className={on ? "" : "text-[var(--env-muted)]"}>{d.toLocaleDateString(locale, { month: "short" })}</span>
             </button>
           );
         })}
       </div>
 
-      <h2 className="mt-5 text-sm font-semibold">Pick a time</h2>
+      <h2 className="mt-5 text-sm font-semibold">{t("pickTime")}</h2>
       <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
         {(days.get(day) || []).map((s) => (
           <button
@@ -144,7 +151,7 @@ export function SlotPicker({ slots, slot, onPick }: { slots: string[]; slot: str
               s === slot ? "border-transparent bg-[var(--env-accent)] font-semibold text-[var(--env-on-accent)]" : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
             }`}
           >
-            {fmtTime(s)}
+            {fmtTime(s, locale)}
           </button>
         ))}
       </div>

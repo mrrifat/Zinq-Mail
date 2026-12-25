@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -8,6 +9,7 @@ import { applyZinqTheme, isThemeDark, resolveActiveTheme } from "@/lib/themes";
 import { PasswordInputWithGenerator } from "@/components/PasswordInputWithGenerator";
 
 function ForgotPasswordInner() {
+  const tr = useTranslations("auth");
   const params = useSearchParams();
   const token = params.get("token") || "";
 
@@ -42,7 +44,7 @@ function ForgotPasswordInner() {
         body: JSON.stringify({ mode: "email", email }),
       });
       const data = await res.json();
-      if (!res.ok) return setError(data.error || "Request failed");
+      if (!res.ok) return setError(data.error || tr("requestFailed"));
       setDoneMsg(data.message);
     } finally {
       setLoading(false);
@@ -61,10 +63,10 @@ function ForgotPasswordInner() {
         body: JSON.stringify({ mode: "address", email: recoveryEmail }),
       });
       const data = await res.json();
-      if (!res.ok) return setError(data.error || "Request failed");
+      if (!res.ok) return setError(data.error || tr("requestFailed"));
       setDoneMsg(data.message);
     } catch {
-      setError("Couldn't reach Zinq Mail. Check your connection and try again.");
+      setError(tr("couldnTReachZinqMail"));
     } finally {
       setLoading(false);
     }
@@ -88,7 +90,7 @@ function ForgotPasswordInner() {
         body: JSON.stringify({ mode: "phrase", email, phrase, newPassword }),
       });
       const data = await res.json();
-      if (!res.ok) return setError(data.error || "Reset failed");
+      if (!res.ok) return setError(data.error || tr("resetFailed"));
       setDoneMsg(data.message);
     } finally {
       setLoading(false);
@@ -107,7 +109,7 @@ function ForgotPasswordInner() {
         body: JSON.stringify({ mode: "token", token, newPassword }),
       });
       const data = await res.json();
-      if (!res.ok) return setError(data.error || "Reset failed");
+      if (!res.ok) return setError(data.error || tr("resetFailed"));
       setDoneMsg(data.message);
     } finally {
       setLoading(false);
@@ -119,9 +121,7 @@ function ForgotPasswordInner() {
       type="button"
       onClick={() => switchMethod("address")}
       className="text-xs font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
-    >
-      Forgot your address?
-    </button>
+    >{tr("forgotYourAddress")}</button>
   );
 
   return (
@@ -133,7 +133,7 @@ function ForgotPasswordInner() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={isDark ? "/zinq-logo-dark.svg" : "/zinq-logo.svg"}
-          alt="Zinq Mail"
+          alt={tr("zinqMail")}
           className="h-6 w-auto"
         />
         <Link
@@ -141,9 +141,7 @@ function ForgotPasswordInner() {
           style={{ borderColor: "var(--env-card-border)" }}
           className="h-8 px-3 rounded-full border text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)]"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to sign in
-        </Link>
+          <ArrowLeft className="h-3.5 w-3.5" />{tr("backToSignIn")}</Link>
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-8">
@@ -156,14 +154,14 @@ function ForgotPasswordInner() {
         >
           <div>
             <h1 className="text-xl font-semibold tracking-[-0.015em]">
-              {token ? "Set a new password" : method === "address" ? "Find your address" : "Recover your account"}
+              {token ? tr("setANewPassword") : method === "address" ? tr("findYourAddress") : tr("recoverYourAccount")}
             </h1>
             <p className="mt-1 text-[13px] text-[var(--env-muted)]">
               {token
-                ? "Choose a strong new password for your mailbox."
+                ? tr("chooseAStrongNewPassword")
                 : method === "address"
-                ? "We'll email you a list of the Zinq Mail accounts that use your recovery email."
-                : "Reset via your recovery email or 12-word recovery phrase."}
+                ? tr("weLlEmailYouA")
+                : tr("resetViaYourRecoveryEmail")}
             </p>
           </div>
 
@@ -183,9 +181,7 @@ function ForgotPasswordInner() {
                   method === "email" ? "font-semibold shadow-2xs" : "text-[var(--env-muted)]"
                 }`}
               >
-                <Mail className="h-3.5 w-3.5" />
-                Recovery Email
-              </button>
+                <Mail className="h-3.5 w-3.5" />{tr("recoveryEmail")}</button>
               <button
                 type="button"
                 onClick={() => switchMethod("phrase")}
@@ -194,9 +190,7 @@ function ForgotPasswordInner() {
                   method === "phrase" ? "font-semibold shadow-2xs" : "text-[var(--env-muted)]"
                 }`}
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Recovery Phrase
-              </button>
+                <ShieldCheck className="h-3.5 w-3.5" />{tr("recoveryPhrase")}</button>
             </div>
           )}
 
@@ -215,23 +209,19 @@ function ForgotPasswordInner() {
               <Link
                 href="/"
                 className="w-full h-10 rounded-full sl-btn-primary text-sm font-semibold flex items-center justify-center"
-              >
-                Return to Sign In
-              </Link>
+              >{tr("returnToSignIn")}</Link>
             </div>
           ) : token ? (
             <form onSubmit={handleTokenReset} data-form-type="change_password" className="space-y-4">
               <div>
-                <label htmlFor="reset-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  New password
-                </label>
+                <label htmlFor="reset-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{tr("newPassword")}</label>
                 <PasswordInputWithGenerator
                   id="reset-password"
                   name="new-password"
                   value={newPassword}
                   onChange={setNewPassword}
                   minLength={8}
-                  placeholder="Min 8 characters"
+                  placeholder={tr("min8Characters")}
                 />
               </div>
               <button
@@ -239,15 +229,13 @@ function ForgotPasswordInner() {
                 disabled={loading}
                 className="w-full h-10 rounded-full sl-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
-                {loading ? "Updating…" : "Reset Password"}
+                {loading ? tr("updating") : tr("resetPassword")}
               </button>
             </form>
           ) : method === "address" ? (
             <form onSubmit={handleAddressRequest} data-form-type="other" className="space-y-4">
               <div>
-                <label htmlFor="recovery-email" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  Your recovery email
-                </label>
+                <label htmlFor="recovery-email" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{tr("yourRecoveryEmail")}</label>
                 <input
                   type="email"
                   required
@@ -268,23 +256,19 @@ function ForgotPasswordInner() {
                 disabled={loading}
                 className="w-full h-10 rounded-full sl-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
-                {loading ? "Sending…" : "Email my addresses"}
+                {loading ? tr("sending") : tr("emailMyAddresses")}
               </button>
               <button
                 type="button"
                 onClick={() => switchMethod("email")}
                 className="w-full text-xs font-medium text-[var(--env-muted)] hover:underline cursor-pointer"
-              >
-                Back to password reset
-              </button>
+              >{tr("backToPasswordReset")}</button>
             </form>
           ) : method === "email" ? (
             <form onSubmit={handleEmailRequest} data-form-type="forgot_password" className="space-y-4">
               <div>
                 <div className="flex items-center justify-between gap-3 mb-1">
-                  <label htmlFor="reset-email" className="text-xs font-medium text-[var(--env-muted)]">
-                    Your Zinq Mail address
-                  </label>
+                  <label htmlFor="reset-email" className="text-xs font-medium text-[var(--env-muted)]">{tr("yourZinqMailAddress")}</label>
                   {forgotAddressLink}
                 </div>
                 <input
@@ -302,24 +286,20 @@ function ForgotPasswordInner() {
                   className="w-full px-3.5 py-2.5 rounded-xl border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
                 />
               </div>
-              <p className="text-[12px] text-[var(--env-muted)]">
-                We will send a reset link to the recovery email address configured in your Security settings.
-              </p>
+              <p className="text-[12px] text-[var(--env-muted)]">{tr("weWillSendAReset")}</p>
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full h-10 rounded-full sl-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
-                {loading ? "Sending…" : "Send Reset Link"}
+                {loading ? tr("sending") : tr("sendResetLink")}
               </button>
             </form>
           ) : (
             <form onSubmit={handlePhraseReset} data-form-type="change_password" className="space-y-4">
               <div>
                 <div className="flex items-center justify-between gap-3 mb-1">
-                  <label htmlFor="reset-email" className="text-xs font-medium text-[var(--env-muted)]">
-                    Your Zinq Mail address
-                  </label>
+                  <label htmlFor="reset-email" className="text-xs font-medium text-[var(--env-muted)]">{tr("yourZinqMailAddress")}</label>
                   {forgotAddressLink}
                 </div>
                 <input
@@ -338,9 +318,7 @@ function ForgotPasswordInner() {
                 />
               </div>
               <div>
-                <label htmlFor="reset-phrase" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  12-word recovery phrase
-                </label>
+                <label htmlFor="reset-phrase" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{tr("n12WordRecoveryPhrase")}</label>
                 <textarea
                   required
                   rows={3}
@@ -350,22 +328,20 @@ function ForgotPasswordInner() {
                   data-form-type="other"
                   value={phrase}
                   onChange={(e) => setPhrase(e.target.value)}
-                  placeholder="word1 word2 word3 ... word12"
+                  placeholder={tr("word1Word2Word3Word12")}
                   style={{ borderColor: "var(--env-card-border)" }}
                   className="w-full px-3.5 py-2.5 rounded-xl border bg-transparent text-xs font-mono resize-none focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
                 />
               </div>
               <div>
-                <label htmlFor="reset-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">
-                  New password
-                </label>
+                <label htmlFor="reset-password" className="block text-xs font-medium text-[var(--env-muted)] mb-1">{tr("newPassword")}</label>
                 <PasswordInputWithGenerator
                   id="reset-password"
                   name="new-password"
                   value={newPassword}
                   onChange={setNewPassword}
                   minLength={8}
-                  placeholder="Min 8 characters"
+                  placeholder={tr("min8Characters")}
                 />
               </div>
               <button
@@ -373,7 +349,7 @@ function ForgotPasswordInner() {
                 disabled={loading}
                 className="w-full h-10 rounded-full sl-btn-primary text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
-                {loading ? "Resetting…" : "Reset Password with Phrase"}
+                {loading ? tr("resetting") : tr("resetPasswordWithPhrase")}
               </button>
             </form>
           )}

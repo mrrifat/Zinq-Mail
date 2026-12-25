@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useState } from "react";
 import { ZinqSelect } from "./ZinqSelect";
 import { Eye, MessageSquare, Trash2, UserCheck } from "lucide-react";
@@ -25,6 +26,7 @@ export function SharedCollabBar({
   initialCollab: SharedThreadCollab;
   onChange: (next: SharedThreadCollab) => void;
 }) {
+  const t = useTranslations("webmail");
   const [saving, setSaving] = useState(false);
   const [viewers, setViewers] = useState<SharedThreadViewer[]>([]);
 
@@ -61,7 +63,7 @@ export function SharedCollabBar({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch),
       });
-      if (await requestFailed(res, "The change was not saved. Please try again.")) return;
+      if (await requestFailed(res, t("changeNotSaved"))) return;
       if (res.ok) {
         const data = (await res.json()) as { collab?: SharedThreadCollab };
         if (data.collab) onChange(data.collab);
@@ -81,7 +83,7 @@ export function SharedCollabBar({
     >
       <div className="flex flex-wrap items-center gap-2 font-medium">
         <UserCheck className="h-4 w-4 text-[var(--env-accent)]" />
-        <span>Shared Inbox</span>
+        <span>{t("sharedInbox2")}</span>
         {viewers.length > 0 && (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[12px] font-medium text-amber-700 dark:text-amber-300">
             <Eye className="h-3 w-3" />
@@ -93,9 +95,9 @@ export function SharedCollabBar({
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
         <label className="flex items-center gap-1.5">
-          <span className="text-[12px] text-[var(--env-muted)]">Status</span>
+          <span className="text-[12px] text-[var(--env-muted)]">{t("status")}</span>
           <ZinqSelect
-            aria-label="Shared thread status"
+            aria-label={t("sharedThreadStatus")}
             size="xs"
             disabled={saving}
             className="min-w-[110px]"
@@ -111,11 +113,9 @@ export function SharedCollabBar({
         </label>
 
         <label className="flex items-center gap-1.5">
-          <span className="text-[12px] text-[var(--env-muted)]">
-            Assignee
-          </span>
+          <span className="text-[12px] text-[var(--env-muted)]">{t("assignee")}</span>
           <ZinqSelect
-            aria-label="Shared thread assignee"
+            aria-label={t("sharedThreadAssignee")}
             size="xs"
             disabled={saving}
             className="min-w-[140px]"
@@ -124,7 +124,7 @@ export function SharedCollabBar({
               void updateState({ assigneeUserId: v })
             }
             options={[
-              { value: "", label: "Unassigned" },
+              { value: "", label: t("unassigned") },
               ...initialCollab.members.map((m) => ({
                 value: m.id,
                 label: m.name || m.email,
@@ -148,6 +148,7 @@ export function SharedInternalNotes({
   collab: SharedThreadCollab;
   onChange: (next: SharedThreadCollab) => void;
 }) {
+  const t = useTranslations("webmail");
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -161,7 +162,7 @@ export function SharedInternalNotes({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body: body.trim() }),
       });
-      if (await requestFailed(res, "The note was not saved. Please try again.")) return;
+      if (await requestFailed(res, t("noteNotSaved"))) return;
       if (res.ok) {
         const data = await res.json();
         if (data.note) {
@@ -182,7 +183,7 @@ export function SharedInternalNotes({
       `/api/messages/${messageId}/shared-collab?noteId=${encodeURIComponent(noteId)}`,
       { method: "DELETE" }
     );
-    if (await requestFailed(res, "The note was not deleted. Please try again.")) return;
+    if (await requestFailed(res, t("noteNotDeleted"))) return;
     if (res.ok) {
       onChange({
         ...collab,
@@ -202,10 +203,8 @@ export function SharedInternalNotes({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[12.5px] font-semibold">
           <MessageSquare className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-          <span>Internal team notes</span>
-          <span className="rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 px-2 py-0.5 text-[12px] font-medium">
-            Never sent to customer
-          </span>
+          <span>{t("internalTeamNotes")}</span>
+          <span className="rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 px-2 py-0.5 text-[12px] font-medium">{t("neverSentToCustomer")}</span>
         </div>
       </div>
 
@@ -230,7 +229,7 @@ export function SharedInternalNotes({
                 <button
                   type="button"
                   onClick={() => void removeNote(n.id)}
-                  aria-label="Delete internal note"
+                  aria-label={t("deleteInternalNote")}
                   className="p-1 rounded text-[var(--env-muted)] hover:text-red-600 cursor-pointer shrink-0"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -246,7 +245,7 @@ export function SharedInternalNotes({
           type="text"
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder="Add an internal note for your team..."
+          placeholder={t("addAnInternalNoteFor")}
           style={{
             backgroundColor: "var(--env-card-bg)",
             borderColor: "var(--env-card-border)",
@@ -261,9 +260,7 @@ export function SharedInternalNotes({
             color: "var(--env-on-accent)",
           }}
           className="h-8 px-3 rounded-full text-[12px] font-semibold disabled:opacity-50 cursor-pointer"
-        >
-          Add note
-        </button>
+        >{t("addNote")}</button>
       </form>
     </section>
   );

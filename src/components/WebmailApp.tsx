@@ -1466,7 +1466,7 @@ export function WebmailApp({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ warnTrackedLinks: false }),
     }).catch(() => {});
-    showToast("Tracked links will open without asking. Turn this back on in Settings > Privacy.");
+    showToast(t("trackedLinksAllowToast"));
   }
 
   // Saved searches live in the person's preferences.

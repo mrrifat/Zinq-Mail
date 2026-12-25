@@ -534,6 +534,7 @@ function DoorbellCard({
   active: boolean;
   onChange: (next: string[]) => void;
 }) {
+  const t = useTranslations("settings");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
 
@@ -541,11 +542,11 @@ function DoorbellCard({
     e.preventDefault();
     const entry = normalizeDoorbellEntry(draft);
     if (!entry) {
-      setError("Enter an email address or a domain like example.com");
+      setError(t("enterAnEmailAddressOr"));
       return;
     }
     if (senders.length >= DOORBELL_MAX) {
-      setError(`Doorbell holds up to ${DOORBELL_MAX} entries`);
+      setError(t("doorbellHoldsUpToDoorbellmax", { DOORBELLMAX: DOORBELL_MAX }));
       return;
     }
     setError("");
@@ -555,11 +556,11 @@ function DoorbellCard({
 
   return (
     <SettingCard
-      title="Doorbell"
+      title={t("doorbell")}
       description={
         active
-          ? "Only these people can ring you. Everyone else waits quietly in your inbox."
-          : 'The people who can ring you. Choose "Doorbell only" above to mute everyone else.'
+          ? t("onlyThesePeopleCanRing")
+          : t("thePeopleWhoCanRing")
       }
     >
       <div className="py-3.5 first:pt-1 space-y-3">
@@ -567,19 +568,16 @@ function DoorbellCard({
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="name@example.com or example.com"
-            aria-label="Add to Doorbell"
+            placeholder={t("nameExampleComOrExample")}
+            aria-label={t("addToDoorbell")}
             className={`${fieldClass} flex-1 min-w-[220px]`}
           />
           <button type="submit" className={buttonClass("secondary")}>
-            <BellRing /> Add
-          </button>
+            <BellRing />{" "}{t("add")}</button>
         </form>
         {error && <p className="text-[13px] text-red-600 dark:text-red-400">{error}</p>}
         {senders.length === 0 ? (
-          <p className="text-[13px] text-[var(--env-muted)]">
-            No one yet. You can also add someone from the card that opens on their name in an email.
-          </p>
+          <p className="text-[13px] text-[var(--env-muted)]">{t("noOneYetYouCan")}</p>
         ) : (
           <ul className="flex flex-wrap gap-1.5">
             {senders.map((entry) => (
@@ -592,8 +590,8 @@ function DoorbellCard({
                   type="button"
                   onClick={() => onChange(senders.filter((s) => s !== entry))}
                   className="h-5 w-5 rounded-full flex items-center justify-center text-[var(--env-muted)] hover:text-[var(--env-text)] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                  title={`Remove ${entry}`}
-                  aria-label={`Remove ${entry}`}
+                  title={t("removeEntry", { entry })}
+                  aria-label={t("removeEntry", { entry })}
                 >
                   <X className="h-3 w-3" />
                 </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useMemo, useState } from "react";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
 
@@ -31,17 +32,17 @@ export function generateStrongPassword(length = 16): string {
   return chars.join("");
 }
 
-function scorePassword(pw: string): { score: 0 | 1 | 2 | 3 | 4; label: string; color: string } {
-  if (!pw) return { score: 0, label: "", color: "bg-transparent" };
+function scorePassword(pw: string): { score: 0 | 1 | 2 | 3 | 4; labelKey: string; color: string } {
+  if (!pw) return { score: 0, labelKey: "", color: "bg-transparent" };
   let pts = 0;
   if (pw.length >= 8) pts++;
   if (pw.length >= 12) pts++;
   if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) pts++;
   if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) pts++;
-  if (pts <= 1) return { score: 1, label: "Weak", color: "bg-red-500" };
-  if (pts === 2) return { score: 2, label: "Fair", color: "bg-amber-500" };
-  if (pts === 3) return { score: 3, label: "Good", color: "bg-sky-500" };
-  return { score: 4, label: "Strong", color: "bg-emerald-500" };
+  if (pts <= 1) return { score: 1, labelKey: "passwordWeak", color: "bg-red-500" };
+  if (pts === 2) return { score: 2, labelKey: "passwordFair", color: "bg-amber-500" };
+  if (pts === 3) return { score: 3, labelKey: "passwordGood", color: "bg-sky-500" };
+  return { score: 4, labelKey: "passwordStrong", color: "bg-emerald-500" };
 }
 
 interface PasswordInputWithGeneratorProps {
@@ -65,8 +66,8 @@ export function PasswordInputWithGenerator({
   onChange,
   onGenerated,
   minLength = 8,
-  placeholder = "Min 8 characters",
-  ariaLabel = "Password",
+  placeholder,
+  ariaLabel,
   id,
   name = "password",
   purpose = "new",
@@ -74,6 +75,7 @@ export function PasswordInputWithGenerator({
   allowGenerate = true,
   className = "",
 }: PasswordInputWithGeneratorProps) {
+  const t = useTranslations("auth");
   const [visible, setVisible] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -110,8 +112,8 @@ export function PasswordInputWithGenerator({
           minLength={minLength}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          aria-label={ariaLabel}
+          placeholder={placeholder ?? t("min8Characters")}
+          aria-label={ariaLabel ?? t("password")}
           style={{
             backgroundColor: "var(--env-canvas-bg, #F7F8F4)",
             borderColor: "var(--env-card-border, #E3E6DE)",
@@ -127,8 +129,8 @@ export function PasswordInputWithGenerator({
             <button
               type="button"
               onClick={handleCopy}
-              title="Copy password"
-              aria-label="Copy password"
+              title={t("copyPassword")}
+              aria-label={t("copyPassword")}
               className="p-1.5 rounded-xl text-[var(--env-muted,#5A6370)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
@@ -137,8 +139,8 @@ export function PasswordInputWithGenerator({
           <button
             type="button"
             onClick={() => setVisible((v) => !v)}
-            title={visible ? "Hide password" : "Show password"}
-            aria-label={visible ? "Hide password" : "Show password"}
+            title={visible ? t("hidePassword") : t("showPassword")}
+            aria-label={visible ? t("hidePassword") : t("showPassword")}
             className="p-1.5 rounded-xl text-[var(--env-muted,#5A6370)] hover:text-current hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           >
             {visible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -147,10 +149,10 @@ export function PasswordInputWithGenerator({
             <button
               type="button"
               onClick={handleGenerate}
-              title="Generate strong password"
+              title={t("generateStrongPassword")}
               className="ml-0.5 px-2 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[var(--env-text)] hover:bg-black/[0.09] dark:hover:bg-white/[0.12] text-[12px] font-medium inline-flex items-center cursor-pointer"
             >
-              <span>Generate</span>
+              <span>{t("generate")}</span>
             </button>
           )}
         </div>
@@ -171,8 +173,8 @@ export function PasswordInputWithGenerator({
             ))}
           </div>
           <div className="flex items-center justify-between text-[12px] text-[var(--env-muted,#5A6370)]">
-            <span>Strength: <strong className="text-current">{strength.label}</strong></span>
-            <span>8+ chars, upper/lower, number &amp; symbol</span>
+            <span>{t("strength")}{" "}<strong className="text-current">{strength.labelKey ? t(strength.labelKey) : ""}</strong></span>
+            <span>{t("n8CharsUpperLowerNumber")}</span>
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface ContextMenuItem {
@@ -32,6 +33,7 @@ export function RowContextMenu({
   onClose: () => void;
   children?: React.ReactNode;
 }) {
+  const t = useTranslations("webmail");
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -96,7 +98,7 @@ export function RowContextMenu({
     <div
       ref={ref}
       role="menu"
-      aria-label="Message actions"
+      aria-label={t("messageActions")}
       onKeyDown={onMenuKey}
       onContextMenu={(e) => e.preventDefault()}
       style={{

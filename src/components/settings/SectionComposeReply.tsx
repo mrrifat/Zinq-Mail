@@ -568,6 +568,7 @@ function AiAssistCard({
   checked: boolean;
   onChange: (next: boolean) => void;
 }) {
+  const t = useTranslations("settings");
   const [status, setStatus] = useState<{
     available: boolean;
     limited: boolean;
@@ -586,31 +587,30 @@ function AiAssistCard({
 
   return (
     <SettingCard
-      title="AI help"
-      description="Inbox summaries and quick reply ideas written by an AI model. When this is off, Zinq Mail uses its built-in versions and no mail leaves our servers for this."
+      title={t("aiHelp")}
+      description={t("inboxSummariesAndQuickReply")}
     >
       <SettingRow
-        label="Use AI for summaries and quick replies"
-        description="Sends the subject, sender and a short part of the message to our AI provider when you use these features. The provider does not train on it."
+        label={t("useAiForSummariesAnd")}
+        description={t("sendsTheSubjectSenderAnd")}
         htmlFor="toggle-ai-assist"
       >
         <ToggleSwitch
           id="toggle-ai-assist"
-          label="Use AI for summaries and quick replies"
+          label={t("useAiForSummariesAnd")}
           checked={checked}
           onChange={onChange}
         />
       </SettingRow>
       {checked && status.limited && (
-        <p className="py-2 text-[13px] text-[var(--env-muted)]">
-          The daily AI limit is reached. The built-in versions are used until tomorrow.
-        </p>
+        <p className="py-2 text-[13px] text-[var(--env-muted)]">{t("theDailyAiLimitIs")}</p>
       )}
     </SettingCard>
   );
 }
 
 function TemplatesCard() {
+  const tr = useTranslations("settings");
   const [templates, setTemplates] = useState<EmailTemplateItem[]>([]);
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
@@ -659,8 +659,8 @@ function TemplatesCard() {
 
   return (
     <SettingCard
-      title="Email templates"
-      description="Messages you send often. Insert one from the compose window in a click."
+      title={tr("emailTemplates")}
+      description={tr("messagesYouSendOftenInsert")}
     >
       {templates.length > 0 && (
         <div className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
@@ -672,9 +672,7 @@ function TemplatesCard() {
               <div className="min-w-0">
                 <div className="text-sm font-medium truncate">{tpl.name}</div>
                 {tpl.subject && (
-                  <div className="text-[13px] text-[var(--env-muted)] truncate">
-                    Subject: {tpl.subject}
-                  </div>
+                  <div className="text-[13px] text-[var(--env-muted)] truncate">{tr("subjectSubject", { subject: tpl.subject })}</div>
                 )}
                 {tpl.body && (
                   <div className="mt-0.5 text-[13px] text-[var(--env-muted)] line-clamp-2 whitespace-pre-wrap">
@@ -686,8 +684,8 @@ function TemplatesCard() {
                 type="button"
                 onClick={() => void removeTemplate(tpl.id)}
                 className="shrink-0 p-2 rounded-full text-[var(--env-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-                title={`Delete ${tpl.name}`}
-                aria-label={`Delete template ${tpl.name}`}
+                title={tr("deleteName", { name: tpl.name })}
+                aria-label={tr("deleteTemplateName", { name: tpl.name })}
               >
                 <Trash2 className="w-4 h-4" strokeWidth={1.75} />
               </button>
@@ -699,16 +697,16 @@ function TemplatesCard() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input
             type="text"
-            placeholder="Template name, for example Follow-up"
-            aria-label="Template name"
+            placeholder={tr("templateNameForExampleFollow")}
+            aria-label={tr("templateName")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             className={fieldClass}
           />
           <input
             type="text"
-            placeholder="Subject (optional)"
-            aria-label="Template subject"
+            placeholder={tr("subjectOptional")}
+            aria-label={tr("templateSubject")}
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             className={fieldClass}
@@ -716,8 +714,8 @@ function TemplatesCard() {
         </div>
         <textarea
           rows={3}
-          placeholder="Message"
-          aria-label="Template message"
+          placeholder={tr("message")}
+          aria-label={tr("templateMessage")}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           className={`${fieldClass} w-full py-2.5 leading-relaxed resize-y`}
@@ -728,7 +726,7 @@ function TemplatesCard() {
           className={buttonClass("secondary")}
         >
           <Plus strokeWidth={1.75} />
-          {saving ? "Saving..." : "Add template"}
+          {saving ? tr("saving") : tr("addTemplate")}
         </button>
       </form>
     </SettingCard>

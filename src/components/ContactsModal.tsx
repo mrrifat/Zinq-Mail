@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useRef, useState } from "react";
 import {
   X,
@@ -24,6 +25,7 @@ interface ContactsModalProps {
 }
 
 export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
+  const t = useTranslations("webmail");
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [query, setQuery] = useState("");
   const [onlyFavorites, setOnlyFavorites] = useState(false);
@@ -47,7 +49,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
         if (search === searchRef.current) setContacts(data.contacts || []);
       }
     } catch {
-      if (search === searchRef.current) showErrorNotice("Could not load your contacts. Check your connection.");
+      if (search === searchRef.current) showErrorNotice(t("couldNotLoadContacts"));
     } finally {
       if (search === searchRef.current) setLoading(false);
     }
@@ -92,7 +94,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to save contact");
+        setError(data.error || t("failedToSaveContact"));
         return;
       }
       setEditing(null);
@@ -104,7 +106,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
 
   async function handleDelete(id: string) {
     const res = await sendRequest(`/api/contacts/${id}`, { method: "DELETE" });
-    if (await requestFailed(res, "The contact was not deleted. Please try again.")) return;
+    if (await requestFailed(res, t("contactNotDeleted"))) return;
     if (res.ok) {
       setContacts((prev) => prev.filter((c) => c.id !== id));
     }
@@ -117,7 +119,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ is_favorite: next }),
     });
-    if (await requestFailed(res, "The change was not saved. Please try again.")) return;
+    if (await requestFailed(res, t("changeNotSaved"))) return;
     if (res.ok) {
       setContacts((prev) =>
         prev.map((item) =>
@@ -164,9 +166,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
         >
           <div className="flex items-center gap-2.5">
             <UserPlus className="w-5 h-5 text-[var(--env-accent-ink)]" />
-            <h2 className="text-base font-semibold tracking-tight">
-              Contacts
-            </h2>
+            <h2 className="text-base font-semibold tracking-tight">{t("contacts")}</h2>
             <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--env-row-hover)] text-[var(--env-muted)] font-mono">
               {contacts.length}
             </span>
@@ -178,9 +178,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               style={{ borderColor: "var(--env-card-border)" }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border hover:bg-[var(--env-row-hover)] cursor-pointer transition"
             >
-              <Download className="w-3.5 h-3.5" />
-              Export CSV
-            </button>
+              <Download className="w-3.5 h-3.5" />{t("exportCsv")}</button>
             <button
               type="button"
               onClick={() =>
@@ -195,13 +193,11 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold sl-btn-primary cursor-pointer transition"
             >
-              <Plus className="w-3.5 h-3.5" />
-              New contact
-            </button>
+              <Plus className="w-3.5 h-3.5" />{t("newContact")}</button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close contacts"
+              aria-label={t("closeContacts")}
               className="p-1.5 rounded-xl text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
             >
               <X className="w-4 h-4" />
@@ -220,7 +216,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                 setQuery(e.target.value);
                 void loadContacts(e.target.value);
               }}
-              placeholder="Search name, email or company"
+              placeholder={t("searchNameEmailOrCompany")}
               className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs text-[var(--env-text)]"
             />
           </div>
@@ -237,9 +233,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               className={`w-3.5 h-3.5 ${
                 onlyFavorites ? "fill-amber-400 text-amber-400" : ""
               }`}
-            />
-            Favorites
-          </button>
+            />{t("favorites")}</button>
         </div>
 
         {/* Add / Edit form */}
@@ -250,15 +244,13 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
           >
             <div className="flex items-center justify-between">
               <h3 className="text-[12px] font-medium text-[var(--env-muted)]">
-                {editing.id ? "Edit contact" : "Add new contact"}
+                {editing.id ? t("editContact") : t("addNewContact")}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditing(null)}
                 className="text-xs text-[var(--env-muted)] hover:text-[var(--env-text)]"
-              >
-                Cancel
-              </button>
+              >{t("cancel")}</button>
             </div>
             {error && (
               <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
@@ -267,7 +259,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               <input
                 type="email"
                 required
-                placeholder="Email address *"
+                placeholder={t("emailAddress")}
                 value={editing.email || ""}
                 onChange={(e) =>
                   setEditing({ ...editing, email: e.target.value })
@@ -276,7 +268,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               />
               <input
                 type="text"
-                placeholder="Full name"
+                placeholder={t("fullName")}
                 value={editing.name || ""}
                 onChange={(e) =>
                   setEditing({ ...editing, name: e.target.value })
@@ -285,7 +277,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               />
               <input
                 type="text"
-                placeholder="Company"
+                placeholder={t("company")}
                 value={editing.company || ""}
                 onChange={(e) =>
                   setEditing({ ...editing, company: e.target.value })
@@ -294,7 +286,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
               />
               <input
                 type="text"
-                placeholder="Phone"
+                placeholder={t("phone")}
                 value={editing.phone || ""}
                 onChange={(e) =>
                   setEditing({ ...editing, phone: e.target.value })
@@ -304,7 +296,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
             </div>
             <textarea
               rows={2}
-              placeholder="Notes"
+              placeholder={t("notes")}
               value={editing.notes || ""}
               onChange={(e) =>
                 setEditing({ ...editing, notes: e.target.value })
@@ -322,15 +314,13 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                       is_favorite: e.target.checked ? 1 : 0,
                     })
                   }
-                />
-                Mark as favorite
-              </label>
+                />{t("markAsFavorite")}</label>
               <button
                 type="submit"
                 disabled={saving}
                 className="px-4 py-1.5 rounded-full text-xs font-semibold disabled:opacity-50 sl-btn-primary"
               >
-                {saving ? "Saving..." : "Save contact"}
+                {saving ? t("saving") : t("saveContact")}
               </button>
             </div>
           </form>
@@ -341,13 +331,9 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
         {/* List */}
         <div className="flex-1 overflow-y-auto divide-y divide-[var(--env-card-border)]">
           {loading ? (
-            <div className="p-8 text-center text-xs text-[var(--env-muted)]">
-              Loading contacts...
-            </div>
+            <div className="p-8 text-center text-xs text-[var(--env-muted)]">{t("loadingContacts")}</div>
           ) : visible.length === 0 ? (
-            <div className="p-10 text-center text-xs text-[var(--env-muted)]">
-              No contacts found. Contacts are also added automatically when you send emails.
-            </div>
+            <div className="p-10 text-center text-xs text-[var(--env-muted)]">{t("noContactsFoundContactsAre")}</div>
           ) : (
             visible.map((c) => (
               <div
@@ -385,7 +371,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                   <button
                     type="button"
                     onClick={() => void toggleFavorite(c)}
-                    title="Toggle favorite"
+                    title={t("toggleFavorite")}
                     className="p-1.5 rounded-xl hover:bg-[var(--env-row-hover)] text-[var(--env-muted)]"
                   >
                     <Star
@@ -402,7 +388,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                       onComposeTo(c.email, c.name);
                       onClose();
                     }}
-                    title="Compose email"
+                    title={t("composeEmail")}
                     className="p-1.5 rounded-xl hover:bg-[var(--env-row-hover)] text-[var(--env-accent-ink)]"
                   >
                     <Mail className="w-4 h-4" />
@@ -410,7 +396,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                   <button
                     type="button"
                     onClick={() => setEditing(c)}
-                    title="Edit contact"
+                    title={t("editContact")}
                     className="p-1.5 rounded-xl hover:bg-[var(--env-row-hover)] text-[var(--env-muted)]"
                   >
                     <Edit3 className="w-4 h-4" />
@@ -418,7 +404,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                   <button
                     type="button"
                     onClick={() => void handleDelete(c.id)}
-                    title="Delete contact"
+                    title={t("deleteContact")}
                     className="p-1.5 rounded-xl hover:bg-red-50 dark:hover:bg-red-950/40 text-[var(--env-muted)] hover:text-red-600"
                   >
                     <Trash2 className="w-4 h-4" />
