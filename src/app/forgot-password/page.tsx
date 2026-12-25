@@ -302,7 +302,7 @@ function ForgotPasswordInner() {
                   className="w-full px-3.5 py-2.5 rounded-xl border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70"
                 />
               </div>
-              <p className="text-[11px] text-[var(--env-muted)]">
+              <p className="text-[12px] text-[var(--env-muted)]">
                 We will send a reset link to the recovery email address configured in your Security settings.
               </p>
               <button

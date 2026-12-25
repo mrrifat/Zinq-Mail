@@ -17,7 +17,7 @@ const input =
 const secondary =
   "h-9 px-3 rounded-full border text-sm font-medium border-[var(--env-card-border)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50";
 const danger =
-  "h-9 px-3 rounded-full text-sm font-medium bg-[#B42318] hover:bg-[#912018] text-white cursor-pointer disabled:opacity-50";
+  "h-9 px-3 rounded-full text-sm font-medium bg-[var(--env-danger-solid)] hover:bg-[var(--env-danger-solid-hover)] text-white cursor-pointer disabled:opacity-50";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
@@ -99,7 +99,7 @@ export function AdminDeleteOrgCard() {
   const planEnded = info.scheduled?.kind === "plan_ended";
   if (info.scheduled && !planEnded) {
     return (
-      <section className={`${card} p-5 border-[#F4C7C1] dark:border-[#5C2620]`}>
+      <section className={`${card} p-5 border-[var(--env-danger)]/30`}>
         <h2 className="text-[15px] font-semibold">This organisation will be deleted on {formatDate(info.scheduled.purgeAfter)}</h2>
         <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">
           Sending is off. Incoming mail still arrives, and everyone can still sign in and export their mail until then.
@@ -110,7 +110,7 @@ export function AdminDeleteOrgCard() {
             Cancel deletion
           </button>
         )}
-        {error && <p className="mt-2 text-[13px] text-[#B42318]">{error}</p>}
+        {error && <p className="mt-2 text-[13px] text-[var(--env-danger)]">{error}</p>}
       </section>
     );
   }
@@ -166,7 +166,7 @@ export function AdminDeleteOrgCard() {
             />
             <span>Keep my data for {info.graceDays} days so I can export it first (sending stops now)</span>
           </label>
-          {error && <p className="text-[13px] text-[#B42318]">{error}</p>}
+          {error && <p className="text-[13px] text-[var(--env-danger)]">{error}</p>}
           <div className="flex gap-2">
             <button
               type="submit"

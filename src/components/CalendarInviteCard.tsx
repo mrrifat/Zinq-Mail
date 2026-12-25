@@ -142,24 +142,24 @@ export function CalendarInviteCard({ attachmentId }: { attachmentId: string }) {
               {!invite.all_day && ` – ${endStr}`}
             </div>
             {invite.rule && (
-              <div className="flex items-center gap-1 text-[11.5px] text-[var(--env-muted)] mt-0.5">
+              <div className="flex items-center gap-1 text-[12px] text-[var(--env-muted)] mt-0.5">
                 <Repeat className="h-3 w-3 shrink-0" />
                 <span className="truncate">{repeatText(t, invite.rule, invite.start_day, invite.timezone, locale)}</span>
               </div>
             )}
             {invite.location && (
-              <div className="flex items-center gap-1 text-[11.5px] text-[var(--env-muted)] mt-0.5">
+              <div className="flex items-center gap-1 text-[12px] text-[var(--env-muted)] mt-0.5">
                 <MapPin className="h-3 w-3 shrink-0" />
                 <span className="truncate">{invite.location}</span>
               </div>
             )}
             {invite.organizerEmail && (
-              <div className="text-[11.5px] text-[var(--env-muted)] mt-0.5">
+              <div className="text-[12px] text-[var(--env-muted)] mt-0.5">
                 {t("organizer", { name: invite.organizerName ? `${invite.organizerName} (${invite.organizerEmail})` : invite.organizerEmail })}
               </div>
             )}
             {invite.guests.length > 1 && (
-              <div className="flex items-center gap-1 text-[11.5px] text-[var(--env-muted)] mt-0.5" title={invite.guests.map((g) => g.email).join(", ")}>
+              <div className="flex items-center gap-1 text-[12px] text-[var(--env-muted)] mt-0.5" title={invite.guests.map((g) => g.email).join(", ")}>
                 <Users className="h-3 w-3 shrink-0" />
                 <span>{t("guestCount", { count: invite.guests.length })}</span>
               </div>
@@ -216,7 +216,7 @@ export function CalendarInviteCard({ attachmentId }: { attachmentId: string }) {
       </div>
 
       {notice && (
-        <div className="text-[11.5px] text-[var(--env-muted)]">{notice}</div>
+        <div className="text-[12px] text-[var(--env-muted)]">{notice}</div>
       )}
     </div>
   );

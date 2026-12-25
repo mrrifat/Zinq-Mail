@@ -364,7 +364,7 @@ export function ContactsModal({ onClose, onComposeTo }: ContactsModalProps) {
                         {c.name || c.email}
                       </span>
                       {c.company && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--env-muted)]">
+                        <span className="inline-flex items-center gap-1 text-[12px] text-[var(--env-muted)]">
                           <Building2 className="w-3 h-3" />
                           {c.company}
                         </span>

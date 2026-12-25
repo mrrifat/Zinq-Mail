@@ -72,7 +72,7 @@ export function DetectedEventBanner({
           <div className="font-semibold truncate">
             Event detected: {detected.summary}
           </div>
-          <div className="text-[11px] text-[var(--env-muted)]">
+          <div className="text-[12px] text-[var(--env-muted)]">
             {showDayTime(detected.startAt)}
           </div>
         </div>

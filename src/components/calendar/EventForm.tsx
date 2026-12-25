@@ -29,7 +29,7 @@ function usualReminder(): number[] {
 
 const inputClass =
   "w-full px-2.5 py-1.5 rounded-xl border border-[var(--env-card-border)] bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70";
-const labelClass = "block text-[11px] font-medium text-[var(--env-muted)] mb-1";
+const labelClass = "block text-[12px] font-medium text-[var(--env-muted)] mb-1";
 
 export interface SaveResult {
   sent: number;
@@ -209,7 +209,7 @@ export function EventForm({
                   type="button"
                   onClick={() => setLength(m)}
                   style={{ borderColor: "var(--env-card-border)" }}
-                  className="px-2 py-0.5 rounded-lg border text-[11px] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
+                  className="px-2 py-0.5 rounded-lg border text-[12px] text-[var(--env-muted)] hover:text-current hover:bg-[var(--env-row-hover)] cursor-pointer"
                 >
                   {m < 60 ? t("shortMinutes", { count: m }) : t("shortHours", { count: m / 60 })}
                 </button>
@@ -280,7 +280,7 @@ export function EventForm({
                       aria-label={weekdayName(d, locale)}
                       onClick={() => edit({ days: on ? repeat.days.filter((x) => x !== d) : [...repeat.days, d].sort() })}
                       style={{ borderColor: "var(--env-card-border)", ...(on ? { backgroundColor: "var(--env-nav-active)", color: "var(--env-accent-ink)" } : {}) }}
-                      className={`h-8 w-8 rounded-full border text-[11px] cursor-pointer ${on ? "font-semibold" : "text-[var(--env-muted)] hover:bg-[var(--env-row-hover)]"}`}
+                      className={`h-8 w-8 rounded-full border text-[12px] cursor-pointer ${on ? "font-semibold" : "text-[var(--env-muted)] hover:bg-[var(--env-row-hover)]"}`}
                     >
                       {weekdayName(d, locale, "narrow")}
                     </button>

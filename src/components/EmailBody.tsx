@@ -742,7 +742,7 @@ export function EmailBody({
                 onClick={() => setShowTrackerList((v) => !v)}
                 aria-expanded={showTrackerList}
                 title={t("seeWhoWasTrackingThis")}
-                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 text-[11px] font-medium cursor-pointer hover:bg-emerald-500/15"
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 text-[12px] font-medium cursor-pointer hover:bg-emerald-500/15"
               >
                 {privacy.blockedTrackers > 0
                   ? t("blockedTrackersCount", { count: privacy.blockedTrackers })

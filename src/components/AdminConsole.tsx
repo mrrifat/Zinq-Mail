@@ -210,7 +210,7 @@ const iconBtn =
   "h-8 w-8 inline-grid place-items-center rounded-full text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-text)] transition cursor-pointer zinq-press";
 
 function Meter({ value, tone = "copper" }: { value: number; tone?: "copper" | "warning" | "danger" }) {
-  const color = tone === "danger" ? "bg-[#C0262D]" : tone === "warning" ? "bg-[#A15C07]" : "bg-[var(--env-accent)]";
+  const color = tone === "danger" ? "bg-[var(--env-danger)]" : tone === "warning" ? "bg-[var(--env-warning)]" : "bg-[var(--env-accent)]";
   return (
     <div className="h-1.5 w-full rounded-full bg-[var(--sl-muted)] overflow-hidden">
       <div className={`h-full rounded-full ${color} transition-[width]`} style={{ width: `${Math.max(value, value > 0 ? 2 : 0)}%` }} />
@@ -220,21 +220,21 @@ function Meter({ value, tone = "copper" }: { value: number; tone?: "copper" | "w
 
 function StatusPill({ tone, children }: { tone: "success" | "warning" | "danger" | "neutral" | "info"; children: React.ReactNode }) {
   const map = {
-    success: "bg-[#1E7F4A]/10 text-[#1E7F4A] dark:text-[#4ACB86]",
-    warning: "bg-[#A15C07]/10 text-[#A15C07] dark:text-[#E9A23B]",
-    danger: "bg-[#C0262D]/10 text-[#C0262D] dark:text-[#F0676D]",
-    info: "bg-[#2563C9]/10 text-[#2563C9] dark:text-[#7AA7F0]",
+    success: "bg-[var(--env-success)]/10 text-[var(--env-success)]",
+    warning: "bg-[var(--env-warning)]/10 text-[var(--env-warning)]",
+    danger: "bg-[var(--env-danger)]/10 text-[var(--env-danger)]",
+    info: "bg-[var(--env-info)]/10 text-[var(--env-info)]",
     neutral: "bg-[var(--sl-muted)] text-[var(--env-muted)]",
   } as const;
   const dot = {
-    success: "bg-[#1E7F4A] dark:bg-[#4ACB86]",
-    warning: "bg-[#A15C07] dark:bg-[#E9A23B]",
-    danger: "bg-[#C0262D] dark:bg-[#F0676D]",
-    info: "bg-[#2563C9] dark:bg-[#7AA7F0]",
-    neutral: "bg-[#9AA3AE]",
+    success: "bg-[var(--env-success)]",
+    warning: "bg-[var(--env-warning)]",
+    danger: "bg-[var(--env-danger)]",
+    info: "bg-[var(--env-info)]",
+    neutral: "bg-[var(--env-muted)]",
   } as const;
   return (
-    <span className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11.5px] font-medium whitespace-nowrap ${map[tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[12px] font-medium whitespace-nowrap ${map[tone]}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${dot[tone]}`} />
       {children}
     </span>
@@ -1093,9 +1093,9 @@ export function AdminConsole() {
   if (loading) {
     return (
       <div className="min-h-screen flex bg-[var(--sl-muted)]">
-        <aside className="hidden lg:block w-[260px] bg-[#11151B]" />
+        <aside className="hidden lg:block w-[260px] bg-[var(--env-sidebar-bg)]" />
         <div className="flex-1 p-8 space-y-4 max-w-6xl">
-          <div className="h-8 w-48 rounded-xl bg-[#E3E6DE] dark:bg-[#1B222B] animate-pulse" />
+          <div className="h-8 w-48 rounded-xl bg-[var(--sl-muted)] animate-pulse" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="h-28 rounded-2xl bg-[var(--sl-muted)] animate-pulse" />
@@ -1239,9 +1239,9 @@ export function AdminConsole() {
       <SendingPausedBanner variant="card" />
 
       {(billingState === "past_due" || billingState === "canceled") && billing?.message && (
-        <div className={`${card} p-4 flex flex-wrap items-center gap-3 justify-between border-[#C0262D]/30`}>
+        <div className={`${card} p-4 flex flex-wrap items-center gap-3 justify-between border-[var(--env-danger)]/30`}>
           <div className="flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 text-[#C0262D]" strokeWidth={1.75} />
+            <AlertTriangle className="h-5 w-5 text-[var(--env-danger)]" strokeWidth={1.75} />
             <div className="text-[13.5px]">{billing.message}</div>
           </div>
           <button type="button" className={btnPrimary} onClick={() => setTab("billing")}>
@@ -1251,7 +1251,7 @@ export function AdminConsole() {
       )}
 
       {trialDays !== null && (
-        <div className={`${card} p-4 flex flex-wrap items-center gap-3 justify-between border-[#F6C2A8] dark:border-[#8C3814] bg-[var(--env-accent-soft)]`}>
+        <div className={`${card} p-4 flex flex-wrap items-center gap-3 justify-between border-[var(--env-accent)]/30 bg-[var(--env-accent-soft)]`}>
           <div className="flex items-center gap-3">
             <Clock className="h-5 w-5 text-[var(--env-accent-ink)]" strokeWidth={1.75} />
             <div>
@@ -1290,7 +1290,7 @@ export function AdminConsole() {
           <button
             type="button"
             onClick={() => setTab(isCloud ? "billing" : "org")}
-            className="text-[12.5px] font-medium text-[#A15C07] dark:text-[#FBBF24] hover:underline cursor-pointer"
+            className="text-[12.5px] font-medium text-[var(--env-warning)] hover:underline cursor-pointer"
           >
             Approaching plan limit
           </button>
@@ -1332,18 +1332,18 @@ export function AdminConsole() {
                       </td>
                       <td className="px-3 py-3 text-[13px]">
                         {d.verified ? (
-                          <span className="text-[#1E7F4A] dark:text-[#4ACB86] font-medium">Receiving</span>
+                          <span className="text-[var(--env-success)] font-medium">Receiving</span>
                         ) : (
-                          <span className="text-[#A15C07] dark:text-[#FBBF24] font-medium">DNS needed</span>
+                          <span className="text-[var(--env-warning)] font-medium">DNS needed</span>
                         )}
                       </td>
                       <td className="px-5 py-3 text-[13px] text-right">
                         {needsSending ? (
-                          <span className="text-[#A15C07] dark:text-[#FBBF24] font-medium">
+                          <span className="text-[var(--env-warning)] font-medium">
                             Sending not set up - Fix
                           </span>
                         ) : isCloud && sending === "ready" ? (
-                          <span className="text-[#1E7F4A] dark:text-[#4ACB86] font-medium">Sending ready</span>
+                          <span className="text-[var(--env-success)] font-medium">Sending ready</span>
                         ) : (
                           <span className="text-[var(--env-muted)]">Pending</span>
                         )}
@@ -1375,7 +1375,7 @@ export function AdminConsole() {
                   {s.done ? (
                     <CheckCircle2 className="h-[18px] w-[18px] mt-0.5 shrink-0 text-[var(--env-muted)]" strokeWidth={1.75} />
                   ) : (
-                    <Circle className="h-[18px] w-[18px] mt-0.5 shrink-0 text-[#C9CDC2] dark:text-[#3A434F]" strokeWidth={1.75} />
+                    <Circle className="h-[18px] w-[18px] mt-0.5 shrink-0 text-[var(--env-muted)]" strokeWidth={1.75} />
                   )}
                   <span className="min-w-0">
                     <span className={`block text-[13.5px] font-medium ${s.done ? "text-[var(--env-muted)]" : ""}`}>
@@ -1410,7 +1410,7 @@ export function AdminConsole() {
                   <div className="text-[12.5px] text-[var(--env-muted)] truncate">{u.email}</div>
                 </div>
                 <div className="w-40 hidden sm:block">
-                  <div className="flex justify-between text-[11.5px] text-[var(--env-muted)] mb-1">
+                  <div className="flex justify-between text-[12px] text-[var(--env-muted)] mb-1">
                     <span>{formatBytes(u.storage_used_bytes)}</span>
                     <span>{formatBytes(u.storage_quota_bytes)}</span>
                   </div>
@@ -1446,7 +1446,7 @@ export function AdminConsole() {
 
       {usage?.nearBandLimit && (
         <div className={`${card} p-4 flex items-center gap-3 text-[13px]`}>
-          <AlertTriangle className="h-4 w-4 text-[#A15C07]" />
+          <AlertTriangle className="h-4 w-4 text-[var(--env-warning)]" />
           You have used {usage.mailboxUsagePct}% of the mailboxes on your plan.
           <button type="button" className="ml-auto font-semibold text-[var(--env-accent-ink)] hover:underline cursor-pointer" onClick={() => setTab("billing")}>
             See bigger plans
@@ -1605,7 +1605,7 @@ export function AdminConsole() {
                         <button
                           type="button"
                           onClick={() => void handleCancelInvite(inv)}
-                          className="text-[12.5px] font-medium text-[#C0262D] hover:underline cursor-pointer"
+                          className="text-[12.5px] font-medium text-[var(--env-danger)] hover:underline cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -1674,11 +1674,11 @@ export function AdminConsole() {
                   <strong>{owners}</strong> Owner{owners === 1 ? "" : "s"}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#2563C9]" />
+                  <span className="h-2 w-2 rounded-full bg-[var(--env-info)]" />
                   <strong>{admins}</strong> Admin{admins === 1 ? "" : "s"}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#9AA3AE]" />
+                  <span className="h-2 w-2 rounded-full bg-[var(--env-muted)]" />
                   <strong>{members}</strong> Member{members === 1 ? "" : "s"}
                 </span>
               </div>
@@ -1723,7 +1723,7 @@ export function AdminConsole() {
           </button>
         </div>
         {selectedUserIds.length > 0 && (
-          <div className="px-4 py-2.5 bg-[var(--env-accent-soft)] border-b border-[#E8693A]/30 flex flex-wrap items-center gap-2 text-[12.5px]">
+          <div className="px-4 py-2.5 bg-[var(--env-accent-soft)] border-b border-[var(--env-accent)]/30 flex flex-wrap items-center gap-2 text-[12.5px]">
             <span className="font-semibold text-[var(--env-accent-ink)] mr-1">
               {selectedUserIds.length} selected
             </span>
@@ -1795,7 +1795,7 @@ export function AdminConsole() {
                         filteredUsers.every((u) => selectedUserIds.includes(u.id))
                       }
                       onChange={() => toggleSelectAllUsers(filteredUsers.map((u) => u.id))}
-                      className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[#E8693A]"
+                      className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[var(--env-accent)]"
                     />
                   </th>
                   <th className="px-4 py-3 font-semibold">Person</th>
@@ -1828,7 +1828,7 @@ export function AdminConsole() {
                         aria-label={`Select ${u.email}`}
                         checked={selectedUserIds.includes(u.id)}
                         onChange={() => toggleSelectUser(u.id)}
-                        className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[#E8693A]"
+                        className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[var(--env-accent)]"
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -1839,7 +1839,7 @@ export function AdminConsole() {
                       >
                         <UserAvatar name={u.name} email={u.email} color={u.avatar_color} photoUrl={u.avatar_url} className="size-8 text-[11.5px]" />
                         <div className="min-w-0">
-                          <div className="font-medium truncate group-hover/person:text-[#B4481C] dark:group-hover/person:text-[#E8693A] transition">
+                          <div className="font-medium truncate group-hover/person:text-[var(--env-accent-ink)] transition">
                             {u.name}
                           </div>
                           <div className="text-[12.5px] text-[var(--env-muted)] truncate">
@@ -1875,7 +1875,7 @@ export function AdminConsole() {
                         <span className="capitalize text-[var(--env-muted)]">{u.role}</span>
                       )}
                       {u.id === actorId && (
-                        <span className="ml-1.5 text-[10.5px] text-[var(--env-muted)]">(you)</span>
+                        <span className="ml-1.5 text-[12px] text-[var(--env-muted)]">(you)</span>
                       )}
                     </td>
                     <td className="px-3 py-3">
@@ -1896,7 +1896,7 @@ export function AdminConsole() {
                         type="button"
                         onClick={() => handleChangeQuota(u)}
                         title="Change storage"
-                        className="text-[12px] text-[var(--env-muted)] mb-1 hover:text-[var(--env-accent-ink)] dark:hover:text-[#E8693A] hover:underline cursor-pointer"
+                        className="text-[12px] text-[var(--env-muted)] mb-1 hover:text-[var(--env-accent-ink)] hover:underline cursor-pointer"
                       >
                         {formatBytes(u.storage_used_bytes)} of {formatBytes(u.storage_quota_bytes)}
                       </button>
@@ -1916,7 +1916,7 @@ export function AdminConsole() {
                         <button type="button" onClick={() => toggleSuspend(u)} className={iconBtn} title={u.status === "suspended" ? "Turn back on" : "Suspend"}>
                           {u.status === "suspended" ? <PlayCircle className="h-4 w-4" strokeWidth={1.75} /> : <PauseCircle className="h-4 w-4" strokeWidth={1.75} />}
                         </button>
-                        <button type="button" onClick={() => handleDeleteUser(u)} className={`${iconBtn} hover:!text-[#C0262D] hover:!bg-[#C0262D]/10`} title="Delete mailbox">
+                        <button type="button" onClick={() => handleDeleteUser(u)} className={`${iconBtn} hover:!text-[var(--env-danger)] hover:!bg-[var(--env-danger)]/10`} title="Delete mailbox">
                           <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                         </button>
                       </div>
@@ -2116,9 +2116,9 @@ export function AdminConsole() {
                 </div>
 
                 {detailData.user.id !== actorId && (
-                  <div className="rounded-2xl border border-[#C0262D]/30 bg-[#C0262D]/5 p-4 flex items-center justify-between gap-3">
+                  <div className="rounded-2xl border border-[var(--env-danger)]/30 bg-[var(--env-danger)]/5 p-4 flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-[13px] font-semibold text-[#C0262D]">Remove user</div>
+                      <div className="text-[13px] font-semibold text-[var(--env-danger)]">Remove user</div>
                       <div className="text-[12px] text-[var(--env-muted)]">
                         Forward mail, convert to a shared mailbox, move mail, or delete.
                       </div>
@@ -2126,7 +2126,7 @@ export function AdminConsole() {
                     <button
                       type="button"
                       onClick={() => openOffboard(detailData.user)}
-                      className="h-9 px-3 rounded-full text-[12.5px] font-semibold bg-[#C0262D] text-white hover:opacity-90 shrink-0 cursor-pointer"
+                      className="h-9 px-3 rounded-full text-[12.5px] font-semibold bg-[var(--env-danger-solid)] text-white hover:opacity-90 shrink-0 cursor-pointer"
                     >
                       Remove
                     </button>
@@ -2235,7 +2235,7 @@ export function AdminConsole() {
                       <button
                         type="button"
                         onClick={() => handleDeleteDomain(d.id, d.name)}
-                        className="inline-flex items-center gap-1.5 h-10 px-3 rounded-full text-[13px] font-semibold text-[#C0262D] hover:bg-[#C0262D]/10 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 h-10 px-3 rounded-full text-[13px] font-semibold text-[var(--env-danger)] hover:bg-[var(--env-danger)]/10 transition cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" /> Remove domain
                       </button>
@@ -2373,7 +2373,7 @@ export function AdminConsole() {
                         <span className="text-[13.5px] font-medium">{a.address}</span>
                         <StatusPill tone="neutral">{t.title}</StatusPill>
                         {a.type === "shared" && a.stats && (
-                          <span className="text-[11.5px] text-[var(--env-muted)]">
+                          <span className="text-[12px] text-[var(--env-muted)]">
                             {a.stats.openCount} open
                             {a.stats.unassignedCount > 0 ? ` · ${a.stats.unassignedCount} unassigned` : ""}
                           </span>
@@ -2392,7 +2392,7 @@ export function AdminConsole() {
                     >
                       <Pencil className="h-4 w-4" strokeWidth={1.75} />
                     </button>
-                    <button type="button" onClick={() => handleDeleteAlias(a)} className={`${iconBtn} hover:!text-[#C0262D] hover:!bg-[#C0262D]/10`} title="Remove">
+                    <button type="button" onClick={() => handleDeleteAlias(a)} className={`${iconBtn} hover:!text-[var(--env-danger)] hover:!bg-[var(--env-danger)]/10`} title="Remove">
                       <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                     </button>
                   </div>
@@ -2414,7 +2414,7 @@ export function AdminConsole() {
                                   onClick={() => toggleEditTarget(u.email)}
                                   className={`px-2.5 py-1 rounded-full text-[12px] border transition cursor-pointer ${
                                     active
-                                      ? "border-[var(--env-accent)] bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)] dark:bg-[#E8693A]/15 font-medium"
+                                      ? "border-[var(--env-accent)] bg-[var(--env-accent-soft)] text-[var(--env-accent-ink)] font-medium"
                                       : "border-[var(--env-card-border)] text-[var(--env-muted)] hover:border-[var(--env-muted)]"
                                   }`}
                                 >
@@ -2544,7 +2544,7 @@ export function AdminConsole() {
                                         : {}),
                                     }))
                                   }
-                                  className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[#E8693A]"
+                                  className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[var(--env-accent)]"
                                 />
                                 <span>Auto-acknowledge incoming mail</span>
                               </label>
@@ -2680,7 +2680,7 @@ export function AdminConsole() {
               type="checkbox"
               checked={applyQuotaToAll}
               onChange={(e) => setApplyQuotaToAll(e.target.checked)}
-              className="h-4 w-4 accent-[#E8693A]"
+              className="h-4 w-4 accent-[var(--env-accent)]"
             />
             Also apply to the {users.length} existing mailbox{users.length === 1 ? "" : "es"}
           </label>
@@ -2717,7 +2717,7 @@ export function AdminConsole() {
                 type="checkbox"
                 checked={policyDisclaimerEnabled}
                 onChange={(e) => setPolicyDisclaimerEnabled(e.target.checked)}
-                className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[#C94A1E]"
+                className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[var(--env-accent)]"
               />
               Enable footer on outgoing mail
             </label>
@@ -2731,8 +2731,8 @@ export function AdminConsole() {
               className={`${inputCls} !h-auto py-2 max-w-xl font-mono text-[12.5px]`}
             />
             {policyDisclaimer.trim() && (
-              <div className="max-w-xl rounded-xl border border-[var(--env-card-border)] bg-[#F8F9FB] dark:bg-[#0D0F13] p-3">
-                <div className="text-[11.5px] font-medium text-[var(--env-muted)] mb-1.5">
+              <div className="max-w-xl rounded-xl border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] p-3">
+                <div className="text-[12px] font-medium text-[var(--env-muted)] mb-1.5">
                   Preview {policyDisclaimerEnabled ? "(active)" : "(turned off)"}
                 </div>
                 <iframe
@@ -2920,7 +2920,7 @@ export function AdminConsole() {
                       <button
                         type="button"
                         onClick={() => void handleDeleteQuarantine(q.id)}
-                        className="text-[12.5px] font-medium text-[#C0262D] hover:underline cursor-pointer"
+                        className="text-[12.5px] font-medium text-[var(--env-danger)] hover:underline cursor-pointer"
                       >
                         Delete
                       </button>
@@ -2988,7 +2988,7 @@ export function AdminConsole() {
           )}
           <div className="min-w-0 flex-1 leading-tight">
             <div className="text-[13px] font-semibold truncate">{orgDisplayName}</div>
-            <div className="text-[11px] text-[var(--env-sidebar-muted)] truncate">
+            <div className="text-[12px] text-[var(--env-sidebar-muted)] truncate">
               {usage ? `${usage.plan.name} plan` : primaryDomain}
             </div>
           </div>
@@ -2997,7 +2997,7 @@ export function AdminConsole() {
         <nav className="flex-1 overflow-y-auto px-3 space-y-4">
           {navGroups.map((g, i) => (
             <div key={i}>
-              {g.label && <div className="px-2.5 pb-1 text-[11px] font-medium text-[var(--env-sidebar-muted)]">{g.label}</div>}
+              {g.label && <div className="px-2.5 pb-1 text-[12px] font-medium text-[var(--env-sidebar-muted)]">{g.label}</div>}
               <div className="space-y-0.5">
                 {g.items.map(([key, label, Icon, badge]) => {
                   const active = tab === key;
@@ -3014,9 +3014,9 @@ export function AdminConsole() {
                       <Icon className={`h-4 w-4 ${active ? "text-[var(--env-accent-ink)]" : "opacity-75"}`} strokeWidth={1.75} />
                       <span className="flex-1 text-left">{label}</span>
                       {badge === "!" ? (
-                        <span className="h-2 w-2 rounded-full bg-[#E9A23B]" title="Needs attention" />
+                        <span className="h-2 w-2 rounded-full bg-[var(--env-warning)]" title="Needs attention" />
                       ) : (
-                        badge && <span className="text-[11px] tabular-nums text-[var(--env-sidebar-muted)]">{badge}</span>
+                        badge && <span className="text-[12px] tabular-nums text-[var(--env-sidebar-muted)]">{badge}</span>
                       )}
                     </button>
                   );
@@ -3248,7 +3248,7 @@ export function AdminConsole() {
                   className="mt-0.5"
                 />
                 <div className="flex-1">
-                  <div className="font-medium text-[#C0262D]">Delete mailbox and mail</div>
+                  <div className="font-medium text-[var(--env-danger)]">Delete mailbox and mail</div>
                   <div className="text-[12px] text-[var(--env-muted)]">
                     Permanently removes this user and their messages.
                   </div>
@@ -3263,7 +3263,7 @@ export function AdminConsole() {
               <button
                 type="submit"
                 disabled={offboardBusy}
-                className="h-9 px-3.5 rounded-full bg-[#C0262D] hover:bg-[#A31F25] text-white text-[13px] font-medium transition cursor-pointer disabled:opacity-50"
+                className="h-9 px-3.5 rounded-full bg-[var(--env-danger-solid)] hover:bg-[var(--env-danger-solid-hover)] text-white text-[13px] font-medium transition cursor-pointer disabled:opacity-50"
               >
                 {offboardBusy ? "Removing..." : "Remove user"}
               </button>
@@ -3273,7 +3273,7 @@ export function AdminConsole() {
       )}
 
       {toast && (
-        <div role="status" className="zinq-toast fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 h-11 rounded-2xl bg-[#11151B] text-[#EEF1EA] text-[13px] font-medium shadow-lg">
+        <div role="status" className="zinq-toast fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 h-11 rounded-2xl bg-[var(--env-toast-bg)] text-[var(--env-toast-fg)] text-[13px] font-medium shadow-lg">
           <CheckCircle2 className="h-4 w-4 text-[var(--env-accent-ink)]" />
           {toast}
         </div>

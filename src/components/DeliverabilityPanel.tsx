@@ -238,7 +238,7 @@ function DeliverabilityReport() {
             key={c.label}
             className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-4"
           >
-            <div className="text-[11px] font-medium text-[var(--env-muted)]">{c.label}</div>
+            <div className="text-[12px] font-medium text-[var(--env-muted)]">{c.label}</div>
             <div className="text-xl font-semibold tabular-nums mt-1">{c.value}</div>
           </div>
         ))}
@@ -256,7 +256,7 @@ function DeliverabilityReport() {
               <div key={d.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-medium">{d.domain}</span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ${
                     d.verified
                       ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                       : "bg-amber-500/10 text-amber-700 dark:text-amber-300"
@@ -287,13 +287,13 @@ function DeliverabilityReport() {
                   <span className="font-medium truncate">
                     {q.from_email} → {q.recipient}
                   </span>
-                  <span className="rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[11px]">
+                  <span className="rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[12px]">
                     {q.status} ({q.attempts}/{q.max_attempts})
                   </span>
                 </div>
                 <div className="text-[var(--env-muted)] truncate">{q.subject}</div>
                 {q.last_error && (
-                  <div className="text-[11px] text-red-600 dark:text-red-400 font-mono truncate">
+                  <div className="text-[12px] text-red-600 dark:text-red-400 font-mono truncate">
                     {q.last_smtp_code ? `[${q.last_smtp_code}] ` : ""}
                     {q.last_error}
                   </div>

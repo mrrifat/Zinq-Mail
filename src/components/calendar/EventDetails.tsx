@@ -100,7 +100,7 @@ export function EventDetails({
           <div className="min-w-0">
             <h2 className="text-lg font-semibold leading-snug break-words">{o.summary}</h2>
             {event.owner_email && (
-              <span className="mt-1 inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">
+              <span className="mt-1 inline-block text-[12px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium">
                 {t("sharedBy", { name: event.owner_name || event.owner_email })}
               </span>
             )}
@@ -186,7 +186,7 @@ export function EventDetails({
               </div>
             </div>
             <div>
-              <span className="block text-[11px] font-medium text-[var(--env-muted)] mb-1">{t("reminder")}</span>
+              <span className="block text-[12px] font-medium text-[var(--env-muted)] mb-1">{t("reminder")}</span>
               <ReminderPicker value={reminders} onChange={changeReminders} allDay={o.allDay} />
             </div>
           </div>

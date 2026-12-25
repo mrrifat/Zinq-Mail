@@ -128,7 +128,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
           title="Copy"
           className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-left hover:border-[var(--env-card-border)] cursor-pointer"
         >
-          <span className={`${mono ? "font-mono" : ""} text-[11px] text-[var(--env-text)] break-all`}>{value}</span>
+          <span className={`${mono ? "font-mono" : ""} text-[12px] text-[var(--env-text)] break-all`}>{value}</span>
           {copied === k ? (
             <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
           ) : (
@@ -157,7 +157,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
               onClick={() => setActive(i)}
               className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold whitespace-nowrap border-b-2 cursor-pointer ${
                 i === active
-                  ? "border-[#B4481C] dark:border-[var(--env-accent)] text-[var(--env-text)] dark:text-white"
+                  ? "border-[var(--env-accent)] text-[var(--env-text)]"
                   : "border-transparent text-[var(--env-muted)] hover:text-[var(--env-text)]"
               }`}
             >
@@ -183,19 +183,19 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
             <p className="text-xs text-[var(--env-muted)] mt-1">{step.why}</p>
           </div>
           {status === "ok" && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="h-3 w-3" /> Found
             </span>
           )}
           {status === "missing" && !problem && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300">
               <AlertCircle className="h-3 w-3" /> Not found yet
             </span>
           )}
         </div>
 
         {problem && (
-          <p role="status" className="flex items-start gap-2 px-3 py-2 rounded-xl bg-[#A15C07]/10 text-[12px] text-[#8A4E05] dark:text-[#E9A23B]">
+          <p role="status" className="flex items-start gap-2 px-3 py-2 rounded-xl bg-[var(--env-warning)]/10 text-[12px] text-[var(--env-warning)]">
             <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
             <span>{problem}</span>
           </p>
@@ -206,7 +206,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
           return (
             <div
               key={k}
-              className="grid gap-2 sm:grid-cols-[92px_minmax(0,1fr)_minmax(0,2fr)] p-3 rounded-xl bg-[var(--env-card-bg)] dark:bg-[#0D1014]/60 border border-[var(--env-card-border)]"
+              className="grid gap-2 sm:grid-cols-[92px_minmax(0,1fr)_minmax(0,2fr)] p-3 rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]"
             >
               <CopyField k={`${k}-type`} label="Type" value={r.type} />
               <CopyField k={`${k}-host`} label="Name / Host" value={r.host} />
@@ -229,24 +229,24 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
         })}
 
         {step.id === "dkim" && domain.sendingStatus === "active" && (
-          <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+          <p className="text-[12px] text-emerald-700 dark:text-emerald-300">
             Our sending service has confirmed these records. Mail you send is signed as @{domain.name}.
           </p>
         )}
         {step.id === "dkim" && (domain.sendingStatus === "unverified" || domain.sendingStatus === "pending") && (
-          <p className="text-[11px] text-[var(--env-muted)]">
+          <p className="text-[12px] text-[var(--env-muted)]">
             Our sending service is waiting to see these records. Until then your mail is still sent, signed
             with the Zinq key above.
           </p>
         )}
         {step.id === "dkim" && domain.sendingStatus === "error" && (
-          <p className="text-[11px] text-[var(--env-muted)]">
+          <p className="text-[12px] text-[var(--env-muted)]">
             One more signing record from our sending service will be added to this step. It isn&apos;t ready yet,
             so there is nothing more to add here for now.
           </p>
         )}
 
-        <p className="text-[11px] text-[var(--env-muted)]">
+        <p className="text-[12px] text-[var(--env-muted)]">
           {step.tip ? `${step.tip} ` : ""}
           &quot;@&quot; means {domain.name} itself. Some providers want the full name instead, for example{" "}
           <span className="font-mono">

@@ -47,7 +47,7 @@ export function ReminderPicker({ value, onChange, allDay }: { value: number[]; o
         <button
           type="button"
           onClick={() => onChange([...value, free])}
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--env-muted)] hover:text-current cursor-pointer"
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--env-muted)] hover:text-current cursor-pointer"
         >
           <Plus className="w-3 h-3" />
           {t("addReminder")}

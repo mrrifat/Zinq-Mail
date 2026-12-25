@@ -118,7 +118,7 @@ export function PasswordInputWithGenerator({
           }}
           className={`w-full min-h-[42px] rounded-xl border pl-3.5 ${
             allowGenerate ? "pr-28" : "pr-10"
-          } text-sm font-sans focus:outline-none focus:ring-2 focus:ring-[#E8693A]/70 ${
+          } text-sm font-sans focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/70 ${
             visible ? "font-mono text-[13px]" : ""
           } ${className}`}
         />
@@ -148,7 +148,7 @@ export function PasswordInputWithGenerator({
               type="button"
               onClick={handleGenerate}
               title="Generate strong password"
-              className="ml-0.5 px-2 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.09] dark:hover:bg-white/[0.12] text-[11px] font-medium inline-flex items-center cursor-pointer"
+              className="ml-0.5 px-2 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[var(--env-text)] hover:bg-black/[0.09] dark:hover:bg-white/[0.12] text-[12px] font-medium inline-flex items-center cursor-pointer"
             >
               <span>Generate</span>
             </button>
@@ -170,7 +170,7 @@ export function PasswordInputWithGenerator({
               />
             ))}
           </div>
-          <div className="flex items-center justify-between text-[11px] text-[var(--env-muted,#5A6370)]">
+          <div className="flex items-center justify-between text-[12px] text-[var(--env-muted,#5A6370)]">
             <span>Strength: <strong className="text-current">{strength.label}</strong></span>
             <span>8+ chars, upper/lower, number &amp; symbol</span>
           </div>

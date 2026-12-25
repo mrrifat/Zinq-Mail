@@ -89,7 +89,7 @@ export function OrgNotesSection({ orgId }: { orgId: string }) {
           {notes.map((n) => (
             <li key={n.id} className="rounded-2xl bg-[var(--sl-muted)] px-3.5 py-2.5">
               <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">{n.body}</p>
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[var(--env-muted)]">
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px] text-[var(--env-muted)]">
                 <span className="truncate">
                   {n.author_email} · {fmtDate(n.created_at, true)}
                 </span>

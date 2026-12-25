@@ -290,7 +290,7 @@ export function BillingPanel({
                   key={c}
                   type="button"
                   onClick={() => setCycle(c)}
-                  className={`rounded-full px-3 py-1 font-semibold ${cycle === c ? "bg-[#11151B] text-white dark:bg-white dark:text-[#11151B]" : "text-slate-500"}`}
+                  className={`rounded-full px-3 py-1 font-semibold ${cycle === c ? "bg-[var(--env-text)] text-[var(--env-card-bg)]" : "text-[var(--env-muted)]"}`}
                 >
                   {c === "yearly" ? "Yearly (save up to 20%)" : c === "monthly" ? "Monthly" : "Pay once for 1 year · Alipay"}
                 </button>
@@ -313,7 +313,7 @@ export function BillingPanel({
               return (
                 <div
                   key={p.id}
-                  className={`flex flex-col rounded-2xl border p-4 ${isCurrent ? "border-[#11151B] dark:border-white" : "border-[var(--env-card-border)]"}`}
+                  className={`flex flex-col rounded-2xl border p-4 ${isCurrent ? "border-[var(--env-text)]" : "border-[var(--env-card-border)]"}`}
                 >
                   <div className="text-sm font-bold">{p.name}</div>
                   <div className="mt-1 text-xl font-semibold tabular-nums">
@@ -329,7 +329,7 @@ export function BillingPanel({
                       </>
                     )}
                   </div>
-                  <div className="text-[11px] text-[var(--env-muted)]">
+                  <div className="text-[12px] text-[var(--env-muted)]">
                     {cycle === "yearly"
                       ? `$${price * 12} billed yearly`
                       : cycle === "once"

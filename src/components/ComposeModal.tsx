@@ -954,7 +954,7 @@ export function ComposeModal({
             }
           : {}),
       }}
-      className={`zinq-popover origin-bottom-right fixed z-50 border sl-shadow-float flex flex-col overflow-hidden text-[#111827] dark:text-[#EEF1EA] ${
+      className={`zinq-popover origin-bottom-right fixed z-50 border sl-shadow-float flex flex-col overflow-hidden text-[var(--env-text)] ${
         expanded
           ? "inset-0 md:inset-6 md:rounded-xl"
           : minimized
@@ -1241,16 +1241,16 @@ export function ComposeModal({
           )}
 
           {bigUploads.length > 0 && (
-            <div className="px-4 py-2 flex flex-wrap gap-2 border-t border-slate-100 dark:border-zinc-800">
+            <div className="px-4 py-2 flex flex-wrap gap-2 border-t border-[var(--env-border-subtle)]">
               {bigUploads.map((u) => (
                 <span
                   key={u.key}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-xs text-slate-700 dark:text-zinc-200"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--sl-muted)] text-xs text-[var(--env-text)]"
                   title={t("tooBigToAttachSo")}
                 >
-                  <LinkIcon className="h-3 w-3 text-slate-400" />
+                  <LinkIcon className="h-3 w-3 text-[var(--env-muted)]" />
                   <span className="max-w-[140px] truncate">{u.filename}</span>
-                  <span className="tabular-nums text-slate-500 dark:text-zinc-400">
+                  <span className="tabular-nums text-[var(--env-muted)]">
                     {formatFileSize(u.size)} · {u.progress}%
                   </span>
                   <button
@@ -1258,7 +1258,7 @@ export function ComposeModal({
                     onClick={() =>
                       setBigUploads((prev) => prev.filter((x) => x.key !== u.key))
                     }
-                    className="text-slate-400 hover:text-red-500"
+                    className="text-[var(--env-muted)] hover:text-red-500"
                     title={t("cancelUpload")}
                     aria-label={t("cancelUploadOfFilename", { filename: u.filename })}
                   >
@@ -1303,7 +1303,7 @@ export function ComposeModal({
                 <Lock className="h-3.5 w-3.5" /> {t("protectTitle")}
               </div>
               {initial?.protect && !protectPassword && (
-                <div className="text-[#B45309]">{t("protectRestored")}</div>
+                <div className="text-[var(--env-warning)]">{t("protectRestored")}</div>
               )}
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -1649,7 +1649,7 @@ export function ComposeModal({
                     <div className="px-2 py-1 text-[12px] font-medium text-[var(--env-muted)] flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5" />{t("scheduleSend")}</div>
                     {showTheirTime && (
-                      <div className="px-2 pb-1 text-[11.5px] text-[var(--env-muted)]">{t("timeForRecipient", { time: clockAtOffset(new Date(), theirOffset!), name: firstRecipient })}</div>
+                      <div className="px-2 pb-1 text-[12px] text-[var(--env-muted)]">{t("timeForRecipient", { time: clockAtOffset(new Date(), theirOffset!), name: firstRecipient })}</div>
                     )}
                     {showTheirTime && theirMorning && (
                       <button
@@ -1659,7 +1659,7 @@ export function ComposeModal({
                       >
                         <span className="flex items-center gap-1.5">
                           <Globe className="h-3.5 w-3.5 text-[var(--env-muted)]" />{t("theirMorning900Am")}</span>
-                        <span className="block text-[11.5px] text-[var(--env-muted)] pl-5">
+                        <span className="block text-[12px] text-[var(--env-muted)] pl-5">
                           {t("yourTimeWithOffset", { time: `${toShown(theirMorning).toLocaleDateString(undefined, { weekday: "short" })} ${showTime(theirMorning)}`, offset: formatOffset(theirOffset!) })}
                         </span>
                       </button>
@@ -1718,7 +1718,7 @@ export function ComposeModal({
               </div>
 
               {savedAt && (
-                <span className="text-[11.5px] text-[var(--env-muted)] tabular-nums" aria-live="polite">
+                <span className="text-[12px] text-[var(--env-muted)] tabular-nums" aria-live="polite">
                   {t("draftSavedAt", { time: showTime(savedAt) })}
                 </span>
               )}

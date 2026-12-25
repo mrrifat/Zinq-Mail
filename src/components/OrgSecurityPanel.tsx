@@ -120,7 +120,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
                     {r.succeededSince ? (
                       <span>signed in fine since</span>
                     ) : (
-                      <span className={risky ? "font-medium text-[#A15C07] dark:text-[#FBBF24]" : ""}>
+                      <span className={risky ? "font-medium text-[var(--env-warning)]" : ""}>
                         {risky ? "worth a look" : "no sign-in since"}
                       </span>
                     )}
@@ -158,7 +158,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
             disabled={saving}
             onClick={() => save({ require2fa: !data.policy.require2fa })}
             className={`relative h-6 w-11 shrink-0 rounded-full transition cursor-pointer disabled:opacity-50 ${
-              data.policy.require2fa ? "bg-[var(--env-accent)]" : "bg-[#C9CDC2] dark:bg-[#3A434F]"
+              data.policy.require2fa ? "bg-[var(--env-accent)]" : "bg-black/15 dark:bg-white/20"
             }`}
           >
             <span
@@ -226,7 +226,7 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
           rows={4}
           placeholder={data.yourIp || "203.0.113.0/24"}
           aria-label="Allowed IP addresses"
-          className="mt-3 w-full max-w-md rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-3 font-mono text-[13px] focus:outline-none focus:ring-2 focus:ring-[#E8693A]/60"
+          className="mt-3 w-full max-w-md rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-3 font-mono text-[13px] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/60"
         />
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className={btnPrimary} disabled={saving} onClick={() => save({ ipAllowlist: allowText })}>

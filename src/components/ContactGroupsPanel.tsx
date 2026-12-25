@@ -85,7 +85,7 @@ export function ContactGroupsPanel({ onComposeTo }: { onComposeTo: (emails: stri
             rows={3}
             className="w-full rounded-lg border border-[var(--env-card-border)] bg-transparent px-2.5 py-1.5 text-xs zinq-input-focus"
           />
-          {error && <div className="text-xs text-[#C0262D]">{error}</div>}
+          {error && <div className="text-xs text-[var(--env-danger)]">{error}</div>}
           <div className="flex justify-end gap-2">
             <button
               type="button"

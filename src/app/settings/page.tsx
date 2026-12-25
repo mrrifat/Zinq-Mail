@@ -765,7 +765,7 @@ export default function SettingsPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center text-sm text-[#4B5563]">{t("loadingSettings")}</div>
+        <div className="min-h-screen flex items-center justify-center text-sm text-[var(--env-muted)]">{t("loadingSettings")}</div>
       }
     >
       <SettingsPageInner />

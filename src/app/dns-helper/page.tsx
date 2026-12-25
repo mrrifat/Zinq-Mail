@@ -93,7 +93,7 @@ function DnsHelperInner() {
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <img src="/zinq-logo.svg" alt="zinq mail" className="h-7 w-auto" />
-          <span className="px-2.5 py-1 rounded-md border border-[var(--env-card-border)] bg-[var(--env-card-bg)] font-mono text-[11px] text-[var(--env-muted)]">
+          <span className="px-2.5 py-1 rounded-md border border-[var(--env-card-border)] bg-[var(--env-card-bg)] font-mono text-[12px] text-[var(--env-muted)]">
             DNS helper
           </span>
         </div>
@@ -146,7 +146,7 @@ function DnsHelperInner() {
                       <td className="px-3.5 py-2.5 font-mono text-[var(--env-muted)]">
                         {rec.host}
                       </td>
-                      <td className="px-3.5 py-2.5 font-mono text-[11px] break-all">
+                      <td className="px-3.5 py-2.5 font-mono text-[12px] break-all">
                         {rec.priority != null ? `${rec.priority} ` : ""}
                         {rec.value}
                       </td>
@@ -158,7 +158,7 @@ function DnsHelperInner() {
                           title="Copy value"
                         >
                           {copiedKey === key ? (
-                            <Check className="h-3.5 w-3.5 text-[#1E7A3C]" />
+                            <Check className="h-3.5 w-3.5 text-[var(--env-success)]" />
                           ) : (
                             <Copy className="h-3.5 w-3.5 text-[var(--env-muted)]" />
                           )}

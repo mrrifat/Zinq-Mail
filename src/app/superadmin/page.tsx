@@ -773,7 +773,7 @@ export default function SuperAdminPage() {
                   <span
                     className={`font-semibold ${
                       openAbuseCount > 0
-                        ? "text-[#C0262D] dark:text-[#F87171]"
+                        ? "text-[var(--env-danger)]"
                         : "text-[var(--env-text)] "
                     }`}
                   >
@@ -786,7 +786,7 @@ export default function SuperAdminPage() {
                   <span
                     className={`font-semibold ${
                       activeAlertsCount > 0
-                        ? "text-[#A15C07] dark:text-[#FBBF24]"
+                        ? "text-[var(--env-warning)]"
                         : "text-[var(--env-text)] "
                     }`}
                   >
@@ -891,8 +891,8 @@ export default function SuperAdminPage() {
                                   <span
                                     className={`text-[12.5px] font-medium ${
                                       o.status === "suspended"
-                                        ? "text-[#C0262D] dark:text-[#F87171]"
-                                        : "text-[#1E7F4A] dark:text-[#4ACB86]"
+                                        ? "text-[var(--env-danger)]"
+                                        : "text-[var(--env-success)]"
                                     }`}
                                   >
                                     {o.status === "suspended" ? "Suspended" : "Active"}
@@ -968,7 +968,7 @@ export default function SuperAdminPage() {
                                       onConfirm: () => handleAbuseAction(c.id, "suspend"),
                                     })
                                   }
-                                  className="h-7 px-2.5 rounded-full bg-[#C0262D] text-white text-xs font-medium cursor-pointer"
+                                  className="h-7 px-2.5 rounded-full bg-[var(--env-danger-solid)] text-white text-xs font-medium cursor-pointer"
                                 >
                                   Suspend user
                                 </button>
@@ -1008,7 +1008,7 @@ export default function SuperAdminPage() {
                                 {a.alert_type} · Threshold {a.threshold_pct}%
                               </div>
                             </div>
-                            <span className="text-[12px] font-medium text-[#A15C07] dark:text-[#FBBF24]">
+                            <span className="text-[12px] font-medium text-[var(--env-warning)]">
                               {a.acknowledged ? "Acknowledged" : "Active"}
                             </span>
                           </div>
@@ -1128,7 +1128,7 @@ export default function SuperAdminPage() {
                                         onConfirm: () => handleDeleteIp(ip.id),
                                       })
                                     }
-                                    className="p-1.5 rounded-lg text-[#C0262D] hover:bg-red-500/10 cursor-pointer"
+                                    className="p-1.5 rounded-lg text-[var(--env-danger)] hover:bg-red-500/10 cursor-pointer"
                                     title="Remove sending IP"
                                     aria-label={`Remove ${ip.ip_address}`}
                                   >
@@ -1163,7 +1163,7 @@ export default function SuperAdminPage() {
                         <span>
                           Completed: <strong>{jobCounts.completed || 0}</strong>
                         </span>
-                        <span className={jobCounts.dead ? "text-[#C0262D] dark:text-[#F87171]" : ""}>
+                        <span className={jobCounts.dead ? "text-[var(--env-danger)]" : ""}>
                           Dead: <strong>{jobCounts.dead || 0}</strong>
                         </span>
                       </div>
@@ -1195,7 +1195,7 @@ export default function SuperAdminPage() {
                               <span className="font-medium">{j.job_type}</span>{" "}
                               <span className="text-[var(--env-muted)]">({j.queue})</span>
                               {j.last_error && (
-                                <div className="text-[12px] text-[#C0262D] dark:text-[#F87171]">
+                                <div className="text-[12px] text-[var(--env-danger)]">
                                   {j.last_error}
                                 </div>
                               )}
@@ -1221,7 +1221,7 @@ export default function SuperAdminPage() {
                       ) : (
                         errors.map((err) => (
                           <div key={err.id} className="px-4 py-3">
-                            <div className="font-medium text-[#C0262D] dark:text-[#F87171]">
+                            <div className="font-medium text-[var(--env-danger)]">
                               [{err.source}] {err.message}
                             </div>
                             <div className="text-[12px] text-[var(--env-muted)] mt-0.5">
@@ -1308,7 +1308,7 @@ export default function SuperAdminPage() {
                                 onConfirm: () => handleRemoveStaff(s.id),
                               })
                             }
-                            className="p-1.5 rounded-lg text-[#C0262D] hover:bg-red-500/10 cursor-pointer"
+                            className="p-1.5 rounded-lg text-[var(--env-danger)] hover:bg-red-500/10 cursor-pointer"
                             title="Remove staff access"
                             aria-label={`Remove ${s.email}`}
                           >
@@ -1480,8 +1480,8 @@ export default function SuperAdminPage() {
                   <dd
                     className={`mt-0.5 font-medium ${
                       selectedOrg.status === "suspended"
-                        ? "text-[#C0262D] dark:text-[#F87171]"
-                        : "text-[#1E7F4A] dark:text-[#4ACB86]"
+                        ? "text-[var(--env-danger)]"
+                        : "text-[var(--env-success)]"
                     }`}
                   >
                     {selectedOrg.status === "suspended" ? "Suspended" : "Active"}
@@ -1587,7 +1587,7 @@ export default function SuperAdminPage() {
                       className={`h-9 px-3.5 rounded-full text-xs font-medium cursor-pointer ${
                         selectedOrg.status === "suspended"
                           ? "border border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
-                          : "bg-[#C0262D] text-white hover:bg-[#A31E24]"
+                          : "bg-[var(--env-danger-solid)] text-white hover:bg-[var(--env-danger-solid-hover)]"
                       }`}
                     >
                       {selectedOrg.status === "suspended" ? "Unsuspend" : "Suspend"}
@@ -1684,7 +1684,7 @@ export default function SuperAdminPage() {
                 }}
                 className={`h-9 px-3.5 rounded-full text-xs font-medium cursor-pointer ${
                   confirmState.danger
-                    ? "bg-[#C0262D] text-white hover:bg-[#A31E24]"
+                    ? "bg-[var(--env-danger-solid)] text-white hover:bg-[var(--env-danger-solid-hover)]"
                     : "sl-btn-primary"
                 }`}
               >

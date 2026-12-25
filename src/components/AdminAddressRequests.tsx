@@ -65,7 +65,7 @@ export function AdminAddressRequests({ onApproved }: { onApproved?: () => void }
         <p className="mt-0.5 text-[13px] text-[var(--env-muted)]">
           Approving creates the address and delivers it to the person who asked.
         </p>
-        {error && <p className="mt-2 text-[13px] text-[#C0262D] dark:text-[#F87171]">{error}</p>}
+        {error && <p className="mt-2 text-[13px] text-[var(--env-danger)]">{error}</p>}
       </div>
       <ul className="divide-y divide-[var(--env-border-subtle)] border-t border-[var(--env-border-subtle)]">
         {pending.map((r) => (

@@ -60,7 +60,7 @@ export function DomainAddForm({ onAdd, autoFocus }: Props) {
             }}
             placeholder="yourcompany.com"
             className={`w-full h-11 pl-10 pr-3 rounded-xl border bg-[var(--env-card-bg)] text-[14px] text-[var(--env-text)] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/20 focus:border-[var(--env-accent)] transition ${
-              error ? "border-[#C0262D]" : "border-[var(--env-card-border)]"
+              error ? "border-[var(--env-danger)]" : "border-[var(--env-card-border)]"
             }`}
           />
         </div>
@@ -75,7 +75,7 @@ export function DomainAddForm({ onAdd, autoFocus }: Props) {
       </div>
       <div id="domain-add-help" className="min-h-[18px] text-[12.5px]">
         {error ? (
-          <p role="alert" className="text-[#C0262D] dark:text-[#F0676D]">
+          <p role="alert" className="text-[var(--env-danger)]">
             {error}
           </p>
         ) : ready ? (

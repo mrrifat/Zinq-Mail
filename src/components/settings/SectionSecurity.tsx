@@ -222,7 +222,7 @@ export function SectionSecurity({
           role="status"
           className={`rounded-lg px-4 py-2.5 text-xs font-medium border ${
             msg.type === "ok"
-              ? "bg-[#EFF8D8] border-[#E8693A] text-[#1F3A03]"
+              ? "bg-[var(--env-accent-soft)] border-[var(--env-accent)] text-[var(--env-text)]"
               : "bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-800 dark:text-red-200"
           }`}
         >
@@ -580,7 +580,7 @@ export function SectionSecurity({
 
 function Fingerprint({ value }: { value: string }) {
   return (
-    <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[12.5px] text-[#11151B] dark:text-[#EEF1EA]">
+    <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[12.5px] text-[var(--env-text)]">
       {value.split(" ").map((g, i) => (
         <span key={i}>{g}</span>
       ))}
@@ -712,7 +712,7 @@ function PgpWkdCard() {
 
   const fp = (state?.fingerprint || "").replace(/(.{4})/g, "$1 ").trim();
   const inputCls =
-    "w-full h-9 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] px-3 text-[13px] text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]";
+    "w-full h-9 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] px-3 text-[13px] text-[var(--env-text)] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]";
 
   return (
     <SettingCard
@@ -763,7 +763,7 @@ function PgpWkdCard() {
                   placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"
                   value={armored}
                   onChange={(e) => setArmored(e.target.value)}
-                  className="w-full rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] px-3 py-2 text-[12px] font-mono text-[#11151B] dark:text-[#EEF1EA] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+                  className="w-full rounded-lg border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] px-3 py-2 text-[12px] font-mono text-[var(--env-text)] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
                 />
                 <div className="flex gap-2">
                   <ActionButton type="submit" disabled={busy || !armored.trim()}>

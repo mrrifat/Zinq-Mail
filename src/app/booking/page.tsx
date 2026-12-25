@@ -309,7 +309,7 @@ export default function BookingPage() {
               <section className={card} aria-label="Your booking link">
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-sm font-semibold">Your booking link</h2>
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${form.enabled ? "bg-[var(--env-row-hover)] text-[var(--env-accent-ink)]" : "bg-[var(--env-row-hover)] text-[var(--env-muted)]"}`}>
+                  <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${form.enabled ? "bg-[var(--env-row-hover)] text-[var(--env-accent-ink)]" : "bg-[var(--env-row-hover)] text-[var(--env-muted)]"}`}>
                     {form.enabled ? "On" : "Off"}
                   </span>
                 </div>

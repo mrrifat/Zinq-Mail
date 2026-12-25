@@ -10,7 +10,7 @@ export const btnSecondary =
   "h-9 px-3.5 rounded-full border border-[var(--env-card-border)] text-xs font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50 disabled:cursor-default";
 export const btnPrimary = "h-9 px-3.5 rounded-full text-xs font-medium sl-btn-primary cursor-pointer disabled:opacity-50";
 export const btnDanger =
-  "h-9 px-3.5 rounded-full text-xs font-medium bg-[#C0262D] text-white hover:bg-[#A31E24] cursor-pointer disabled:opacity-50";
+  "h-9 px-3.5 rounded-full text-xs font-medium bg-[var(--env-danger-solid)] text-white hover:bg-[var(--env-danger-solid-hover)] cursor-pointer disabled:opacity-50";
 
 export function Section({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -28,9 +28,9 @@ export function Section({ title, subtitle, action, children }: { title: string; 
 }
 
 const TONE: Record<string, string> = {
-  ok: "text-[#15803D] dark:text-[#4ADE80]",
-  warn: "text-[#A15C07] dark:text-[#FBBF24]",
-  down: "text-[#C0262D] dark:text-[#F87171]",
+  ok: "text-[var(--env-success)]",
+  warn: "text-[var(--env-warning)]",
+  down: "text-[var(--env-danger)]",
   off: "text-[var(--env-muted)]",
 };
 
@@ -43,7 +43,7 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
-  return children ? <p className="text-[13px] text-[#C0262D] dark:text-[#F87171]">{children}</p> : null;
+  return children ? <p className="text-[13px] text-[var(--env-danger)]">{children}</p> : null;
 }
 
 export function fmtDate(iso: string | null | undefined, withTime = false): string {

@@ -66,7 +66,7 @@ export function AuditLogCard({ first, total, onNotify }: { first: AuditRow[]; to
                 {log.actor_email || "system"} → {log.target || "-"}
               </span>
             </div>
-            <span className="text-[11px] text-[var(--env-muted)] shrink-0">{formatEventTime(log.created_at)}</span>
+            <span className="text-[12px] text-[var(--env-muted)] shrink-0">{formatEventTime(log.created_at)}</span>
           </div>
         ))}
         {rows.length === 0 && <div className="p-6 text-center text-[var(--env-muted)]">No audit events recorded yet.</div>}

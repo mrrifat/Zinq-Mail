@@ -67,8 +67,8 @@ const btnMain =
 const fieldCls =
   "w-full h-9 px-3 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[13px] text-[var(--env-text)] placeholder:text-[var(--env-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]/20 focus:border-[var(--env-accent)] transition";
 const fieldLabel = "block text-xs font-medium text-[var(--env-muted)] mb-1.5";
-const green = "text-[#1E7F4A] dark:text-[#4ACB86]";
-const amber = "text-[#A15C07] dark:text-[#E9A23B]";
+const green = "text-[var(--env-success)]";
+const amber = "text-[var(--env-warning)]";
 
 export function DnsSetupCard({
   domain,
@@ -361,7 +361,7 @@ export function DnsSetupCard({
 
   const checkButton = onVerify && (
     <div className="flex flex-wrap items-center gap-2.5 sm:shrink-0 sm:justify-end">
-      <span className="text-[11.5px] text-[var(--env-muted)]" aria-live="polite">
+      <span className="text-[12px] text-[var(--env-muted)]" aria-live="polite">
         {verifying
           ? "Checking now"
           : checkedAt
@@ -400,7 +400,7 @@ export function DnsSetupCard({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-[13.5px] font-medium text-[var(--env-text)]">{row.title}</span>
-                <span className="text-[11.5px] text-[var(--env-muted)]">{row.label}</span>
+                <span className="text-[12px] text-[var(--env-muted)]">{row.label}</span>
               </div>
               {long && <p className={`mt-0.5 text-[12.5px] ${amber}`}>{row.detail}</p>}
             </div>
@@ -485,7 +485,7 @@ export function DnsSetupCard({
                     {o.title}
                   </span>
                   {o.badge && (
-                    <span className="px-1.5 py-0.5 rounded-md text-[10.5px] font-medium bg-[var(--sl-muted)] text-[var(--env-muted)] whitespace-nowrap">
+                    <span className="px-1.5 py-0.5 rounded-md text-[12px] font-medium bg-[var(--sl-muted)] text-[var(--env-muted)] whitespace-nowrap">
                       {o.badge}
                     </span>
                   )}
@@ -525,7 +525,7 @@ export function DnsSetupCard({
           </div>
 
           {planError && (
-            <p role="alert" className="text-[12.5px] text-[#C0262D] dark:text-[#F0676D]">
+            <p role="alert" className="text-[12.5px] text-[var(--env-danger)]">
               {planError}
             </p>
           )}
@@ -754,8 +754,8 @@ export function DnsSetupCard({
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-[15px] font-semibold text-[var(--env-text)]">{domain.name}</h3>
           <span
-            className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11.5px] font-medium ${
-              verified ? `bg-[#1E7F4A]/10 ${green}` : `bg-[#A15C07]/10 ${amber}`
+            className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[12px] font-medium ${
+              verified ? `bg-[var(--env-success)]/10 ${green}` : `bg-[var(--env-warning)]/10 ${amber}`
             }`}
           >
             {verified ? "Receiving mail" : "DNS records needed"}
@@ -770,7 +770,7 @@ export function DnsSetupCard({
             {verified && (
               <span
                 className={`mt-0.5 h-9 w-9 shrink-0 grid place-items-center rounded-full ${
-                  mxBad ? "bg-[#A15C07]/10" : "bg-[#1E7F4A]/10"
+                  mxBad ? "bg-[var(--env-warning)]/10" : "bg-[var(--env-success)]/10"
                 }`}
               >
                 {mxBad ? (
@@ -796,7 +796,7 @@ export function DnsSetupCard({
               <li key={p.label}>
                 <div className="h-1.5 rounded-full bg-[var(--sl-muted)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#1E7F4A] dark:bg-[#4ACB86] transition-[width] duration-500"
+                    className="h-full rounded-full bg-[var(--env-success)] transition-[width] duration-500"
                     style={{ width: `${Math.round(p.fill * 100)}%` }}
                   />
                 </div>

@@ -187,7 +187,7 @@ function MiniBars({ title, days, value }: { title: string; days: Day[]; value: (
           );
         })}
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-[var(--env-muted)] tabular-nums">
+      <div className="mt-1 flex justify-between text-[12px] text-[var(--env-muted)] tabular-nums">
         <span>{days[0] ? dayLabel(days[0].date) : ""}</span>
         <span>{days.length ? dayLabel(days[days.length - 1].date) : ""}</span>
       </div>

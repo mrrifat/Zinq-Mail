@@ -62,9 +62,9 @@ export function AnnouncementBanner() {
           role={n.level === "incident" ? "alert" : "status"}
           className={`mx-2 mt-2 rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] leading-snug ring-1 ring-inset ${
             n.level === "incident"
-              ? "bg-[#FEF3F2] text-[#912018] ring-[#FECDCA] dark:bg-[#3A1512] dark:text-[#FDA29B] dark:ring-[#5C2620]"
+              ? "bg-[var(--env-danger)]/10 text-[var(--env-danger)] ring-[var(--env-danger)]/30"
               : n.level === "maintenance"
-                ? "bg-[#FFFAEB] text-[#7A4B00] ring-[#FEDF89] dark:bg-[#33270B] dark:text-[#FEC84B] dark:ring-[#5C4410]"
+                ? "bg-[var(--env-warning)]/10 text-[var(--env-warning)] ring-[var(--env-warning)]/30"
                 : "bg-[var(--env-accent-soft)] text-[var(--env-text)] ring-[color-mix(in_oklab,var(--env-accent)_30%,transparent)]"
           }`}
         >

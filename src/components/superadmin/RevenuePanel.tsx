@@ -29,21 +29,21 @@ function SignupChart({ data }: { data: Revenue["signups"] }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Sign-ups per day for the last 30 days">
         <line x1={pad} x2={W - pad} y1={H - pad} y2={H - pad} className="stroke-[var(--env-card-border)]" />
         <line x1={pad} x2={W - pad} y1={pad} y2={pad} className="stroke-[var(--env-card-border)]" strokeDasharray="3 4" />
-        <path d={line("free")} fill="none" strokeWidth={1.75} className="stroke-[#9CA3AF]" />
-        <path d={line("business")} fill="none" strokeWidth={2} className="stroke-[#1F2937] dark:stroke-[#E5E7EB]" />
+        <path d={line("free")} fill="none" strokeWidth={1.75} className="stroke-[var(--env-muted)]" />
+        <path d={line("business")} fill="none" strokeWidth={2} className="stroke-[var(--env-text)]" />
       </svg>
-      <div className="flex justify-between text-[11.5px] text-[var(--env-muted)] tabular-nums">
+      <div className="flex justify-between text-[12px] text-[var(--env-muted)] tabular-nums">
         <span>{data[0]?.day.slice(5)}</span>
         <span>Highest day: {max}</span>
         <span>{data[data.length - 1]?.day.slice(5)}</span>
       </div>
       <div className="mt-2 flex flex-wrap gap-4 text-[12.5px] text-[var(--env-muted)]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 bg-[#1F2937] dark:bg-[#E5E7EB]" />
+          <span className="h-0.5 w-4 bg-[var(--env-text)]" />
           Business organisations
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 bg-[#9CA3AF]" />
+          <span className="h-0.5 w-4 bg-[var(--env-muted)]" />
           Free accounts
         </span>
       </div>

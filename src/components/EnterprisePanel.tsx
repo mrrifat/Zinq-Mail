@@ -483,7 +483,7 @@ export function EnterprisePanel({
 
         {exportOpen && (
           <div className="rounded-xl border border-[var(--env-card-border)] p-3 space-y-2">
-            <p className="text-[11px] text-[var(--env-muted)]">
+            <p className="text-[12px] text-[var(--env-muted)]">
               Owners only. Legal hold must be on and cover this mailbox. You get every email with its attachments,
               deleted mail included, as an MBOX file that mail apps can open. Shared inbox mail is not included, and
               mail locked with zero-knowledge encryption stays locked. The export and your reason are saved in the audit log, and the
@@ -522,7 +522,7 @@ export function EnterprisePanel({
 
         <div className="grid sm:grid-cols-3 gap-3 items-center">
           <div>
-            <label className="block text-[11px] text-[var(--env-muted)] mb-1">
+            <label className="block text-[12px] text-[var(--env-muted)] mb-1">
               Keep mail for (days)
             </label>
             <input
@@ -538,7 +538,7 @@ export function EnterprisePanel({
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-[11px] text-[var(--env-muted)] mb-1">
+            <label className="block text-[12px] text-[var(--env-muted)] mb-1">
               Legal hold mailboxes (comma-separated)
             </label>
             <input
@@ -562,7 +562,7 @@ export function EnterprisePanel({
           />
           <span>
             Delete older mail automatically
-            <span className="block text-[11px] text-[var(--env-muted)]">
+            <span className="block text-[12px] text-[var(--env-muted)]">
               Removes mail older than this from every mailbox and folder, and from shared inboxes. Drafts and mailboxes on
               legal hold are kept. Imported mail counts from its original date. Deleted mail can&apos;t be brought back.
             </span>
@@ -570,7 +570,7 @@ export function EnterprisePanel({
         </label>
 
         {deleteCount !== null && (
-          <div role="alert" className="rounded-xl border border-[#F4C7C1] dark:border-[#5C2620] p-3 space-y-2 text-xs">
+          <div role="alert" className="rounded-xl border border-[var(--env-danger)]/30 p-3 space-y-2 text-xs">
             <p>
               {deleteCount > 0
                 ? `This permanently deletes ${deleteCount.toLocaleString()} emails older than ${retainDays} days, starting within a few minutes. Newer mail follows when it gets that old.`
@@ -580,7 +580,7 @@ export function EnterprisePanel({
               <button
                 type="button"
                 onClick={() => void saveRetention(null, true)}
-                className="px-3 py-1.5 rounded-xl bg-[#B42318] hover:bg-[#912018] text-white font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-[var(--env-danger-solid)] hover:bg-[var(--env-danger-solid-hover)] text-white font-semibold cursor-pointer"
               >
                 Turn on automatic deletion
               </button>

@@ -13,7 +13,7 @@ const secondaryStyle = { backgroundColor: "var(--env-card-bg)", borderColor: "va
 const secondaryCls =
   "min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50";
 const dangerCls =
-  "min-h-[44px] sm:min-h-[34px] rounded-md bg-[#C0262D] px-3 text-[13px] font-medium text-white hover:bg-[#A51F25] cursor-pointer disabled:opacity-50";
+  "min-h-[44px] sm:min-h-[34px] rounded-md bg-[var(--env-danger-solid)] px-3 text-[13px] font-medium text-white hover:bg-[var(--env-danger-solid-hover)] cursor-pointer disabled:opacity-50";
 
 /** Six boxes for a 6-digit code: moves to the next box as you type, takes a pasted code, sends when full. */
 export function CodeBoxes({
@@ -87,7 +87,7 @@ export function CodeBoxes({
           }}
           onFocus={(e) => e.target.select()}
           style={inputStyle}
-          className="h-11 w-10 rounded-md border text-center text-lg font-semibold tabular-nums focus:outline-2 focus:outline-offset-2 focus:outline-[#C94A1E] disabled:opacity-50"
+          className="h-11 w-10 rounded-md border text-center text-lg font-semibold tabular-nums focus:outline-2 focus:outline-offset-2 focus:outline-[var(--env-accent)] disabled:opacity-50"
         />
       ))}
     </div>
@@ -358,9 +358,9 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
         style={{ borderColor: protectedNow ? "rgba(30,127,74,.35)" : "rgba(161,92,7,.35)" }}
       >
         {protectedNow ? (
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#1E7F4A] dark:text-[#4CC38A]" aria-hidden />
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--env-success)]" aria-hidden />
         ) : (
-          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#A15C07] dark:text-[#E0A24A]" aria-hidden />
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[var(--env-warning)]" aria-hidden />
         )}
         <div className="min-w-0">
           <div className="text-[13px] font-semibold text-[var(--env-text)]">
@@ -373,7 +373,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
       </div>
 
       {note && (
-        <p role="status" className="flex items-center gap-1.5 text-xs text-[#1E7F4A] dark:text-[#4CC38A]">
+        <p role="status" className="flex items-center gap-1.5 text-xs text-[var(--env-success)]">
           <Check className="h-3.5 w-3.5" aria-hidden />
           {note}
         </p>
@@ -387,7 +387,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
               <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-muted)]" aria-hidden />
               <div>
                 <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">{t("authenticatorApp")}<span
-                    className={`text-xs font-medium ${totpEnabled ? "text-[#1E7F4A] dark:text-[#4CC38A]" : "text-[var(--env-muted)]"}`}
+                    className={`text-xs font-medium ${totpEnabled ? "text-[var(--env-success)]" : "text-[var(--env-muted)]"}`}
                   >
                     {totpEnabled ? t("on2") : t("off")}
                   </span>
@@ -443,7 +443,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                   autoFocus={Boolean(secret)}
                   resetKey={resetKey}
                 />
-                {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
+                {error && <p className="text-xs text-[var(--env-danger)]">{error}</p>}
                 {busy && secret && <p className="text-xs text-[var(--env-muted)]">{t("checking2")}</p>}
               </div>
               <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">{t("cancel")}</button>
@@ -487,7 +487,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
               >
                 {useBackup ? t("useACodeFromThe") : t("lostYourPhoneUseA")}
               </button>
-              {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
+              {error && <p className="text-xs text-[var(--env-danger)]">{error}</p>}
               <div className="flex items-center gap-3">
                 <button type="submit" disabled={busy} className={dangerCls}>
                   {busy ? t("turningOff") : t("turnOff")}
@@ -505,7 +505,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
               <Fingerprint className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-muted)]" aria-hidden />
               <div>
                 <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">{t("passkeys")}<span
-                    className={`text-xs font-medium ${passkeyCount ? "text-[#1E7F4A] dark:text-[#4CC38A]" : "text-[var(--env-muted)]"}`}
+                    className={`text-xs font-medium ${passkeyCount ? "text-[var(--env-success)]" : "text-[var(--env-muted)]"}`}
                   >
                     {passkeyCount === null ? "" : passkeyCount ? t("passkeycountAdded", { passkeyCount }) : t("none")}
                   </span>
@@ -541,7 +541,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                     onClick={() => void removePasskey(p)}
                     aria-label={t("removeName", { name: p.name })}
                     title={t("remove")}
-                    className="rounded-md p-2 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[#C0262D] cursor-pointer"
+                    className="rounded-md p-2 text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] hover:text-[var(--env-danger)] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -550,7 +550,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
               {passkeys && passkeys.length > 0 && (
                 <p className="text-xs text-[var(--env-muted)]">{t("ifAPasskeyStopsWorking")}</p>
               )}
-              {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
+              {error && <p className="text-xs text-[var(--env-danger)]">{error}</p>}
               <div className="flex items-center gap-3 pt-1">
                 {!passkeysHere ? (
                   <span className="text-xs text-[var(--env-muted)]">{t("passkeysNotOnThisAddress")}</span>
@@ -575,7 +575,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                 <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[var(--env-muted)]" aria-hidden />
                 <div>
                   <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--env-text)]">{t("backupCodes")}<span
-                      className={`text-xs font-medium tabular-nums ${lowCodes ? "text-[#A15C07] dark:text-[#E0A24A]" : "text-[var(--env-muted)]"}`}
+                      className={`text-xs font-medium tabular-nums ${lowCodes ? "text-[var(--env-warning)]" : "text-[var(--env-muted)]"}`}
                     >
                       {remaining === null ? "" : t("remainingLeft", { remaining })}
                     </span>
@@ -611,7 +611,7 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
                   </button>
                   <button type="button" onClick={() => open(null)} className="text-xs font-medium text-[var(--env-muted)] hover:text-[var(--env-text)] cursor-pointer">{t("cancel")}</button>
                 </div>
-                {error && <p className="text-xs text-[#C0262D] dark:text-red-300">{error}</p>}
+                {error && <p className="text-xs text-[var(--env-danger)]">{error}</p>}
               </form>
             )}
           </div>

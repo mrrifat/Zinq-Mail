@@ -602,6 +602,26 @@ select {
 }
 
 /* ── Starlight workspace OKLCH design system ── */
+/* Status colours: the same in every palette, so red always means trouble. Readable as text on cards and on their own 10% tint. */
+:root {
+  --env-danger: #B4232A;
+  --env-danger-solid: #C0262D;
+  --env-danger-solid-hover: #A31E24;
+  --env-success: #17683B;
+  --env-warning: #8A4E05;
+  --env-info: #1F56B3;
+  --env-toast-bg: #11151B;
+  --env-toast-fg: #EEF1EA;
+}
+.dark {
+  --env-danger: #FA8A8A;
+  --env-success: #4ACB86;
+  --env-warning: #F0B04A;
+  --env-info: #7AA7F0;
+  /* Lighter than the cards, so a notice stands out in dark mode */
+  --env-toast-bg: #343944;
+}
+
 :root {
   --sl-bg: oklch(0.982 0.003 264.5);
   --sl-fg: oklch(0.21 0.032 264.7);
@@ -834,6 +854,12 @@ select {
   --sl-line-subtle: oklch(1 0 0 / 0.08);
   --sl-shadow-soft: 0 0 0 1px oklch(1 0 0 / 0.12);
   --sl-shadow-float: 0 0 0 1px oklch(1 0 0 / 0.2);
+}
+
+/* Signed-in pages: the area behind the page follows the theme too */
+:root[data-palette] body {
+  background-color: var(--sl-canvas);
+  color: var(--sl-fg);
 }
 
 /* Browser-drawn parts (scrollbars, date pickers, checkboxes) follow dark mode. Email frames stay "normal", or browsers paint them white. */

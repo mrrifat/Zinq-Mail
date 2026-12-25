@@ -153,7 +153,7 @@ export function AccountMenu({
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold truncate">{user.name}</div>
                 <div className="text-[12px] text-[var(--env-muted)] truncate">{user.email}</div>
-                <span className="mt-1.5 inline-block rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[10px] font-medium">
+                <span className="mt-1.5 inline-block rounded-full bg-[var(--env-row-hover)] px-2 py-0.5 text-[12px] font-medium">
                   {planLabel || (edition === "free" ? t("freePlan") : t("businessPlan"))}
                 </span>
               </div>
@@ -230,7 +230,7 @@ export function AccountMenu({
                 <UserAvatar name={a.name} email={a.email} color={a.avatarColor} photoUrl={a.avatarUrl} className="size-6 text-[10px]" />
                 <span className="min-w-0">
                   <span className="block truncate">{a.name}</span>
-                  <span className="block truncate text-[11px] font-normal text-[var(--env-muted)]">{a.email}</span>
+                  <span className="block truncate text-[12px] font-normal text-[var(--env-muted)]">{a.email}</span>
                 </span>
               </button>
             ))}

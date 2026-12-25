@@ -124,7 +124,7 @@ export function SecurityCheckup({
           >
             <span
               className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                item.done ? "border-[#1E7F4A] bg-[#1E7F4A] text-white" : "border-[var(--env-card-border)]"
+                item.done ? "border-[var(--env-success)] bg-[var(--env-success)] text-[var(--env-card-bg)]" : "border-[var(--env-card-border)]"
               }`}
               aria-hidden
             >

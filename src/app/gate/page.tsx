@@ -40,7 +40,7 @@ export default async function GatePage({
           aria-label="Password"
           className="w-full h-9 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-sm text-[var(--env-text)] placeholder:text-[var(--env-muted)] zinq-input-focus"
         />
-        {error && <p className="text-xs text-[#C0262D]">{error}</p>}
+        {error && <p className="text-xs text-[var(--env-danger)]">{error}</p>}
         <button
           type="submit"
           className="h-9 w-full rounded-md text-sm font-medium transition cursor-pointer sl-btn-primary"

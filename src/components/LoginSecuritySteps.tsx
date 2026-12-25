@@ -88,7 +88,7 @@ export function TwoFactorSetupPanel({
         <div className="flex flex-col items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={qr} alt="Two-factor setup QR code" width={180} height={180} className="rounded-xl bg-white p-1" />
-          <code className="text-[11px] break-all text-[var(--env-muted)]">{secret}</code>
+          <code className="text-[12px] break-all text-[var(--env-muted)]">{secret}</code>
         </div>
       )}
       <input

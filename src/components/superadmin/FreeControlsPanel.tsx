@@ -366,7 +366,7 @@ export function FreeControlsPanel({
             </form>
           )}
           <ErrorText>{error}</ErrorText>
-          {notice && <p className="text-[13px] text-[#15803D] dark:text-[#4ADE80] mb-3">{notice}</p>}
+          {notice && <p className="text-[13px] text-[var(--env-success)] mb-3">{notice}</p>}
 
           <div className="divide-y divide-[var(--env-card-border)] text-[13px]">
             {data.domains.map((d) => {
@@ -379,7 +379,7 @@ export function FreeControlsPanel({
                         <span className="text-[14px] font-semibold">{d.domain}</span>
                         <StateText state={d.enabled ? "ok" : "warn"}>{d.enabled ? "Open" : "Paused"}</StateText>
                         {d.isDefault && (
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium border border-[var(--env-card-border)]">
+                          <span className="px-2 py-0.5 rounded-full text-[12px] font-medium border border-[var(--env-card-border)]">
                             Default
                           </span>
                         )}
@@ -562,7 +562,7 @@ export function FreeControlsPanel({
               </div>
 
               {userActionNotice && (
-                <p className="text-[13px] text-[#15803D] dark:text-[#4ADE80] mb-3">{userActionNotice}</p>
+                <p className="text-[13px] text-[var(--env-success)] mb-3">{userActionNotice}</p>
               )}
 
               {users === null ? (
@@ -862,7 +862,7 @@ export function FreeControlsPanel({
                     </div>
 
                     {userActionNotice && (
-                      <p className="text-[13px] text-[#15803D] dark:text-[#4ADE80]">{userActionNotice}</p>
+                      <p className="text-[13px] text-[var(--env-success)]">{userActionNotice}</p>
                     )}
 
                     {pendingAction && (

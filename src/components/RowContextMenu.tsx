@@ -126,7 +126,7 @@ export function RowContextMenu({
               >
                 {Icon && <Icon className="h-4 w-4 shrink-0 opacity-70" />}
                 <span className="flex-1 truncate">{item.label}</span>
-                {item.hint && <kbd className="text-[11px] text-[var(--env-muted)] font-sans">{item.hint}</kbd>}
+                {item.hint && <kbd className="text-[12px] text-[var(--env-muted)] font-sans">{item.hint}</kbd>}
               </button>
             </div>
           );

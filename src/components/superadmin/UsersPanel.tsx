@@ -241,7 +241,7 @@ export function UsersPanel({ canWrite, isPlatformOwner }: { canWrite: boolean; i
                     ))}
                   </div>
                 )}
-                {notice && <p className="text-[13px] text-[#15803D] dark:text-[#4ADE80]">{notice}</p>}
+                {notice && <p className="text-[13px] text-[var(--env-success)]">{notice}</p>}
                 {pending && (
                   <div className="rounded-xl border border-[var(--env-card-border)] p-4 space-y-3 max-w-xl">
                     <div className="text-[13.5px] font-semibold">{ACTION_LABELS[pending.action]}</div>

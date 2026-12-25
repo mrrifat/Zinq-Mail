@@ -256,16 +256,16 @@ export function EmailAutocompleteInput({
                   {s.name || s.email}
                 </div>
                 {s.source === "group" ? (
-                  <div className="text-[11px] text-[var(--env-muted)] truncate">
+                  <div className="text-[12px] text-[var(--env-muted)] truncate">
                     {(s.members || []).join(", ")}
                   </div>
                 ) : s.name && (
-                  <div className="text-[11px] text-[var(--env-muted)] truncate font-mono">
+                  <div className="text-[12px] text-[var(--env-muted)] truncate font-mono">
                     {s.email}
                   </div>
                 )}
               </div>
-              <span className="text-[10px] text-[var(--env-muted)] flex items-center gap-1 shrink-0">
+              <span className="text-[12px] text-[var(--env-muted)] flex items-center gap-1 shrink-0">
                 {s.is_favorite ? (
                   <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
                 ) : s.source === "directory" || s.source === "group" ? (

@@ -474,12 +474,12 @@ export default function CalendarPage() {
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] text-[var(--env-muted)] mb-1">
+            <div className="grid grid-cols-7 gap-0.5 text-center text-[12px] text-[var(--env-muted)] mb-1">
               {[0, 1, 2, 3, 4, 5, 6].map((d) => (
                 <span key={d}>{weekdayName(d, locale, "narrow")}</span>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-0.5 text-center text-[11px]">
+            <div className="grid grid-cols-7 gap-0.5 text-center text-[12px]">
               {monthGridDays.map((d) => {
                 const inMonth = d.getMonth() === cursorDate.getMonth();
                 const isTodayCell = isSameDay(d, today);
@@ -529,7 +529,7 @@ export default function CalendarPage() {
                 className="h-2.5 w-2.5 rounded-full shrink-0"
               />
               <span className="flex-1">{t("myCalendar")}</span>
-              <span className="text-[11px] text-[var(--env-muted)] tabular-nums">
+              <span className="text-[12px] text-[var(--env-muted)] tabular-nums">
                 {events.length}
               </span>
             </label>
@@ -543,7 +543,7 @@ export default function CalendarPage() {
                 />
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
                 <span className="flex-1">{t("sharedWithMe")}</span>
-                <span className="text-[11px] text-[var(--env-muted)] tabular-nums">
+                <span className="text-[12px] text-[var(--env-muted)] tabular-nums">
                   {sharedEvents.length}
                 </span>
               </label>
@@ -607,12 +607,12 @@ export default function CalendarPage() {
                     className="px-3 py-1.5 rounded-full sl-btn-primary text-xs font-semibold cursor-pointer"
                   >{t("share")}</button>
                 </div>
-                {shareMsg && <p className="text-[11px] text-[var(--env-muted)]">{shareMsg}</p>}
+                {shareMsg && <p className="text-[12px] text-[var(--env-muted)]">{shareMsg}</p>}
               </form>
               {myShares.length > 0 && (
                 <ul className="space-y-1 pt-1.5 border-t border-[var(--env-card-border)]">
                   {myShares.map((s) => (
-                    <li key={s.id} className="flex items-center justify-between text-[11px]">
+                    <li key={s.id} className="flex items-center justify-between text-[12px]">
                       <span className="truncate">
                         {s.target_email}{" "}
                         <span className="text-[var(--env-muted)]">({s.permission === "write" ? t("canEdit") : t("viewOnly")})</span>
@@ -645,18 +645,18 @@ export default function CalendarPage() {
           >
             <div className="flex items-center gap-2 font-semibold">
               <Smartphone className="w-3.5 h-3.5 text-[var(--env-accent-ink)]" />{t("caldavCarddavSync")}</div>
-            <p className="text-[11px] text-[var(--env-muted)] leading-relaxed">{t("syncWithAppleCalendarDavx5")}</p>
+            <p className="text-[12px] text-[var(--env-muted)] leading-relaxed">{t("syncWithAppleCalendarDavx5")}</p>
             <div className="space-y-2">
               {[
                 { label: t("caldavUrl"), url: caldavUrl },
                 { label: t("carddavUrl"), url: carddavUrl },
               ].map((item) => (
                 <div key={item.label}>
-                  <div className="text-[10.5px] font-medium text-[var(--env-muted)] mb-1">
+                  <div className="text-[12px] font-medium text-[var(--env-muted)] mb-1">
                     {item.label}
                   </div>
                   <div className="flex items-center gap-1">
-                    <code className="flex-1 px-2 py-1 rounded-xl bg-[var(--env-row-hover)] text-[10.5px] font-mono truncate">
+                    <code className="flex-1 px-2 py-1 rounded-xl bg-[var(--env-row-hover)] text-[12px] font-mono truncate">
                       {item.url}
                     </code>
                     <button
@@ -706,19 +706,19 @@ export default function CalendarPage() {
                 type="button"
                 onClick={() => importInputRef.current?.click()}
                 style={{ borderColor: "var(--env-card-border)" }}
-                className="flex-1 h-8 px-2.5 rounded-full border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+                className="flex-1 h-8 px-2.5 rounded-full border text-[12px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
               >
                 <Upload className="w-3.5 h-3.5" />{t("importIcs")}</button>
               <a
                 href="/api/calendar/export"
                 download
                 style={{ borderColor: "var(--env-card-border)" }}
-                className="flex-1 h-8 px-2.5 rounded-full border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
+                className="flex-1 h-8 px-2.5 rounded-full border text-[12px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer zinq-press"
               >
                 <Download className="w-3.5 h-3.5" />{t("exportIcs")}</a>
             </div>
             {importNotice && (
-              <p className="text-[11px] text-[var(--env-muted)]">{importNotice}</p>
+              <p className="text-[12px] text-[var(--env-muted)]">{importNotice}</p>
             )}
           </div>
         </aside>
@@ -743,7 +743,7 @@ export default function CalendarPage() {
                   {[0, 1, 2, 3, 4, 5, 6].map((d) => (
                     <div
                       key={d}
-                      className="py-2 px-2 text-[11px] font-semibold text-[var(--env-muted)] text-center"
+                      className="py-2 px-2 text-[12px] font-semibold text-[var(--env-muted)] text-center"
                     >
                       {weekdayName(d, locale, "short")}
                     </div>
@@ -772,7 +772,7 @@ export default function CalendarPage() {
                                   }
                                 : undefined
                             }
-                            className={`h-6 min-w-[24px] px-1.5 rounded-full text-[11.5px] inline-flex items-center justify-center tabular-nums ${
+                            className={`h-6 min-w-[24px] px-1.5 rounded-full text-[12px] inline-flex items-center justify-center tabular-nums ${
                               isTodayCell ? "font-semibold" : "font-medium"
                             }`}
                           >
@@ -796,7 +796,7 @@ export default function CalendarPage() {
                                       color: "var(--env-accent-ink)",
                                     }
                               }
-                              className={`w-full text-left px-1.5 py-0.5 rounded-lg text-[11px] font-medium truncate cursor-pointer ${
+                              className={`w-full text-left px-1.5 py-0.5 rounded-lg text-[12px] font-medium truncate cursor-pointer ${
                                 ev.shared
                                   ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                   : ""
@@ -811,7 +811,7 @@ export default function CalendarPage() {
                             </button>
                           ))}
                           {dayEvents.length > 3 && (
-                            <div className="px-1 text-[10.5px] font-medium text-[var(--env-muted)]">
+                            <div className="px-1 text-[12px] font-medium text-[var(--env-muted)]">
                               {t("moreEvents", { count: dayEvents.length - 3 })}
                             </div>
                           )}
@@ -835,7 +835,7 @@ export default function CalendarPage() {
                         key={day.toISOString()}
                         className="py-2 text-center border-l border-[var(--env-card-border)]"
                       >
-                        <div className="text-[10.5px] font-medium text-[var(--env-muted)]">
+                        <div className="text-[12px] font-medium text-[var(--env-muted)]">
                           {weekdayName(day.getDay(), locale, "short")}
                         </div>
                         <div
@@ -859,7 +859,7 @@ export default function CalendarPage() {
                 </div>
                 {allDayWeek.length > 0 && (
                   <div style={{ borderColor: "var(--env-card-border)" }} className="grid grid-cols-[56px_repeat(7,1fr)] border-b shrink-0">
-                    <div className="pr-2 pt-1 text-right text-[10.5px] text-[var(--env-muted)]">{t("allDay")}</div>
+                    <div className="pr-2 pt-1 text-right text-[12px] text-[var(--env-muted)]">{t("allDay")}</div>
                     {weekDays.map((day) => (
                       <div key={day.toISOString()} style={{ borderColor: "var(--env-card-border)" }} className="border-l p-1 space-y-1 min-w-0">
                         {allDayWeek
@@ -870,7 +870,7 @@ export default function CalendarPage() {
                               type="button"
                               onClick={() => setSelected(ev)}
                               style={ev.shared ? undefined : { backgroundColor: "var(--env-nav-active)", color: "var(--env-accent-ink)" }}
-                              className={`w-full text-left px-1.5 py-0.5 rounded-lg text-[11px] font-medium truncate cursor-pointer ${ev.shared ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : ""}`}
+                              className={`w-full text-left px-1.5 py-0.5 rounded-lg text-[12px] font-medium truncate cursor-pointer ${ev.shared ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : ""}`}
                             >
                               {ev.occurrence.summary}
                             </button>
@@ -886,7 +886,7 @@ export default function CalendarPage() {
                       style={{ borderColor: "var(--env-card-border)" }}
                       className="grid grid-cols-[56px_repeat(7,1fr)] min-h-[48px] border-b"
                     >
-                      <div className="pr-2 pt-1 text-right text-[10.5px] text-[var(--env-muted)] tabular-nums">
+                      <div className="pr-2 pt-1 text-right text-[12px] text-[var(--env-muted)] tabular-nums">
                         {new Date(2026, 0, 1, hr).toLocaleTimeString(locale, { hour: "numeric" })}
                       </div>
                       {weekDays.map((day) => {
@@ -914,7 +914,7 @@ export default function CalendarPage() {
                                         color: "var(--env-accent-ink)",
                                       }
                                 }
-                                className={`w-full text-left px-1.5 py-1 rounded-lg text-[11px] font-medium truncate cursor-pointer ${
+                                className={`w-full text-left px-1.5 py-1 rounded-lg text-[12px] font-medium truncate cursor-pointer ${
                                   ev.shared
                                     ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                     : ""
@@ -938,7 +938,7 @@ export default function CalendarPage() {
                     <CalendarIcon className="w-8 h-8 text-[var(--env-muted)] opacity-50 mb-2" />
                     <p className="text-sm font-semibold">{t("nothingInRange")}</p>
                     <p className="text-xs text-[var(--env-muted)] mt-1">
-                      {t.rich("agendaHint", { key: (c) => <kbd className="px-1.5 py-0.5 rounded border border-[var(--env-card-border)] font-mono text-[10px]">{c}</kbd> })}
+                      {t.rich("agendaHint", { key: (c) => <kbd className="px-1.5 py-0.5 rounded border border-[var(--env-card-border)] font-mono text-[12px]">{c}</kbd> })}
                     </p>
                   </div>
                 ) : (

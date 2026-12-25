@@ -98,7 +98,7 @@ export function ConversationSummary({ messageId, onClose }: { messageId: string;
         {!loading && result?.status === "ok" && (
           <div className="space-y-3">
             <div>
-              <h4 className="text-[11px] font-semibold text-[var(--env-muted)]">Key points</h4>
+              <h4 className="text-[12px] font-semibold text-[var(--env-muted)]">Key points</h4>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] leading-relaxed">
                 {result.keyPoints.map((p, i) => (
                   <li key={i}>{p}</li>
@@ -106,7 +106,7 @@ export function ConversationSummary({ messageId, onClose }: { messageId: string;
               </ul>
             </div>
             <div>
-              <h4 className="text-[11px] font-semibold text-[var(--env-muted)]">Still to do</h4>
+              <h4 className="text-[12px] font-semibold text-[var(--env-muted)]">Still to do</h4>
               {result.actions.length === 0 ? (
                 <p className="mt-1 text-[13px] text-[var(--env-muted)]">Nothing is waiting on anyone.</p>
               ) : (
@@ -123,7 +123,7 @@ export function ConversationSummary({ messageId, onClose }: { messageId: string;
                 </ul>
               )}
             </div>
-            <p className="text-[11px] text-[var(--env-muted)]">
+            <p className="text-[12px] text-[var(--env-muted)]">
               Written by AI from {result.messageCount === 1 ? "this email" : `${result.messageCount} emails`}. Check the
               emails before you rely on it.
             </p>

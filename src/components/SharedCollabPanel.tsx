@@ -83,7 +83,7 @@ export function SharedCollabBar({
         <UserCheck className="h-4 w-4 text-[var(--env-accent)]" />
         <span>Shared Inbox</span>
         {viewers.length > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[12px] font-medium text-amber-700 dark:text-amber-300">
             <Eye className="h-3 w-3" />
             {viewers
               .map((v) => `${v.userName} is ${v.activity}`)
@@ -93,7 +93,7 @@ export function SharedCollabBar({
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
         <label className="flex items-center gap-1.5">
-          <span className="text-[11.5px] text-[var(--env-muted)]">Status</span>
+          <span className="text-[12px] text-[var(--env-muted)]">Status</span>
           <ZinqSelect
             aria-label="Shared thread status"
             size="xs"
@@ -111,7 +111,7 @@ export function SharedCollabBar({
         </label>
 
         <label className="flex items-center gap-1.5">
-          <span className="text-[11.5px] text-[var(--env-muted)]">
+          <span className="text-[12px] text-[var(--env-muted)]">
             Assignee
           </span>
           <ZinqSelect
@@ -203,7 +203,7 @@ export function SharedInternalNotes({
         <div className="flex items-center gap-2 text-[12.5px] font-semibold">
           <MessageSquare className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           <span>Internal team notes</span>
-          <span className="rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 px-2 py-0.5 text-[10.5px] font-medium">
+          <span className="rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 px-2 py-0.5 text-[12px] font-medium">
             Never sent to customer
           </span>
         </div>
@@ -221,7 +221,7 @@ export function SharedInternalNotes({
               className="rounded-lg border px-3 py-2 text-[12.5px] flex items-start justify-between gap-2"
             >
               <div className="space-y-0.5 min-w-0">
-                <div className="text-[11px] font-semibold text-[var(--env-muted)]">
+                <div className="text-[12px] font-semibold text-[var(--env-muted)]">
                   {n.author_name} · {n.created_at}
                 </div>
                 <p className="whitespace-pre-wrap break-words">{n.body}</p>

@@ -25,7 +25,7 @@ export function ErrorNotice() {
   return (
     <div
       role="alert"
-      className="zinq-toast fixed bottom-20 md:bottom-5 left-5 z-[70] max-w-[calc(100vw-2.5rem)] px-4 py-2.5 rounded-xl bg-[#11151B] text-[#EEF1EA] text-xs font-medium shadow-lg"
+      className="zinq-toast fixed bottom-20 md:bottom-5 left-5 z-[70] max-w-[calc(100vw-2.5rem)] px-4 py-2.5 rounded-xl bg-[var(--env-toast-bg)] text-[var(--env-toast-fg)] text-xs font-medium shadow-lg"
     >
       {notice.text}
     </div>

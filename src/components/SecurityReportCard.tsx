@@ -51,7 +51,7 @@ export function SecurityReportCard({ report, risks }: { report: SecurityReport; 
           ["Emails sent (7 days)", report.outboundLast7Days.toLocaleString()],
         ].map(([label, value]) => (
           <div key={label} className={`${card} p-4`}>
-            <div className="text-[11px] text-[var(--env-muted)] flex items-center gap-1.5">
+            <div className="text-[12px] text-[var(--env-muted)] flex items-center gap-1.5">
               <BarChart3 className="h-3 w-3" />
               {label}
             </div>
@@ -64,7 +64,7 @@ export function SecurityReportCard({ report, risks }: { report: SecurityReport; 
         <h3 className="text-sm font-bold">2FA, sign-ins and storage per mailbox</h3>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="text-left text-[11px] text-[var(--env-muted)]">
+            <thead className="text-left text-[12px] text-[var(--env-muted)]">
               <tr>
                 <th className="py-1.5 pr-4 font-medium">Mailbox</th>
                 <th className="py-1.5 pr-4 font-medium">2FA or passkey</th>
@@ -81,10 +81,10 @@ export function SecurityReportCard({ report, risks }: { report: SecurityReport; 
                       {m.email}
                       {m.status !== "active" && <span className="ml-1.5 text-[var(--env-muted)]">({m.status})</span>}
                     </td>
-                    <td className={`py-2 pr-4 ${m.has2fa ? "" : "font-medium text-[#A15C07] dark:text-[#FBBF24]"}`}>
+                    <td className={`py-2 pr-4 ${m.has2fa ? "" : "font-medium text-[var(--env-warning)]"}`}>
                       {m.has2fa ? "On" : "Not set up"}
                     </td>
-                    <td className={`py-2 pr-4 ${risk && isRisky(risk) ? "font-medium text-[#A15C07] dark:text-[#FBBF24]" : ""}`}>
+                    <td className={`py-2 pr-4 ${risk && isRisky(risk) ? "font-medium text-[var(--env-warning)]" : ""}`}>
                       {risk ? `${risk.failures}${isRisky(risk) ? ", worth a look" : ""}` : "None"}
                     </td>
                     <td className="py-2 whitespace-nowrap">

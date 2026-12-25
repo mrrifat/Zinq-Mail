@@ -117,7 +117,7 @@ export function LogsTracePanel() {
   const card =
     "rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] ";
   const inputCls =
-    "w-full h-9 rounded-xl border border-[var(--env-card-border)] bg-[var(--sl-muted)] px-3 text-[13px] outline-none focus:border-[#E8693A]";
+    "w-full h-9 rounded-xl border border-[var(--env-card-border)] bg-[var(--sl-muted)] px-3 text-[13px] outline-none focus:border-[var(--env-accent)]";
 
   return (
     <div className="space-y-4">
@@ -176,7 +176,7 @@ export function LogsTracePanel() {
               <RefreshCw className={`h-3.5 w-3.5 ${loadingTrace ? "animate-spin" : ""}`} />
               Refresh
             </button>
-            <span className="text-[11.5px] text-[var(--env-muted)] px-1">
+            <span className="text-[12px] text-[var(--env-muted)] px-1">
               Last {retentionDays} days
             </span>
           </div>
@@ -205,7 +205,7 @@ export function LogsTracePanel() {
                           {t.direction === "outbound" ? (
                             <ArrowUpRight className="h-3.5 w-3.5 text-[var(--env-accent-ink)]" />
                           ) : (
-                            <ArrowDownLeft className="h-3.5 w-3.5 text-[#1F7A4C]" />
+                            <ArrowDownLeft className="h-3.5 w-3.5 text-[var(--env-success)]" />
                           )}
                           {t.direction === "outbound" ? "Outbound" : "Inbound"}
                         </span>
@@ -219,19 +219,19 @@ export function LogsTracePanel() {
                       <td className="px-3 py-3 max-w-[260px]">
                         <div className="truncate">{t.subject || "(No subject)"}</div>
                         {t.error && (
-                          <div className="truncate text-[11.5px] text-[#C0262D]" title={t.error}>
+                          <div className="truncate text-[12px] text-[var(--env-danger)]" title={t.error}>
                             {t.smtpCode ? `${t.smtpCode}: ` : ""}{t.error}
                           </div>
                         )}
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${
+                          className={`inline-flex px-2 py-0.5 rounded-full text-[12px] font-medium capitalize ${
                             t.status === "sent" || t.status === "received"
-                              ? "bg-[#1F7A4C]/12 text-[#1F7A4C] dark:text-[#57C98A]"
+                              ? "bg-[var(--env-success)]/12 text-[var(--env-success)]"
                               : t.status === "failed" || t.status === "spam"
-                              ? "bg-[#C0262D]/12 text-[#C0262D]"
-                              : "bg-[#A15C07]/12 text-[#A15C07]"
+                              ? "bg-[var(--env-danger)]/12 text-[var(--env-danger)]"
+                              : "bg-[var(--env-warning)]/12 text-[var(--env-warning)]"
                           }`}
                         >
                           {t.status}
@@ -289,13 +289,13 @@ export function LogsTracePanel() {
                   {logs.map((l) => (
                     <tr key={l.id} className="hover:bg-[var(--env-row-hover)]">
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-lg bg-[var(--sl-muted)] font-mono text-[11.5px]">
+                        <span className="px-2 py-0.5 rounded-lg bg-[var(--sl-muted)] font-mono text-[12px]">
                           {l.action}
                         </span>
                       </td>
                       <td className="px-3 py-3 font-medium max-w-[240px] truncate">{l.target || "—"}</td>
                       <td className="px-3 py-3 text-[var(--env-muted)]">{l.actorEmail || "System"}</td>
-                      <td className="px-3 py-3 text-[var(--env-muted)] font-mono text-[11.5px]">{l.ip || "—"}</td>
+                      <td className="px-3 py-3 text-[var(--env-muted)] font-mono text-[12px]">{l.ip || "—"}</td>
                       <td className="px-4 py-3 text-right whitespace-nowrap text-[var(--env-muted)]">
                         {fmtWhen(l.createdAt)}
                       </td>

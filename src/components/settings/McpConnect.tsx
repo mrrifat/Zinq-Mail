@@ -84,7 +84,7 @@ const secondaryStyle = { backgroundColor: "var(--env-card-bg)", borderColor: "va
 const secondaryCls =
   "min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer";
 const primaryCls =
-  "min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-md bg-[#C94A1E] px-3.5 text-[13px] font-semibold text-white hover:bg-[#B13D16] cursor-pointer";
+  "min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-md bg-[var(--env-accent)] px-3.5 text-[13px] font-semibold text-[var(--env-on-accent)] hover:bg-[var(--env-accent-hover)] cursor-pointer";
 
 function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
@@ -164,7 +164,7 @@ export function McpConnect({
           {apps.map((app) => (
             <div key={app.id} className="flex items-center justify-between gap-3 py-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#1E7F4A] dark:text-[#4CC38A]" aria-hidden />
+                <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--env-success)]" aria-hidden />
                 <div className="min-w-0">
                   <div className="truncate text-[13px] font-medium text-[var(--env-text)]">{app.client_name}</div>
                   <div className="text-xs tabular-nums text-[var(--env-muted)]">{tr("connectedFormatday", { formatDay: formatDay(app.created_at) })}{app.last_used_at ? tr("lastUsedFormatday", { formatDay: formatDay(app.last_used_at) }) : ""}
@@ -174,7 +174,7 @@ export function McpConnect({
               <button
                 type="button"
                 onClick={() => onDisconnect(app.id)}
-                className="min-h-[34px] rounded-md px-3 text-[13px] font-medium text-[#C0262D] hover:bg-red-500/10 cursor-pointer dark:text-red-300"
+                className="min-h-[34px] rounded-md px-3 text-[13px] font-medium text-[var(--env-danger)] hover:bg-red-500/10 cursor-pointer"
               >{tr("disconnect")}</button>
             </div>
           ))}

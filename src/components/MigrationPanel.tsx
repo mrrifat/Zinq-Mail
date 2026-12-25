@@ -312,7 +312,7 @@ export function MigrationPanel({
               onClick={() => selectPreset(p.id)}
               className={`px-3 py-2 rounded-2xl border text-xs font-semibold text-left transition cursor-pointer ${
                 provider === p.id
-                  ? "border-[#11151B] dark:border-[var(--env-accent)] bg-[var(--sl-muted)]"
+                  ? "border-[var(--env-accent)] bg-[var(--sl-muted)]"
                   : "border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]"
               }`}
             >
@@ -443,7 +443,7 @@ export function MigrationPanel({
             type="file"
             accept=".mbox,.eml,message/rfc822"
             onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-            className="text-xs file:mr-2 file:px-2.5 file:py-1.5 file:rounded-lg file:border-0 file:bg-slate-100 dark:file:bg-zinc-800 file:text-xs file:font-semibold"
+            className="text-xs file:mr-2 file:px-2.5 file:py-1.5 file:rounded-lg file:border-0 file:bg-[var(--sl-muted)] file:text-[var(--env-text)] file:text-xs file:font-semibold"
           />
           <button
             type="submit"
@@ -494,12 +494,12 @@ export function MigrationPanel({
                         {job.username}
                       </span>
                       <span className="text-[var(--env-muted)]"> → {job.target_email}</span>
-                      <span className="ml-2 px-2 py-0.5 rounded bg-[var(--env-row-hover)] font-mono text-[10px]">
+                      <span className="ml-2 px-2 py-0.5 rounded bg-[var(--env-row-hover)] font-mono text-[12px]">
                         {job.provider}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-[var(--env-muted)]">
+                      <span className="font-mono text-[12px] text-[var(--env-muted)]">
                         {job.imported_messages} imported · {job.skipped_messages} skipped ·{" "}
                         {job.failed_messages} failed
                       </span>
@@ -540,7 +540,7 @@ export function MigrationPanel({
                     />
                   </div>
                   {job.last_error && (
-                    <div className="text-[11px] text-red-500">{job.last_error}</div>
+                    <div className="text-[12px] text-red-500">{job.last_error}</div>
                   )}
                 </div>
               );

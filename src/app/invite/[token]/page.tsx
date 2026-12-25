@@ -157,7 +157,7 @@ export default function AcceptInvitePage() {
         ) : !invite ? (
           <div className="space-y-4">
             <h1 className="text-[18px] font-semibold">Invitation unavailable</h1>
-            <p className="text-[14px] text-[#C0262D] dark:text-[#F87171]">
+            <p className="text-[14px] text-[var(--env-danger)]">
               {error || "This invitation is invalid or has expired."}
             </p>
             <p className="text-[13px] text-[var(--env-muted)]">
@@ -181,7 +181,7 @@ export default function AcceptInvitePage() {
             </div>
 
             {error && (
-              <div className="px-3 py-2 rounded-lg bg-[#FEF2F2] dark:bg-[#C0262D]/15 border border-[#FECACA] dark:border-[#C0262D]/40 text-[13px] text-[#C0262D] dark:text-[#FCA5A5]">
+              <div className="px-3 py-2 rounded-lg bg-[var(--env-danger)]/10 border border-[var(--env-danger)]/30 text-[13px] text-[var(--env-danger)]">
                 {error}
               </div>
             )}
