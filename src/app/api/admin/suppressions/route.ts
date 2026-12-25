@@ -16,9 +16,10 @@ function orgDomains(orgId: string): string[] {
 }
 
 async function adminOrNull() {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
-  if (!actor) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (!isAdminRole(actor.role)) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!actor) return { error: NextResponse.json({ error: tErr("unauthorized") }, { status: 401 }) };
+  if (!isAdminRole(actor.role)) return { error: NextResponse.json({ error: tErr("forbidden") }, { status: 403 }) };
   return { actor };
 }
 

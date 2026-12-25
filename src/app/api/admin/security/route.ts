@@ -20,9 +20,10 @@ import { getErrorT } from "@/lib/i18n-errors";
 /** Organisation security: require 2FA, IP allowlist, and the org's security log. Owners and admins only. */
 
 async function adminOrError() {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
-  if (!actor) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (!isAdminRole(actor.role)) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!actor) return { error: NextResponse.json({ error: tErr("unauthorized") }, { status: 401 }) };
+  if (!isAdminRole(actor.role)) return { error: NextResponse.json({ error: tErr("forbidden") }, { status: 403 }) };
   if ((actor.org_id || "") === SHARED_FREE_ORG_ID) {
     return { error: NextResponse.json({ error: "Security policies are for business organisations." }, { status: 403 }) };
   }

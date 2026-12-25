@@ -24,13 +24,14 @@ const schema = z.object({
 });
 
 async function save(req: NextRequest, id: string | null) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const blocked = bookingBlockedReason(db, user.id);
   if (blocked) return NextResponse.json({ error: blocked }, { status: 403 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Please fill in every field." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("pleaseFillInEveryField") }, { status: 400 });
   const res = saveBookingType(db, user.id, id, parsed.data, bookingPlanFor(db, user.id).maxTypes);
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json({ ok: true, type: res.type, types: listBookingTypes(db, user.id) });
