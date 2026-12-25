@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Check, Copy, CheckCircle2, Circle, AlertCircle, RefreshCw } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import type { RecordStatus } from "@/lib/mail/domain-setup";
@@ -8,6 +9,7 @@ import type { RecordStatus } from "@/lib/mail/domain-setup";
 type DnsRecord = NonNullable<DomainSummary["dnsRecords"]>[number];
 type CheckKey = "mx" | "spf" | "dkim" | "dmarc" | "apps";
 type Checks = Partial<Record<CheckKey, { ok: boolean; records: string[]; error?: string }>>;
+type DomainsT = ReturnType<typeof useTranslations<"domains">>;
 
 interface Step {
   id: CheckKey | "other";
@@ -18,7 +20,7 @@ interface Step {
   records: DnsRecord[];
 }
 
-function buildSteps(domainName: string, records: DnsRecord[]): Step[] {
+function buildSteps(domainName: string, records: DnsRecord[], t: DomainsT): Step[] {
   const isSpf = (r: DnsRecord) => r.type === "TXT" && r.value.startsWith("v=spf1");
   const isDkim = (r: DnsRecord) => /_domainkey(\.|$)/i.test(r.host);
   const isDmarc = (r: DnsRecord) => r.host === "_dmarc";
@@ -27,51 +29,51 @@ function buildSteps(domainName: string, records: DnsRecord[]): Step[] {
     {
       id: "mx",
       label: "MX",
-      title: "Receive your email",
-      why: `Tells the internet to deliver mail for @${domainName} to Zinq Mail. Without it, nobody can email you here.`,
-      tip: "Delete any other MX records, for example from your old email provider, so mail doesn't end up in two places.",
+      title: t("stepMxTitle"),
+      why: t("stepMxWhy", { domain: domainName }),
+      tip: t("stepMxTip"),
       records: records.filter((r) => r.type === "MX"),
     },
     {
       id: "spf",
       label: "SPF",
-      title: "Allow Zinq to send for you",
-      why: `Lists the servers allowed to send email as @${domainName}. Receivers check it to spot fakes, so your mail lands in the inbox, not in spam.`,
-      tip: "A domain can have only one SPF record. If one starting with v=spf1 is already there, replace it with this one.",
+      title: t("stepSpfTitle"),
+      why: t("stepSpfWhy", { domain: domainName }),
+      tip: t("stepSpfTip"),
       records: records.filter(isSpf),
     },
     {
       id: "dkim",
       label: "DKIM",
-      title: "Sign every email you send",
-      why: "Adds a digital signature to your outgoing mail, so receivers can prove it really came from you and wasn't changed on the way.",
-      tip: "When there is more than one DKIM record, add each one: they have different names.",
+      title: t("stepDkimTitle"),
+      why: t("stepDkimWhy"),
+      tip: t("stepDkimTip"),
       records: records.filter(isDkim),
     },
     {
       id: "dmarc",
       label: "DMARC",
-      title: "Stop people faking your address",
-      why: `Tells receivers to put mail that fails the checks above in spam, and sends daily reports to postmaster@${domainName}. Zinq reads those reports for you on the DMARC page.`,
-      tip: "If a _dmarc record already exists, replace it with this one.",
+      title: t("stepDmarcTitle"),
+      why: t("stepDmarcWhy", { domain: domainName }),
+      tip: t("stepDmarcTip"),
       records: records.filter(isDmarc),
     },
   ];
   steps.push({
     id: "apps",
-    label: "Mail apps",
-    title: "Let mail apps set themselves up (optional)",
-    why: "With these, Outlook, Thunderbird and other mail apps find the right server from just the email address and password. Mail works without them, but people would have to type the server settings by hand.",
-    tip: "Some providers ask for service and protocol separately: for _imaps._tcp the service is _imaps and the protocol is _tcp (TCP).",
+    label: t("stepAppsLabel"),
+    title: t("stepAppsTitle"),
+    why: t("stepAppsWhy"),
+    tip: t("stepAppsTip"),
     records: records.filter(isApps),
   });
   const other = records.filter((r) => r.type !== "MX" && !isSpf(r) && !isDkim(r) && !isDmarc(r) && !isApps(r));
   if (other.length) {
     steps.push({
       id: "other",
-      label: "Other",
-      title: "Point your mail server name",
-      why: "Your mail server lives under your own domain, so its name needs an address record.",
+      label: t("stepOtherLabel"),
+      title: t("stepOtherTitle"),
+      why: t("stepOtherWhy"),
       records: other,
     });
   }
@@ -91,7 +93,8 @@ interface Props {
 }
 
 export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, stepId, onStepId }: Props) {
-  const steps = buildSteps(domain.name, domain.dnsRecords || []);
+  const t = useTranslations("domains");
+  const steps = buildSteps(domain.name, domain.dnsRecords || [], t);
   const [ownActive, setOwnActive] = useState(0);
   const wanted = stepId ? steps.findIndex((s) => s.id === stepId) : -1;
   const active = wanted >= 0 ? wanted : ownActive;
@@ -125,7 +128,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
         <button
           type="button"
           onClick={() => copy(k, value)}
-          title="Copy"
+          title={t("copy")}
           className="group w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-left hover:border-[var(--env-card-border)] cursor-pointer"
         >
           <span className={`${mono ? "font-mono" : ""} text-[12px] text-[var(--env-text)] break-all`}>{value}</span>
@@ -143,6 +146,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
   const row = statuses?.find((r) => r.id === step.id);
   const problem = row && (row.state === "wrong" || row.state === "extra") ? row.detail : "";
   const isLast = active >= steps.length - 1;
+  const exampleHost = step.records[0].host === "@" ? domain.name : `${step.records[0].host}.${domain.name}`;
 
   return (
     <div className="rounded-xl border border-[var(--env-card-border)] overflow-hidden">
@@ -184,12 +188,12 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
           </div>
           {status === "ok" && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="h-3 w-3" /> Found
+              <CheckCircle2 className="h-3 w-3" /> {t("found")}
             </span>
           )}
           {status === "missing" && !problem && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300">
-              <AlertCircle className="h-3 w-3" /> Not found yet
+              <AlertCircle className="h-3 w-3" /> {t("notFoundYet")}
             </span>
           )}
         </div>
@@ -208,20 +212,20 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
               key={k}
               className="grid gap-2 sm:grid-cols-[92px_minmax(0,1fr)_minmax(0,2fr)] p-3 rounded-xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)]"
             >
-              <CopyField k={`${k}-type`} label="Type" value={r.type} />
-              <CopyField k={`${k}-host`} label="Name / Host" value={r.host} />
+              <CopyField k={`${k}-type`} label={t("fieldType")} value={r.type} />
+              <CopyField k={`${k}-host`} label={t("fieldHost")} value={r.host} />
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 {r.type === "SRV" ? (
                   <div className="grid grid-cols-[repeat(3,minmax(0,64px))_minmax(0,1fr)] gap-2">
-                    {(["Priority", "Weight", "Port", "Target"] as const).map((lbl, j) => (
-                      <CopyField key={lbl} k={`${k}-srv${j}`} label={lbl} value={r.value.split(/\s+/)[j] || ""} />
+                    {(["fieldPriority", "fieldWeight", "fieldPort", "fieldTarget"] as const).map((lblKey, j) => (
+                      <CopyField key={lblKey} k={`${k}-srv${j}`} label={t(lblKey)} value={r.value.split(/\s+/)[j] || ""} />
                     ))}
                   </div>
                 ) : (
-                  <CopyField k={`${k}-value`} label={r.type === "CNAME" ? "Points to" : "Value"} value={r.value} />
+                  <CopyField k={`${k}-value`} label={r.type === "CNAME" ? t("fieldPointsTo") : t("fieldValue")} value={r.value} />
                 )}
                 {r.type === "MX" && r.priority != null && (
-                  <CopyField k={`${k}-prio`} label="Priority" value={String(r.priority)} />
+                  <CopyField k={`${k}-prio`} label={t("fieldPriority")} value={String(r.priority)} />
                 )}
               </div>
             </div>
@@ -230,29 +234,27 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
 
         {step.id === "dkim" && domain.sendingStatus === "active" && (
           <p className="text-[12px] text-emerald-700 dark:text-emerald-300">
-            Our sending service has confirmed these records. Mail you send is signed as @{domain.name}.
+            {t("dkimConfirmed", { domain: domain.name })}
           </p>
         )}
         {step.id === "dkim" && (domain.sendingStatus === "unverified" || domain.sendingStatus === "pending") && (
           <p className="text-[12px] text-[var(--env-muted)]">
-            Our sending service is waiting to see these records. Until then your mail is still sent, signed
-            with the Zinq key above.
+            {t("dkimWaiting")}
           </p>
         )}
         {step.id === "dkim" && domain.sendingStatus === "error" && (
           <p className="text-[12px] text-[var(--env-muted)]">
-            One more signing record from our sending service will be added to this step. It isn&apos;t ready yet,
-            so there is nothing more to add here for now.
+            {t("dkimError")}
           </p>
         )}
 
         <p className="text-[12px] text-[var(--env-muted)]">
           {step.tip ? `${step.tip} ` : ""}
-          &quot;@&quot; means {domain.name} itself. Some providers want the full name instead, for example{" "}
-          <span className="font-mono">
-            {step.records[0].host === "@" ? domain.name : `${step.records[0].host}.${domain.name}`}
-          </span>
-          .
+          {t.rich("atMeansDomain", {
+            domain: domain.name,
+            example: exampleHost,
+            host: (c) => <span className="font-mono">{c}</span>,
+          })}
         </p>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -262,7 +264,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
             disabled={active === 0}
             className="px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold disabled:opacity-40 cursor-pointer"
           >
-            Back
+            {t("back")}
           </button>
           <div className="flex items-center gap-2">
             {onVerify && (
@@ -273,7 +275,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${verifying ? "animate-spin" : ""}`} />
-                {verifying ? "Checking..." : "Check this step"}
+                {verifying ? t("checking") : t("checkThisStep")}
               </button>
             )}
             <button
@@ -282,7 +284,7 @@ export function DnsStepWizard({ domain, checks, verifying, onVerify, statuses, s
               disabled={isLast}
               className="px-4 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold disabled:opacity-40 cursor-pointer hover:bg-[var(--env-row-hover)]"
             >
-              Next record
+              {t("nextRecord")}
             </button>
           </div>
         </div>

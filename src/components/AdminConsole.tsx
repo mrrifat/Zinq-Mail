@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { showNumericDay } from "@/lib/date-display";
 import React, { useEffect, useMemo, useState } from "react";
 import { SendingPausedBanner } from "./SendingPausedBanner";
@@ -274,6 +275,7 @@ const SHARED_REPLY_SUBJECT = "We received your message";
 const SHARED_REPLY_BODY = "Thanks for reaching out. Someone from our team will reply soon.";
 
 export function AdminConsole() {
+  const tr = useTranslations("admin");
   const [tab, setTab] = useState<Tab>(() =>
     typeof window === "undefined"
       ? "overview"
@@ -403,11 +405,11 @@ export function AdminConsole() {
         fetch("/api/admin/quarantine").catch(() => null),
       ]);
       if (orgRes.status === 401) {
-        setError("Please sign in to open the Admin Console.");
+        setError(tr("pleaseSignInToOpen"));
         return;
       }
       if (orgRes.status === 403) {
-        setError("Only organisation owners and admins can open the Admin Console.");
+        setError(tr("onlyOrganisationOwnersAndAdmins"));
         return;
       }
       const [orgData, usersData, domData, aliasData] = await Promise.all([
@@ -768,7 +770,7 @@ export function AdminConsole() {
   }
 
   async function handleResetTotp(u: MemberRow) {
-    if (!window.confirm(`Disable 2FA for ${u.email}? They will need to set it up again.`)) return;
+    if (!window.confirm(tr("disable2faForEmailThey", { email: u.email }))) return;
     const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -794,7 +796,7 @@ export function AdminConsole() {
   }
 
   async function handleOffboardUser(u: MemberRow) {
-    if (!window.confirm(`Offboard ${u.email}? This suspends their mailbox and signs out all devices.`)) return;
+    if (!window.confirm(tr("offboardEmailThisSuspendsTheir", { email: u.email }))) return;
     const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -859,7 +861,7 @@ export function AdminConsole() {
   }
 
   async function handleDeleteAlias(a: AliasRow) {
-    if (!window.confirm(`Remove ${a.address}? Mail sent to it will bounce.`)) return;
+    if (!window.confirm(tr("removeAddressMailSentTo", { address: a.address }))) return;
     const res = await sendRequest(`/api/admin/aliases/${a.id}`, { method: "DELETE" });
     if (await requestFailed(res, "Could not remove the address. Please try again.")) return;
     if (res.ok) {
@@ -947,12 +949,12 @@ export function AdminConsole() {
   }
 
   async function handleDeleteDomain(id: string, name: string) {
-    if (!window.confirm(`Remove ${name}? Mail to this domain will stop being accepted.`)) return;
+    if (!window.confirm(tr("removeNameMailToThis", { name }))) return;
     const res = await sendRequest(`/api/domains/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     if (res.status === 409 && data.canMoveTo?.id) {
       const target = data.canMoveTo as { id: string; name: string };
-      if (!window.confirm(`${data.error}\n\nMove those mailboxes to @${target.name} and remove ${name}?`)) return;
+      if (!window.confirm(tr("errorMoveThoseMailboxesTo", { error: data.error, name: target.name, name2: name }))) return;
       const moveRes = await sendRequest(`/api/domains/${id}?moveTo=${encodeURIComponent(target.id)}`, {
         method: "DELETE",
       });
@@ -1112,9 +1114,7 @@ export function AdminConsole() {
       <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--sl-muted)] p-6 text-center gap-4">
         <ShieldCheck className="h-8 w-8 text-[var(--env-muted)]" strokeWidth={1.75} />
         <p className="text-[14px] font-semibold">{error}</p>
-        <Link href="/" className={btnPrimary}>
-          Back to mail
-        </Link>
+        <Link href="/" className={btnPrimary}>{tr("backToMail")}</Link>
       </div>
     );
   }
@@ -1143,31 +1143,31 @@ export function AdminConsole() {
   const orgDisplayName = org?.name && org.name !== DEFAULT_ORG_NAME ? org.name : primaryDomain || "Your organisation";
 
   const navGroups: Array<{ label?: string; items: Array<[Tab, string, React.ElementType, string?]> }> = [
-    { items: [["overview", "Overview", LayoutDashboard]] },
+    { items: [["overview", tr("overview"), LayoutDashboard]] },
     {
-      label: "People",
+      label: tr("people"),
       items: [
-        ["users", "Mailboxes", Users, String(users.length)],
-        ["aliases", "Shared addresses", GitBranch, aliases.length ? String(aliases.length) : undefined],
-        ["usage", "Usage", BarChart3],
+        ["users", tr("mailboxes"), Users, String(users.length)],
+        ["aliases", tr("sharedAddresses"), GitBranch, aliases.length ? String(aliases.length) : undefined],
+        ["usage", tr("usage"), BarChart3],
       ],
     },
     {
-      label: "Mail",
+      label: tr("mail"),
       items: [
-        ["domains", "Domains", Globe, domains.length - verifiedDomains > 0 ? "!" : String(domains.length)],
-        ["quarantine", "Quarantine", AlertTriangle, quarantineItems.length ? String(quarantineItems.length) : undefined],
-        ["import", "Import mail", CloudDownload],
-        ...(isCloud ? ([["deliverability", "Deliverability", Activity]] as Array<[Tab, string, React.ElementType]>) : []),
-        ["logs", "Logs & trace", Search],
+        ["domains", tr("domains"), Globe, domains.length - verifiedDomains > 0 ? "!" : String(domains.length)],
+        ["quarantine", tr("quarantine"), AlertTriangle, quarantineItems.length ? String(quarantineItems.length) : undefined],
+        ["import", tr("importMail"), CloudDownload],
+        ...(isCloud ? ([["deliverability", tr("deliverability"), Activity]] as Array<[Tab, string, React.ElementType]>) : []),
+        ["logs", tr("logsTrace"), Search],
       ],
     },
     {
-      label: "Organisation",
+      label: tr("organisation"),
       items: [
-        ...(isCloud ? ([["billing", "Plan & billing", CreditCard]] as Array<[Tab, string, React.ElementType]>) : []),
-        ["enterprise", "Security & compliance", ShieldCheck],
-        ["org", "Settings", Settings],
+        ...(isCloud ? ([["billing", tr("planBilling"), CreditCard]] as Array<[Tab, string, React.ElementType]>) : []),
+        ["enterprise", tr("securityCompliance"), ShieldCheck],
+        ["org", tr("settings"), Settings],
       ],
     },
   ];
@@ -1177,8 +1177,8 @@ export function AdminConsole() {
   const setupSteps = [
     {
       done: domains.some((d) => d.verified),
-      title: "Verify domain",
-      text: "Add your domain and confirm ownership.",
+      title: tr("verifyDomain"),
+      text: tr("addYourDomainAndConfirm"),
       go: () => setTab("domains"),
     },
     {
@@ -1186,14 +1186,14 @@ export function AdminConsole() {
         domains.length > 0 &&
         verifiedDomains === domains.length &&
         (!isCloud || domains.every((d) => sendingStateFor(d) === "ready")),
-      title: "Add DNS (MX, SPF, DKIM, DMARC)",
-      text: "Set up receiving and sending records for your domain.",
+      title: tr("addDnsMxSpfDkim"),
+      text: tr("setUpReceivingAndSending"),
       go: () => setTab("domains"),
     },
     {
       done: users.length > 1 || invites.length > 0,
-      title: "Invite users",
-      text: "Send one-time invite links so your team can set their passwords.",
+      title: tr("inviteUsers"),
+      text: tr("sendOneTimeInviteLinks"),
       go: () => {
         setTab("users");
         setPanel("new");
@@ -1201,14 +1201,14 @@ export function AdminConsole() {
     },
     {
       done: appPasswordsCount > 0,
-      title: "Set up phone/desktop apps",
-      text: "Create an app password in Settings to connect Apple Mail, Outlook, or Thunderbird.",
+      title: tr("setUpPhoneDesktopApps"),
+      text: tr("createAnAppPasswordIn"),
       go: () => setTab("org"),
     },
     {
       done: !isCloud || billingState === "active",
-      title: "Choose plan",
-      text: "Pick a monthly, yearly, or one-time plan for your organisation.",
+      title: tr("choosePlan"),
+      text: tr("pickAMonthlyYearlyOr"),
       go: () => setTab(isCloud ? "billing" : "org"),
     },
   ];
@@ -1217,9 +1217,9 @@ export function AdminConsole() {
   function sendingPill(d: DomainRow) {
     if (!isCloud) return null;
     const s = sendingStateFor(d);
-    if (s === "ready") return <StatusPill tone="success">Sending ready</StatusPill>;
-    if (s === "waiting") return <StatusPill tone="warning">Sending: waiting for DNS</StatusPill>;
-    return <StatusPill tone="neutral">Sending: setting up</StatusPill>;
+    if (s === "ready") return <StatusPill tone="success">{tr("sendingReady")}</StatusPill>;
+    if (s === "waiting") return <StatusPill tone="warning">{tr("sendingWaitingForDns")}</StatusPill>;
+    return <StatusPill tone="neutral">{tr("sendingSettingUp")}</StatusPill>;
   }
 
   /* ---------- pages ---------- */
@@ -1227,12 +1227,11 @@ export function AdminConsole() {
   const overview = (
     <div className="space-y-6">
       <PageHeader
-        title="Overview"
+        title={tr("overview")}
         subtitle={`Everything about ${orgDisplayName}'s email in one place.`}
         action={
           <button type="button" className={btnPrimary} onClick={() => { setTab("users"); setPanel("new"); }}>
-            <Plus className="h-4 w-4" /> New mailbox
-          </button>
+            <Plus className="h-4 w-4" />{" "}{tr("newMailbox")}</button>
         }
       />
 
@@ -1244,9 +1243,7 @@ export function AdminConsole() {
             <AlertTriangle className="h-5 w-5 text-[var(--env-danger)]" strokeWidth={1.75} />
             <div className="text-[13.5px]">{billing.message}</div>
           </div>
-          <button type="button" className={btnPrimary} onClick={() => setTab("billing")}>
-            Open billing
-          </button>
+          <button type="button" className={btnPrimary} onClick={() => setTab("billing")}>{tr("openBilling")}</button>
         </div>
       )}
 
@@ -1256,16 +1253,12 @@ export function AdminConsole() {
             <Clock className="h-5 w-5 text-[var(--env-accent-ink)]" strokeWidth={1.75} />
             <div>
               <div className="text-[14px] font-semibold">
-                {trialDays > 0 ? `Your free trial ends in ${trialDays} day${trialDays === 1 ? "" : "s"}` : "Your free trial has ended"}
+                {trialDays > 0 ? tr("trialEndsInDays", { count: trialDays }) : tr("yourFreeTrialHasEnded")}
               </div>
-              <div className="text-[13px] text-[var(--env-muted)]">
-                Choose a plan to keep sending and receiving. The price stays the same however many people you add.
-              </div>
+              <div className="text-[13px] text-[var(--env-muted)]">{tr("chooseAPlanToKeep")}</div>
             </div>
           </div>
-          <button type="button" className={btnPrimary} onClick={() => setTab("billing")}>
-            Choose a plan
-          </button>
+          <button type="button" className={btnPrimary} onClick={() => setTab("billing")}>{tr("chooseAPlan")}</button>
         </div>
       )}
 
@@ -1273,17 +1266,17 @@ export function AdminConsole() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--env-muted)]">
           <button type="button" onClick={() => setTab("users")} className="hover:text-[var(--env-text)] cursor-pointer">
             <span className="font-semibold text-[var(--env-text)]">{mailboxCount}</span>
-            {maxMailboxes > 0 ? ` of ${maxMailboxes} mailboxes` : ` mailbox${mailboxCount === 1 ? "" : "es"}`}
+            {maxMailboxes > 0 ? tr("ofMaxmailboxesMailboxes", { maxMailboxes }) : ` ${tr("mailboxesWord", { count: mailboxCount })}`}
           </button>
           <span aria-hidden className="opacity-40">·</span>
           <span>
             <span className="font-semibold text-[var(--env-text)]">{formatBytes(storageUsed)}</span>
-            {pooledQuota > 0 ? ` of ${formatBytes(pooledQuota)}` : " used"}
+            {pooledQuota > 0 ? tr("ofFormatbytes", { formatBytes: formatBytes(pooledQuota) }) : ` ${tr("usedWord")}`}
           </span>
           <span aria-hidden className="opacity-40">·</span>
           <button type="button" onClick={() => setTab("domains")} className="hover:text-[var(--env-text)] cursor-pointer">
             <span className="font-semibold text-[var(--env-text)]">{verifiedDomains}</span>
-            {` domain${verifiedDomains === 1 ? "" : "s"} receiving mail`}
+            {` ${tr("domainsReceivingMail", { count: verifiedDomains })}`}
           </button>
         </div>
         {(storagePct >= 85 || (maxMailboxes > 0 && pct(mailboxCount, maxMailboxes) >= 85)) && (
@@ -1291,9 +1284,7 @@ export function AdminConsole() {
             type="button"
             onClick={() => setTab(isCloud ? "billing" : "org")}
             className="text-[12.5px] font-medium text-[var(--env-warning)] hover:underline cursor-pointer"
-          >
-            Approaching plan limit
-          </button>
+          >{tr("approachingPlanLimit")}</button>
         )}
       </div>
 
@@ -1301,19 +1292,17 @@ export function AdminConsole() {
         <div className={`${card} ${setupDone < setupSteps.length ? "lg:col-span-3" : "lg:col-span-5"}`}>
           <div className="px-5 pt-4 pb-3 flex items-center justify-between">
             <div>
-              <h2 className="text-[15px] font-semibold">Domain health</h2>
-              <p className="text-[12.5px] text-[var(--env-muted)]">Live from the last DNS check.</p>
+              <h2 className="text-[15px] font-semibold">{tr("domainHealth")}</h2>
+              <p className="text-[12.5px] text-[var(--env-muted)]">{tr("liveFromTheLastDns")}</p>
             </div>
-            <button type="button" className={btnSecondary} onClick={() => setTab("domains")}>
-              Manage
-            </button>
+            <button type="button" className={btnSecondary} onClick={() => setTab("domains")}>{tr("manage")}</button>
           </div>
           {domains.length === 0 ? (
             <EmptyState
               icon={Globe}
-              title="No domain yet"
+              title={tr("noDomainYet")}
               text="Add the domain you want your email on, then we walk you through the DNS records."
-              action={<button type="button" className={btnPrimary} onClick={() => setTab("domains")}><Plus className="h-4 w-4" />Add domain</button>}
+              action={<button type="button" className={btnPrimary} onClick={() => setTab("domains")}><Plus className="h-4 w-4" />{tr("addDomain")}</button>}
             />
           ) : (
             <table className="w-full text-left border-t border-[var(--env-card-border)]">
@@ -1332,20 +1321,18 @@ export function AdminConsole() {
                       </td>
                       <td className="px-3 py-3 text-[13px]">
                         {d.verified ? (
-                          <span className="text-[var(--env-success)] font-medium">Receiving</span>
+                          <span className="text-[var(--env-success)] font-medium">{tr("receiving")}</span>
                         ) : (
-                          <span className="text-[var(--env-warning)] font-medium">DNS needed</span>
+                          <span className="text-[var(--env-warning)] font-medium">{tr("dnsNeeded")}</span>
                         )}
                       </td>
                       <td className="px-5 py-3 text-[13px] text-right">
                         {needsSending ? (
-                          <span className="text-[var(--env-warning)] font-medium">
-                            Sending not set up - Fix
-                          </span>
+                          <span className="text-[var(--env-warning)] font-medium">{tr("sendingNotSetUpFix")}</span>
                         ) : isCloud && sending === "ready" ? (
-                          <span className="text-[var(--env-success)] font-medium">Sending ready</span>
+                          <span className="text-[var(--env-success)] font-medium">{tr("sendingReady")}</span>
                         ) : (
-                          <span className="text-[var(--env-muted)]">Pending</span>
+                          <span className="text-[var(--env-muted)]">{tr("pending")}</span>
                         )}
                       </td>
                     </tr>
@@ -1359,10 +1346,8 @@ export function AdminConsole() {
         {setupDone < setupSteps.length && (
         <div className={`${card} lg:col-span-2 p-5`}>
           <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-semibold">Setup</h2>
-            <span className="text-[12px] font-medium text-[var(--env-muted)] tabular-nums">
-              {setupDone} of {setupSteps.length} done
-            </span>
+            <h2 className="text-[15px] font-semibold">{tr("setup")}</h2>
+            <span className="text-[12px] font-medium text-[var(--env-muted)] tabular-nums">{tr("setupdoneOfLengthDone", { setupDone: setupDone, length: setupSteps.length })}</span>
           </div>
           <ul className="mt-3 space-y-1">
             {setupSteps.map((s) => (
@@ -1393,10 +1378,8 @@ export function AdminConsole() {
 
       <div className={card}>
         <div className="px-5 pt-5 pb-3 flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold">Largest mailboxes</h2>
-          <button type="button" className="text-[13px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer" onClick={() => setTab("users")}>
-            View all
-          </button>
+          <h2 className="text-[15px] font-semibold">{tr("largestMailboxes")}</h2>
+          <button type="button" className="text-[13px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer" onClick={() => setTab("users")}>{tr("viewAll")}</button>
         </div>
         <ul className="divide-y divide-[var(--env-border-subtle)]">
           {[...users]
@@ -1426,7 +1409,7 @@ export function AdminConsole() {
   const mailboxes = (
     <div className="space-y-5">
       <PageHeader
-        title="Mailboxes"
+        title={tr("mailboxes")}
         subtitle={
           maxMailboxes > 0
             ? `${mailboxCount} of ${maxMailboxes} mailboxes on your ${usage?.plan.name} plan. Same price for every one of them.`
@@ -1435,22 +1418,16 @@ export function AdminConsole() {
         action={
           <div className="flex gap-2">
             <button type="button" className={btnSecondary} onClick={() => setPanel(panel === "csv" ? "" : "csv")}>
-              <Upload className="h-4 w-4" /> Import CSV
-            </button>
+              <Upload className="h-4 w-4" />{" "}{tr("importCsv")}</button>
             <button type="button" className={btnPrimary} onClick={() => setPanel(panel === "new" ? "" : "new")}>
-              <Plus className="h-4 w-4" /> New mailbox
-            </button>
+              <Plus className="h-4 w-4" />{" "}{tr("newMailbox")}</button>
           </div>
         }
       />
 
       {usage?.nearBandLimit && (
         <div className={`${card} p-4 flex items-center gap-3 text-[13px]`}>
-          <AlertTriangle className="h-4 w-4 text-[var(--env-warning)]" />
-          You have used {usage.mailboxUsagePct}% of the mailboxes on your plan.
-          <button type="button" className="ml-auto font-semibold text-[var(--env-accent-ink)] hover:underline cursor-pointer" onClick={() => setTab("billing")}>
-            See bigger plans
-          </button>
+          <AlertTriangle className="h-4 w-4 text-[var(--env-warning)]" />{tr("youHaveUsedMailboxusagepctOf", { mailboxUsagePct: usage.mailboxUsagePct })}<button type="button" className="ml-auto font-semibold text-[var(--env-accent-ink)] hover:underline cursor-pointer" onClick={() => setTab("billing")}>{tr("seeBiggerPlans")}</button>
         </div>
       )}
 
@@ -1459,12 +1436,12 @@ export function AdminConsole() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold">
-                {createMode === "invite" ? "Invite person" : "Create mailbox with temporary password"}
+                {createMode === "invite" ? tr("invitePerson") : tr("createMailboxWithTemporaryPassword")}
               </h2>
               <p className="text-[12.5px] text-[var(--env-muted)]">
                 {createMode === "invite"
-                  ? "We email a 7-day single-use link to their personal address so they can set their own password."
-                  : "They will be required to choose a new password at first sign-in."}
+                  ? tr("weEmailA7Day")
+                  : tr("theyWillBeRequiredTo")}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1473,30 +1450,30 @@ export function AdminConsole() {
                 className="text-[12.5px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
                 onClick={() => setCreateMode(createMode === "invite" ? "temp_password" : "invite")}
               >
-                {createMode === "invite" ? "Set a temporary password instead" : "Send an invite link instead"}
+                {createMode === "invite" ? tr("setATemporaryPasswordInstead") : tr("sendAnInviteLinkInstead")}
               </button>
-              <button type="button" className={iconBtn} onClick={() => setPanel("")} aria-label="Close">
+              <button type="button" className={iconBtn} onClick={() => setPanel("")} aria-label={tr("close")}>
                 <X className="h-4 w-4" />
               </button>
             </div>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className={labelCls}>Full name</label>
-              <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Full name" className={inputCls} />
+              <label className={labelCls}>{tr("fullName")}</label>
+              <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr("fullName")} className={inputCls} />
             </div>
             <div className="lg:col-span-2">
-              <label className={labelCls}>Email address</label>
+              <label className={labelCls}>{tr("emailAddress")}</label>
               <div className="flex">
                 <input
                   required
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value.toLowerCase())}
-                  placeholder="username"
+                  placeholder={tr("username")}
                   className={`${inputCls} rounded-r-none`}
                 />
                 <ZinqSelect
-                  aria-label="Domain"
+                  aria-label={tr("domain")}
                   size="field"
                   align="right"
                   className="min-w-[140px]"
@@ -1510,22 +1487,22 @@ export function AdminConsole() {
               </div>
             </div>
             <div>
-              <label className={labelCls}>Role</label>
+              <label className={labelCls}>{tr("role")}</label>
               <ZinqSelect
-                aria-label="Role"
+                aria-label={tr("role")}
                 size="field"
                 value={newRole}
                 onChange={(v) => setNewRole(v as "member" | "admin" | "owner")}
                 options={[
-                  { value: "member", label: "Member", description: "Uses email" },
-                  { value: "admin", label: "Admin", description: "Manages people" },
-                  ...(actorRole === "owner" ? [{ value: "owner", label: "Owner", description: "Full control" }] : []),
+                  { value: "member", label: tr("member"), description: tr("usesEmail") },
+                  { value: "admin", label: tr("admin"), description: tr("managesPeople") },
+                  ...(actorRole === "owner" ? [{ value: "owner", label: tr("owner"), description: tr("fullControl") }] : []),
                 ]}
               />
             </div>
             {createMode === "invite" ? (
               <div className="sm:col-span-2">
-                <label className={labelCls}>Personal email (for the invite link)</label>
+                <label className={labelCls}>{tr("personalEmailForTheInvite")}</label>
                 <input
                   type="email"
                   required
@@ -1537,24 +1514,22 @@ export function AdminConsole() {
               </div>
             ) : (
               <div className="sm:col-span-2">
-                <label className={labelCls}>Temporary password</label>
+                <label className={labelCls}>{tr("temporaryPassword")}</label>
                 <input
                   type="password"
                   required
                   minLength={6}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder={tr("atLeast6Characters")}
                   className={inputCls}
                 />
               </div>
             )}
             <div className="sm:col-span-2 flex items-end justify-end gap-2">
-              <button type="button" className={btnSecondary} onClick={() => setPanel("")}>
-                Cancel
-              </button>
+              <button type="button" className={btnSecondary} onClick={() => setPanel("")}>{tr("cancel")}</button>
               <button type="submit" className={btnPrimary}>
-                {createMode === "invite" ? "Send invite" : "Create mailbox"}
+                {createMode === "invite" ? tr("sendInvite") : tr("createMailbox")}
               </button>
             </div>
           </div>
@@ -1564,18 +1539,18 @@ export function AdminConsole() {
       {invites.length > 0 && (
         <div className={card}>
           <div className="px-4 py-3 border-b border-[var(--env-card-border)] flex items-center justify-between">
-            <h2 className="text-[14px] font-semibold">Pending invites ({invites.length})</h2>
+            <h2 className="text-[14px] font-semibold">{tr("pendingInvitesLength", { length: invites.length })}</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <thead className="text-[12px] font-medium text-[var(--env-muted)]">
                 <tr>
-                  <th className="px-4 py-2.5 font-semibold">Person</th>
-                  <th className="px-3 py-2.5 font-semibold">Mailbox</th>
-                  <th className="px-3 py-2.5 font-semibold">Role</th>
-                  <th className="px-3 py-2.5 font-semibold">Sent to</th>
-                  <th className="px-3 py-2.5 font-semibold">Expires</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Actions</th>
+                  <th className="px-4 py-2.5 font-semibold">{tr("person")}</th>
+                  <th className="px-3 py-2.5 font-semibold">{tr("mailbox")}</th>
+                  <th className="px-3 py-2.5 font-semibold">{tr("role")}</th>
+                  <th className="px-3 py-2.5 font-semibold">{tr("sentTo")}</th>
+                  <th className="px-3 py-2.5 font-semibold">{tr("expires")}</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">{tr("actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--env-border-subtle)]">
@@ -1589,7 +1564,7 @@ export function AdminConsole() {
                       <td className="px-3 py-2.5 text-[var(--env-muted)]">{inv.personal_email}</td>
                       <td className="px-3 py-2.5 text-[12px] text-[var(--env-muted)]">
                         {expired ? (
-                          <StatusPill tone="warning">Expired</StatusPill>
+                          <StatusPill tone="warning">{tr("expired")}</StatusPill>
                         ) : (
                           showNumericDay(new Date(inv.expires_at))
                         )}
@@ -1599,16 +1574,12 @@ export function AdminConsole() {
                           type="button"
                           onClick={() => void handleResendInvite(inv)}
                           className="text-[12.5px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
-                        >
-                          Resend
-                        </button>
+                        >{tr("resend")}</button>
                         <button
                           type="button"
                           onClick={() => void handleCancelInvite(inv)}
                           className="text-[12.5px] font-medium text-[var(--env-danger)] hover:underline cursor-pointer"
-                        >
-                          Cancel
-                        </button>
+                        >{tr("cancel")}</button>
                       </td>
                     </tr>
                   );
@@ -1623,17 +1594,15 @@ export function AdminConsole() {
         <form onSubmit={handleBulkImport} className={`${card} p-5 space-y-3`}>
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-[15px] font-semibold">Create many mailboxes at once</h2>
-              <p className="text-[13px] text-[var(--env-muted)]">
-                One person per line: name, username, password, role. They go on the domain you pick.
-              </p>
+              <h2 className="text-[15px] font-semibold">{tr("createManyMailboxesAtOnce")}</h2>
+              <p className="text-[13px] text-[var(--env-muted)]">{tr("onePersonPerLineName")}</p>
             </div>
-            <button type="button" className={iconBtn} onClick={() => setPanel("")} aria-label="Close">
+            <button type="button" className={iconBtn} onClick={() => setPanel("")} aria-label={tr("close")}>
               <X className="h-4 w-4" />
             </button>
           </div>
           <ZinqSelect
-            aria-label="Domain for bulk import"
+            aria-label={tr("domainForBulkImport")}
             size="field"
             className="max-w-xs"
             value={newDomainId}
@@ -1647,13 +1616,11 @@ export function AdminConsole() {
             rows={6}
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
-            placeholder={"name,username,password,role\nSarah Khan,sarah,a-long-password,member"}
+            placeholder={tr("nameUsernamePasswordRoleSarah")}
             className={`${inputCls} h-auto py-2.5 font-mono text-[12.5px]`}
           />
           <div className="flex justify-end">
-            <button type="submit" className={btnPrimary}>
-              Create mailboxes
-            </button>
+            <button type="submit" className={btnPrimary}>{tr("createMailboxes")}</button>
           </div>
         </form>
       )}
@@ -1665,21 +1632,19 @@ export function AdminConsole() {
           const members = users.filter((u) => u.role !== "owner" && u.role !== "admin").length;
           return (
             <div className="px-4 py-2.5 border-b border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-2 text-[12px]">
-              <span className="font-medium text-[var(--env-muted)] text-[12px]">
-                Roles distribution
-              </span>
+              <span className="font-medium text-[var(--env-muted)] text-[12px]">{tr("rolesDistribution")}</span>
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[var(--env-accent)]" />
-                  <strong>{owners}</strong> Owner{owners === 1 ? "" : "s"}
+                  <strong>{owners}</strong>{" "}{tr("owner")}{owners === 1 ? "" : "s"}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[var(--env-info)]" />
-                  <strong>{admins}</strong> Admin{admins === 1 ? "" : "s"}
+                  <strong>{admins}</strong>{" "}{tr("admin")}{admins === 1 ? "" : "s"}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[var(--env-muted)]" />
-                  <strong>{members}</strong> Member{members === 1 ? "" : "s"}
+                  <strong>{members}</strong>{" "}{tr("member")}{members === 1 ? "" : "s"}
                 </span>
               </div>
             </div>
@@ -1688,7 +1653,7 @@ export function AdminConsole() {
         <div className="p-3 flex flex-wrap items-center gap-2 border-b border-[var(--env-border-subtle)]">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--env-muted)]" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or address" className={`${inputCls} pl-9 h-9`} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("searchByNameOrAddress")} className={`${inputCls} pl-9 h-9`} />
           </div>
           <div className="inline-flex p-0.5 rounded-full bg-[var(--sl-muted)] text-[12.5px]">
             {(["all", "active", "suspended"] as const).map((f) => (
@@ -1717,40 +1682,30 @@ export function AdminConsole() {
             }}
             disabled={users.length === 0}
             className="h-9 px-3.5 rounded-full border border-[var(--env-card-border)] text-[12.5px] font-medium hover:bg-[var(--env-row-hover)] cursor-pointer disabled:opacity-50"
-            title="Download every mailbox with storage, 2FA and last activity"
-          >
-            Export CSV
-          </button>
+            title={tr("downloadEveryMailboxWithStorage")}
+          >{tr("exportCsv")}</button>
         </div>
         {selectedUserIds.length > 0 && (
           <div className="px-4 py-2.5 bg-[var(--env-accent-soft)] border-b border-[var(--env-accent)]/30 flex flex-wrap items-center gap-2 text-[12.5px]">
-            <span className="font-semibold text-[var(--env-accent-ink)] mr-1">
-              {selectedUserIds.length} selected
-            </span>
+            <span className="font-semibold text-[var(--env-accent-ink)] mr-1">{tr("lengthSelected", { length: selectedUserIds.length })}</span>
             <button
               type="button"
               disabled={bulkBusy}
               onClick={() => void handleBulkAction("suspend")}
               className={btnSecondary}
-            >
-              Suspend
-            </button>
+            >{tr("suspend")}</button>
             <button
               type="button"
               disabled={bulkBusy}
               onClick={() => void handleBulkAction("activate")}
               className={btnSecondary}
-            >
-              Activate
-            </button>
+            >{tr("activate")}</button>
             <button
               type="button"
               disabled={bulkBusy}
               onClick={() => void handleBulkAction("revoke_sessions")}
               className={btnSecondary}
-            >
-              Sign out devices
-            </button>
+            >{tr("signOutDevices")}</button>
             <div className="inline-flex items-center gap-1.5 ml-1">
               <input
                 type="number"
@@ -1758,7 +1713,7 @@ export function AdminConsole() {
                 max={1000}
                 value={bulkQuotaGb}
                 onChange={(e) => setBulkQuotaGb(e.target.value)}
-                aria-label="Bulk storage GB"
+                aria-label={tr("bulkStorageGb")}
                 className={`${inputCls} !h-8 !w-16 text-center`}
               />
               <button
@@ -1766,21 +1721,17 @@ export function AdminConsole() {
                 disabled={bulkBusy}
                 onClick={() => void handleBulkAction("set_quota")}
                 className={btnSecondary}
-              >
-                Set GB
-              </button>
+              >{tr("setGb")}</button>
             </div>
             <button
               type="button"
               onClick={() => setSelectedUserIds([])}
               className="ml-auto text-[12px] text-[var(--env-muted)] hover:underline cursor-pointer"
-            >
-              Clear
-            </button>
+            >{tr("clear")}</button>
           </div>
         )}
         {filteredUsers.length === 0 ? (
-          <EmptyState icon={Inbox} title="No mailboxes match" text="Try another name, or clear the filter." />
+          <EmptyState icon={Inbox} title={tr("noMailboxesMatch")} text="Try another name, or clear the filter." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
@@ -1789,7 +1740,7 @@ export function AdminConsole() {
                   <th className="pl-4 pr-1 py-3 w-8">
                     <input
                       type="checkbox"
-                      aria-label="Select all mailboxes"
+                      aria-label={tr("selectAllMailboxes")}
                       checked={
                         filteredUsers.length > 0 &&
                         filteredUsers.every((u) => selectedUserIds.includes(u.id))
@@ -1798,11 +1749,11 @@ export function AdminConsole() {
                       className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[var(--env-accent)]"
                     />
                   </th>
-                  <th className="px-4 py-3 font-semibold">Person</th>
-                  <th className="px-3 py-3 font-semibold">Role</th>
-                  <th className="px-3 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">{tr("person")}</th>
+                  <th className="px-3 py-3 font-semibold">{tr("role")}</th>
+                  <th className="px-3 py-3 font-semibold">{tr("status")}</th>
                   <th className="px-3 py-3 font-semibold">2FA</th>
-                  <th className="px-3 py-3 font-semibold">Last sign-in</th>
+                  <th className="px-3 py-3 font-semibold">{tr("lastSignIn")}</th>
                   <th className="px-3 py-3 font-semibold w-44">
                     <button
                       type="button"
@@ -1812,8 +1763,7 @@ export function AdminConsole() {
                         )
                       }
                       className="inline-flex items-center gap-1 hover:text-[var(--env-text)] cursor-pointer"
-                    >
-                      Usage {usageSort === "desc" ? "↓" : usageSort === "asc" ? "↑" : ""}
+                    >{tr("usage")}{" "}{usageSort === "desc" ? "↓" : usageSort === "asc" ? "↑" : ""}
                     </button>
                   </th>
                   <th className="px-5 py-3" />
@@ -1825,7 +1775,7 @@ export function AdminConsole() {
                     <td className="pl-4 pr-1 py-3">
                       <input
                         type="checkbox"
-                        aria-label={`Select ${u.email}`}
+                        aria-label={tr("selectEmail", { email: u.email })}
                         checked={selectedUserIds.includes(u.id)}
                         onChange={() => toggleSelectUser(u.id)}
                         className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[var(--env-accent)]"
@@ -1844,7 +1794,7 @@ export function AdminConsole() {
                           </div>
                           <div className="text-[12.5px] text-[var(--env-muted)] truncate">
                             {u.email}
-                            {u.last_seen_at ? ` · Active ${relDate(u.last_seen_at)}` : ""}
+                            {u.last_seen_at ? tr("activeReldate", { relDate: relDate(u.last_seen_at) }) : ""}
                           </div>
                         </div>
                       </button>
@@ -1853,7 +1803,7 @@ export function AdminConsole() {
                       {edition !== "free" &&
                       (actorRole === "owner" || (actorRole === "admin" && u.role === "member")) ? (
                         <ZinqSelect
-                          aria-label={`Role for ${u.email}`}
+                          aria-label={tr("roleForEmail", { email: u.email })}
                           size="xs"
                           className="w-28"
                           value={u.role}
@@ -1865,58 +1815,56 @@ export function AdminConsole() {
                           }
                           options={[
                             ...(actorRole === "owner"
-                              ? [{ value: "owner", label: "Owner" }]
+                              ? [{ value: "owner", label: tr("owner") }]
                               : []),
-                            { value: "admin", label: "Admin" },
-                            { value: "member", label: "Member" },
+                            { value: "admin", label: tr("admin") },
+                            { value: "member", label: tr("member") },
                           ]}
                         />
                       ) : (
                         <span className="capitalize text-[var(--env-muted)]">{u.role}</span>
                       )}
                       {u.id === actorId && (
-                        <span className="ml-1.5 text-[12px] text-[var(--env-muted)]">(you)</span>
+                        <span className="ml-1.5 text-[12px] text-[var(--env-muted)]">{tr("you")}</span>
                       )}
                     </td>
                     <td className="px-3 py-3">
-                      {u.status === "suspended" ? <StatusPill tone="danger">Suspended</StatusPill> : <StatusPill tone="success">Active</StatusPill>}
+                      {u.status === "suspended" ? <StatusPill tone="danger">{tr("suspended")}</StatusPill> : <StatusPill tone="success">{tr("active")}</StatusPill>}
                     </td>
                     <td className="px-3 py-3">
                       {u.totp_enabled ? (
-                        <StatusPill tone="success">On</StatusPill>
+                        <StatusPill tone="success">{tr("on")}</StatusPill>
                       ) : (
-                        <StatusPill tone="neutral">Off</StatusPill>
+                        <StatusPill tone="neutral">{tr("off")}</StatusPill>
                       )}
                     </td>
                     <td className="px-3 py-3 text-[12.5px] text-[var(--env-muted)] whitespace-nowrap">
-                      {u.last_seen_at ? relDate(u.last_seen_at) : "Never"}
+                      {u.last_seen_at ? relDate(u.last_seen_at) : tr("never")}
                     </td>
                     <td className="px-3 py-3">
                       <button
                         type="button"
                         onClick={() => handleChangeQuota(u)}
-                        title="Change storage"
+                        title={tr("changeStorage")}
                         className="text-[12px] text-[var(--env-muted)] mb-1 hover:text-[var(--env-accent-ink)] hover:underline cursor-pointer"
-                      >
-                        {formatBytes(u.storage_used_bytes)} of {formatBytes(u.storage_quota_bytes)}
-                      </button>
+                      >{tr("formatbytesOfFormatbytes2", { formatBytes: formatBytes(u.storage_used_bytes), formatBytes2: formatBytes(u.storage_quota_bytes) })}</button>
                       <Meter value={pct(u.storage_used_bytes, u.storage_quota_bytes)} />
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex justify-end gap-0.5 opacity-70 group-hover:opacity-100 transition">
-                        <button type="button" onClick={() => void openUserDetail(u)} className={iconBtn} title="Manage mailbox">
+                        <button type="button" onClick={() => void openUserDetail(u)} className={iconBtn} title={tr("manageMailbox")}>
                           <Settings className="h-4 w-4" strokeWidth={1.75} />
                         </button>
-                        <button type="button" onClick={() => handleChangeQuota(u)} className={iconBtn} title="Change storage">
+                        <button type="button" onClick={() => handleChangeQuota(u)} className={iconBtn} title={tr("changeStorage")}>
                           <HardDrive className="h-4 w-4" strokeWidth={1.75} />
                         </button>
-                        <button type="button" onClick={() => handleResetPassword(u)} className={iconBtn} title="Change password">
+                        <button type="button" onClick={() => handleResetPassword(u)} className={iconBtn} title={tr("changePassword")}>
                           <KeyRound className="h-4 w-4" strokeWidth={1.75} />
                         </button>
-                        <button type="button" onClick={() => toggleSuspend(u)} className={iconBtn} title={u.status === "suspended" ? "Turn back on" : "Suspend"}>
+                        <button type="button" onClick={() => toggleSuspend(u)} className={iconBtn} title={u.status === "suspended" ? tr("turnBackOn") : tr("suspend")}>
                           {u.status === "suspended" ? <PlayCircle className="h-4 w-4" strokeWidth={1.75} /> : <PauseCircle className="h-4 w-4" strokeWidth={1.75} />}
                         </button>
-                        <button type="button" onClick={() => handleDeleteUser(u)} className={`${iconBtn} hover:!text-[var(--env-danger)] hover:!bg-[var(--env-danger)]/10`} title="Delete mailbox">
+                        <button type="button" onClick={() => handleDeleteUser(u)} className={`${iconBtn} hover:!text-[var(--env-danger)] hover:!bg-[var(--env-danger)]/10`} title={tr("deleteMailbox")}>
                           <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                         </button>
                       </div>
@@ -1951,7 +1899,7 @@ export function AdminConsole() {
                 )}
                 <div className="min-w-0">
                   <h2 className="text-[16px] font-semibold truncate">
-                    {detailData?.user?.name || "Mailbox details"}
+                    {detailData?.user?.name || tr("mailboxDetails")}
                   </h2>
                   <p className="text-[12.5px] text-[var(--env-muted)] truncate">
                     {detailData?.user?.email}
@@ -1962,20 +1910,20 @@ export function AdminConsole() {
                 type="button"
                 className={iconBtn}
                 onClick={() => setDetailUserId(null)}
-                aria-label="Close drawer"
+                aria-label={tr("closeDrawer")}
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {detailLoading && !detailData ? (
-              <div className="text-[13px] text-[var(--env-muted)]">Loading mailbox details...</div>
+              <div className="text-[13px] text-[var(--env-muted)]">{tr("loadingMailboxDetails")}</div>
             ) : detailData?.user ? (
               <>
                 <form onSubmit={handleSaveUserDetail} className="space-y-3 rounded-2xl border border-[var(--env-card-border)] p-4">
-                  <div className="text-[13px] font-semibold">Profile, storage & forwarding</div>
+                  <div className="text-[13px] font-semibold">{tr("profileStorageForwarding")}</div>
                   <div>
-                    <label className={labelCls}>Full name</label>
+                    <label className={labelCls}>{tr("fullName")}</label>
                     <input
                       required
                       value={detailName}
@@ -1985,7 +1933,7 @@ export function AdminConsole() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelCls}>Storage quota (GB)</label>
+                      <label className={labelCls}>{tr("storageQuotaGb")}</label>
                       <input
                         type="number"
                         min={1}
@@ -1995,23 +1943,21 @@ export function AdminConsole() {
                         className={inputCls}
                       />
                     </div>
-                    <div className="flex flex-col justify-end text-[12px] text-[var(--env-muted)] pb-2">
-                      Used: {formatBytes(detailData.user.storage_used_bytes)}
-                    </div>
+                    <div className="flex flex-col justify-end text-[12px] text-[var(--env-muted)] pb-2">{tr("usedFormatbytes", { formatBytes: formatBytes(detailData.user.storage_used_bytes) })}</div>
                   </div>
                   <div>
-                    <label className={labelCls}>Auto-forward incoming mail to</label>
+                    <label className={labelCls}>{tr("autoForwardIncomingMailTo")}</label>
                     <input
                       type="email"
                       value={detailForwardTo}
                       onChange={(e) => setDetailForwardTo(e.target.value)}
-                      placeholder="Optional (e.g. colleague@company.com)"
+                      placeholder={tr("optionalEGColleagueCompany")}
                       className={inputCls}
                     />
                   </div>
                   <div className="flex justify-end pt-1">
                     <button type="submit" disabled={detailSaving} className={btnPrimary}>
-                      {detailSaving ? "Saving..." : "Save changes"}
+                      {detailSaving ? tr("saving") : tr("saveChanges")}
                     </button>
                   </div>
                 </form>
@@ -2019,9 +1965,9 @@ export function AdminConsole() {
                 <div className="space-y-3 rounded-2xl border border-[var(--env-card-border)] p-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <div className="text-[13px] font-semibold">Two-factor authentication</div>
+                      <div className="text-[13px] font-semibold">{tr("twoFactorAuthentication")}</div>
                       <div className="text-[12px] text-[var(--env-muted)]">
-                        {detailData.user.totp_enabled ? "Authenticator app enabled" : "Not configured"}
+                        {detailData.user.totp_enabled ? tr("authenticatorAppEnabled") : tr("notConfigured")}
                       </div>
                     </div>
                     {detailData.user.totp_enabled ? (
@@ -2030,52 +1976,42 @@ export function AdminConsole() {
                           type="button"
                           onClick={() => void handleResetTotp(detailData.user)}
                           className={btnSecondary}
-                        >
-                          Reset 2FA
-                        </button>
+                        >{tr("reset2fa")}</button>
                       ) : (
-                        <StatusPill tone="success">On (owner)</StatusPill>
+                        <StatusPill tone="success">{tr("onOwner")}</StatusPill>
                       )
                     ) : (
-                      <StatusPill tone="neutral">Off</StatusPill>
+                      <StatusPill tone="neutral">{tr("off")}</StatusPill>
                     )}
                   </div>
                   <div className="pt-2 border-t border-[var(--env-card-border)] flex items-center justify-between gap-2">
                     <div>
-                      <div className="text-[13px] font-semibold">Password</div>
+                      <div className="text-[13px] font-semibold">{tr("password")}</div>
                       <div className="text-[12px] text-[var(--env-muted)]">
                         {detailData.user.must_change_password
-                          ? "Change required at next sign-in"
-                          : "Require a new password on next sign-in"}
+                          ? tr("changeRequiredAtNextSign")
+                          : tr("requireANewPasswordOn")}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => void handleRequirePasswordChange(detailData.user)}
                       className={btnSecondary}
-                    >
-                      Require change
-                    </button>
+                    >{tr("requireChange")}</button>
                   </div>
                 </div>
 
                 <div className="space-y-3 rounded-2xl border border-[var(--env-card-border)] p-4">
                   <div className="flex items-center justify-between">
-                    <div className="text-[13px] font-semibold">
-                      Active sessions ({detailData.sessions.length})
-                    </div>
+                    <div className="text-[13px] font-semibold">{tr("activeSessionsLength", { length: detailData.sessions.length })}</div>
                     <button
                       type="button"
                       onClick={() => void handleRevokeUserSessions(detailData.user)}
                       className={btnSecondary}
-                    >
-                      Sign out everywhere
-                    </button>
+                    >{tr("signOutEverywhere")}</button>
                   </div>
                   {detailData.sessions.length === 0 ? (
-                    <div className="text-[12px] text-[var(--env-muted)]">
-                      No active web sessions.
-                    </div>
+                    <div className="text-[12px] text-[var(--env-muted)]">{tr("noActiveWebSessions")}</div>
                   ) : (
                     <ul className="space-y-2 max-h-40 overflow-y-auto">
                       {detailData.sessions.map((s) => (
@@ -2083,10 +2019,9 @@ export function AdminConsole() {
                           key={s.id}
                           className="text-[12px] rounded-xl bg-[var(--sl-muted)] px-3 py-2"
                         >
-                          <div className="truncate font-medium">{s.user_agent || "Unknown device"}</div>
+                          <div className="truncate font-medium">{s.user_agent || tr("unknownDevice")}</div>
                           <div className="text-[var(--env-muted)]">
-                            {s.ip || "Unknown IP"} · Last active {relDate(s.last_seen_at)}
-                          </div>
+                            {s.ip || tr("unknownIp")}{" "}{tr("lastActiveReldate", { relDate: relDate(s.last_seen_at) })}</div>
                         </li>
                       ))}
                     </ul>
@@ -2094,13 +2029,9 @@ export function AdminConsole() {
                 </div>
 
                 <div className="space-y-2 rounded-2xl border border-[var(--env-card-border)] p-4">
-                  <div className="text-[13px] font-semibold">
-                    Aliases & shared inboxes ({detailData.aliases.length})
-                  </div>
+                  <div className="text-[13px] font-semibold">{tr("aliasesSharedInboxesLength", { length: detailData.aliases.length })}</div>
                   {detailData.aliases.length === 0 ? (
-                    <div className="text-[12px] text-[var(--env-muted)]">
-                      Not a member of any aliases or shared inboxes.
-                    </div>
+                    <div className="text-[12px] text-[var(--env-muted)]">{tr("notAMemberOfAny")}</div>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {detailData.aliases.map((al) => (
@@ -2118,18 +2049,14 @@ export function AdminConsole() {
                 {detailData.user.id !== actorId && (
                   <div className="rounded-2xl border border-[var(--env-danger)]/30 bg-[var(--env-danger)]/5 p-4 flex items-center justify-between gap-3">
                     <div>
-                      <div className="text-[13px] font-semibold text-[var(--env-danger)]">Remove user</div>
-                      <div className="text-[12px] text-[var(--env-muted)]">
-                        Forward mail, convert to a shared mailbox, move mail, or delete.
-                      </div>
+                      <div className="text-[13px] font-semibold text-[var(--env-danger)]">{tr("removeUser")}</div>
+                      <div className="text-[12px] text-[var(--env-muted)]">{tr("forwardMailConvertToA")}</div>
                     </div>
                     <button
                       type="button"
                       onClick={() => openOffboard(detailData.user)}
                       className="h-9 px-3 rounded-full text-[12.5px] font-semibold bg-[var(--env-danger-solid)] text-white hover:opacity-90 shrink-0 cursor-pointer"
-                    >
-                      Remove
-                    </button>
+                    >{tr("remove")}</button>
                   </div>
                 )}
               </>
@@ -2145,13 +2072,13 @@ export function AdminConsole() {
   const domainsPage = (
     <div className="space-y-5">
       <PageHeader
-        title="Domains"
+        title={tr("domains")}
         subtitle="Put your email on your own domain. We check the DNS records for you and add them automatically at most providers."
       />
 
       <div className={`${card} px-5 pt-5 pb-4`}>
         <h2 className="text-[15px] font-semibold">
-          {domains.length === 0 ? "Which domain should your email use?" : "Add another domain"}
+          {domains.length === 0 ? tr("whichDomainShouldYourEmail") : tr("addAnotherDomain")}
         </h2>
         <div className="mt-3">
           <DomainAddForm onAdd={handleAddDomain} />
@@ -2159,9 +2086,9 @@ export function AdminConsole() {
         {domains.length === 0 && (
           <ul className="mt-4 pt-4 border-t border-[var(--env-border-subtle)] grid sm:grid-cols-3 gap-4">
             {[
-              [Globe, "Add your domain", "Type it above. Your website keeps working as it is."],
-              [ShieldCheck, "Connect it", "A few DNS records. At most providers we add them for you in one click."],
-              [Mail, "Create mailboxes", "As soon as the records are in, you@yourcompany.com is ready to use."],
+              [Globe, tr("addYourDomain"), "Type it above. Your website keeps working as it is."],
+              [ShieldCheck, tr("connectIt"), "A few DNS records. At most providers we add them for you in one click."],
+              [Mail, tr("createMailboxes"), "As soon as the records are in, you@yourcompany.com is ready to use."],
             ].map(([Icon, title, text]) => {
               const I = Icon as React.ElementType;
               return (
@@ -2194,7 +2121,7 @@ export function AdminConsole() {
                   <Globe className="h-4 w-4 text-[var(--env-muted)]" strokeWidth={1.75} />
                 </span>
                 <span className="text-[14px] font-medium flex-1 min-w-[140px]">{d.name}</span>
-                {d.verified ? <StatusPill tone="success">Receiving mail</StatusPill> : <StatusPill tone="warning">DNS records needed</StatusPill>}
+                {d.verified ? <StatusPill tone="success">{tr("receivingMail")}</StatusPill> : <StatusPill tone="warning">{tr("dnsRecordsNeeded")}</StatusPill>}
                 {sendingPill(d)}
                 <ChevronRight className={`h-4 w-4 text-[var(--env-muted)] transition ${open ? "rotate-90" : ""}`} />
               </button>
@@ -2215,18 +2142,18 @@ export function AdminConsole() {
                   />
                   <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--env-border-subtle)]">
                     <div>
-                      <label className={labelCls}>Catch-all</label>
+                      <label className={labelCls}>{tr("catchAll")}</label>
                       <ZinqSelect
-                        aria-label="Catch-all mailbox"
+                        aria-label={tr("catchAllMailbox")}
                         size="field"
                         value={d.catch_all_user_id || ""}
                         onChange={(v) => handleSetCatchAll(d.id, v)}
                         options={[
-                          { value: "", label: "Off", description: "Unknown addresses bounce" },
+                          { value: "", label: tr("off"), description: tr("unknownAddressesBounce") },
                           ...users.map((u) => ({
                             value: u.id,
                             label: u.email,
-                            description: "Gets mail for unknown addresses",
+                            description: tr("getsMailForUnknownAddresses"),
                           })),
                         ]}
                       />
@@ -2237,8 +2164,7 @@ export function AdminConsole() {
                         onClick={() => handleDeleteDomain(d.id, d.name)}
                         className="inline-flex items-center gap-1.5 h-10 px-3 rounded-full text-[13px] font-semibold text-[var(--env-danger)] hover:bg-[var(--env-danger)]/10 transition cursor-pointer"
                       >
-                        <Trash2 className="h-4 w-4" /> Remove domain
-                      </button>
+                        <Trash2 className="h-4 w-4" />{" "}{tr("removeDomain")}</button>
                     </div>
                   </div>
                 </div>
@@ -2251,20 +2177,19 @@ export function AdminConsole() {
   );
 
   const aliasTypes = [
-    { id: "shared" as const, icon: Inbox, title: "Shared inbox", text: "One inbox the whole team reads, like support@." },
-    { id: "group" as const, icon: UsersRound, title: "Group", text: "Each person gets their own copy, like team@." },
-    { id: "alias" as const, icon: Forward, title: "Alias", text: "A second address for one person, like sales@ to Sarah." },
+    { id: "shared" as const, icon: Inbox, title: tr("sharedInbox"), text: tr("oneInboxTheWholeTeam") },
+    { id: "group" as const, icon: UsersRound, title: tr("group"), text: tr("eachPersonGetsTheirOwn") },
+    { id: "alias" as const, icon: Forward, title: tr("alias"), text: tr("aSecondAddressForOne") },
   ];
 
   const aliasesPage = (
     <div className="space-y-5">
       <PageHeader
-        title="Shared addresses"
+        title={tr("sharedAddresses")}
         subtitle="Addresses like hello@ or support@ that deliver to the people you choose. They are free and don't count as mailboxes."
         action={
           <button type="button" className={btnPrimary} onClick={() => setShowAliasForm(!showAliasForm)}>
-            <Plus className="h-4 w-4" /> New address
-          </button>
+            <Plus className="h-4 w-4" />{" "}{tr("newAddress")}</button>
         }
       />
 
@@ -2273,8 +2198,8 @@ export function AdminConsole() {
       {showAliasForm && (
         <form onSubmit={handleCreateAlias} className={`${card} p-5 space-y-4`}>
           <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-semibold">New shared address</h2>
-            <button type="button" className={iconBtn} onClick={() => setShowAliasForm(false)} aria-label="Close">
+            <h2 className="text-[15px] font-semibold">{tr("newSharedAddress")}</h2>
+            <button type="button" className={iconBtn} onClick={() => setShowAliasForm(false)} aria-label={tr("close")}>
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -2298,11 +2223,11 @@ export function AdminConsole() {
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>Address</label>
+              <label className={labelCls}>{tr("address")}</label>
               <div className="flex">
-                <input required value={aliasLocal} onChange={(e) => setAliasLocal(e.target.value.toLowerCase())} placeholder="support" className={`${inputCls} rounded-r-none`} />
+                <input required value={aliasLocal} onChange={(e) => setAliasLocal(e.target.value.toLowerCase())} placeholder={tr("support")} className={`${inputCls} rounded-r-none`} />
                 <ZinqSelect
-                  aria-label="Alias domain"
+                  aria-label={tr("aliasDomain")}
                   size="field"
                   align="right"
                   className="min-w-[140px]"
@@ -2316,7 +2241,7 @@ export function AdminConsole() {
               </div>
             </div>
             <div>
-              <label className={labelCls}>Deliver to</label>
+              <label className={labelCls}>{tr("deliverTo")}</label>
               <input
                 required
                 list="console-mailboxes"
@@ -2333,12 +2258,8 @@ export function AdminConsole() {
             </div>
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" className={btnSecondary} onClick={() => setShowAliasForm(false)}>
-              Cancel
-            </button>
-            <button type="submit" className={btnPrimary}>
-              Create address
-            </button>
+            <button type="button" className={btnSecondary} onClick={() => setShowAliasForm(false)}>{tr("cancel")}</button>
+            <button type="submit" className={btnPrimary}>{tr("createAddress")}</button>
           </div>
         </form>
       )}
@@ -2347,9 +2268,9 @@ export function AdminConsole() {
         {aliases.length === 0 ? (
           <EmptyState
             icon={GitBranch}
-            title="No shared addresses yet"
+            title={tr("noSharedAddressesYet")}
             text="Most teams start with hello@ and support@."
-            action={!showAliasForm && <button type="button" className={btnPrimary} onClick={() => setShowAliasForm(true)}><Plus className="h-4 w-4" />New address</button>}
+            action={!showAliasForm && <button type="button" className={btnPrimary} onClick={() => setShowAliasForm(true)}><Plus className="h-4 w-4" />{tr("newAddress")}</button>}
           />
         ) : (
           <ul className="divide-y divide-[var(--env-border-subtle)]">
@@ -2373,26 +2294,22 @@ export function AdminConsole() {
                         <span className="text-[13.5px] font-medium">{a.address}</span>
                         <StatusPill tone="neutral">{t.title}</StatusPill>
                         {a.type === "shared" && a.stats && (
-                          <span className="text-[12px] text-[var(--env-muted)]">
-                            {a.stats.openCount} open
-                            {a.stats.unassignedCount > 0 ? ` · ${a.stats.unassignedCount} unassigned` : ""}
+                          <span className="text-[12px] text-[var(--env-muted)]">{tr("opencountOpen", { openCount: a.stats.openCount })}{a.stats.unassignedCount > 0 ? tr("unassignedcountUnassigned", { unassignedCount: a.stats.unassignedCount }) : ""}
                           </span>
                         )}
                       </div>
-                      <div className="text-[12.5px] text-[var(--env-muted)] truncate">
-                        Delivers to {a.targets.join(", ")}
-                      </div>
+                      <div className="text-[12.5px] text-[var(--env-muted)] truncate">{tr("deliversToJoin", { join: a.targets.join(", ") })}</div>
                     </div>
                     <button
                       type="button"
                       onClick={() => startEditAlias(a)}
                       className={iconBtn}
-                      title={a.type === "shared" ? "Manage members" : "Edit recipients"}
-                      aria-label={a.type === "shared" ? `Manage members for ${a.address}` : `Edit ${a.address}`}
+                      title={a.type === "shared" ? tr("manageMembers") : tr("editRecipients")}
+                      aria-label={a.type === "shared" ? tr("manageMembersForAddress", { address: a.address }) : tr("editAddress", { address: a.address })}
                     >
                       <Pencil className="h-4 w-4" strokeWidth={1.75} />
                     </button>
-                    <button type="button" onClick={() => handleDeleteAlias(a)} className={`${iconBtn} hover:!text-[var(--env-danger)] hover:!bg-[var(--env-danger)]/10`} title="Remove">
+                    <button type="button" onClick={() => handleDeleteAlias(a)} className={`${iconBtn} hover:!text-[var(--env-danger)] hover:!bg-[var(--env-danger)]/10`} title={tr("remove")}>
                       <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                     </button>
                   </div>
@@ -2402,7 +2319,7 @@ export function AdminConsole() {
                       {users.length > 0 && (
                         <div>
                           <div className="text-[12px] font-medium text-[var(--env-muted)] mb-1.5">
-                            {a.type === "shared" ? "Team members with access" : "Quick-select team members"}
+                            {a.type === "shared" ? tr("teamMembersWithAccess") : tr("quickSelectTeamMembers")}
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {users.map((u) => {
@@ -2427,7 +2344,7 @@ export function AdminConsole() {
                       )}
                       <div>
                         <label className={labelCls}>
-                          {a.type === "shared" ? "Members (comma-separated)" : "Deliver to"}
+                          {a.type === "shared" ? tr("membersCommaSeparated") : tr("deliverTo")}
                         </label>
                         <input
                           required
@@ -2443,10 +2360,8 @@ export function AdminConsole() {
                         <div className="space-y-4 pt-2 border-t border-[var(--env-border-subtle)]">
                           {Array.from(selectedTargets).length > 0 && (
                             <div>
-                              <div className={labelCls}>Read &amp; send-as delegation</div>
-                              <p className="text-[12px] text-[var(--env-muted)] mb-2">
-                                Choose who may read this shared mailbox and who may send as {a.address}.
-                              </p>
+                              <div className={labelCls}>{tr("readSendAsDelegation")}</div>
+                              <p className="text-[12px] text-[var(--env-muted)] mb-2">{tr("chooseWhoMayReadThis", { address: a.address })}</p>
                               <div className="space-y-1.5">
                                 {Array.from(selectedTargets).map((email) => {
                                   const role = editMemberRoles[email] || "member";
@@ -2465,9 +2380,7 @@ export function AdminConsole() {
                                             checked
                                             onChange={() => toggleEditTarget(email)}
                                             className="rounded accent-[var(--env-accent)]"
-                                          />
-                                          Read
-                                        </label>
+                                          />{tr("read")}</label>
                                         <label className="inline-flex items-center gap-1.5 cursor-pointer">
                                           <input
                                             type="checkbox"
@@ -2479,9 +2392,7 @@ export function AdminConsole() {
                                               }))
                                             }
                                             className="rounded accent-[var(--env-accent)]"
-                                          />
-                                          Send as
-                                        </label>
+                                          />{tr("sendAs")}</label>
                                         <label className="inline-flex items-center gap-1.5 cursor-pointer">
                                           <input
                                             type="checkbox"
@@ -2493,9 +2404,7 @@ export function AdminConsole() {
                                               }))
                                             }
                                             className="rounded accent-[var(--env-accent)]"
-                                          />
-                                          Manager
-                                        </label>
+                                          />{tr("manager")}</label>
                                       </div>
                                     </div>
                                   );
@@ -2506,9 +2415,9 @@ export function AdminConsole() {
 
                           <div className="grid sm:grid-cols-2 gap-3">
                             <div>
-                              <label className={labelCls}>Default assignee for new mail</label>
+                              <label className={labelCls}>{tr("defaultAssigneeForNewMail")}</label>
                               <ZinqSelect
-                                aria-label="Default assignee"
+                                aria-label={tr("defaultAssignee")}
                                 size="field"
                                 className="w-full"
                                 value={editSharedSettings.defaultAssigneeUserId}
@@ -2519,7 +2428,7 @@ export function AdminConsole() {
                                   }))
                                 }
                                 options={[
-                                  { value: "", label: "Unassigned" },
+                                  { value: "", label: tr("unassigned") },
                                   ...users
                                     .filter((u) => selectedTargets.has(u.email.toLowerCase()))
                                     .map((u) => ({ value: u.id, label: u.email })),
@@ -2546,7 +2455,7 @@ export function AdminConsole() {
                                   }
                                   className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[var(--env-accent)]"
                                 />
-                                <span>Auto-acknowledge incoming mail</span>
+                                <span>{tr("autoAcknowledgeIncomingMail")}</span>
                               </label>
                             </div>
                           </div>
@@ -2554,7 +2463,7 @@ export function AdminConsole() {
                           {editSharedSettings.autoReplyEnabled && (
                             <div className="space-y-2 rounded-2xl border border-[var(--env-card-border)] p-3">
                               <div>
-                                <label className={labelCls}>Auto-reply subject</label>
+                                <label className={labelCls}>{tr("autoReplySubject")}</label>
                                 <input
                                   value={editSharedSettings.autoReplySubject}
                                   onChange={(e) =>
@@ -2568,7 +2477,7 @@ export function AdminConsole() {
                                 />
                               </div>
                               <div>
-                                <label className={labelCls}>Auto-reply message</label>
+                                <label className={labelCls}>{tr("autoReplyMessage")}</label>
                                 <textarea
                                   rows={2}
                                   value={editSharedSettings.autoReplyBody}
@@ -2582,14 +2491,14 @@ export function AdminConsole() {
                                   className={`${inputCls} !h-auto py-2`}
                                 />
                                 {!editSharedSettings.autoReplyBody.trim() && (
-                                  <p className="mt-1 text-[12px] text-[var(--env-muted)]">The message is empty, so no replies are sent.</p>
+                                  <p className="mt-1 text-[12px] text-[var(--env-muted)]">{tr("theMessageIsEmptySo")}</p>
                                 )}
                               </div>
                             </div>
                           )}
 
                           <div>
-                            <label className={labelCls}>Shared signature (used when replying as {a.address})</label>
+                            <label className={labelCls}>{tr("sharedSignatureUsedWhenReplying", { address: a.address })}</label>
                             <textarea
                               rows={2}
                               value={editSharedSettings.signature}
@@ -2599,7 +2508,7 @@ export function AdminConsole() {
                                   signature: e.target.value,
                                 }))
                               }
-                              placeholder={`Best regards,\nThe Support Team`}
+                              placeholder={tr("bestRegardsTheSupportTeam")}
                               className={`${inputCls} !h-auto py-2`}
                             />
                           </div>
@@ -2608,27 +2517,25 @@ export function AdminConsole() {
 
                       {a.type === "group" && (
                         <div className="pt-2 border-t border-[var(--env-border-subtle)]">
-                          <label className={labelCls}>Who can email this group</label>
+                          <label className={labelCls}>{tr("whoCanEmailThisGroup")}</label>
                           <ZinqSelect
-                            aria-label="Who can email this group"
+                            aria-label={tr("whoCanEmailThisGroup")}
                             size="field"
                             className="max-w-xs"
                             value={editGroupPermission}
                             onChange={(val) => setEditGroupPermission(val as "anyone" | "org_only")}
                             options={[
-                              { value: "anyone", label: "Anyone (external & team)" },
-                              { value: "org_only", label: "Organisation members only" },
+                              { value: "anyone", label: tr("anyoneExternalTeam") },
+                              { value: "org_only", label: tr("organisationMembersOnly") },
                             ]}
                           />
                         </div>
                       )}
 
                       <div className="flex justify-end gap-2">
-                        <button type="button" className={btnSecondary} onClick={() => setEditingAliasId(null)}>
-                          Cancel
-                        </button>
+                        <button type="button" className={btnSecondary} onClick={() => setEditingAliasId(null)}>{tr("cancel")}</button>
                         <button type="submit" disabled={savingAlias} className={btnPrimary}>
-                          {savingAlias ? "Saving..." : "Save changes"}
+                          {savingAlias ? tr("saving") : tr("saveChanges")}
                         </button>
                       </div>
                     </form>
@@ -2644,23 +2551,21 @@ export function AdminConsole() {
 
   const settingsPage = (
     <div className="space-y-5">
-      <PageHeader title="Settings" subtitle="Your organisation's name and the defaults for new mailboxes." />
+      <PageHeader title={tr("settings")} subtitle="Your organisation's name and the defaults for new mailboxes." />
       <form onSubmit={handleSaveOrg} className={`${card} divide-y divide-[var(--env-border-subtle)]`}>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">Organisation name</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">Shown to your team and on invoices.</div>
+            <div className="text-[14px] font-semibold">{tr("organisationName")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{tr("shownToYourTeamAnd")}</div>
           </div>
           <div className="md:col-span-2">
-            <input required value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder="Your company" className={`${inputCls} max-w-md`} />
+            <input required value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder={tr("yourCompany")} className={`${inputCls} max-w-md`} />
           </div>
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">Storage per mailbox</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">
-              New mailboxes get this size. You can change one mailbox on the Mailboxes page.
-              {pooledQuota > 0 ? ` Your plan has ${formatBytes(pooledQuota)} to share.` : ""}
+            <div className="text-[14px] font-semibold">{tr("storagePerMailbox")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{tr("newMailboxesGetThisSize")}{pooledQuota > 0 ? tr("yourPlanHasFormatbytesTo", { formatBytes: formatBytes(pooledQuota) }) : ""}
             </div>
           </div>
           <div className="md:col-span-2 flex items-center gap-2 max-w-md">
@@ -2673,7 +2578,7 @@ export function AdminConsole() {
               onChange={(e) => setDefaultQuotaMb(Math.max(1, Number(e.target.value)) * 1024)}
               className={`${inputCls} w-28`}
             />
-            <span className="text-[13px] text-[var(--env-muted)] whitespace-nowrap">GB per mailbox</span>
+            <span className="text-[13px] text-[var(--env-muted)] whitespace-nowrap">{tr("gbPerMailbox")}</span>
           </div>
           <label className="md:col-start-2 md:col-span-2 flex items-center gap-2 text-[13px] cursor-pointer">
             <input
@@ -2681,46 +2586,37 @@ export function AdminConsole() {
               checked={applyQuotaToAll}
               onChange={(e) => setApplyQuotaToAll(e.target.checked)}
               className="h-4 w-4 accent-[var(--env-accent)]"
-            />
-            Also apply to the {users.length} existing mailbox{users.length === 1 ? "" : "es"}
+            />{tr("alsoApplyToTheLength", { length: users.length })}{users.length === 1 ? "" : tr("es")}
           </label>
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">Webmail address</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">Where your team signs in.</div>
+            <div className="text-[14px] font-semibold">{tr("webmailAddress")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{tr("whereYourTeamSignsIn")}</div>
           </div>
           <div className="md:col-span-2 text-[13px] flex items-center">{typeof window !== "undefined" ? window.location.host : ""}</div>
         </div>
         <div className="p-4 flex justify-end bg-[var(--sl-muted)] rounded-b-[14px]">
-          <button type="submit" className={btnPrimary}>
-            Save changes
-          </button>
+          <button type="submit" className={btnPrimary}>{tr("saveChanges")}</button>
         </div>
       </form>
 
       <form onSubmit={handleSaveMailPolicy} className={`${card} divide-y divide-[var(--env-border-subtle)]`}>
         <div className="p-5">
-          <div className="text-[15px] font-semibold">Organisation mail policies</div>
-          <div className="text-[12.5px] text-[var(--env-muted)]">
-            Enforced across every mailbox in your organisation.
-          </div>
+          <div className="text-[15px] font-semibold">{tr("organisationMailPolicies")}</div>
+          <div className="text-[12.5px] text-[var(--env-muted)]">{tr("enforcedAcrossEveryMailboxIn")}</div>
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">Org-wide signature or footer</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">
-              One HTML block appended to all outgoing mail from your organisation. Users cannot remove it.
-            </div>
+            <div className="text-[14px] font-semibold">{tr("orgWideSignatureOrFooter")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{tr("oneHtmlBlockAppendedTo")}</div>
             <label className="mt-3 inline-flex items-center gap-2 text-[13px] font-medium cursor-pointer">
               <input
                 type="checkbox"
                 checked={policyDisclaimerEnabled}
                 onChange={(e) => setPolicyDisclaimerEnabled(e.target.checked)}
                 className="rounded border-[var(--env-card-border)] text-[var(--env-accent-ink)] focus:ring-[var(--env-accent)]"
-              />
-              Enable footer on outgoing mail
-            </label>
+              />{tr("enableFooterOnOutgoingMail")}</label>
           </div>
           <div className="md:col-span-2 space-y-3">
             <textarea
@@ -2732,11 +2628,10 @@ export function AdminConsole() {
             />
             {policyDisclaimer.trim() && (
               <div className="max-w-xl rounded-xl border border-[var(--env-card-border)] bg-[var(--env-canvas-bg)] p-3">
-                <div className="text-[12px] font-medium text-[var(--env-muted)] mb-1.5">
-                  Preview {policyDisclaimerEnabled ? "(active)" : "(turned off)"}
+                <div className="text-[12px] font-medium text-[var(--env-muted)] mb-1.5">{tr("preview")}{" "}{policyDisclaimerEnabled ? tr("active2") : tr("turnedOff")}
                 </div>
                 <iframe
-                  title="Disclaimer preview"
+                  title={tr("disclaimerPreview")}
                   sandbox=""
                   srcDoc={`<body style="margin:0;font:12.5px system-ui,sans-serif;color:#5A6370">${policyDisclaimer}</body>`}
                   className="h-24 w-full border-0 border-t border-[var(--env-card-border)] bg-white pt-2"
@@ -2747,26 +2642,22 @@ export function AdminConsole() {
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">Blocked attachment types</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">
-              Comma-separated file extensions blocked on outbound mail (in addition to executables).
-            </div>
+            <div className="text-[14px] font-semibold">{tr("blockedAttachmentTypes")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{tr("commaSeparatedFileExtensionsBlocked")}</div>
           </div>
           <div className="md:col-span-2">
             <input
               value={policyBlockedExts}
               onChange={(e) => setPolicyBlockedExts(e.target.value)}
-              placeholder="zip, iso, dmg, html"
+              placeholder={tr("zipIsoDmgHtml")}
               className={`${inputCls} max-w-md`}
             />
           </div>
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">Max attachment size (MB)</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">
-              Set to 0 to use your plan&apos;s default limit.
-            </div>
+            <div className="text-[14px] font-semibold">{tr("maxAttachmentSizeMb")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{tr("setTo0ToUse")}</div>
           </div>
           <div className="md:col-span-2">
             <input
@@ -2781,10 +2672,8 @@ export function AdminConsole() {
         </div>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">Compliance auto-BCC</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">
-              Silently copy all outgoing mail to an archive mailbox.
-            </div>
+            <div className="text-[14px] font-semibold">{tr("complianceAutoBcc")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{tr("silentlyCopyAllOutgoingMail")}</div>
           </div>
           <div className="md:col-span-2">
             <input
@@ -2798,7 +2687,7 @@ export function AdminConsole() {
         </div>
         <div className="p-4 flex justify-end bg-[var(--sl-muted)] rounded-b-[14px]">
           <button type="submit" disabled={savingPolicy} className={btnPrimary}>
-            {savingPolicy ? "Saving..." : "Save mail policies"}
+            {savingPolicy ? tr("saving") : tr("saveMailPolicies")}
           </button>
         </div>
       </form>
@@ -2820,16 +2709,13 @@ export function AdminConsole() {
 
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
-            <div className="text-[14px] font-semibold">BIMI SVG logo</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">
-              Gmail and Apple Mail require the strict <strong className="font-semibold">SVG Tiny PS</strong> format (a normal SVG export will often be ignored). Requires DMARC set to <code className="font-mono">p=quarantine</code> or <code className="font-mono">p=reject</code>.
+            <div className="text-[14px] font-semibold">{tr("bimiSvgLogo")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{tr("gmailAndAppleMailRequire")}{" "}<strong className="font-semibold">{tr("svgTinyPs")}</strong>{" "}{tr("formatANormalSvgExport")}{" "}<code className="font-mono">p=quarantine</code>{" "}{tr("or")}{" "}<code className="font-mono">p=reject</code>.
             </div>
           </div>
           <div className="md:col-span-2 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <label className={`${btnSecondary} cursor-pointer`}>
-                Upload BIMI SVG
-                <input
+              <label className={`${btnSecondary} cursor-pointer`}>{tr("uploadBimiSvg")}<input
                   type="file"
                   accept=".svg,image/svg+xml"
                   onChange={onBimiFileChange}
@@ -2838,30 +2724,31 @@ export function AdminConsole() {
               </label>
               {bimiSvg && (
                 <>
-                  <StatusPill tone="success">BIMI SVG hosted</StatusPill>
+                  <StatusPill tone="success">{tr("bimiSvgHosted")}</StatusPill>
                   <button
                     type="button"
                     disabled={savingBranding}
                     onClick={() => void saveBranding({ bimiSvg: "" })}
                     className={btnSecondary}
-                  >
-                    Remove SVG
-                  </button>
+                  >{tr("removeSvg")}</button>
                 </>
               )}
             </div>
-            {bimiSvg && primaryDomain && (
-              <div className="rounded-xl bg-[var(--sl-muted)] border border-[var(--env-card-border)] p-3 text-[12px] space-y-1">
-                <div className="font-semibold text-[var(--env-muted)]">
-                  Add this TXT record to your DNS for {primaryDomain}:
+            {bimiSvg && primaryDomain && (() => {
+              const bimiOrigin = typeof window !== "undefined" ? window.location.origin : "https://app.zinqmail.com";
+              const bimiHost = `default._bimi.${primaryDomain}`;
+              const bimiTxt = `v=BIMI1; l=${bimiOrigin}/api/bimi/logo.svg?domain=${primaryDomain};`;
+              return (
+                <div className="rounded-xl bg-[var(--sl-muted)] border border-[var(--env-card-border)] p-3 text-[12px] space-y-1">
+                  <div className="font-semibold text-[var(--env-muted)]">{tr("addThisTxtRecordTo", { primaryDomain: primaryDomain })}</div>
+                  <div className="font-mono break-all">
+                    <span className="text-[var(--env-accent-ink)]">{bimiHost}</span>
+                    {" → "}
+                    <span>{bimiTxt}</span>
+                  </div>
                 </div>
-                <div className="font-mono break-all">
-                  <span className="text-[var(--env-accent-ink)]">default._bimi.{primaryDomain}</span>
-                  {" → "}
-                  {`v=BIMI1; l=${typeof window !== "undefined" ? window.location.origin : "https://app.zinqmail.com"}/api/bimi/logo.svg?domain=${primaryDomain};`}
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -2872,14 +2759,14 @@ export function AdminConsole() {
   const quarantinePage = (
     <div className="space-y-5">
       <PageHeader
-        title="Spam & virus quarantine"
+        title={tr("spamVirusQuarantine")}
         subtitle="Messages held for your organisation. Admins see headers only, never the message body. Released mail is virus-scanned before delivery."
       />
       <div className={card}>
         {quarantineItems.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
-            title="Quarantine is empty"
+            title={tr("quarantineIsEmpty")}
             text="No messages are currently held for your organisation."
           />
         ) : (
@@ -2887,12 +2774,12 @@ export function AdminConsole() {
             <table className="w-full text-left text-[13px]">
               <thead className="text-[12px] font-medium text-[var(--env-muted)] border-b border-[var(--env-card-border)]">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Date</th>
-                  <th className="px-3 py-3 font-semibold">Sender</th>
-                  <th className="px-3 py-3 font-semibold">Recipient</th>
-                  <th className="px-3 py-3 font-semibold">Subject</th>
-                  <th className="px-3 py-3 font-semibold">Reason</th>
-                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                  <th className="px-4 py-3 font-semibold">{tr("date")}</th>
+                  <th className="px-3 py-3 font-semibold">{tr("sender")}</th>
+                  <th className="px-3 py-3 font-semibold">{tr("recipient")}</th>
+                  <th className="px-3 py-3 font-semibold">{tr("subject")}</th>
+                  <th className="px-3 py-3 font-semibold">{tr("reason")}</th>
+                  <th className="px-4 py-3 text-right font-semibold">{tr("actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--env-border-subtle)]">
@@ -2914,16 +2801,12 @@ export function AdminConsole() {
                         type="button"
                         onClick={() => void handleReleaseQuarantine(q.id)}
                         className="text-[12.5px] font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
-                      >
-                        Release
-                      </button>
+                      >{tr("release")}</button>
                       <button
                         type="button"
                         onClick={() => void handleDeleteQuarantine(q.id)}
                         className="text-[12.5px] font-medium text-[var(--env-danger)] hover:underline cursor-pointer"
-                      >
-                        Delete
-                      </button>
+                      >{tr("delete")}</button>
                     </td>
                   </tr>
                 ))}
@@ -2936,12 +2819,12 @@ export function AdminConsole() {
   );
 
   const pageIntro: Partial<Record<Tab, { title: string; subtitle: string }>> = {
-    usage: { title: "Usage", subtitle: "Who sends, who receives and which mailboxes are running out of space." },
-    import: { title: "Import mail", subtitle: "Copy existing email into Zinq from Gmail, Microsoft 365, Zoho or any IMAP server, or upload an .mbox file. Imports resume if they stop." },
-    deliverability: { title: "Deliverability & Queue", subtitle: "Outbound delivery health, DNS authentication status, and retry queue for your organisation." },
-    logs: { title: "Message trace & audit log", subtitle: "Trace inbound and outbound mail delivery, and review every admin change in your organisation." },
-    billing: { title: "Plan & billing", subtitle: "One flat price for the whole organisation, however many people you add." },
-    enterprise: { title: "Security & compliance", subtitle: "Two-factor rules, allowed networks and the security log, plus single sign-on and retention for teams with stricter rules." },
+    usage: { title: tr("usage"), subtitle: "Who sends, who receives and which mailboxes are running out of space." },
+    import: { title: tr("importMail"), subtitle: "Copy existing email into Zinq from Gmail, Microsoft 365, Zoho or any IMAP server, or upload an .mbox file. Imports resume if they stop." },
+    deliverability: { title: tr("deliverabilityQueue"), subtitle: "Outbound delivery health, DNS authentication status, and retry queue for your organisation." },
+    logs: { title: tr("messageTraceAuditLog"), subtitle: "Trace inbound and outbound mail delivery, and review every admin change in your organisation." },
+    billing: { title: tr("planBilling"), subtitle: "One flat price for the whole organisation, however many people you add." },
+    enterprise: { title: tr("securityCompliance"), subtitle: "Two-factor rules, allowed networks and the security log, plus single sign-on and retention for teams with stricter rules." },
   };
 
   /* ---------- shell ---------- */
@@ -2961,9 +2844,9 @@ export function AdminConsole() {
       >
         <div className="px-4 pt-4 pb-3 flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/zinq-logo.svg" alt="Zinq Mail" className="h-[22px] w-auto dark:hidden" />
+          <img src="/zinq-logo.svg" alt={tr("zinqMail")} className="h-[22px] w-auto dark:hidden" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/zinq-logo-dark.svg" alt="Zinq Mail" className="h-[22px] w-auto hidden dark:block" />
+          <img src="/zinq-logo-dark.svg" alt={tr("zinqMail")} className="h-[22px] w-auto hidden dark:block" />
         </div>
 
         <div
@@ -2989,7 +2872,7 @@ export function AdminConsole() {
           <div className="min-w-0 flex-1 leading-tight">
             <div className="text-[13px] font-semibold truncate">{orgDisplayName}</div>
             <div className="text-[12px] text-[var(--env-sidebar-muted)] truncate">
-              {usage ? `${usage.plan.name} plan` : primaryDomain}
+              {usage ? tr("namePlan", { name: usage.plan.name }) : primaryDomain}
             </div>
           </div>
         </div>
@@ -3014,7 +2897,7 @@ export function AdminConsole() {
                       <Icon className={`h-4 w-4 ${active ? "text-[var(--env-accent-ink)]" : "opacity-75"}`} strokeWidth={1.75} />
                       <span className="flex-1 text-left">{label}</span>
                       {badge === "!" ? (
-                        <span className="h-2 w-2 rounded-full bg-[var(--env-warning)]" title="Needs attention" />
+                        <span className="h-2 w-2 rounded-full bg-[var(--env-warning)]" title={tr("needsAttention")} />
                       ) : (
                         badge && <span className="text-[12px] tabular-nums text-[var(--env-sidebar-muted)]">{badge}</span>
                       )}
@@ -3030,13 +2913,13 @@ export function AdminConsole() {
           {isPlatformAdmin && (
             <Link href="/superadmin" className="h-9 px-2.5 rounded-full flex items-center gap-2.5 text-[13px] text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition">
               <ShieldCheck className="h-4 w-4 text-[var(--env-accent-ink)]" strokeWidth={1.75} />
-              <span className="flex-1">Platform admin</span>
+              <span className="flex-1">{tr("platformAdmin")}</span>
               <ArrowUpRight className="h-3.5 w-3.5 text-[var(--env-sidebar-muted)]" />
             </Link>
           )}
           <Link href="/" className="h-9 px-2.5 rounded-full flex items-center gap-2.5 text-[13px] text-[var(--env-sidebar-fg)] hover:bg-[var(--env-sidebar-hover)] transition">
             <Mail className="h-4 w-4 text-[var(--env-sidebar-muted)]" strokeWidth={1.75} />
-            <span className="flex-1">Open webmail</span>
+            <span className="flex-1">{tr("openWebmail")}</span>
             <ArrowUpRight className="h-3.5 w-3.5 text-[var(--env-sidebar-muted)]" />
           </Link>
         </div>
@@ -3055,12 +2938,11 @@ export function AdminConsole() {
           <div className="flex items-center gap-2">
             {domains.some((d) => !d.verified) && tab !== "domains" && (
               <button type="button" onClick={() => setTab("domains")} className="hidden sm:inline-flex cursor-pointer">
-                <StatusPill tone="warning">A domain needs DNS</StatusPill>
+                <StatusPill tone="warning">{tr("aDomainNeedsDns")}</StatusPill>
               </button>
             )}
             <Link href="/" className="lg:hidden inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[var(--env-card-border)] text-[13px] font-medium">
-              <Send className="h-3.5 w-3.5" /> Mail
-            </Link>
+              <Send className="h-3.5 w-3.5" />{" "}{tr("mail")}</Link>
             {me && (
               <AccountMenu
                 user={me.user}
@@ -3132,12 +3014,10 @@ export function AdminConsole() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-[16px] font-semibold">Remove {offboardUser.name}</h2>
-                <p className="text-[12.5px] text-[var(--env-muted)]">
-                  {offboardUser.email} will be signed out of all devices and app passwords immediately.
-                </p>
+                <h2 className="text-[16px] font-semibold">{tr("remove")}{" "}{offboardUser.name}</h2>
+                <p className="text-[12.5px] text-[var(--env-muted)]">{tr("emailWillBeSignedOut", { email: offboardUser.email })}</p>
               </div>
-              <button type="button" className={iconBtn} onClick={() => setOffboardUser(null)} aria-label="Close">
+              <button type="button" className={iconBtn} onClick={() => setOffboardUser(null)} aria-label={tr("close")}>
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -3152,10 +3032,8 @@ export function AdminConsole() {
                   className="mt-0.5"
                 />
                 <div className="flex-1">
-                  <div className="font-medium">Forward new mail to someone</div>
-                  <div className="text-[12px] text-[var(--env-muted)]">
-                    Turns {offboardUser.email} into a forwarding address.
-                  </div>
+                  <div className="font-medium">{tr("forwardNewMailToSomeone")}</div>
+                  <div className="text-[12px] text-[var(--env-muted)]">{tr("turnsEmailIntoAForwarding", { email: offboardUser.email })}</div>
                 </div>
               </label>
 
@@ -3181,10 +3059,8 @@ export function AdminConsole() {
                   className="mt-0.5"
                 />
                 <div className="flex-1">
-                  <div className="font-medium">Turn into a shared mailbox</div>
-                  <div className="text-[12px] text-[var(--env-muted)]">
-                    Keeps existing mail and lets selected team members read and reply.
-                  </div>
+                  <div className="font-medium">{tr("turnIntoASharedMailbox")}</div>
+                  <div className="text-[12px] text-[var(--env-muted)]">{tr("keepsExistingMailAndLets")}</div>
                 </div>
               </label>
 
@@ -3218,17 +3094,15 @@ export function AdminConsole() {
                   className="mt-0.5"
                 />
                 <div className="flex-1">
-                  <div className="font-medium">Move mail to another user</div>
-                  <div className="text-[12px] text-[var(--env-muted)]">
-                    Transfers all existing messages to another mailbox.
-                  </div>
+                  <div className="font-medium">{tr("moveMailToAnotherUser")}</div>
+                  <div className="text-[12px] text-[var(--env-muted)]">{tr("transfersAllExistingMessagesTo")}</div>
                 </div>
               </label>
 
               {offboardMode === "move" && (
                 <div className="pl-6">
                   <ZinqSelect
-                    aria-label="Destination mailbox"
+                    aria-label={tr("destinationMailbox")}
                     size="field"
                     value={offboardTargetUserId}
                     onChange={setOffboardTargetUserId}
@@ -3248,24 +3122,20 @@ export function AdminConsole() {
                   className="mt-0.5"
                 />
                 <div className="flex-1">
-                  <div className="font-medium text-[var(--env-danger)]">Delete mailbox and mail</div>
-                  <div className="text-[12px] text-[var(--env-muted)]">
-                    Permanently removes this user and their messages.
-                  </div>
+                  <div className="font-medium text-[var(--env-danger)]">{tr("deleteMailboxAndMail")}</div>
+                  <div className="text-[12px] text-[var(--env-muted)]">{tr("permanentlyRemovesThisUserAnd")}</div>
                 </div>
               </label>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" className={btnSecondary} onClick={() => setOffboardUser(null)}>
-                Cancel
-              </button>
+              <button type="button" className={btnSecondary} onClick={() => setOffboardUser(null)}>{tr("cancel")}</button>
               <button
                 type="submit"
                 disabled={offboardBusy}
                 className="h-9 px-3.5 rounded-full bg-[var(--env-danger-solid)] hover:bg-[var(--env-danger-solid-hover)] text-white text-[13px] font-medium transition cursor-pointer disabled:opacity-50"
               >
-                {offboardBusy ? "Removing..." : "Remove user"}
+                {offboardBusy ? tr("removing") : tr("removeUser")}
               </button>
             </div>
           </form>

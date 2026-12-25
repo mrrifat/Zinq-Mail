@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations, useLocale } from "next-intl";
 import { useEffect, useState } from "react";
 import { NEARLY_FULL_PCT, USAGE_PERIODS, usageToCsv, type UsageReport, type UsageRow } from "@/lib/admin/usage-report";
 import { ActionButton, Notice, SegmentedControl, StatusPill } from "./settings/SettingsUi";
@@ -14,6 +15,8 @@ function size(bytes: number): string {
 
 /** Admin > Usage: who sends, who receives and who is running out of space. */
 export function UsageReportPanel({ onSeePlans }: { onSeePlans?: () => void }) {
+  const t = useTranslations("admin");
+  const locale = useLocale();
   const [days, setDays] = useState<number>(30);
   const [sort, setSort] = useState<SortKey>("sent");
   const [report, setReport] = useState<UsageReport | null>(null);
@@ -38,16 +41,14 @@ export function UsageReportPanel({ onSeePlans }: { onSeePlans?: () => void }) {
 
   if (state === "plan") {
     return (
-      <Notice tone="info">
-        Usage reports come with the Business plan and larger.
-        {onSeePlans && (
-          <button type="button" onClick={onSeePlans} className="ml-1 font-medium underline cursor-pointer">See plans</button>
+      <Notice tone="info">{t("usageReportsComeWithThe")}{onSeePlans && (
+          <button type="button" onClick={onSeePlans} className="ml-1 font-medium underline cursor-pointer">{t("seePlans")}</button>
         )}
       </Notice>
     );
   }
-  if (state === "error") return <Notice tone="err">Could not load the report. Please try again.</Notice>;
-  if (!report) return <p className="text-[13px] text-[var(--env-muted)]">Loading...</p>;
+  if (state === "error") return <Notice tone="err">{t("couldNotLoadTheReport")}</Notice>;
+  if (!report) return <p className="text-[13px] text-[var(--env-muted)]">{t("loading")}</p>;
 
   const rows = [...report.rows].sort((a, b) => b[sort] - a[sort] || a.email.localeCompare(b.email));
   const nearlyFull = report.rows.filter((r) => r.usedPct >= NEARLY_FULL_PCT).sort((a, b) => b.usedPct - a.usedPct);
@@ -74,29 +75,26 @@ export function UsageReportPanel({ onSeePlans }: { onSeePlans?: () => void }) {
           ariaLabel="Period"
           value={days}
           onChange={setDays}
-          options={USAGE_PERIODS.map((d) => ({ value: d as number, label: `${d} days` }))}
+          options={USAGE_PERIODS.map((d) => ({ value: d as number, label: t("dDays", { d }) }))}
         />
-        <ActionButton variant="secondary" onClick={download}>Export CSV</ActionButton>
+        <ActionButton variant="secondary" onClick={download}>{t("exportCsv")}</ActionButton>
       </div>
-      <p className="text-[13px]">
-        In the last {report.days} days your team sent <strong className="font-semibold tabular-nums">{report.totals.sent.toLocaleString()}</strong> and received{" "}
-        <strong className="font-semibold tabular-nums">{report.totals.received.toLocaleString()}</strong> emails. Mailboxes use {size(report.totals.usedBytes)} in total.
-      </p>
+      <p className="text-[13px]">{t("inTheLastDaysDays", { days: report.days })}{" "}<strong className="font-semibold tabular-nums">{report.totals.sent.toLocaleString(locale)}</strong>{" "}{t("andReceived")}{" "}
+        <strong className="font-semibold tabular-nums">{report.totals.received.toLocaleString(locale)}</strong>{" "}{t("emailsMailboxesUseSizeIn", { size: size(report.totals.usedBytes) })}</p>
       {nearlyFull.length > 0 && (
-        <Notice tone="warn">
-          Running out of space: {nearlyFull.slice(0, 5).map((r) => `${r.email} (${r.usedPct}%)`).join(", ")}
-          {nearlyFull.length > 5 ? ` and ${nearlyFull.length - 5} more` : ""}. You can raise a mailbox&apos;s limit in Mailboxes.
+        <Notice tone="warn">{t("runningOutOfSpace")}{" "}{nearlyFull.slice(0, 5).map((r) => `${r.email} (${r.usedPct}%)`).join(", ")}
+          {nearlyFull.length > 5 ? ` ${t("andMoreCount", { count: nearlyFull.length - 5 })}` : ""}. {t("raiseLimitInMailboxes")}
         </Notice>
       )}
       <div className="overflow-x-auto rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)]">
         <table className="w-full text-left text-[13px]">
           <thead className="border-b border-[var(--env-card-border)] text-[12px] text-[var(--env-muted)]">
             <tr>
-              <th className="px-4 py-3 font-semibold">Mailbox</th>
-              {heading("sent", "Sent")}
-              {heading("received", "Received")}
-              {heading("usedBytes", "Storage")}
-              {heading("usedPct", "Full")}
+              <th className="px-4 py-3 font-semibold">{t("mailbox")}</th>
+              {heading("sent", t("colSent"))}
+              {heading("received", t("colReceived"))}
+              {heading("usedBytes", t("colStorage"))}
+              {heading("usedPct", t("colFull"))}
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--env-border-subtle)]">
@@ -104,14 +102,14 @@ export function UsageReportPanel({ onSeePlans }: { onSeePlans?: () => void }) {
           </tbody>
         </table>
       </div>
-      <p className="text-[12.5px] text-[var(--env-muted)]">
-        Counted from mail still in each mailbox, without spam, drafts and shared inboxes. Admins see numbers only, never who people write to or what about.
-      </p>
+      <p className="text-[12.5px] text-[var(--env-muted)]">{t("countedFromMailStillIn")}</p>
     </div>
   );
 }
 
 function Row({ row }: { row: UsageRow }) {
+  const t = useTranslations("admin");
+  const locale = useLocale();
   return (
     <tr className="hover:bg-[var(--env-row-hover)]">
       <td className="px-4 py-3">
@@ -120,7 +118,7 @@ function Row({ row }: { row: UsageRow }) {
       </td>
       <td className="px-3 py-3 text-right tabular-nums">{row.sent.toLocaleString()}</td>
       <td className="px-3 py-3 text-right tabular-nums">{row.received.toLocaleString()}</td>
-      <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap">{size(row.usedBytes)}{row.quotaBytes ? ` of ${size(row.quotaBytes)}` : ""}</td>
+      <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap">{size(row.usedBytes)}{row.quotaBytes ? t("ofSize2", { size: size(row.quotaBytes) }) : ""}</td>
       <td className="px-3 py-3 text-right tabular-nums">
         {!row.quotaBytes ? "" : row.usedPct >= NEARLY_FULL_PCT ? <StatusPill tone={row.usedPct >= 95 ? "err" : "warn"}>{row.usedPct}%</StatusPill> : `${row.usedPct}%`}
       </td>

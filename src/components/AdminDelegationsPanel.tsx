@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { requestFailed, sendRequest } from "@/lib/client-request";
 
@@ -14,6 +15,7 @@ const card = "rounded-2xl bg-[var(--env-card-bg)] text-[var(--env-text)] border 
 
 /** Admin > Mailboxes: who can open whose mailbox. Admins can remove any of them. */
 export function AdminDelegationsPanel() {
+  const t = useTranslations("admin");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState("");
 
@@ -50,10 +52,8 @@ export function AdminDelegationsPanel() {
 
   return (
     <section className={`${card} p-5`}>
-      <h2 className="text-[15px] font-semibold">Mailbox access</h2>
-      <p className="mt-0.5 text-[13px] text-[var(--env-muted)]">
-        People who can open someone else&apos;s mailbox. Users share their own mailbox in Settings.
-      </p>
+      <h2 className="text-[15px] font-semibold">{t("mailboxAccess")}</h2>
+      <p className="mt-0.5 text-[13px] text-[var(--env-muted)]">{t("peopleWhoCanOpenSomeone")}</p>
       <div className="mt-3 divide-y divide-[var(--env-card-border)]">
         {rows.map((r) => (
           <div key={r.id} className="py-2.5 flex flex-wrap items-center justify-between gap-3 text-[13px]">
@@ -69,9 +69,7 @@ export function AdminDelegationsPanel() {
               disabled={busy === r.id}
               onClick={() => remove(r.id)}
               className="h-8 px-3 rounded-full border text-[13px] font-medium border-[var(--env-card-border)] hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
-            >
-              Remove
-            </button>
+            >{t("remove")}</button>
           </div>
         ))}
       </div>

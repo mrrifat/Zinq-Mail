@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useState } from "react";
 import { ZinqSelect } from "./ZinqSelect";
 import {
@@ -53,6 +54,7 @@ interface EeStatusPayload {
 
 /** An address the owner copies into their login provider. */
 function CopyRow({ label, value, onCopied }: { label: string; value: string; onCopied: () => void }) {
+  const t = useTranslations("admin");
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <span className="w-full sm:w-40 shrink-0 text-[var(--env-muted)]">{label}</span>
@@ -60,11 +62,9 @@ function CopyRow({ label, value, onCopied }: { label: string; value: string; onC
       <button
         type="button"
         onClick={() => void navigator.clipboard.writeText(value).then(onCopied)}
-        aria-label={`Copy: ${label}`}
+        aria-label={t("copyLabel", { label })}
         className="px-2.5 py-1.5 rounded-lg border border-[var(--env-card-border)] font-semibold cursor-pointer"
-      >
-        Copy
-      </button>
+      >{t("copy")}</button>
     </div>
   );
 }
@@ -78,6 +78,7 @@ export function EnterprisePanel({
   edition?: string;
   onSeePlans?: () => void;
 }) {
+  const t = useTranslations("admin");
   const [data, setData] = useState<EeStatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -229,9 +230,7 @@ export function EnterprisePanel({
 
   if (loading) {
     return (
-      <div className="p-8 text-center text-xs text-[var(--env-muted)]">
-        Loading Enterprise status...
-      </div>
+      <div className="p-8 text-center text-xs text-[var(--env-muted)]">{t("loadingEnterpriseStatus")}</div>
     );
   }
 
@@ -247,14 +246,14 @@ export function EnterprisePanel({
     const leftovers = [
       stillOn?.legalHold && {
         what: "legalHold" as const,
-        title: "Legal hold is still on",
-        text: "Held mail and mailboxes can't be deleted until you lift it. You can only turn it on again with a plan that includes it.",
+        title: t("legalHoldIsStillOn"),
+        text: t("heldMailAndMailboxesCan"),
         button: "Lift legal hold",
       },
       stillOn?.sso && {
         what: "sso" as const,
-        title: "Company sign-in is still on",
-        text: "It keeps working so people can read their mail. If you turn it off, they sign in with their Zinq Mail password.",
+        title: t("companySignInIsStill"),
+        text: t("itKeepsWorkingSoPeople"),
         button: stillOn.canTurnOffSso ? "Turn off" : "",
       },
     ].filter((x) => !!x);
@@ -289,13 +288,13 @@ export function EnterprisePanel({
                 <Lock className="h-5 w-5 text-[var(--env-muted)]" strokeWidth={1.75} />
               </span>
               <div>
-                <h2 className="text-[17px] font-semibold">{ended ? "Your plan has ended" : "Not included in your plan"}</h2>
+                <h2 className="text-[17px] font-semibold">{ended ? t("yourPlanHasEnded") : t("notIncludedInYourPlan")}</h2>
                 <p className="text-[13px] text-[var(--env-muted)]">
                   {ended
-                    ? "Choose a plan to use these again. Your settings are kept until then."
+                    ? t("chooseAPlanToUse")
                     : edition === "cloud"
-                    ? "These come with the Scale and Enterprise plans."
-                    : "Self-hosted servers turn these on with a Zinq Enterprise license key (ZINQ_EE_LICENSE_KEY)."}
+                    ? t("theseComeWithTheScale")
+                    : t("selfHostedServersTurnThese")}
                 </p>
               </div>
             </div>
@@ -304,9 +303,7 @@ export function EnterprisePanel({
                 type="button"
                 onClick={onSeePlans}
                 className="inline-flex items-center h-10 px-4 rounded-full bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-[var(--env-text)] text-[13px] font-semibold cursor-pointer"
-              >
-                See plans
-              </button>
+              >{t("seePlans")}</button>
             )}
           </div>
           <ul className="grid sm:grid-cols-2">
@@ -331,13 +328,11 @@ export function EnterprisePanel({
             <ShieldCheck className="h-4 w-4" />
           </span>
           <div>
-            <div className="text-sm font-bold capitalize">
-              Zinq {data.status.plan} License Active
-            </div>
+            <div className="text-sm font-bold capitalize">{t("zinqPlanLicenseActive", { plan: data.status.plan })}</div>
             <div className="text-xs text-[var(--env-muted)]">
               {data.status.license
-                ? `${data.status.license.org} · Expires ${data.status.license.expiresAt.slice(0, 10)}`
-                : "Included with Zinq Cloud plan"}
+                ? t("licenseOrgExpires", { org: data.status.license.org, date: data.status.license.expiresAt.slice(0, 10) })
+                : t("includedWithZinqCloudPlan")}
             </div>
           </div>
         </div>
@@ -352,28 +347,24 @@ export function EnterprisePanel({
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-bold">
-            <KeyRound className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
-            Single Sign-On (OIDC / SAML)
-          </div>
+            <KeyRound className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />{t("singleSignOnOidcSaml")}</div>
           <label className="flex items-center gap-1.5 text-xs">
             <input
               type="checkbox"
               checked={ssoEnabled}
               onChange={(e) => setSsoEnabled(e.target.checked)}
-            />
-            Enabled
-          </label>
+            />{t("enabled")}</label>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-3">
           <ZinqSelect
-            aria-label="SSO provider"
+            aria-label={t("ssoProvider")}
             size="xs"
             value={ssoProvider}
             onChange={(v) => setSsoProvider(v as "oidc" | "saml")}
             options={[
-              { value: "oidc", label: "OpenID Connect (OIDC)" },
-              { value: "saml", label: "SAML 2.0" },
+              { value: "oidc", label: t("openidConnectOidc") },
+              { value: "saml", label: t("saml20") },
             ]}
           />
           <label className="flex items-center gap-2 text-xs px-3 py-2">
@@ -381,29 +372,27 @@ export function EnterprisePanel({
               type="checkbox"
               checked={enforceSso}
               onChange={(e) => setEnforceSso(e.target.checked)}
-            />
-            Enforce SSO for all members
-          </label>
+            />{t("enforceSsoForAllMembers")}</label>
 
           {ssoProvider === "oidc" ? (
             <>
               <input
                 value={issuerUrl}
                 onChange={(e) => setIssuerUrl(e.target.value)}
-                placeholder="Issuer URL (e.g. https://accounts.google.com)"
+                placeholder={t("issuerUrlEGHttps")}
                 className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
               />
               <input
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
-                placeholder="Client ID"
+                placeholder={t("clientId")}
                 className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
               />
               <input
                 type="password"
                 value={clientSecret}
                 onChange={(e) => setClientSecret(e.target.value)}
-                placeholder="Client Secret"
+                placeholder={t("clientSecret")}
                 className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono sm:col-span-2"
               />
             </>
@@ -412,8 +401,8 @@ export function EnterprisePanel({
               <input
                 value={ssoLoginUrl}
                 onChange={(e) => setSsoLoginUrl(e.target.value)}
-                placeholder="Login URL from your provider"
-                aria-label="Login URL from your provider"
+                placeholder={t("loginUrlFromYourProvider")}
+                aria-label={t("loginUrlFromYourProvider")}
                 className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono sm:col-span-2"
               />
               <textarea
@@ -421,8 +410,8 @@ export function EnterprisePanel({
                 onChange={(e) => setCertificatePem(e.target.value)}
                 rows={4}
                 spellCheck={false}
-                placeholder="Signing certificate from your provider (X.509, starts with -----BEGIN CERTIFICATE-----)"
-                aria-label="Signing certificate from your provider"
+                placeholder={t("signingCertificateFromYourProvider")}
+                aria-label={t("signingCertificateFromYourProvider2")}
                 className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono sm:col-span-2"
               />
             </>
@@ -431,10 +420,7 @@ export function EnterprisePanel({
 
         {data.ssoAddresses && (
           <div className="rounded-xl border border-[var(--env-card-border)] p-3 space-y-2">
-            <p className="text-[12px] text-[var(--env-muted)]">
-              Copy {ssoProvider === "saml" ? "these" : "this"} into your login provider (Okta, Microsoft Entra, Google
-              Workspace and others).
-            </p>
+            <p className="text-[12px] text-[var(--env-muted)]">{t("copy")}{" "}{ssoProvider === "saml" ? t("these") : t("this")}{" "}{t("intoYourLoginProviderOkta")}</p>
             {(ssoProvider === "saml"
               ? [
                   ["Reply URL (ACS)", data.ssoAddresses.saml],
@@ -447,18 +433,12 @@ export function EnterprisePanel({
           </div>
         )}
 
-        <p className="text-[12px] text-[var(--env-muted)]">
-          People use &quot;Sign in with company account&quot; on the sign-in page. The email address your provider sends
-          must match their mailbox here. If you enforce it, passwords and passkeys stop working for everyone except
-          owners, so you can always get back in. Mail apps then need an app password.
-        </p>
+        <p className="text-[12px] text-[var(--env-muted)]">{t("peopleUseSignInWith")}</p>
 
         <button
           type="submit"
           className="px-4 py-2 rounded-2xl sl-btn-primary text-xs font-semibold cursor-pointer"
-        >
-          Save SSO Settings
-        </button>
+        >{t("saveSsoSettings")}</button>
       </form>
 
       {/* Retention & Legal Hold */}
@@ -468,41 +448,32 @@ export function EnterprisePanel({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold">
-            <FileText className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
-            Retention &amp; Legal Hold
-          </div>
+            <FileText className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />{t("retentionLegalHold")}</div>
           <button
             type="button"
             onClick={() => setExportOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
-            Export a mailbox
-          </button>
+            <Download className="h-3.5 w-3.5" />{t("exportAMailbox")}</button>
         </div>
 
         {exportOpen && (
           <div className="rounded-xl border border-[var(--env-card-border)] p-3 space-y-2">
-            <p className="text-[12px] text-[var(--env-muted)]">
-              Owners only. Legal hold must be on and cover this mailbox. You get every email with its attachments,
-              deleted mail included, as an MBOX file that mail apps can open. Shared inbox mail is not included, and
-              mail locked with zero-knowledge encryption stays locked. The export and your reason are saved in the audit log, and the
-              person sees it in their security log.
-            </p>
+            <p className="text-[12px] text-[var(--env-muted)]">{t("ownersOnlyLegalHoldMust")}</p>
             <div className="grid sm:grid-cols-2 gap-2">
               <input
                 type="email"
                 value={exportEmail}
                 onChange={(e) => setExportEmail(e.target.value)}
-                placeholder="Mailbox address"
-                aria-label="Mailbox address"
+                placeholder={t("mailboxAddress")}
+                aria-label={t("mailboxAddress")}
                 className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
               />
               <input
                 value={exportReason}
                 onChange={(e) => setExportReason(e.target.value)}
-                placeholder="Reason, for example a court request reference"
-                aria-label="Reason"
+                placeholder={t("reasonForExampleACourt")}
+                aria-label={t("reason")}
                 maxLength={500}
                 className="w-full px-3 py-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
               />
@@ -514,7 +485,7 @@ export function EnterprisePanel({
                 disabled={exporting || !exportEmail.trim() || exportReason.trim().length < 10}
                 className="px-3 py-1.5 rounded-full border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {exporting ? "Preparing..." : "Download export"}
+                {exporting ? t("preparing") : t("downloadExport")}
               </button>
             </div>
           </div>
@@ -522,9 +493,7 @@ export function EnterprisePanel({
 
         <div className="grid sm:grid-cols-3 gap-3 items-center">
           <div>
-            <label className="block text-[12px] text-[var(--env-muted)] mb-1">
-              Keep mail for (days)
-            </label>
+            <label className="block text-[12px] text-[var(--env-muted)] mb-1">{t("keepMailForDays")}</label>
             <input
               type="number"
               min={1}
@@ -538,13 +507,11 @@ export function EnterprisePanel({
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-[12px] text-[var(--env-muted)] mb-1">
-              Legal hold mailboxes (comma-separated)
-            </label>
+            <label className="block text-[12px] text-[var(--env-muted)] mb-1">{t("legalHoldMailboxesCommaSeparated")}</label>
             <input
               value={legalHoldEmails}
               onChange={(e) => setLegalHoldEmails(e.target.value)}
-              placeholder="finance@company.com, ceo@company.com"
+              placeholder={t("financeCompanyComCeoCompany")}
               className="w-full px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
             />
           </div>
@@ -560,12 +527,7 @@ export function EnterprisePanel({
               setDeleteCount(null);
             }}
           />
-          <span>
-            Delete older mail automatically
-            <span className="block text-[12px] text-[var(--env-muted)]">
-              Removes mail older than this from every mailbox and folder, and from shared inboxes. Drafts and mailboxes on
-              legal hold are kept. Imported mail counts from its original date. Deleted mail can&apos;t be brought back.
-            </span>
+          <span>{t("deleteOlderMailAutomatically")}<span className="block text-[12px] text-[var(--env-muted)]">{t("removesMailOlderThanThis")}</span>
           </span>
         </label>
 
@@ -573,24 +535,20 @@ export function EnterprisePanel({
           <div role="alert" className="rounded-xl border border-[var(--env-danger)]/30 p-3 space-y-2 text-xs">
             <p>
               {deleteCount > 0
-                ? `This permanently deletes ${deleteCount.toLocaleString()} emails older than ${retainDays} days, starting within a few minutes. Newer mail follows when it gets that old.`
-                : `Nothing is older than ${retainDays} days now. From today, mail is permanently deleted when it gets that old.`}
+                ? t("thisPermanentlyDeletesTolocalestringEmails", { toLocaleString: deleteCount.toLocaleString(), retainDays })
+                : t("nothingIsOlderThanRetaindays", { retainDays })}
             </p>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => void saveRetention(null, true)}
                 className="px-3 py-1.5 rounded-xl bg-[var(--env-danger-solid)] hover:bg-[var(--env-danger-solid-hover)] text-white font-semibold cursor-pointer"
-              >
-                Turn on automatic deletion
-              </button>
+              >{t("turnOnAutomaticDeletion")}</button>
               <button
                 type="button"
                 onClick={() => setDeleteCount(null)}
                 className="px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] font-semibold cursor-pointer"
-              >
-                Go back
-              </button>
+              >{t("goBack")}</button>
             </div>
           </div>
         )}
@@ -601,15 +559,11 @@ export function EnterprisePanel({
               type="checkbox"
               checked={legalHoldEnabled}
               onChange={(e) => setLegalHoldEnabled(e.target.checked)}
-            />
-            Enable Legal Hold (nobody can permanently delete held mail or mailboxes)
-          </label>
+            />{t("enableLegalHoldNobodyCan")}</label>
           <button
             type="submit"
             className="px-4 py-2 rounded-2xl sl-btn-primary text-xs font-semibold cursor-pointer"
-          >
-            Save Policy
-          </button>
+          >{t("savePolicy")}</button>
         </div>
       </form>
 

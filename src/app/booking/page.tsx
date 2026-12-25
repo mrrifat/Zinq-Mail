@@ -46,6 +46,8 @@ interface Booking {
   answers: Array<{ label: string; value: string }>;
 }
 
+const BOOK_PATH = "/book/";
+const DEFAULT_MEETING_TITLE = "Meeting";
 const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const toMin = (t: string) => {
   const [h, m] = t.split(":").map(Number);
@@ -72,7 +74,7 @@ export default function BookingPage() {
   const [form, setForm] = useState<Page>({
     slug: "",
     enabled: true,
-    title: "Meeting",
+    title: DEFAULT_MEETING_TITLE,
     durationMin: 30,
     weekdays: [1, 2, 3, 4, 5],
     startMin: 540,
@@ -372,7 +374,10 @@ export default function BookingPage() {
                           {!tp.enabled && ` ${t("typeOff")}`}
                         </p>
                         <p className="truncate font-mono text-xs text-[var(--env-muted)]">
-                          {t("shortMin", { count: tp.durationMin })} · /book/{savedSlug}/{tp.slug}
+                          {t("shortMin", { count: tp.durationMin })}
+                          {" · "}
+                          {BOOK_PATH}
+                          {savedSlug}/{tp.slug}
                         </p>
                         {whereSummary(tp, apps, t) ? (
                           <p className="truncate text-xs text-[var(--env-muted)]">
@@ -478,7 +483,10 @@ export default function BookingPage() {
                   {t("linkName")}
                 </label>
                 <div className="flex items-center gap-1.5">
-                  <span className="shrink-0 font-mono text-xs text-[var(--env-muted)]">{origin.replace(/^https?:\/\//, "")}/book/</span>
+                  <span className="shrink-0 font-mono text-xs text-[var(--env-muted)]">
+                    {origin.replace(/^https?:\/\//, "")}
+                    {BOOK_PATH}
+                  </span>
                   <input
                     id="bk-slug"
                     value={form.slug}

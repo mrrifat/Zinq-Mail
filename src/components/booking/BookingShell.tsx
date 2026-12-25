@@ -8,6 +8,8 @@ import { CompanyLogo } from "@/components/CompanyLogo";
 import { companyColours } from "@/lib/company-colour";
 import type { CompanyBranding } from "@/lib/company-look";
 
+const BRAND_NAME = "Zinq Mail";
+
 /**
  * The frame of the public booking pages: the company's logo and colour when
  * its plan includes them, otherwise Zinq Mail's, and the "Scheduling by Zinq
@@ -58,9 +60,9 @@ export function BookingShell({
         ) : ready && !hideZinq ? (
           <a href={SITE_URL} className="inline-block rounded-md" aria-label={t("homeAria")}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/zinq-logo.svg" alt="Zinq Mail" width={296} height={72} className="h-6 w-auto dark:hidden" />
+            <img src="/zinq-logo.svg" alt={BRAND_NAME} width={296} height={72} className="h-6 w-auto dark:hidden" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/zinq-logo-dark.svg" alt="Zinq Mail" width={296} height={72} className="hidden h-6 w-auto dark:block" />
+            <img src="/zinq-logo-dark.svg" alt={BRAND_NAME} width={296} height={72} className="hidden h-6 w-auto dark:block" />
           </a>
         ) : ready && branding?.name ? (
           <p className="text-base font-semibold">{branding.name}</p>

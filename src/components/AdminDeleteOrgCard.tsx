@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { sendRequest } from "@/lib/client-request";
 
@@ -25,6 +26,7 @@ function formatDate(iso: string) {
 
 /** Admin > Settings > Delete organisation. Shown to owners only. */
 export function AdminDeleteOrgCard() {
+  const t = useTranslations("admin");
   const [info, setInfo] = useState<Info | null>(null);
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
@@ -66,7 +68,7 @@ export function AdminDeleteOrgCard() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setError(d.error || "Something went wrong.");
+        setError(d.error || t("somethingWentWrong"));
         return;
       }
       if (d.deletedNow) {
@@ -89,7 +91,7 @@ export function AdminDeleteOrgCard() {
     try {
       const r = await sendRequest("/api/admin/org-deletion", { method: "DELETE" });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) setError(d.error || "Something went wrong.");
+      if (!r.ok) setError(d.error || t("somethingWentWrong"));
       await load();
     } finally {
       setBusy(false);
@@ -100,15 +102,11 @@ export function AdminDeleteOrgCard() {
   if (info.scheduled && !planEnded) {
     return (
       <section className={`${card} p-5 border-[var(--env-danger)]/30`}>
-        <h2 className="text-[15px] font-semibold">This organisation will be deleted on {formatDate(info.scheduled.purgeAfter)}</h2>
-        <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">
-          Sending is off. Incoming mail still arrives, and everyone can still sign in and export their mail until then.
-          {info.scheduled.kind === "staff" ? " Zinq Mail support scheduled this. Contact support@zinqmail.com with questions." : ""}
+        <h2 className="text-[15px] font-semibold">{t("thisOrganisationWillBeDeleted")}{" "}{formatDate(info.scheduled.purgeAfter)}</h2>
+        <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">{t("sendingIsOffIncomingMail")}{info.scheduled.kind === "staff" ? " Zinq Mail support scheduled this. Contact support@zinqmail.com with questions." : ""}
         </p>
         {info.scheduled.kind === "owner" && (
-          <button type="button" className={`${secondary} mt-3`} disabled={busy} onClick={cancel}>
-            Cancel deletion
-          </button>
+          <button type="button" className={`${secondary} mt-3`} disabled={busy} onClick={cancel}>{t("cancelDeletion")}</button>
         )}
         {error && <p className="mt-2 text-[13px] text-[var(--env-danger)]">{error}</p>}
       </section>
@@ -119,41 +117,27 @@ export function AdminDeleteOrgCard() {
     <section className={`${card} p-5`}>
       {planEnded && info.scheduled && (
         <div className="mb-4 pb-4 border-b border-[var(--env-card-border)]">
-          <h2 className="text-[15px] font-semibold">Your data will be erased on {formatDate(info.scheduled.purgeAfter)}</h2>
-          <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">
-            Your paid plan has ended. Choose a plan in Billing before then to keep everything, or export what you need.
-            Incoming mail still arrives until that day.
-          </p>
+          <h2 className="text-[15px] font-semibold">{t("yourDataWillBeErased")}{" "}{formatDate(info.scheduled.purgeAfter)}</h2>
+          <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">{t("yourPaidPlanHasEnded")}</p>
         </div>
       )}
-      <h2 className="text-[15px] font-semibold">Delete organisation</h2>
-      <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">
-        Permanently deletes every mailbox, message and domain in {info.orgName}, and cancels your subscription right away.
-        Export what you need first.
-      </p>
+      <h2 className="text-[15px] font-semibold">{t("deleteOrganisation")}</h2>
+      <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">{t("permanentlyDeletesEveryMailboxMessage", { orgName: info.orgName })}</p>
       {!open ? (
-        <button type="button" className={`${secondary} mt-3`} onClick={() => setOpen(true)}>
-          Delete organisation…
-        </button>
+        <button type="button" className={`${secondary} mt-3`} onClick={() => setOpen(true)}>{t("deleteOrganisation2")}</button>
       ) : (
         <form onSubmit={submit} className="mt-4 space-y-3">
           <div>
-            <label className="block text-[13px] font-medium mb-1" htmlFor="del-org-name">
-              Type <span className="font-semibold">{info.orgName}</span> to confirm
-            </label>
+            <label className="block text-[13px] font-medium mb-1" htmlFor="del-org-name">{t("type")}{" "}<span className="font-semibold">{info.orgName}</span>{" "}{t("toConfirm")}</label>
             <input id="del-org-name" className={input} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
           </div>
           <div>
-            <label className="block text-[13px] font-medium mb-1" htmlFor="del-org-pw">
-              Your password
-            </label>
+            <label className="block text-[13px] font-medium mb-1" htmlFor="del-org-pw">{t("yourPassword")}</label>
             <input id="del-org-pw" type="password" className={input} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           </div>
           {info.has2fa && (
             <div>
-              <label className="block text-[13px] font-medium mb-1" htmlFor="del-org-2fa">
-                2FA code
-              </label>
+              <label className="block text-[13px] font-medium mb-1" htmlFor="del-org-2fa">{t("n2faCode")}</label>
               <input id="del-org-2fa" inputMode="numeric" className={input} value={totp} onChange={(e) => setTotp(e.target.value)} autoComplete="one-time-code" />
             </div>
           )}
@@ -164,7 +148,7 @@ export function AdminDeleteOrgCard() {
               checked={!immediate}
               onChange={(e) => setImmediate(!e.target.checked)}
             />
-            <span>Keep my data for {info.graceDays} days so I can export it first (sending stops now)</span>
+            <span>{t("keepMyDataForGracedays", { graceDays: info.graceDays })}</span>
           </label>
           {error && <p className="text-[13px] text-[var(--env-danger)]">{error}</p>}
           <div className="flex gap-2">
@@ -173,11 +157,9 @@ export function AdminDeleteOrgCard() {
               className={danger}
               disabled={busy || !password || confirm.trim().toLowerCase() !== info.orgName.trim().toLowerCase()}
             >
-              {immediate ? "Delete organisation" : "Schedule deletion"}
+              {immediate ? t("deleteOrganisation") : t("scheduleDeletion")}
             </button>
-            <button type="button" className={secondary} onClick={() => { setOpen(false); setError(""); }}>
-              Keep it
-            </button>
+            <button type="button" className={secondary} onClick={() => { setOpen(false); setError(""); }}>{t("keepIt")}</button>
           </div>
         </form>
       )}
