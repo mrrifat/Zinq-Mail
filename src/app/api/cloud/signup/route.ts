@@ -21,6 +21,7 @@ import { verifyFlowToken } from "@/lib/security/login-flow";
 import { saveOrgContact } from "@/lib/cloud/signup-verify";
 import { saveUserPreferences } from "@/lib/settings/preferences";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const signupSchema = z.object({
   orgName: z.string().trim().min(2).max(80),
@@ -50,9 +51,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   if (!isCloudEdition()) {
     return NextResponse.json(
-      { error: "Cloud signup is only enabled in Zinq Cloud mode" },
+      { error: tErr("cloudSignupIsOnlyEnabledIn") },
       { status: 403 }
     );
   }
@@ -61,7 +63,7 @@ export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`cloud-signup:${ip}`, 10, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Too many signup attempts. Please wait a minute." },
+      { error: tErr("tooManySignupAttemptsPleaseWait") },
       { status: 429 }
     );
   }
@@ -79,7 +81,7 @@ export async function POST(req: NextRequest) {
   const contactEmail = proof?.email || "";
   if (!contactEmail) {
     return NextResponse.json(
-      { error: "Your email verification expired. Go back and verify your email again." },
+      { error: tErr("yourEmailVerificationExpiredGoBack") },
       { status: 400 }
     );
   }
@@ -90,7 +92,7 @@ export async function POST(req: NextRequest) {
     .get(parsed.data.domainName);
   if (existingDom) {
     return NextResponse.json(
-      { error: "That domain is already registered on Zinq Cloud." },
+      { error: tErr("thatDomainIsAlreadyRegisteredOn") },
       { status: 409 }
     );
   }

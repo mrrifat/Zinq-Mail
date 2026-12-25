@@ -5,18 +5,20 @@ import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { importMboxBuffer, importRawEmlMessage } from "@/lib/mail/importer";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const MAX_IMPORT_BYTES = Number(process.env.ZINQ_MAX_IMPORT_BYTES || 50 * 1024 * 1024);
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const formData = await req.formData().catch(() => null);
   if (!formData) {
-    return NextResponse.json({ error: "Expected multipart form data" }, { status: 400 });
+    return NextResponse.json({ error: tErr("expectedMultipartFormData") }, { status: 400 });
   }
 
   const file = formData.get("file");
@@ -25,7 +27,7 @@ export async function POST(req: NextRequest) {
 
   if (!(file instanceof File) || !userId) {
     return NextResponse.json(
-      { error: "File and target userId are required" },
+      { error: tErr("fileAndTargetUseridAreRequired") },
       { status: 400 }
     );
   }
@@ -46,7 +48,7 @@ export async function POST(req: NextRequest) {
     .get(userId, user.org_id) as { id: string; email: string } | undefined;
 
   if (!targetUser) {
-    return NextResponse.json({ error: "Target mailbox not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("targetMailboxNotFound") }, { status: 404 });
   }
 
   const rawBuffer = Buffer.from(await file.arrayBuffer());

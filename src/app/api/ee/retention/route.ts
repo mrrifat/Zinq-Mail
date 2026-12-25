@@ -14,6 +14,7 @@ import { countExpiredMail } from "@/lib/mail/retention-sweep";
 import { LEGAL_EXPORT_PURPOSE } from "@/lib/mail/mailbox-export";
 import { logSecurityEvent } from "@/lib/security/events";
 import { signFlowToken } from "@/lib/security/login-flow";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const retentionSchema = z.object({
   retainDays: z.number().int().min(1).max(36500),
@@ -37,20 +38,22 @@ const exportSchema = z.object({
 // - a written reason, stored in the audit log,
 // - and the person sees it in their own security log.
 export async function GET() {
+  const tErr = await getErrorT();
   return NextResponse.json(
-    { error: "Use POST with the mailbox and a reason." },
+    { error: tErr("usePostWithTheMailboxAnd") },
     { status: 405 }
   );
 }
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (user.role !== "owner") {
     return NextResponse.json(
-      { error: "Only an organisation owner can export someone's mailbox." },
+      { error: tErr("onlyAnOrganisationOwnerCanExport") },
       { status: 403 }
     );
   }
@@ -59,7 +62,7 @@ export async function POST(req: NextRequest) {
   const status = getOrgEnterpriseStatus(orgId);
   if (!status.active || !status.features.retentionHold) {
     return NextResponse.json(
-      { error: "Enterprise license required" },
+      { error: tErr("enterpriseLicenseRequired") },
       { status: 403 }
     );
   }
@@ -79,7 +82,7 @@ export async function POST(req: NextRequest) {
   const policy = getRetentionPolicy(db, orgId);
   if (!policy.legal_hold_enabled) {
     return NextResponse.json(
-      { error: "Turn on Legal Hold before exporting a mailbox." },
+      { error: tErr("turnOnLegalHoldBeforeExporting") },
       { status: 400 }
     );
   }
@@ -88,7 +91,7 @@ export async function POST(req: NextRequest) {
     !policy.legal_hold_emails.includes(email)
   ) {
     return NextResponse.json(
-      { error: "That mailbox is not on the legal hold list." },
+      { error: tErr("thatMailboxIsNotOnThe") },
       { status: 400 }
     );
   }
@@ -97,7 +100,7 @@ export async function POST(req: NextRequest) {
     .prepare("SELECT id, email FROM users WHERE org_id = ? AND lower(email) = ?")
     .get(orgId, email) as { id: string; email: string } | undefined;
   if (!target) {
-    return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("mailboxNotFound") }, { status: 404 });
   }
 
   const { count } = db
@@ -133,9 +136,10 @@ export async function POST(req: NextRequest) {
  * the organisation must always be able to end it.
  */
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
   const orgId = user.org_id || "org-default";
   const db = getDb();
@@ -152,16 +156,17 @@ export async function DELETE(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const orgId = user.org_id || "org-default";
   const status = getOrgEnterpriseStatus(orgId);
   if (!status.active || !status.features.retentionHold) {
     return NextResponse.json(
-      { error: "Enterprise license required" },
+      { error: tErr("enterpriseLicenseRequired") },
       { status: 403 }
     );
   }
@@ -182,7 +187,7 @@ export async function PUT(req: NextRequest) {
     settings.autoDelete && (!before.auto_delete || settings.retainDays < before.retain_days);
   if (deletesMore) {
     if (user.role !== "owner") {
-      return NextResponse.json({ error: "Only an owner can turn on automatic deletion or shorten it." }, { status: 403 });
+      return NextResponse.json({ error: tErr("onlyAnOwnerCanTurnOn") }, { status: 403 });
     }
     if (!confirmed) {
       const affected = countExpiredMail(db, orgId, settings.retainDays);

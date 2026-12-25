@@ -3,21 +3,23 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { generateSmartReplies } from "@/lib/ai/assistant";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const reqSchema = z.object({
   messageId: z.string().min(1),
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const body = await req.json().catch(() => null);
   const parsed = reqSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "messageId required" }, { status: 400 });
+    return NextResponse.json({ error: tErr("messageidRequired") }, { status: 400 });
   }
 
   const db = getDb();
@@ -37,7 +39,7 @@ export async function POST(req: NextRequest) {
     | undefined;
 
   if (!msg) {
-    return NextResponse.json({ error: "Message not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("messageNotFound") }, { status: 404 });
   }
 
   const result = await generateSmartReplies(msg, user);

@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { canUseCloudFeature } from "@/lib/cloud/feature-gate";
 import { ensureFollowUpNudgesTable, scheduleFollowUpNudge } from "@/lib/mail/followups";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const bodySchema = z.object({ days: z.number().int().min(1).max(30) });
 
@@ -13,9 +14,10 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const db = getDb();
   const gate = canUseCloudFeature(db, user, "follow_up_nudges");
@@ -24,7 +26,7 @@ export async function POST(
   }
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Pick 1 to 30 days" }, { status: 400 });
+    return NextResponse.json({ error: tErr("pick1To30Days") }, { status: 400 });
   }
 
   const { id } = await context.params;
@@ -35,7 +37,7 @@ export async function POST(
     )
     .get(id, user.id) as { id: string; thread_id: string; subject: string; to_emails: string } | undefined;
   if (!msg) {
-    return NextResponse.json({ error: "Only messages you sent can have a follow-up reminder" }, { status: 404 });
+    return NextResponse.json({ error: tErr("onlyMessagesYouSentCanHave") }, { status: 404 });
   }
 
   let recipients: string[] = [];

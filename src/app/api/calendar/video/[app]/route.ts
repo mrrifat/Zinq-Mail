@@ -13,6 +13,7 @@ import {
 import { customWebmailOrg } from "@/lib/custom-webmail";
 import { getDb } from "@/lib/db";
 import { isHttps } from "@/lib/security/login-flow";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,11 @@ type Ctx = { params: Promise<{ app: string }> };
 
 /** Sends the signed-in person to Google or Zoom to connect their account. */
 export async function GET(req: NextRequest, ctx: Ctx) {
+  const tErr = await getErrorT();
   const app = meetingAppFromPath((await ctx.params).app);
-  if (!app) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!app) return NextResponse.json({ error: tErr("notFound") }, { status: 404 });
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   if (bookingBlockedReason(db, user.id) || !isMeetingAppOffered(app, user.email)) {
     return new NextResponse(null, { status: 303, headers: { Location: `/booking?video=unavailable&app=${app}` } });
@@ -43,10 +45,11 @@ export async function GET(req: NextRequest, ctx: Ctx) {
 
 /** Disconnects the account. Links already sent keep working. */
 export async function DELETE(_req: NextRequest, ctx: Ctx) {
+  const tErr = await getErrorT();
   const app = meetingAppFromPath((await ctx.params).app);
-  if (!app) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!app) return NextResponse.json({ error: tErr("notFound") }, { status: 404 });
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   await disconnectMeetingApp(getDb(), user.id, app);
   return NextResponse.json({ ok: true });
 }

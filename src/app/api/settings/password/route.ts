@@ -11,6 +11,7 @@ import {
 import { recordEeAuditIfActive } from "@/lib/ee-guard";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { logUserEvent } from "@/lib/security/events";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
@@ -19,15 +20,16 @@ const changePasswordSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const rl = checkRateLimit(`settings-pw:${user.id}`, 10, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Too many password attempts. Please try again later." },
+      { error: tErr("tooManyPasswordAttemptsPleaseTry") },
       { status: 429 }
     );
   }
@@ -36,13 +38,13 @@ export async function POST(req: NextRequest) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidJson") }, { status: 400 });
   }
 
   const parsed = changePasswordSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "New password must be at least 8 characters" },
+      { error: tErr("newPasswordMustBeAtLeast") },
       { status: 400 }
     );
   }
@@ -53,13 +55,13 @@ export async function POST(req: NextRequest) {
     .get(user.id) as { password_hash: string } | undefined;
 
   if (!row) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("userNotFound") }, { status: 404 });
   }
 
   const valid = await verifyPassword(parsed.data.currentPassword, row.password_hash);
   if (!valid) {
     return NextResponse.json(
-      { error: "Current password is incorrect" },
+      { error: tErr("currentPasswordIsIncorrect") },
       { status: 403 }
     );
   }

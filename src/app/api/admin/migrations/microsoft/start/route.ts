@@ -12,6 +12,7 @@ import {
 } from "@/lib/mail/microsoft-import";
 import { readMicrosoftCursor } from "@/lib/mail/microsoft-migrator";
 import { isHttps } from "@/lib/security/login-flow";
+import { getErrorT } from "@/lib/i18n-errors";
 
 function back(result: string) {
   return new NextResponse(null, { status: 303, headers: { Location: `/admin?import=${result}` } });
@@ -19,9 +20,10 @@ function back(result: string) {
 
 /** Sends the admin to Microsoft's sign-in page for one mailbox import. */
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
   if (!isMicrosoftImportReady()) return back("not_ready");
 

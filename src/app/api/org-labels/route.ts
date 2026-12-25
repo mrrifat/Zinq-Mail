@@ -5,11 +5,13 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { DEFAULT_LABEL_COLOR } from "@/lib/labels/palette";
 import { createOrgLabel, listOrgLabels } from "@/lib/labels/org-labels";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -26,22 +28,23 @@ const createSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidJson") }, { status: 400 });
   }
 
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Valid label name and hex color required" },
+      { error: tErr("validLabelNameAndHexColor") },
       { status: 400 }
     );
   }

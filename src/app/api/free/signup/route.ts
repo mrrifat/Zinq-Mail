@@ -30,6 +30,7 @@ import { generateRecoveryPhrase, setUserRecoveryPhrase } from "@/lib/security/ac
 import { isAddressRetired } from "@/lib/account/deletion";
 import { emailRefusal, isIpBlocked, isReservedFreeName } from "@/lib/free/abuse-controls";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
+import { getErrorT } from "@/lib/i18n-errors";
 
 // Reserved names live in a table staff can edit (src/lib/free/abuse-controls.ts).
 function isReserved(username: string): boolean {
@@ -83,6 +84,7 @@ function isNameTaken(username: string): boolean {
 }
 
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const { searchParams } = new URL(req.url);
   const siteKey = process.env.TURNSTILE_SITE_KEY?.trim() || null;
   const open = isFreeSignupOpen();
@@ -102,7 +104,7 @@ export async function GET(req: NextRequest) {
   // Light limit so the check can't be used to list every account.
   const rl = checkRateLimit(`free-check:${getClientIp(req.headers)}`, 60, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: "Too many checks. Please wait a minute." }, { status: 429 });
+    return NextResponse.json({ error: tErr("tooManyChecksPleaseWaitA") }, { status: 429 });
   }
   const available =
     !isReserved(username) && !isNameTaken(username);
@@ -121,9 +123,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   if (!isFreeSignupOpen()) {
     return NextResponse.json(
-      { error: "Free addresses are not open for signup right now." },
+      { error: tErr("freeAddressesAreNotOpenFor") },
       { status: 403 }
     );
   }
@@ -132,7 +135,7 @@ export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`free-signup:${ip}`, 5, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Too many signup attempts. Please wait a minute." },
+      { error: tErr("tooManySignupAttemptsPleaseWait") },
       { status: 429 }
     );
   }
@@ -148,19 +151,19 @@ export async function POST(req: NextRequest) {
   const { username, primaryDomain } = parsed.data;
   if (isIpBlocked(getDb(), ip)) {
     return NextResponse.json(
-      { error: "New free accounts can't be created from this network. Contact support@zinqmail.com." },
+      { error: tErr("newFreeAccountsCanTBe") },
       { status: 403 }
     );
   }
   if (isReserved(username)) {
     return NextResponse.json(
-      { error: "That username is reserved." },
+      { error: tErr("thatUsernameIsReserved") },
       { status: 400 }
     );
   }
   if (!(await verifyTurnstileToken(parsed.data.turnstileToken, ip))) {
     return NextResponse.json(
-      { error: "Please complete the check that you're not a robot." },
+      { error: tErr("pleaseCompleteTheCheckThatYou") },
       { status: 400 }
     );
   }
@@ -170,18 +173,18 @@ export async function POST(req: NextRequest) {
   const activeDomains = getActiveFreeDomains(db);
   const chosenDomain = primaryDomain || getDefaultFreeDomain(db);
   if (!activeDomains.includes(chosenDomain)) {
-    return NextResponse.json({ error: "That free domain is not open for sign-ups." }, { status: 400 });
+    return NextResponse.json({ error: tErr("thatFreeDomainIsNotOpen") }, { status: 400 });
   }
   const primaryEmail = `${username}@${chosenDomain}`;
   const heldDomains = activeDomains.filter((d) => d !== chosenDomain);
   const heldEmails = heldDomains.map((d) => `${username}@${d}`);
 
   if ([primaryEmail, ...heldEmails].some((a) => emailRefusal(db, a))) {
-    return NextResponse.json({ error: "That username is reserved." }, { status: 400 });
+    return NextResponse.json({ error: tErr("thatUsernameIsReserved") }, { status: 400 });
   }
   if (isNameTaken(username)) {
     return NextResponse.json(
-      { error: "That username is already taken." },
+      { error: tErr("thatUsernameIsAlreadyTaken") },
       { status: 409 }
     );
   }
@@ -189,7 +192,7 @@ export async function POST(req: NextRequest) {
   const daily = checkRateLimit(`free-signup-day:${ip}`, SIGNUPS_PER_IP_PER_DAY, 24 * 60 * 60 * 1000);
   if (!daily.allowed) {
     return NextResponse.json(
-      { error: "Too many new accounts from this network today. Please try again tomorrow." },
+      { error: tErr("tooManyNewAccountsFromThis") },
       { status: 429 }
     );
   }

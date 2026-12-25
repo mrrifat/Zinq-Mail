@@ -7,13 +7,15 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { getPauseForUser } from "@/lib/mail/sender-protection";
 import { recordAppeal } from "@/lib/superadmin/sending-health";
 import { renderSystemEmail, webmailUrl } from "@/lib/mail/system-email";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
 /** Is my sending paused, why, and can I ask for a review? Used by the webmail and admin banners. */
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const found = getPauseForUser(getDb(), user.id);
   if (!found) return NextResponse.json({ paused: false });
   const { scope, pause } = found;
@@ -35,23 +37,24 @@ const schema = z.object({
 
 /** Ask Zinq Mail to review a paused account. Goes to support; one request per pause. */
 export async function POST(req: Request) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const rl = checkRateLimit(`sending-appeal:${user.id}`, 5, 60 * 60_000);
-  if (!rl.allowed) return NextResponse.json({ error: "Please wait a little before trying again." }, { status: 429 });
+  if (!rl.allowed) return NextResponse.json({ error: tErr("pleaseWaitALittleBeforeTrying") }, { status: 429 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid request" }, { status: 400 });
   }
   const db = getDb();
   const found = getPauseForUser(db, user.id);
-  if (!found) return NextResponse.json({ error: "Sending isn't paused." }, { status: 409 });
+  if (!found) return NextResponse.json({ error: tErr("sendingIsnTPaused") }, { status: 409 });
   const { scope, pause } = found;
   if (scope.type === "org" && !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Ask an owner or admin of your organisation to request a review." }, { status: 403 });
+    return NextResponse.json({ error: tErr("askAnOwnerOrAdminOf") }, { status: 403 });
   }
   if (pause.appeal) {
-    return NextResponse.json({ error: "We already have your request and will email you." }, { status: 409 });
+    return NextResponse.json({ error: tErr("weAlreadyHaveYourRequestAnd") }, { status: 409 });
   }
 
   const org = db.prepare("SELECT name FROM organisations WHERE id = ?").get(user.org_id) as { name: string } | undefined;

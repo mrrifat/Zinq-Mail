@@ -5,11 +5,13 @@ import {
   findNewsletters,
   unsubscribeAndCleanupSender,
 } from "@/lib/ai/assistant";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const newsletters = findNewsletters(user.id);
@@ -23,15 +25,16 @@ const cleanupSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const body = await req.json().catch(() => null);
   const parsed = cleanupSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid cleanup request" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidCleanupRequest") }, { status: 400 });
   }
 
   const res = await unsubscribeAndCleanupSender(

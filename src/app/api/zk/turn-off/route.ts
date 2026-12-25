@@ -6,6 +6,7 @@ import { getClientIp } from "@/lib/rate-limit";
 import { logSecurityEvent } from "@/lib/security/events";
 import { checkZkPassword } from "@/lib/crypto/zk-password";
 import { countSealedMessages, finishZkTurnOff, isZkEnabled, startZkTurnOff } from "@/lib/crypto/zk";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /**
  * POST: start turning zero-knowledge mode off (password needed). New mail is
@@ -13,28 +14,30 @@ import { countSealedMessages, finishZkTurnOff, isZkEnabled, startZkTurnOff } fro
  * DELETE: finish once nothing sealed is left.
  */
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const parsed = z.object({ password: z.string().min(1).max(256) }).safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("invalidInput") }, { status: 400 });
   const denied = await checkZkPassword(req, user.id, parsed.data.password);
   if (denied) return denied;
   const db = getDb();
   if (!isZkEnabled(db, user.id)) {
-    return NextResponse.json({ error: "Zero-knowledge encryption is already off." }, { status: 409 });
+    return NextResponse.json({ error: tErr("zeroKnowledgeEncryptionIsAlreadyOff") }, { status: 409 });
   }
   startZkTurnOff(db, user.id);
   return NextResponse.json({ ok: true, remaining: countSealedMessages(db, user.id) });
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const result = finishZkTurnOff(db, user.id);
   if (!result.ok) {
     return NextResponse.json(
-      { error: "Some mail is still encrypted.", remaining: result.remaining },
+      { error: tErr("someMailIsStillEncrypted"), remaining: result.remaining },
       { status: 409 }
     );
   }

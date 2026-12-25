@@ -16,18 +16,20 @@ import { companyBrandingFor } from "@/lib/branding";
 import { isCloudEdition } from "@/lib/edition";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
 import { logSecurityEvent } from "@/lib/security/events";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const token = req.nextUrl.searchParams.get("token")?.trim() || "";
   if (!token) {
-    return NextResponse.json({ error: "Missing invite token" }, { status: 400 });
+    return NextResponse.json({ error: tErr("missingInviteToken") }, { status: 400 });
   }
 
   const db = getDb();
   const invite = getValidInviteByToken(db, token);
   if (!invite) {
     return NextResponse.json(
-      { error: "This invitation is invalid or has expired." },
+      { error: tErr("thisInvitationIsInvalidOrHas") },
       { status: 404 }
     );
   }
@@ -62,6 +64,7 @@ const acceptSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`invite-accept:${ip}`, 15, 60_000);
   if (!rl.allowed) {
@@ -84,7 +87,7 @@ export async function POST(req: NextRequest) {
   const invite = getValidInviteByToken(db, parsed.data.token);
   if (!invite) {
     return NextResponse.json(
-      { error: "This invitation is invalid, already used, or has expired." },
+      { error: tErr("thisInvitationIsInvalidAlreadyUsed") },
       { status: 404 }
     );
   }
@@ -94,20 +97,20 @@ export async function POST(req: NextRequest) {
   if (parsed.data.enable2fa) {
     if (!parsed.data.enrollToken || !parsed.data.totpCode || !/^\d{6}$/.test(parsed.data.totpCode.trim())) {
       return NextResponse.json(
-        { error: "Enter the 6-digit code from your authenticator app" },
+        { error: tErr("enterThe6DigitCodeFrom") },
         { status: 400 }
       );
     }
     const flow = await verifyFlowToken(parsed.data.enrollToken, "invite-2fa");
     if (!flow || flow.inviteId !== invite.id || !flow.secret) {
       return NextResponse.json(
-        { error: "2FA setup expired. Reload the page and try again." },
+        { error: tErr("err2faSetupExpiredReloadThePage") },
         { status: 400 }
       );
     }
     if (!verifyTotpCode(flow.secret, parsed.data.totpCode.trim())) {
       return NextResponse.json(
-        { error: "That 6-digit code is incorrect." },
+        { error: tErr("that6DigitCodeIsIncorrect") },
         { status: 400 }
       );
     }
@@ -118,7 +121,7 @@ export async function POST(req: NextRequest) {
   // The organisation's sign-in rules apply from the first minute.
   if (totpEnabled !== 1 && getOrgSecurityPolicy(db, invite.org_id).require2fa) {
     return NextResponse.json(
-      { error: "Your organisation requires two-factor authentication. Turn it on to finish setting up your mailbox." },
+      { error: tErr("yourOrganisationRequiresTwoFactorAuthentication") },
       { status: 400 }
     );
   }
@@ -128,7 +131,7 @@ export async function POST(req: NextRequest) {
     .get(invite.email.toLowerCase());
   if (existing) {
     return NextResponse.json(
-      { error: "This mailbox already exists." },
+      { error: tErr("thisMailboxAlreadyExists") },
       { status: 409 }
     );
   }
@@ -144,7 +147,7 @@ export async function POST(req: NextRequest) {
     .prepare("SELECT id, name FROM domains WHERE id = ? AND org_id = ?")
     .get(invite.domain_id, invite.org_id) as { id: string; name: string } | undefined;
   if (!domain) {
-    return NextResponse.json({ error: "Domain no longer exists" }, { status: 404 });
+    return NextResponse.json({ error: tErr("domainNoLongerExists") }, { status: 404 });
   }
 
   const policyError = orgPasswordError(db, invite.org_id, parsed.data.password);

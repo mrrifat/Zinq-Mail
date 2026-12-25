@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { checkIpReputation } from "@/lib/mail/dmarc-reports";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { searchParams } = new URL(req.url);
@@ -16,7 +18,7 @@ export async function GET(req: NextRequest) {
   // and show this server's own address: outgoing mail leaves through Mailgun.
   const ip = (searchParams.get("ip") || "").trim();
   if (!ip) {
-    return NextResponse.json({ error: "Enter an IP address to check." }, { status: 400 });
+    return NextResponse.json({ error: tErr("enterAnIpAddressToCheck") }, { status: 400 });
   }
 
   try {

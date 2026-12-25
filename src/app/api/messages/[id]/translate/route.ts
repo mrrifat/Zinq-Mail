@@ -10,6 +10,7 @@ import {
   translateEmailContent,
   translationCacheProvider,
 } from "@/lib/i18n/translate";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const translateSchema = z.object({
   targetLang: z.string().min(2).max(12),
@@ -84,9 +85,10 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { id } = await params;
   const msg = loadOwnMessage(id, user.id);
@@ -101,9 +103,10 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await params;
@@ -189,7 +192,7 @@ export async function POST(
   } catch (err) {
     console.error("[translate]", err instanceof Error ? err.message : err);
     return NextResponse.json(
-      { error: "Translation is not available right now. Please try again later." },
+      { error: tErr("translationIsNotAvailableRightNow") },
       { status: 503 }
     );
   }

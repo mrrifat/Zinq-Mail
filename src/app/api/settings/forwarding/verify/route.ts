@@ -10,6 +10,7 @@ import {
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendSystemEmail } from "@/lib/mail/system-email";
 import { getEmailTranslator, getUserEmailLocale } from "@/lib/mail/email-i18n";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const requestSchema = z.object({
   forwardTo: z.string().email().max(254),
@@ -21,22 +22,23 @@ const confirmSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidJson") }, { status: 400 });
   }
 
   const parsed = requestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Enter a valid forwarding email address" },
+      { error: tErr("enterAValidForwardingEmailAddress") },
       { status: 400 }
     );
   }
@@ -69,7 +71,7 @@ export async function POST(req: NextRequest) {
   });
   // In local development there is often no relay; the code is in devHint then.
   if (!sent && process.env.NODE_ENV === "production") {
-    return NextResponse.json({ error: "We couldn't send the code. Please try again in a few minutes." }, { status: 502 });
+    return NextResponse.json({ error: tErr("weCouldnTSendTheCode2") }, { status: 502 });
   }
 
   return NextResponse.json({
@@ -80,29 +82,30 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidJson") }, { status: 400 });
   }
 
   const parsed = confirmSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Enter the 6-digit verification code" },
+      { error: tErr("enterThe6DigitVerificationCode") },
       { status: 400 }
     );
   }
 
   if (!confirmForwardingCode(user.id, parsed.data.forwardTo, parsed.data.code)) {
     return NextResponse.json(
-      { error: "Invalid or expired verification code" },
+      { error: tErr("invalidOrExpiredVerificationCode") },
       { status: 400 }
     );
   }

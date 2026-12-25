@@ -10,11 +10,13 @@ import {
   PERSONAL_PRICE_MONTHLY_USD,
   TIER_LIMITS,
 } from "@/lib/free/personal";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /** Zinq Personal ($2/month) status for the signed-in Free user. */
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const tier = getIndividualTier(db, user);
   if (!tier) return NextResponse.json({ tier: null });
@@ -33,24 +35,25 @@ export async function GET() {
 
 /** { action: "checkout" } starts payment; { action: "portal" } opens invoices/card/cancel. */
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const tier = getIndividualTier(db, user);
   if (!tier) {
-    return NextResponse.json({ error: "Zinq Personal is for free-address accounts." }, { status: 400 });
+    return NextResponse.json({ error: tErr("zinqPersonalIsForFreeAddress") }, { status: 400 });
   }
   const body = (await req.json().catch(() => ({}))) as { action?: string };
   try {
     if (body.action === "portal") {
       const plan = getPersonalPlan(db, user.id);
       if (!plan?.creem_customer_id) {
-        return NextResponse.json({ error: "No subscription yet." }, { status: 400 });
+        return NextResponse.json({ error: tErr("noSubscriptionYet") }, { status: 400 });
       }
       return NextResponse.json({ url: await createCreemPortalLink(plan.creem_customer_id) });
     }
     if (tier === "personal") {
-      return NextResponse.json({ error: "You already have Zinq Personal." }, { status: 409 });
+      return NextResponse.json({ error: tErr("youAlreadyHaveZinqPersonal") }, { status: 409 });
     }
     const origin = req.headers.get("origin") || new URL(req.url).origin;
     const url = await createPersonalCheckout({
@@ -61,6 +64,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ url });
   } catch (err) {
     console.error("[Zinq Personal]", err);
-    return NextResponse.json({ error: "Payment is not available right now. Please try again later." }, { status: 503 });
+    return NextResponse.json({ error: tErr("paymentIsNotAvailableRightNow") }, { status: 503 });
   }
 }

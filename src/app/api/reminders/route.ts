@@ -8,11 +8,13 @@ import {
   listUserFollowUpNudges,
   processDueFollowUpNudges,
 } from "@/lib/mail/followups";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -48,15 +50,16 @@ const dismissSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const body = await req.json();
   const parsed = dismissSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid reminder action" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidReminderAction") }, { status: 400 });
   }
 
   const db = getDb();
@@ -75,11 +78,11 @@ export async function POST(req: NextRequest) {
   }
 
   if (!parsed.data.remindAt) {
-    return NextResponse.json({ error: "remindAt required" }, { status: 400 });
+    return NextResponse.json({ error: tErr("remindatRequired") }, { status: 400 });
   }
   const dt = new Date(parsed.data.remindAt);
   if (Number.isNaN(dt.getTime())) {
-    return NextResponse.json({ error: "Invalid date" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidDate") }, { status: 400 });
   }
 
   db.prepare(

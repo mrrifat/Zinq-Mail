@@ -8,11 +8,13 @@ import {
   countRemainingRecoveryCodes,
   generateRecoveryCodes,
 } from "@/lib/security/recovery-codes";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -30,22 +32,23 @@ const regenerateSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const rl = checkRateLimit(`settings-2fa-rec:${user.id}`, 5, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Too many attempts. Please try again later." },
+      { error: tErr("tooManyAttemptsPleaseTryAgain") },
       { status: 429 }
     );
   }
 
   if (user.totp_enabled !== 1) {
     return NextResponse.json(
-      { error: "Enable two-factor authentication before generating backup codes." },
+      { error: tErr("enableTwoFactorAuthenticationBeforeGenerating") },
       { status: 400 }
     );
   }
@@ -64,7 +67,7 @@ export async function POST(req: NextRequest) {
     .get(user.id) as { password_hash: string } | undefined;
 
   if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
-    return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
+    return NextResponse.json({ error: tErr("incorrectPassword") }, { status: 401 });
   }
 
   const codes = generateRecoveryCodes(db, user.id);

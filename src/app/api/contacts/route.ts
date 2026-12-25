@@ -5,11 +5,13 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { searchAutocompleteContacts } from "@/lib/contacts";
 import { listContactGroups } from "@/lib/contact-groups";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { searchParams } = new URL(req.url);
@@ -70,9 +72,10 @@ const createContactSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const body = await req.json();

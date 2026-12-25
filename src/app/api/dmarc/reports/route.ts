@@ -6,14 +6,16 @@ import {
   extractDmarcXmlFromBuffer,
   ingestDmarcReport,
 } from "@/lib/mail/dmarc-reports";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const orgId = user.org_id || "org-default";
@@ -89,12 +91,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const orgId = user.org_id || "org-default";
@@ -106,7 +109,7 @@ export async function POST(req: NextRequest) {
       const file = form.get("file");
       if (!file || !(file instanceof File)) {
         return NextResponse.json(
-          { error: "Please upload a DMARC .xml, .xml.gz, or .zip file" },
+          { error: tErr("pleaseUploadADmarcXmlXml") },
           { status: 400 }
         );
       }
@@ -169,7 +172,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(
-      { error: "Provide an XML payload, file upload, or action=scan_inbox" },
+      { error: tErr("provideAnXmlPayloadFileUpload") },
       { status: 400 }
     );
   } catch (err) {

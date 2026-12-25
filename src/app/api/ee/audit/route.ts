@@ -4,6 +4,7 @@ import { csvCell } from "@/lib/admin/mailbox-csv";
 import { getDb } from "@/lib/db";
 import { getOrgEnterpriseStatus } from "@/lib/ee-guard";
 import { AUDIT_PAGE, listAuditLogs, type AuditLogRow } from "@ee/audit";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const CSV_CHUNK = 1000;
 const HEADER = ["Time (UTC)", "Who", "Action", "Target", "Details", "IP address"];
@@ -13,14 +14,15 @@ const toLine = (row: AuditLogRow) =>
 
 /** The full audit log: older rows for the screen, or everything as a CSV file. */
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
   const orgId = user.org_id || "org-default";
   const status = getOrgEnterpriseStatus(orgId);
   if (!status.active || !status.features.auditLogs) {
-    return NextResponse.json({ error: "Enterprise license required" }, { status: 403 });
+    return NextResponse.json({ error: tErr("enterpriseLicenseRequired") }, { status: 403 });
   }
   const db = getDb();
   const params = req.nextUrl.searchParams;

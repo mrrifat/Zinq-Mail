@@ -16,14 +16,16 @@ import {
 } from "@/lib/branding";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const orgId = actor.org_id || "org-default";
@@ -58,18 +60,19 @@ const patchBrandingSchema = z.object({
 });
 
 export async function PATCH(req: NextRequest) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null);
   const parsed = patchBrandingSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid branding payload" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidBrandingPayload") }, { status: 400 });
   }
 
   let cleanLogo: string | undefined;
@@ -103,7 +106,7 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.accent !== undefined) {
     const hex = parsed.data.accent.trim() ? normalizeHex(parsed.data.accent) : "";
     if (hex === null) {
-      return NextResponse.json({ error: "Enter a colour code such as #1D4ED8" }, { status: 400 });
+      return NextResponse.json({ error: tErr("enterAColourCodeSuchAs") }, { status: 400 });
     }
     cleanAccent = hex;
   }
@@ -112,7 +115,7 @@ export async function PATCH(req: NextRequest) {
   const db = getDb();
   // Clearing always works, so a company that moves to a smaller plan can tidy up.
   if ((cleanAccent || cleanDarkLogo) && !canUseCompanyLook(db, orgId)) {
-    return NextResponse.json({ error: "Your plan doesn't include your own colour and logo in Zinq." }, { status: 403 });
+    return NextResponse.json({ error: tErr("yourPlanDoesnTIncludeYour") }, { status: 403 });
   }
   const look =
     cleanAccent !== undefined || cleanDarkLogo !== undefined

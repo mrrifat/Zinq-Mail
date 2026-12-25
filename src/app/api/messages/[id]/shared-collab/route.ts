@@ -11,6 +11,7 @@ import {
   updateSharedThreadState,
 } from "@/lib/mail/shared-collab";
 import { touchSharedThreadPresence } from "@/lib/mail/shared-presence";
+import { getErrorT } from "@/lib/i18n-errors";
 
 function loadAuthorizedMessage(messageId: string, userId: string, write = false) {
   const db = getDb();
@@ -38,9 +39,10 @@ export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { id } = await context.params;
   const auth = loadAuthorizedMessage(id, user.id);
@@ -75,9 +77,10 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { id } = await context.params;
   const auth = loadAuthorizedMessage(id, user.id, true);
@@ -88,7 +91,7 @@ export async function PATCH(
   const body = await req.json().catch(() => ({}));
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidPayload") }, { status: 400 });
   }
 
   const res = updateSharedThreadState(auth.db, {
@@ -113,9 +116,10 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { id } = await context.params;
   const auth = loadAuthorizedMessage(id, user.id, true);
@@ -126,7 +130,7 @@ export async function POST(
   const body = await req.json().catch(() => ({}));
   const parsed = noteSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Note body required" }, { status: 400 });
+    return NextResponse.json({ error: tErr("noteBodyRequired") }, { status: 400 });
   }
 
   const note = addSharedThreadNote(auth.db, {
@@ -144,9 +148,10 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { id } = await context.params;
   const auth = loadAuthorizedMessage(id, user.id, true);
@@ -156,7 +161,7 @@ export async function DELETE(
 
   const noteId = req.nextUrl.searchParams.get("noteId") || "";
   if (!noteId) {
-    return NextResponse.json({ error: "noteId required" }, { status: 400 });
+    return NextResponse.json({ error: tErr("noteidRequired") }, { status: 400 });
   }
 
   const deleted = deleteSharedThreadNote(auth.db, {
@@ -165,7 +170,7 @@ export async function DELETE(
     actorUserId: user.id,
   });
   if (!deleted) {
-    return NextResponse.json({ error: "Note not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("noteNotFound") }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
 }
@@ -178,9 +183,10 @@ export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { id } = await context.params;
   const auth = loadAuthorizedMessage(id, user.id);

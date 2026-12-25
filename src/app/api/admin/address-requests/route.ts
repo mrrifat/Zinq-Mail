@@ -6,6 +6,7 @@ import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { decideAddressRequest, listRequestsForOrg } from "@/lib/mail/address-requests";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +31,11 @@ export async function GET() {
 const schema = z.object({ id: z.string().min(1), action: z.enum(["approve", "decline"]) });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const { actor, orgId, error } = await requireAdmin();
   if (!actor) return error;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
 
   const db = getDb();
   const result = decideAddressRequest(db, { email: actor.email, org_id: orgId }, parsed.data.id, parsed.data.action === "approve");

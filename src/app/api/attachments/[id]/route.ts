@@ -5,14 +5,16 @@ import { getSessionUser } from "@/lib/auth";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { ensureDelegationTable } from "@/lib/mail/delegation";
 import { attachmentPreviewKind, previewContentType } from "@/lib/mail/attachment-preview";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
@@ -48,7 +50,7 @@ export async function GET(
     | undefined;
 
   if (!att) {
-    return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("attachmentNotFound") }, { status: 404 });
   }
 
   let buffer: Buffer | null = null;
@@ -61,7 +63,7 @@ export async function GET(
 
   if (!buffer) {
     return NextResponse.json(
-      { error: "Attachment file missing from storage" },
+      { error: tErr("attachmentFileMissingFromStorage") },
       { status: 404 }
     );
   }

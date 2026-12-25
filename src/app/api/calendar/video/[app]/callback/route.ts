@@ -11,13 +11,15 @@ import {
   readMeetingState,
 } from "@/lib/calendar/meeting-links";
 import { getDb } from "@/lib/db";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
 /** Google or Zoom sends the person back here with a one-time code. */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ app: string }> }) {
+  const tErr = await getErrorT();
   const app = meetingAppFromPath((await ctx.params).app);
-  if (!app) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!app) return NextResponse.json({ error: tErr("notFound") }, { status: 404 });
   const back = (result: string) => {
     const res = new NextResponse(null, { status: 303, headers: { Location: `/booking?video=${result}&app=${app}` } });
     res.cookies.set(meetingCookie(app), "", { path: meetingCallbackPath(app), maxAge: 0 });

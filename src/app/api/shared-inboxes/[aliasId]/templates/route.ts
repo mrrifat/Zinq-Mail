@@ -9,19 +9,21 @@ import {
   deleteSharedInboxTemplate,
   listSharedInboxTemplates,
 } from "@/lib/mail/shared-templates";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ aliasId: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { aliasId } = await context.params;
   const db = getDb();
   if (!isSharedInboxMember(db, aliasId, user.id)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   return NextResponse.json({
@@ -38,18 +40,19 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ aliasId: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { aliasId } = await context.params;
   const db = getDb();
   if (!isSharedInboxMember(db, aliasId, user.id)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
   if (getSharedInboxMemberRole(db, aliasId, user.id) === "readonly") {
     return NextResponse.json(
-      { error: "Read-only members cannot manage templates" },
+      { error: tErr("readOnlyMembersCannotManageTemplates") },
       { status: 403 }
     );
   }
@@ -78,18 +81,19 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ aliasId: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { aliasId } = await context.params;
   const db = getDb();
   if (!isSharedInboxMember(db, aliasId, user.id)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
   if (getSharedInboxMemberRole(db, aliasId, user.id) === "readonly") {
     return NextResponse.json(
-      { error: "Read-only members cannot manage templates" },
+      { error: tErr("readOnlyMembersCannotManageTemplates") },
       { status: 403 }
     );
   }
@@ -97,14 +101,14 @@ export async function DELETE(
   const templateId = req.nextUrl.searchParams.get("templateId") || "";
   if (!templateId) {
     return NextResponse.json(
-      { error: "templateId is required" },
+      { error: tErr("templateidIsRequired") },
       { status: 400 }
     );
   }
 
   const deleted = deleteSharedInboxTemplate(db, aliasId, templateId);
   if (!deleted) {
-    return NextResponse.json({ error: "Template not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("templateNotFound") }, { status: 404 });
   }
 
   return NextResponse.json({ ok: true });

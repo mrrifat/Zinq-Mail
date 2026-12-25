@@ -13,13 +13,15 @@ import {
   removeDelegation,
   type DelegationView,
 } from "@/lib/mail/delegation";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
 /** My mailbox delegations: who can open my mailbox, and whose I can open. */
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   return NextResponse.json({
     available: Boolean(user.org_id) && user.org_id !== FREE_ORG_ID,
@@ -42,12 +44,13 @@ function logBoth(req: NextRequest, orgId: string, d: DelegationView, type: "dele
 }
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const rl = checkRateLimit(`delegation:${user.id}`, 20, 10 * 60_000);
-  if (!rl.allowed) return NextResponse.json({ error: "Too many changes. Try again later." }, { status: 429 });
+  if (!rl.allowed) return NextResponse.json({ error: tErr("tooManyChangesTryAgainLater") }, { status: 429 });
   const parsed = grantSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Enter an email address and an access level." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("enterAnEmailAddressAndAn") }, { status: 400 });
   const db = getDb();
   const res = grantDelegation(db, user, parsed.data.email, parsed.data.access);
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
@@ -56,12 +59,13 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const id = new URL(req.url).searchParams.get("id") || "";
   const db = getDb();
   const removed = removeDelegation(db, id, { userId: user.id });
-  if (!removed) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!removed) return NextResponse.json({ error: tErr("notFound") }, { status: 404 });
   logBoth(req, user.org_id, removed, "delegation.removed", user.email);
   return NextResponse.json({ ok: true });
 }

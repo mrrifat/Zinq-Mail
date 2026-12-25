@@ -9,11 +9,13 @@ import {
   revokeCalendarShare,
   shareCalendarWithMember,
 } from "@/lib/dav/shared-calendars";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -40,9 +42,10 @@ const shareSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -81,9 +84,10 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -97,7 +101,7 @@ export async function DELETE(req: NextRequest) {
 
   const id = new URL(req.url).searchParams.get("id") || "";
   if (!id) {
-    return NextResponse.json({ error: "Missing share id" }, { status: 400 });
+    return NextResponse.json({ error: tErr("missingShareId") }, { status: 400 });
   }
 
   revokeCalendarShare(db, user.id, id);

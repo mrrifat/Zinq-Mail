@@ -2,14 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { listMailRules, mailRuleInputSchema } from "@/lib/mail/rules-engine";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
@@ -17,13 +19,13 @@ export async function PATCH(
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidJson") }, { status: 400 });
   }
 
   const parsed = mailRuleInputSchema.partial().safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid rule update", fieldErrors: parsed.error.flatten().fieldErrors },
+      { error: tErr("invalidRuleUpdate"), fieldErrors: parsed.error.flatten().fieldErrors },
       { status: 400 }
     );
   }
@@ -40,7 +42,7 @@ export async function PATCH(
     .prepare("SELECT id FROM mail_rules WHERE id = ? AND user_id = ?")
     .get(id, user.id);
   if (!existing) {
-    return NextResponse.json({ error: "Rule not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("ruleNotFound") }, { status: 404 });
   }
 
   if (parsed.data.name !== undefined) {
@@ -81,9 +83,10 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { id } = await context.params;
   const db = getDb();
@@ -91,7 +94,7 @@ export async function DELETE(
     .prepare("DELETE FROM mail_rules WHERE id = ? AND user_id = ?")
     .run(id, user.id);
   if (res.changes === 0) {
-    return NextResponse.json({ error: "Rule not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("ruleNotFound") }, { status: 404 });
   }
   return NextResponse.json({ rules: listMailRules(db, user.id) });
 }

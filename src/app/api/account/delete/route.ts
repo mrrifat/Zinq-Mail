@@ -17,6 +17,7 @@ import {
 } from "@/lib/account/deletion";
 import { sendSystemEmail, webmailUrl } from "@/lib/mail/system-email";
 import { formatEmailDate, getEmailTranslator, getUserEmailLocale } from "@/lib/mail/email-i18n";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,9 @@ function recoveryEmailOf(userId: string, mailbox: string): string {
 
 /** What the Delete account card should show. */
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const eligibility = selfDeleteEligibility(db, user);
   const plan = getPersonalPlan(db, user.id);
@@ -48,8 +50,9 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
 
   const rl = checkRateLimit(`account-delete:${user.id}`, 5, 15 * 60_000);
   if (!rl.allowed) {
@@ -68,23 +71,23 @@ export async function POST(req: NextRequest) {
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Enter your password and your email address." }, { status: 400 });
+    return NextResponse.json({ error: tErr("enterYourPasswordAndYourEmail") }, { status: 400 });
   }
   if (parsed.data.confirmEmail.trim().toLowerCase() !== user.email.toLowerCase()) {
-    return NextResponse.json({ error: "The email address doesn't match this account." }, { status: 400 });
+    return NextResponse.json({ error: tErr("theEmailAddressDoesnTMatch") }, { status: 400 });
   }
 
   const row = db.prepare("SELECT password_hash, totp_secret FROM users WHERE id = ?").get(user.id) as
     | { password_hash: string; totp_secret: string }
     | undefined;
   if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
-    return NextResponse.json({ error: "Wrong password." }, { status: 401 });
+    return NextResponse.json({ error: tErr("wrongPassword") }, { status: 401 });
   }
   if (user.totp_enabled === 1) {
     const code = (parsed.data.totpCode || "").trim();
-    if (!code) return NextResponse.json({ error: "Enter your 2FA code.", requires2fa: true }, { status: 401 });
+    if (!code) return NextResponse.json({ error: tErr("enterYour2faCode"), requires2fa: true }, { status: 401 });
     const ok = (/^\d{6}$/.test(code) && verifyTotpCode(row.totp_secret, code)) || verifyAndConsumeRecoveryCode(db, user.id, code);
-    if (!ok) return NextResponse.json({ error: "Wrong 2FA code.", requires2fa: true }, { status: 401 });
+    if (!ok) return NextResponse.json({ error: tErr("wrong2faCode"), requires2fa: true }, { status: 401 });
   }
 
   // Stop billing first: a deleted account must never be charged again.
@@ -95,7 +98,7 @@ export async function POST(req: NextRequest) {
     } catch (err) {
       console.error("[account-delete] Creem cancel failed", err);
       return NextResponse.json(
-        { error: "We couldn't cancel your Personal plan, so nothing was deleted. Try again in a few minutes." },
+        { error: tErr("weCouldnTCancelYourPersonal") },
         { status: 502 }
       );
     }

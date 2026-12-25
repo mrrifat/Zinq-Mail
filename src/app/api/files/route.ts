@@ -2,15 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDbAdapter } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { FILE_KINDS, fileKindSql, type FileKind } from "@/lib/mail/files-view";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const PAGE_SIZE = 60;
 
 // "Files": attachments across the person's own mail (not Trash or Spam).
 // ?q= filters by file name or sender, ?kind= by type, ?cursor= pages.
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const sp = req.nextUrl.searchParams;
   const q = (sp.get("q") || "").trim().toLowerCase().slice(0, 200);

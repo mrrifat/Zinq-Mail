@@ -11,6 +11,7 @@ import { mailboxLimitError } from "@/lib/cloud/storage-limits";
 import { canCreateMailboxInOrg } from "@/lib/cloud/plans";
 import { isCloudEdition } from "@/lib/edition";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const bulkSchema = z.object({
   domainId: z.string().min(1),
@@ -18,18 +19,19 @@ const bulkSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const body = await req.json();
   const parsed = bulkSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid CSV payload" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidCsvPayload") }, { status: 400 });
   }
 
   const db = getDb();
@@ -41,7 +43,7 @@ export async function POST(req: NextRequest) {
     | undefined;
 
   if (!domain) {
-    return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
   }
 
   const org = db
@@ -135,12 +137,13 @@ const bulkPatchSchema = z.object({
 });
 
 export async function PATCH(req: NextRequest) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null);
@@ -154,7 +157,7 @@ export async function PATCH(req: NextRequest) {
 
   if (parsed.data.action === "set_quota" && parsed.data.quotaMb === undefined) {
     return NextResponse.json(
-      { error: "quotaMb is required for set_quota" },
+      { error: tErr("quotambIsRequiredForSetQuota") },
       { status: 400 }
     );
   }

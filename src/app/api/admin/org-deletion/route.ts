@@ -17,14 +17,16 @@ import {
   orgNameMatches,
 } from "@/lib/account/org-deletion";
 import { requestOrgDeletion } from "@/lib/account/org-deletion-request";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
 /** Admin > Settings > Delete organisation. Owners only. */
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "owner") return NextResponse.json({ error: "Only owners can do this" }, { status: 403 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
+  if (user.role !== "owner") return NextResponse.json({ error: tErr("onlyOwnersCanDoThis") }, { status: 403 });
   const db = getDb();
   const org = db.prepare("SELECT name FROM organisations WHERE id = ?").get(user.org_id) as { name: string } | undefined;
   const scheduled = getScheduledOrgDeletion(db, user.org_id);
@@ -45,32 +47,33 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "owner") return NextResponse.json({ error: "Only owners can do this" }, { status: 403 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
+  if (user.role !== "owner") return NextResponse.json({ error: tErr("onlyOwnersCanDoThis") }, { status: 403 });
   const db = getDb();
-  if (!canDeleteOrg(user.org_id)) return NextResponse.json({ error: "This organisation can't be deleted" }, { status: 403 });
+  if (!canDeleteOrg(user.org_id)) return NextResponse.json({ error: tErr("thisOrganisationCanTBeDeleted") }, { status: 403 });
 
   const rl = checkRateLimit(`org-delete:${user.id}`, 5, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json({ error: `Too many attempts. Try again in ${rl.retryAfterSec}s.` }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Enter your password and the organisation name." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("enterYourPasswordAndTheOrganisation") }, { status: 400 });
   if (!orgNameMatches(db, user.org_id, parsed.data.confirmName)) {
-    return NextResponse.json({ error: "The name doesn't match your organisation." }, { status: 400 });
+    return NextResponse.json({ error: tErr("theNameDoesnTMatchYour") }, { status: 400 });
   }
   const row = db.prepare("SELECT password_hash, totp_secret FROM users WHERE id = ?").get(user.id) as
     | { password_hash: string; totp_secret: string }
     | undefined;
   if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
-    return NextResponse.json({ error: "Wrong password." }, { status: 401 });
+    return NextResponse.json({ error: tErr("wrongPassword") }, { status: 401 });
   }
   if (user.totp_enabled === 1) {
     const code = (parsed.data.totpCode || "").trim();
-    if (!code) return NextResponse.json({ error: "Enter your 2FA code.", requires2fa: true }, { status: 401 });
+    if (!code) return NextResponse.json({ error: tErr("enterYour2faCode"), requires2fa: true }, { status: 401 });
     const ok = (/^\d{6}$/.test(code) && verifyTotpCode(row.totp_secret, code)) || verifyAndConsumeRecoveryCode(db, user.id, code);
-    if (!ok) return NextResponse.json({ error: "Wrong 2FA code.", requires2fa: true }, { status: 401 });
+    if (!ok) return NextResponse.json({ error: tErr("wrong2faCode"), requires2fa: true }, { status: 401 });
   }
 
   const immediate = Boolean(parsed.data.immediate);
@@ -102,17 +105,18 @@ export async function POST(req: NextRequest) {
 
 /** Cancel a scheduled deletion. Owners only; not one platform staff started. */
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "owner") return NextResponse.json({ error: "Only owners can do this" }, { status: 403 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
+  if (user.role !== "owner") return NextResponse.json({ error: tErr("onlyOwnersCanDoThis") }, { status: 403 });
   const db = getDb();
   const scheduled = getScheduledOrgDeletion(db, user.org_id);
-  if (!scheduled) return NextResponse.json({ error: "Nothing to cancel" }, { status: 404 });
+  if (!scheduled) return NextResponse.json({ error: tErr("nothingToCancel") }, { status: 404 });
   if (scheduled.requested_kind === "staff") {
-    return NextResponse.json({ error: "Zinq Mail support scheduled this. Contact support@zinqmail.com." }, { status: 403 });
+    return NextResponse.json({ error: tErr("zinqMailSupportScheduledThisContact") }, { status: 403 });
   }
   if (scheduled.requested_kind === "plan_ended") {
-    return NextResponse.json({ error: "Your plan has ended. Choose a plan in Billing to keep your data." }, { status: 409 });
+    return NextResponse.json({ error: tErr("yourPlanHasEndedChooseA") }, { status: 409 });
   }
   cancelOrgDeletion(db, user.org_id);
   logSecurityEvent(db, {

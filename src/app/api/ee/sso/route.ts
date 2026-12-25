@@ -8,6 +8,7 @@ import { recordAuditEvent } from "@ee/audit";
 import { parseCertificates } from "@ee/saml";
 import { discoverOidc } from "@ee/oidc";
 import { getSsoConfig, saveSsoConfig, turnOffSso } from "@ee/sso";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const httpUrlOrEmpty = z
   .string()
@@ -36,18 +37,19 @@ const ssoSchema = z.object({
 });
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   // Whoever controls the identity provider can sign in as anyone in the
   // organisation, the owner included, so only an owner may change it.
   if (!user || user.role !== "owner") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const orgId = user.org_id || "org-default";
   const status = getOrgEnterpriseStatus(orgId);
   if (!status.active || !status.features.samlSso) {
     return NextResponse.json(
-      { error: "Enterprise license required" },
+      { error: tErr("enterpriseLicenseRequired") },
       { status: 403 }
     );
   }
@@ -55,7 +57,7 @@ export async function PUT(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = ssoSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid SSO config" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidSsoConfig") }, { status: 400 });
   }
 
   const db = getDb();
@@ -68,7 +70,7 @@ export async function PUT(req: NextRequest) {
   const certificates = parseCertificates(parsed.data.certificatePem);
   if (!certificates) {
     return NextResponse.json(
-      { error: "That certificate can't be read. Paste the X.509 signing certificate from your login provider." },
+      { error: tErr("thatCertificateCanTBeRead") },
       { status: 400 }
     );
   }
@@ -88,7 +90,7 @@ export async function PUT(req: NextRequest) {
     }
     const verified = db.prepare("SELECT 1 AS x FROM domains WHERE org_id = ? AND verified = 1 LIMIT 1").get(orgId);
     if (!verified) {
-      return NextResponse.json({ error: "Verify your domain first, then turn this on." }, { status: 400 });
+      return NextResponse.json({ error: tErr("verifyYourDomainFirstThenTurn") }, { status: 400 });
     }
     if (parsed.data.provider === "oidc") {
       try {
@@ -98,7 +100,7 @@ export async function PUT(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "We can't read your login provider's settings at that issuer URL. Copy it exactly as your provider shows it. For Microsoft, use the address with your own tenant ID, not \"common\".",
+              tErr("weCanTReadYourLogin"),
           },
           { status: 400 }
         );
@@ -137,9 +139,10 @@ export async function PUT(req: NextRequest) {
  * after a plan ends, so an owner must always be able to stop it.
  */
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || user.role !== "owner") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
   const orgId = user.org_id || "org-default";
   const db = getDb();

@@ -11,11 +11,13 @@ import {
 } from "@/lib/auth";
 import { DEMO_PASSWORD, isDemoModeEnabled } from "@/lib/demo";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   if (!isDemoModeEnabled()) {
     return NextResponse.json(
-      { error: "Demo mode is disabled" },
+      { error: tErr("demoModeIsDisabled") },
       { status: 403 }
     );
   }
@@ -26,7 +28,7 @@ export async function POST(req: NextRequest) {
     .get() as { id: string; org_id: string; name: string } | undefined;
 
   if (!domain) {
-    return NextResponse.json({ error: "No domain configured" }, { status: 500 });
+    return NextResponse.json({ error: tErr("noDomainConfigured") }, { status: 500 });
   }
 
   const demoEmail = `alex@${domain.name}`;
@@ -54,7 +56,7 @@ export async function POST(req: NextRequest) {
     );
     if (!isDemoAccount) {
       return NextResponse.json(
-        { error: "Demo is unavailable on this server" },
+        { error: tErr("demoIsUnavailableOnThisServer") },
         { status: 409 }
       );
     }

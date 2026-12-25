@@ -13,6 +13,7 @@ import { completeLogin, requestMeta, signFlowToken } from "@/lib/security/login-
 import { getMustChangePassword } from "@/lib/admin/invites";
 import { checkOrgIpPolicy, getOrgSecurityPolicy } from "@/lib/security/org-policy";
 import { getScheduledDeletion } from "@/lib/account/deletion";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /**
  * A bcrypt hash of a throwaway value, checked when the account doesn't exist
@@ -31,6 +32,7 @@ const loginSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   try {
     const ip = getClientIp(req.headers);
     const rl = checkRateLimit(`login:${ip}`, 15, 60_000);
@@ -45,7 +47,7 @@ export async function POST(req: NextRequest) {
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Valid email and password required" },
+        { error: tErr("validEmailAndPasswordRequired") },
         { status: 400 }
       );
     }
@@ -79,7 +81,7 @@ export async function POST(req: NextRequest) {
         detail: "no such account",
       });
       return NextResponse.json(
-        { error: "Invalid email or password" },
+        { error: tErr("invalidEmailOrPassword") },
         { status: 401 }
       );
     }
@@ -95,14 +97,14 @@ export async function POST(req: NextRequest) {
           ...requestMeta(req),
           detail: "wrong password (suspended mailbox)",
         });
-        return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
+        return NextResponse.json({ error: tErr("invalidEmailOrPassword") }, { status: 401 });
       }
       // Scheduled for deletion: after the right password, offer to cancel.
       const pending = getScheduledDeletion(db, user.id);
       if (pending) {
         return NextResponse.json(
           {
-            error: "This account is scheduled for deletion.",
+            error: tErr("thisAccountIsScheduledForDeletion"),
             deletionScheduled: true,
             purgeAfter: pending.purge_after,
             cancelToken: await signFlowToken("cancel-deletion", { userId: user.id }, 900),
@@ -111,7 +113,7 @@ export async function POST(req: NextRequest) {
         );
       }
       return NextResponse.json(
-        { error: "This mailbox is suspended. Contact your administrator." },
+        { error: tErr("thisMailboxIsSuspendedContactYour") },
         { status: 403 }
       );
     }
@@ -132,7 +134,7 @@ export async function POST(req: NextRequest) {
     if (!valid) {
       logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.failed", ...meta, detail: "wrong password" });
       return NextResponse.json(
-        { error: "Invalid email or password" },
+        { error: tErr("invalidEmailOrPassword") },
         { status: 401 }
       );
     }
@@ -142,7 +144,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             requires2fa: true,
-            error: "Enter your 6-digit authenticator code or a backup recovery code",
+            error: tErr("enterYour6DigitAuthenticatorCode"),
           },
           { status: 401 }
         );
@@ -153,7 +155,7 @@ export async function POST(req: NextRequest) {
       if (!isTotp && !isRecovery) {
         logSecurityEvent(db, { orgId, userId: user.id, actorEmail: user.email, type: "login.failed", ...meta, detail: "wrong 2FA code" });
         return NextResponse.json(
-          { requires2fa: true, error: "Invalid 2FA or recovery code" },
+          { requires2fa: true, error: tErr("invalid2faOrRecoveryCode") },
           { status: 401 }
         );
       }
@@ -165,7 +167,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           requiresPasskey: true,
-          error: "This account needs two-factor sign-in. Use \"Sign in with a passkey\" instead.",
+          error: tErr("thisAccountNeedsTwoFactorSign"),
         },
         { status: 401 }
       );
@@ -177,7 +179,7 @@ export async function POST(req: NextRequest) {
         {
           requires2faSetup: true,
           setupToken,
-          error: "Your organisation requires two-factor authentication. Set it up to continue.",
+          error: tErr("yourOrganisationRequiresTwoFactorAuthentication2"),
         },
         { status: 401 }
       );
@@ -189,7 +191,7 @@ export async function POST(req: NextRequest) {
         {
           requiresPasswordChange: true,
           flowToken,
-          error: "Choose a new password before signing in.",
+          error: tErr("chooseANewPasswordBeforeSigning"),
         },
         { status: 401 }
       );
@@ -198,6 +200,6 @@ export async function POST(req: NextRequest) {
     return completeLogin(db, req, { ...user, org_id: orgId });
   } catch (err) {
     console.error("[Login Error]", err);
-    return NextResponse.json({ error: "Login failed" }, { status: 500 });
+    return NextResponse.json({ error: tErr("loginFailed") }, { status: 500 });
   }
 }

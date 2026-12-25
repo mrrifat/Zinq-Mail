@@ -43,6 +43,7 @@ import {
   scheduleOutgoingMessage,
   unsnoozeDueMessages,
 } from "@/lib/mail/scheduler";
+import { getErrorT } from "@/lib/i18n-errors";
 
 // Postgres: build the search index once per process, in the background, so
 // search stops reading every message. CONCURRENTLY keeps mail flowing while it
@@ -57,9 +58,10 @@ function ensurePgSearchIndex(adapter: ReturnType<typeof getDbAdapter>) {
 }
 
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   ensureBackgroundScheduler();
@@ -121,7 +123,7 @@ export async function GET(req: NextRequest) {
       user.id
     );
     if (!member) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
     }
     conditions.push("m.shared_alias_id = ?");
     params.push(sharedAliasId);
@@ -143,7 +145,7 @@ export async function GET(req: NextRequest) {
   } else if (mailboxParam && mailboxParam !== user.id) {
     // A mailbox someone delegated to this user: their inbox, read only here.
     if (!getDelegation(db, mailboxParam, user.id)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
     }
     conditions.push("m.user_id = ?");
     conditions.push("m.shared_alias_id = ''");
@@ -544,9 +546,10 @@ const sendSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   try {
@@ -670,7 +673,7 @@ export async function POST(req: NextRequest) {
 
     if (data.to.length === 0) {
       return NextResponse.json(
-        { error: "Please specify at least one recipient" },
+        { error: tErr("pleaseSpecifyAtLeastOneRecipient") },
         { status: 400 }
       );
     }
@@ -741,7 +744,7 @@ export async function POST(req: NextRequest) {
       const dt = new Date(data.sendAt);
       if (Number.isNaN(dt.getTime())) {
         return NextResponse.json(
-          { error: "Invalid scheduled send time" },
+          { error: tErr("invalidScheduledSendTime") },
           { status: 400 }
         );
       }
@@ -851,7 +854,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("[Send Mail Error]", err);
     return NextResponse.json(
-      { error: "Failed to send email" },
+      { error: tErr("failedToSendEmail") },
       { status: 500 }
     );
   }

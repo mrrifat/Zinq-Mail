@@ -16,14 +16,16 @@ import {
   sendInviteEmail,
 } from "@/lib/admin/invites";
 import { companyEmailLogoUrl } from "@/lib/branding";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const db = getDb();
@@ -47,12 +49,13 @@ const createInviteSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null);
@@ -66,7 +69,7 @@ export async function POST(req: NextRequest) {
 
   if (!canGrantRole(actor.role, parsed.data.role)) {
     return NextResponse.json(
-      { error: "Only an owner can invite owners and admins" },
+      { error: tErr("onlyAnOwnerCanInviteOwners") },
       { status: 403 }
     );
   }
@@ -87,7 +90,7 @@ export async function POST(req: NextRequest) {
     .get(parsed.data.domainId, orgId) as { id: string; name: string } | undefined;
 
   if (!domain) {
-    return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
   }
 
   const email = `${parsed.data.username.toLowerCase()}@${domain.name}`;
@@ -96,7 +99,7 @@ export async function POST(req: NextRequest) {
     .get(email);
   if (existingUser) {
     return NextResponse.json(
-      { error: "A mailbox with that address already exists" },
+      { error: tErr("aMailboxWithThatAddressAlready") },
       { status: 409 }
     );
   }
@@ -109,7 +112,7 @@ export async function POST(req: NextRequest) {
     .get(email, new Date().toISOString());
   if (existingInvite) {
     return NextResponse.json(
-      { error: "An active invite for that address already exists" },
+      { error: tErr("anActiveInviteForThatAddress") },
       { status: 409 }
     );
   }

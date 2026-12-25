@@ -15,13 +15,15 @@ import {
 } from "@/lib/cloud/storage-addon";
 import { planTooSmallReason } from "@/lib/cloud/storage-limits";
 import { getOrgUsageSummary, oneTimeYearPriceUsd, ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const SELLABLE: PlanId[] = ["solo", "team", "business", "scale"];
 
 /** Billing overview for the admin console. */
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const orgId = user.org_id || "org-default";
   const db = getDb();
   const access = getOrgBillingAccess(db, orgId);

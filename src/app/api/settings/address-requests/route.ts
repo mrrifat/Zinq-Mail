@@ -9,13 +9,15 @@ import {
   listOrgDomains,
   listRequestsForUser,
 } from "@/lib/mail/address-requests";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
 /** The signed-in person's own address requests, and the domains they may ask on. */
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const orgId = user.org_id || "org-default";
   if (!canRequestAddress(orgId)) return NextResponse.json({ canRequest: false, domains: [], requests: [] });
   const db = getDb();
@@ -33,8 +35,9 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid request" }, { status: 400 });
@@ -50,9 +53,10 @@ export async function POST(req: NextRequest) {
 
 /** Withdraw one of your own requests that is still waiting. */
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const ok = cancelAddressRequest(getDb(), user.id, req.nextUrl.searchParams.get("id") || "");
-  if (!ok) return NextResponse.json({ error: "Request not found" }, { status: 404 });
+  if (!ok) return NextResponse.json({ error: tErr("requestNotFound") }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

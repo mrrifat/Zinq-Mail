@@ -7,21 +7,23 @@ import { ensureDefaultCalendar } from "@/lib/dav/auth";
 import { eventBlocks, newCalendar, uidOf } from "@/lib/calendar/event-ics";
 import { parseIcs, setProp, type IcsBlock } from "@/lib/calendar/ics-doc";
 import { saveCalendar } from "@/lib/calendar/store";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const importSchema = z.object({
   ics: z.string().min(10).max(2_000_000),
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const body = await req.json().catch(() => null);
   const parsed = importSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid .ics payload" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidIcsPayload") }, { status: 400 });
   }
 
   const file = parseIcs(parsed.data.ics);
@@ -38,7 +40,7 @@ export async function POST(req: NextRequest) {
     groups.set(uid, group);
   }
   if (groups.size === 0) {
-    return NextResponse.json({ error: "No calendar events found in file" }, { status: 400 });
+    return NextResponse.json({ error: tErr("noCalendarEventsFoundInFile") }, { status: 400 });
   }
 
   const cal = ensureDefaultCalendar(user.id);

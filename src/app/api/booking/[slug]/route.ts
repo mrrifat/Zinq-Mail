@@ -6,6 +6,7 @@ import { ensureDefaultCalendar } from "@/lib/dav/auth";
 import { bookWithMeeting, findPublicBookingPage, listFreeSlots } from "@/lib/calendar/booking";
 import { publicPageInfo } from "@/lib/calendar/booking-public";
 import { sendBookedEmails } from "@/lib/calendar/booking-emails";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,10 @@ export const dynamic = "force-dynamic";
 const NOT_FOUND = () => NextResponse.json({ error: "This booking page isn't available." }, { status: 404 });
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
+  const tErr = await getErrorT();
   const { slug } = await ctx.params;
   if (!checkRateLimit(`booking-view:${getClientIp(req.headers)}`, 60, 60_000).allowed) {
-    return NextResponse.json({ error: "Too many requests. Please wait a minute." }, { status: 429 });
+    return NextResponse.json({ error: tErr("tooManyRequestsPleaseWaitA") }, { status: 429 });
   }
   const db = getDb();
   const page = findPublicBookingPage(db, slug, new URL(req.url).searchParams.get("type") || "");
@@ -40,13 +42,14 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
+  const tErr = await getErrorT();
   const { slug } = await ctx.params;
   const ip = getClientIp(req.headers);
   if (!checkRateLimit(`booking-make:${ip}`, 5, 60 * 60_000).allowed) {
-    return NextResponse.json({ error: "You've made several bookings from here. Please try again in an hour." }, { status: 429 });
+    return NextResponse.json({ error: tErr("youVeMadeSeveralBookingsFrom") }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Please enter your name and email and pick a time." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("pleaseEnterYourNameAndEmail") }, { status: 400 });
   const db = getDb();
   const page = findPublicBookingPage(db, slug, parsed.data.type || "");
   if (!page) return NOT_FOUND();

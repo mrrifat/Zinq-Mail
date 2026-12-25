@@ -15,6 +15,7 @@ import {
   setOrgDataRegion,
 } from "@/lib/compliance/gdpr";
 import { DATA_REGIONS, normalizeDataRegion } from "@/lib/storage/blob";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const actionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -55,15 +56,16 @@ const actionSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const orgId = user.org_id || "org-default";
   const entStatus = getOrgEnterpriseStatus(orgId);
   if (!entStatus.active) {
-    return NextResponse.json({ error: "Enterprise license required" }, { status: 403 });
+    return NextResponse.json({ error: tErr("enterpriseLicenseRequired") }, { status: 403 });
   }
   const db = getDb();
   const report = getComplianceReport(db, orgId);
@@ -89,15 +91,16 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const orgId = user.org_id || "org-default";
   const entStatus = getOrgEnterpriseStatus(orgId);
   if (!entStatus.active) {
-    return NextResponse.json({ error: "Enterprise license required" }, { status: 403 });
+    return NextResponse.json({ error: tErr("enterpriseLicenseRequired") }, { status: 403 });
   }
   const db = getDb();
 
@@ -169,7 +172,7 @@ export async function POST(req: NextRequest) {
         | { id: string; org_id: string; role: string; status: string }
         | undefined;
       if (!target) {
-        return NextResponse.json({ error: "User not found" }, { status: 404 });
+        return NextResponse.json({ error: tErr("userNotFound") }, { status: 404 });
       }
       const roleErr = checkUserChange(
         db,
@@ -187,13 +190,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(res);
     }
 
-    return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
+    return NextResponse.json({ error: tErr("unsupportedAction") }, { status: 400 });
   } catch (err) {
     if (err instanceof z.ZodError) {
-      return NextResponse.json({ error: "Invalid compliance payload" }, { status: 400 });
+      return NextResponse.json({ error: tErr("invalidCompliancePayload") }, { status: 400 });
     }
     return NextResponse.json(
-      { error: "Compliance action failed" },
+      { error: tErr("complianceActionFailed") },
       { status: 400 }
     );
   }

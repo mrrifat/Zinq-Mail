@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { ensureLabelSystemTables } from "@/lib/labels/schema";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const updateLabelSchema = z.object({
   name: z.string().trim().min(1).max(48).optional(),
@@ -16,21 +17,22 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidJson") }, { status: 400 });
   }
 
   const parsed = updateLabelSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid label update" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidLabelUpdate") }, { status: 400 });
   }
 
   const { id } = await context.params;
@@ -40,7 +42,7 @@ export async function PATCH(
     .get(id, user.id) as { id: string; name: string; color: string } | undefined;
 
   if (!existing) {
-    return NextResponse.json({ error: "Label not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("labelNotFound") }, { status: 404 });
   }
 
   const nextName = parsed.data.name ?? existing.name;
@@ -51,7 +53,7 @@ export async function PATCH(
     ).run(nextName, nextColor, id, user.id);
   } catch {
     return NextResponse.json(
-      { error: "Label name already exists" },
+      { error: tErr("labelNameAlreadyExists") },
       { status: 409 }
     );
   }
@@ -65,9 +67,10 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
@@ -79,7 +82,7 @@ export async function DELETE(
     .get(id, user.id) as { id: string; name: string; color: string } | undefined;
 
   if (!existing) {
-    return NextResponse.json({ error: "Label not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("labelNotFound") }, { status: 404 });
   }
 
   const msgRows = db

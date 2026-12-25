@@ -14,6 +14,7 @@ import {
   validateZkUpload,
 } from "@/lib/crypto/zk";
 import * as openpgp from "openpgp";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /**
  * Zero-knowledge mode for the signed-in mailbox.
@@ -23,8 +24,9 @@ import * as openpgp from "openpgp";
  */
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const keys = getZkKeys(getDb(), user.id);
   if (!keys) return NextResponse.json({ enabled: false });
   const db = getDb();
@@ -49,22 +51,23 @@ const setupSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const parsed = setupSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("invalidInput") }, { status: 400 });
   const denied = await checkPassword(req, user.id, parsed.data.password);
   if (denied) return denied;
 
   const db = getDb();
   if (getZkKeys(db, user.id)) {
-    return NextResponse.json({ error: "Zero-knowledge encryption is already on." }, { status: 409 });
+    return NextResponse.json({ error: tErr("zeroKnowledgeEncryptionIsAlreadyOn") }, { status: 409 });
   }
   let fingerprint: string;
   try {
     fingerprint = await validateZkUpload(parsed.data);
   } catch {
-    return NextResponse.json({ error: "The encryption key could not be checked. Please try again." }, { status: 400 });
+    return NextResponse.json({ error: tErr("theEncryptionKeyCouldNotBe") }, { status: 400 });
   }
   saveZkKeys(db, user.id, {
     publicKey: parsed.data.publicKey,
@@ -102,21 +105,22 @@ const rewrapSchema = z.object({
 });
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const parsed = rewrapSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("invalidInput") }, { status: 400 });
   const denied = await checkPassword(req, user.id, parsed.data.password);
   if (denied) return denied;
 
   const db = getDb();
   const keys = getZkKeys(db, user.id);
-  if (!keys) return NextResponse.json({ error: "Zero-knowledge encryption is off." }, { status: 409 });
+  if (!keys) return NextResponse.json({ error: tErr("zeroKnowledgeEncryptionIsOff") }, { status: 409 });
   try {
     const priv = await openpgp.readPrivateKey({ armoredKey: parsed.data.privateKeyPassword });
     if (priv.getFingerprint() !== keys.fingerprint || priv.isDecrypted()) throw new Error("mismatch");
   } catch {
-    return NextResponse.json({ error: "The encryption key could not be checked." }, { status: 400 });
+    return NextResponse.json({ error: tErr("theEncryptionKeyCouldNotBe2") }, { status: 400 });
   }
   replaceZkPasswordCopy(db, user.id, parsed.data.privateKeyPassword);
   logSecurityEvent(db, {

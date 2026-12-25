@@ -21,13 +21,15 @@ import { listMeetingApps } from "@/lib/calendar/meeting-links";
 import { bookingPlanFor } from "@/lib/calendar/booking-plans";
 import { webmailUrl } from "@/lib/mail/system-email";
 import { sendOwnerCancelledEmail } from "@/lib/calendar/booking-emails";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
 /** The signed-in person's own booking page settings and the times people booked. */
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   // ?check=name: is this link name free to claim?
   const check = new URL(req.url).searchParams.get("check");
@@ -72,10 +74,11 @@ const schema = z.object({
 });
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Please fill in every field." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("pleaseFillInEveryField") }, { status: 400 });
   const db = getDb();
   // Hiding Zinq Mail is a Business extra; on other plans the choice is not kept.
   const hideBranding = Boolean(parsed.data.hideBranding) && bookingPlanFor(db, user.id).hideZinqBranding;
@@ -86,13 +89,14 @@ export async function PUT(req: NextRequest) {
 
 /** Cancels one booking and tells the person who booked it. */
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const id = new URL(req.url).searchParams.get("id") || "";
   const db = getDb();
   const page = getBookingPage(db, user.id);
   const booking = id ? cancelBooking(db, user.id, id) : null;
-  if (!booking) return NextResponse.json({ error: "That booking was not found." }, { status: 404 });
+  if (!booking) return NextResponse.json({ error: tErr("thatBookingWasNotFound") }, { status: 404 });
   dropMeeting(db, user.id, booking.id);
   if (booking.email && new Date(booking.startAt).getTime() > Date.now()) {
     const owner = db.prepare("SELECT name, email FROM users WHERE id = ?").get(user.id) as { name: string; email: string } | undefined;

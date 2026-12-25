@@ -15,12 +15,14 @@ import {
   passkeysWorkOn,
   savePasskey,
 } from "@/lib/security/passkeys";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const MAX_PASSKEYS = 10;
 
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const passkeys = listPasskeys(getDb(), user.id).map((p) => ({
     id: p.id,
     name: p.name,
@@ -32,8 +34,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const body = await req.json().catch(() => ({}));
   const rp = relyingParty(req);
@@ -60,7 +63,7 @@ export async function POST(req: NextRequest) {
   if (body?.step === "verify") {
     const flow = await verifyFlowToken(String(body.flowToken || ""), "passkey-register");
     if (!flow || flow.userId !== user.id || !consumeChallenge(flow.challenge)) {
-      return NextResponse.json({ error: "This request expired. Try again." }, { status: 400 });
+      return NextResponse.json({ error: tErr("thisRequestExpiredTryAgain") }, { status: 400 });
     }
     try {
       const result = await verifyRegistrationResponse({
@@ -71,7 +74,7 @@ export async function POST(req: NextRequest) {
         requireUserVerification: true,
       });
       if (!result.verified) {
-        return NextResponse.json({ error: "The passkey could not be verified." }, { status: 400 });
+        return NextResponse.json({ error: tErr("thePasskeyCouldNotBeVerified") }, { status: 400 });
       }
       const cred = result.registrationInfo.credential;
       const name =
@@ -92,16 +95,17 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ error: "Unknown step" }, { status: 400 });
+  return NextResponse.json({ error: tErr("unknownStep") }, { status: 400 });
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const id = new URL(req.url).searchParams.get("id") || "";
   const db = getDb();
   if (!id || !deletePasskey(db, user.id, id)) {
-    return NextResponse.json({ error: "Passkey not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("passkeyNotFound") }, { status: 404 });
   }
   logUserEvent(db, user, "passkey.removed", req.headers);
   return NextResponse.json({ ok: true });

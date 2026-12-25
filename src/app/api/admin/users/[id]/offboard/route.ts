@@ -9,6 +9,7 @@ import { checkUserChange } from "@/lib/roles";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { logSecurityEvent } from "@/lib/security/events";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const offboardSchema = z.object({
   mode: z.enum(["forward", "shared", "move", "delete"]),
@@ -21,18 +22,19 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
   if (id === actor.id) {
     return NextResponse.json(
-      { error: "You cannot remove your own account" },
+      { error: tErr("youCannotRemoveYourOwnAccount") },
       { status: 400 }
     );
   }
@@ -67,7 +69,7 @@ export async function POST(
     | undefined;
 
   if (!target) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("userNotFound") }, { status: 404 });
   }
 
   const denied = checkUserChange(db, { ...actor, org_id: orgId }, target, {
@@ -89,13 +91,13 @@ export async function POST(
     const forwardTo = parsed.data.forwardTo?.trim().toLowerCase();
     if (!forwardTo) {
       return NextResponse.json(
-        { error: "Enter an email address to forward new mail to" },
+        { error: tErr("enterAnEmailAddressToForward") },
         { status: 400 }
       );
     }
     if (forwardTo === target.email.toLowerCase()) {
       return NextResponse.json(
-        { error: "Forwarding address must be different from the removed mailbox" },
+        { error: tErr("forwardingAddressMustBeDifferentFrom") },
         { status: 400 }
       );
     }
@@ -124,7 +126,7 @@ export async function POST(
     const targetUserId = parsed.data.targetUserId;
     if (!targetUserId || targetUserId === target.id) {
       return NextResponse.json(
-        { error: "Choose another user in your organisation to receive the mail" },
+        { error: tErr("chooseAnotherUserInYourOrganisation") },
         { status: 400 }
       );
     }
@@ -133,7 +135,7 @@ export async function POST(
       .get(targetUserId, orgId) as { id: string; email: string } | undefined;
     if (!dest) {
       return NextResponse.json(
-        { error: "Destination user not found in this organisation" },
+        { error: tErr("destinationUserNotFoundInThis") },
         { status: 404 }
       );
     }
@@ -161,7 +163,7 @@ export async function POST(
 
     if (members.length === 0) {
       return NextResponse.json(
-        { error: "Select at least one member for the shared mailbox" },
+        { error: tErr("selectAtLeastOneMemberFor") },
         { status: 400 }
       );
     }

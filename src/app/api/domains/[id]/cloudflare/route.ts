@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { buildRecommendedDnsRecords } from "@/lib/mail/dkim";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const cfSchema = z.object({
   zoneId: z.string().trim().min(10).max(64),
@@ -14,9 +15,10 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -35,14 +37,14 @@ export async function POST(
     | undefined;
 
   if (!domain) {
-    return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
   }
 
   const body = await req.json().catch(() => null);
   const parsed = cfSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Valid Cloudflare Zone ID and API Token are required" },
+      { error: tErr("validCloudflareZoneIdAndApi") },
       { status: 400 }
     );
   }
