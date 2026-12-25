@@ -169,25 +169,6 @@
   --env-hero-glow: rgba(14, 165, 233, 0.22);
 }
 
-:root[data-theme="cream"] {
-  --env-sidebar-bg: #F3EDE2;
-  --env-sidebar-border: #E4DCCE;
-  --env-sidebar-fg: #1F1B16;
-  --env-sidebar-muted: #6E6559;
-  --env-sidebar-hover: rgba(31, 27, 22, 0.055);
-  --env-sidebar-accent: #B4481C;
-  --env-canvas-bg: #F3EDE2;
-  --env-card-bg: #FCF9F3;
-  --env-card-border: #E5DDD0;
-  --env-accent: #C94A1E;
-  --env-on-accent: #FFFFFF;
-  --env-accent-hover: #B13D16;
-  --env-accent-ink: #B4481C;
-  --env-accent-soft: rgba(201, 74, 30, 0.12);
-  --env-hero-bg: #1F1B16;
-  --env-hero-glow: rgba(201, 74, 30, 0.14);
-}
-
 :root[data-theme="galvanized"] {
   --env-sidebar-bg: #F2F4F7;
   --env-sidebar-border: #D9DFE6;
@@ -494,7 +475,6 @@ select {
 /* Light mail panels: copper fills use deeper copper-ink for small text */
 :root:not([data-theme]),
 :root[data-theme="zinq-light"],
-:root[data-theme="cream"],
 :root[data-theme="galvanized"],
 :root[data-theme="high-contrast"] {
   --env-accent-ink: #B43E16;
@@ -506,14 +486,6 @@ select {
 :root[data-theme="zinq-light"] {
   --env-search-bg: #E9ECEF;
   --env-nav-active: rgba(201, 74, 30, 0.10);
-}
-
-/* Cream: warm oat chrome & ivory card */
-:root[data-theme="cream"] {
-  --env-muted: #6E6559;
-  --env-row-hover: rgba(31, 27, 22, 0.04);
-  --env-search-bg: #FCF9F3;
-  --env-nav-active: rgba(232, 105, 58, 0.14);
 }
 
 /* Light-chrome themes */
@@ -712,12 +684,12 @@ select {
   --sl-neutral-h: 200;
   --sl-neutral-c: 0.008;
 }
-[data-palette="sand"] {
-  --sl-accent-l: 0.4;
-  --sl-accent-c: 0.055;
-  --sl-accent-h: 55;
-  --sl-neutral-h: 80;
-  --sl-neutral-c: 0.016;
+[data-palette="cream"] {
+  --sl-accent-l: 0.46;
+  --sl-accent-c: 0.085;
+  --sl-accent-h: 52;
+  --sl-neutral-h: 88;
+  --sl-neutral-c: 0.03;
 }
 [data-palette="amber"] {
   --sl-accent-l: 0.54;
@@ -768,11 +740,28 @@ select {
 [data-palette="teal"] {
   --sl-dark-lift: 0.02;
 }
-/* Sand: warm paper instead of white */
-[data-palette="sand"] {
-  --sl-card: oklch(0.99 0.007 85);
-  --sl-canvas: oklch(0.957 var(--sl-neutral-c) var(--sl-neutral-h));
-  --sl-selected: oklch(0.94 0.022 75);
+/* Cream: ivory cards on a cream page. The greys are warm too, or they look dirty next to the cream. */
+[data-palette="cream"] {
+  --sl-bg: oklch(0.975 0.018 88);
+  --sl-card: oklch(0.988 0.013 92);
+  --sl-canvas: oklch(0.955 var(--sl-neutral-c) var(--sl-neutral-h));
+  --sl-fg: oklch(0.25 0.025 60);
+  --sl-ink-secondary: oklch(0.43 0.03 65);
+  --sl-muted: oklch(0.945 0.024 88);
+  --sl-muted-fg: oklch(0.49 0.03 70);
+  --sl-accent: oklch(0.935 0.028 86);
+  --sl-line-subtle: oklch(0.94 0.022 86);
+  --sl-border: oklch(0.9 0.03 84);
+  --sl-selected: oklch(0.915 0.045 80);
+}
+/* Cream is a little darker than white, so label and success text goes a step deeper to stay readable. */
+:root:not(.dark)[data-palette="cream"] {
+  --sl-success: oklch(0.46 0.11 154);
+  --sl-label-1: oklch(0.46 0.12 155);
+  --sl-label-2: oklch(0.48 0.15 255);
+  --sl-label-3: oklch(0.47 0.1 110);
+  --sl-label-4: oklch(0.48 0.115 65);
+  --sl-label-5: oklch(0.49 0.17 15);
 }
 [data-palette="amber"] {
   --sl-selected: oklch(0.955 0.04 88);
@@ -800,15 +789,23 @@ select {
   --sl-glow: oklch(1 0 0 / 0.6);
 }
 
-.dark[data-palette="sand"],
-.dark [data-palette="sand"] {
-  --sl-primary: oklch(0.87 0.045 80);
-  --sl-primary-hover: oklch(0.92 0.04 80);
-  --sl-primary-fg: oklch(0.24 0.03 60);
-  --sl-selected: oklch(0.87 0.045 80 / 0.1);
-  --sl-selected-fg: oklch(0.88 0.05 80);
-  --sl-canvas: oklch(0.19 0.012 70);
-  --sl-card: oklch(0.248 0.014 70);
+.dark[data-palette="cream"],
+.dark [data-palette="cream"] {
+  --sl-bg: oklch(0.214 0.012 70);
+  --sl-card: oklch(0.25 0.015 70);
+  --sl-canvas: oklch(0.19 0.013 70);
+  --sl-fg: oklch(0.94 0.018 88);
+  --sl-ink-secondary: oklch(0.81 0.025 85);
+  --sl-muted: oklch(1 0 0 / 0.06);
+  --sl-muted-fg: oklch(0.72 0.025 82);
+  --sl-accent: oklch(1 0 0 / 0.05);
+  --sl-line-subtle: oklch(1 0 0 / 0.045);
+  --sl-border: oklch(1 0 0 / 0.07);
+  --sl-primary: oklch(0.91 0.05 88);
+  --sl-primary-hover: oklch(0.95 0.04 90);
+  --sl-primary-fg: oklch(0.26 0.035 58);
+  --sl-selected: oklch(0.91 0.05 88 / 0.11);
+  --sl-selected-fg: oklch(0.91 0.05 88);
 }
 .dark[data-palette="amber"],
 .dark [data-palette="amber"] {

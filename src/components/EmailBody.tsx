@@ -69,7 +69,6 @@ export function hasExplicitBackground(html: string): boolean {
 const THEME_LINK_COLORS: Record<ThemeId, { onLight: string; onDark: string }> = {
   "zinq-light": { onLight: "#B4481C", onDark: "#E8693A" },
   "zinq-dark": { onLight: "#B4481C", onDark: "#E8693A" },
-  cream: { onLight: "#B4481C", onDark: "#E8693A" },
   galvanized: { onLight: "#B4481C", onDark: "#E8693A" },
   carbon: { onLight: "#B4481C", onDark: "#E8693A" },
   "high-contrast": { onLight: "#B4481C", onDark: "#E8693A" },
@@ -80,7 +79,7 @@ const THEME_LINK_COLORS: Record<ThemeId, { onLight: string; onDark: string }> = 
   paper: { onLight: "#B45309", onDark: "#FBBF24" },
   sunset: { onLight: "#BE123C", onDark: "#FB7185" },
   teal: { onLight: "#0F766E", onDark: "#2DD4BF" },
-  sand: { onLight: "#7A4F2A", onDark: "#E3C9A0" },
+  cream: { onLight: "#7A4F2A", onDark: "#E3C9A0" },
   amber: { onLight: "#8A5A00", onDark: "#FBBF24" },
 };
 

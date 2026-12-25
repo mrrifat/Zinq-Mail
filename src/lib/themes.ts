@@ -14,7 +14,6 @@ export type ThemeId =
   | "paper"
   | "sunset"
   | "teal"
-  | "sand"
   | "amber";
 
 export interface ZinqTheme {
@@ -45,11 +44,11 @@ export const ZINQ_THEMES: ZinqTheme[] = [
   },
   {
     id: "cream",
-    name: "Oatmeal Cream",
-    tagline: "Soft oat parchment & espresso ink",
+    name: "Cream",
+    tagline: "Ivory paper & cocoa ink",
     isDark: false,
     featured: true,
-    swatches: ["#F3EDE2", "#FCF9F3", "#C94A1E"],
+    swatches: ["#f9f0db", "#fefbf1", "#7c4a2c"],
   },
   {
     id: "galvanized",
@@ -126,13 +125,6 @@ export const ZINQ_THEMES: ZinqTheme[] = [
     swatches: ["#eef5f6", "#ffffff", "#006d77"],
   },
   {
-    id: "sand",
-    name: "Sand",
-    tagline: "Warm paper & espresso",
-    isDark: false,
-    swatches: ["#f6f0e7", "#fdfbf7", "#5b3f2c"],
-  },
-  {
     id: "amber",
     name: "Amber",
     tagline: "Golden amber & ink",
@@ -180,7 +172,7 @@ export function isThemeSidebarLight(themeId: ThemeId): boolean {
   return isLightHex(theme.swatches[0]);
 }
 
-export type StarlightPalette = "copper" | "ocean" | "forest" | "violet" | "rose" | "teal" | "sand" | "amber" | "graphite";
+export type StarlightPalette = "copper" | "ocean" | "forest" | "violet" | "rose" | "teal" | "cream" | "amber" | "graphite";
 export type StarlightMode = "light" | "dark" | "system";
 
 export const STARLIGHT_PALETTES: Array<{ id: StarlightPalette; label: string }> = [
@@ -190,7 +182,7 @@ export const STARLIGHT_PALETTES: Array<{ id: StarlightPalette; label: string }> 
   { id: "violet", label: "Violet" },
   { id: "rose", label: "Rose" },
   { id: "teal", label: "Teal" },
-  { id: "sand", label: "Sand" },
+  { id: "cream", label: "Cream" },
   { id: "amber", label: "Amber" },
   { id: "graphite", label: "Graphite" },
 ];
@@ -207,7 +199,7 @@ export function paletteForThemeId(themeId: ThemeId): StarlightPalette {
     case "sunset":
       return "rose";
     case "teal":
-    case "sand":
+    case "cream":
     case "amber":
       return themeId;
     case "carbon":
@@ -229,7 +221,7 @@ export function themeIdForPalette(palette: StarlightPalette, isDark: boolean): T
     case "rose":
       return "sunset";
     case "teal":
-    case "sand":
+    case "cream":
     case "amber":
       return palette;
     case "graphite":
@@ -240,7 +232,7 @@ export function themeIdForPalette(palette: StarlightPalette, isDark: boolean): T
   }
 }
 
-/** Violet, Rose, Forest, Teal, Sand and Amber each have a single saved theme id for both light and dark, so the id alone can't say which one is showing. */
+/** Violet, Rose, Forest, Teal, Cream and Amber each have a single saved theme id for both light and dark, so the id alone can't say which one is showing. */
 function paletteHasOneThemeId(palette: StarlightPalette): boolean {
   return themeIdForPalette(palette, true) === themeIdForPalette(palette, false);
 }
@@ -274,6 +266,8 @@ export function resolveStarlightPalette(): StarlightPalette {
   if (typeof window === "undefined") return "copper";
   const saved = localStorage.getItem("zinq_palette") as StarlightPalette | null;
   if (saved && STARLIGHT_PALETTES.some((p) => p.id === saved)) return saved;
+  // Cream took the place of Sand, so a device that saved Sand gets Cream.
+  if (localStorage.getItem("zinq_palette") === "sand") return "cream";
   const themeId = (localStorage.getItem("zinq_theme_id") as ThemeId) || "zinq-light";
   return paletteForThemeId(themeId);
 }

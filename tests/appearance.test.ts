@@ -140,3 +140,13 @@ test("appearance boot leaves public marketing pages alone", () => {
   runInNewContext(APPEARANCE_BOOT, { location: { pathname: "/pricing" }, localStorage, window, document });
   assert.equal(page.isDark(), false);
 });
+
+test("a device that saved Sand opens in Cream, which took its place", () => {
+  const page = fakeBrowser();
+  localStorage.setItem("zinq_palette", "sand");
+  localStorage.setItem("zinq_theme_id", "sand");
+  localStorage.setItem("zinq_appearance_mode", "dark");
+  applyZinqTheme(resolveActiveTheme());
+  assert.equal(page.palette(), "cream");
+  assert.equal(page.isDark(), true);
+});
