@@ -3,12 +3,21 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { ZinqSelect } from "@/components/ZinqSelect";
+import { getLabelDotColor } from "@/lib/labels/palette";
 import {
+  AlertOctagon,
+  Archive,
   ArrowDown,
   ArrowUp,
   Edit3,
+  FolderInput,
+  Forward,
+  Inbox,
+  MailOpen,
   Play,
   Plus,
+  Star,
+  Tag,
   Trash2,
 } from "lucide-react";
 import type {
@@ -45,9 +54,19 @@ const ACTION_LABELS: Record<RuleAction["type"], string> = {
   delete: "Move to Trash",
 };
 
+const ACTION_ICONS: Record<RuleAction["type"], React.ReactNode> = {
+  move_folder: <FolderInput strokeWidth={1.75} />,
+  apply_label: <Tag strokeWidth={1.75} />,
+  mark_read: <MailOpen strokeWidth={1.75} />,
+  star: <Star strokeWidth={1.75} />,
+  forward: <Forward strokeWidth={1.75} />,
+  delete: <Trash2 strokeWidth={1.75} />,
+};
+
 interface LabelOption {
   id: string;
   name: string;
+  color?: string;
 }
 
 export function SectionFiltersRules() {
@@ -272,7 +291,7 @@ export function SectionFiltersRules() {
                 <span className="text-[13px] font-medium">{t("conditions")}</span>
                 <ZinqSelect
                   aria-label={t("conditionMatchMode")}
-                  size="xs"
+                  size="sm"
                   align="right"
                   className="min-w-[165px]"
                   value={matchMode}
@@ -288,7 +307,7 @@ export function SectionFiltersRules() {
                 <div key={idx} className="flex flex-wrap gap-2 items-center">
                   <ZinqSelect
                     aria-label={t("conditionField")}
-                    size="xs"
+                    size="sm"
                     className="min-w-[130px]"
                     value={cond.field}
                     onChange={(val) => {
@@ -319,7 +338,7 @@ export function SectionFiltersRules() {
                   {cond.field !== "has_attachment" && cond.field !== "size_kb" && (
                     <ZinqSelect
                       aria-label={t("conditionOperator")}
-                      size="xs"
+                      size="sm"
                       className="min-w-[120px]"
                       value={cond.operator}
                       onChange={(val) =>
@@ -345,7 +364,7 @@ export function SectionFiltersRules() {
                   {cond.field === "has_attachment" ? (
                     <ZinqSelect
                       aria-label={t("hasAttachmentValue")}
-                      size="xs"
+                      size="sm"
                       className="w-24"
                       value={cond.value}
                       onChange={(val) =>
@@ -399,7 +418,7 @@ export function SectionFiltersRules() {
                 <div key={idx} className="flex flex-wrap gap-2 items-center">
                   <ZinqSelect
                     aria-label={t("ruleAction")}
-                    size="xs"
+                    size="sm"
                     className="min-w-[140px]"
                     value={act.type}
                     onChange={(val) => {
@@ -423,14 +442,15 @@ export function SectionFiltersRules() {
                     options={Object.entries(ACTION_LABELS).map(([k, lbl]) => ({
                       value: k,
                       label: lbl,
+                      icon: ACTION_ICONS[k as RuleAction["type"]],
                     }))}
                   />
 
                   {act.type === "move_folder" && (
                     <ZinqSelect
                       aria-label={t("targetFolder")}
-                      size="xs"
-                      className="w-28"
+                      size="sm"
+                      className="min-w-[130px]"
                       value={act.value || "archive"}
                       onChange={(val) =>
                         setActions((prev) =>
@@ -440,10 +460,10 @@ export function SectionFiltersRules() {
                         )
                       }
                       options={[
-                        { value: "archive", label: t("archive") },
-                        { value: "inbox", label: t("inbox") },
-                        { value: "spam", label: t("spam") },
-                        { value: "trash", label: t("trash") },
+                        { value: "archive", label: t("archive"), icon: <Archive strokeWidth={1.75} /> },
+                        { value: "inbox", label: t("inbox"), icon: <Inbox strokeWidth={1.75} /> },
+                        { value: "spam", label: t("spam"), icon: <AlertOctagon strokeWidth={1.75} /> },
+                        { value: "trash", label: t("trash"), icon: <Trash2 strokeWidth={1.75} /> },
                       ]}
                     />
                   )}
@@ -451,7 +471,7 @@ export function SectionFiltersRules() {
                   {act.type === "apply_label" && (
                     <ZinqSelect
                       aria-label={t("targetLabel")}
-                      size="xs"
+                      size="sm"
                       className="min-w-[130px]"
                       value={act.value || ""}
                       onChange={(val) =>
@@ -464,6 +484,7 @@ export function SectionFiltersRules() {
                       options={labels.map((l) => ({
                         value: l.id,
                         label: l.name,
+                        icon: <span style={{ backgroundColor: getLabelDotColor(l.color) }} className="h-2.5 w-2.5 rounded-full" />,
                       }))}
                     />
                   )}

@@ -152,8 +152,7 @@ function LanguageMenu({
       {open && (
         <div
           role="listbox"
-          style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
-          className="absolute left-0 top-full z-50 mt-1.5 w-52 max-h-72 overflow-y-auto rounded-lg border p-1 shadow-[0_8px_24px_rgba(17,24,39,0.12)]"
+          className="zq-menu zinq-popover absolute left-0 top-full z-50 mt-1.5 w-56 max-h-72 overflow-y-auto"
         >
           <div className="px-2.5 pb-1 pt-0.5 text-[12px] font-medium text-[var(--env-muted)]">
             Translate to
@@ -170,10 +169,10 @@ function LanguageMenu({
                   setOpen(false);
                   onPick(l.code);
                 }}
-                className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                className="zq-menu-item justify-between"
               >
                 {l.name}
-                {l.code === value && <Check className="h-3.5 w-3.5 text-[var(--env-accent)]" />}
+                {l.code === value && <Check strokeWidth={2.25} className="h-3.5 w-3.5" />}
               </button>
             ))}
         </div>

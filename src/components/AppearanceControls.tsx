@@ -12,6 +12,7 @@ import {
   type StarlightMode,
   type StarlightPalette,
 } from "@/lib/themes";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 export const STARLIGHT_MODES: Array<{ id: StarlightMode; label: string }> = [
   { id: "light", label: "Light" },
@@ -234,12 +235,17 @@ export function AppearanceControls({
 
       <div>
         <label htmlFor="zinq-motion" className="mb-2 block text-[13px] font-medium text-[var(--sl-muted-fg)]">Motion</label>
-        <select id="zinq-motion" value={motion} onChange={(event) => onChangeMotion(event.target.value as MotionPreference)}
-          className="h-10 w-full rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-sm text-[var(--env-text)] zinq-input-focus">
-          <option value="system">Follow device preference</option>
-          <option value="subtle">Subtle</option>
-          <option value="off">Off</option>
-        </select>
+        <ZinqSelect
+          id="zinq-motion"
+          size="field"
+          value={motion}
+          onChange={(v) => onChangeMotion(v as MotionPreference)}
+          options={[
+            { value: "system", label: "Follow device preference" },
+            { value: "subtle", label: "Subtle" },
+            { value: "off", label: "Off" },
+          ]}
+        />
         <p className="mt-2 text-xs leading-5 text-[var(--sl-muted-fg)]">{motion === "off" ? "No sliding, scaling or decorative animation. Status indicators remain visible." : motion === "subtle" ? "Brief, gentle transitions. No bouncing or animated backgrounds." : "Respects your device’s reduced-motion setting."}</p>
       </div>
     </div>

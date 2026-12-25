@@ -294,9 +294,9 @@ export function SectionAddresses({
                 />
                 <ZinqSelect
                   aria-label={t("aliasDomain")}
-                  size="xs"
+                  size="sm"
                   align="right"
-                  className="w-36"
+                  className="w-40"
                   value={aliasDomain}
                   onChange={setAliasDomain}
                   options={[
@@ -369,14 +369,15 @@ export function SectionAddresses({
         <SettingRow label={t("defaultFromAddress")} htmlFor="default-from-select">
           <ZinqSelect
             id="default-from-select"
-            size="xs"
+            size="sm"
             align="right"
-            className="min-w-[210px]"
+            className="w-full sm:w-72"
             value={defaultFrom}
             onChange={(v) => onChange({ defaultFromAddress: v })}
             options={addresses.map((a) => ({
               value: a.address,
-              label: `${a.address} (${a.label})`,
+              label: a.address,
+              description: a.label,
             }))}
           />
         </SettingRow>

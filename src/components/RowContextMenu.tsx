@@ -102,11 +102,8 @@ export function RowContextMenu({
       style={{
         left: pos.left,
         top: pos.top,
-        backgroundColor: "var(--env-card-bg)",
-        boxShadow: "var(--sl-shadow-float)",
-        borderColor: "var(--env-card-border)",
       }}
-      className="zinq-popover fixed z-[80] min-w-[220px] max-w-[280px] rounded-xl border p-1 text-[13px]"
+      className="zinq-popover fixed z-[80] min-w-[220px] max-w-[280px] zq-menu text-[13px]"
     >
       {children ? (
         <div className="relative">{children}</div>
@@ -123,7 +120,7 @@ export function RowContextMenu({
                   item.onSelect();
                   if (!item.keepOpen) onClose();
                 }}
-                className={`w-full h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-left cursor-pointer outline-none focus-visible:bg-[var(--env-row-hover)] hover:bg-[var(--env-row-hover)] ${
+                className={`zq-menu-item outline-none focus-visible:bg-[var(--env-row-hover)] ${
                   item.danger ? "text-red-600 dark:text-red-400" : ""
                 }`}
               >

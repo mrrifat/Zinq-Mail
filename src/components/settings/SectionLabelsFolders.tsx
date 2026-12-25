@@ -32,6 +32,7 @@ import {
   Notice,
 } from "./SettingsUi";
 import { requestFailed, sendRequest } from "@/lib/client-request";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 interface LabelItem {
   id: string;
@@ -384,17 +385,19 @@ export function SectionLabelsFolders({
                 className={`${fieldClass} flex-1 min-w-[180px]`}
               />
               {rootLabels.length > 0 && (
-                <select
-                  value={newParent}
-                  onChange={(e) => setNewParent(e.target.value)}
+                <ZinqSelect
                   aria-label={t("nestUnderLabel")}
-                  className={`${fieldClass}`}
-                >
-                  <option value="">{t("topLevelLabel")}</option>
-                  {rootLabels.map((r) => (
-                    <option key={r.id} value={r.name}>{t("nestUnderName", { name: r.name })}</option>
-                  ))}
-                </select>
+                  value={newParent}
+                  onChange={setNewParent}
+                  options={[
+                    { value: "", label: t("topLevelLabel") },
+                    ...rootLabels.map((r) => ({
+                      value: r.name,
+                      label: t("nestUnderName", { name: r.name }),
+                      icon: <span style={{ backgroundColor: getLabelDotColor(r.color) }} className="h-2.5 w-2.5 rounded-full" />,
+                    })),
+                  ]}
+                />
               )}
               <button
                 type="submit"

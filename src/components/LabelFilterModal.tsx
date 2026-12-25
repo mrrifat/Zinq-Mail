@@ -5,6 +5,8 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import type { LabelItem } from "@/lib/types";
 import { sendRequest } from "@/lib/client-request";
+import { ZinqSelect } from "@/components/ZinqSelect";
+import { getLabelDotColor } from "@/lib/labels/palette";
 
 export function LabelFilterModal({
   initialFrom,
@@ -197,22 +199,17 @@ export function LabelFilterModal({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-[var(--env-muted)]">{t("applyLabel")}</label>
-            <select
+            <label htmlFor="label-filter-label" className="block text-xs font-medium text-[var(--env-muted)]">{t("applyLabel")}</label>
+            <ZinqSelect
+              id="label-filter-label"
               value={labelId}
-              onChange={(e) => setLabelId(e.target.value)}
-              style={{
-                backgroundColor: "var(--env-canvas-bg)",
-                borderColor: "var(--env-card-border)",
-              }}
-              className="w-full h-9 rounded-md border px-2.5 text-[13px]"
-            >
-              {labels.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
+              onChange={setLabelId}
+              options={labels.map((l) => ({
+                value: l.id,
+                label: l.name,
+                icon: <span style={{ backgroundColor: getLabelDotColor(l.color) }} className="h-2.5 w-2.5 rounded-full" />,
+              }))}
+            />
           </div>
 
           <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">

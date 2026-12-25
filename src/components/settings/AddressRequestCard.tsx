@@ -98,7 +98,7 @@ export function AddressRequestCard() {
           />
           <ZinqSelect
             aria-label={t("domain")}
-            size="xs"
+            size="sm"
             align="right"
             className="w-44"
             value={domainId}

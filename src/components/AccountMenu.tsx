@@ -17,7 +17,7 @@ interface OtherAccount {
 }
 
 const ITEM =
-  "w-full px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 hover:bg-[var(--env-row-hover)] transition cursor-pointer text-left";
+  "zq-menu-item [&>svg]:size-4 [&>svg]:text-[var(--env-muted)]";
 
 /** The avatar at the top right and the account menu it opens. The same on the inbox, Settings and Admin. */
 export function AccountMenu({
@@ -147,8 +147,7 @@ export function AccountMenu({
         <>
           <div className="fixed inset-0 z-40" onClick={() => onOpenChange(false)} />
           <div
-            style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
-            className="zinq-popover origin-top-right absolute right-0 top-full mt-1.5 w-72 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-2 z-50 space-y-1 text-[var(--env-text)]"
+            className="zq-menu zinq-popover origin-top-right absolute right-0 top-full mt-1.5 w-72 max-h-[calc(100dvh-5rem)] overflow-y-auto z-50 space-y-0.5"
           >
             <div className="px-3 py-2.5 border-b border-[var(--env-card-border)] flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -249,7 +248,7 @@ export function AccountMenu({
             <button
               type="button"
               onClick={() => void signOut()}
-              className="w-full px-3 py-2 rounded-xl text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2.5 hover:bg-red-50 dark:hover:bg-red-500/10 transition cursor-pointer text-left"
+              className="zq-menu-item text-red-600 dark:text-red-400 [&>svg]:size-4"
             >
               <LogOut className="h-3.5 w-3.5" />
               {t("signOut")}

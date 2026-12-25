@@ -2800,7 +2800,7 @@ export function WebmailApp({
                 <div className="fixed inset-0 z-40" onClick={() => setAppsOpen(false)} />
                 <div
                   style={{ backgroundColor: "var(--env-card-bg)", borderColor: "var(--env-card-border)" }}
-                  className="zinq-popover origin-top-left absolute left-0 top-full mt-1.5 w-64 rounded-xl border shadow-xl p-2 z-50 text-[#11151B] dark:text-[#EEF1EA]"
+                  className="zinq-popover origin-top-left absolute left-0 top-full mt-1.5 w-64 zq-menu z-50"
                   role="menu"
                 >
                   <div className="px-2 pt-1 pb-2 text-[11px] font-semibold tracking-wide text-[var(--env-muted)]">{t("zinqSuite")}</div>
@@ -3908,7 +3908,7 @@ export function WebmailApp({
                                 backgroundColor: "var(--env-card-bg)",
                                 borderColor: "var(--env-card-border)",
                               }}
-                              className="absolute left-0 top-full mt-1 w-44 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50"
+                              className="zq-menu zinq-popover absolute left-0 top-full mt-1.5 w-52 z-50"
                               role="menu"
                             >
                               {(
@@ -3923,14 +3923,13 @@ export function WebmailApp({
                                 <button
                                   key={key}
                                   type="button"
-                                  role="menuitem"
+                                  role="menuitemradio"
+                                  aria-checked={listFilter === key}
                                   onClick={() => {
                                     setListFilter(key);
                                     setFilterMenuOpen(false);
                                   }}
-                                  className={`w-full h-8 px-2.5 rounded-md text-[13px] text-left flex items-center justify-between hover:bg-[var(--env-row-hover)] cursor-pointer ${
-                                    listFilter === key ? "font-semibold text-[var(--env-accent-ink)]" : ""
-                                  }`}
+                                  className="zq-menu-item justify-between"
                                 >
                                   <span>{label}</span>
                                   {listFilter === key && <Check className="h-3.5 w-3.5" />}
@@ -5171,7 +5170,7 @@ export function WebmailApp({
                                 backgroundColor: "var(--env-card-bg)",
                                 borderColor: "var(--env-card-border)",
                               }}
-                              className="absolute right-0 top-full mt-1 w-64 max-h-[75vh] overflow-y-auto rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50 text-[13px]"
+                              className="zq-menu zinq-popover absolute right-0 top-full mt-1.5 w-64 max-h-[75vh] overflow-y-auto z-50 text-[13px]"
                               role="menu"
                             >
                               <button
@@ -5181,7 +5180,7 @@ export function WebmailApp({
                                   setMoreMenuOpen(false);
                                   void patchMessage(detail.message.id, { isRead: false }, t("markedAsUnread"));
                                 }}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                className="zq-menu-item"
                               >
                                 <MailOpen className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>{t("markAsUnread")}</span>
@@ -5194,7 +5193,7 @@ export function WebmailApp({
                                     setMoreMenuOpen(false);
                                     void togglePinned(detail.message.thread_id || detail.message.id);
                                   }}
-                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                  className="zq-menu-item"
                                 >
                                   {pinnedThreadIds.includes(detail.message.thread_id || detail.message.id) ? (
                                     <PinOff className="h-4 w-4 text-[var(--env-muted)]" />
@@ -5216,7 +5215,7 @@ export function WebmailApp({
                                     setMoreMenuOpen(false);
                                     void addTaskFromMessage(detail.message.id, detail.message.subject);
                                   }}
-                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                  className="zq-menu-item"
                                 >
                                   <ListTodo className="h-4 w-4 text-[var(--env-muted)]" />
                                   <span>{t("addToTasks")}</span>
@@ -5230,7 +5229,7 @@ export function WebmailApp({
                                     setMoreMenuOpen(false);
                                     void toggleMuted(detail.message.thread_id || detail.message.id);
                                   }}
-                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                  className="zq-menu-item"
                                 >
                                   <BellOff className="h-4 w-4 text-[var(--env-muted)]" />
                                   <span>
@@ -5247,7 +5246,7 @@ export function WebmailApp({
                                   setMoreMenuOpen(false);
                                   window.dispatchEvent(new CustomEvent(TRANSLATE_EVENT, { detail: detail.message.id }));
                                 }}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                className="zq-menu-item"
                               >
                                 <Languages className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>{t("translateMessage")}</span>
@@ -5259,7 +5258,7 @@ export function WebmailApp({
                                   setMoreMenuOpen(false);
                                   setTimeout(() => window.print(), 50);
                                 }}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                className="zq-menu-item"
                               >
                                 <Printer className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>{t("print")}</span>
@@ -5270,7 +5269,7 @@ export function WebmailApp({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() => setMoreMenuOpen(false)}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                className="zq-menu-item"
                               >
                                 <Code2 className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>{t("showOriginal")}</span>
@@ -5279,7 +5278,7 @@ export function WebmailApp({
                                 role="menuitem"
                                 href={`/api/messages/${detail.message.id}/raw?download=1`}
                                 onClick={() => setMoreMenuOpen(false)}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                className="zq-menu-item"
                               >
                                 <Download className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>{t("downloadAsEml")}</span>
@@ -5298,7 +5297,7 @@ export function WebmailApp({
                                         setMoreMenuOpen(false);
                                         void blockSender(detail.message, "block");
                                       }}
-                                      className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                      className="zq-menu-item"
                                     >
                                       <Ban className="h-4 w-4 text-[var(--env-muted)]" />
                                       <span className="truncate">{t("block")}{" "}{detail.message.from_name || detail.message.from_email}</span>
@@ -5310,7 +5309,7 @@ export function WebmailApp({
                                         setMoreMenuOpen(false);
                                         void blockSender(detail.message, "phishing");
                                       }}
-                                      className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                      className="zq-menu-item"
                                     >
                                       <ShieldAlert className="h-4 w-4 text-[var(--env-muted)]" />
                                       <span>{t("reportPhishing")}</span>
@@ -5325,7 +5324,7 @@ export function WebmailApp({
                                     setMoreMenuOpen(false);
                                     void moveRowsTo([detail.message.id], "spam", t("movedToSpam"));
                                   }}
-                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                  className="zq-menu-item"
                                 >
                                   <AlertOctagon className="h-4 w-4 text-[var(--env-muted)]" />
                                   <span>{t("reportSpam")}</span>
@@ -5338,7 +5337,7 @@ export function WebmailApp({
                                     setMoreMenuOpen(false);
                                     void moveRowsTo([detail.message.id], "inbox", t("movedToInbox"));
                                   }}
-                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                  className="zq-menu-item"
                                 >
                                   <Inbox className="h-4 w-4 text-[var(--env-muted)]" />
                                   <span>{t("notSpam")}</span>
@@ -5359,7 +5358,7 @@ export function WebmailApp({
                                           setMoreMenuOpen(false);
                                           void setRowsPile([detail.message.id], pile === p ? null : p);
                                         }}
-                                        className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                        className="zq-menu-item"
                                       >
                                         {p === "reply_later" ? (
                                           <Reply className="h-4 w-4 text-[var(--env-muted)]" />
@@ -5392,7 +5391,7 @@ export function WebmailApp({
                                         setMoreMenuOpen(false);
                                         void setFollowUp(detail.message.id, days);
                                       }}
-                                      className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                      className="zq-menu-item"
                                     >
                                       <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
                                       <span>{t("inDaysDays", { days: days })}</span>
@@ -5411,7 +5410,7 @@ export function WebmailApp({
                                     setMoreMenuOpen(false);
                                     void handleSnooze(detail.message.id, choice.at);
                                   }}
-                                  className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                  className="zq-menu-item"
                                 >
                                   <Clock className="h-4 w-4 text-[var(--env-muted)]" />
                                   <span className="flex-1">{t(SNOOZE_NAMES[choice.id])}</span>
@@ -5431,7 +5430,7 @@ export function WebmailApp({
                                     value: toInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
                                   });
                                 }}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                className="zq-menu-item"
                               >
                                 <CalendarClock className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>{t("pickDateAndTime")}</span>
@@ -5446,7 +5445,7 @@ export function WebmailApp({
                                     snoozeChoices().find((c) => c.id === "tomorrow")!.at
                                   );
                                 }}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                className="zq-menu-item"
                               >
                                 <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>{t("remindMeTomorrow")}</span>
@@ -5462,7 +5461,7 @@ export function WebmailApp({
                                     value: toInputValue(snoozeChoices().find((c) => c.id === "tomorrow")!.at),
                                   });
                                 }}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                className="zq-menu-item"
                               >
                                 <BellRing className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>{t("remindMeAtADate")}</span>
@@ -5475,7 +5474,7 @@ export function WebmailApp({
                                   setMoreMenuOpen(false);
                                   setFilterModalMsg(detail.message);
                                 }}
-                                className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                className="zq-menu-item"
                               >
                                 <Filter className="h-4 w-4 text-[var(--env-muted)]" />
                                 <span>{t("labelMessagesLikeThis")}</span>
@@ -5499,7 +5498,7 @@ export function WebmailApp({
                                             has ? { removeLabelId: l.id } : { addLabelId: l.id }
                                           )
                                         }
-                                        className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                        className="zq-menu-item"
                                       >
                                         <span style={{ backgroundColor: getLabelDotColor(l.color) }} className="h-2 w-2 rounded-full shrink-0" />
                                         <span className="flex-1 truncate">{l.name}</span>
@@ -5528,7 +5527,7 @@ export function WebmailApp({
                                             has ? { removeOrgLabelId: l.id } : { addOrgLabelId: l.id }
                                           )
                                         }
-                                        className="w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 hover:bg-[var(--env-row-hover)] cursor-pointer"
+                                        className="zq-menu-item"
                                       >
                                         <span style={{ backgroundColor: getLabelDotColor(l.color) }} className="h-2 w-2 rounded-full shrink-0" />
                                         <span className="flex-1 truncate">{l.name}</span>

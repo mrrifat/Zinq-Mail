@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { eventLabel, formatEventTime, isWarningEvent } from "./settings/SecurityExtras";
 import { sendRequest } from "@/lib/client-request";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 interface OrgSecurityData {
   policy: { require2fa: boolean; ipAllowlist: string[] };
@@ -180,19 +181,17 @@ export function OrgSecurityPanel({ onNotify }: { onNotify: (msg: string) => void
             <label htmlFor="org-password-min" className="block text-xs font-medium text-[var(--env-muted)] mb-1.5">
               Minimum length
             </label>
-            <select
+            <ZinqSelect
               id="org-password-min"
+              size="field"
+              className="w-52"
               value={pwMin}
-              onChange={(e) => setPwMin(e.target.value)}
-              className="h-10 w-48 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 text-[13px] zinq-input-focus"
-            >
-              <option value="0">No organisation rule</option>
-              {[8, 10, 12, 14, 16, 20].map((n) => (
-                <option key={n} value={n}>
-                  {n} characters
-                </option>
-              ))}
-            </select>
+              onChange={setPwMin}
+              options={[
+                { value: "0", label: "No organisation rule" },
+                ...[8, 10, 12, 14, 16, 20].map((n) => ({ value: String(n), label: `${n} characters` })),
+              ]}
+            />
           </div>
           <label className="flex h-10 cursor-pointer items-center gap-2.5 text-[13px]">
             <input

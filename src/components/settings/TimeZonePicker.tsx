@@ -87,7 +87,7 @@ export function TimeZonePicker({ id, value, onChange }: { id: string; value: str
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => (open ? setOpen(false) : openList())}
-        className={`${fieldClass} flex w-full cursor-pointer items-center justify-between gap-2 text-left`}
+        className="zq-select flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg bg-[var(--env-canvas-bg)] px-3 py-1.5 text-left text-sm sm:min-h-9"
       >
         <span className="truncate">
           {current ? chosen.city : t("sameAsThisDevice")}
@@ -100,7 +100,7 @@ export function TimeZonePicker({ id, value, onChange }: { id: string; value: str
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1.5 w-full rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-1.5 sl-shadow-float">
+        <div className="zq-menu zinq-popover absolute right-0 top-full z-50 mt-1.5 w-full">
           <input
             autoFocus
             type="text"
@@ -134,14 +134,15 @@ export function TimeZonePicker({ id, value, onChange }: { id: string; value: str
                   if (i !== active) setActive(i);
                 }}
                 onClick={() => choose(z.id)}
-                className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left ${i === active ? "bg-[var(--env-row-hover)]" : ""}`}
+                data-active={i === active || undefined}
+                className="zq-menu-item"
               >
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-[13px] text-[var(--env-text)] ${z.id === current ? "font-medium" : ""}`}>{z.city}</span>
-                  <span className="block truncate text-xs text-[var(--env-muted)]">{z.name}</span>
+                  <span className="block truncate">{z.city}</span>
+                  <span className="zq-menu-note truncate">{z.name}</span>
                 </span>
                 <span className="shrink-0 text-xs tabular-nums text-[var(--env-muted)]">{z.offset}</span>
-                {z.id === current && <Check strokeWidth={2} className="size-3.5 shrink-0 text-[var(--env-text)]" />}
+                {z.id === current && <Check strokeWidth={2.25} className="size-3.5 shrink-0" />}
               </button>
             ))}
           </div>

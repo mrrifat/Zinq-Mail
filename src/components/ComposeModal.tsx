@@ -1064,7 +1064,8 @@ export function ComposeModal({
                   onChange={handleFromChange}
                   options={addresses.map((a) => ({
                     value: a.address,
-                    label: `${a.address} (${a.label})`,
+                    label: a.address,
+                    description: a.label,
                   }))}
                 />
               ) : (
@@ -1323,18 +1324,21 @@ export function ComposeModal({
                   aria-label={t("protectHint")}
                   className="h-8 flex-1 min-w-[8rem] rounded-md border border-[var(--env-card-border)] bg-transparent px-2 zinq-input-focus"
                 />
-                <label className="inline-flex items-center gap-1 text-[var(--env-muted)]">
+                <span className="inline-flex items-center gap-1.5 text-[var(--env-muted)]">
                   {t("protectDays")}
-                  <select
-                    value={protectDays}
-                    onChange={(e) => setProtectDays(Number(e.target.value) as 1 | 7 | 30)}
-                    className="h-8 rounded-md border border-[var(--env-card-border)] bg-transparent px-1 text-current"
-                  >
-                    <option value={1}>{t("days1")}</option>
-                    <option value={7}>{t("days7")}</option>
-                    <option value={30}>{t("days30")}</option>
-                  </select>
-                </label>
+                  <ZinqSelect
+                    aria-label={t("protectDays")}
+                    size="xs"
+                    align="right"
+                    value={String(protectDays)}
+                    onChange={(v) => setProtectDays(Number(v) as 1 | 7 | 30)}
+                    options={[
+                      { value: "1", label: t("days1") },
+                      { value: "7", label: t("days7") },
+                      { value: "30", label: t("days30") },
+                    ]}
+                  />
+                </span>
               </div>
               <div className="text-[var(--env-muted)]">{t("protectNote")}</div>
             </div>
@@ -1431,32 +1435,34 @@ export function ComposeModal({
                       <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
                     </button>
                   ))}
-                  <select
+                  <ZinqSelect
                     aria-label={t("font")}
-                    title={t("font")}
+                    size="mini"
+                    className="shrink-0"
                     value=""
-                    onChange={(e) => e.target.value && editorRef.current?.style("font", e.target.value)}
-                    className="shrink-0 h-7 rounded-lg border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
-                  >
-                    <option value="">{t("font")}</option>
-                    <option value="Arial, Helvetica, sans-serif">{t("sans")}</option>
-                    <option value="Georgia, 'Times New Roman', serif">{t("serif")}</option>
-                    <option value="Verdana, Geneva, sans-serif">{t("wide")}</option>
-                    <option value="'Courier New', Courier, monospace">{t("mono")}</option>
-                  </select>
-                  <select
+                    placeholder={t("font")}
+                    onChange={(v) => editorRef.current?.style("font", v)}
+                    options={[
+                      ["Arial, Helvetica, sans-serif", t("sans")],
+                      ["Georgia, 'Times New Roman', serif", t("serif")],
+                      ["Verdana, Geneva, sans-serif", t("wide")],
+                      ["'Courier New', Courier, monospace", t("mono")],
+                    ].map(([font, label]) => ({ value: font, label, labelStyle: { fontFamily: font } }))}
+                  />
+                  <ZinqSelect
                     aria-label={t("textSize")}
-                    title={t("textSize")}
+                    size="mini"
+                    className="shrink-0"
                     value=""
-                    onChange={(e) => e.target.value && editorRef.current?.style("size", e.target.value)}
-                    className="shrink-0 h-7 rounded-lg border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
-                  >
-                    <option value="">{t("textSize")}</option>
-                    <option value="2">{t("sizeSmall")}</option>
-                    <option value="3">{t("sizeNormal")}</option>
-                    <option value="5">{t("sizeLarge")}</option>
-                    <option value="6">{t("sizeHuge")}</option>
-                  </select>
+                    placeholder={t("textSize")}
+                    onChange={(v) => editorRef.current?.style("size", v)}
+                    options={[
+                      { value: "2", label: t("sizeSmall"), labelStyle: { fontSize: 12 } },
+                      { value: "3", label: t("sizeNormal"), labelStyle: { fontSize: 14 } },
+                      { value: "5", label: t("sizeLarge"), labelStyle: { fontSize: 18 } },
+                      { value: "6", label: t("sizeHuge"), labelStyle: { fontSize: 24 } },
+                    ]}
+                  />
                   {(
                     [
                       ["color", Palette, "textColor"],
@@ -1489,20 +1495,20 @@ export function ComposeModal({
                 <CalendarPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
               {signatures.length > 0 && !signatureLocked && (
-                <select
+                <ZinqSelect
                   aria-label={t("signature")}
-                  title={t("signature")}
+                  size="mini"
+                  className="shrink-0 max-w-[9rem]"
                   value={activeSignatureId}
-                  onChange={(e) => chooseSignature(e.target.value)}
-                  className="shrink-0 h-7 max-w-[9rem] rounded-lg border border-[var(--env-card-border)] bg-transparent px-1 text-[12px] text-[var(--env-muted)] cursor-pointer"
-                >
-                  <option value="">{t("noSignature")}</option>
-                  {signatures.map((sig) => (
-                    <option key={sig.id} value={sig.id}>
-                      {sig.content.trim().split("\n")[0].slice(0, 40) || t("signature")}
-                    </option>
-                  ))}
-                </select>
+                  onChange={chooseSignature}
+                  options={[
+                    { value: "", label: t("noSignature") },
+                    ...signatures.map((sig) => ({
+                      value: sig.id,
+                      label: sig.content.trim().split("\n")[0].slice(0, 40) || t("signature"),
+                    })),
+                  ]}
+                />
               )}
               <button
                 type="button"
@@ -1625,7 +1631,7 @@ export function ComposeModal({
                       backgroundColor: "var(--env-card-bg)",
                       borderColor: "var(--env-card-border)",
                     }}
-                    className="absolute left-0 bottom-full mb-2 w-64 rounded-lg border sl-shadow-float p-2 z-50 space-y-1"
+                    className="zq-menu zinq-popover absolute left-0 bottom-full mb-2 w-64 z-50 space-y-1"
                   >
                     {initial?.threadId && onArchiveThread && (
                       <button
@@ -1634,7 +1640,7 @@ export function ComposeModal({
                           archiveAfterRef.current = true;
                           void handleSubmit(false);
                         }}
-                        className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer flex items-center gap-1.5"
+                        className="zq-menu-item"
                       >
                         <Archive className="h-3.5 w-3.5 text-[var(--env-muted)]" strokeWidth={1.75} />
                         {t("sendAndArchive")}
@@ -1649,7 +1655,7 @@ export function ComposeModal({
                       <button
                         type="button"
                         onClick={() => sendNow(theirMorning.toISOString())}
-                        className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        className="zq-menu-item !flex-col !items-start !gap-0"
                       >
                         <span className="flex items-center gap-1.5">
                           <Globe className="h-3.5 w-3.5 text-[var(--env-muted)]" />{t("theirMorning900Am")}</span>
@@ -1663,7 +1669,7 @@ export function ComposeModal({
                         key={preset.label}
                         type="button"
                         onClick={() => sendNow(preset.iso)}
-                        className="w-full text-left px-2.5 py-1.5 rounded-md text-[13px] hover:bg-[var(--env-row-hover)] cursor-pointer"
+                        className="zq-menu-item"
                       >
                         {preset.label}
                       </button>
@@ -1821,7 +1827,7 @@ export function ComposeModal({
                       backgroundColor: "var(--env-card-bg)",
                       borderColor: "var(--env-card-border)",
                     }}
-                    className="absolute left-0 bottom-full mb-2 w-72 rounded-lg border sl-shadow-float p-2 z-50 space-y-1.5"
+                    className="zq-menu zinq-popover absolute left-0 bottom-full mb-2 w-72 z-50 space-y-1.5"
                   >
                     {selectedSharedAddress && (
                       <>

@@ -1268,10 +1268,10 @@ export default function SuperAdminPage() {
                         )
                       }
                       options={[
-                        { value: "support", label: "Support (Read-only)" },
-                        { value: "trust_safety", label: "Trust & safety (Abuse + suspend)" },
-                        { value: "billing_ops", label: "Billing ops (Plans + alerts)" },
-                        { value: "ops_monitor", label: "Ops monitor (IPs + queue + errors)" },
+                        { value: "support", label: "Support", description: "Read-only" },
+                        { value: "trust_safety", label: "Trust & safety", description: "Abuse + suspend" },
+                        { value: "billing_ops", label: "Billing ops", description: "Plans + alerts" },
+                        { value: "ops_monitor", label: "Ops monitor", description: "IPs + queue + errors" },
                       ]}
                     />
                     <button

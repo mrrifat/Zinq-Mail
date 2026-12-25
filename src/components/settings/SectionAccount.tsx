@@ -263,14 +263,15 @@ export function SectionAccount({
         >
           <ZinqSelect
             id="account-language"
-            size="xs"
+            size="sm"
             align="right"
-            className="min-w-[180px]"
+            className="w-full sm:w-72"
             value={prefs.language}
             onChange={(v) => onPrefsChange({ language: v as Locale })}
             options={LOCALES.map((l) => ({
               value: l.code,
-              label: l.code === "en" ? l.label : `${l.label} (${l.name})`,
+              label: l.label,
+              description: l.code === "en" ? undefined : l.name,
             }))}
           />
         </SettingRow>
@@ -278,9 +279,9 @@ export function SectionAccount({
         <SettingRow label={t("dateFormat")} htmlFor="account-date-format">
           <ZinqSelect
             id="account-date-format"
-            size="xs"
+            size="sm"
             align="right"
-            className="min-w-[180px]"
+            className="w-full sm:w-72"
             value={prefs.dateFormat}
             onChange={(v) => onPrefsChange({ dateFormat: v as UserPreferences["dateFormat"] })}
             options={[

@@ -16,6 +16,7 @@ import {
   inputCls,
   postJson,
 } from "./ui";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 interface Block {
   id: string;
@@ -513,49 +514,51 @@ export function FreeControlsPanel({
                     aria-label="Filter free users"
                   />
                 </div>
-                <select
-                  value={domainFilter}
-                  onChange={(e) => {
-                    setDomainFilter(e.target.value);
-                    setOffset(0);
-                  }}
-                  className={inputCls}
+                <ZinqSelect
                   aria-label="Filter by domain"
-                >
-                  <option value="all">All domains</option>
-                  {userDomains.map((dom) => (
-                    <option key={dom} value={dom}>
-                      @{dom}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={tierFilter}
-                  onChange={(e) => {
-                    setTierFilter(e.target.value as "all" | "free" | "personal");
+                  size="field"
+                  className="min-w-[130px]"
+                  value={domainFilter}
+                  onChange={(v) => {
+                    setDomainFilter(v);
                     setOffset(0);
                   }}
-                  className={inputCls}
+                  options={[
+                    { value: "all", label: "All domains" },
+                    ...userDomains.map((dom) => ({ value: dom, label: `@${dom}` })),
+                  ]}
+                />
+                <ZinqSelect
                   aria-label="Filter by tier"
-                >
-                  <option value="all">All tiers</option>
-                  <option value="free">Free</option>
-                  <option value="personal">Personal</option>
-                </select>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value as "all" | "active" | "suspended" | "deleting");
+                  size="field"
+                  className="min-w-[130px]"
+                  value={tierFilter}
+                  onChange={(v) => {
+                    setTierFilter(v as "all" | "free" | "personal");
                     setOffset(0);
                   }}
-                  className={inputCls}
+                  options={[
+                    { value: "all", label: "All tiers" },
+                    { value: "free", label: "Free" },
+                    { value: "personal", label: "Personal" },
+                  ]}
+                />
+                <ZinqSelect
                   aria-label="Filter by status"
-                >
-                  <option value="all">All statuses</option>
-                  <option value="active">Active</option>
-                  <option value="suspended">Suspended</option>
-                  <option value="deleting">Deleting</option>
-                </select>
+                  size="field"
+                  className="min-w-[130px]"
+                  value={statusFilter}
+                  onChange={(v) => {
+                    setStatusFilter(v as "all" | "active" | "suspended" | "deleting");
+                    setOffset(0);
+                  }}
+                  options={[
+                    { value: "all", label: "All statuses" },
+                    { value: "active", label: "Active" },
+                    { value: "suspended", label: "Suspended" },
+                    { value: "deleting", label: "Deleting" },
+                  ]}
+                />
               </div>
 
               {userActionNotice && (
@@ -979,16 +982,17 @@ export function FreeControlsPanel({
                   }
                 }}
               >
-                <label className="block">
+                <div>
                   <span className="block text-[12.5px] font-medium mb-1">Type</span>
-                  <select value={kind} onChange={(e) => setKind(e.target.value as Block["kind"])} className={inputCls}>
-                    {(Object.keys(KIND_LABELS) as Block["kind"][]).map((k) => (
-                      <option key={k} value={k}>
-                        {KIND_LABELS[k]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  <ZinqSelect
+                    aria-label="Type"
+                    size="field"
+                    className="min-w-[150px]"
+                    value={kind}
+                    onChange={(v) => setKind(v as Block["kind"])}
+                    options={(Object.keys(KIND_LABELS) as Block["kind"][]).map((k) => ({ value: k, label: KIND_LABELS[k] }))}
+                  />
+                </div>
                 <label className="block">
                   <span className="block text-[12.5px] font-medium mb-1">Value</span>
                   <input

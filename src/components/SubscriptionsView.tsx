@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Ban, BellOff, Check, Inbox, Newspaper, Search } from "lucide-react";
 import { SenderAvatar } from "./SenderAvatar";
 import { sendRequest } from "@/lib/client-request";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 interface Subscription {
   sender: string;
@@ -139,15 +140,18 @@ export function SubscriptionsView({
             className="flex-1 min-w-0 bg-transparent text-[13px] outline-none"
           />
         </label>
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as "most" | "recent")}
+        <ZinqSelect
           aria-label={t("sort")}
-          className="h-9 px-2 rounded-lg border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[12.5px] cursor-pointer"
-        >
-          <option value="most">{t("mostMail")}</option>
-          <option value="recent">{t("mostRecent")}</option>
-        </select>
+          size="field"
+          align="right"
+          className="shrink-0"
+          value={sort}
+          onChange={(v) => setSort(v as "most" | "recent")}
+          options={[
+            { value: "most", label: t("mostMail") },
+            { value: "recent", label: t("mostRecent") },
+          ]}
+        />
       </div>
 
       {items === null ? (

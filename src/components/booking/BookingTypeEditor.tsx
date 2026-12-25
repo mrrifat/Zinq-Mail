@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 /** Google Meet or Zoom, as connected (or not) by this person. */
 export interface MeetingAppView {
@@ -117,13 +118,13 @@ export function BookingTypeEditor({
           <label htmlFor="bt-duration" className={labelCls}>
             Length
           </label>
-          <select id="bt-duration" value={form.durationMin} onChange={(e) => set({ durationMin: Number(e.target.value) })} className={`${fieldCls} w-full`}>
-            {durations.map((d) => (
-              <option key={d} value={d}>
-                {d} minutes
-              </option>
-            ))}
-          </select>
+          <ZinqSelect
+            id="bt-duration"
+            size="field"
+            value={String(form.durationMin)}
+            onChange={(v) => set({ durationMin: Number(v) })}
+            options={durations.map((d) => ({ value: String(d), label: `${d} minutes` }))}
+          />
         </div>
       </div>
 
@@ -166,13 +167,13 @@ export function BookingTypeEditor({
           <label htmlFor="bt-where" className={labelCls}>
             Where you meet
           </label>
-          <select id="bt-where" value={form.locationKind} onChange={(e) => set({ locationKind: e.target.value as BookingTypeView["locationKind"] })} className={`${fieldCls} w-full`}>
-            {places.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
-          </select>
+          <ZinqSelect
+            id="bt-where"
+            size="field"
+            value={form.locationKind}
+            onChange={(v) => set({ locationKind: v as BookingTypeView["locationKind"] })}
+            options={places.map((l) => ({ value: l.id, label: l.label }))}
+          />
         </div>
         {(form.locationKind === "video" || form.locationKind === "place" || form.locationKind === "custom") && (
           <div>

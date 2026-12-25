@@ -96,7 +96,7 @@ export function MovePicker({
         className={
           inline
             ? "w-60 text-[13px] text-[var(--env-text)]"
-            : `zinq-popover absolute ${align === "right" ? "right-0" : "left-0"} top-full mt-1 w-60 rounded-lg border shadow-[0_8px_24px_rgba(17,24,39,0.12)] p-1 z-50 text-[13px] text-[var(--env-text)]`
+            : `zinq-popover absolute ${align === "right" ? "right-0" : "left-0"} top-full mt-1 w-60 zq-menu z-50 text-[13px]`
         }
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -129,7 +129,7 @@ export function MovePicker({
           placeholder={mode === "move" ? t("findAFolderOrLabel") : t("findALabel")}
           aria-label={mode === "move" ? t("findAFolderOrLabel") : t("findALabel")}
           style={{ borderColor: "var(--env-card-border)" }}
-          className="mx-1 mb-1 w-[calc(100%-0.5rem)] h-8 px-2.5 rounded-md border bg-transparent text-[13px] focus:outline-none focus:ring-2 focus:ring-[var(--env-accent)]"
+          className="mx-1 mb-1 w-[calc(100%-0.5rem)] h-8 px-2.5 rounded-lg border bg-transparent text-[13px] zinq-input-focus"
         />
         <div className="max-h-64 overflow-y-auto" role="listbox">
           {items.length === 0 && (
@@ -151,12 +151,11 @@ export function MovePicker({
                 <button
                   type="button"
                   role="option"
-                  aria-selected={isActive}
+                  aria-selected={item.kind === "label" && Boolean(item.applied)}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(item)}
-                  className={`w-full h-8 px-2.5 rounded-md text-left flex items-center gap-2 cursor-pointer ${
-                    isActive ? "bg-[var(--env-row-hover)]" : ""
-                  }`}
+                  data-active={isActive || undefined}
+                  className="zq-menu-item"
                 >
                   {item.kind === "label" ? (
                     <span
@@ -168,7 +167,7 @@ export function MovePicker({
                   )}
                   <span className="flex-1 truncate">{item.label}</span>
                   {item.kind === "label" && item.applied && (
-                    <Check className="h-3.5 w-3.5 text-[var(--env-muted)]" />
+                    <Check strokeWidth={2.25} className="h-3.5 w-3.5" />
                   )}
                 </button>
               </div>

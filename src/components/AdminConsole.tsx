@@ -1497,7 +1497,7 @@ export function AdminConsole() {
                 />
                 <ZinqSelect
                   aria-label="Domain"
-                  size="sm"
+                  size="field"
                   align="right"
                   className="min-w-[140px]"
                   value={newDomainId}
@@ -1513,13 +1513,13 @@ export function AdminConsole() {
               <label className={labelCls}>Role</label>
               <ZinqSelect
                 aria-label="Role"
-                size="sm"
+                size="field"
                 value={newRole}
                 onChange={(v) => setNewRole(v as "member" | "admin" | "owner")}
                 options={[
-                  { value: "member", label: "Member: uses email" },
-                  { value: "admin", label: "Admin: manages people" },
-                  ...(actorRole === "owner" ? [{ value: "owner", label: "Owner: full control" }] : []),
+                  { value: "member", label: "Member", description: "Uses email" },
+                  { value: "admin", label: "Admin", description: "Manages people" },
+                  ...(actorRole === "owner" ? [{ value: "owner", label: "Owner", description: "Full control" }] : []),
                 ]}
               />
             </div>
@@ -1634,7 +1634,7 @@ export function AdminConsole() {
           </div>
           <ZinqSelect
             aria-label="Domain for bulk import"
-            size="sm"
+            size="field"
             className="max-w-xs"
             value={newDomainId}
             onChange={setNewDomainId}
@@ -2218,14 +2218,15 @@ export function AdminConsole() {
                       <label className={labelCls}>Catch-all</label>
                       <ZinqSelect
                         aria-label="Catch-all mailbox"
-                        size="sm"
+                        size="field"
                         value={d.catch_all_user_id || ""}
                         onChange={(v) => handleSetCatchAll(d.id, v)}
                         options={[
-                          { value: "", label: "Off: unknown addresses bounce" },
+                          { value: "", label: "Off", description: "Unknown addresses bounce" },
                           ...users.map((u) => ({
                             value: u.id,
-                            label: `Deliver unknown addresses to ${u.email}`,
+                            label: u.email,
+                            description: "Gets mail for unknown addresses",
                           })),
                         ]}
                       />
@@ -2302,7 +2303,7 @@ export function AdminConsole() {
                 <input required value={aliasLocal} onChange={(e) => setAliasLocal(e.target.value.toLowerCase())} placeholder="support" className={`${inputCls} rounded-r-none`} />
                 <ZinqSelect
                   aria-label="Alias domain"
-                  size="sm"
+                  size="field"
                   align="right"
                   className="min-w-[140px]"
                   value={aliasDomainId}
@@ -2508,7 +2509,7 @@ export function AdminConsole() {
                               <label className={labelCls}>Default assignee for new mail</label>
                               <ZinqSelect
                                 aria-label="Default assignee"
-                                size="sm"
+                                size="field"
                                 className="w-full"
                                 value={editSharedSettings.defaultAssigneeUserId}
                                 onChange={(val) =>
@@ -2610,7 +2611,7 @@ export function AdminConsole() {
                           <label className={labelCls}>Who can email this group</label>
                           <ZinqSelect
                             aria-label="Who can email this group"
-                            size="sm"
+                            size="field"
                             className="max-w-xs"
                             value={editGroupPermission}
                             onChange={(val) => setEditGroupPermission(val as "anyone" | "org_only")}
@@ -3228,12 +3229,12 @@ export function AdminConsole() {
                 <div className="pl-6">
                   <ZinqSelect
                     aria-label="Destination mailbox"
-                    size="sm"
+                    size="field"
                     value={offboardTargetUserId}
                     onChange={setOffboardTargetUserId}
                     options={users
                       .filter((x) => x.id !== offboardUser.id && x.status === "active")
-                      .map((x) => ({ value: x.id, label: `${x.name} (${x.email})` }))}
+                      .map((x) => ({ value: x.id, label: x.name || x.email, description: x.name ? x.email : undefined }))}
                   />
                 </div>
               )}

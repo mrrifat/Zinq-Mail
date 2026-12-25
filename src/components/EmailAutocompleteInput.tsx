@@ -232,7 +232,7 @@ export function EmailAutocompleteInput({
         <div
           // Keeps the cursor in the field while the list is scrolled with the mouse.
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-[var(--env-text)] shadow-xl overflow-hidden max-h-60 overflow-y-auto"
+          className="absolute left-0 right-0 top-full mt-1.5 z-50 zq-menu zinq-popover max-h-60 overflow-y-auto"
         >
           {suggestions.map((s, idx) => (
             <button
@@ -242,7 +242,7 @@ export function EmailAutocompleteInput({
                 e.preventDefault();
                 selectSuggestion(s);
               }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-xs transition ${
+              className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition cursor-pointer ${
                 idx === activeIndex
                   ? "bg-[var(--env-row-selected)] text-[var(--env-accent-ink)]"
                   : "hover:bg-[var(--env-row-hover)] text-[var(--env-text)]"

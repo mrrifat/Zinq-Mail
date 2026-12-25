@@ -168,7 +168,7 @@ export function SectionComposeReply({
           <div className="flex flex-wrap items-center gap-2">
             <ZinqSelect
               aria-label={t("defaultFont")}
-              size="xs"
+              size="sm"
               className="min-w-[130px]"
               value={prefs.defaultFont}
               onChange={(v) =>
@@ -176,11 +176,15 @@ export function SectionComposeReply({
                   defaultFont: v as UserPreferences["defaultFont"],
                 })
               }
-              options={FONTS.map((f) => ({ value: f, label: f }))}
+              options={FONTS.map((f) => ({
+                value: f,
+                label: f,
+                labelStyle: { fontFamily: f === "System UI" ? "system-ui" : `"${f}", sans-serif` },
+              }))}
             />
             <ZinqSelect
               aria-label={t("defaultFontSize2")}
-              size="xs"
+              size="sm"
               align="right"
               className="w-24"
               value={prefs.defaultFontSize}
@@ -394,7 +398,7 @@ export function SectionComposeReply({
         <SettingRow label={t("forNewMessages")} description={t("defaultSignatureOnNewDrafts")}>
           <ZinqSelect
             aria-label={t("defaultSignatureForNewMessages")}
-            size="xs"
+            size="sm"
             align="right"
             className="min-w-[150px]"
             value={prefs.defaultNewSignatureId}
@@ -422,7 +426,7 @@ export function SectionComposeReply({
         <SettingRow label={t("forRepliesForwards")} description={t("whichSignatureRepliesAndForwards")}>
           <ZinqSelect
             aria-label={t("defaultSignatureForReplies")}
-            size="xs"
+            size="sm"
             align="right"
             className="min-w-[150px]"
             value={prefs.defaultReplySignatureId}
@@ -504,7 +508,7 @@ export function SectionComposeReply({
         >
           <ZinqSelect
             aria-label={t("sendLaterDefaultPreset")}
-            size="xs"
+            size="sm"
             align="right"
             className="min-w-[175px]"
             value={prefs.sendLaterDefault}

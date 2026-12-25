@@ -7,6 +7,7 @@ import { ArrowLeft, CalendarClock, Check, Copy, ExternalLink, Pencil, Plus, Tras
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { VideoApps, videoResult } from "@/components/booking/VideoApps";
 import { BookingTypeEditor, whereSummary, type BookingTypeView, type MeetingAppView } from "@/components/booking/BookingTypeEditor";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 interface Page {
   slug: string;
@@ -506,13 +507,13 @@ export default function BookingPage() {
                   <label htmlFor="bk-duration" className={labelCls}>
                     Length
                   </label>
-                  <select id="bk-duration" value={form.durationMin} onChange={(e) => set({ durationMin: Number(e.target.value) })} className={`${fieldCls} w-full`}>
-                    {durations.map((d) => (
-                      <option key={d} value={d}>
-                        {d} minutes
-                      </option>
-                    ))}
-                  </select>
+                  <ZinqSelect
+                    id="bk-duration"
+                    size="field"
+                    value={String(form.durationMin)}
+                    onChange={(v) => set({ durationMin: Number(v) })}
+                    options={durations.map((d) => ({ value: String(d), label: `${d} minutes` }))}
+                  />
                 </div>
               </div>}
 
@@ -572,13 +573,13 @@ export default function BookingPage() {
                   <label htmlFor="bk-buffer" className={labelCls}>
                     Break between meetings
                   </label>
-                  <select id="bk-buffer" value={form.bufferMin} onChange={(e) => set({ bufferMin: Number(e.target.value) })} className={`${fieldCls} w-full`}>
-                    {buffers.map((b) => (
-                      <option key={b} value={b}>
-                        {b === 0 ? "None" : `${b} minutes`}
-                      </option>
-                    ))}
-                  </select>
+                  <ZinqSelect
+                    id="bk-buffer"
+                    size="field"
+                    value={String(form.bufferMin)}
+                    onChange={(v) => set({ bufferMin: Number(v) })}
+                    options={buffers.map((b) => ({ value: String(b), label: b === 0 ? "None" : `${b} minutes` }))}
+                  />
                 </div>
                 <div>
                   <label htmlFor="bk-notice" className={labelCls}>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Empty, ErrorText, Section, StateText, btnSecondary, cardCls, fmtDate, inputCls, postJson } from "./ui";
 import { requestFailed, sendRequest } from "@/lib/client-request";
+import { ZinqSelect } from "@/components/ZinqSelect";
 
 interface Check {
   key: string;
@@ -170,16 +171,17 @@ export function SystemPanel({ canWriteAnnouncements }: { canWriteAnnouncements: 
               />
             </label>
             <div className="flex flex-wrap gap-2">
-              <label className="block">
+              <div>
                 <span className="block text-[12.5px] font-medium mb-1">Type</span>
-                <select value={level} onChange={(e) => setLevel(e.target.value as Announcement["level"])} className={inputCls}>
-                  {(Object.keys(LEVEL_LABELS) as Announcement["level"][]).map((l) => (
-                    <option key={l} value={l}>
-                      {LEVEL_LABELS[l]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <ZinqSelect
+                  aria-label="Type"
+                  size="field"
+                  className="min-w-[150px]"
+                  value={level}
+                  onChange={(v) => setLevel(v as Announcement["level"])}
+                  options={(Object.keys(LEVEL_LABELS) as Announcement["level"][]).map((l) => ({ value: l, label: LEVEL_LABELS[l] }))}
+                />
+              </div>
               <label className="block">
                 <span className="block text-[12.5px] font-medium mb-1">Starts</span>
                 <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={inputCls} />
@@ -193,17 +195,24 @@ export function SystemPanel({ canWriteAnnouncements }: { canWriteAnnouncements: 
                 <input value={orgId} onChange={(e) => setOrgId(e.target.value)} className={`${inputCls} w-48`} placeholder="Everyone" />
               </label>
             </div>
-            <label className="block">
+            <div>
               <span className="block text-[12.5px] font-medium mb-1">Also send it as an email</span>
-              <select value={mailTo} onChange={(e) => setMailTo(e.target.value as "none" | "everyone" | "admins")} className={inputCls}>
-                <option value="none">No, banner only</option>
-                <option value="admins">Yes, to owners and admins</option>
-                <option value="everyone">Yes, to everyone it applies to</option>
-              </select>
+              <ZinqSelect
+                aria-label="Also send it as an email"
+                size="field"
+                className="max-w-xs"
+                value={mailTo}
+                onChange={(v) => setMailTo(v as "none" | "everyone" | "admins")}
+                options={[
+                  { value: "none", label: "No, banner only" },
+                  { value: "admins", label: "Yes, to owners and admins" },
+                  { value: "everyone", label: "Yes, to everyone it applies to" },
+                ]}
+              />
               <span className="mt-1 block text-[12px] text-[var(--env-muted)]">
                 The email goes straight into their Zinq Mail inbox from the Zinq Mail team address, in our own design. Nothing is sent outside.
               </span>
-            </label>
+            </div>
             <ErrorText>{error}</ErrorText>
             {mailNote && <p className="text-[12.5px] text-[var(--env-muted)]">{mailNote}</p>}
             <button type="submit" className={btnSecondary} disabled={busy || message.trim().length < 5}>
