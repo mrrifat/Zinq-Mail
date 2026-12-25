@@ -3,7 +3,7 @@ import { PURE_BLACK_KEY, STARLIGHT_PALETTES, themeIdForPalette } from "./themes"
 
 /** Uses the same palette catalogue as the inbox; never applies to marketing pages. */
 export const APPEARANCE_BOOT = `(function(){try{
-if(!/^\\/(settings|admin|superadmin|calendar|tasks|dmarc|contacts)(\\/|$)/.test(location.pathname))return;
+if(!/^\\/($|(settings|admin|superadmin|calendar|tasks|dmarc|contacts|booking|login|forgot-password)(\\/|$))/.test(location.pathname))return;
 var L=localStorage,id=L.getItem("zinq_theme_id");if(!id)return;
 var ids=${JSON.stringify(Object.fromEntries(STARLIGHT_PALETTES.map(({ id }) => [id, [themeIdForPalette(id, false), themeIdForPalette(id, true)]])))};
 var pal=L.getItem("zinq_palette");

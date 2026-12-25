@@ -371,7 +371,7 @@ export function AuthView({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-white text-sm font-medium transition disabled:opacity-50 cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] text-[var(--env-on-accent)] text-sm font-medium transition disabled:opacity-50 cursor-pointer"
               >
                 {loading ? "Saving..." : "Set password and sign in"}
               </button>

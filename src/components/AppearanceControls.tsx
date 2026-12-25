@@ -122,7 +122,7 @@ export function AppearanceControls({
   const [company] = useState(storedCompany);
   const [companyOn, setCompanyOn] = useState(companyColourOn);
   const [black, setBlack] = useState(isPureBlack);
-  const themes = [...(company ? [{ id: "company" as const, label: t("company") }] : []), ...STARLIGHT_PALETTES];
+  const themes = [...(company ? [{ id: "company" as const, label: t("company") }] : []), ...STARLIGHT_PALETTES.map(({ id }) => ({ id, label: t(`palettes.${id}`) }))];
 
   function pickTheme(id: StarlightPalette | "company") {
     setCompanyColourOn(id === "company");
@@ -136,9 +136,9 @@ export function AppearanceControls({
   return (
     <div className="flex flex-col gap-4">
       <StarlightSegmented
-        label="Appearance"
+        label={t("mode")}
         value={mode}
-        options={STARLIGHT_MODES}
+        options={STARLIGHT_MODES.map(({ id }) => ({ id, label: t(`modes.${id}`) }))}
         onChange={onChangeMode}
       />
 
@@ -161,9 +161,9 @@ export function AppearanceControls({
 
       <div>
         <p className="mb-2 text-[13px] font-medium text-[var(--sl-muted-fg)]">
-          Theme
+          {t("theme")}
         </p>
-        <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">
+        <div role="radiogroup" aria-label={t("theme")} className="grid grid-cols-3 gap-2">
           {themes.map((item) => {
             const active = item.id === (companyOn ? "company" : palette);
             return (
@@ -219,16 +219,16 @@ export function AppearanceControls({
       </div>
 
       <StarlightSegmented
-        label="Density"
+        label={t("density")}
         value={density}
-        options={STARLIGHT_DENSITIES}
+        options={STARLIGHT_DENSITIES.map(({ id }) => ({ id, label: t(`densities.${id}`) }))}
         onChange={onChangeDensity}
       />
 
       <StarlightSegmented
-        label="Text size"
+        label={t("textSize")}
         value={normalizedSize}
-        options={STARLIGHT_TEXT_SIZES}
+        options={STARLIGHT_TEXT_SIZES.map(({ id }) => ({ id, label: t(`textSizes.${id}`) }))}
         onChange={onChangeTextSize}
       />
 

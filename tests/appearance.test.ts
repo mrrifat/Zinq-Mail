@@ -4,7 +4,7 @@ import test from "node:test";
 import { applyMotion, motionDisabled, normalizeMotion, readMotion } from "../src/lib/motion";
 import assert from "node:assert/strict";
 
-import { applyStarlightAppearance, applyZinqTheme, isThemeDark, resolveActiveTheme } from "../src/lib/themes";
+import { applyStarlightAppearance, applyZinqTheme, isThemeDark, resolveActiveTheme, STARLIGHT_PALETTES } from "../src/lib/themes";
 
 // Minimal browser stand-ins: the theme helpers only touch localStorage, matchMedia and <html>.
 function fakeBrowser(systemDark = false) {
@@ -30,7 +30,7 @@ function fakeBrowser(systemDark = false) {
 }
 
 test("every colour theme shows light when Light is chosen and dark when Dark is chosen", () => {
-  for (const palette of ["copper", "ocean", "forest", "violet", "rose", "graphite"] as const) {
+  for (const palette of STARLIGHT_PALETTES.map((p) => p.id)) {
     const page = fakeBrowser();
     const lightId = applyStarlightAppearance(palette, "light");
     assert.equal(page.isDark(), false, `${palette} light`);
@@ -49,7 +49,7 @@ test("every colour theme shows light when Light is chosen and dark when Dark is 
 });
 
 test("System follows the device for every colour theme", () => {
-  for (const palette of ["violet", "rose", "forest", "copper"] as const) {
+  for (const palette of STARLIGHT_PALETTES.map((p) => p.id)) {
     const dark = fakeBrowser(true);
     applyStarlightAppearance(palette, "system");
     applyZinqTheme(resolveActiveTheme());
@@ -120,8 +120,8 @@ test("a preview does not save motion and Discard restores the saved choice", () 
 });
 
 test("signed-in pages boot with the inbox appearance, including single-id palettes", () => {
-  for (const path of ["/settings", "/admin", "/superadmin", "/calendar", "/tasks", "/contacts", "/dmarc"]) {
-    for (const palette of ["copper", "ocean", "forest", "violet", "rose", "graphite"] as const) {
+  for (const path of ["/", "/booking", "/login", "/settings", "/admin", "/superadmin", "/calendar", "/tasks", "/contacts", "/dmarc"]) {
+    for (const palette of STARLIGHT_PALETTES.map((p) => p.id)) {
       for (const mode of ["light", "dark", "system"] as const) {
         const page = fakeBrowser(true);
         applyStarlightAppearance(palette, mode);

@@ -580,6 +580,27 @@ select {
   --sl-neutral-h: 10;
   --sl-neutral-c: 0.006;
 }
+[data-palette="teal"] {
+  --sl-accent-l: 0.5;
+  --sl-accent-c: 0.085;
+  --sl-accent-h: 200;
+  --sl-neutral-h: 200;
+  --sl-neutral-c: 0.008;
+}
+[data-palette="sand"] {
+  --sl-accent-l: 0.4;
+  --sl-accent-c: 0.055;
+  --sl-accent-h: 55;
+  --sl-neutral-h: 80;
+  --sl-neutral-c: 0.016;
+}
+[data-palette="amber"] {
+  --sl-accent-l: 0.54;
+  --sl-accent-c: 0.115;
+  --sl-accent-h: 72;
+  --sl-neutral-h: 90;
+  --sl-neutral-c: 0.007;
+}
 [data-palette="graphite"] {
   --sl-accent-l: 0.27;
   --sl-accent-c: 0.015;
@@ -590,6 +611,9 @@ select {
 
 :root,
 [data-palette] {
+  --sl-card: oklch(1 0 0);
+  /* Raises the darker accents in dark mode so the button stands out from the card. White text must keep 4.5:1. */
+  --sl-dark-lift: 0;
   --sl-primary: oklch(var(--sl-accent-l) var(--sl-accent-c) var(--sl-accent-h));
   --sl-primary-hover: oklch(calc(var(--sl-accent-l) - 0.055) var(--sl-accent-c) var(--sl-accent-h));
   --sl-primary-fg: oklch(1 0 0);
@@ -600,7 +624,8 @@ select {
   --sl-gradient-primary: linear-gradient(
     180deg,
     color-mix(in oklab, var(--sl-primary) 86%, oklch(1 0 0)),
-    var(--sl-primary)
+    /* The sheen ends above the label, so the text sits on the plain colour it was checked against. */
+    var(--sl-primary) 30%
   );
   --sl-canvas: oklch(0.967 var(--sl-neutral-c) var(--sl-neutral-h));
   --sl-shadow-soft: 0 1px 2px var(--sl-shadow-tint), 0 10px 30px -18px var(--sl-shadow-color);
@@ -611,13 +636,28 @@ select {
 }
 
 [data-palette="graphite"] {
-  --sl-selected: oklch(0.925 0.004 265);
+  --sl-selected: oklch(0.935 0.004 265);
+}
+[data-palette="forest"],
+[data-palette="violet"],
+[data-palette="teal"] {
+  --sl-dark-lift: 0.02;
+}
+/* Sand: warm paper instead of white */
+[data-palette="sand"] {
+  --sl-card: oklch(0.99 0.007 85);
+  --sl-canvas: oklch(0.957 var(--sl-neutral-c) var(--sl-neutral-h));
+  --sl-selected: oklch(0.94 0.022 75);
+}
+[data-palette="amber"] {
+  --sl-selected: oklch(0.955 0.04 88);
 }
 
 .dark,
 .dark [data-palette] {
-  --sl-primary: oklch(calc(var(--sl-accent-l) + 0.04) var(--sl-accent-c) var(--sl-accent-h));
-  --sl-primary-hover: oklch(calc(var(--sl-accent-l) + 0.1) var(--sl-accent-c) var(--sl-accent-h));
+  --sl-card: oklch(0.248 calc(var(--sl-neutral-c) + 0.006) var(--sl-neutral-h));
+  --sl-primary: oklch(calc(var(--sl-accent-l) + var(--sl-dark-lift)) var(--sl-accent-c) var(--sl-accent-h));
+  --sl-primary-hover: oklch(calc(var(--sl-accent-l) + var(--sl-dark-lift) - 0.05) var(--sl-accent-c) var(--sl-accent-h));
   --sl-selected: oklch(0.68 var(--sl-accent-c) var(--sl-accent-h) / 0.16);
   --sl-selected-fg: oklch(0.76 calc(var(--sl-accent-c) * 0.8) var(--sl-accent-h));
   --sl-glow: oklch(1 0 0 / 0.2);
@@ -630,9 +670,29 @@ select {
   --sl-primary: oklch(0.93 0.005 265);
   --sl-primary-hover: oklch(1 0 0);
   --sl-primary-fg: oklch(0.2 0.02 265);
-  --sl-selected: oklch(1 0 0 / 0.1);
+  --sl-selected: oklch(1 0 0 / 0.09);
   --sl-selected-fg: oklch(0.96 0.004 265);
   --sl-glow: oklch(1 0 0 / 0.6);
+}
+
+.dark[data-palette="sand"],
+.dark [data-palette="sand"] {
+  --sl-primary: oklch(0.87 0.045 80);
+  --sl-primary-hover: oklch(0.92 0.04 80);
+  --sl-primary-fg: oklch(0.24 0.03 60);
+  --sl-selected: oklch(0.87 0.045 80 / 0.1);
+  --sl-selected-fg: oklch(0.88 0.05 80);
+  --sl-canvas: oklch(0.19 0.012 70);
+  --sl-card: oklch(0.248 0.014 70);
+}
+.dark[data-palette="amber"],
+.dark [data-palette="amber"] {
+  /* Deep amber on white pages, bright amber with dark text on dark ones */
+  --sl-primary: oklch(0.8 0.155 80);
+  --sl-primary-hover: oklch(0.86 0.15 84);
+  --sl-primary-fg: oklch(0.24 0.04 70);
+  --sl-selected: oklch(0.8 0.155 80 / 0.13);
+  --sl-selected-fg: oklch(0.84 0.13 82);
 }
 
 /* Company colour: every --co-* value is worked out from the brand colour in src/lib/company-colour.ts */
@@ -669,6 +729,28 @@ select {
   --sl-line-subtle: oklch(1 0 0 / 0.08);
   --sl-shadow-soft: 0 0 0 1px oklch(1 0 0 / 0.12);
   --sl-shadow-float: 0 0 0 1px oklch(1 0 0 / 0.2);
+}
+
+/* Browser-drawn parts (scrollbars, date pickers, checkboxes) follow dark mode. Email frames stay "normal", or browsers paint them white. */
+:root.dark {
+  color-scheme: dark;
+}
+:root.dark iframe {
+  color-scheme: normal;
+}
+
+/* The device's "increase contrast" setting: darker secondary text and clear outlines, in every theme. */
+@media (prefers-contrast: more) {
+  :root[data-palette] {
+    --sl-muted-fg: oklch(0.4 0.02 264);
+    --sl-border: oklch(0.62 0.01 264);
+    --sl-line-subtle: oklch(0.8 0.008 264);
+  }
+  :root.dark[data-palette] {
+    --sl-muted-fg: oklch(0.86 0.012 260);
+    --sl-border: oklch(1 0 0 / 0.42);
+    --sl-line-subtle: oklch(1 0 0 / 0.22);
+  }
 }
 
 /* Sync --env-* tokens when Starlight palette is active so modals and subviews match seamlessly */
@@ -720,11 +802,11 @@ select {
   transition: filter 200ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .sl-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.1);
+  filter: brightness(0.94);
 }
 .sl-btn-primary:active:not(:disabled) {
   transform: scale(0.98);
-  filter: brightness(0.95);
+  filter: brightness(0.88);
 }
 .sl-btn-primary:disabled {
   opacity: 0.45;

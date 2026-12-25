@@ -380,7 +380,7 @@ export default function BookingPage() {
                           <button
                             type="button"
                             onClick={() => setEditing({ ...t, locationKind: "video" })}
-                            className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--env-accent)] hover:underline cursor-pointer"
+                            className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--env-accent-ink)] hover:underline cursor-pointer"
                           >
                             <Video className="h-3 w-3" />
                             Add your Zoom or Google Meet link

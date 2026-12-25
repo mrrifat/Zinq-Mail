@@ -44,7 +44,7 @@ export function OneTimeCodeCard({
             () => setCopiedCode(null)
           );
         }}
-        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] px-3.5 text-[13px] font-medium text-white cursor-pointer transition-colors"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] px-3.5 text-[13px] font-medium text-[var(--env-on-accent)] cursor-pointer transition-colors"
       >
         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
         {copied ? "Copied" : "Copy code"}

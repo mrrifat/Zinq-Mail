@@ -1787,7 +1787,25 @@
   "appearance": {
     "company": "Company",
     "pureBlack": "Pure black",
-    "pureBlackHelp": "Real black instead of dark grey in dark mode. Best on phones with OLED screens."
+    "pureBlackHelp": "Real black instead of dark grey in dark mode. Best on phones with OLED screens.",
+    "mode": "Appearance",
+    "modes": { "light": "Light", "dark": "Dark", "system": "System" },
+    "theme": "Theme",
+    "palettes": {
+      "copper": "Copper",
+      "ocean": "Ocean",
+      "forest": "Forest",
+      "violet": "Violet",
+      "rose": "Rose",
+      "teal": "Teal",
+      "sand": "Sand",
+      "amber": "Amber",
+      "graphite": "Graphite"
+    },
+    "density": "Density",
+    "densities": { "comfortable": "Comfortable", "compact": "Compact" },
+    "textSize": "Text size",
+    "textSizes": { "small": "Small", "default": "Default", "large": "Large" }
   },
   "calendar": {
     "repeatNone": "Does not repeat",

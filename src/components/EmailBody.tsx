@@ -79,6 +79,9 @@ const THEME_LINK_COLORS: Record<ThemeId, { onLight: string; onDark: string }> = 
   forest: { onLight: "#047857", onDark: "#34D399" },
   paper: { onLight: "#B45309", onDark: "#FBBF24" },
   sunset: { onLight: "#BE123C", onDark: "#FB7185" },
+  teal: { onLight: "#0F766E", onDark: "#2DD4BF" },
+  sand: { onLight: "#7A4F2A", onDark: "#E3C9A0" },
+  amber: { onLight: "#8A5A00", onDark: "#FBBF24" },
 };
 
 export function getThemeLinkColor(
@@ -815,7 +818,7 @@ export function EmailBody({
                   <button
                     type="button"
                     onClick={() => setShowFullLink((v) => !v)}
-                    className="mt-1 text-[12px] text-[var(--env-accent)] hover:underline cursor-pointer"
+                    className="mt-1 text-[12px] text-[var(--env-accent-ink)] hover:underline cursor-pointer"
                   >
                     {showFullLink ? t("hideFullLink") : t("showFullLink")}
                   </button>
@@ -845,7 +848,7 @@ export function EmailBody({
                   if (dontAskAgain) onStopWarningTrackedLinks?.();
                   setPendingLink(null);
                 }}
-                className="rounded-lg bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] px-3 py-1.5 text-[13px] font-medium text-white cursor-pointer"
+                className="rounded-lg bg-[var(--env-accent)] hover:bg-[var(--env-accent-hover)] px-3 py-1.5 text-[13px] font-medium text-[var(--env-on-accent)] cursor-pointer"
               >{t("openAnyway")}</button>
             </div>
           </div>

@@ -744,7 +744,7 @@ export default function SuperAdminPage() {
               {blockedReason === "2fa" && (
                 <Link
                   href="/settings?tab=security"
-                  className="inline-flex h-9 items-center rounded-full bg-[var(--env-accent)] px-3.5 text-[13px] font-medium text-white hover:bg-[var(--env-accent-hover)]"
+                  className="inline-flex h-9 items-center rounded-full bg-[var(--env-accent)] px-3.5 text-[13px] font-medium text-[var(--env-on-accent)] hover:bg-[var(--env-accent-hover)]"
                 >
                   Open security settings
                 </Link>
