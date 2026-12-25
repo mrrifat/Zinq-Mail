@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useState } from "react";
 import { BarChart3 } from "lucide-react";
 
@@ -35,6 +36,7 @@ function size(bytes: number): string {
 
 /** Security report on Scale: 2FA coverage, risky sign-ins and storage, per mailbox. */
 export function SecurityReportCard({ report, risks }: { report: SecurityReport; risks: SignInRiskRow[] }) {
+  const t = useTranslations("admin");
   const [showAll, setShowAll] = useState(false);
   const rows = showAll ? report.mailboxes : report.mailboxes.slice(0, FIRST_ROWS);
   const byEmail = new Map(risks.map((r) => [r.email, r]));
@@ -61,15 +63,15 @@ export function SecurityReportCard({ report, risks }: { report: SecurityReport; 
       </div>
 
       <div className={`${card} p-5`}>
-        <h3 className="text-sm font-bold">2FA, sign-ins and storage per mailbox</h3>
+        <h3 className="text-sm font-bold">{t("n2faSignInsAndStorage")}</h3>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="text-left text-[12px] text-[var(--env-muted)]">
               <tr>
-                <th className="py-1.5 pr-4 font-medium">Mailbox</th>
-                <th className="py-1.5 pr-4 font-medium">2FA or passkey</th>
-                <th className="py-1.5 pr-4 font-medium">Failed sign-ins (7 days)</th>
-                <th className="py-1.5 font-medium">Storage</th>
+                <th className="py-1.5 pr-4 font-medium">{t("mailbox")}</th>
+                <th className="py-1.5 pr-4 font-medium">{t("n2faOrPasskey")}</th>
+                <th className="py-1.5 pr-4 font-medium">{t("failedSignIns7Days")}</th>
+                <th className="py-1.5 font-medium">{t("storage")}</th>
               </tr>
             </thead>
             <tbody>
@@ -82,17 +84,16 @@ export function SecurityReportCard({ report, risks }: { report: SecurityReport; 
                       {m.status !== "active" && <span className="ml-1.5 text-[var(--env-muted)]">({m.status})</span>}
                     </td>
                     <td className={`py-2 pr-4 ${m.has2fa ? "" : "font-medium text-[var(--env-warning)]"}`}>
-                      {m.has2fa ? "On" : "Not set up"}
+                      {m.has2fa ? t("on") : t("notSetUp")}
                     </td>
                     <td className={`py-2 pr-4 ${risk && isRisky(risk) ? "font-medium text-[var(--env-warning)]" : ""}`}>
-                      {risk ? `${risk.failures}${isRisky(risk) ? ", worth a look" : ""}` : "None"}
+                      {risk ? `${risk.failures}${isRisky(risk) ? ", worth a look" : ""}` : t("none")}
                     </td>
                     <td className="py-2 whitespace-nowrap">
                       {size(m.usedBytes)}
                       {m.quotaBytes > 0 && (
                         <span className="text-[var(--env-muted)]">
-                          {" "}
-                          of {size(m.quotaBytes)} ({Math.round((m.usedBytes / m.quotaBytes) * 100)}%)
+                          {" "}{t("ofSize", { size: size(m.quotaBytes) })}{Math.round((m.usedBytes / m.quotaBytes) * 100)}%)
                         </span>
                       )}
                     </td>
@@ -108,7 +109,7 @@ export function SecurityReportCard({ report, risks }: { report: SecurityReport; 
             onClick={() => setShowAll((v) => !v)}
             className="mt-3 px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold cursor-pointer"
           >
-            {showAll ? "Show fewer" : `Show all ${report.mailboxes.length}`}
+            {showAll ? t("showFewer") : t("showAllLength", { length: report.mailboxes.length })}
           </button>
         )}
       </div>

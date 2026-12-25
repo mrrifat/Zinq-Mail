@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { simpleParser } from "mailparser";
 import { scanRawMessage } from "./clamav";
+import { learnRawMessage } from "./spam-learn";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
 import { sanitizeEmailHtml } from "../sanitize-html";
 import { getBlobStorage, type DataRegion } from "../storage/blob";
@@ -245,6 +246,9 @@ export async function releaseQuarantinedMessage(
       // ignore cleanup error
     }
   }
+
+  // Releasing says "this was good mail": teach the spam filter, without waiting for it.
+  void learnRawMessage(rawBuffer, "ham");
 
   notifyMailboxChange(row.user_id, "inbox");
   return { ok: true, messageId };

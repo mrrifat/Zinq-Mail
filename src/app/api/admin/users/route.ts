@@ -17,14 +17,16 @@ import {
   listPendingInvites,
   setMustChangePassword,
 } from "@/lib/admin/invites";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const db = getDb();
@@ -68,12 +70,13 @@ const createUserSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const body = await req.json();
@@ -87,7 +90,7 @@ export async function POST(req: NextRequest) {
 
   if (!canGrantRole(actor.role, parsed.data.role)) {
     return NextResponse.json(
-      { error: "Only an owner can create owners and admins" },
+      { error: tErr("onlyAnOwnerCanCreateOwners") },
       { status: 403 }
     );
   }
@@ -108,7 +111,7 @@ export async function POST(req: NextRequest) {
     | undefined;
 
   if (!domain) {
-    return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
   }
 
   const email = `${parsed.data.username.toLowerCase()}@${domain.name}`;
@@ -117,7 +120,7 @@ export async function POST(req: NextRequest) {
     .get(email);
   if (existing) {
     return NextResponse.json(
-      { error: "Mailbox already exists" },
+      { error: tErr("mailboxAlreadyExists") },
       { status: 409 }
     );
   }

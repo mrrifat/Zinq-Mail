@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { bookingBlockedReason, deleteBookingType, listBookingTypes, saveBookingType } from "@/lib/calendar/booking";
 import { bookingPlanFor } from "@/lib/calendar/booking-plans";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +24,14 @@ const schema = z.object({
 });
 
 async function save(req: NextRequest, id: string | null) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const blocked = bookingBlockedReason(db, user.id);
   if (blocked) return NextResponse.json({ error: blocked }, { status: 403 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Please fill in every field." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("pleaseFillInEveryField") }, { status: 400 });
   const res = saveBookingType(db, user.id, id, parsed.data, bookingPlanFor(db, user.id).maxTypes);
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
   return NextResponse.json({ ok: true, type: res.type, types: listBookingTypes(db, user.id) });
@@ -40,14 +42,16 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const id = new URL(req.url).searchParams.get("id") || "";
-  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  if (!id) return NextResponse.json({ error: tErr("idRequired") }, { status: 400 });
   return save(req, id);
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const res = deleteBookingType(db, user.id, new URL(req.url).searchParams.get("id") || "");
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });

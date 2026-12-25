@@ -3,19 +3,21 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { offsetFromRawHeaders } from "@/lib/mail/recipient-time";
+import { getErrorT } from "@/lib/i18n-errors";
 
 let tableReady = false;
 
 // A recipient's UTC offset, from the latest mail they sent this person.
 // { offsetMinutes: number | null }. Cached for a week per address.
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const email = (req.nextUrl.searchParams.get("email") || "").trim().toLowerCase();
   if (!email || !email.includes("@") || email.length > 254) {
-    return NextResponse.json({ error: "Invalid email" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidEmail") }, { status: 400 });
   }
   const db = getDb();
   if (!tableReady) {

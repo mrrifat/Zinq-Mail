@@ -6,21 +6,23 @@ import {
   cancelScheduledMessage,
   processDueScheduledMessages,
 } from "@/lib/mail/scheduler";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
   const result = cancelScheduledMessage(user.id, id);
   if (!result.cancelled) {
     return NextResponse.json(
-      { error: "Scheduled message not found or already sent" },
+      { error: tErr("scheduledMessageNotFoundOrAlready") },
       { status: 404 }
     );
   }
@@ -48,16 +50,17 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
   const body = await req.json();
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
   }
 
   const db = getDb();
@@ -69,7 +72,7 @@ export async function PATCH(
 
   if (!existing) {
     return NextResponse.json(
-      { error: "Scheduled message not found" },
+      { error: tErr("scheduledMessageNotFound") },
       { status: 404 }
     );
   }
@@ -84,13 +87,13 @@ export async function PATCH(
 
   if (!parsed.data.sendAt) {
     return NextResponse.json(
-      { error: "sendAt is required to reschedule" },
+      { error: tErr("sendatIsRequiredToReschedule") },
       { status: 400 }
     );
   }
   const dt = new Date(parsed.data.sendAt);
   if (Number.isNaN(dt.getTime())) {
-    return NextResponse.json({ error: "Invalid date" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidDate") }, { status: 400 });
   }
 
   db.prepare(

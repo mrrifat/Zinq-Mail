@@ -6,11 +6,13 @@ import { getSharedCalendarEvents } from "@/lib/dav/shared-calendars";
 import { getProp, writeIcs, type IcsBlock } from "@/lib/calendar/ics-doc";
 import { eventBlocks, finishCalendar } from "@/lib/calendar/event-ics";
 import { calendarOf, EVENT_COLUMNS, type EventRow } from "@/lib/calendar/store";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /** The whole calendar, or one event (?id=), as a file any calendar app can open. */
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const id = new URL(req.url).searchParams.get("id") || "";
   let rows = db
@@ -19,7 +21,7 @@ export async function GET(req: NextRequest) {
   if (id && !rows.length && canUseCloudFeature(db, user, "shared_calendars").allowed) {
     rows = getSharedCalendarEvents(db, user.id).filter((r) => r.id === id);
   }
-  if (id && !rows.length) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+  if (id && !rows.length) return NextResponse.json({ error: tErr("eventNotFound") }, { status: 404 });
 
   const out: IcsBlock = {
     name: "VCALENDAR",

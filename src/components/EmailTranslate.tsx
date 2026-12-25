@@ -201,6 +201,8 @@ export function TranslatableEmailBody({
   blockTrackers,
   warnTrackedLinks,
   onStopWarningTrackedLinks,
+  inSpam,
+  onNotSpam,
 }: {
   messageId: string;
   subject?: string;
@@ -216,6 +218,8 @@ export function TranslatableEmailBody({
   blockTrackers?: boolean;
   warnTrackedLinks?: boolean;
   onStopWarningTrackedLinks?: () => void;
+  inSpam?: boolean;
+  onNotSpam?: () => void;
 }) {
   const tr = useTranslations("webmail");
   const [languages, setLanguages] = useState<TranslateLanguage[]>([]);
@@ -538,6 +542,8 @@ export function TranslatableEmailBody({
           blockTrackers={blockTrackers}
           warnTrackedLinks={warnTrackedLinks}
           onStopWarningTrackedLinks={onStopWarningTrackedLinks}
+          inSpam={inSpam}
+          onNotSpam={onNotSpam}
         />
       </div>
     </>

@@ -5613,7 +5613,7 @@ export function WebmailApp({
                             </span>
                           );
                         })}
-                        {detail.message.unsubscribe?.available && (
+                        {detail.message.unsubscribe?.available && detail.message.folder !== "spam" && (
                           detail.message.unsubscribe.unsubscribed ? (
                             <span className="ml-auto px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[12px] font-medium">{t("unsubscribed")}</span>
                           ) : (
@@ -5809,12 +5809,14 @@ export function WebmailApp({
                               preferredLang={language}
                               detect={idx === detail.thread.length - 1}
                               autoShowRemote={
-                                (autoLoadImages && msg.folder !== "spam") ||
+                                autoLoadImages ||
                                 shouldAutoShowImages(imageTrustedSenders, msg.from_email, msg.auth_dmarc)
                               }
                               blockTrackers={blockTrackers}
                               warnTrackedLinks={warnTrackedLinks}
                               onStopWarningTrackedLinks={stopWarningTrackedLinks}
+                              inSpam={msg.folder === "spam"}
+                              onNotSpam={() => void moveRowsTo([msg.id], "inbox", t("movedToInbox"))}
                               onAlwaysShowRemote={
                                 msg.auth_dmarc === "pass" && msg.folder !== "spam"
                                   ? () => trustImageSender(msg.from_email)

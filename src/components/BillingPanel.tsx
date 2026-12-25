@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Check, CreditCard, ExternalLink, Loader2 } from "lucide-react";
 import { ExtraStorageCard, type StorageAddonInfo } from "@/components/ExtraStorageCard";
 import { sendRequest } from "@/lib/client-request";
 import { PAYMENT_CHECK_MS, PAYMENT_WAIT_MS, paidItemFromUrl, paymentHasArrived, type PaidItem } from "@/lib/cloud/payment-return";
+
+type BillingT = ReturnType<typeof useTranslations<"billing">>;
 
 interface PlanOption {
   id: "solo" | "team" | "business" | "scale";
@@ -21,9 +24,9 @@ interface PlanOption {
 }
 
 /** What a plan adds besides size. Keep in step with BRANDING_PLANS and getEnterpriseStatus. */
-const PLAN_EXTRAS: Partial<Record<PlanOption["id"], string[]>> = {
-  business: ["Your own logo and colour, also on invites and booking pages", "Sign in at mail.yourcompany.com", "One company signature for everyone", "Usage reports"],
-  scale: ["Everything in Business", "Single sign-on", "Full audit log with download", "Retention and legal hold", "Security reports"],
+const PLAN_EXTRA_KEYS: Partial<Record<PlanOption["id"], Array<Parameters<BillingT>[0]>>> = {
+  business: ["extraBusiness1", "extraBusiness2", "extraBusiness3", "extraBusiness4"],
+  scale: ["extraScale1", "extraScale2", "extraScale3", "extraScale4", "extraScale5"],
 };
 
 interface BillingInfo {
@@ -59,13 +62,13 @@ function storage(bytes: number) {
   return gb >= 1024 ? `${Math.round(gb / 1024)} TB` : `${Math.round(gb)} GB`;
 }
 
-const STATE_LABEL: Record<BillingInfo["access"]["state"], string> = {
-  exempt: "Platform account",
-  trialing: "Free trial",
-  trial_expired: "Trial ended",
-  active: "Active",
-  past_due: "Payment failed",
-  canceled: "Canceled",
+const STATE_KEY: Record<BillingInfo["access"]["state"], Parameters<BillingT>[0]> = {
+  exempt: "stateExempt",
+  trialing: "stateTrialing",
+  trial_expired: "stateTrialExpired",
+  active: "stateActive",
+  past_due: "statePastDue",
+  canceled: "stateCanceled",
 };
 
 export function BillingPanel({
@@ -76,6 +79,7 @@ export function BillingPanel({
   /** The rest of the console shows the plan too, so it reloads after a payment. */
   onPlanChanged?: () => void;
 }) {
+  const t = useTranslations("billing");
   const [info, setInfo] = useState<BillingInfo | null>(null);
   const [cycle, setCycle] = useState<"yearly" | "monthly" | "once">("yearly");
   const [busy, setBusy] = useState("");
@@ -96,20 +100,20 @@ export function BillingPanel({
     const res = await fetch("/api/cloud/billing", { cache: "no-store" });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data) {
-      setError(data?.error || "Could not load billing");
+      setError(data?.error || t("couldNotLoadBilling"));
       return null;
     }
     setError("");
     setInfo(data);
     if (data.access?.billingCycle === "monthly" || data.access?.billingCycle === "once") setCycle(data.access.billingCycle);
     return data as BillingInfo;
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (paid) return;
-    const id = requestAnimationFrame(() => void load().catch(() => setError("Could not load billing")));
+    const id = requestAnimationFrame(() => void load().catch(() => setError(t("couldNotLoadBilling"))));
     return () => cancelAnimationFrame(id);
-  }, [load, paid]);
+  }, [load, paid, t]);
 
   // Back from Creem: their notice can reach us a little later than the buyer
   // does, so look again until the payment shows, then stop.
@@ -126,7 +130,7 @@ export function BillingPanel({
         window.history.replaceState(window.history.state, "", `${window.location.pathname}?billing=open`);
         setPaid(null);
         setSlow(false);
-        callbacks.current.onNotify(paid === "storage" ? "Payment received. Your extra storage is ready." : "Payment received. Your plan is active.");
+        callbacks.current.onNotify(paid === "storage" ? t("paymentReceivedStorage") : t("paymentReceivedPlan"));
         callbacks.current.onPlanChanged?.();
         return;
       }
@@ -139,7 +143,7 @@ export function BillingPanel({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [load, paid]);
+  }, [load, paid, t]);
 
   async function choose(planId: PlanOption["id"]) {
     setBusy(planId);
@@ -151,15 +155,15 @@ export function BillingPanel({
         body: JSON.stringify({ planId, billing: cycle }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not start checkout");
+      if (!res.ok) throw new Error(data.error || t("couldNotStartCheckout"));
       if (data.checkoutUrl) {
         window.location.assign(data.checkoutUrl);
         return;
       }
-      onNotify("Plan changed. The new limits apply in a few seconds.");
+      onNotify(t("planChangedNotice"));
       setTimeout(() => void load(), 3000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      setError(e instanceof Error ? e.message : t("somethingWentWrong"));
     } finally {
       setBusy("");
     }
@@ -171,10 +175,10 @@ export function BillingPanel({
     try {
       const res = await sendRequest("/api/cloud/billing/portal", { method: "POST" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.url) throw new Error(data.error || "Could not open billing portal");
+      if (!res.ok || !data.url) throw new Error(data.error || t("couldNotOpenPortal"));
       window.open(data.url, "_blank", "noopener");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      setError(e instanceof Error ? e.message : t("somethingWentWrong"));
     } finally {
       setBusy("");
     }
@@ -183,13 +187,14 @@ export function BillingPanel({
   if (!info) {
     return (
       <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-6 text-sm text-[var(--env-muted)]">
-        {error || "Loading billing…"}
+        {error || t("loadingBilling")}
       </div>
     );
   }
 
   const { access } = info;
   const alert = access.state === "trial_expired" || access.state === "canceled" || access.state === "past_due";
+  const cycleLabel = access.billingCycle === "yearly" ? t("cycleYearly") : access.billingCycle === "monthly" ? t("cycleMonthly") : access.billingCycle === "once" ? t("cycleOnce") : access.billingCycle;
 
   return (
     <div className="space-y-5">
@@ -197,11 +202,9 @@ export function BillingPanel({
         <div role="status" className="flex items-start gap-3 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-5 text-sm">
           <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
           <div>
-            <div className="font-semibold">{paid === "storage" ? "Adding your extra storage" : "Switching on your plan"}</div>
+            <div className="font-semibold">{paid === "storage" ? t("addingExtraStorage") : t("switchingOnPlan")}</div>
             <p className="mt-1 text-[var(--env-muted)]">
-              {slow
-                ? "This is taking longer than usual. Please don't pay again. You can leave this page, and if nothing has changed in an hour, write to support@zinqmail.com."
-                : "We're waiting for the payment confirmation. This usually takes a few seconds."}
+              {slow ? t("paymentSlow") : t("waitingForPayment")}
             </p>
           </div>
         </div>
@@ -215,29 +218,35 @@ export function BillingPanel({
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="text-[12px] font-medium text-[var(--env-muted)]">Current plan</div>
+            <div className="text-[12px] font-medium text-[var(--env-muted)]">{t("currentPlan")}</div>
             <div className="mt-1 text-xl font-bold capitalize">
               {info.currentPlan || "—"}{" "}
               <span className="ml-1 rounded-full bg-[var(--env-row-hover)] px-2.5 py-0.5 align-middle text-xs font-semibold text-[var(--env-text)]">
-                {STATE_LABEL[access.state]}
+                {t(STATE_KEY[access.state])}
               </span>
             </div>
             <div className="mt-2 text-sm text-[var(--env-muted)]">
               {access.state === "trialing" && access.trialDaysLeft !== null && (
-                <>Trial ends in {access.trialDaysLeft} day{access.trialDaysLeft === 1 ? "" : "s"}. No card needed until then.</>
+                <>{t("trialEndsIn", { count: access.trialDaysLeft })}</>
               )}
               {access.state === "active" && access.currentPeriodEnd && (
                 <>
-                  {access.cancelAtPeriodEnd ? "Ends" : "Renews"} on {access.currentPeriodEnd.slice(0, 10)}
-                  {access.billingCycle ? ` · billed ${access.billingCycle}` : ""}
+                  {access.cancelAtPeriodEnd
+                    ? t("endsOn", { date: access.currentPeriodEnd.slice(0, 10) })
+                    : t("renewsOn", { date: access.currentPeriodEnd.slice(0, 10) })}
+                  {cycleLabel ? ` · ${t("billedCycle", { cycle: cycleLabel })}` : ""}
                 </>
               )}
               {access.message && <div className={alert ? "font-semibold text-red-700 dark:text-red-300" : ""}>{access.message}</div>}
             </div>
             {info.usage && (
               <div className="mt-2 text-xs text-[var(--env-muted)]">
-                {info.usage.mailboxCount} of {info.usage.maxMailboxes > 0 ? info.usage.maxMailboxes : "unlimited"} mailboxes ·{" "}
-                {info.usage.domainCount} of {info.usage.maxDomains >= 0 ? info.usage.maxDomains : "unlimited"} domains
+                {t("usageSummary", {
+                  mailboxes: info.usage.mailboxCount,
+                  maxMailboxes: info.usage.maxMailboxes > 0 ? String(info.usage.maxMailboxes) : t("unlimited"),
+                  domains: info.usage.domainCount,
+                  maxDomains: info.usage.maxDomains >= 0 ? String(info.usage.maxDomains) : t("unlimited"),
+                })}
               </div>
             )}
           </div>
@@ -249,7 +258,7 @@ export function BillingPanel({
               className="inline-flex items-center gap-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-4 py-2 text-sm font-semibold hover:bg-[var(--env-row-hover)] disabled:opacity-60"
             >
               {busy === "portal" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-              Invoices, card &amp; cancel
+              {t("invoicesCardCancel")}
               <ExternalLink className="h-3.5 w-3.5 opacity-60" />
             </button>
           )}
@@ -258,15 +267,12 @@ export function BillingPanel({
 
       {access.state === "exempt" && (
         <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-5 text-sm text-[var(--env-muted)]">
-          <p>
-            This is the platform account, so it never pays and has no plans to pick. Customers see
-            &quot;Choose a plan&quot; and &quot;Change plan&quot; here.
-          </p>
+          <p>{t("platformAccountNote")}</p>
           <a
             href="/superadmin"
             className="mt-3 inline-flex items-center gap-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-4 py-2 text-sm font-semibold text-[var(--env-text)] hover:bg-[var(--env-row-hover)]"
           >
-            Manage every customer in Platform admin
+            {t("manageInPlatformAdmin")}
             <ExternalLink className="h-3.5 w-3.5 opacity-60" />
           </a>
         </div>
@@ -274,14 +280,14 @@ export function BillingPanel({
 
       {access.state !== "exempt" && info.isOwner === false && (
         <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-5 text-sm text-[var(--env-muted)]">
-          Only an organization owner can change the plan or payment details. Ask your owner if something needs to change.
+          {t("ownerOnlyBilling")}
         </div>
       )}
 
       {access.state !== "exempt" && info.isOwner !== false && (
         <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-bold">{info.hasSubscription && access.state === "active" ? "Change plan" : "Choose a plan"}</h2>
+            <h2 className="text-sm font-bold">{info.hasSubscription && access.state === "active" ? t("changePlan") : t("chooseAPlan")}</h2>
             <div className="inline-flex rounded-full border border-[var(--env-card-border)] p-1 text-xs">
               {(["yearly", "monthly", "once"] as const)
                 .filter((c) => c !== "once" || info.plans.some((p) => p.available.once))
@@ -292,14 +298,14 @@ export function BillingPanel({
                   onClick={() => setCycle(c)}
                   className={`rounded-full px-3 py-1 font-semibold ${cycle === c ? "bg-[var(--env-text)] text-[var(--env-card-bg)]" : "text-[var(--env-muted)]"}`}
                 >
-                  {c === "yearly" ? "Yearly (save up to 20%)" : c === "monthly" ? "Monthly" : "Pay once for 1 year · Alipay"}
+                  {c === "yearly" ? t("cycleYearlyLabel") : c === "monthly" ? t("cycleMonthlyLabel") : t("cycleOnceLabel")}
                 </button>
               ))}
             </div>
           </div>
 
           {!info.checkoutReady && (
-            <p className="mt-3 text-xs text-amber-700">Payments are not configured on this server yet.</p>
+            <p className="mt-3 text-xs text-amber-700">{t("paymentsNotConfigured")}</p>
           )}
           {error && <p className="mt-3 text-sm font-medium text-red-600">{error}</p>}
 
@@ -320,29 +326,28 @@ export function BillingPanel({
                     {cycle === "once" ? (
                       <>
                         ${p.oneTimeYearPriceUsd ?? price * 12}
-                        <span className="text-xs font-medium text-[var(--env-muted)]"> /year</span>
+                        <span className="text-xs font-medium text-[var(--env-muted)]"> {t("perYear")}</span>
                       </>
                     ) : (
                       <>
                         ${price}
-                        <span className="text-xs font-medium text-[var(--env-muted)]">/mo</span>
+                        <span className="text-xs font-medium text-[var(--env-muted)]">{t("perMoShort")}</span>
                       </>
                     )}
                   </div>
                   <div className="text-[12px] text-[var(--env-muted)]">
                     {cycle === "yearly"
-                      ? `$${price * 12} billed yearly`
+                      ? t("billedYearlyWholeTeam", { price: price * 12 })
                       : cycle === "once"
-                        ? "paid once for 12 months, no auto-renewal"
-                        : "billed monthly"}{" "}
-                    · whole team
+                        ? t("paidOnceWholeTeam")
+                        : t("billedMonthlyWholeTeam")}
                   </div>
                   <ul className="mt-3 flex-1 space-y-1 text-xs text-[var(--env-muted)]">
-                    <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />Up to {p.maxMailboxes} mailboxes</li>
-                    <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{p.maxDomains < 0 ? "Unlimited" : p.maxDomains} domain{p.maxDomains === 1 ? "" : "s"}</li>
-                    <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{storage(p.pooledStorageBytes)} pooled storage</li>
-                    {(PLAN_EXTRAS[p.id] ?? []).map((f) => (
-                      <li key={f} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />{f}</li>
+                    <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{t("upToMailboxes", { count: p.maxMailboxes })}</li>
+                    <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{p.maxDomains < 0 ? t("unlimitedDomains") : t("domainsCount", { count: p.maxDomains })}</li>
+                    <li className="flex gap-1.5"><Check className="h-3.5 w-3.5 text-emerald-600" />{t("pooledStorage", { size: storage(p.pooledStorageBytes) })}</li>
+                    {(PLAN_EXTRA_KEYS[p.id] ?? []).map((fk) => (
+                      <li key={fk} className="flex gap-1.5"><Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />{t(fk)}</li>
                     ))}
                   </ul>
                   {p.tooSmall && !isCurrent && <p className="mt-3 text-xs text-[var(--env-muted)]">{p.tooSmall}</p>}
@@ -354,24 +359,20 @@ export function BillingPanel({
                   >
                     {busy === p.id && <Loader2 className="h-4 w-4 animate-spin" />}
                     {isCurrent && cycle !== "once"
-                      ? "Current plan"
+                      ? t("currentPlanButton")
                       : tooSmall
-                        ? "Too small for your team"
+                        ? t("tooSmallForTeam")
                         : cycle === "once"
-                          ? isCurrent ? "Add another year" : "Pay for 1 year"
-                          : subscribed ? "Switch" : "Choose"}
+                          ? isCurrent ? t("addAnotherYear") : t("payForOneYear")
+                          : subscribed ? t("switchPlan") : t("choosePlanButton")}
                   </button>
                 </div>
               );
             })}
           </div>
           <p className="mt-4 text-xs text-[var(--env-muted)]">
-            Payments are handled by Creem, who also charge any sales tax or VAT.{" "}
-            {cycle === "once"
-              ? "Pay once by card or Alipay (where available) for 12 months. It doesn't renew, so pay again before it ends."
-              : "Switching plans charges or credits the difference right away."}{" "}
-            Payments are not refunded, and you can cancel any time.{" "}
-            <a href="/refund" target="_blank" rel="noopener noreferrer" className="underline">Refund Policy</a>
+            {t("billingFooter", { note: cycle === "once" ? t("billingFooterOnce") : t("billingFooterRecurring") })}{" "}
+            <a href="/refund" target="_blank" rel="noopener noreferrer" className="underline">{t("refundPolicy")}</a>
           </p>
         </div>
       )}

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { aiBlockReason } from "@/lib/ai/provider";
 import { rewriteEmailText, writeEmailDraft } from "@/lib/ai/assistant";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const schema = z.discriminatedUnion("mode", [
   z.object({
@@ -30,13 +31,14 @@ const BLOCK_MESSAGES: Record<string, string> = {
 };
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Write a few words about what to say." }, { status: 400 });
+    return NextResponse.json({ error: tErr("writeAFewWordsAboutWhat") }, { status: 400 });
   }
 
   const reason = aiBlockReason(user);
@@ -47,14 +49,14 @@ export async function POST(req: NextRequest) {
   if (parsed.data.mode === "write") {
     const result = await writeEmailDraft(user, parsed.data);
     if (!result) {
-      return NextResponse.json({ error: "The writer couldn't answer just now. Please try again." }, { status: 502 });
+      return NextResponse.json({ error: tErr("theWriterCouldnTAnswerJust") }, { status: 502 });
     }
     return NextResponse.json(result);
   }
 
   const text = await rewriteEmailText(user, parsed.data.text, parsed.data.action);
   if (!text) {
-    return NextResponse.json({ error: "The writer couldn't answer just now. Please try again." }, { status: 502 });
+    return NextResponse.json({ error: tErr("theWriterCouldnTAnswerJust") }, { status: 502 });
   }
   return NextResponse.json({ body: text });
 }

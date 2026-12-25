@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { X, Globe } from "lucide-react";
 import type { DomainSummary } from "@/lib/types";
 import { DnsSetupCard } from "./DnsSetupCard";
@@ -19,6 +20,7 @@ interface DnsVerifyResult {
 }
 
 export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
+  const t = useTranslations("domains");
   const [domains, setDomains] = useState<DomainSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [verifyingIds, setVerifyingIds] = useState<string[]>([]);
@@ -57,7 +59,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
       body: JSON.stringify({ name }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return data.error || "Could not add the domain";
+    if (!res.ok) return data.error || t("couldNotAddDomain");
     await loadDomains();
     onUpdated();
     return null;
@@ -106,17 +108,17 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
             </div>
             <div>
               <h2 className="text-base font-semibold tracking-tight">
-                Your domains
+                {t("yourDomains")}
               </h2>
               <p className="text-xs text-[var(--env-muted)]">
-                Put your email on a domain you own. We check the DNS records for you.
+                {t("yourDomainsSubtitle")}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="p-2 rounded-xl text-[var(--env-muted)] hover:bg-[var(--env-row-hover)] cursor-pointer transition"
-            aria-label="Close domains"
+            aria-label={t("closeDomains")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -127,7 +129,7 @@ export function DomainsModal({ onClose, onUpdated }: DomainsModalProps) {
 
           {loading ? (
             <div className="py-8 text-center text-sm text-[var(--env-muted)]">
-              Loading domains...
+              {t("loadingDomains")}
             </div>
           ) : (
             domains.map((domain) => (

@@ -5,17 +5,19 @@ import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { verifyDomainDns } from "@/lib/mail/dns-check";
 import { domainVerificationToken } from "@/lib/mail/dkim";
 import { mailgunDnsRecordsFor, verifyMailgunDomain } from "@/lib/mail/mailgun-domains";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -27,7 +29,7 @@ export async function POST(
     | undefined;
 
   if (!domain) {
-    return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
   }
 
   const checks = await verifyDomainDns(

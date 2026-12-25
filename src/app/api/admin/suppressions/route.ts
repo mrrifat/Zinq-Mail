@@ -5,6 +5,7 @@ import { listSuppressions, removeSuppression } from "@/lib/mail/suppression";
 import { removeMailgunSuppression } from "@/lib/mail/mailgun-domains";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /** Blocked recipients for the caller's own sending domains only. */
 function orgDomains(orgId: string): string[] {
@@ -15,9 +16,10 @@ function orgDomains(orgId: string): string[] {
 }
 
 async function adminOrNull() {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
-  if (!actor) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (!isAdminRole(actor.role)) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!actor) return { error: NextResponse.json({ error: tErr("unauthorized") }, { status: 401 }) };
+  if (!isAdminRole(actor.role)) return { error: NextResponse.json({ error: tErr("forbidden") }, { status: 403 }) };
   return { actor };
 }
 
@@ -29,12 +31,13 @@ export async function GET() {
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const { actor, error } = await adminOrNull();
   if (!actor) return error;
   const body = (await req.json().catch(() => null)) as { email?: string } | null;
   const email = (body?.email || "").trim().toLowerCase();
   if (!email || !email.includes("@") || email.length > 320) {
-    return NextResponse.json({ error: "Enter an email address" }, { status: 400 });
+    return NextResponse.json({ error: tErr("enterAnEmailAddress") }, { status: 400 });
   }
   const orgId = actor.org_id || "org-default";
   const db = getDb();
@@ -42,7 +45,7 @@ export async function DELETE(req: NextRequest) {
   const own = listSuppressions(db, domains, 1000).filter((e) => e.email === email);
   const removed = removeSuppression(db, email, domains);
   if (!removed) {
-    return NextResponse.json({ error: "That address isn't blocked" }, { status: 404 });
+    return NextResponse.json({ error: tErr("thatAddressIsnTBlocked") }, { status: 404 });
   }
   for (const d of new Set(own.map((e) => e.senderDomain))) {
     await removeMailgunSuppression(d, email);

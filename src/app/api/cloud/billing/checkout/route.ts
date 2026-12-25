@@ -14,6 +14,7 @@ import { extraStorageBytes } from "@/lib/cloud/storage-addon";
 import { planTooSmallReason } from "@/lib/cloud/storage-limits";
 import { getOrgBillingAccess } from "@/lib/cloud/billing-access";
 import { getOrgContact } from "@/lib/cloud/signup-verify";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const checkoutSchema = z.object({
   planId: z.enum(["solo", "team", "business", "scale"]),
@@ -21,14 +22,15 @@ const checkoutSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !canManageBilling(user.role)) {
-    return NextResponse.json({ error: "Only an owner can change the plan" }, { status: 403 });
+    return NextResponse.json({ error: tErr("onlyAnOwnerCanChangeThe") }, { status: 403 });
   }
 
   const parsed = checkoutSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Choose a plan" }, { status: 400 });
+    return NextResponse.json({ error: tErr("chooseAPlan") }, { status: 400 });
   }
   const { planId, billing } = parsed.data;
   const orgId = user.org_id || "org-default";
@@ -53,7 +55,7 @@ export async function POST(req: NextRequest) {
       ["active", "past_due"].includes((org?.billing_status || "").toLowerCase());
     if (billing === "once" && subscribed) {
       return NextResponse.json(
-        { error: "You have a subscription that renews on its own. Cancel it in Manage billing before paying once for a year." },
+        { error: tErr("youHaveASubscriptionThatRenews") },
         { status: 400 }
       );
     }

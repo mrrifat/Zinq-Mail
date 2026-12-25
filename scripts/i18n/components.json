@@ -478,5 +478,155 @@
     "namespace": "booking",
     "component": "MeetingPage",
     "file": "src/app/meeting/[token]/page.tsx"
+  },
+  {
+    "namespace": "billing",
+    "component": "BillingPanel",
+    "file": "src/components/BillingPanel.tsx"
+  },
+  {
+    "namespace": "billing",
+    "component": "ExtraStorageCard",
+    "file": "src/components/ExtraStorageCard.tsx"
+  },
+  {
+    "namespace": "billing",
+    "component": "AddStorageButton",
+    "file": "src/components/AddStorageButton.tsx"
+  },
+  {
+    "namespace": "billing",
+    "component": "AddStoragePage",
+    "file": "src/app/add-storage/page.tsx"
+  },
+  {
+    "namespace": "domains",
+    "component": "DnsSetupCard",
+    "file": "src/components/DnsSetupCard.tsx"
+  },
+  {
+    "namespace": "domains",
+    "component": "DnsStepWizard",
+    "file": "src/components/DnsStepWizard.tsx"
+  },
+  {
+    "namespace": "domains",
+    "component": "DomainAddForm",
+    "file": "src/components/DomainAddForm.tsx"
+  },
+  {
+    "namespace": "domains",
+    "component": "DomainsModal",
+    "file": "src/components/DomainsModal.tsx"
+  },
+  {
+    "namespace": "domains",
+    "component": "DeliverabilityReport",
+    "file": "src/components/DeliverabilityPanel.tsx"
+  },
+  {
+    "namespace": "domains",
+    "component": "BlockedRecipients",
+    "file": "src/components/DeliverabilityPanel.tsx"
+  },
+  {
+    "namespace": "domains",
+    "component": "DmarcPage",
+    "file": "src/app/dmarc/page.tsx"
+  },
+  {
+    "namespace": "domains",
+    "component": "DnsHelperInner",
+    "file": "src/app/dns-helper/page.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "AdminConsole",
+    "file": "src/components/AdminConsole.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "EnterprisePanel",
+    "file": "src/components/EnterprisePanel.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "CopyRow",
+    "file": "src/components/EnterprisePanel.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "OrgSecurityPanel",
+    "file": "src/components/OrgSecurityPanel.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "CompanyBrandingCard",
+    "file": "src/components/CompanyBrandingCard.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "Preview",
+    "file": "src/components/CompanyBrandingCard.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "LogoRow",
+    "file": "src/components/CompanyBrandingCard.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "CompanySignatureCard",
+    "file": "src/components/CompanySignatureCard.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "PersonRow",
+    "file": "src/components/CompanySignatureCard.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "MigrationPanel",
+    "file": "src/components/MigrationPanel.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "UsageReportPanel",
+    "file": "src/components/UsageReportPanel.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "Row",
+    "file": "src/components/UsageReportPanel.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "LogsTracePanel",
+    "file": "src/components/LogsTracePanel.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "AuditLogCard",
+    "file": "src/components/AuditLogCard.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "SecurityReportCard",
+    "file": "src/components/SecurityReportCard.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "AdminDeleteOrgCard",
+    "file": "src/components/AdminDeleteOrgCard.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "AdminDelegationsPanel",
+    "file": "src/components/AdminDelegationsPanel.tsx"
+  },
+  {
+    "namespace": "admin",
+    "component": "AdminAddressRequests",
+    "file": "src/components/AdminAddressRequests.tsx"
   }
 ]

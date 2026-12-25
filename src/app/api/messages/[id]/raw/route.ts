@@ -6,6 +6,7 @@ import { getBlobStorage } from "@/lib/storage/blob";
 import { ensureDelegationTable } from "@/lib/mail/delegation";
 import { getRawMessageBuffer, type StoredMessageRow } from "@/lib/mail/imap-store";
 import { emlFilename } from "@/lib/mail/eml";
+import { getErrorT } from "@/lib/i18n-errors";
 
 // "Show original" (plain text in a new tab) and "Download as .eml" (?download=1).
 // Same access as reading the message: own mail, a current shared-inbox member,
@@ -15,9 +16,10 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
@@ -44,7 +46,7 @@ export async function GET(
     .get(id, user.id, user.id, user.id) as StoredMessageRow | undefined;
 
   if (!msg) {
-    return NextResponse.json({ error: "Message not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("messageNotFound") }, { status: 404 });
   }
 
   if (isZkEnabled(db, msg.user_id)) {

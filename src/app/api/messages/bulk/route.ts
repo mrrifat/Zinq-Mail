@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { emptyFolder, markAllRead, MARK_ALL_FOLDERS } from "@/lib/mail/bulk-actions";
+import { getErrorT } from "@/lib/i18n-errors";
 
 // Folder-wide actions on the person's own mailbox: "Mark all as read" and
 // "Empty Trash / Spam". Shared inboxes and delegated mailboxes are never touched.
@@ -21,20 +22,21 @@ const bodySchema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidJson") }, { status: 400 });
   }
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
   }
 
   const db = getDb();
@@ -47,7 +49,7 @@ export async function POST(req: NextRequest) {
   const result = await emptyFolder(db, getBlobStorage(), user.id, parsed.data.folder);
   if (result.legalHold) {
     return NextResponse.json(
-      { error: "Messages can't be permanently deleted while Legal Hold is on." },
+      { error: tErr("messagesCanTBePermanentlyDeleted") },
       { status: 403 }
     );
   }

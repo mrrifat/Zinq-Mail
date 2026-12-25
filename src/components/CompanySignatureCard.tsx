@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import type { CompanySignatureSettings, SignaturePerson } from "@/lib/mail/company-signature";
 import {
@@ -33,6 +34,7 @@ export function CompanySignatureCard({
   /** Changes when the company logo changes, so the preview follows. */
   logoVersion: string;
 }) {
+  const t = useTranslations("admin");
   const [data, setData] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<CompanySignatureSettings | null>(null);
   const [saving, setSaving] = useState(false);
@@ -112,14 +114,12 @@ export function CompanySignatureCard({
     <>
       <div className="p-5 flex items-start justify-between gap-4">
         <div>
-          <div className="text-[15px] font-semibold">Company signature</div>
-          <div className={helpClass}>
-            One signature for everyone, with each person&apos;s own name, job title and phone. It replaces personal signatures in Zinq and is added to mail sent from other mail apps, where people should turn their own signature off. Signed, encrypted and calendar emails from other apps are left as they are.
-          </div>
+          <div className="text-[15px] font-semibold">{t("companySignature")}</div>
+          <div className={helpClass}>{t("oneSignatureForEveryoneWith")}</div>
         </div>
         <ToggleSwitch
           id="company-signature-on"
-          label="Company signature"
+          label={t("companySignature")}
           checked={data.settings.enabled}
           disabled={saving || (!allowed && !data.settings.enabled)}
           onChange={(enabled) => void save({ ...draft, enabled })}
@@ -127,10 +127,8 @@ export function CompanySignatureCard({
       </div>
       {!allowed && (
         <div className="p-5">
-          <Notice tone="info">
-            A company signature comes with the Business plan and larger.
-            {onSeePlans && (
-              <button type="button" onClick={onSeePlans} className="ml-1 font-medium underline cursor-pointer">See plans</button>
+          <Notice tone="info">{t("aCompanySignatureComesWith")}{onSeePlans && (
+              <button type="button" onClick={onSeePlans} className="ml-1 font-medium underline cursor-pointer">{t("seePlans")}</button>
             )}
           </Notice>
         </div>
@@ -139,14 +137,14 @@ export function CompanySignatureCard({
         <>
           <div className={rowClass}>
             <div>
-              <div className="text-[14px] font-semibold">What it shows</div>
-              <div className={helpClass}>The phone number is used for people who have none of their own.</div>
+              <div className="text-[14px] font-semibold">{t("whatItShows")}</div>
+              <div className={helpClass}>{t("thePhoneNumberIsUsed")}</div>
             </div>
             <div className="md:col-span-2 space-y-3">
               <div className="grid gap-2 sm:grid-cols-2">
-                <input aria-label="Company name" placeholder="Company name" maxLength={80} value={draft.company} onChange={(e) => patch({ company: e.target.value })} className={`${fieldClass} w-full`} />
-                <input aria-label="Website" placeholder="Website, such as example.com" maxLength={200} value={draft.website} onChange={(e) => patch({ website: e.target.value })} className={`${fieldClass} w-full`} />
-                <input aria-label="Company phone" placeholder="Company phone" maxLength={40} value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} className={`${fieldClass} w-full`} />
+                <input aria-label={t("companyName")} placeholder={t("companyName")} maxLength={80} value={draft.company} onChange={(e) => patch({ company: e.target.value })} className={`${fieldClass} w-full`} />
+                <input aria-label={t("website")} placeholder={t("websiteSuchAsExampleCom")} maxLength={200} value={draft.website} onChange={(e) => patch({ website: e.target.value })} className={`${fieldClass} w-full`} />
+                <input aria-label={t("companyPhone")} placeholder={t("companyPhone")} maxLength={40} value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} className={`${fieldClass} w-full`} />
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <SegmentedControl
@@ -161,50 +159,44 @@ export function CompanySignatureCard({
                     value={draft.accent || data.companyAccent || DEFAULT_SIGNATURE_ACCENT}
                     onChange={(e) => patch({ accent: e.target.value })}
                     className="h-8 w-10 rounded-lg border border-[var(--env-card-border)] bg-transparent p-0.5 cursor-pointer"
-                  />
-                  Colour
-                </label>
+                  />{t("colour")}</label>
               </div>
               <label className="flex items-center gap-2 text-[13px] cursor-pointer">
-                <input type="checkbox" checked={draft.onReplies} onChange={(e) => patch({ onReplies: e.target.checked })} />
-                Add it to replies and forwards too
-              </label>
+                <input type="checkbox" checked={draft.onReplies} onChange={(e) => patch({ onReplies: e.target.checked })} />{t("addItToRepliesAnd")}</label>
               {draft.layout !== "compact" && (
                 <label className="flex items-center gap-2 text-[13px] cursor-pointer">
-                  <input type="checkbox" checked={draft.showLogo} onChange={(e) => patch({ showLogo: e.target.checked })} />
-                  Show the company logo
-                </label>
+                  <input type="checkbox" checked={draft.showLogo} onChange={(e) => patch({ showLogo: e.target.checked })} />{t("showTheCompanyLogo")}</label>
               )}
               {draft.layout !== "compact" && draft.showLogo && !data.logoUrl && (
                 <p className={helpClass}>
                   {data.hasLogo
-                    ? "Your logo is an SVG file, which mail apps don't show. Upload a PNG or JPEG under Company branding to use it here."
-                    : "Upload a PNG or JPEG logo under Company branding to show it here."}
+                    ? t("yourLogoIsAnSvg")
+                    : t("uploadAPngOrJpeg")}
                 </p>
               )}
               <div>
-                <p className={`${helpClass} mb-1`}>Preview</p>
+                <p className={`${helpClass} mb-1`}>{t("preview")}</p>
                 {/* Emails are read on a white page, so the preview is white in dark mode too. */}
                 <iframe
                   sandbox=""
-                  title="Signature preview"
+                  title={t("signaturePreview")}
                   srcDoc={`<!doctype html><html><body style="margin:0;padding:0 16px 14px;background:#fff">${preview}</body></html>`}
                   className="h-[170px] w-full rounded-xl border border-[#E5E7EB] bg-white"
                 />
               </div>
               <ActionButton variant="primary" disabled={saving || !changed} onClick={() => void save(draft)}>
-                {saving ? "Saving..." : "Save signature"}
+                {saving ? t("saving") : t("saveSignature")}
               </ActionButton>
             </div>
           </div>
           <div className={rowClass}>
             <div>
-              <div className="text-[14px] font-semibold">Job titles and phones</div>
-              <div className={helpClass}>People can also fill in their own in Settings while the company signature is on. Names come from Mailboxes.</div>
+              <div className="text-[14px] font-semibold">{t("jobTitlesAndPhones")}</div>
+              <div className={helpClass}>{t("peopleCanAlsoFillIn")}</div>
             </div>
             <div className="md:col-span-2 space-y-2">
               {data.people.length > 8 && (
-                <input aria-label="Find a person" placeholder="Find a person" value={filter} onChange={(e) => setFilter(e.target.value)} className={`${fieldClass} w-full`} />
+                <input aria-label={t("findAPerson")} placeholder={t("findAPerson")} value={filter} onChange={(e) => setFilter(e.target.value)} className={`${fieldClass} w-full`} />
               )}
               <div className="max-h-[360px] overflow-y-auto divide-y divide-[var(--env-border-subtle)]">
                 {shown.map((p) => (
@@ -220,6 +212,7 @@ export function CompanySignatureCard({
 }
 
 function PersonRow({ person, onSave }: { person: SignaturePerson; onSave: (person: SignaturePerson) => Promise<void> }) {
+  const t = useTranslations("admin");
   const [jobTitle, setJobTitle] = useState(person.jobTitle);
   const [phone, setPhone] = useState(person.phone);
   const [busy, setBusy] = useState(false);
@@ -238,9 +231,9 @@ function PersonRow({ person, onSave }: { person: SignaturePerson; onSave: (perso
         <div className="truncate text-[13px] font-medium">{person.name}</div>
         <div className="truncate text-[12px] text-[var(--env-muted)]">{person.email}</div>
       </div>
-      <input aria-label={`Job title of ${person.name}`} placeholder="Job title" maxLength={80} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={`${fieldClass} w-full sm:!w-40`} />
-      <input aria-label={`Phone of ${person.name}`} placeholder="Phone" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} className={`${fieldClass} w-full sm:!w-36`} />
-      <ActionButton type="submit" variant="secondary" disabled={busy || !changed}>Save</ActionButton>
+      <input aria-label={t("jobTitleOfName", { name: person.name })} placeholder={t("jobTitle")} maxLength={80} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={`${fieldClass} w-full sm:!w-40`} />
+      <input aria-label={t("phoneOfName", { name: person.name })} placeholder={t("phone")} maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} className={`${fieldClass} w-full sm:!w-36`} />
+      <ActionButton type="submit" variant="secondary" disabled={busy || !changed}>{t("save")}</ActionButton>
     </form>
   );
 }

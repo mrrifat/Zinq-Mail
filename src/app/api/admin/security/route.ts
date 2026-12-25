@@ -15,13 +15,15 @@ import {
   SHARED_FREE_ORG_ID,
 } from "@/lib/security/org-policy";
 import { getOrgPasswordPolicy, normalizePasswordPolicy, saveOrgPasswordPolicy } from "@/lib/security/password-policy";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /** Organisation security: require 2FA, IP allowlist, and the org's security log. Owners and admins only. */
 
 async function adminOrError() {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
-  if (!actor) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (!isAdminRole(actor.role)) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!actor) return { error: NextResponse.json({ error: tErr("unauthorized") }, { status: 401 }) };
+  if (!isAdminRole(actor.role)) return { error: NextResponse.json({ error: tErr("forbidden") }, { status: 403 }) };
   if ((actor.org_id || "") === SHARED_FREE_ORG_ID) {
     return { error: NextResponse.json({ error: "Security policies are for business organisations." }, { status: 403 }) };
   }
@@ -57,10 +59,11 @@ const putSchema = z.object({
 });
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const { actor, error } = await adminOrError();
   if (error) return error;
   const parsed = putSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
 
   const db = getDb();
   ensurePasskeysTable(db);
@@ -87,7 +90,7 @@ export async function PUT(req: NextRequest) {
   if (parsed.data.require2fa !== undefined) {
     if (parsed.data.require2fa && !hasSecondFactor(db, actor)) {
       return NextResponse.json(
-        { error: "Turn on two-factor authentication or add a passkey for your own account first (Settings → Security)." },
+        { error: tErr("turnOnTwoFactorAuthenticationOr") },
         { status: 400 }
       );
     }

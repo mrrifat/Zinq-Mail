@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const settingsSchema = z.object({
   name: z.string().min(1).max(80).optional(),
@@ -17,15 +18,16 @@ const settingsSchema = z.object({
 });
 
 export async function PATCH(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const body = await req.json();
   const parsed = settingsSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid settings" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidSettings") }, { status: 400 });
   }
 
   const db = getDb();

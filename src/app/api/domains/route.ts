@@ -27,14 +27,16 @@ import { isCloudEdition, isFreeEdition } from "@/lib/edition";
 import { auditAdminAction } from "@/lib/admin-audit";
 import { normalizeDomainInput } from "@/lib/mail/domain-setup";
 import { isPlatformUser } from "@/lib/superadmin-auth";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const db = getDb();
@@ -96,13 +98,14 @@ const createDomainSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(user.role)) {
     return NextResponse.json(
-      { error: "Only administrators can add domains" },
+      { error: tErr("onlyAdministratorsCanAddDomains") },
       { status: 403 }
     );
   }
@@ -127,7 +130,7 @@ export async function POST(req: NextRequest) {
   const db = getDb();
   if (isFreeEdition()) {
     return NextResponse.json(
-      { error: "Custom domains require a Solo plan or higher." },
+      { error: tErr("customDomainsRequireASoloPlan") },
       { status: 403 }
     );
   }

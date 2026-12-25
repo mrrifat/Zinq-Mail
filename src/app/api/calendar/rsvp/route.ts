@@ -12,6 +12,7 @@ import { occurrenceKey } from "@/lib/calendar/recurrence";
 import { calendarOf, deleteFromEvent, findEventRow, removeEvent, saveCalendar, type EventRow } from "@/lib/calendar/store";
 import { wallToUtc } from "@/lib/calendar/timezones";
 import { getBlobStorage } from "@/lib/storage/blob";
+import { getErrorT } from "@/lib/i18n-errors";
 
 let ensured = false;
 function ensureRsvpTable() {
@@ -64,15 +65,16 @@ function answerKey(cal: IcsBlock): string {
 }
 
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
 
   const attachmentId = new URL(req.url).searchParams.get("attachmentId") || "";
-  if (!attachmentId) return NextResponse.json({ error: "attachmentId required" }, { status: 400 });
+  if (!attachmentId) return NextResponse.json({ error: tErr("attachmentidRequired") }, { status: 400 });
   const loaded = await loadUserIcsAttachment(attachmentId, user.id);
-  if (!loaded) return NextResponse.json({ error: "Invite not found" }, { status: 404 });
+  if (!loaded) return NextResponse.json({ error: tErr("inviteNotFound") }, { status: 404 });
   const ev = readEvent(loaded.cal);
-  if (!ev) return NextResponse.json({ error: "Invalid calendar invite" }, { status: 400 });
+  if (!ev) return NextResponse.json({ error: tErr("invalidCalendarInvite") }, { status: 400 });
 
   ensureRsvpTable();
   const db = getDb();
@@ -123,8 +125,9 @@ const rsvpSchema = z
   .refine((v) => v.attachmentId || v.eventId, "Invalid RSVP request");
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const parsed = rsvpSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message || "Invalid RSVP request" }, { status: 400 });
@@ -137,20 +140,20 @@ export async function POST(req: NextRequest) {
   let reply: { inReplyTo?: string; threadId?: string } = {};
   if (parsed.data.attachmentId) {
     const loaded = await loadUserIcsAttachment(parsed.data.attachmentId, user.id);
-    if (!loaded) return NextResponse.json({ error: "Invite not found" }, { status: 404 });
+    if (!loaded) return NextResponse.json({ error: tErr("inviteNotFound") }, { status: 404 });
     if (["CANCEL", "REPLY"].includes(methodOf(loaded.cal))) {
-      return NextResponse.json({ error: "This email doesn't ask for an answer." }, { status: 400 });
+      return NextResponse.json({ error: tErr("thisEmailDoesnTAskFor") }, { status: 400 });
     }
     invite = loaded.cal;
     row = findEventByUid(db, user.id, uidOf(eventBlocks(invite)[0]));
     reply = { inReplyTo: loaded.att.message_id_header, threadId: loaded.att.thread_id };
   } else {
     row = findEventRow(db, parsed.data.eventId!);
-    if (!row || row.user_id !== user.id) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+    if (!row || row.user_id !== user.id) return NextResponse.json({ error: tErr("eventNotFound") }, { status: 404 });
     invite = calendarOf(row);
   }
   const ev = readEvent(invite);
-  if (!ev) return NextResponse.json({ error: "Invalid calendar invite" }, { status: 400 });
+  if (!ev) return NextResponse.json({ error: tErr("invalidCalendarInvite") }, { status: 400 });
 
   ensureRsvpTable();
   db.prepare(

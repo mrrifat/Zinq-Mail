@@ -2,7 +2,8 @@ import { getBlobStorage } from "../storage/blob";
 
 /**
  * Teaches rspamd's Bayes filter from what users do: moving a message into
- * Spam/Junk learns it as spam, moving it out of Spam learns it as ham.
+ * Spam/Junk learns it as spam, moving it out of Spam or releasing it from
+ * quarantine learns it as ham.
  * rspamd keeps one shared Bayes database (in Redis), so every user's
  * corrections make filtering better for everyone.
  *
@@ -53,7 +54,8 @@ export function learnFromMove(
   toFolder: string
 ): void {
   const kind = learnKindForMove(fromFolder, toFolder);
-  if (!kind || !rawStorageKey || !rspamdControllerUrl()) return;
+  // Zero-knowledge copies (".zk") are encrypted: the filter would learn noise.
+  if (!kind || !rawStorageKey || rawStorageKey.endsWith(".zk") || !rspamdControllerUrl()) return;
   void (async () => {
     try {
       const raw = await getBlobStorage().get(rawStorageKey);

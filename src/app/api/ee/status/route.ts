@@ -11,11 +11,13 @@ import { getSsoConfig } from "@ee/sso";
 import { isOrgUnderLegalHold } from "@/lib/mail/message-cleanup";
 import { getOrgSignInRisks } from "@/lib/security/sign-in-risks";
 import { activeSso, ssoAppUrl } from "@/lib/security/sso-login";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const orgId = user.org_id || "org-default";

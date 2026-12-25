@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { sendRequest } from "@/lib/client-request";
 
@@ -18,6 +19,7 @@ const btn =
 
 /** Admin > Shared addresses: addresses people in the organisation have asked for. */
 export function AdminAddressRequests({ onApproved }: { onApproved?: () => void }) {
+  const t = useTranslations("admin");
   const [rows, setRows] = useState<Req[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -49,7 +51,7 @@ export function AdminAddressRequests({ onApproved }: { onApproved?: () => void }
     const data = await res.json().catch(() => ({}));
     setBusy("");
     if (!res.ok) {
-      setError(data?.error || "Could not save that decision.");
+      setError(data?.error || t("couldNotSaveThatDecision"));
       return;
     }
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, status: data.request.status } : r)));
@@ -59,12 +61,8 @@ export function AdminAddressRequests({ onApproved }: { onApproved?: () => void }
   return (
     <section aria-labelledby="address-requests-heading" className={`${card} overflow-hidden`}>
       <div className="px-5 pt-4 pb-3">
-        <h2 id="address-requests-heading" className="text-[15px] font-semibold">
-          Requests from your team
-        </h2>
-        <p className="mt-0.5 text-[13px] text-[var(--env-muted)]">
-          Approving creates the address and delivers it to the person who asked.
-        </p>
+        <h2 id="address-requests-heading" className="text-[15px] font-semibold">{t("requestsFromYourTeam")}</h2>
+        <p className="mt-0.5 text-[13px] text-[var(--env-muted)]">{t("approvingCreatesTheAddressAnd")}</p>
         {error && <p className="mt-2 text-[13px] text-[var(--env-danger)]">{error}</p>}
       </div>
       <ul className="divide-y divide-[var(--env-border-subtle)] border-t border-[var(--env-border-subtle)]">
@@ -72,9 +70,7 @@ export function AdminAddressRequests({ onApproved }: { onApproved?: () => void }
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div className="min-w-0">
               <div className="truncate text-[13px] font-medium">{r.address}</div>
-              <div className="truncate text-xs text-[var(--env-muted)]">
-                Asked by {r.user_email}
-                {r.reason ? ` · ${r.reason}` : ""}
+              <div className="truncate text-xs text-[var(--env-muted)]">{t("askedByUseremail", { useremail: r.user_email })}{r.reason ? ` · ${r.reason}` : ""}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -83,12 +79,8 @@ export function AdminAddressRequests({ onApproved }: { onApproved?: () => void }
                 disabled={busy === r.id}
                 onClick={() => void decide(r.id, "decline")}
                 className={`${btn} border border-[var(--env-card-border)] hover:bg-[var(--env-row-hover)]`}
-              >
-                Decline
-              </button>
-              <button type="button" disabled={busy === r.id} onClick={() => void decide(r.id, "approve")} className={`${btn} sl-btn-primary`}>
-                Approve
-              </button>
+              >{t("decline")}</button>
+              <button type="button" disabled={busy === r.id} onClick={() => void decide(r.id, "approve")} className={`${btn} sl-btn-primary`}>{t("approve")}</button>
             </div>
           </li>
         ))}

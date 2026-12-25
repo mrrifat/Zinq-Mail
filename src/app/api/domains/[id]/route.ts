@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { removeMailgunDomain } from "@/lib/mail/mailgun-domains";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const patchDomainSchema = z.object({
   catchAllUserId: z.string().nullable(),
@@ -13,19 +14,20 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
   const body = await req.json();
   const parsed = patchDomainSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidPayload") }, { status: 400 });
   }
 
   const db = getDb();
@@ -33,7 +35,7 @@ export async function PATCH(
     .prepare("SELECT name FROM domains WHERE id = ? AND org_id = ?")
     .get(id, actor.org_id || "org-default") as { name: string } | undefined;
   if (!domain) {
-    return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
   }
   let catchAll: { email: string } | undefined;
   if (parsed.data.catchAllUserId) {
@@ -41,7 +43,7 @@ export async function PATCH(
       .prepare("SELECT email FROM users WHERE id = ? AND org_id = ?")
       .get(parsed.data.catchAllUserId, actor.org_id || "org-default") as { email: string } | undefined;
     if (!catchAll) {
-      return NextResponse.json({ error: "Choose a mailbox in your organisation." }, { status: 400 });
+      return NextResponse.json({ error: tErr("chooseAMailboxInYourOrganisation") }, { status: 400 });
     }
   }
   db.prepare(
@@ -56,12 +58,13 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -72,7 +75,7 @@ export async function DELETE(
     .prepare("SELECT id, name FROM domains WHERE id = ? AND org_id = ?")
     .get(id, orgId) as { id: string; name: string } | undefined;
   if (!domain) {
-    return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
   }
 
   const usersOnDomain = db
@@ -100,7 +103,7 @@ export async function DELETE(
       .prepare("SELECT id, name FROM domains WHERE id = ? AND org_id = ?")
       .get(moveToId, orgId) as { id: string; name: string } | undefined;
     if (!target || target.id === domain.id) {
-      return NextResponse.json({ error: "Choose another domain in your organisation." }, { status: 400 });
+      return NextResponse.json({ error: tErr("chooseAnotherDomainInYourOrganisation") }, { status: 400 });
     }
 
     const renames = usersOnDomain.map((u) => {

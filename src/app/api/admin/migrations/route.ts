@@ -11,6 +11,7 @@ import {
 import { markInterruptedImports } from "@/lib/mail/interrupted-imports";
 import { isMicrosoftImportReady } from "@/lib/mail/microsoft-import";
 import { assertPublicHostAsync } from "@/lib/ssrf";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const startSchema = z.object({
   userId: z.string().min(1),
@@ -34,9 +35,10 @@ function importJob(db: ReturnType<typeof getDb>, id: string, orgId: string) {
 }
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   markInterruptedImports(user.org_id);
@@ -56,16 +58,17 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null);
   const parsed = startSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Missing required IMAP migration fields" },
+      { error: tErr("missingRequiredImapMigrationFields") },
       { status: 400 }
     );
   }
@@ -73,7 +76,7 @@ export async function POST(req: NextRequest) {
   // Exchange Online refuses passwords; those imports start at /microsoft/start.
   if (parsed.data.provider === "m365" || /(^|\.)(office365|outlook)\.com$/i.test(parsed.data.host)) {
     return NextResponse.json(
-      { error: "Microsoft no longer accepts passwords here. Choose Microsoft 365 and sign in with Microsoft." },
+      { error: tErr("microsoftNoLongerAcceptsPasswordsHere") },
       { status: 400 }
     );
   }
@@ -82,7 +85,7 @@ export async function POST(req: NextRequest) {
     await assertPublicHostAsync(parsed.data.host);
   } catch {
     return NextResponse.json(
-      { error: "Invalid or private IMAP host" },
+      { error: tErr("invalidOrPrivateImapHost") },
       { status: 400 }
     );
   }
@@ -92,7 +95,7 @@ export async function POST(req: NextRequest) {
     .prepare("SELECT id, email FROM users WHERE id = ? AND org_id = ?")
     .get(parsed.data.userId, user.org_id) as { id: string; email: string } | undefined;
   if (!targetUser) {
-    return NextResponse.json({ error: "Target mailbox not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("targetMailboxNotFound") }, { status: 404 });
   }
 
   let jobId = parsed.data.resumeJobId || "";
@@ -101,7 +104,7 @@ export async function POST(req: NextRequest) {
       .prepare("SELECT id FROM migration_jobs WHERE id = ? AND org_id = ?")
       .get(jobId, user.org_id);
     if (!existing) {
-      return NextResponse.json({ error: "Migration job not found" }, { status: 404 });
+      return NextResponse.json({ error: tErr("migrationJobNotFound") }, { status: 404 });
     }
   } else {
     jobId = crypto.randomUUID();
@@ -134,16 +137,17 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const body = (await req.json().catch(() => null)) as
     | { id?: string; action?: "pause" }
     | null;
   if (!body?.id || body.action !== "pause") {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
   }
 
   const db = getDb();
@@ -158,14 +162,15 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id") || "";
   if (!id) {
-    return NextResponse.json({ error: "Missing id" }, { status: 400 });
+    return NextResponse.json({ error: tErr("missingId") }, { status: 400 });
   }
 
   const db = getDb();

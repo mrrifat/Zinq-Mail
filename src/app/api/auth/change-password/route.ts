@@ -7,6 +7,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { completeLogin, verifyFlowToken } from "@/lib/security/login-flow";
 import { getMustChangePassword, setMustChangePassword } from "@/lib/admin/invites";
 import { logSecurityEvent } from "@/lib/security/events";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const changeSchema = z.object({
   flowToken: z.string().min(1),
@@ -14,6 +15,7 @@ const changeSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`change-password:${ip}`, 15, 60_000);
   if (!rl.allowed) {
@@ -35,7 +37,7 @@ export async function POST(req: NextRequest) {
   const flow = await verifyFlowToken(parsed.data.flowToken, "password-change");
   if (!flow?.userId) {
     return NextResponse.json(
-      { error: "This password change link expired. Sign in again." },
+      { error: tErr("thisPasswordChangeLinkExpiredSign") },
       { status: 401 }
     );
   }
@@ -58,12 +60,12 @@ export async function POST(req: NextRequest) {
     | undefined;
 
   if (!user || user.status === "suspended") {
-    return NextResponse.json({ error: "Account not available" }, { status: 403 });
+    return NextResponse.json({ error: tErr("accountNotAvailable") }, { status: 403 });
   }
 
   // The link works once: only while the account is still waiting for its new password.
   if (!getMustChangePassword(db, user.id)) {
-    return NextResponse.json({ error: "This password change link expired. Sign in again." }, { status: 401 });
+    return NextResponse.json({ error: tErr("thisPasswordChangeLinkExpiredSign") }, { status: 401 });
   }
 
   const policyError = orgPasswordError(db, user.org_id, parsed.data.newPassword);

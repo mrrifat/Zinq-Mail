@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { showNumericDay } from "@/lib/date-display";
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, RefreshCw, Search } from "lucide-react";
@@ -41,6 +42,7 @@ function fmtWhen(iso: string): string {
 }
 
 export function LogsTracePanel() {
+  const tr = useTranslations("admin");
   const [subTab, setSubTab] = useState<"trace" | "audit">("trace");
   const [traceQuery, setTraceQuery] = useState("");
   const [traceStatus, setTraceStatus] = useState<"all" | "sent" | "pending" | "failed" | "received">("all");
@@ -128,18 +130,14 @@ export function LogsTracePanel() {
           className={`h-8 px-3.5 rounded-full font-medium transition cursor-pointer ${
             subTab === "trace" ? "bg-[var(--env-card-bg)] shadow-sm" : "text-[var(--env-muted)] "
           }`}
-        >
-          Message trace
-        </button>
+        >{tr("messageTrace")}</button>
         <button
           type="button"
           onClick={() => setSubTab("audit")}
           className={`h-8 px-3.5 rounded-full font-medium transition cursor-pointer ${
             subTab === "audit" ? "bg-[var(--env-card-bg)] shadow-sm" : "text-[var(--env-muted)] "
           }`}
-        >
-          Admin audit log
-        </button>
+        >{tr("adminAuditLog")}</button>
       </div>
 
       {subTab === "trace" ? (
@@ -150,7 +148,7 @@ export function LogsTracePanel() {
               <input
                 value={traceQuery}
                 onChange={(e) => setTraceQuery(e.target.value)}
-                placeholder="Search sender, recipient, or subject"
+                placeholder={tr("searchSenderRecipientOrSubject")}
                 className={`${inputCls} pl-9`}
               />
             </div>
@@ -173,28 +171,24 @@ export function LogsTracePanel() {
               onClick={() => void refreshTraces()}
               className="h-9 px-3 rounded-full border border-[var(--env-card-border)] text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingTrace ? "animate-spin" : ""}`} />
-              Refresh
-            </button>
-            <span className="text-[12px] text-[var(--env-muted)] px-1">
-              Last {retentionDays} days
-            </span>
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingTrace ? "animate-spin" : ""}`} />{tr("refresh")}</button>
+            <span className="text-[12px] text-[var(--env-muted)] px-1">{tr("lastRetentiondaysDays", { retentionDays: retentionDays })}</span>
           </div>
 
           {traces.length === 0 ? (
             <div className="p-10 text-center text-[13px] text-[var(--env-muted)]">
-              {loadingTrace ? "Searching message logs..." : "No matching message events found."}
+              {loadingTrace ? tr("searchingMessageLogs") : tr("noMatchingMessageEventsFound")}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[12.5px]">
                 <thead className="text-[12px] tracking-[0.06em] text-[var(--env-muted)]">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Direction</th>
-                    <th className="px-3 py-3 font-semibold">From / To</th>
-                    <th className="px-3 py-3 font-semibold">Subject</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 font-semibold text-right">Time</th>
+                    <th className="px-4 py-3 font-semibold">{tr("direction")}</th>
+                    <th className="px-3 py-3 font-semibold">{tr("fromTo")}</th>
+                    <th className="px-3 py-3 font-semibold">{tr("subject")}</th>
+                    <th className="px-3 py-3 font-semibold">{tr("status")}</th>
+                    <th className="px-4 py-3 font-semibold text-right">{tr("time")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--env-border-subtle)]">
@@ -207,7 +201,7 @@ export function LogsTracePanel() {
                           ) : (
                             <ArrowDownLeft className="h-3.5 w-3.5 text-[var(--env-success)]" />
                           )}
-                          {t.direction === "outbound" ? "Outbound" : "Inbound"}
+                          {t.direction === "outbound" ? tr("outbound") : tr("inbound")}
                         </span>
                       </td>
                       <td className="px-3 py-3 max-w-[240px]">
@@ -217,7 +211,7 @@ export function LogsTracePanel() {
                         </div>
                       </td>
                       <td className="px-3 py-3 max-w-[260px]">
-                        <div className="truncate">{t.subject || "(No subject)"}</div>
+                        <div className="truncate">{t.subject || tr("noSubject")}</div>
                         {t.error && (
                           <div className="truncate text-[12px] text-[var(--env-danger)]" title={t.error}>
                             {t.smtpCode ? `${t.smtpCode}: ` : ""}{t.error}
@@ -255,7 +249,7 @@ export function LogsTracePanel() {
               <input
                 value={auditQuery}
                 onChange={(e) => setAuditQuery(e.target.value)}
-                placeholder="Search by admin, action, or target"
+                placeholder={tr("searchByAdminActionOr")}
                 className={`${inputCls} pl-9`}
               />
             </div>
@@ -264,25 +258,23 @@ export function LogsTracePanel() {
               onClick={() => void refreshAudit()}
               className="h-9 px-3 rounded-full border border-[var(--env-card-border)] text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--env-row-hover)] cursor-pointer"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingAudit ? "animate-spin" : ""}`} />
-              Refresh
-            </button>
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingAudit ? "animate-spin" : ""}`} />{tr("refresh")}</button>
           </div>
 
           {logs.length === 0 ? (
             <div className="p-10 text-center text-[13px] text-[var(--env-muted)]">
-              {loadingAudit ? "Loading audit events..." : "No admin audit events recorded yet."}
+              {loadingAudit ? tr("loadingAuditEvents") : tr("noAdminAuditEventsRecorded")}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[12.5px]">
                 <thead className="text-[12px] tracking-[0.06em] text-[var(--env-muted)]">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Action</th>
-                    <th className="px-3 py-3 font-semibold">Target</th>
-                    <th className="px-3 py-3 font-semibold">Admin</th>
+                    <th className="px-4 py-3 font-semibold">{tr("action")}</th>
+                    <th className="px-3 py-3 font-semibold">{tr("target")}</th>
+                    <th className="px-3 py-3 font-semibold">{tr("admin")}</th>
                     <th className="px-3 py-3 font-semibold">IP</th>
-                    <th className="px-4 py-3 font-semibold text-right">Time</th>
+                    <th className="px-4 py-3 font-semibold text-right">{tr("time")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--env-border-subtle)]">
@@ -294,7 +286,7 @@ export function LogsTracePanel() {
                         </span>
                       </td>
                       <td className="px-3 py-3 font-medium max-w-[240px] truncate">{l.target || "—"}</td>
-                      <td className="px-3 py-3 text-[var(--env-muted)]">{l.actorEmail || "System"}</td>
+                      <td className="px-3 py-3 text-[var(--env-muted)]">{l.actorEmail || tr("system2")}</td>
                       <td className="px-3 py-3 text-[var(--env-muted)] font-mono text-[12px]">{l.ip || "—"}</td>
                       <td className="px-4 py-3 text-right whitespace-nowrap text-[var(--env-muted)]">
                         {fmtWhen(l.createdAt)}

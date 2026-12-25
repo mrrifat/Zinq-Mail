@@ -2,6 +2,7 @@
 
 import { showNumericDay } from "@/lib/date-display";
 import React, { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { applyZinqTheme, resolveActiveTheme } from "@/lib/themes";
 import { ShieldAlert, Upload, Inbox, Globe, RefreshCw, CheckCircle2, XCircle } from "lucide-react";
 import { AppPageShell } from "@/components/AppPageShell";
@@ -51,6 +52,7 @@ interface IpRep {
 }
 
 export default function DmarcPage() {
+  const t = useTranslations("domains");
   // Show this page in the same colour theme and light/dark mode as the rest of the app.
   useEffect(() => {
     applyZinqTheme(resolveActiveTheme(), { persist: false });
@@ -102,13 +104,13 @@ export default function DmarcPage() {
       );
       const data = await res.json();
       if (!res.ok) {
-        setIpError(data.error || "Failed to check IP");
+        setIpError(data.error || t("failedCheckIp"));
         return;
       }
       setIpRep(data);
       if (data.ip) setIpInput(data.ip);
     } catch {
-      setIpError("Network error checking IP reputation");
+      setIpError(t("networkErrIp"));
     } finally {
       setIpLoading(false);
     }
@@ -136,13 +138,11 @@ export default function DmarcPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setUploadMsg(data.error || "Failed to import DMARC report");
+        setUploadMsg(data.error || t("failedImportDmarc"));
       } else if (data.duplicate) {
-        setUploadMsg("This report is already here.");
+        setUploadMsg(t("reportAlreadyHere"));
       } else {
-        setUploadMsg(
-          `Report added for ${data.parsed?.domain || "your domain"}.`
-        );
+        setUploadMsg(t("reportAddedFor", { domain: data.parsed?.domain || t("yourDomain") }));
         setSelectedReportId(data.id);
         await loadReports(data.id);
       }
@@ -163,12 +163,10 @@ export default function DmarcPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setUploadMsg(
-          `Checked ${data.scanned} ${data.scanned === 1 ? "attachment" : "attachments"}: ${data.imported} new ${data.imported === 1 ? "report" : "reports"}, ${data.duplicates} already here.`
-        );
+        setUploadMsg(t("scanResult", { scanned: data.scanned, imported: data.imported, duplicates: data.duplicates }));
         await loadReports("");
       } else {
-        setUploadMsg(data.error || "Scan failed");
+        setUploadMsg(data.error || t("scanFailed"));
       }
     } finally {
       setUploading(false);
@@ -186,7 +184,7 @@ export default function DmarcPage() {
 
   return (
     <AppPageShell
-      title="DMARC reports"
+      title={t("dmarcTitle")}
       applyTheme={false}
       actions={
         <>
@@ -197,11 +195,11 @@ export default function DmarcPage() {
             className={buttonClass("secondary", "md", "hidden sm:inline-flex")}
           >
             <Inbox />
-            Scan inbox
+            {t("scanInbox")}
           </button>
           <label className={buttonClass("primary", "md")}>
             <Upload />
-            Upload report
+            {t("uploadReport")}
             <input
               type="file"
               accept=".xml,.gz,.zip"
@@ -214,8 +212,8 @@ export default function DmarcPage() {
     >
       <div className="space-y-8">
         <SectionHeader
-          title="Who sends mail as your domain"
-          description="Mail providers like Google send daily reports of every server that used your domain, and whether it passed the checks. Upload a report (.xml, .gz or .zip) or let Zinq find them in your inbox."
+          title={t("whoSendsTitle")}
+          description={t("whoSendsDesc")}
         />
 
         {uploadMsg && <Notice>{uploadMsg}</Notice>}
@@ -223,28 +221,28 @@ export default function DmarcPage() {
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px] text-[var(--env-muted)]">
           <span>
             <span className="font-semibold text-[var(--env-text)] tabular-nums">{summary.totalReports}</span>{" "}
-            {summary.totalReports === 1 ? "report" : "reports"}
+            {t("statReports", { count: summary.totalReports })}
           </span>
           <span>
             <span className="font-semibold text-[var(--env-text)] tabular-nums">{summary.totalMessages}</span>{" "}
-            {summary.totalMessages === 1 ? "message" : "messages"} covered
+            {t("statMessages", { count: summary.totalMessages })}
           </span>
           <span>
-            <span className="font-semibold text-[var(--env-text)] tabular-nums">{passRate}%</span> passed
+            <span className="font-semibold text-[var(--env-text)] tabular-nums">{passRate}%</span> {t("statPassed")}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="font-semibold text-[var(--env-text)] tabular-nums">{summary.failMessages}</span> failed
-            {summary.failMessages > 0 && <StatusPill tone="warn">Check below</StatusPill>}
+            <span className="font-semibold text-[var(--env-text)] tabular-nums">{summary.failMessages}</span> {t("statFailed")}
+            {summary.failMessages > 0 && <StatusPill tone="warn">{t("checkBelow")}</StatusPill>}
           </span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <section className="lg:col-span-2 min-w-0">
-            <h3 className="text-[15px] font-semibold mb-2">Reports</h3>
+            <h3 className="text-[15px] font-semibold mb-2">{t("reportsHeading")}</h3>
             <div className="max-h-[460px] overflow-y-auto -mx-2">
               {reports.length === 0 ? (
                 <p className="px-2 py-6 text-[13px] text-[var(--env-muted)]">
-                  No reports yet. Upload one, or click Scan inbox.
+                  {t("noReportsYet")}
                 </p>
               ) : (
                 reports.map((r) => {
@@ -264,7 +262,7 @@ export default function DmarcPage() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-medium truncate">
-                          {r.reporter_org || "Unknown sender"}
+                          {r.reporter_org || t("unknownSender")}
                         </span>
                         <span className="shrink-0 text-[12px] text-[var(--env-muted)] tabular-nums">
                           {showNumericDay(new Date(r.date_end))}
@@ -272,12 +270,12 @@ export default function DmarcPage() {
                       </div>
                       <div className="mt-0.5 flex items-center justify-between gap-2 text-[12.5px] text-[var(--env-muted)]">
                         <span className="truncate">
-                          {r.domain} · policy {r.policy_p}
+                          {t("domainPolicy", { domain: r.domain, policy: r.policy_p })}
                         </span>
                         <span className="shrink-0 tabular-nums">
-                          {r.pass_count} passed
+                          {t("passedCount", { count: r.pass_count })}
                           {r.fail_count > 0 && (
-                            <span className="text-amber-700 dark:text-amber-300"> · {r.fail_count} failed</span>
+                            <span className="text-amber-700 dark:text-amber-300"> · {t("failedCount", { count: r.fail_count })}</span>
                           )}
                         </span>
                       </div>
@@ -289,23 +287,23 @@ export default function DmarcPage() {
           </section>
 
           <section className="lg:col-span-3 min-w-0">
-            <h3 className="text-[15px] font-semibold mb-2">Sending servers in this report</h3>
+            <h3 className="text-[15px] font-semibold mb-2">{t("sendingServersHeading")}</h3>
             <div className="overflow-x-auto rounded-xl ring-1 ring-inset ring-[var(--env-card-border)]">
               <table className="w-full text-[13px]">
                 <thead className="text-[var(--env-muted)] text-left">
                   <tr className="border-b border-[var(--env-card-border)]">
-                    <th className="px-3 py-2 font-medium">Server IP</th>
-                    <th className="px-3 py-2 font-medium">Emails</th>
+                    <th className="px-3 py-2 font-medium">{t("colServerIp")}</th>
+                    <th className="px-3 py-2 font-medium">{t("colEmails")}</th>
                     <th className="px-3 py-2 font-medium">DKIM</th>
                     <th className="px-3 py-2 font-medium">SPF</th>
-                    <th className="px-3 py-2 font-medium">Action taken</th>
+                    <th className="px-3 py-2 font-medium">{t("colActionTaken")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--env-border-subtle,var(--env-card-border))]">
                   {records.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-3 py-8 text-center text-[var(--env-muted)]">
-                        Pick a report to see the servers in it.
+                        {t("pickReportPrompt")}
                       </td>
                     </tr>
                   ) : (
@@ -318,7 +316,7 @@ export default function DmarcPage() {
                               setIpInput(rec.source_ip);
                               void checkIp(rec.source_ip);
                             }}
-                            title="Check this IP on blocklists"
+                            title={t("checkIpTitle")}
                             className="font-mono text-[12.5px] hover:underline underline-offset-2 cursor-pointer"
                           >
                             {rec.source_ip}
@@ -328,7 +326,7 @@ export default function DmarcPage() {
                         <td className="px-3 py-2">{pill(rec.dkim_result === "pass", rec.dkim_result)}</td>
                         <td className="px-3 py-2">{pill(rec.spf_result === "pass", rec.spf_result)}</td>
                         <td className="px-3 py-2 text-[var(--env-muted)]">
-                          {rec.disposition === "none" ? "Delivered" : rec.disposition}
+                          {rec.disposition === "none" ? t("delivered") : rec.disposition}
                         </td>
                       </tr>
                     ))
@@ -340,8 +338,8 @@ export default function DmarcPage() {
         </div>
 
         <SettingCard
-          title="Check a server on blocklists"
-          description="Your mail is sent through Mailgun, which looks after its own servers. Use this for any server in your reports: it checks Spamhaus, SpamCop, Barracuda and SORBS."
+          title={t("blocklistCardTitle")}
+          description={t("blocklistCardDesc")}
         >
           <form
             onSubmit={(e) => {
@@ -354,8 +352,8 @@ export default function DmarcPage() {
               type="text"
               value={ipInput}
               onChange={(e) => setIpInput(e.target.value)}
-              placeholder="IP address, for example 203.0.113.10"
-              aria-label="IP address"
+              placeholder={t("ipPlaceholder")}
+              aria-label={t("ipAria")}
               className={`${fieldClass} font-mono w-64 max-w-full`}
             />
             <button
@@ -364,13 +362,13 @@ export default function DmarcPage() {
               className={buttonClass("secondary", "md")}
             >
               <RefreshCw className={ipLoading ? "animate-spin" : ""} />
-              Check
+              {t("check")}
             </button>
           </form>
 
           {topIps.length > 0 && (
             <div className="py-3 flex flex-wrap items-center gap-1.5">
-              <span className="text-[13px] text-[var(--env-muted)] mr-1">From your reports:</span>
+              <span className="text-[13px] text-[var(--env-muted)] mr-1">{t("fromYourReports")}</span>
               {topIps.map((item) => (
                 <button
                   key={item.source_ip}
@@ -380,7 +378,7 @@ export default function DmarcPage() {
                     void checkIp(item.source_ip);
                   }}
                   className={buttonClass("ghost", "sm", "font-mono")}
-                  title={`${item.pass_count} of ${item.total_count} passed`}
+                  title={t("passedRatioTitle", { passed: item.pass_count, total: item.total_count })}
                 >
                   {item.source_ip}
                 </button>
@@ -400,20 +398,19 @@ export default function DmarcPage() {
                 <span className="font-mono text-sm font-medium">{ipRep.ip}</span>
                 {ipRep.status === "clean" ? (
                   <StatusPill tone="ok">
-                    <CheckCircle2 className="size-3.5" /> Not on any blocklist
+                    <CheckCircle2 className="size-3.5" /> {t("notOnBlocklist")}
                   </StatusPill>
                 ) : ipRep.status === "listed" ? (
                   <StatusPill tone="err">
-                    <ShieldAlert className="size-3.5" /> On {ipRep.listedOn.length}{" "}
-                    {ipRep.listedOn.length === 1 ? "blocklist" : "blocklists"}
+                    <ShieldAlert className="size-3.5" /> {t("onBlocklists", { count: ipRep.listedOn.length })}
                   </StatusPill>
                 ) : (
-                  <StatusPill>Private address</StatusPill>
+                  <StatusPill>{t("privateAddress")}</StatusPill>
                 )}
               </div>
               <div className="text-[13px] text-[var(--env-muted)] flex items-center gap-1.5">
                 <Globe className="size-3.5" />
-                {ipRep.ptr || "No reverse name (PTR) set"}
+                {ipRep.ptr || t("noPtrSet")}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {ipRep.listedOn.map((b) => (

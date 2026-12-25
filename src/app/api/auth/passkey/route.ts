@@ -8,9 +8,11 @@ import { logSecurityEvent } from "@/lib/security/events";
 import { completeLogin, requestMeta, signFlowToken, verifyFlowToken } from "@/lib/security/login-flow";
 import { checkOrgIpPolicy } from "@/lib/security/org-policy";
 import { consumeChallenge, getPasskey, passkeyFailureKind, passkeyFailureMessage, relyingParty, touchPasskey } from "@/lib/security/passkeys";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /** Sign in with a passkey (no email or password typed). */
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`passkey:${ip}`, 20, 60_000);
   if (!rl.allowed) {
@@ -26,19 +28,19 @@ export async function POST(req: NextRequest) {
   }
 
   if (body?.step !== "verify") {
-    return NextResponse.json({ error: "Unknown step" }, { status: 400 });
+    return NextResponse.json({ error: tErr("unknownStep") }, { status: 400 });
   }
 
   const flow = await verifyFlowToken(String(body.flowToken || ""), "passkey-login");
   if (!flow?.challenge || !consumeChallenge(flow.challenge)) {
-    return NextResponse.json({ error: "This sign-in request expired. Try again." }, { status: 400 });
+    return NextResponse.json({ error: tErr("thisSignInRequestExpiredTry") }, { status: 400 });
   }
   const db = getDb();
   const credId = String(body.response?.id || "");
   const passkey = credId ? getPasskey(db, credId) : undefined;
   if (!passkey) {
     return NextResponse.json(
-      { error: "This passkey isn't saved in Zinq Mail anymore. Sign in with your password and add it again in Settings > Security." },
+      { error: tErr("thisPasskeyIsnTSavedIn") },
       { status: 401 }
     );
   }
@@ -48,7 +50,7 @@ export async function POST(req: NextRequest) {
     | { id: string; email: string; name: string; org_id: string; role: string; status: string; avatar_color: string }
     | undefined;
   if (!user || user.status === "suspended") {
-    return NextResponse.json({ error: "This mailbox is suspended. Contact your administrator." }, { status: 403 });
+    return NextResponse.json({ error: tErr("thisMailboxIsSuspendedContactYour") }, { status: 403 });
   }
   const orgId = user.org_id || "org-default";
   if (mustUseSso(db, orgId, user.role)) {

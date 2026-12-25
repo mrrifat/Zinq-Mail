@@ -15,15 +15,17 @@ import {
   generateRecoveryCodes,
   verifyAndConsumeRecoveryCode,
 } from "@/lib/security/recovery-codes";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function POST() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (user.totp_enabled === 1 && getOrgSecurityPolicy(getDb(), user.org_id).require2fa) {
     return NextResponse.json(
-      { error: "Two-factor authentication is already on. Your organisation requires it." },
+      { error: tErr("twoFactorAuthenticationIsAlreadyOn2") },
       { status: 409 }
     );
   }
@@ -45,9 +47,10 @@ const enableSchema = z.object({
 });
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const body = await req.json();
@@ -66,7 +69,7 @@ export async function PUT(req: NextRequest) {
 
   if (!row?.totp_secret) {
     return NextResponse.json(
-      { error: "Generate a 2FA secret first" },
+      { error: tErr("generateA2faSecretFirst") },
       { status: 400 }
     );
   }
@@ -91,15 +94,16 @@ const disableSchema = z.object({
 });
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const rl = checkRateLimit(`settings-2fa-del:${user.id}`, 10, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Too many attempts. Please try again later." },
+      { error: tErr("tooManyAttemptsPleaseTryAgain") },
       { status: 429 }
     );
   }
@@ -108,7 +112,7 @@ export async function DELETE(req: NextRequest) {
   const parsed = disableSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Current password required" },
+      { error: tErr("currentPasswordRequired") },
       { status: 400 }
     );
   }
@@ -119,12 +123,12 @@ export async function DELETE(req: NextRequest) {
     .get(user.id) as { password_hash: string; totp_secret: string | null; totp_enabled: number | null } | undefined;
 
   if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
-    return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
+    return NextResponse.json({ error: tErr("incorrectPassword") }, { status: 401 });
   }
 
   if (getOrgSecurityPolicy(db, user.org_id).require2fa) {
     return NextResponse.json(
-      { error: "Your organisation requires two-factor authentication, so it can't be turned off." },
+      { error: tErr("yourOrganisationRequiresTwoFactorAuthentication3") },
       { status: 403 }
     );
   }

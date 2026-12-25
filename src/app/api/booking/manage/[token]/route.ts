@@ -6,6 +6,7 @@ import { ensureDefaultCalendar } from "@/lib/dav/auth";
 import { dropMeeting, findBookingByToken, guestCancelBooking, guestMoveBooking, listFreeSlots, type GuestBooking } from "@/lib/calendar/booking";
 import { publicPageInfo } from "@/lib/calendar/booking-public";
 import { sendGuestCancelledEmails, sendMovedEmails, type BookingMailInfo } from "@/lib/calendar/booking-emails";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -38,9 +39,10 @@ function mailInfo(b: GuestBooking, token: string, over: Partial<BookingMailInfo>
 }
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
+  const tErr = await getErrorT();
   const { token } = await ctx.params;
   if (!checkRateLimit(`booking-manage:${getClientIp(req.headers)}`, 60, 60_000).allowed) {
-    return NextResponse.json({ error: "Too many requests. Please wait a minute." }, { status: 429 });
+    return NextResponse.json({ error: tErr("tooManyRequestsPleaseWaitA") }, { status: 429 });
   }
   const db = getDb();
   const b = findBookingByToken(db, token);
@@ -63,16 +65,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
 const schema = z.union([z.object({ action: z.literal("cancel") }), z.object({ action: z.literal("move"), startAt: z.string().min(10).max(40) })]);
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
+  const tErr = await getErrorT();
   const { token } = await ctx.params;
   if (!checkRateLimit(`booking-change:${getClientIp(req.headers)}`, 10, 60 * 60_000).allowed) {
-    return NextResponse.json({ error: "Too many changes from here. Please try again in an hour." }, { status: 429 });
+    return NextResponse.json({ error: tErr("tooManyChangesFromHerePlease") }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Pick a new time or cancel." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("pickANewTimeOrCancel") }, { status: 400 });
   const db = getDb();
   if (parsed.data.action === "cancel") {
     const b = guestCancelBooking(db, token);
-    if (!b) return NextResponse.json({ error: "This booking can't be cancelled any more." }, { status: 409 });
+    if (!b) return NextResponse.json({ error: tErr("thisBookingCanTBeCancelled") }, { status: 409 });
     dropMeeting(db, b.userId, b.id);
     sendGuestCancelledEmails(db, mailInfo(b, ""));
     return NextResponse.json({ ok: true });

@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { BIG_FILE_PART_BYTES, cleanupBigFiles, createBigFile } from "@/lib/mail/big-files";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const bodySchema = z.object({
   filename: z.string().min(1).max(500),
@@ -14,13 +15,14 @@ const bodySchema = z.object({
 // Starts a big-file upload. The browser then sends the parts to
 // PUT /api/big-files/<id>?part=N and finishes with POST /api/big-files/<id>.
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
   }
   const db = getDb();
   await cleanupBigFiles(db, getBlobStorage()).catch(() => 0);

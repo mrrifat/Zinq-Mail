@@ -7,6 +7,7 @@ import { logSecurityEvent } from "@/lib/security/events";
 import { generateRecoveryCodes } from "@/lib/security/recovery-codes";
 import { completeLogin, signFlowToken, verifyFlowToken } from "@/lib/security/login-flow";
 import { checkOrgIpPolicy } from "@/lib/security/org-policy";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /**
  * Two-factor setup during sign-in, for users whose organisation requires 2FA
@@ -32,23 +33,24 @@ function loadUser(userId: string): Row | undefined {
 }
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`2fa-setup:${ip}`, 15, 15 * 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: "Too many attempts" }, { status: 429 });
+    return NextResponse.json({ error: tErr("tooManyAttempts") }, { status: 429 });
   }
   const body = await req.json().catch(() => ({}));
   const flow = await verifyFlowToken(String(body?.setupToken || ""), "2fa-setup");
   if (!flow?.userId) {
-    return NextResponse.json({ error: "This setup link has expired. Sign in again." }, { status: 401 });
+    return NextResponse.json({ error: tErr("thisSetupLinkHasExpiredSign") }, { status: 401 });
   }
   const user = loadUser(flow.userId);
   if (!user || user.status === "suspended") {
-    return NextResponse.json({ error: "Account not available" }, { status: 403 });
+    return NextResponse.json({ error: tErr("accountNotAvailable") }, { status: 403 });
   }
   // Setup at sign-in is only for accounts without 2FA; it can never replace an existing one.
   if (Number(user.totp_enabled) === 1) {
-    return NextResponse.json({ error: "Two-factor authentication is already on. Sign in again." }, { status: 401 });
+    return NextResponse.json({ error: tErr("twoFactorAuthenticationIsAlreadyOn") }, { status: 401 });
   }
   const secret = generateTotpSecret();
   const enrollToken = await signFlowToken("2fa-enroll", { userId: user.id, secret });
@@ -61,6 +63,7 @@ const enrollSchema = z.object({
 });
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`2fa-setup:${ip}`, 10, 60_000);
   if (!rl.allowed) {
@@ -72,15 +75,15 @@ export async function PUT(req: NextRequest) {
   }
   const flow = await verifyFlowToken(parsed.data.enrollToken, "2fa-enroll");
   if (!flow?.userId || !flow.secret) {
-    return NextResponse.json({ error: "This setup link has expired. Sign in again." }, { status: 401 });
+    return NextResponse.json({ error: tErr("thisSetupLinkHasExpiredSign") }, { status: 401 });
   }
   const user = loadUser(flow.userId);
   if (!user || user.status === "suspended") {
-    return NextResponse.json({ error: "Account not available" }, { status: 403 });
+    return NextResponse.json({ error: tErr("accountNotAvailable") }, { status: 403 });
   }
   // Setup at sign-in is only for accounts without 2FA; it can never replace an existing one.
   if (Number(user.totp_enabled) === 1) {
-    return NextResponse.json({ error: "Two-factor authentication is already on. Sign in again." }, { status: 401 });
+    return NextResponse.json({ error: tErr("twoFactorAuthenticationIsAlreadyOn") }, { status: 401 });
   }
   const db = getDb();
   const orgId = user.org_id || "org-default";
@@ -88,7 +91,7 @@ export async function PUT(req: NextRequest) {
   if (blocked) return NextResponse.json({ error: blocked }, { status: 403 });
 
   if (!verifyTotpCode(flow.secret, parsed.data.code)) {
-    return NextResponse.json({ error: "That code didn't match. Check the time on your phone and try again." }, { status: 400 });
+    return NextResponse.json({ error: tErr("thatCodeDidnTMatchCheck") }, { status: 400 });
   }
 
   db.prepare("UPDATE users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?").run(flow.secret, user.id);

@@ -10,17 +10,19 @@ import {
   type InviteRecord,
 } from "@/lib/admin/invites";
 import { companyEmailLogoUrl } from "@/lib/branding";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -38,7 +40,7 @@ export async function POST(
     .get(id, orgId) as InviteRecord | undefined;
 
   if (!invite || invite.accepted_at || invite.revoked_at) {
-    return NextResponse.json({ error: "Invite not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("inviteNotFound") }, { status: 404 });
   }
 
   const { rawToken, tokenHash } = generateInviteToken();
@@ -85,12 +87,13 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -107,7 +110,7 @@ export async function DELETE(
     | undefined;
 
   if (!invite || invite.accepted_at || invite.revoked_at) {
-    return NextResponse.json({ error: "Invite not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("inviteNotFound") }, { status: 404 });
   }
 
   db.prepare(

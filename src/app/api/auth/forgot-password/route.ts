@@ -16,6 +16,7 @@ import {
   createPasswordResetToken,
   verifyUserRecoveryPhrase,
 } from "@/lib/security/account-recovery";
+import { getErrorT } from "@/lib/i18n-errors";
 
 function canonicalResetOrigin(req: NextRequest): string {
   const configured = (
@@ -52,10 +53,11 @@ const schema = z.discriminatedUnion("mode", [
 ]);
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const rl = checkRateLimit(`forgot-pw:${getClientIp(req.headers)}`, 10, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Too many recovery attempts. Please try again later." },
+      { error: tErr("tooManyRecoveryAttemptsPleaseTry") },
       { status: 429 }
     );
   }
@@ -144,7 +146,7 @@ export async function POST(req: NextRequest) {
     const acctRl = checkRateLimit(`forgot-pw-phrase:${emailLower}`, 5, 15 * 60_000);
     if (!acctRl.allowed) {
       return NextResponse.json(
-        { error: "Too many recovery attempts. Please try again later." },
+        { error: tErr("tooManyRecoveryAttemptsPleaseTry") },
         { status: 429 }
       );
     }
@@ -156,7 +158,7 @@ export async function POST(req: NextRequest) {
 
     if (!user || user.status !== "active" || !verifyUserRecoveryPhrase(user.id, parsed.data.phrase)) {
       return NextResponse.json(
-        { error: "Invalid email address or 12-word recovery phrase." },
+        { error: tErr("invalidEmailAddressOr12Word") },
         { status: 403 }
       );
     }
@@ -191,7 +193,7 @@ export async function POST(req: NextRequest) {
   const userId = consumePasswordResetToken(parsed.data.token);
   if (!userId) {
     return NextResponse.json(
-      { error: "This reset link is invalid or has expired." },
+      { error: tErr("thisResetLinkIsInvalidOr") },
       { status: 400 }
     );
   }

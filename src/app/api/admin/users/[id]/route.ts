@@ -9,6 +9,7 @@ import { getClientIp } from "@/lib/rate-limit";
 import { setMustChangePassword } from "@/lib/admin/invites";
 import { mailboxLimitError } from "@/lib/cloud/storage-limits";
 import { logSecurityEvent } from "@/lib/security/events";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const patchUserSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -25,12 +26,13 @@ export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -62,7 +64,7 @@ export async function GET(
     | undefined;
 
   if (!user) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("userNotFound") }, { status: 404 });
   }
 
   const sessions = db
@@ -131,19 +133,20 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
   const body = await req.json();
   const parsed = patchUserSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid update" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidUpdate") }, { status: 400 });
   }
 
   const db = getDb();
@@ -154,7 +157,7 @@ export async function PATCH(
     | undefined;
 
   if (!target || target.org_id !== (actor.org_id || "org-default")) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("userNotFound") }, { status: 404 });
   }
 
   const denied = checkUserChange(
@@ -185,7 +188,7 @@ export async function PATCH(
   if (parsed.data.status) {
     if (id === actor.id && parsed.data.status === "suspended") {
       return NextResponse.json(
-        { error: "You cannot suspend yourself" },
+        { error: tErr("youCannotSuspendYourself") },
         { status: 400 }
       );
     }
@@ -201,7 +204,7 @@ export async function PATCH(
   }
   if (parsed.data.resetTotp && target.role === "owner" && actor.role !== "owner") {
     return NextResponse.json(
-      { error: "Only an owner can reset two-factor authentication for an owner" },
+      { error: tErr("onlyAnOwnerCanResetTwo") },
       { status: 403 }
     );
   }
@@ -219,7 +222,7 @@ export async function PATCH(
     const cleanForward = parsed.data.forwardTo.trim();
     if (cleanForward && !z.string().email().safeParse(cleanForward).success) {
       return NextResponse.json(
-        { error: "Invalid forwarding email address" },
+        { error: tErr("invalidForwardingEmailAddress") },
         { status: 400 }
       );
     }
@@ -289,18 +292,19 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
   if (id === actor.id) {
     return NextResponse.json(
-      { error: "You cannot delete your own account" },
+      { error: tErr("youCannotDeleteYourOwnAccount") },
       { status: 400 }
     );
   }
@@ -311,7 +315,7 @@ export async function DELETE(
     .prepare("SELECT id, email, org_id, role FROM users WHERE id = ? AND org_id = ?")
     .get(id, orgId) as { id: string; email: string; org_id: string; role: string } | undefined;
   if (!target) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("userNotFound") }, { status: 404 });
   }
   const denied = checkUserChange(db, { ...actor, org_id: orgId }, target, {
     remove: true,

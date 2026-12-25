@@ -10,6 +10,7 @@ import {
   translateEmailContent,
   translationCacheProvider,
 } from "@/lib/i18n/translate";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const translateSchema = z.object({
   targetLang: z.string().min(2).max(12),
@@ -46,11 +47,11 @@ function loadOwnMessage(id: string, userId: string): MessageRow | "missing" | "f
   return "forbidden";
 }
 
-function deny(result: "missing" | "forbidden" | "sealed") {
+function deny(result: "missing" | "forbidden" | "sealed", tErr: Awaited<ReturnType<typeof getErrorT>>) {
   if (result === "sealed") return NextResponse.json({ error: ZK_FEATURE_OFF }, { status: 409 });
   return result === "missing"
-    ? NextResponse.json({ error: "Message not found" }, { status: 404 })
-    : NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    ? NextResponse.json({ error: tErr("messageNotFound") }, { status: 404 })
+    : NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
 }
 
 let cacheTableReady = false;
@@ -84,13 +85,14 @@ export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const { id } = await params;
   const msg = loadOwnMessage(id, user.id);
-  if (typeof msg === "string") return deny(msg);
+  if (typeof msg === "string") return deny(msg, tErr);
   const detected = await detectLanguage(
     `${msg.subject || ""}\n${emailTextForTranslation(msg.text_body, msg.html_body)}`
   );
@@ -101,14 +103,15 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await params;
   const msg = loadOwnMessage(id, user.id);
-  if (typeof msg === "string") return deny(msg);
+  if (typeof msg === "string") return deny(msg, tErr);
 
   try {
     const parsed = translateSchema.parse(await req.json());
@@ -189,7 +192,7 @@ export async function POST(
   } catch (err) {
     console.error("[translate]", err instanceof Error ? err.message : err);
     return NextResponse.json(
-      { error: "Translation is not available right now. Please try again later." },
+      { error: tErr("translationIsNotAvailableRightNow") },
       { status: 503 }
     );
   }

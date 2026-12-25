@@ -15,6 +15,7 @@ import {
   getGroupPostPermission,
   setGroupPostPermission,
 } from "@/lib/mail/org-mail-policy";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const updateAliasSchema = z.object({
   type: z.enum(["alias", "group", "shared"]).optional(),
@@ -40,12 +41,13 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null);
@@ -66,7 +68,7 @@ export async function PATCH(
     .get(id, orgId) as { id: string; address: string; type: string } | undefined;
 
   if (!existing || existing.type === "reserved") {
-    return NextResponse.json({ error: "Address not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("addressNotFound") }, { status: 404 });
   }
 
   const nextType = parsed.data.type ?? existing.type;
@@ -218,12 +220,13 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;

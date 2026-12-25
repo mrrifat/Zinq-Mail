@@ -6,6 +6,7 @@ import { getSessionUser } from "@/lib/auth";
 import { DEFAULT_LABEL_COLOR } from "@/lib/labels/palette";
 import { ensureExistingMailboxesLabelsReset } from "@/lib/labels/schema";
 import { listOrgLabels } from "@/lib/labels/org-labels";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export interface LabelWithCounts {
   id: string;
@@ -54,9 +55,10 @@ export function listUserLabelsWithCounts(
 }
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -77,22 +79,23 @@ const labelSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidJson") }, { status: 400 });
   }
 
   const parsed = labelSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Valid label name and hex color required" },
+      { error: tErr("validLabelNameAndHexColor") },
       { status: 400 }
     );
   }
@@ -132,7 +135,7 @@ export async function POST(req: NextRequest) {
     });
   } catch {
     return NextResponse.json(
-      { error: "Label already exists" },
+      { error: tErr("labelAlreadyExists") },
       { status: 409 }
     );
   }

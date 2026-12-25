@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useState } from "react";
 import { Download } from "lucide-react";
 import { formatEventTime } from "./settings/SecurityExtras";
@@ -15,6 +16,7 @@ export interface AuditRow {
 
 /** The whole audit log on Scale: page back through all of it, or download it. */
 export function AuditLogCard({ first, total, onNotify }: { first: AuditRow[]; total: number; onNotify: (msg: string) => void }) {
+  const t = useTranslations("admin");
   const [rows, setRows] = useState(first);
   const [done, setDone] = useState(first.length >= total);
   const [loading, setLoading] = useState(false);
@@ -43,9 +45,9 @@ export function AuditLogCard({ first, total, onNotify }: { first: AuditRow[]; to
     <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] overflow-hidden">
       <div className="px-5 py-3 border-b border-[var(--env-card-border)] flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-bold">Audit log</h3>
+          <h3 className="text-sm font-bold">{t("auditLog")}</h3>
           <p className="text-[12px] text-[var(--env-muted)]">
-            {total.toLocaleString()} {total === 1 ? "entry" : "entries"}. Entries are kept for 90 days, or until you lift a legal hold.
+            {total.toLocaleString()} {total === 1 ? t("entry") : t("entries")}. Entries are kept for 90 days, or until you lift a legal hold.
           </p>
         </div>
         <a
@@ -53,9 +55,7 @@ export function AuditLogCard({ first, total, onNotify }: { first: AuditRow[]; to
           download
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] text-xs font-semibold"
         >
-          <Download className="h-3.5 w-3.5" />
-          Download all (CSV)
-        </a>
+          <Download className="h-3.5 w-3.5" />{t("downloadAllCsv")}</a>
       </div>
       <div className="divide-y divide-[var(--env-card-border)] max-h-96 overflow-y-auto text-xs">
         {rows.map((log) => (
@@ -63,13 +63,13 @@ export function AuditLogCard({ first, total, onNotify }: { first: AuditRow[]; to
             <div className="min-w-0">
               <span className="font-mono font-semibold">{log.action}</span>
               <span className="text-[var(--env-muted)] ml-2">
-                {log.actor_email || "system"} → {log.target || "-"}
+                {log.actor_email || t("system")} → {log.target || "-"}
               </span>
             </div>
             <span className="text-[12px] text-[var(--env-muted)] shrink-0">{formatEventTime(log.created_at)}</span>
           </div>
         ))}
-        {rows.length === 0 && <div className="p-6 text-center text-[var(--env-muted)]">No audit events recorded yet.</div>}
+        {rows.length === 0 && <div className="p-6 text-center text-[var(--env-muted)]">{t("noAuditEventsRecordedYet")}</div>}
         {!done && (
           <div className="p-3 text-center">
             <button
@@ -78,7 +78,7 @@ export function AuditLogCard({ first, total, onNotify }: { first: AuditRow[]; to
               disabled={loading}
               className="px-3 py-1.5 rounded-xl border border-[var(--env-card-border)] font-semibold cursor-pointer disabled:opacity-50"
             >
-              {loading ? "Loading..." : "Show older"}
+              {loading ? t("loading") : t("showOlder")}
             </button>
           </div>
         )}

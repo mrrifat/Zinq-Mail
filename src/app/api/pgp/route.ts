@@ -14,18 +14,20 @@ import {
   turnOffPgp,
   turnOnPgp,
 } from "@/lib/crypto/pgp-keys";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /** Easy PGP for the signed-in mailbox: status, on/off, settings, key download. */
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
 
   // Compose asks which recipients can get encrypted mail.
   const lookup = new URL(req.url).searchParams.get("lookup");
   if (lookup) {
     const rl = checkRateLimit(`pgp-lookup:${user.id}`, 60, 60_000);
-    if (!rl.allowed) return NextResponse.json({ error: "Too many lookups" }, { status: 429 });
+    if (!rl.allowed) return NextResponse.json({ error: tErr("tooManyLookups") }, { status: 429 });
     const emails = lookup
       .split(",")
       .map((e) => e.trim().toLowerCase())
@@ -74,8 +76,9 @@ const bodySchema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
@@ -88,7 +91,7 @@ export async function POST(req: NextRequest) {
 
   if (body.action === "on") {
     const rl = checkRateLimit(`pgp-on:${user.id}`, 5, 15 * 60_000);
-    if (!rl.allowed) return NextResponse.json({ error: "Please try again in a few minutes." }, { status: 429 });
+    if (!rl.allowed) return NextResponse.json({ error: tErr("pleaseTryAgainInAFew") }, { status: 429 });
     const mine = await turnOnPgp(db, { id: user.id, email: user.email, name: user.name });
     logSecurityEvent(db, {
       orgId: user.org_id || "",
@@ -123,7 +126,7 @@ export async function POST(req: NextRequest) {
 
   if (body.action === "settings") {
     if (!getMailboxPgp(db, user.id)) {
-      return NextResponse.json({ error: "Turn on PGP first." }, { status: 400 });
+      return NextResponse.json({ error: tErr("turnOnPgpFirst") }, { status: 400 });
     }
     setPgpSettings(db, user.id, { autoEncrypt: body.autoEncrypt, autocrypt: body.autocrypt });
     return NextResponse.json({ ok: true });
@@ -131,12 +134,12 @@ export async function POST(req: NextRequest) {
 
   // export
   const rl = checkRateLimit(`pgp-export:${user.id}`, 5, 15 * 60_000);
-  if (!rl.allowed) return NextResponse.json({ error: "Please try again in a few minutes." }, { status: 429 });
+  if (!rl.allowed) return NextResponse.json({ error: tErr("pleaseTryAgainInAFew") }, { status: 429 });
   const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as
     | { password_hash: string }
     | undefined;
   if (!row?.password_hash || !(await verifyPassword(body.password, row.password_hash))) {
-    return NextResponse.json({ error: "Wrong password." }, { status: 401 });
+    return NextResponse.json({ error: tErr("wrongPassword") }, { status: 401 });
   }
   try {
     const armored = await exportPrivateKey(db, user.id, body.passphrase);
@@ -149,13 +152,14 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ privateKey: armored });
   } catch {
-    return NextResponse.json({ error: "No private key to download." }, { status: 400 });
+    return NextResponse.json({ error: tErr("noPrivateKeyToDownload") }, { status: 400 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   turnOffPgp(db, user.id);
   logSecurityEvent(db, {

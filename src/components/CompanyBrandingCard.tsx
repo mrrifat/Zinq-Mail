@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { companyColours, normalizeHex } from "@/lib/company-colour";
 import { ActionButton, Notice, StatusPill, buttonClass, fieldClass } from "./settings/SettingsUi";
@@ -20,15 +21,16 @@ const MAX_LOGO_BYTES = 300 * 1024;
 const rowClass = "p-5 grid md:grid-cols-3 gap-4 items-center";
 
 function Preview({ hex, dark }: { hex: string; dark: boolean }) {
+  const t = useTranslations("admin");
   const set = companyColours(hex)[dark ? "dark" : "light"];
   return (
     <div
-      aria-label={dark ? "Preview in dark mode" : "Preview in light mode"}
+      aria-label={dark ? t("previewInDarkMode") : t("previewInLightMode")}
       style={{ backgroundColor: dark ? "#1b1e25" : "#ffffff", borderColor: "var(--env-card-border)" }}
       className="flex items-center gap-2 rounded-xl border p-3 text-[13px] font-medium"
     >
-      <span style={{ backgroundColor: set.bg, color: set.text }} className="rounded-full px-3.5 py-1.5">New message</span>
-      <span style={{ backgroundColor: set.soft, color: set.ink }} className="rounded-full px-3 py-1.5">Inbox</span>
+      <span style={{ backgroundColor: set.bg, color: set.text }} className="rounded-full px-3.5 py-1.5">{t("newMessage")}</span>
+      <span style={{ backgroundColor: set.soft, color: set.ink }} className="rounded-full px-3 py-1.5">{t("inbox")}</span>
     </div>
   );
 }
@@ -52,6 +54,7 @@ function LogoRow({
   onRemove: () => void;
   onProblem: (message: string) => void;
 }) {
+  const t = useTranslations("admin");
   function read(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -78,17 +81,17 @@ function LogoRow({
           />
         )}
         <label className={`${buttonClass("secondary")} cursor-pointer ${disabled ? "pointer-events-none opacity-50" : ""}`}>
-          {logo ? "Replace" : "Upload"}
+          {logo ? t("replace") : t("upload")}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp,image/svg+xml"
-            aria-label={`Upload ${title.toLowerCase()}`}
+            aria-label={t("uploadTolowercase", { toLowerCase: title.toLowerCase() })}
             disabled={disabled}
             onChange={read}
             className="hidden"
           />
         </label>
-        {logo && <ActionButton variant="secondary" disabled={disabled} onClick={onRemove}>Remove</ActionButton>}
+        {logo && <ActionButton variant="secondary" disabled={disabled} onClick={onRemove}>{t("remove")}</ActionButton>}
       </div>
     </div>
   );
@@ -108,6 +111,7 @@ export function CompanyBrandingCard({
   onProblem: (message: string) => void;
   onSeePlans?: () => void;
 }) {
+  const t = useTranslations("admin");
   const [draft, setDraft] = useState<string | null>(null);
   const typed = draft ?? branding.accent;
   const hex = normalizeHex(typed);
@@ -116,23 +120,19 @@ export function CompanyBrandingCard({
   return (
     <>
       <div className="p-5">
-        <div className="text-[15px] font-semibold">Company branding</div>
-        <div className="text-[12.5px] text-[var(--env-muted)]">
-          Your logo and colour in Zinq for everyone in your organisation. People can still pick another colour for themselves in Settings.
-        </div>
+        <div className="text-[15px] font-semibold">{t("companyBranding")}</div>
+        <div className="text-[12.5px] text-[var(--env-muted)]">{t("yourLogoAndColourIn")}</div>
         {!lookAllowed && (
           <div className="mt-3">
-            <Notice tone="info">
-              Your own logo and colour in the app come with the Business plan and larger. A logo you upload here still shows next to your emails.
-              {onSeePlans && (
-                <button type="button" onClick={onSeePlans} className="ml-1 font-medium underline cursor-pointer">See plans</button>
+            <Notice tone="info">{t("yourOwnLogoAndColour")}{onSeePlans && (
+                <button type="button" onClick={onSeePlans} className="ml-1 font-medium underline cursor-pointer">{t("seePlans")}</button>
               )}
             </Notice>
           </div>
         )}
       </div>
       <LogoRow
-        title="Company logo"
+        title={t("companyLogo")}
         help="PNG, JPEG, WebP or SVG, up to 300 KB. A wide logo with a clear background looks best."
         logo={branding.logoDataUrl}
         onDark={false}
@@ -143,7 +143,7 @@ export function CompanyBrandingCard({
       />
       {(branding.logoDarkDataUrl || (lookAllowed && branding.logoDataUrl)) && (
         <LogoRow
-          title="Logo for dark mode"
+          title={t("logoForDarkMode")}
           help="Optional. Without one, your logo sits on a small white background in dark mode."
           logo={branding.logoDarkDataUrl}
           onDark
@@ -156,16 +156,14 @@ export function CompanyBrandingCard({
       {(lookAllowed || branding.accent) && (
         <div className={rowClass}>
           <div>
-            <div className="text-[14px] font-semibold">Company colour</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">
-              Used for buttons, links and the selected folder. Zinq adjusts the shade when needed so text stays easy to read.
-            </div>
+            <div className="text-[14px] font-semibold">{t("companyColour")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{t("usedForButtonsLinksAnd")}</div>
           </div>
           <div className="md:col-span-2 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 type="color"
-                aria-label="Pick your company colour"
+                aria-label={t("pickYourCompanyColour")}
                 value={hex || "#c94a1e"}
                 disabled={!lookAllowed}
                 onChange={(event) => setDraft(event.target.value)}
@@ -173,7 +171,7 @@ export function CompanyBrandingCard({
               />
               <input
                 value={typed}
-                aria-label="Colour code"
+                aria-label={t("colourCode")}
                 placeholder="#1D4ED8"
                 maxLength={7}
                 spellCheck={false}
@@ -185,16 +183,12 @@ export function CompanyBrandingCard({
                 variant="primary"
                 disabled={saving || !lookAllowed || !hex || hex === branding.accent}
                 onClick={() => { if (hex) { onSave({ accent: hex }); setDraft(null); } }}
-              >
-                Save colour
-              </ActionButton>
+              >{t("saveColour")}</ActionButton>
               {branding.accent && (
-                <ActionButton variant="secondary" disabled={saving} onClick={() => { onSave({ accent: "" }); setDraft(null); }}>
-                  Use Zinq colours
-                </ActionButton>
+                <ActionButton variant="secondary" disabled={saving} onClick={() => { onSave({ accent: "" }); setDraft(null); }}>{t("useZinqColours")}</ActionButton>
               )}
             </div>
-            {typed && !hex && <p className="text-[12.5px] text-[var(--env-muted)]">Enter a colour code such as #1D4ED8.</p>}
+            {typed && !hex && <p className="text-[12.5px] text-[var(--env-muted)]">{t("enterAColourCodeSuch")}</p>}
             {hex && (
               <div className="flex flex-wrap gap-2">
                 <Preview hex={hex} dark={false} />
@@ -207,10 +201,8 @@ export function CompanyBrandingCard({
       {lookAllowed && Boolean(branding.signInAddresses?.length) && (
         <div className={rowClass}>
           <div>
-            <div className="text-[14px] font-semibold">Your own sign-in address</div>
-            <div className="text-[12.5px] text-[var(--env-muted)]">
-              Your team opens their mail at your address and sees your logo when they sign in. Passkeys only work at app.zinqmail.com.
-            </div>
+            <div className="text-[14px] font-semibold">{t("yourOwnSignInAddress")}</div>
+            <div className="text-[12.5px] text-[var(--env-muted)]">{t("yourTeamOpensTheirMail")}</div>
           </div>
           <div className="md:col-span-2 space-y-3">
             {branding.signInAddresses!.map(({ host, ready }) => (
@@ -221,13 +213,11 @@ export function CompanyBrandingCard({
                   ) : (
                     <span className="font-medium">{host}</span>
                   )}
-                  <StatusPill tone={ready ? "ok" : "neutral"}>{ready ? "Ready" : "Not set up"}</StatusPill>
+                  <StatusPill tone={ready ? "ok" : "neutral"}>{ready ? t("ready") : t("notSetUp")}</StatusPill>
                 </div>
                 {!ready && (
-                  <p className="mt-1.5 text-[12.5px] text-[var(--env-muted)]">
-                    To use it, add a CNAME record named <code className="font-mono">mail</code> with the value{" "}
-                    <code className="font-mono break-all">{branding.cnameTarget}</code> where you manage your domain. If a mail record already exists for something else, leave it as it is.
-                  </p>
+                  <p className="mt-1.5 text-[12.5px] text-[var(--env-muted)]">{t("toUseItAddA")}{" "}<code className="font-mono">mail</code>{" "}{t("withTheValue")}{" "}
+                    <code className="font-mono break-all">{branding.cnameTarget}</code>{" "}{t("whereYouManageYourDomain")}</p>
                 )}
               </div>
             ))}

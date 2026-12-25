@@ -24,14 +24,16 @@ import {
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { findWritableMessage } from "@/lib/mail/message-access";
 import { ensureScreenerTables } from "@/lib/mail/screener";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
@@ -59,7 +61,7 @@ export async function GET(
     .get(id, user.id, user.id, user.id) as Record<string, unknown> | undefined;
 
   if (!msg) {
-    return NextResponse.json({ error: "Message not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("messageNotFound") }, { status: 404 });
   }
   // A delegate reading someone's mail leaves it unread for the owner.
   const mailboxUserId = String(msg.user_id || user.id);
@@ -240,16 +242,17 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
   const body = await req.json();
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid update" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidUpdate") }, { status: 400 });
   }
 
   const db = getDb();
@@ -307,7 +310,7 @@ export async function PATCH(
     } else {
       const dt = new Date(snoozedUntil);
       if (Number.isNaN(dt.getTime())) {
-        return NextResponse.json({ error: "Invalid snooze date" }, { status: 400 });
+        return NextResponse.json({ error: tErr("invalidSnoozeDate") }, { status: 400 });
       }
       db.prepare(
         "UPDATE messages SET folder = 'snoozed', snoozed_until = ? WHERE id = ?"
@@ -322,7 +325,7 @@ export async function PATCH(
     } else {
       const dt = new Date(remindAt);
       if (Number.isNaN(dt.getTime())) {
-        return NextResponse.json({ error: "Invalid reminder date" }, { status: 400 });
+        return NextResponse.json({ error: tErr("invalidReminderDate") }, { status: 400 });
       }
       db.prepare(
         "UPDATE messages SET remind_at = ?, reminder_note = ?, reminder_triggered = 0 WHERE id = ?"
@@ -408,9 +411,10 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;

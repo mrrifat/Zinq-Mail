@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sendSystemEmail } from "@/lib/mail/system-email";
 import { getEmailLocaleForAddress, getEmailTranslator } from "@/lib/mail/email-i18n";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /**
  * "Send to my web person": emails the DNS helper link for one of the
@@ -21,29 +22,30 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user || !isAdminRole(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user || !isAdminRole(user.role)) return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   const { id } = await context.params;
   const domain = getDb().prepare("SELECT name FROM domains WHERE id = ? AND org_id = ?").get(id, user.org_id) as
     | { name: string }
     | undefined;
-  if (!domain) return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+  if (!domain) return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Enter the email address of the person who manages your DNS." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("enterTheEmailAddressOfThe") }, { status: 400 });
 
   let link: URL;
   try {
     link = new URL(parsed.data.url);
   } catch {
-    return NextResponse.json({ error: "Invalid link" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidLink") }, { status: 400 });
   }
   const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").split(",")[0].trim().toLowerCase();
   if (link.pathname !== "/dns-helper" || !link.searchParams.get("data") || link.host.toLowerCase() !== host) {
-    return NextResponse.json({ error: "Invalid link" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidLink") }, { status: 400 });
   }
   if (!checkRateLimit(`dns-helper-email:${user.id}`, 5, 60 * 60_000).allowed) {
-    return NextResponse.json({ error: "You've sent several of these. Please try again in an hour." }, { status: 429 });
+    return NextResponse.json({ error: tErr("youVeSentSeveralOfThese") }, { status: 429 });
   }
 
   const note = parsed.data.note || "";
@@ -64,7 +66,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
     footnote: t("dnsHelper.footnote", { name: user.name }),
     sentBecause: t("dnsHelper.sentBecause", { email: user.email, domain: domain.name }),
   });
-  if (!sent) return NextResponse.json({ error: "The email could not be sent. Copy the link and send it yourself." }, { status: 502 });
+  if (!sent) return NextResponse.json({ error: tErr("theEmailCouldNotBeSent") }, { status: 502 });
   auditAdminAction(getDb(), user, req.headers, "domain.helper_email", domain.name, { to: parsed.data.to });
   return NextResponse.json({ ok: true });
 }

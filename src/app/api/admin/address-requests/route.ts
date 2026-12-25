@@ -6,16 +6,18 @@ import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { decideAddressRequest, listRequestsForOrg } from "@/lib/mail/address-requests";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
 async function requireAdmin() {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
-  if (!actor) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  if (!actor) return { error: NextResponse.json({ error: tErr("unauthorized") }, { status: 401 }) };
   const orgId = actor.org_id || "org-default";
   // Nobody in the shared Zinq Free space is an admin, whatever their row says.
   if (!isAdminRole(actor.role) || orgId === FREE_ORG_ID) {
-    return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+    return { error: NextResponse.json({ error: tErr("forbidden") }, { status: 403 }) };
   }
   return { actor, orgId };
 }
@@ -30,10 +32,11 @@ export async function GET() {
 const schema = z.object({ id: z.string().min(1), action: z.enum(["approve", "decline"]) });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const { actor, orgId, error } = await requireAdmin();
   if (!actor) return error;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
 
   const db = getDb();
   const result = decideAddressRequest(db, { email: actor.email, org_id: orgId }, parsed.data.id, parsed.data.action === "approve");

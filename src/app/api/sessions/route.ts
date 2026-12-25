@@ -6,11 +6,13 @@ import {
   revokeSession,
 } from "@/lib/auth";
 import { logUserEvent } from "@/lib/security/events";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -38,9 +40,10 @@ export async function GET() {
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { searchParams } = new URL(req.url);
@@ -60,7 +63,7 @@ export async function DELETE(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { error: "Specify ?others=1 or ?id=<sessionId>" },
+    { error: tErr("specifyOthers1OrIdSessionid") },
     { status: 400 }
   );
 }

@@ -5,6 +5,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { logSecurityEvent } from "@/lib/security/events";
 import { requestMeta, verifyFlowToken } from "@/lib/security/login-flow";
 import { cancelDeletionByToken, cancelDeletionForUser } from "@/lib/account/deletion";
+import { getErrorT } from "@/lib/i18n-errors";
 
 /**
  * Cancel a scheduled account deletion, either with the emailed link's token
@@ -17,12 +18,13 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`account-delete-cancel:${ip}`, 10, 10 * 60_000);
-  if (!rl.allowed) return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
+  if (!rl.allowed) return NextResponse.json({ error: tErr("tooManyAttemptsTryAgainLater") }, { status: 429 });
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
   const db = getDb();
 
   let userId: string | null = null;
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
   }
   if (!userId) {
     return NextResponse.json(
-      { error: "This link has expired or the deletion was already cancelled." },
+      { error: tErr("thisLinkHasExpiredOrThe") },
       { status: 400 }
     );
   }

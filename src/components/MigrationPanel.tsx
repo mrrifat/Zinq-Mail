@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useState } from "react";
 import { ZinqSelect } from "./ZinqSelect";
 import {
@@ -103,6 +104,7 @@ export function MigrationPanel({
   domains: DomainOption[];
   onNotify: (msg: string) => void;
 }) {
+  const tr = useTranslations("admin");
   const [jobs, setJobs] = useState<MigrationJobRow[]>([]);
   const [provider, setProvider] = useState<"google" | "m365" | "zoho" | "cpanel">("google");
   const [host, setHost] = useState("imap.gmail.com");
@@ -299,9 +301,7 @@ export function MigrationPanel({
       >
         <div className="flex items-center gap-2">
           <CloudDownload className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
-          <h2 className="text-sm font-bold">
-            Resumable IMAP Migration (Google, Microsoft 365, Zoho, cPanel)
-          </h2>
+          <h2 className="text-sm font-bold">{tr("resumableImapMigrationGoogleMicrosoft")}</h2>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -332,13 +332,13 @@ export function MigrationPanel({
 
         <div className="grid sm:grid-cols-3 gap-3">
           <ZinqSelect
-            aria-label="Target mailbox"
+            aria-label={tr("targetMailbox")}
             size="xs"
             value={effectiveTargetUserId}
             onChange={setTargetUserId}
             options={users.map((u) => ({
               value: u.id,
-              label: `To: ${u.email}`,
+              label: tr("toEmail", { email: u.email }),
             }))}
           />
           {provider !== "m365" && (
@@ -347,7 +347,7 @@ export function MigrationPanel({
                 required
                 value={host}
                 onChange={(e) => setHost(e.target.value)}
-                placeholder="IMAP Host (e.g. imap.gmail.com)"
+                placeholder={tr("imapHostEGImap")}
                 className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs font-mono"
               />
               <div className="flex gap-2">
@@ -363,9 +363,7 @@ export function MigrationPanel({
                     type="checkbox"
                     checked={secure}
                     onChange={(e) => setSecure(e.target.checked)}
-                  />
-                  SSL/TLS
-                </label>
+                  />{tr("sslTls")}</label>
               </div>
             </>
           )}
@@ -374,7 +372,7 @@ export function MigrationPanel({
             type={provider === "m365" ? "email" : "text"}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder={provider === "m365" ? "Old email address" : "Source email / username"}
+            placeholder={provider === "m365" ? tr("oldEmailAddress") : tr("sourceEmailUsername")}
             className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
           />
           {provider === "m365" && (
@@ -383,9 +381,7 @@ export function MigrationPanel({
                 type="checkbox"
                 checked={signInAsAdmin}
                 onChange={(e) => setSignInAsAdmin(e.target.checked)}
-              />
-              I&apos;ll sign in as an admin with full access to this mailbox
-            </label>
+              />{tr("iLlSignInAs")}</label>
           )}
           {provider !== "m365" && (
             <input
@@ -393,7 +389,7 @@ export function MigrationPanel({
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Source password / App Password"
+              placeholder={tr("sourcePasswordAppPassword")}
               className="px-3 py-2 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] text-xs"
             />
           )}
@@ -402,7 +398,7 @@ export function MigrationPanel({
             disabled={starting || !effectiveTargetUserId || (provider === "m365" && !microsoftReady)}
             className="px-4 py-2 rounded-2xl sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {starting ? "Starting..." : provider === "m365" ? "Sign in with Microsoft" : "Start IMAP Import"}
+            {starting ? tr("starting") : provider === "m365" ? tr("signInWithMicrosoft") : tr("startImapImport")}
           </button>
         </div>
       </form>
@@ -414,29 +410,29 @@ export function MigrationPanel({
       >
         <div className="flex items-center gap-2">
           <FileUp className="h-4 w-4 text-[var(--env-accent-ink)] dark:text-[var(--env-accent)]" />
-          <h2 className="text-sm font-bold">Import .mbox or .eml Archive</h2>
+          <h2 className="text-sm font-bold">{tr("importMboxOrEmlArchive")}</h2>
         </div>
         <div className="grid sm:grid-cols-4 gap-3 items-center">
           <ZinqSelect
-            aria-label="Target mailbox for archive"
+            aria-label={tr("targetMailboxForArchive")}
             size="xs"
             value={effectiveUploadUserId}
             onChange={setUploadUserId}
             options={users.map((u) => ({
               value: u.id,
-              label: `To: ${u.email}`,
+              label: tr("toEmail", { email: u.email }),
             }))}
           />
           <ZinqSelect
-            aria-label="Target folder"
+            aria-label={tr("targetFolder")}
             size="xs"
             value={uploadFolder}
             onChange={setUploadFolder}
             options={[
-              { value: "inbox", label: "Folder: Inbox" },
-              { value: "sent", label: "Folder: Sent" },
-              { value: "archive", label: "Folder: Archive" },
-              { value: "drafts", label: "Folder: Drafts" },
+              { value: "inbox", label: tr("folderInbox") },
+              { value: "sent", label: tr("folderSent") },
+              { value: "archive", label: tr("folderArchive") },
+              { value: "drafts", label: tr("folderDrafts") },
             ]}
           />
           <input
@@ -450,7 +446,7 @@ export function MigrationPanel({
             disabled={uploading || !uploadFile}
             className="px-4 py-2 rounded-2xl sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
-            {uploading ? "Importing..." : "Import File"}
+            {uploading ? tr("importing") : tr("importFile")}
           </button>
         </div>
       </form>
@@ -459,17 +455,13 @@ export function MigrationPanel({
       {jobs.length > 0 && (
         <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] overflow-hidden">
           <div className="px-5 py-3 border-b border-[var(--env-card-border)] flex items-center justify-between">
-            <h3 className="text-[12px] font-medium text-[var(--env-muted)]">
-              Migration Jobs ({jobs.length})
-            </h3>
+            <h3 className="text-[12px] font-medium text-[var(--env-muted)]">{tr("migrationJobsLength", { length: jobs.length })}</h3>
             <button
               type="button"
               onClick={loadJobs}
               className="text-xs text-[var(--env-muted)] hover:text-[var(--env-text)] dark:hover:text-white flex items-center gap-1 cursor-pointer"
             >
-              <RefreshCw className="h-3 w-3" />
-              Refresh
-            </button>
+              <RefreshCw className="h-3 w-3" />{tr("refresh")}</button>
           </div>
           <div className="divide-y divide-[var(--env-card-border)]">
             {jobs.map((job) => {
@@ -499,16 +491,13 @@ export function MigrationPanel({
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[12px] text-[var(--env-muted)]">
-                        {job.imported_messages} imported · {job.skipped_messages} skipped ·{" "}
-                        {job.failed_messages} failed
-                      </span>
+                      <span className="font-mono text-[12px] text-[var(--env-muted)]">{tr("importedmessagesImportedSkippedmessagesSkipped", { importedmessages: job.imported_messages, skippedmessages: job.skipped_messages })}{" "}{tr("failedmessagesFailed", { failedmessages: job.failed_messages })}</span>
                       {job.status === "running" && (
                         <button
                           type="button"
                           onClick={() => handlePause(job.id)}
                           className="p-1 rounded hover:bg-[var(--env-row-hover)]"
-                          title="Pause"
+                          title={tr("pause")}
                         >
                           <Pause className="h-3.5 w-3.5" />
                         </button>
@@ -518,7 +507,7 @@ export function MigrationPanel({
                           type="button"
                           onClick={(e) => handleStartImap(e, job)}
                           className="p-1 rounded hover:bg-[var(--env-row-hover)] text-emerald-600"
-                          title="Resume / Retry"
+                          title={tr("resumeRetry")}
                         >
                           <Play className="h-3.5 w-3.5" />
                         </button>
@@ -527,7 +516,7 @@ export function MigrationPanel({
                         type="button"
                         onClick={() => handleDeleteJob(job.id)}
                         className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-500/10 text-red-500"
-                        title="Remove"
+                        title={tr("remove")}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -553,14 +542,12 @@ export function MigrationPanel({
       <div className="rounded-2xl bg-[var(--env-card-bg)] border border-[var(--env-card-border)] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold">DNS Cutover Checklist</h2>
-            <p className="text-xs text-[var(--env-muted)]">
-              Verify mailboxes, mail import, SPF/DKIM/DMARC, and MX readiness before switching.
-            </p>
+            <h2 className="text-sm font-bold">{tr("dnsCutoverChecklist")}</h2>
+            <p className="text-xs text-[var(--env-muted)]">{tr("verifyMailboxesMailImportSpf")}</p>
           </div>
           <div className="flex items-center gap-2">
             <ZinqSelect
-              aria-label="Cutover domain"
+              aria-label={tr("cutoverDomain")}
               size="xs"
               align="right"
               className="min-w-[160px]"
@@ -577,7 +564,7 @@ export function MigrationPanel({
               disabled={checkingCutover || !effectiveCutoverDomainId}
               className="px-3.5 py-1.5 rounded-full sl-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {checkingCutover ? "Checking..." : "Check Readiness"}
+              {checkingCutover ? tr("checking") : tr("checkReadiness")}
             </button>
           </div>
         </div>

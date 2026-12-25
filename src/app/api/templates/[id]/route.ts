@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const updateSchema = z.object({
   name: z.string().min(1).max(120).optional(),
@@ -14,16 +15,17 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
   const raw = await req.json();
   const parsed = updateSchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid template update" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidTemplateUpdate") }, { status: 400 });
   }
 
   const db = getDb();
@@ -32,7 +34,7 @@ export async function PATCH(
     .get(id, user.id) as Record<string, unknown> | undefined;
 
   if (!existing) {
-    return NextResponse.json({ error: "Template not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("templateNotFound") }, { status: 404 });
   }
 
   db.prepare(
@@ -67,9 +69,10 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { id } = await context.params;
@@ -79,7 +82,7 @@ export async function DELETE(
     .run(id, user.id);
 
   if (res.changes === 0) {
-    return NextResponse.json({ error: "Template not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("templateNotFound") }, { status: 404 });
   }
 
   return NextResponse.json({ ok: true });

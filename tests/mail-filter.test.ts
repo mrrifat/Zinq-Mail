@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 import { classifySignature, scanRawMessage, type ClamAvScanResult } from "../src/lib/mail/clamav";
 import { decideFromRspamd, rspamdHeaders } from "../src/lib/mail/spam";
-import { learnKindForMove, rspamdControllerUrl } from "../src/lib/mail/spam-learn";
+import { learnFromMove, learnKindForMove, rspamdControllerUrl } from "../src/lib/mail/spam-learn";
+import { getBlobStorage } from "../src/lib/storage/blob";
 import { assessMessageRisk } from "../src/lib/mail/phishing";
 
 test("ClamAV signatures: malware is refused, spam lists and locked archives are not", () => {
@@ -79,6 +83,32 @@ test("learning: which folder moves teach the filter", () => {
   assert.equal(rspamdControllerUrl(), "http://rspamd:11334");
   delete process.env.ZINQ_RSPAMD_URL;
   assert.equal(rspamdControllerUrl(), "");
+});
+
+test("learning: encrypted zero-knowledge copies are never sent to the filter", async () => {
+  const storageDir = await mkdtemp(path.join(tmpdir(), "zinq-learn-"));
+  const realFetch = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (url: string | URL | Request) => {
+    calls.push(String(url));
+    return new Response("{}");
+  }) as typeof fetch;
+  process.env.ZINQ_RSPAMD_URL = "http://rspamd:11333";
+  process.env.ZINQ_STORAGE_DIR = storageDir;
+  try {
+    await getBlobStorage().put("raw/learn-a.eml", Buffer.from("Subject: a\r\n\r\nhi"), "message/rfc822");
+    await getBlobStorage().put("raw/learn-a.eml.zk", Buffer.from("sealed"), "application/pgp-encrypted");
+    learnFromMove("raw/learn-a.eml.zk", "spam", "inbox");
+    learnFromMove("raw/learn-a.eml", "spam", "inbox");
+    for (let i = 0; i < 50 && calls.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(calls, ["http://rspamd:11334/learnham"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.ZINQ_RSPAMD_URL;
+    delete process.env.ZINQ_STORAGE_DIR;
+    await rm(storageDir, { recursive: true, force: true });
+  }
 });
 
 test("password-protected attachment shows a warning", () => {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { verifyDomainDns } from "@/lib/mail/dns-check";
+import { getErrorT } from "@/lib/i18n-errors";
 
 function detectCurrentMailProvider(mxRecords: string[]): string | null {
   const joined = mxRecords.join(" ").toLowerCase();
@@ -17,9 +18,10 @@ export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user || !isAdminRole(user.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: tErr("forbidden") }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -33,7 +35,7 @@ export async function GET(
     | undefined;
 
   if (!domain) {
-    return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
   }
 
   const dnsResult = await verifyDomainDns(domain.name, domain.dkim_selector);

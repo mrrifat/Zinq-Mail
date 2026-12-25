@@ -9,11 +9,13 @@ import {
 import { isValidTimezone } from "@/lib/calendar/timezones";
 import { companySignatureFor } from "@/lib/mail/company-signature";
 import { releaseAllScreenerPending } from "@/lib/mail/screener";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -22,23 +24,24 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidJsonPayload") }, { status: 400 });
   }
 
   const parsed = parsePreferencesPatch(body);
   if (!parsed.success) {
     return NextResponse.json(
       {
-        error: "Validation failed",
+        error: tErr("validationFailed"),
         fieldErrors: parsed.error.flatten().fieldErrors,
       },
       { status: 400 }
@@ -50,7 +53,7 @@ export async function PUT(req: NextRequest) {
   const { recoveryEmail: _ignored, ...patch } = parsed.data;
   void _ignored;
   if (patch.timezone && !isValidTimezone(patch.timezone)) {
-    return NextResponse.json({ error: "Unknown time zone" }, { status: 400 });
+    return NextResponse.json({ error: tErr("unknownTimeZone") }, { status: 400 });
   }
   const db = getDb();
   const wasScreening = getUserPreferences(db, user.id).screenerEnabled;

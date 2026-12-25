@@ -5,11 +5,13 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { createApiKey } from "@/lib/api/keys";
 import { dispatchWebhookEvent } from "@/lib/api/webhooks";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const db = getDb();
@@ -46,9 +48,10 @@ const postSchema = z.discriminatedUnion("kind", [
 ]);
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const body = await req.json().catch(() => null);
@@ -96,16 +99,17 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const { searchParams } = new URL(req.url);
   const kind = searchParams.get("kind");
   const id = searchParams.get("id") || "";
   if (!id) {
-    return NextResponse.json({ error: "id required" }, { status: 400 });
+    return NextResponse.json({ error: tErr("idRequired") }, { status: 400 });
   }
 
   const db = getDb();

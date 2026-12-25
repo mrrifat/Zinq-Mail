@@ -1,17 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
+import { getErrorT } from "@/lib/i18n-errors";
 
 // What the sender card shows: the saved contact (if any) and how much mail
 // this person has had from that address. Own mailbox only.
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   const email = (req.nextUrl.searchParams.get("email") || "").trim().toLowerCase();
   if (!email || email.length > 254 || !email.includes("@")) {
-    return NextResponse.json({ error: "Invalid email" }, { status: 400 });
+    return NextResponse.json({ error: tErr("invalidEmail") }, { status: 400 });
   }
   const db = getDb();
   const contact = db

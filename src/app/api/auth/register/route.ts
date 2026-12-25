@@ -12,6 +12,7 @@ import {
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { isOpenSignupAllowed } from "@/lib/edition";
 import { seedWelcomeMessages } from "@/lib/seed-demo";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const registerSchema = z.object({
   name: z.string().min(1).max(80),
@@ -34,6 +35,7 @@ const AVATAR_COLORS = [
 ];
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   try {
     const ip = getClientIp(req.headers);
     const rl = checkRateLimit(`register:${ip}`, 10, 60_000);
@@ -65,7 +67,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Public signup is disabled. Ask your organisation admin to create your mailbox.",
+            tErr("publicSignupIsDisabledAskYour"),
         },
         { status: 403 }
       );
@@ -78,12 +80,12 @@ export async function POST(req: NextRequest) {
       | undefined;
 
     if (!domain) {
-      return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+      return NextResponse.json({ error: tErr("domainNotFound") }, { status: 404 });
     }
 
     if (userCount > 0 && domain.verified !== 1) {
       return NextResponse.json(
-        { error: "Cannot register on an unverified domain" },
+        { error: tErr("cannotRegisterOnAnUnverifiedDomain") },
         { status: 403 }
       );
     }
@@ -95,7 +97,7 @@ export async function POST(req: NextRequest) {
 
     if (existing) {
       return NextResponse.json(
-        { error: "That email address is already taken" },
+        { error: tErr("thatEmailAddressIsAlreadyTaken") },
         { status: 409 }
       );
     }
@@ -160,7 +162,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("[Register Error]", err);
     return NextResponse.json(
-      { error: "Failed to create account" },
+      { error: tErr("failedToCreateAccount") },
       { status: 500 }
     );
   }

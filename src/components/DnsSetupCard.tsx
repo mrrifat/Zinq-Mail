@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Zap,
   Send,
@@ -79,6 +80,8 @@ export function DnsSetupCard({
   hideTitle,
   onCreateMailbox,
 }: DnsSetupCardProps) {
+  const t = useTranslations("domains");
+  const locale = useLocale();
   const verified = Boolean(domain.verified);
   const [startedUnverified] = useState(!verified);
   const justVerified = startedUnverified && verified;
@@ -137,14 +140,14 @@ export function DnsSetupCard({
     try {
       if (!(await verifyRef.current())) {
         // The automatic checks simply try again later.
-        if (askedByUser) showErrorNotice("Could not check the domain. Please try again.");
+        if (askedByUser) showErrorNotice(t("couldNotCheckDomain"));
         return;
       }
-      setCheckedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+      setCheckedAt(new Date().toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }));
     } finally {
       busyRef.current = false;
     }
-  }, []);
+  }, [locale, t]);
 
   // Check once as soon as the card opens, so the checklist is never empty.
   useEffect(() => {
@@ -215,7 +218,7 @@ export function DnsSetupCard({
       const res = await fetch(`/api/domains/${domain.id}/domain-connect`);
       const data = await res.json();
       if (!res.ok) {
-        setPlanError(data.error || "We couldn't look up your DNS provider.");
+        setPlanError(data.error || t("lookupProviderFailed"));
         return;
       }
       setPlan(data as ConnectPlan);
@@ -230,7 +233,7 @@ export function DnsSetupCard({
         setShowCfForm(true);
       }
     } catch {
-      setPlanError("We couldn't look up your DNS provider. Please try again.");
+      setPlanError(t("lookupProviderRetry"));
     } finally {
       if (tab && !usedTab) tab.close();
       setPlanLoading(false);
@@ -282,8 +285,8 @@ export function DnsSetupCard({
     setHelperSending(false);
     setHelperStatus(
       res?.ok
-        ? `Sent to ${webEmail.trim()}. Their reply comes to your inbox, and this page updates when the records are in.`
-        : data?.error || "The email could not be sent."
+        ? t("helperEmailSent", { email: webEmail.trim() })
+        : data?.error || t("helperEmailFailed")
     );
   }
 
@@ -299,16 +302,16 @@ export function DnsSetupCard({
       });
       const data = await res.json();
       if (res.ok && data.ok) {
-        setCfStatus("All records were added in Cloudflare. Checking your domain now.");
+        setCfStatus(t("cfAllAdded"));
         setCfToken("");
         checkNow();
         onVerified?.();
       } else {
         const firstErr = data.results?.find((r: { ok: boolean; detail?: string }) => !r.ok)?.detail;
-        setCfStatus(data.error || firstErr || "Some records could not be added.");
+        setCfStatus(data.error || firstErr || t("cfSomeFailed"));
       }
     } catch {
-      setCfStatus("We couldn't reach Cloudflare. Please try again.");
+      setCfStatus(t("cfUnreachable"));
     } finally {
       setCfRunning(false);
     }
@@ -326,51 +329,53 @@ export function DnsSetupCard({
   const headline = verified
     ? mxBad
       ? mx?.state === "missing"
-        ? `${domain.name} is confirmed, but its mail record is missing`
-        : `${domain.name} is confirmed, but mail still goes elsewhere`
+        ? t("headlineConfirmedMissingMx", { domain: domain.name })
+        : t("headlineConfirmedWrongMx", { domain: domain.name })
       : sending === "waiting"
-      ? `${domain.name} receives mail. Sending needs one more step`
+      ? t("headlineReceivingNeedsSending", { domain: domain.name })
       : justVerified
-      ? `${domain.name} is live`
-      : `Email is live on ${domain.name}`
+      ? t("headlineJustLive", { domain: domain.name })
+      : t("headlineLive", { domain: domain.name })
     : !checkedOnce
-    ? `Checking ${domain.name}`
+    ? t("headlineChecking", { domain: domain.name })
     : done === 0
-    ? `Add ${total} records to turn on email for ${domain.name}`
+    ? t("headlineAddRecords", { total, domain: domain.name })
     : done === total
-    ? "All records found. Confirming your domain"
-    : `${done} of ${total} records found, ${total - done} to go`;
+    ? t("headlineAllFound")
+    : t("headlineProgress", { done, total, remaining: total - done });
 
   const subline = verified
     ? mxBad
       ? mx?.state === "missing"
-        ? `We can't find the record that delivers mail for @${domain.name} to Zinq Mail. Add it back so new mail arrives.`
+        ? t("sublineMissingMx", { domain: domain.name })
         : mx?.detail
       : sending === "waiting"
-      ? `Mail sent to @${domain.name} arrives in Zinq Mail. Add the signing record marked below so mail you send is signed as ${domain.name}.`
-      : `Mail sent to any @${domain.name} address now arrives in Zinq Mail.`
+      ? t("sublineWaitingSending", { domain: domain.name })
+      : t("sublineLive", { domain: domain.name })
     : toFix && (toFix.state === "wrong" || toFix.state === "extra")
-    ? "A record is there but needs a change. The note in the list below says what to do."
-    : "New records usually show up within a few minutes, sometimes up to an hour. You can leave this page open: it checks on its own.";
+    ? t("sublineNeedsChange")
+    : t("sublinePropagation");
 
   const phases: Array<{ label: string; fill: number }> = [
-    { label: "Domain added", fill: 1 },
-    { label: checkedOnce ? `Records ${done}/${total}` : "Records", fill: verified ? 1 : total ? done / total : 0 },
-    { label: "Mail is live", fill: verified ? 1 : 0 },
+    { label: t("phaseDomainAdded"), fill: 1 },
+    { label: checkedOnce ? t("phaseRecordsCount", { done, total }) : t("phaseRecords"), fill: verified ? 1 : total ? done / total : 0 },
+    { label: t("phaseMailLive"), fill: verified ? 1 : 0 },
   ];
 
   const checkButton = onVerify && (
     <div className="flex flex-wrap items-center gap-2.5 sm:shrink-0 sm:justify-end">
       <span className="text-[12px] text-[var(--env-muted)]" aria-live="polite">
         {verifying
-          ? "Checking now"
+          ? t("checkingNow")
           : checkedAt
-          ? `Checked at ${checkedAt}${!verified && autoOn ? ", checking again soon" : ""}`
+          ? !verified && autoOn
+            ? t("checkedAtSoon", { time: checkedAt })
+            : t("checkedAt", { time: checkedAt })
           : ""}
       </span>
       <button type="button" onClick={checkNow} disabled={verifying} className={btnQuiet}>
         <RefreshCw className={`h-3.5 w-3.5 ${verifying ? "animate-spin" : ""}`} />
-        Check now
+        {t("checkNow")}
       </button>
     </div>
   );
@@ -388,7 +393,7 @@ export function DnsSetupCard({
   }
 
   const checklist = (
-    <ul className="border-y border-[var(--env-border-subtle)] divide-y divide-[var(--env-border-subtle)]" aria-label="DNS record checklist">
+    <ul className="border-y border-[var(--env-border-subtle)] divide-y divide-[var(--env-border-subtle)]" aria-label={t("dnsChecklistAria")}>
       {statuses.map((row) => {
         const needsWork = row.state === "missing" || row.state === "wrong" || row.state === "extra";
         const long = row.state === "wrong" || row.state === "extra";
@@ -411,7 +416,7 @@ export function DnsSetupCard({
                     row.state === "ok" ? green : row.state === "missing" ? amber : "text-[var(--env-muted)]"
                   }`}
                 >
-                  {row.state === "unknown" && verifying && !checkedOnce ? "Checking" : row.detail}
+                  {row.state === "unknown" && verifying && !checkedOnce ? t("checkingShort") : row.detail}
                 </span>
               )}
               {(needsWork || (row.optional && row.state !== "ok")) && (
@@ -420,7 +425,7 @@ export function DnsSetupCard({
                   onClick={() => showRecord(row.id)}
                   className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[var(--env-text)] hover:underline cursor-pointer"
                 >
-                  {needsWork ? "Fix" : "Show"}
+                  {needsWork ? t("fix") : t("show")}
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               )}
@@ -435,35 +440,35 @@ export function DnsSetupCard({
     {
       id: "auto",
       icon: Zap,
-      title: "Add them for me",
+      title: t("optAutoTitle"),
       text:
         plan?.mode === "manual"
-          ? `${plan.provider || "Your DNS provider"} doesn't offer one-click setup yet.`
+          ? t("optAutoManualText", { provider: plan.provider || t("yourDnsProvider") })
           : plan?.mode === "domain-connect" || plan?.mode === "cloudflare-token"
-          ? `We found ${plan.provider}. Approve once and every record is added.`
-          : "We find your DNS provider and add every record for you.",
-      badge: plan?.mode === "manual" ? undefined : "Fastest",
+          ? t("optAutoFoundText", { provider: plan.provider })
+          : t("optAutoDefaultText"),
+      badge: plan?.mode === "manual" ? undefined : t("badgeFastest"),
     },
     {
       id: "manual",
       icon: ListChecks,
-      title: "Show me step by step",
-      text: "Copy each record into your DNS settings. We check as you go.",
-      badge: plan?.mode === "manual" ? "Best for you" : undefined,
+      title: t("optManualTitle"),
+      text: t("optManualText"),
+      badge: plan?.mode === "manual" ? t("badgeBestForYou") : undefined,
     },
     {
       id: "webmaster",
       icon: Send,
-      title: "Ask someone else",
-      text: "Send the records to whoever manages your website. They need no login.",
+      title: t("optWebmasterTitle"),
+      text: t("optWebmasterText"),
     },
   ];
 
   const setup = (
     <div className="space-y-4">
       <div>
-        <p className="text-[13px] font-medium text-[var(--env-text)]">How would you like to add the records?</p>
-        <div className="mt-2.5 grid sm:grid-cols-3 gap-2.5" role="radiogroup" aria-label="How to add the records">
+        <p className="text-[13px] font-medium text-[var(--env-text)]">{t("howToAddTitle")}</p>
+        <div className="mt-2.5 grid sm:grid-cols-3 gap-2.5" role="radiogroup" aria-label={t("howToAddAria")}>
           {options.map((o) => {
             const on = path === o.id;
             return (
@@ -503,23 +508,23 @@ export function DnsSetupCard({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[13px] text-[var(--env-text)] max-w-lg">
               {planLoading && !plan
-                ? `Finding where ${domain.name}'s DNS is managed`
+                ? t("findingDnsManager", { domain: domain.name })
                 : plan?.mode === "domain-connect"
-                ? `${plan.provider} can add every record itself. Sign in there, approve "Zinq Mail", and come back.`
+                ? t("providerCanAdd", { provider: plan.provider })
                 : plan?.mode === "cloudflare-token"
-                ? `${domain.name} uses Cloudflare. Paste a Cloudflare token below and we add every record.`
+                ? t("usesCloudflare", { domain: domain.name })
                 : plan?.mode === "manual"
-                ? `${plan.reason} Copying the records yourself takes about five minutes.`
-                : "We look up where your DNS is managed and add the records there."}
+                ? t("manualTakesFiveMin", { reason: plan.reason })
+                : t("autoDefaultDesc")}
             </p>
             {(!plan || plan.mode === "domain-connect") && (
               <button type="button" onClick={connectAutomatically} disabled={planLoading} className={btnMain}>
                 {planLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
                 {planLoading
-                  ? "Finding your provider"
+                  ? t("findingProvider")
                   : plan?.mode === "domain-connect"
-                  ? `Connect ${plan.provider}`
-                  : "Connect automatically"}
+                  ? t("connectProvider", { provider: plan.provider })
+                  : t("connectAuto")}
               </button>
             )}
           </div>
@@ -534,16 +539,14 @@ export function DnsSetupCard({
             <div role="status" className="flex items-start gap-2.5 px-3.5 py-3 rounded-xl bg-[var(--env-row-hover)] text-[12.5px] text-[var(--env-text)]">
               <Loader2 className="h-4 w-4 mt-0.5 shrink-0 animate-spin text-[var(--env-muted)]" />
               <div className="space-y-1">
-                <p>
-                  A {plan.provider} window opened. Once you approve there, the checklist above turns green on its own.
-                </p>
+                <p>{t("providerWindowOpened", { provider: plan.provider })}</p>
                 <a
                   href={plan.applyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-medium underline"
                 >
-                  Window didn&apos;t open? Open {plan.provider} <ExternalLink className="h-3 w-3" />
+                  {t("openProviderLink", { provider: plan.provider })} <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
             </div>
@@ -553,11 +556,11 @@ export function DnsSetupCard({
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setChosenPath("manual")} className={btnMain}>
                 <ListChecks className="h-4 w-4" />
-                Show me step by step
+                {t("optManualTitle")}
               </button>
               {plan.dnsUrl && (
                 <a href={plan.dnsUrl} target="_blank" rel="noopener noreferrer" className={`${btnQuiet} h-9`}>
-                  Open {plan.provider} DNS settings <ExternalLink className="h-3.5 w-3.5" />
+                  {t("openProviderDns", { provider: plan.provider || "" })} <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
             </div>
@@ -568,20 +571,20 @@ export function DnsSetupCard({
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor={`cf-zone-${domain.id}`} className={fieldLabel}>
-                    Zone ID
+                    {t("cfZoneId")}
                   </label>
                   <input
                     id={`cf-zone-${domain.id}`}
                     required
                     value={cfZoneId}
                     onChange={(e) => setCfZoneId(e.target.value.trim())}
-                    placeholder="32 characters, on the domain's Overview page"
+                    placeholder={t("cfZonePlaceholder")}
                     className={`${fieldCls} font-mono`}
                   />
                 </div>
                 <div>
                   <label htmlFor={`cf-token-${domain.id}`} className={fieldLabel}>
-                    API token with &quot;Edit zone DNS&quot;
+                    {t("cfApiToken")}
                   </label>
                   <input
                     id={`cf-token-${domain.id}`}
@@ -590,26 +593,26 @@ export function DnsSetupCard({
                     autoComplete="off"
                     value={cfToken}
                     onChange={(e) => setCfToken(e.target.value.trim())}
-                    placeholder="Paste the token"
+                    placeholder={t("cfTokenPlaceholder")}
                     className={`${fieldCls} font-mono`}
                   />
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[12px] text-[var(--env-muted)] max-w-md">
-                  Used once to add {records.length} records, then forgotten.{" "}
+                  {t("cfUsedOnce", { count: records.length })}{" "}
                   <a
                     href="https://dash.cloudflare.com/profile/api-tokens"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-medium text-[var(--env-text)] underline"
                   >
-                    Create a token in Cloudflare
+                    {t("cfCreateToken")}
                   </a>
                 </p>
                 <button type="submit" disabled={cfRunning} className={btnMain}>
                   {cfRunning && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {cfRunning ? "Adding records" : "Add the records"}
+                  {cfRunning ? t("cfAddingRecords") : t("cfAddRecords")}
                 </button>
               </div>
               {cfStatus && (
@@ -624,7 +627,7 @@ export function DnsSetupCard({
               onClick={() => setShowCfForm(true)}
               className="text-[12px] text-[var(--env-muted)] underline cursor-pointer"
             >
-              My DNS is at Cloudflare: use an API token
+              {t("cfUseTokenLink")}
             </button>
           )}
         </div>
@@ -636,27 +639,27 @@ export function DnsSetupCard({
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor={`web-email-${domain.id}`} className={fieldLabel}>
-                Their email address
+                {t("theirEmail")}
               </label>
               <input
                 id={`web-email-${domain.id}`}
                 type="email"
                 value={webEmail}
                 onChange={(e) => setWebEmail(e.target.value)}
-                placeholder="name@agency.com"
+                placeholder={t("theirEmailPlaceholder")}
                 className={fieldCls}
               />
             </div>
             <div>
               <label htmlFor={`web-note-${domain.id}`} className={fieldLabel}>
-                Note for them (optional)
+                {t("noteForThem")}
               </label>
               <input
                 id={`web-note-${domain.id}`}
                 type="text"
                 value={webNote}
                 onChange={(e) => setWebNote(e.target.value)}
-                placeholder="We're moving our email to Zinq Mail"
+                placeholder={t("noteForThemPlaceholder")}
                 className={fieldCls}
               />
             </div>
@@ -666,19 +669,19 @@ export function DnsSetupCard({
               type="button"
               disabled={helperSending || !webEmail.trim()}
               onClick={sendHelperEmail}
-              title={webEmail.trim() ? "Email the records to this person" : "Enter their email address first"}
+              title={webEmail.trim() ? t("emailRecordsTitle") : t("enterEmailFirst")}
               className={btnMain}
             >
               {helperSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              {helperSending ? "Sending" : "Email the records"}
+              {helperSending ? t("sending") : t("emailTheRecords")}
             </button>
             <button
               type="button"
               onClick={() => {
                 const url = buildHelperUrl();
                 const text = [
-                  `Please add these DNS records for ${domain.name}:`,
-                  webNote ? `Note: ${webNote}` : "",
+                  t("helperClipHeader", { domain: domain.name }),
+                  webNote ? t("helperClipNote", { note: webNote }) : "",
                   url,
                 ]
                   .filter(Boolean)
@@ -690,7 +693,7 @@ export function DnsSetupCard({
               className={`${btnQuiet} h-9`}
             >
               {helperCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {helperCopied ? "Link copied" : "Copy a link instead"}
+              {helperCopied ? t("linkCopied") : t("copyLinkInstead")}
             </button>
             <a
               href={buildHelperUrl()}
@@ -698,7 +701,7 @@ export function DnsSetupCard({
               rel="noreferrer"
               className="inline-flex items-center gap-1 px-1 text-[12.5px] font-medium text-[var(--env-text)] hover:underline"
             >
-              See what they get <ExternalLink className="h-3 w-3" />
+              {t("seeWhatTheyGet")} <ExternalLink className="h-3 w-3" />
             </a>
           </div>
           {helperStatus && (
@@ -714,22 +717,22 @@ export function DnsSetupCard({
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[12.5px] text-[var(--env-muted)]">
-              {plan?.provider ? `Your DNS is managed at ${plan.provider}. ` : ""}
-              Open your DNS settings in another tab and add one record at a time.
+              {plan?.provider ? t("dnsManagedAt", { provider: plan.provider }) : ""}
+              {t("openDnsAnotherTab")}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {plan && plan.mode !== "domain-connect" && plan.dnsUrl && (
                 <a href={plan.dnsUrl} target="_blank" rel="noopener noreferrer" className={btnQuiet}>
-                  Open {plan.provider} <ExternalLink className="h-3.5 w-3.5" />
+                  {t("openProviderShort", { provider: plan.provider || "" })} <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               )}
               <button type="button" onClick={() => copyValue("all-zone", buildDnsZoneFile(domain.name, records))} className={btnQuiet}>
                 {copiedKey === "all-zone" ? <Check className={`h-3.5 w-3.5 ${green}`} /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedKey === "all-zone" ? "Copied" : "Copy all"}
+                {copiedKey === "all-zone" ? t("copied") : t("copyAll")}
               </button>
-              <button type="button" onClick={downloadZoneFile} className={btnQuiet} title="For providers that can import a zone file">
+              <button type="button" onClick={downloadZoneFile} className={btnQuiet} title={t("zoneFileTitle")}>
                 <Download className="h-3.5 w-3.5" />
-                Zone file
+                {t("zoneFile")}
               </button>
             </div>
           </div>
@@ -758,7 +761,7 @@ export function DnsSetupCard({
               verified ? `bg-[var(--env-success)]/10 ${green}` : `bg-[var(--env-warning)]/10 ${amber}`
             }`}
           >
-            {verified ? "Receiving mail" : "DNS records needed"}
+            {verified ? t("statusReceiving") : t("statusNeedsDns")}
           </span>
         </div>
       )}
@@ -791,7 +794,7 @@ export function DnsSetupCard({
         </div>
 
         {!verified && (
-          <ol className="grid grid-cols-3 gap-2" aria-label="Setup progress">
+          <ol className="grid grid-cols-3 gap-2" aria-label={t("setupProgressAria")}>
             {phases.map((p) => (
               <li key={p.label}>
                 <div className="h-1.5 rounded-full bg-[var(--sl-muted)] overflow-hidden">
@@ -812,7 +815,7 @@ export function DnsSetupCard({
           <div className="flex flex-wrap items-center gap-2 pl-12">
             <button type="button" onClick={onCreateMailbox} className={justVerified ? btnMain : `${btnQuiet} h-9`}>
               <UserPlus className="h-4 w-4" />
-              {justVerified ? `Create a mailbox @${domain.name}` : "Create a mailbox"}
+              {justVerified ? t("createMailboxAt", { domain: domain.name }) : t("createMailbox")}
             </button>
           </div>
         )}
@@ -823,13 +826,12 @@ export function DnsSetupCard({
       {sendingStatus === "error" && (
         <div className="rounded-lg border border-[var(--env-card-border)] bg-[var(--env-row-hover)] px-4 py-3 text-[13px] leading-[1.5] text-[var(--env-muted)]" role="status">
           <p>
-            <span className="font-medium text-[var(--env-text)]">One sending record is still being prepared.</span>{" "}
-            Our sending service hasn&apos;t issued this domain&apos;s signing record yet. It will appear in the list
-            on its own, and there is nothing for you to add until then.
+            <span className="font-medium text-[var(--env-text)]">{t("sendingRecordPreparingTitle")}</span>{" "}
+            {t("sendingRecordPreparingBody")}
           </p>
           {domain.sendingIssue && (
             <p className="mt-1.5 text-[12.5px]">
-              <span className="font-medium text-[var(--env-text)]">Only you see this, as platform admin:</span>{" "}
+              <span className="font-medium text-[var(--env-text)]">{t("platformAdminOnly")}</span>{" "}
               {domain.sendingIssue}
             </p>
           )}
@@ -845,7 +847,7 @@ export function DnsSetupCard({
             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--env-text)] cursor-pointer hover:underline"
           >
             <ChevronDown className={`h-4 w-4 text-[var(--env-muted)] transition ${showSetup ? "rotate-180" : ""}`} />
-            {showSetup ? "Hide DNS records" : "View DNS records"}
+            {showSetup ? t("hideDnsRecords") : t("viewDnsRecords")}
           </button>
           {showSetup && setup}
         </div>

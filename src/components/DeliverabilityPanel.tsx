@@ -2,6 +2,7 @@
 
 import { showDay } from "@/lib/date-display";
 import React, { useCallback, useEffect, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { RefreshCw, CheckCircle2, AlertTriangle } from "lucide-react";
 import { sendRequest } from "@/lib/client-request";
 
@@ -50,10 +51,10 @@ interface BlockedEntry {
   createdAt: string;
 }
 
-function formatDay(iso: string): string {
+function formatDay(iso: string, locale: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return showDay(d);
+  return showDay(d, undefined, locale);
 }
 
 /**
@@ -61,6 +62,8 @@ function formatDay(iso: string): string {
  * non-existent or the person reported it as spam. Admins can lift a block.
  */
 function BlockedRecipients() {
+  const t = useTranslations("domains");
+  const locale = useLocale();
   const [items, setItems] = useState<BlockedEntry[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -91,10 +94,10 @@ function BlockedRecipients() {
       });
       if (res.ok) {
         setItems((cur) => (cur || []).filter((e) => e.email !== email));
-        setNote(`${email} can receive mail from your team again.`);
+        setNote(t("suppressionRemoved", { email }));
       } else {
         const json = await res.json().catch(() => ({}));
-        setNote(json.error || "Couldn't remove that address. Try again.");
+        setNote(json.error || t("suppressionRemoveFailed"));
       }
     } finally {
       setBusy(null);
@@ -104,10 +107,9 @@ function BlockedRecipients() {
   return (
     <section className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] overflow-hidden">
       <div className="px-5 py-4 border-b border-[var(--env-card-border)]">
-        <h3 className="text-sm font-semibold text-[var(--env-text)]">Blocked recipients</h3>
+        <h3 className="text-sm font-semibold text-[var(--env-text)]">{t("blockedRecipients")}</h3>
         <p className="mt-1 text-xs leading-relaxed text-[var(--env-muted)]">
-          We stop sending to an address after mail to it bounces because it doesn&apos;t exist, or after the person marks your
-          mail as spam. This protects your domain&apos;s reputation. Full mailboxes and temporary problems never block an address.
+          {t("blockedRecipientsDesc")}
         </p>
       </div>
       {note && (
@@ -116,9 +118,9 @@ function BlockedRecipients() {
         </div>
       )}
       {items === null ? (
-        <div className="px-5 py-4 text-xs text-[var(--env-muted)]">Loading...</div>
+        <div className="px-5 py-4 text-xs text-[var(--env-muted)]">{t("loading")}</div>
       ) : items.length === 0 ? (
-        <div className="px-5 py-6 text-xs text-[var(--env-muted)]">No blocked addresses. Everyone your team writes to can receive mail.</div>
+        <div className="px-5 py-6 text-xs text-[var(--env-muted)]">{t("noBlockedAddresses")}</div>
       ) : (
         <ul className="divide-y divide-[var(--env-border-subtle)]">
           {items.map((e) => (
@@ -126,19 +128,20 @@ function BlockedRecipients() {
               <div className="min-w-0 flex-1">
                 <div className="text-[13px] font-medium text-[var(--env-text)] truncate">{e.email}</div>
                 <div className="mt-0.5 text-xs text-[var(--env-muted)] truncate">
-                  {e.reason === "complaint" ? "Marked your mail as spam" : "Address doesn't exist"}
-                  {" · "}from {e.senderDomain}
-                  {formatDay(e.createdAt) ? ` · ${formatDay(e.createdAt)}` : ""}
+                  {e.reason === "complaint" ? t("reasonComplaint") : t("reasonBounce")}
+                  {" · "}
+                  {t("fromDomain", { domain: e.senderDomain })}
+                  {formatDay(e.createdAt, locale) ? ` · ${formatDay(e.createdAt, locale)}` : ""}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => void remove(e.email)}
                 disabled={busy === e.email}
-                title={`Allow mail to ${e.email} again`}
+                title={t("allowMailAgainTitle", { email: e.email })}
                 className="self-start sm:self-auto shrink-0 rounded-xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 py-1.5 text-xs font-medium text-[var(--env-text)] hover:bg-[var(--env-row-hover)] disabled:opacity-60 cursor-pointer"
               >
-                {busy === e.email ? "Removing..." : "Remove"}
+                {busy === e.email ? t("removing") : t("remove")}
               </button>
             </li>
           ))}
@@ -149,6 +152,7 @@ function BlockedRecipients() {
 }
 
 function DeliverabilityReport() {
+  const t = useTranslations("domains");
   const [data, setData] = useState<DeliverabilityData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -160,7 +164,7 @@ function DeliverabilityReport() {
       const res = await fetch("/api/admin/deliverability");
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || "Deliverability report unavailable");
+        setError(json.error || t("reportUnavailable"));
         setData(null);
         return;
       }
@@ -168,7 +172,7 @@ function DeliverabilityReport() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     let active = true;
@@ -177,14 +181,14 @@ function DeliverabilityReport() {
       .then(({ ok, json }) => {
         if (!active) return;
         if (!ok) {
-          setError(json.error || "Deliverability report unavailable");
+          setError(json.error || t("reportUnavailable"));
           setData(null);
         } else {
           setData(json);
         }
       })
       .catch(() => {
-        if (active) setError("Deliverability report unavailable");
+        if (active) setError(t("reportUnavailable"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -192,12 +196,12 @@ function DeliverabilityReport() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   if (loading && !data) {
     return (
       <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] p-6 text-xs text-[var(--env-muted)]">
-        Loading deliverability metrics...
+        {t("loadingMetrics")}
       </div>
     );
   }
@@ -213,10 +217,10 @@ function DeliverabilityReport() {
   if (!data) return null;
 
   const cards = [
-    { label: "Total Sent", value: data.summary.totalSent },
-    { label: "Queued / Retrying", value: data.summary.queuedPending },
-    { label: "Queue Delivered", value: data.summary.queuedDelivered },
-    { label: "Failed / Bounced", value: data.summary.queuedFailed },
+    { label: t("metricTotalSent"), value: data.summary.totalSent },
+    { label: t("metricQueued"), value: data.summary.queuedPending },
+    { label: t("metricDelivered"), value: data.summary.queuedDelivered },
+    { label: t("metricFailed"), value: data.summary.queuedFailed },
   ];
 
   return (
@@ -228,7 +232,7 @@ function DeliverabilityReport() {
           className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] px-3 py-1.5 text-xs font-medium cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh
+          {t("refresh")}
         </button>
       </div>
 
@@ -246,10 +250,10 @@ function DeliverabilityReport() {
 
       <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] overflow-hidden">
         <div className="px-5 py-3 border-b border-[var(--env-card-border)] text-xs font-semibold">
-          Domain Authentication Health
+          {t("domainHealthTitle")}
         </div>
         {data.domains.length === 0 ? (
-          <div className="p-5 text-xs text-[var(--env-muted)]">No domains configured yet.</div>
+          <div className="p-5 text-xs text-[var(--env-muted)]">{t("noDomainsConfigured")}</div>
         ) : (
           <div className="divide-y divide-[var(--env-border-subtle)]">
             {data.domains.map((d) => (
@@ -263,7 +267,7 @@ function DeliverabilityReport() {
                   }`}
                 >
                   {d.verified ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
-                  {d.verified ? "DNS verified" : "Needs DNS setup"}
+                  {d.verified ? t("dnsVerified") : t("needsDnsSetup")}
                 </span>
               </div>
             ))}
@@ -273,11 +277,11 @@ function DeliverabilityReport() {
 
       <div className="rounded-2xl border border-[var(--env-card-border)] bg-[var(--env-card-bg)] overflow-hidden">
         <div className="px-5 py-3 border-b border-[var(--env-card-border)] text-xs font-semibold">
-          Recent Outbound Queue &amp; Retries ({data.recentQueue.length})
+          {t("recentQueueTitle", { count: data.recentQueue.length })}
         </div>
         {data.recentQueue.length === 0 ? (
           <div className="p-5 text-xs text-[var(--env-muted)]">
-            No queued or retried deliveries recorded.
+            {t("noQueuedDeliveries")}
           </div>
         ) : (
           <div className="divide-y divide-[var(--env-border-subtle)]">

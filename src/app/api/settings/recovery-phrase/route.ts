@@ -9,17 +9,19 @@ import {
   hasUserRecoveryPhrase,
   setUserRecoveryPhrase,
 } from "@/lib/security/account-recovery";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export async function GET() {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const rl = checkRateLimit(`recovery-phrase:${user.id}`, 5, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Too many attempts. Please try again later." },
+      { error: tErr("tooManyAttemptsPleaseTryAgain") },
       { status: 429 }
     );
   }
@@ -31,15 +33,16 @@ const postSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
 
   const rl = checkRateLimit(`recovery-phrase:${user.id}`, 5, 15 * 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "Too many attempts. Please try again later." },
+      { error: tErr("tooManyAttemptsPleaseTryAgain") },
       { status: 429 }
     );
   }
@@ -47,7 +50,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = postSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Current password required" }, { status: 400 });
+    return NextResponse.json({ error: tErr("currentPasswordRequired") }, { status: 400 });
   }
 
   const db = getDb();
@@ -56,7 +59,7 @@ export async function POST(req: NextRequest) {
     .get(user.id) as { password_hash: string } | undefined;
 
   if (!row || !(await verifyPassword(parsed.data.currentPassword, row.password_hash))) {
-    return NextResponse.json({ error: "Current password is incorrect" }, { status: 403 });
+    return NextResponse.json({ error: tErr("currentPasswordIsIncorrect") }, { status: 403 });
   }
 
   const phrase = generateRecoveryPhrase();

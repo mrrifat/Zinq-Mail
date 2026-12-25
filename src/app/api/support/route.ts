@@ -8,13 +8,15 @@ import { searchDocs } from "@/lib/docs/search";
 import { renderSystemEmail } from "@/lib/mail/system-email";
 import { getIndividualTierById } from "@/lib/free/personal";
 import { getUserPreferences } from "@/lib/settings/preferences";
+import { getErrorT } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
 /** Help panel: search the docs. */
 export async function GET(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 200);
   return NextResponse.json({ results: searchDocs(q) });
 }
@@ -38,15 +40,16 @@ const schema = z.object({
  * (user id, org, plan, browser). Never any mail content.
  */
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const rl = checkRateLimit(`support:${user.id}`, 5, 60 * 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: "You've sent 5 messages this hour. Please wait a little before sending more." }, { status: 429 });
+    return NextResponse.json({ error: tErr("youVeSent5MessagesThis") }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Add a subject and a message of at least 10 characters." }, { status: 400 });
+    return NextResponse.json({ error: tErr("addASubjectAndAMessage") }, { status: 400 });
   }
   const { subject, message, browser, screenshot } = parsed.data;
   const db = getDb();
@@ -79,7 +82,7 @@ export async function POST(req: NextRequest) {
   if (screenshot) {
     const content = Buffer.from(screenshot.contentBase64, "base64");
     if (content.length > MAX_SCREENSHOT_BYTES) {
-      return NextResponse.json({ error: "The screenshot is over 3 MB." }, { status: 400 });
+      return NextResponse.json({ error: tErr("theScreenshotIsOver3Mb") }, { status: 400 });
     }
     attachment = { filename: screenshot.filename.replace(/[^\w.\- ]/g, "_") || "screenshot.png", content, contentType: screenshot.contentType };
   }
@@ -105,7 +108,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("[support] could not send", err);
-    return NextResponse.json({ error: "We couldn't send your message. Email support@zinqmail.com instead." }, { status: 502 });
+    return NextResponse.json({ error: tErr("weCouldnTSendYourMessage") }, { status: 502 });
   }
   return NextResponse.json({ ok: true, replyTo });
 }

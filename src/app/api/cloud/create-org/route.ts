@@ -7,6 +7,7 @@ import { isCloudEdition } from "@/lib/edition";
 import { ZINQ_PLANS, type PlanId } from "@/lib/cloud/plans";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const schema = z.object({
   orgName: z.string().trim().min(2).max(80),
@@ -22,22 +23,23 @@ const schema = z.object({
  * own domain from Settings → Domains like any other owner.
  */
 export async function POST(req: NextRequest) {
+  const tErr = await getErrorT();
   if (!isCloudEdition()) {
-    return NextResponse.json({ error: "Only available on Zinq Cloud" }, { status: 403 });
+    return NextResponse.json({ error: tErr("onlyAvailableOnZinqCloud") }, { status: 403 });
   }
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (user.org_id !== FREE_ORG_ID) {
     return NextResponse.json(
-      { error: "You already belong to an organization." },
+      { error: tErr("youAlreadyBelongToAnOrganization") },
       { status: 409 }
     );
   }
   const rl = checkRateLimit(`create-org:${user.id}`, 3, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: "Please wait a minute and try again." }, { status: 429 });
+    return NextResponse.json({ error: tErr("pleaseWaitAMinuteAndTry") }, { status: 429 });
   }
 
   const parsed = schema.safeParse(await req.json().catch(() => null));

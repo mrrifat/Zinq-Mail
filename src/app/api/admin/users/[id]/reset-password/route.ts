@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser, hashPassword, isAdminRole } from "@/lib/auth";
 import { canManageUser } from "@/lib/roles";
+import { getErrorT } from "@/lib/i18n-errors";
 
 const resetSchema = z.object({
   newPassword: z.string().min(8).max(128),
@@ -14,13 +15,14 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const tErr = await getErrorT();
   const actor = await getSessionUser();
   if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   }
   if (!isAdminRole(actor.role)) {
     return NextResponse.json(
-      { error: "Only administrators can reset user passwords" },
+      { error: tErr("onlyAdministratorsCanResetUserPasswords") },
       { status: 403 }
     );
   }
@@ -40,11 +42,11 @@ export async function POST(
     .prepare("SELECT id, email, role FROM users WHERE id = ? AND org_id = ?")
     .get(id, actor.org_id || "org-default") as { id: string; email: string; role: string } | undefined;
   if (!target) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+    return NextResponse.json({ error: tErr("userNotFound") }, { status: 404 });
   }
   if (target.id !== actor.id && !canManageUser(actor.role, target.role)) {
     return NextResponse.json(
-      { error: "Only an owner can reset an owner's or admin's password" },
+      { error: tErr("onlyAnOwnerCanResetAn") },
       { status: 403 }
     );
   }
