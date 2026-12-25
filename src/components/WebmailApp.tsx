@@ -4587,8 +4587,9 @@ export function WebmailApp({
                               if (visibleChips.length === 0) return null;
                               return (
                                 <span className={`inline-flex items-center shrink-0 ${wide ? "md:hidden" : ""}`}>
-                                  <span className="hidden sm:inline-flex items-center gap-1 max-w-[160px] shrink-0 overflow-hidden">
-                                    {visibleChips.slice(0, 2).map((l) => {
+                                  {/* Keep the sender readable: dots in a narrow list, one named label in a medium one, two in a wide one. */}
+                                  <span className="hidden @sm/list:inline-flex items-center gap-1 max-w-[160px] shrink-0 overflow-hidden">
+                                    {visibleChips.slice(0, 2).map((l, i) => {
                                       const chip = getLabelChipColors(l.color, isDarkTheme);
                                       return (
                                         <span
@@ -4602,7 +4603,7 @@ export function WebmailApp({
                                               ? t("nameAuto", { name: l.name })
                                               : l.name
                                           }
-                                          className="group/chip inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium leading-none truncate max-w-[110px]"
+                                          className={`group/chip ${i === 0 ? "inline-flex" : "hidden @md/list:inline-flex"} items-center gap-1 px-1.5 py-0.5 rounded text-[12px] font-medium leading-none truncate max-w-[110px]`}
                                         >
                                           <span className="truncate">{l.name}</span>
                                           {l.isAuto && (
@@ -4611,13 +4612,18 @@ export function WebmailApp({
                                         </span>
                                       );
                                     })}
+                                    {visibleChips.length > 1 && (
+                                      <span className="@md/list:hidden text-[12px] text-[var(--env-muted)] tabular-nums shrink-0">
+                                        +{visibleChips.length - 1}
+                                      </span>
+                                    )}
                                     {visibleChips.length > 2 && (
-                                      <span className="text-[12px] text-[var(--env-muted)] tabular-nums shrink-0">
+                                      <span className="hidden @md/list:inline text-[12px] text-[var(--env-muted)] tabular-nums shrink-0">
                                         +{visibleChips.length - 2}
                                       </span>
                                     )}
                                   </span>
-                                  <span className="inline-flex sm:hidden items-center gap-1 shrink-0">
+                                  <span className="inline-flex @sm/list:hidden items-center gap-1 shrink-0">
                                     {visibleChips.slice(0, 3).map((l) => (
                                       <span
                                         key={l.id}
