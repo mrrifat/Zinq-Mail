@@ -67,8 +67,8 @@ export function SectionEmailApps({ userEmail }: { userEmail: string }) {
   }
 
   const servers = [
-    { key: "imap", title: t("incomingMailImap"), port: "993", security: "SSL/TLS", alt: "or 143 with STARTTLS" },
-    { key: "smtp", title: t("outgoingMailSmtp"), port: "465", security: "SSL/TLS", alt: "or 587 with STARTTLS" },
+    { key: "imap", title: t("incomingMailImap"), port: "993", security: "SSL/TLS", alt: t("orPortStarttls", { port: "143" }) },
+    { key: "smtp", title: t("outgoingMailSmtp"), port: "465", security: "SSL/TLS", alt: t("orPortStarttls", { port: "587" }) },
   ];
 
   return (

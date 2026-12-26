@@ -43,7 +43,7 @@ export function AdminDelegationsPanel() {
     setBusy(id);
     try {
       const res = await sendRequest(`/api/admin/delegations?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (await requestFailed(res, "Could not remove the access. Please try again.")) return;
+      if (await requestFailed(res, t("couldNotRemoveAccess"))) return;
       await load();
     } finally {
       setBusy("");
@@ -60,7 +60,7 @@ export function AdminDelegationsPanel() {
             <div className="min-w-0">
               <span className="font-medium">{r.delegate.email}</span>
               <span className="text-[var(--env-muted)]">
-                {r.access === "send" ? " can read and send as " : " can read "}
+                {r.access === "send" ? ` ${t("canReadAndSendAs")} ` : ` ${t("canRead")} `}
               </span>
               <span className="font-medium">{r.owner.email}</span>
             </div>

@@ -337,9 +337,9 @@ export function TwoStepCard({ initialTotpEnabled }: { initialTotpEnabled: boolea
 
   const protectedNow = totpEnabled || (passkeyCount ?? 0) > 0;
   const summary = [
-    totpEnabled ? "Authenticator app on" : null,
-    passkeyCount ? `${passkeyCount} passkey${passkeyCount === 1 ? "" : "s"}` : null,
-    totpEnabled && remaining !== null ? `${remaining} backup code${remaining === 1 ? "" : "s"} left` : null,
+    totpEnabled ? t("authenticatorAppOn") : null,
+    passkeyCount ? t("passkeyCount", { count: passkeyCount }) : null,
+    totpEnabled && remaining !== null ? t("backupCodesLeftCount", { count: remaining }) : null,
   ]
     .filter(Boolean)
     .join(", ");

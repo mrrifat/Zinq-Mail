@@ -329,9 +329,9 @@ export function SectionFiltersRules() {
                         )
                       );
                     }}
-                    options={Object.entries(FIELD_LABELS).map(([k, lbl]) => ({
+                    options={Object.keys(FIELD_LABELS).map((k) => ({
                       value: k,
-                      label: lbl,
+                      label: t(`ruleField_${k}`),
                     }))}
                   />
 
@@ -354,9 +354,9 @@ export function SectionFiltersRules() {
                         )
                       }
                       options={[
-                        { value: "contains", label: "contains" },
-                        { value: "equals", label: "equals" },
-                        { value: "starts_with", label: "starts with" },
+                        { value: "contains", label: t("ruleOp_contains") },
+                        { value: "equals", label: t("ruleOp_equals") },
+                        { value: "starts_with", label: t("ruleOp_starts_with") },
                       ]}
                     />
                   )}
@@ -439,9 +439,9 @@ export function SectionFiltersRules() {
                         )
                       );
                     }}
-                    options={Object.entries(ACTION_LABELS).map(([k, lbl]) => ({
+                    options={Object.keys(ACTION_LABELS).map((k) => ({
                       value: k,
-                      label: lbl,
+                      label: t(`ruleAction_${k}`),
                       icon: ACTION_ICONS[k as RuleAction["type"]],
                     }))}
                   />
@@ -565,15 +565,15 @@ export function SectionFiltersRules() {
                   {rule.conditions
                     .map((c) =>
                       c.field === "has_attachment"
-                        ? `${FIELD_LABELS[c.field]}: ${c.value === "false" ? "no" : "yes"}`
-                        : `${FIELD_LABELS[c.field]} ${String(c.operator).replace("_", " ")} "${c.value}"`
+                        ? `${t(`ruleField_${c.field}`)}: ${c.value === "false" ? t("no") : t("yes")}`
+                        : `${t(`ruleField_${c.field}`)} ${t(`ruleOp_${c.operator}`)} "${c.value}"`
                     )
                     .join(", ")}{" "}{t("then")}{" "}
                   {rule.actions
                     .map((a) =>
                       a.value
-                        ? `${ACTION_LABELS[a.type]} (${a.value})`
-                        : ACTION_LABELS[a.type]
+                        ? `${t(`ruleAction_${a.type}`)} (${a.value})`
+                        : t(`ruleAction_${a.type}`)
                     )
                     .join(", ")}
                 </div>

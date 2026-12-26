@@ -27,7 +27,7 @@ export function AuditLogCard({ first, total, onNotify }: { first: AuditRow[]; to
       const res = await fetch(`/api/ee/audit?offset=${rows.length}`);
       const data = (await res.json().catch(() => ({}))) as { logs?: AuditRow[] };
       if (!res.ok || !data.logs) {
-        onNotify("Could not load older entries. Try again.");
+        onNotify(t("couldNotLoadOlderEntries"));
         return;
       }
       // New entries push older ones down, so the same row can come twice.
@@ -35,7 +35,7 @@ export function AuditLogCard({ first, total, onNotify }: { first: AuditRow[]; to
       setRows([...rows, ...data.logs.filter((r) => !seen.has(r.id))]);
       setDone(data.logs.length === 0);
     } catch {
-      onNotify("Could not load older entries. Try again.");
+      onNotify(t("couldNotLoadOlderEntries"));
     } finally {
       setLoading(false);
     }
@@ -47,7 +47,7 @@ export function AuditLogCard({ first, total, onNotify }: { first: AuditRow[]; to
         <div>
           <h3 className="text-sm font-bold">{t("auditLog")}</h3>
           <p className="text-[12px] text-[var(--env-muted)]">
-            {total.toLocaleString()} {total === 1 ? t("entry") : t("entries")}. Entries are kept for 90 days, or until you lift a legal hold.
+            {t("auditLogRetention", { count: total })}
           </p>
         </div>
         <a

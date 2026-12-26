@@ -123,8 +123,7 @@ export function ConversationSummary({ messageId, onClose }: { messageId: string;
                 </ul>
               )}
             </div>
-            <p className="text-[12px] text-[var(--env-muted)]">{t("writtenByAiFrom")}{" "}{result.messageCount === 1 ? t("thisEmail") : t("messagecountEmails", { messageCount: result.messageCount })}. Check the
-              emails before you rely on it.
+            <p className="text-[12px] text-[var(--env-muted)]">{t("writtenByAiFrom")}{" "}{result.messageCount === 1 ? t("thisEmail") : t("messagecountEmails", { messageCount: result.messageCount })}. {t("checkEmailsBeforeRelying")}
             </p>
           </div>
         )}

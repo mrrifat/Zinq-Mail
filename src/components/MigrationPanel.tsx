@@ -322,11 +322,11 @@ export function MigrationPanel({
         </div>
 
         <p className="text-xs text-[var(--env-muted)]">
-          {provider === "m365" && !microsoftReady ? MICROSOFT_RESULTS.not_ready : activePreset.hint}
+          {provider === "m365" && !microsoftReady ? tr("msResult_not_ready") : tr(`presetHint_${activePreset.id}`)}
         </p>
         {MICROSOFT_RESULTS[microsoftResult] && (
           <p role="status" className="text-xs font-semibold text-[var(--env-text)]">
-            {MICROSOFT_RESULTS[microsoftResult]}
+            {tr(`msResult_${microsoftResult}`)}
           </p>
         )}
 

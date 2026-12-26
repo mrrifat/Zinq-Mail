@@ -49,7 +49,7 @@ export function AppPasswordsCard() {
       const res = await sendRequest("/api/settings/app-passwords", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim() || "Mail App" }),
+        body: JSON.stringify({ name: name.trim() || t("mailApp") }),
       });
       if (await requestFailed(res, t("somethingWentWrongTryAgain"))) return;
       const { appPassword } = (await res.json()) as { appPassword: CreatedAppPassword };

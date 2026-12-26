@@ -69,9 +69,9 @@ export function SecurityCheckup({
       key: "two-step",
       label: t("twoStepSignIn"),
       done: totp || passkeys > 0,
-      doneText: [totp ? "Authenticator app" : "", passkeys ? `${passkeys} passkey${passkeys === 1 ? "" : "s"}` : ""]
+      doneText: [totp ? t("authenticatorApp") : "", passkeys ? t("passkeyCount", { count: passkeys }) : ""]
         .filter(Boolean)
-        .join(" and "),
+        .join(t("listAnd")),
       todoText: t("addAnAppOrA"),
       tab: "signin",
       target: "two-step",

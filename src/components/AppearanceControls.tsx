@@ -234,19 +234,19 @@ export function AppearanceControls({
       />
 
       <div>
-        <label htmlFor="zinq-motion" className="mb-2 block text-[13px] font-medium text-[var(--sl-muted-fg)]">Motion</label>
+        <label htmlFor="zinq-motion" className="mb-2 block text-[13px] font-medium text-[var(--sl-muted-fg)]">{t("motion")}</label>
         <ZinqSelect
           id="zinq-motion"
           size="field"
           value={motion}
           onChange={(v) => onChangeMotion(v as MotionPreference)}
           options={[
-            { value: "system", label: "Follow device preference" },
-            { value: "subtle", label: "Subtle" },
-            { value: "off", label: "Off" },
+            { value: "system", label: t("motionSystem") },
+            { value: "subtle", label: t("motionSubtle") },
+            { value: "off", label: t("motionOff") },
           ]}
         />
-        <p className="mt-2 text-xs leading-5 text-[var(--sl-muted-fg)]">{motion === "off" ? "No sliding, scaling or decorative animation. Status indicators remain visible." : motion === "subtle" ? "Brief, gentle transitions. No bouncing or animated backgrounds." : "Respects your device’s reduced-motion setting."}</p>
+        <p className="mt-2 text-xs leading-5 text-[var(--sl-muted-fg)]">{motion === "off" ? t("motionOffHint") : motion === "subtle" ? t("motionSubtleHint") : t("motionSystemHint")}</p>
       </div>
     </div>
   );

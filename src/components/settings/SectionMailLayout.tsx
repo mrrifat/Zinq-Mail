@@ -83,8 +83,8 @@ export function SectionMailLayout({
             onChange={(val) => onChange({ previewLines: val })}
             options={[
               { value: 0, label: t("none") },
-              { value: 1, label: "1 line" },
-              { value: 2, label: "2 lines" },
+              { value: 1, label: t("previewLinesCount", { count: 1 }) },
+              { value: 2, label: t("previewLinesCount", { count: 2 }) },
             ]}
           />
         </SettingRow>

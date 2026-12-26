@@ -103,7 +103,7 @@ export function AdminDeleteOrgCard() {
     return (
       <section className={`${card} p-5 border-[var(--env-danger)]/30`}>
         <h2 className="text-[15px] font-semibold">{t("thisOrganisationWillBeDeleted")}{" "}{formatDate(info.scheduled.purgeAfter)}</h2>
-        <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">{t("sendingIsOffIncomingMail")}{info.scheduled.kind === "staff" ? " Zinq Mail support scheduled this. Contact support@zinqmail.com with questions." : ""}
+        <p className="mt-1 text-[13px] text-[var(--env-muted)] max-w-[560px]">{t("sendingIsOffIncomingMail")}{info.scheduled.kind === "staff" ? ` ${t("supportScheduledDeletion")}` : ""}
         </p>
         {info.scheduled.kind === "owner" && (
           <button type="button" className={`${secondary} mt-3`} disabled={busy} onClick={cancel}>{t("cancelDeletion")}</button>

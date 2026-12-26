@@ -186,7 +186,7 @@ export function SectionDevelopers() {
 
       <SettingCard
         title={t("apiKeys")}
-        description="Let your own scripts and tools read and send mail through the REST API. Send the key as Authorization: Bearer <key>."
+        description={t("apiKeysDescription")}
       >
         <div className="py-3 first:pt-0 space-y-3">
           <form onSubmit={createKey} className="flex flex-wrap gap-2">

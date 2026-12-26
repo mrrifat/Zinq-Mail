@@ -54,7 +54,7 @@ export function DeleteAccountCard({ email }: { email: string }) {
       <SettingCard title={t("deleteAccount")}>
         <p className="text-[13px] text-[var(--env-muted)] max-w-[480px]">
           {info.reason === "last_owner"
-            ? "You're the only owner of this organisation. To close everything, delete the organisation from Admin > Settings."
+            ? t("lastOwnerCannotDelete")
             : info.reason === "owner"
               ? t("yourMailboxBelongsToYour")
               : t("yourMailboxBelongsToYour2")}

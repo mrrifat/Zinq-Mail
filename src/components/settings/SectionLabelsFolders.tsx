@@ -742,6 +742,7 @@ export function SectionLabelsFolders({
         description={t("chooseWhichFoldersAppearIn")}
       >
         {SYSTEM_FOLDERS.map((f) => {
+          const folderLabel = t(`folder_${f.key}`);
           const cfg = prefs.sidebarPrefs[f.key] || {};
           const visible = cfg.hidden !== true;
           const showUnread = cfg.showUnread !== false;
@@ -750,11 +751,11 @@ export function SectionLabelsFolders({
               key={f.key}
               className="py-3 flex flex-wrap items-center justify-between gap-3"
             >
-              <span className="text-sm font-medium">{f.label}</span>
+              <span className="text-sm font-medium">{folderLabel}</span>
               <div className="flex items-center gap-5">
                 <label className="flex items-center gap-2 text-xs text-[var(--env-muted)]">
                   <ToggleSwitch
-                    label={t("showLabelInSidebar", { label: f.label })}
+                    label={t("showLabelInSidebar", { label: folderLabel })}
                     checked={visible}
                     onChange={(val) =>
                       updateSidebarPref(f.key, { hidden: !val })
@@ -764,7 +765,7 @@ export function SectionLabelsFolders({
                 </label>
                 <label className="flex items-center gap-2 text-xs text-[var(--env-muted)]">
                   <ToggleSwitch
-                    label={t("showUnreadCountForLabel", { label: f.label })}
+                    label={t("showUnreadCountForLabel", { label: folderLabel })}
                     checked={showUnread}
                     onChange={(val) =>
                       updateSidebarPref(f.key, { showUnread: val })

@@ -59,7 +59,7 @@ function LogoRow({
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (file.size > MAX_LOGO_BYTES) return onProblem("Logo must be under 300 KB");
+    if (file.size > MAX_LOGO_BYTES) return onProblem(t("logoUnder300Kb"));
     const reader = new FileReader();
     reader.onload = () => typeof reader.result === "string" && onPick(reader.result);
     reader.readAsDataURL(file);
@@ -133,7 +133,7 @@ export function CompanyBrandingCard({
       </div>
       <LogoRow
         title={t("companyLogo")}
-        help="PNG, JPEG, WebP or SVG, up to 300 KB. A wide logo with a clear background looks best."
+        help={t("companyLogoHelp")}
         logo={branding.logoDataUrl}
         onDark={false}
         disabled={saving}
@@ -144,7 +144,7 @@ export function CompanyBrandingCard({
       {(branding.logoDarkDataUrl || (lookAllowed && branding.logoDataUrl)) && (
         <LogoRow
           title={t("logoForDarkMode")}
-          help="Optional. Without one, your logo sits on a small white background in dark mode."
+          help={t("logoForDarkModeHelp")}
           logo={branding.logoDarkDataUrl}
           onDark
           disabled={saving}
