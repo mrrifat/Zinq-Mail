@@ -41,6 +41,8 @@ import { DomainHealthPanel } from "@/components/superadmin/DomainHealthPanel";
 import { FreeControlsPanel } from "@/components/superadmin/FreeControlsPanel";
 import { SystemPanel } from "@/components/superadmin/SystemPanel";
 import { OrgDeleteSection } from "@/components/superadmin/OrgDeleteSection";
+import { OrgActivitySection } from "@/components/superadmin/OrgActivitySection";
+import { formatActionLabel, formatTimestamp } from "@/lib/superadmin/activity-labels";
 import { OrgNotesSection } from "@/components/superadmin/OrgNotesSection";
 import { applyZinqTheme, resolveActiveTheme, type ThemeId } from "@/lib/themes";
 import { requestFailed, sendRequest } from "@/lib/client-request";
@@ -187,65 +189,6 @@ function formatStorage(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   if (mb >= 1) return `${Math.round(mb)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
-function formatActionLabel(action: string): string {
-  if (action === "org.updated") return "Changed organisation";
-  if (action === "staff.added") return "Added staff";
-  if (action === "staff.removed") return "Removed staff";
-  if (action === "staff.role_changed") return "Changed staff role";
-  if (action === "ip.added") return "Added sending IP";
-  if (action === "ip.updated") return "Changed sending IP";
-  if (action === "ip.removed") return "Removed sending IP";
-  if (action.startsWith("abuse.")) return `Abuse case: ${action.slice(6).replace(/_/g, " ")}`;
-  if (action.startsWith("job.")) return `Job: ${action.slice(4).replace(/_/g, " ")}`;
-  const more: Record<string, string> = {
-    "org.delete_scheduled": "Scheduled organisation deletion",
-    "org.delete_cancelled": "Cancelled organisation deletion",
-    "support.reset_2fa": "Reset a user's 2FA",
-    "support.suspend": "Suspended a user",
-    "support.unsuspend": "Switched a user back on",
-    "support.clear_rate_limits": "Cleared sign-in limits",
-    "support.resend_invite": "Resent an invite",
-    "sending.paused": "Paused sending",
-    "sending.resumed": "Resumed sending",
-    "free.block_added": "Blocked a sign-up source",
-    "free.block_removed": "Removed a sign-up block",
-    "free.name_reserved": "Reserved a free name",
-    "free.name_released": "Released a free name",
-    "free.domain_added": "Added a free domain",
-    "free.domain_enabled": "Opened sign-ups on a free domain",
-    "free.domain_disabled": "Paused sign-ups on a free domain",
-    "free.domain_defaulted": "Changed default free domain",
-    "free.domain_removed": "Removed a free domain",
-    "free.domain_mailgun_checked": "Checked Mailgun for a free domain",
-    "free.user_suspend": "Suspended a free user",
-    "free.user_unsuspend": "Switched a free user back on",
-    "free.user_revoke_sessions": "Ended a free user's sessions",
-    "free.user_clear_rate_limits": "Cleared a free user's sign-in limits",
-    "free.user_reset_2fa": "Reset a free user's 2FA",
-    "free.user_grant_personal": "Granted Zinq Personal to a free user",
-    "free.user_revoke_personal": "Ended granted Zinq Personal",
-    "free.user_set_quota": "Changed a free user's storage quota",
-    "free.user_schedule_delete": "Scheduled a free user for deletion",
-    "free.user_cancel_delete": "Cancelled a free user's deletion",
-    "free.user_purged": "Permanently deleted a free user",
-    "announcement.created": "Published a notice",
-    "announcement.ended": "Ended a notice",
-  };
-  if (more[action]) return more[action];
-  return action;
-}
-
-function formatTimestamp(iso: string): string {
-  const d = new Date(iso.includes("T") ? iso : iso.replace(" ", "T") + "Z");
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 export default function SuperAdminPage() {
@@ -489,11 +432,6 @@ export default function SuperAdminPage() {
       );
     });
   }, [orgs, orgQuery, orgFilter]);
-
-  const orgAuditEntries = useMemo(() => {
-    if (!selectedOrg) return [];
-    return auditEntries.filter((e) => e.target === selectedOrg.id).slice(0, 10);
-  }, [auditEntries, selectedOrg]);
 
   const totalSendsToday = orgs.reduce((s, o) => s + Number(o.sends_today || 0), 0);
   const totalMailboxes = orgs.reduce((s, o) => s + Number(o.mailbox_count || 0), 0);
@@ -1616,25 +1554,7 @@ export default function SuperAdminPage() {
                 />
               )}
 
-              {auditAllowed && (
-                <div className="pt-5 border-t border-[var(--env-card-border)] space-y-2.5">
-                  <h3 className="text-[14px] font-semibold">Recent activity</h3>
-                  {orgAuditEntries.length === 0 ? (
-                    <p className="text-[12.5px] text-[var(--env-muted)]">No activity yet</p>
-                  ) : (
-                    <ul className="divide-y divide-[var(--env-card-border)]">
-                      {orgAuditEntries.map((e, i) => (
-                        <li key={i} className="py-2">
-                          <div className="font-medium">{formatActionLabel(e.action)}</div>
-                          <div className="text-[12px] text-[var(--env-muted)]">
-                            {e.actor_email} · {formatTimestamp(e.created_at)}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
+              {auditAllowed && <OrgActivitySection key={`activity-${selectedOrg.id}`} org={selectedOrg} />}
             </div>
           </aside>
         </div>
