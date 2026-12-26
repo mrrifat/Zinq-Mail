@@ -3,11 +3,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { applyCloudflareDns, CloudflareReadError } from "@/lib/mail/cloudflare-dns";
 import { buildRecommendedDnsRecords } from "@/lib/mail/dkim";
 
 const cfSchema = z.object({
   zoneId: z.string().trim().min(10).max(64),
   apiToken: z.string().trim().min(10).max(200),
+  /** Old mail records the admin was shown and agreed to replace. */
+  replace: z.array(z.string().max(64)).max(100).optional(),
 });
 
 export async function POST(
@@ -53,71 +56,26 @@ export async function POST(
     domain.dkim_public_key
   );
 
-  const results: Array<{ host: string; type: string; ok: boolean; detail?: string }> = [];
-
-  for (const rec of records) {
-    const fqdn =
-      rec.host === "@" || rec.host === domain.name
-        ? domain.name
-        : `${rec.host}.${domain.name}`;
-
-    try {
-      const cfRes = await fetch(
-        `https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(parsed.data.zoneId)}/dns_records`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${parsed.data.apiToken}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(
-            rec.type === "SRV"
-              ? (() => {
-                  const [priority, weight, port, target] = rec.value.split(/\s+/);
-                  return {
-                    type: "SRV",
-                    name: fqdn,
-                    ttl: 300,
-                    data: { priority: Number(priority), weight: Number(weight), port: Number(port), target },
-                  };
-                })()
-              : {
-                  type: rec.type,
-                  name: fqdn,
-                  content: rec.value,
-                  ttl: 300,
-                  ...(rec.type === "MX" ? { priority: rec.priority ?? 10 } : {}),
-                  proxied: false,
-                }
-          ),
-        }
-      );
-
-      const cfJson = (await cfRes.json()) as {
-        success?: boolean;
-        errors?: Array<{ message?: string }>;
-      };
-
-      results.push({
-        host: fqdn,
-        type: rec.type,
-        ok: Boolean(cfJson.success),
-        detail: cfJson.errors?.[0]?.message,
-      });
-    } catch (err) {
-      results.push({
-        host: fqdn,
-        type: rec.type,
-        ok: false,
-        detail: err instanceof Error ? err.message : "Network error",
-      });
-    }
+  let applied: Awaited<ReturnType<typeof applyCloudflareDns>>;
+  try {
+    applied = await applyCloudflareDns({
+      domain: domain.name,
+      zoneId: parsed.data.zoneId,
+      apiToken: parsed.data.apiToken,
+      wanted: records,
+      agreed: parsed.data.replace,
+    });
+  } catch (err) {
+    if (!(err instanceof CloudflareReadError)) throw err;
+    return NextResponse.json({ error: err.message }, { status: 502 });
   }
 
+  const { results, oldMail, removed } = applied;
   const allOk = results.every((r) => r.ok);
   auditAdminAction(db, user, req.headers, "domain.cloudflare_dns", domain.name, {
     added: results.filter((r) => r.ok).length,
     failed: results.filter((r) => !r.ok).length,
+    ...(removed.length ? { removed: removed.map((r) => `${r.type} ${r.name} ${r.value}`).join(", ") } : {}),
   });
-  return NextResponse.json({ ok: allOk, results }, { status: allOk ? 200 : 207 });
+  return NextResponse.json({ ok: allOk, results, oldMail }, { status: allOk ? 200 : 207 });
 }
