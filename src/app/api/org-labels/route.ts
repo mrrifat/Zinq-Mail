@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { DEFAULT_LABEL_COLOR } from "@/lib/labels/palette";
 import { createOrgLabel, listOrgLabels } from "@/lib/labels/org-labels";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export async function GET() {
   const tErr = await getErrorT();
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   const db = getDb();
   const result = createOrgLabel(db, user, parsed.data);
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ error: translateErrorText(tErr, result.error) }, { status: result.status });
   }
   auditAdminAction(db, user, req.headers, "org_label.created", result.label.name);
   return NextResponse.json({ orgLabel: result.label });

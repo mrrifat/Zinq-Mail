@@ -6,7 +6,7 @@ import { ensureDefaultCalendar } from "@/lib/dav/auth";
 import { dropMeeting, findBookingByToken, guestCancelBooking, guestMoveBooking, listFreeSlots, type GuestBooking } from "@/lib/calendar/booking";
 import { publicPageInfo } from "@/lib/calendar/booking-public";
 import { sendGuestCancelledEmails, sendMovedEmails, type BookingMailInfo } from "@/lib/calendar/booking-emails";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   if (!current) return NOT_FOUND();
   const calendar = ensureDefaultCalendar(current.userId);
   const res = guestMoveBooking(db, token, parsed.data.startAt, calendar.id);
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   sendMovedEmails(db, mailInfo(res.before, token, { startAt: res.startAt, endAt: res.endAt, location: res.location }), res.before.startAt);
   return NextResponse.json({ ok: true, startAt: res.startAt, endAt: res.endAt });
 }

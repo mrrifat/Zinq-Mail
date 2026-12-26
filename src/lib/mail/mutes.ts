@@ -9,6 +9,7 @@ import type { DatabaseSync } from "node:sqlite";
 const readyDbs = new WeakSet<object>();
 
 export const MAX_MUTED_THREADS = 200;
+export const THREAD_NOT_FOUND = "not_found";
 
 function ensureTable(db: DatabaseSync) {
   if (readyDbs.has(db)) return;
@@ -59,7 +60,7 @@ export function setThreadMuted(db: DatabaseSync, userId: string, threadId: strin
     return null;
   }
   const owns = db.prepare("SELECT id FROM messages WHERE user_id = ? AND thread_id = ? LIMIT 1").get(userId, threadId);
-  if (!owns) return "Conversation not found";
+  if (!owns) return THREAD_NOT_FOUND;
   const already = db.prepare("SELECT thread_id FROM muted_threads WHERE user_id = ? AND thread_id = ?").get(userId, threadId);
   if (!already) {
     const count = db.prepare("SELECT COUNT(*) AS n FROM muted_threads WHERE user_id = ?").get(userId) as

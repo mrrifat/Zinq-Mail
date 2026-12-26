@@ -13,7 +13,7 @@ import {
   removeDelegation,
   type DelegationView,
 } from "@/lib/mail/delegation";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: tErr("enterAnEmailAddressAndAn") }, { status: 400 });
   const db = getDb();
   const res = grantDelegation(db, user, parsed.data.email, parsed.data.access);
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   logBoth(req, user.org_id, res.delegation, "delegation.granted", user.email);
   return NextResponse.json({ ok: true, delegation: res.delegation });
 }

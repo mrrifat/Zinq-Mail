@@ -9,7 +9,7 @@ import {
   revokeCalendarShare,
   shareCalendarWithMember,
 } from "@/lib/dav/shared-calendars";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export async function GET() {
   const tErr = await getErrorT();
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (!res.ok) {
-    return NextResponse.json({ error: res.error }, { status: 400 });
+    return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: 400 });
   }
 
   return NextResponse.json({

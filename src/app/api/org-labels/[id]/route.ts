@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { deleteOrgLabel, updateOrgLabel } from "@/lib/labels/org-labels";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 const updateSchema = z.object({
   name: z.string().trim().min(1).max(48).optional(),
@@ -41,7 +41,7 @@ export async function PATCH(
   const db = getDb();
   const result = updateOrgLabel(db, user, id, parsed.data);
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ error: translateErrorText(tErr, result.error) }, { status: result.status });
   }
   auditAdminAction(db, user, req.headers, "org_label.updated", result.label.name, parsed.data);
   return NextResponse.json({ orgLabel: result.label });
@@ -61,7 +61,7 @@ export async function DELETE(
   const db = getDb();
   const result = deleteOrgLabel(db, user, id);
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ error: translateErrorText(tErr, result.error) }, { status: result.status });
   }
   auditAdminAction(db, user, req.headers, "org_label.deleted", result.name);
   return NextResponse.json({ ok: true });

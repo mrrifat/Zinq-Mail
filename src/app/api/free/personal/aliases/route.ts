@@ -4,7 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { addPersonalAlias } from "@/lib/free/personal";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 const schema = z.object({ name: z.string().trim().min(1).max(64), domain: z.string().trim().toLowerCase() });
 
@@ -19,6 +19,6 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: tErr("enterANameAndPickA") }, { status: 400 });
   const res = addPersonalAlias(getDb(), user, parsed.data.name, parsed.data.domain);
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   return NextResponse.json({ ok: true, address: res.address }, { status: 201 });
 }

@@ -67,7 +67,7 @@ export async function PUT(req: NextRequest) {
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`2fa-setup:${ip}`, 10, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: `Too many attempts. Retry in ${rl.retryAfterSec}s.` }, { status: 429 });
+    return NextResponse.json({ error: tErr("tooManyAttemptsRetryIn", { seconds: rl.retryAfterSec }) }, { status: 429 });
   }
   const parsed = enrollSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {

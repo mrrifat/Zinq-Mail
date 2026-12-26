@@ -3,8 +3,8 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { notifyMailboxChange } from "@/lib/mail/imap-store";
-import { listMutedThreadIds, setThreadMuted } from "@/lib/mail/mutes";
-import { getErrorT } from "@/lib/i18n-errors";
+import { listMutedThreadIds, setThreadMuted, THREAD_NOT_FOUND } from "@/lib/mail/mutes";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,10 @@ export async function POST(req: NextRequest) {
   const db = getDb();
   const error = setThreadMuted(db, user.id, parsed.data.threadId, parsed.data.muted);
   if (error) {
-    return NextResponse.json({ error }, { status: error === "Conversation not found" ? 404 : 400 });
+    if (error === THREAD_NOT_FOUND) {
+      return NextResponse.json({ error: tErr("conversationNotFound") }, { status: 404 });
+    }
+    return NextResponse.json({ error: translateErrorText(tErr, error) }, { status: 400 });
   }
   if (parsed.data.muted) {
     notifyMailboxChange(user.id, "inbox");

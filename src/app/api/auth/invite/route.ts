@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`invite-accept:${ip}`, 15, 60_000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: `Too many attempts. Retry in ${rl.retryAfterSec}s.` },
+      { error: tErr("tooManyAttemptsRetryIn", { seconds: rl.retryAfterSec }) },
       { status: 429 }
     );
   }

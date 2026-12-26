@@ -25,7 +25,7 @@ async function adminOrError() {
   if (!actor) return { error: NextResponse.json({ error: tErr("unauthorized") }, { status: 401 }) };
   if (!isAdminRole(actor.role)) return { error: NextResponse.json({ error: tErr("forbidden") }, { status: 403 }) };
   if ((actor.org_id || "") === SHARED_FREE_ORG_ID) {
-    return { error: NextResponse.json({ error: "Security policies are for business organisations." }, { status: 403 }) };
+    return { error: NextResponse.json({ error: tErr("securityPoliciesForBusinessOrgs") }, { status: 403 }) };
   }
   return { actor };
 }

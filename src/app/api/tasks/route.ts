@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { TASK_NOTES_MAX, TASK_TITLE_MAX, createTask, deleteTask, listTasks, updateTask } from "@/lib/tasks";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const parsed = createSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: tErr("giveTheTaskAName") }, { status: 400 });
   const res = createTask(getDb(), user.id, parsed.data);
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   return NextResponse.json({ ok: true, task: res.task }, { status: 201 });
 }
 
@@ -48,7 +48,7 @@ export async function PATCH(req: NextRequest) {
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
   const res = updateTask(getDb(), user.id, parsed.data.id, parsed.data);
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   return NextResponse.json({ ok: true, task: res.task });
 }
 

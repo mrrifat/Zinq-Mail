@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
 
   if (conflictUser || conflictAlias) {
     return NextResponse.json(
-      { error: `${address} is already in use` },
+      { error: tErr("addressAlreadyInUse", { address }) },
       { status: 409 }
     );
   }

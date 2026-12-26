@@ -11,7 +11,7 @@ import {
   updateSharedThreadState,
 } from "@/lib/mail/shared-collab";
 import { touchSharedThreadPresence } from "@/lib/mail/shared-presence";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 function loadAuthorizedMessage(messageId: string, userId: string, write = false) {
   const db = getDb();
@@ -103,7 +103,7 @@ export async function PATCH(
   });
 
   if (!res.ok) {
-    return NextResponse.json({ error: res.error }, { status: 400 });
+    return NextResponse.json({ error: res.error ? translateErrorText(tErr, res.error) : tErr("invalidRequest") }, { status: 400 });
   }
   return NextResponse.json({ collab: res.collab });
 }

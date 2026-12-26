@@ -117,7 +117,7 @@ export async function DELETE(
         .get(r.newEmail, r.id) as { id: string } | undefined;
       if (conflict) {
         return NextResponse.json(
-          { error: `Cannot move ${r.oldEmail} because ${r.newEmail} already exists.` },
+          { error: tErr("cannotMoveBecauseExists", { oldEmail: r.oldEmail, newEmail: r.newEmail }) },
           { status: 409 }
         );
       }

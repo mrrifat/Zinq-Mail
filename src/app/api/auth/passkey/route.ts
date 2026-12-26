@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers);
   const rl = checkRateLimit(`passkey:${ip}`, 20, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: `Too many attempts. Retry in ${rl.retryAfterSec}s.` }, { status: 429 });
+    return NextResponse.json({ error: tErr("tooManyAttemptsRetryIn", { seconds: rl.retryAfterSec }) }, { status: 429 });
   }
   const body = await req.json().catch(() => ({}));
   const rp = relyingParty(req);

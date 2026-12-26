@@ -17,7 +17,7 @@ import {
   orgNameMatches,
 } from "@/lib/account/org-deletion";
 import { requestOrgDeletion } from "@/lib/account/org-deletion-request";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
 
   const rl = checkRateLimit(`org-delete:${user.id}`, 5, 15 * 60_000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: `Too many attempts. Try again in ${rl.retryAfterSec}s.` }, { status: 429 });
+    return NextResponse.json({ error: tErr("tooManyAttemptsTryAgainIn", { seconds: rl.retryAfterSec }) }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: tErr("enterYourPasswordAndTheOrganisation") }, { status: 400 });
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     { email: user.email, kind: "owner" },
     { immediate, removeFromMailgun: removeMailgunDomain }
   );
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return NextResponse.json({ error: translateErrorText(tErr, result.error) }, { status: result.status });
 
   if (result.deletedNow) {
     const res = NextResponse.json({ ok: true, deletedNow: true, emailed: result.emailed });

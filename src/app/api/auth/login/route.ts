@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     const rl = checkRateLimit(`login:${ip}`, 15, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
-        { error: `Too many login attempts. Retry in ${rl.retryAfterSec}s.` },
+        { error: tErr("tooManyLoginAttemptsRetryIn", { seconds: rl.retryAfterSec }) },
         { status: 429 }
       );
     }

@@ -95,7 +95,7 @@ export async function PATCH(
         .get(email, orgId) as { id: string } | undefined;
       if (!member) {
         return NextResponse.json(
-          { error: `${email} is not a mailbox in this organisation` },
+          { error: tErr("notAMailboxInThisOrg", { email }) },
           { status: 400 }
         );
       }

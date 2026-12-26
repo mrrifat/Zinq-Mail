@@ -9,7 +9,7 @@ import {
   listOrgDomains,
   listRequestsForUser,
 } from "@/lib/mail/address-requests";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     { id: user.id, email: user.email, org_id: user.org_id || "org-default" },
     parsed.data
   );
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return NextResponse.json({ error: translateErrorText(tErr, result.error) }, { status: result.status });
   return NextResponse.json({ ok: true, request: result.value });
 }
 

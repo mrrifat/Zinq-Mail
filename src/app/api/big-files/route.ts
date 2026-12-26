@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { getBlobStorage } from "@/lib/storage/blob";
 import { BIG_FILE_PART_BYTES, cleanupBigFiles, createBigFile } from "@/lib/mail/big-files";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 const bodySchema = z.object({
   filename: z.string().min(1).max(500),
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   await cleanupBigFiles(db, getBlobStorage()).catch(() => 0);
   const result = createBigFile(db, user.id, parsed.data);
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: 400 });
+    return NextResponse.json({ error: translateErrorText(tErr, result.error) }, { status: 400 });
   }
   return NextResponse.json({
     id: result.file.id,

@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`fwdverify:${user.id}`, 5, 60 * 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: `Too many verification emails. Try again in ${Math.ceil(rl.retryAfterSec / 60)} min.` },
+      { error: tErr("tooManyVerificationEmails", { minutes: Math.ceil(rl.retryAfterSec / 60) }) },
       { status: 429 }
     );
   }

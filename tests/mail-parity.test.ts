@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { SqliteAdapter } from "../src/lib/storage/db-adapter";
 import { runMigrations } from "../src/lib/migrations";
 import { resolveLocalRecipient, stripPlusTag } from "../src/lib/mail/routing";
-import { folderForDelivery, isThreadMuted, listMutedThreadIds, setThreadMuted } from "../src/lib/mail/mutes";
+import { THREAD_NOT_FOUND, folderForDelivery, isThreadMuted, listMutedThreadIds, setThreadMuted } from "../src/lib/mail/mutes";
 import { seedWelcomeMessages } from "../src/lib/seed-demo";
 
 function setup() {
@@ -94,7 +94,7 @@ test("muted conversations skip the inbox for that person only, and unmuting rest
   addMessage(adapter, "m4", "u3", "t1", "inbox");
 
   // Someone else's conversation cannot be muted.
-  assert.equal(setThreadMuted(db, "u1", "t-unknown", true), "Conversation not found");
+  assert.equal(setThreadMuted(db, "u1", "t-unknown", true), THREAD_NOT_FOUND);
   assert.equal(folderForDelivery(db, "u1", "t1", "inbox"), "inbox");
 
   assert.equal(setThreadMuted(db, "u1", "t1", true), null);

@@ -6,7 +6,7 @@ import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
 import { FREE_ORG_ID } from "@/lib/free/constants";
 import { decideAddressRequest, listRequestsForOrg } from "@/lib/mail/address-requests";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
 
   const db = getDb();
   const result = decideAddressRequest(db, { email: actor.email, org_id: orgId }, parsed.data.id, parsed.data.action === "approve");
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return NextResponse.json({ error: translateErrorText(tErr, result.error) }, { status: result.status });
 
   recordAdminAudit(db, {
     orgId,

@@ -9,6 +9,7 @@ type Db = ReturnType<typeof getDb>;
 const readyDbs = new WeakSet<object>();
 
 export const MAX_PINNED_THREADS = 25;
+export const THREAD_NOT_FOUND = "not_found";
 
 function ensureTable(db: Db) {
   if (readyDbs.has(db)) return;
@@ -43,7 +44,7 @@ export function setThreadPinned(db: Db, userId: string, threadId: string, pinned
     return null;
   }
   const owns = db.prepare("SELECT id FROM messages WHERE user_id = ? AND thread_id = ? LIMIT 1").get(userId, threadId);
-  if (!owns) return "Conversation not found";
+  if (!owns) return THREAD_NOT_FOUND;
   const already = db.prepare("SELECT thread_id FROM pinned_threads WHERE user_id = ? AND thread_id = ?").get(userId, threadId);
   if (already) return null;
   const count = db.prepare("SELECT COUNT(*) AS n FROM pinned_threads WHERE user_id = ?").get(userId) as

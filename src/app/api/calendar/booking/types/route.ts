@@ -4,7 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { bookingBlockedReason, deleteBookingType, listBookingTypes, saveBookingType } from "@/lib/calendar/booking";
 import { bookingPlanFor } from "@/lib/calendar/booking-plans";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,7 @@ async function save(req: NextRequest, id: string | null) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: tErr("pleaseFillInEveryField") }, { status: 400 });
   const res = saveBookingType(db, user.id, id, parsed.data, bookingPlanFor(db, user.id).maxTypes);
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   return NextResponse.json({ ok: true, type: res.type, types: listBookingTypes(db, user.id) });
 }
 
@@ -54,6 +54,6 @@ export async function DELETE(req: NextRequest) {
   if (!user) return NextResponse.json({ error: tErr("unauthorized") }, { status: 401 });
   const db = getDb();
   const res = deleteBookingType(db, user.id, new URL(req.url).searchParams.get("id") || "");
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   return NextResponse.json({ ok: true, types: listBookingTypes(db, user.id) });
 }

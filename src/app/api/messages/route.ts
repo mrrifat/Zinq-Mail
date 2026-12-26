@@ -580,7 +580,7 @@ export async function POST(req: NextRequest) {
       !canSendAs(db, user.id, user.email, effectiveFrom) && canSendAsDelegate(db, user.id, effectiveFrom);
     if (!asDelegate && !canSendAs(db, user.id, user.email, effectiveFrom)) {
       return NextResponse.json(
-        { error: `You are not authorized to send as ${effectiveFrom}` },
+        { error: tErr("notAuthorizedToSendAs", { address: effectiveFrom }) },
         { status: 403 }
       );
     }

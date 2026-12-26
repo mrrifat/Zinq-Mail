@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
 
   if (file.size > MAX_IMPORT_BYTES) {
     return NextResponse.json(
-      { error: `Import file exceeds maximum size (${Math.round(MAX_IMPORT_BYTES / (1024 * 1024))} MB)` },
+      { error: tErr("importFileExceedsMaxSize", { mb: Math.round(MAX_IMPORT_BYTES / (1024 * 1024)) }) },
       { status: 413 }
     );
   }

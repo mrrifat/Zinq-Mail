@@ -4,7 +4,7 @@ import { getSessionUser, isAdminRole } from "@/lib/auth";
 import { releaseQuarantinedMessage } from "@/lib/mail/quarantine";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export async function POST(
   req: NextRequest,
@@ -24,7 +24,7 @@ export async function POST(
   const db = getDb();
   const res = await releaseQuarantinedMessage(db, { id, orgId });
   if (!res.ok) {
-    return NextResponse.json({ error: res.error }, { status: res.status });
+    return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   }
 
   recordAdminAudit(db, {

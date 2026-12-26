@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   if (body?.step === "options") {
     const existing = listPasskeys(db, user.id);
     if (existing.length >= MAX_PASSKEYS) {
-      return NextResponse.json({ error: `You can add up to ${MAX_PASSKEYS} passkeys.` }, { status: 400 });
+      return NextResponse.json({ error: tErr("maxPasskeys", { count: MAX_PASSKEYS }) }, { status: 400 });
     }
     const options = await generateRegistrationOptions({
       rpName: rp.rpName,

@@ -12,7 +12,7 @@ import {
   throwawayBlockedReason,
   updateThrowawayAddress,
 } from "@/lib/mail/throwaway";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   const parsed = createSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: tErr("thatNoteIsTooLong") }, { status: 400 });
   const res = createThrowawayAddress(getDb(), user, parsed.data.note || "");
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   return NextResponse.json({ ok: true, address: res.address }, { status: 201 });
 }
 
@@ -60,7 +60,7 @@ export async function PATCH(req: NextRequest) {
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: tErr("invalidRequest") }, { status: 400 });
   const res = updateThrowawayAddress(getDb(), user.id, parsed.data.id, parsed.data);
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   return NextResponse.json({ ok: true, address: res.address });
 }
 

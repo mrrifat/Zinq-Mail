@@ -8,7 +8,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "zinq-mail-extras-test-"));
 process.env.ZINQ_DB_PATH = path.join(tmpDir, "zinq.db");
 
 import { getDb } from "../src/lib/db";
-import { MAX_PINNED_THREADS, listPinnedThreadIds, setThreadPinned } from "../src/lib/mail/pins";
+import { MAX_PINNED_THREADS, THREAD_NOT_FOUND, listPinnedThreadIds, setThreadPinned } from "../src/lib/mail/pins";
 import {
   MAX_TRUSTED_IMAGE_SENDERS,
   addTrustedImageSender,
@@ -55,7 +55,7 @@ test("Pins: someone else's conversation can't be pinned, and pins stay private",
   const a = seedUser("pina");
   const b = seedUser("pinb");
   addMessage(a.db, a.id, "t-a");
-  assert.equal(setThreadPinned(b.db, b.id, "t-a", true), "Conversation not found");
+  assert.equal(setThreadPinned(b.db, b.id, "t-a", true), THREAD_NOT_FOUND);
   assert.equal(setThreadPinned(a.db, a.id, "t-a", true), null);
   assert.deepEqual(listPinnedThreadIds(b.db, b.id), []);
 });

@@ -6,7 +6,7 @@ import { ensureDefaultCalendar } from "@/lib/dav/auth";
 import { bookWithMeeting, findPublicBookingPage, listFreeSlots } from "@/lib/calendar/booking";
 import { publicPageInfo } from "@/lib/calendar/booking-public";
 import { sendBookedEmails } from "@/lib/calendar/booking-emails";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   if (!page) return NOT_FOUND();
   const calendar = ensureDefaultCalendar(page.userId);
   const res = await bookWithMeeting(db, page, calendar.id, { ...parsed.data, note: parsed.data.note || "" });
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
 
   sendBookedEmails(db, {
     userId: page.userId,

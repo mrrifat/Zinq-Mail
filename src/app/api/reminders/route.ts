@@ -8,7 +8,7 @@ import {
   listUserFollowUpNudges,
   processDueFollowUpNudges,
 } from "@/lib/mail/followups";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export async function GET() {
   const tErr = await getErrorT();
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
   const db = getDb();
   const access = findWritableMessage(db, parsed.data.messageId, user.id);
   if (!access.ok) {
-    return NextResponse.json({ error: access.error }, { status: access.status });
+    return NextResponse.json({ error: translateErrorText(tErr, access.error) }, { status: access.status });
   }
   if (parsed.data.action === "dismiss") {
     db.prepare(

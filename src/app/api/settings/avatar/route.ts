@@ -7,7 +7,7 @@ import {
   setUserAvatar,
   validateImageDataUrl,
 } from "@/lib/branding";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export async function GET() {
   const tErr = await getErrorT();
@@ -38,7 +38,7 @@ export async function PATCH(req: NextRequest) {
 
   const check = validateImageDataUrl(parsed.data.avatarDataUrl, false);
   if (!check.ok) {
-    return NextResponse.json({ error: check.error }, { status: 400 });
+    return NextResponse.json({ error: translateErrorText(tErr, check.error) }, { status: 400 });
   }
 
   const db = getDb();

@@ -16,7 +16,7 @@ import {
 } from "@/lib/branding";
 import { recordAdminAudit } from "@/lib/admin-audit";
 import { getClientIp } from "@/lib/rate-limit";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export async function GET() {
   const tErr = await getErrorT();
@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.logoDataUrl !== undefined) {
     const check = validateImageDataUrl(parsed.data.logoDataUrl, true);
     if (!check.ok) {
-      return NextResponse.json({ error: check.error }, { status: 400 });
+      return NextResponse.json({ error: translateErrorText(tErr, check.error) }, { status: 400 });
     }
     cleanLogo = check.value;
   }
@@ -88,7 +88,7 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.bimiSvg !== undefined) {
     const check = sanitizeBimiSvg(parsed.data.bimiSvg);
     if (!check.ok) {
-      return NextResponse.json({ error: check.error }, { status: 400 });
+      return NextResponse.json({ error: translateErrorText(tErr, check.error) }, { status: 400 });
     }
     cleanBimi = check.value;
   }
@@ -97,7 +97,7 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.logoDarkDataUrl !== undefined) {
     const check = validateImageDataUrl(parsed.data.logoDarkDataUrl, true);
     if (!check.ok) {
-      return NextResponse.json({ error: check.error }, { status: 400 });
+      return NextResponse.json({ error: translateErrorText(tErr, check.error) }, { status: 400 });
     }
     cleanDarkLogo = check.value;
   }

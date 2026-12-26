@@ -21,7 +21,7 @@ import { listMeetingApps } from "@/lib/calendar/meeting-links";
 import { bookingPlanFor } from "@/lib/calendar/booking-plans";
 import { webmailUrl } from "@/lib/mail/system-email";
 import { sendOwnerCancelledEmail } from "@/lib/calendar/booking-emails";
-import { getErrorT } from "@/lib/i18n-errors";
+import { getErrorT, translateErrorText } from "@/lib/i18n-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +83,7 @@ export async function PUT(req: NextRequest) {
   // Hiding Zinq Mail is a Business extra; on other plans the choice is not kept.
   const hideBranding = Boolean(parsed.data.hideBranding) && bookingPlanFor(db, user.id).hideZinqBranding;
   const res = saveBookingPage(db, user.id, { ...parsed.data, hideBranding });
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status });
+  if (!res.ok) return NextResponse.json({ error: translateErrorText(tErr, res.error) }, { status: res.status });
   return NextResponse.json({ ok: true, page: res.page });
 }
 
