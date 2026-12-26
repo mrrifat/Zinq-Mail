@@ -823,9 +823,9 @@ export function DnsSetupCard({
       {sendingStatus === "error" && (
         <div className="rounded-lg border border-[var(--env-card-border)] bg-[var(--env-row-hover)] px-4 py-3 text-[13px] leading-[1.5] text-[var(--env-muted)]" role="status">
           <p>
-            <span className="font-medium text-[var(--env-text)]">One sending record is still being prepared.</span>{" "}
-            Our sending service hasn&apos;t issued this domain&apos;s signing record yet. It will appear in the list
-            on its own, and there is nothing for you to add until then.
+            <span className="font-medium text-[var(--env-text)]">Your mail is sending.</span>{" "}
+            For now it goes out signed with the Zinq key. Setting up our sending service for this domain is on our
+            side, and there is nothing for you to add. If a new record is needed, it will appear in the list.
           </p>
           {domain.sendingIssue && (
             <p className="mt-1.5 text-[12.5px]">

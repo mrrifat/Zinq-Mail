@@ -1185,7 +1185,8 @@ export function AdminConsole() {
       done:
         domains.length > 0 &&
         verifiedDomains === domains.length &&
-        (!isCloud || domains.every((d) => sendingStateFor(d) === "ready")),
+        // "setting-up" is on our side, not a record the customer still has to add.
+        (!isCloud || domains.every((d) => sendingStateFor(d) !== "waiting")),
       title: "Add DNS (MX, SPF, DKIM, DMARC)",
       text: "Set up receiving and sending records for your domain.",
       go: () => setTab("domains"),
@@ -1345,7 +1346,7 @@ export function AdminConsole() {
                         ) : isCloud && sending === "ready" ? (
                           <span className="text-[var(--env-success)] font-medium">Sending ready</span>
                         ) : (
-                          <span className="text-[var(--env-muted)]">Pending</span>
+                          <span className="text-[var(--env-muted)]">Sending: setting up</span>
                         )}
                       </td>
                     </tr>
