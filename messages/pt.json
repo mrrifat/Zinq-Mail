@@ -547,7 +547,11 @@
     "showEarlierMessages": "Mostrar mensagens anteriores",
     "blockedTrackersCount": "{count, plural, one {# rastreador bloqueado} other {# rastreadores bloqueados}}",
     "trackedLinksCount": "{count, plural, one {# link rastreado} other {# links rastreados}}",
-    "lengthCompanies": "{length} empresas"
+    "lengthCompanies": "{length} empresas",
+    "spamLinksAndImagesOff": "Este e-mail está no Spam, por isso os links e as imagens foram desativados.",
+    "spamLinksAndImagesOn": "Este e-mail está no Spam. Tenha cuidado com os links.",
+    "turnOnLinksAndImages": "Ativar links e imagens",
+    "notSpam": "Não é spam"
   },
   "settings": {
     "askForAnotherAddress": "Solicitar outro endereço",
@@ -678,7 +682,12 @@
     "shownWhereverYourPhotoCan": "Exibido onde sua foto não puder aparecer.",
     "theColourBehindYourInitials": "A cor atrás das suas iniciais.",
     "regionalTimeFormat": "Formato regional e de hora",
+    "controlsTimestampsInTheMessage": "Como as datas e horas são exibidas no seu e-mail e na agenda.",
     "timeZone": "Fuso horário",
+    "searchTimeZones": "Pesquisar cidade ou fuso horário",
+    "sameAsThisDevice": "Igual a este dispositivo",
+    "automatic": "Automático",
+    "noTimeZoneFound": "Nenhum fuso horário encontrado. Tente a grande cidade mais próxima.",
     "language": "Idioma",
     "languageUsedForMenusAnd": "Idioma usado em menus e botões. Os e-mails que você recebe não são alterados.",
     "dateFormat": "Formato de data",
@@ -740,6 +749,9 @@
     "startDateOptional": "Data de início (opcional)",
     "leaveBlankToStartImmediately": "Deixe em branco para começar imediatamente.",
     "endDateOptional": "Data de término (opcional)",
+    "leaveBlankUntilManuallyDisabled": "O último dia em que as respostas serão enviadas. Deixe em branco para continuar até você desativar.",
+    "autoReplyEmpty": "Sua mensagem está vazia, por isso nenhuma resposta é enviada. Escreva uma abaixo.",
+    "autoReplyEnded": "A data de término já passou, portanto as respostas não são mais enviadas. Escolha uma data posterior ou limpe o campo para reiniciar.",
     "replyAudience": "Quem recebe a resposta",
     "responseContent": "Conteúdo da resposta",
     "subject": "Assunto",
@@ -1439,29 +1451,49 @@
     "cancel": "Cancelar",
     "save": "Salvar grupo",
     "saveFailed": "Não foi possível salvar o grupo. Verifique o nome.",
+    "deleteFailed": "O grupo não foi excluído. Tente novamente.",
     "emailGroup": "Escrever para este grupo",
     "edit": "Editar grupo",
     "delete": "Excluir grupo"
   },
   "emails": {
     "common": {
-      "tagline": "Zinq Mail. E-mail corporativo que simplesmente funciona."
+      "sentBecauseDefault": "Você recebeu este e-mail devido a uma alteração em uma conta do Zinq Mail vinculada a este endereço.",
+      "tagline": "Zinq Mail. E-mail corporativo que simplesmente funciona.",
+      "help": "Precisa de ajuda? Escreva para {email}.",
+      "linkFallback": "Se o botão não funcionar, copie este link no seu navegador:"
     },
     "passwordReset": {
       "subject": "Redefina sua senha do Zinq Mail",
       "greeting": "Olá, {name},",
+      "body": "Alguém solicitou a redefinição de senha para {email}. Use o botão abaixo em até 30 minutos para escolher uma nova senha.",
       "action": "Redefinir senha",
-      "sentBecause": "Você recebeu este e-mail porque foi solicitada uma redefinição de senha para {email}, e este é o endereço de recuperação dessa conta."
+      "footnote": "Se você não solicitou isso, ignore este e-mail. Sua senha continuará a mesma.",
+      "sentBecause": "Você recebeu este e-mail porque foi solicitada uma redefinição de senha para {email}, e este é o endereço de recuperação dessa conta.",
+      "heading": "Escolha uma nova senha"
+    },
+    "addressReminder": {
+      "subject": "Seus endereços do Zinq Mail",
+      "heading": "Seus endereços do Zinq Mail",
+      "preview": "A lista que você pediu está aqui.",
+      "body": "{count, plural, one {Esta conta usa este endereço como e-mail de recuperação:} other {Estas contas usam este endereço como e-mail de recuperação:}}",
+      "action": "Entrar",
+      "footnote": "Esqueceu a senha também? Escolha \"Esqueceu a senha?\" na página de login e digite o endereço do Zinq Mail informado neste e-mail. Se você não pediu esta lista, pode ignorar esta mensagem.",
+      "sentBecause": "Você recebeu este e-mail porque alguém perguntou quais contas do Zinq Mail usam este e-mail de recuperação."
     },
     "signupCode": {
       "subject": "{code} é o seu código de verificação do Zinq Mail",
       "greetingNamed": "Olá, {name},",
+      "expires": "O código é válido por 15 minutos. Nunca o compartilhe: nós não vamos solicitá-lo.",
       "ignoreRecovery": "Se você não adicionou este endereço a uma conta do Zinq Mail, pode ignorar este e-mail.",
       "ignoreSignup": "Se você não tentou criar uma conta no Zinq Mail, pode ignorar este e-mail.",
-      "sentBecause": "Você recebeu este e-mail porque este endereço foi informado no Zinq Mail."
+      "sentBecause": "Você recebeu este e-mail porque este endereço foi informado no Zinq Mail.",
+      "heading": "Seu código de verificação",
+      "enter": "Digite este código na página do Zinq Mail para confirmar seu endereço de e-mail:"
     },
     "loginAlert": {
       "subject": "Novo acesso em {email}",
+      "intro": "Alguém fez login em {email} a partir de um dispositivo ou rede que nunca vimos antes.",
       "device": "Dispositivo",
       "ipAddress": "Endereço IP",
       "ipUnknown": "desconhecido",
@@ -1471,14 +1503,19 @@
       "action": "Revisar acessos",
       "sentBecause": "Você recebeu este e-mail por causa de um novo acesso em {email}. Enviado pela Segurança do Zinq Mail.",
       "pushTitle": "Novo acesso à sua conta",
-      "pushBody": "{device}, IP {ip}. Não foi você? Altere sua senha."
+      "pushBody": "{device}, IP {ip}. Não foi você? Altere sua senha.",
+      "heading": "Novo login na sua conta"
     },
     "invite": {
       "subject": "Você foi convidado para {orgName} no Zinq Mail",
       "greeting": "Olá, {name},",
       "invited": "{inviterName} convidou você para participar de {orgName} no Zinq Mail.",
       "action": "Aceitar convite",
-      "sentBecause": "Você recebeu este e-mail porque {inviterName} convidou você. Se você não esperava este convite, pode ignorá-lo."
+      "sentBecause": "Você recebeu este e-mail porque {inviterName} convidou você. Se você não esperava este convite, pode ignorá-lo.",
+      "heading": "Junte-se a {orgName} no Zinq Mail",
+      "factAddress": "Seu novo endereço",
+      "next": "Aceite o convite para escolher sua senha e abrir sua nova caixa postal.",
+      "expires": "O link funciona uma única vez, durante 7 dias. Depois disso, solicite um novo convite."
     },
     "billing": {
       "yourOrg": "sua organização",
@@ -1506,6 +1543,7 @@
       "creemReceiptFootnote": "O comprovante de pagamento é enviado separadamente pela Creem, nossa parceira de pagamentos.",
       "orgActiveSentBecause": "Você recebeu este e-mail porque o plano {planName} foi ativado para {name}.",
       "personalActiveSubject": "Boas-vindas ao Zinq Personal",
+      "personalActiveBody": "Seu plano Zinq Personal está ativo por US$ 2 ao mês. Suas mensagens, contatos, agenda e senha continuam inalterados.",
       "personalActiveAction": "Explorar seus novos recursos",
       "personalActiveSentBecause": "Você recebeu este e-mail porque seu plano Zinq Personal foi ativado.",
       "personalFailedSubject": "O pagamento do seu Zinq Personal não foi aprovado",
@@ -1513,7 +1551,37 @@
       "personalCanceledSubject": "O Zinq Personal foi cancelado",
       "personalCanceledUntil": "O Zinq Personal foi cancelado. Você continua com ele até {date}; depois disso, sua conta volta para o Zinq Free.",
       "personalCanceledNow": "O Zinq Personal foi cancelado e sua conta voltou para o Zinq Free. Seus e-mails e endereços continuam lá.",
-      "accountSettings": "Configurações da conta"
+      "accountSettings": "Configurações da conta",
+      "openBilling": "Abrir faturamento",
+      "orgSentBecause": "Você recebeu este e-mail porque gerencia o faturamento de {name} no Zinq Mail.",
+      "personalSentBecause": "Você recebeu este e-mail porque tem o Zinq Personal.",
+      "personalActiveNow": "Agora você tem:",
+      "personalGetStorage": "10 GB de armazenamento",
+      "personalGetAddresses": "Ambos os seus endereços de domínio gratuito em uma só caixa de entrada",
+      "personalGetAliases": "Até 5 endereços adicionais, 20 endereços descartáveis e endereços com marcadores",
+      "personalGetAttachments": "Anexos de até 25 MB",
+      "personalGetFooter": "Sem rodapé do Zinq nos seus e-mails",
+      "personalGetSupport": "Uma página de agendamentos e suporte prioritário",
+      "personalFailedKeep": "Atualize seu cartão para manter seus 10 GB e endereços extras, além de manter seus e-mails sem o rodapé do Zinq.",
+      "planChangedSubject": "Seu plano do Zinq agora é {planName}",
+      "cycleChangedSubject": "O faturamento do seu Zinq {planName} mudou",
+      "planStartedBody": "Obrigado por escolher o Zinq Mail. {name} agora está no plano {planName}.",
+      "planChangedBody": "{name} mudou do plano {fromPlan} para o plano {planName}.",
+      "cycleChangedBody": "{name} continua no plano {planName}, com um novo ciclo de faturamento.",
+      "planKeeps": "Seu e-mail, endereços e senhas continuam como estão.",
+      "factPlan": "Plano",
+      "factPrice": "Preço",
+      "factRenews": "Renova em",
+      "factEnds": "Termina em",
+      "factStorage": "Armazenamento compartilhado",
+      "factMailboxes": "Caixas postais",
+      "factDomains": "Domínios",
+      "unlimited": "Ilimitado",
+      "upTo": "Até {count}",
+      "priceMonthly": "US$ {price} por mês",
+      "priceYearly": "US$ {price} por ano",
+      "priceOnce": "US$ {price} pago uma vez por 12 meses",
+      "planReceipt": "Este é o preço normal do plano, antes de impostos, descontos ou armazenamento extra. O comprovante de pagamento é enviado separadamente pela Creem, nossa parceira de pagamentos."
     },
     "booking": {
       "defaultMeeting": "Reunião",
@@ -1541,7 +1609,21 @@
       "guestNext": "Para alterar ou cancelar, responda a este e-mail. Sua resposta vai para {owner}.",
       "addToGoogle": "Adicionar ao Google Calendar",
       "calendarDetails": "Agendado com {email}",
-      "guestFootnote": "Você recebeu este e-mail porque alguém informou este endereço em uma página de agendamento do Zinq Mail. Se não foi você, ignore este e-mail."
+      "guestFootnote": "Você recebeu este e-mail porque alguém informou este endereço em uma página de agendamento do Zinq Mail. Se não foi você, ignore este e-mail.",
+      "guestFootnotePlain": "Você recebeu este e-mail porque alguém inseriu este endereço em uma página de agendamento. Se não foi você, ignore este e-mail.",
+      "where": "Onde",
+      "phone": "Telefone",
+      "guestNextManage": "Para escolher um novo horário ou cancelar, use o botão abaixo. Para falar com {owner}, responda a este e-mail.",
+      "manageAction": "Alterar ou cancelar",
+      "was": "Antes era",
+      "movedSubject": "Remarcado: {title} com {guestName}",
+      "movedBody": "{guestName} remarcou o agendamento para um novo horário. Sua agenda foi atualizada.",
+      "guestMovedSubject": "Novo horário: {title} com {owner}",
+      "guestMovedBody": "Olá {guestName}, sua reunião com {owner} tem um novo horário.",
+      "guestCancelledOwnerSubject": "Cancelado: {title} com {guestName}",
+      "guestCancelledOwnerBody": "{guestName} cancelou o agendamento. Ele foi removido da sua agenda.",
+      "guestCancelledSubject": "Cancelado: {title} com {owner}",
+      "guestCancelledBody": "Olá {guestName}, seu agendamento com {owner} foi cancelado."
     },
     "sendingPause": {
       "kindManual": "O envio está pausado",
