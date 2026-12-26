@@ -106,8 +106,8 @@ export function DomainHealthPanel() {
               ))}
             </ul>
             <p className="mt-3 text-[12.5px] text-[var(--env-muted)]">
-              Checked {fmtDate(bl.checkedAt, true)}. &ldquo;Couldn&apos;t check&rdquo; means the list refused to answer this server, which is common with
-              Spamhaus. Outgoing mail itself goes through Mailgun, whose IPs Mailgun watches.
+              Checked {fmtDate(bl.checkedAt, true)}. &ldquo;Couldn&apos;t check&rdquo; means the list didn&apos;t answer this time; try again later.
+              Outgoing mail itself goes through Mailgun, whose IPs Mailgun watches.
             </p>
           </>
         )}

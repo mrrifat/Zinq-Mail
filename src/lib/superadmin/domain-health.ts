@@ -4,9 +4,11 @@
  * - Blocklists: our own domains and mail server IPs on the common public
  *   blocklists, plus every customer domain on the Spamhaus domain list.
  */
-import { Resolver } from "node:dns/promises";
+import { lookup as hostLookup, Resolver } from "node:dns/promises";
+import { isIP } from "node:net";
 import type { DatabaseSync } from "node:sqlite";
 import { verifyDomainDns, type DnsCheckResult } from "../mail/dns-check";
+import { mailgunDnsRecordsFor, mailgunStateFor } from "../mail/mailgun-domains";
 import { FREE_ORG_ID } from "../free/constants";
 
 const PLATFORM_ORG = "org-default";
@@ -41,10 +43,31 @@ export interface BlocklistRow {
 
 type Lookup = (name: string) => Promise<string[]>;
 
-function defaultLookup(): Lookup {
-  // The server's own resolver: Spamhaus refuses queries from big public resolvers.
-  const r = new Resolver({ timeout: 4000, tries: 1 });
+/**
+ * Blocklist lookups go through our private resolver (ZINQ_BLOCKLIST_DNS,
+ * "host:port") because Spamhaus refuses questions that come through big public
+ * resolvers. Without it, or when its host can't be found, the system resolver is used.
+ */
+export async function blocklistLookup(server = process.env.ZINQ_BLOCKLIST_DNS?.trim() || ""): Promise<Lookup> {
+  const r = new Resolver({ timeout: 4000, tries: 2 });
+  const [host, port = "53"] = server.split(":");
+  if (host) {
+    try {
+      const ip = isIP(host) ? host : (await hostLookup(host, 4)).address;
+      r.setServers([`${ip}:${port}`]);
+    } catch (err) {
+      console.warn("[Zinq blocklists] Private resolver not found, using the system one:", err);
+    }
+  }
   return (name) => r.resolve4(name);
+}
+
+/**
+ * The signing records of our sending service for a domain it sends for. Mail
+ * from such a domain is signed with these keys, not with Zinq's own.
+ */
+function sendingServiceKeys(domain: string): string[] {
+  return mailgunStateFor(domain) === "active" ? mailgunDnsRecordsFor(domain).map((r) => r.host) : [];
 }
 
 /**
@@ -109,15 +132,17 @@ export function describeDns(c: DnsCheckResult): string[] {
 
 export async function checkDomainHealth(
   db: DatabaseSync,
-  opts: { verify?: typeof verifyDomainDns; lookup?: Lookup } = {}
+  opts: { verify?: typeof verifyDomainDns; lookup?: Lookup; serviceKeys?: (domain: string) => string[] } = {}
 ): Promise<DomainHealthRow[]> {
   const verify = opts.verify || verifyDomainDns;
-  const lookup = opts.lookup || defaultLookup();
+  const lookup = opts.lookup || (await blocklistLookup());
+  const serviceKeys = opts.serviceKeys || sendingServiceKeys;
   const rows = await inBatches(listDomains(db), 6, async (d): Promise<DomainHealthRow> => {
-    const [c, bl] = await Promise.all([
-      verify(d.name, d.dkim_selector || "zinq"),
+    const [found, bl] = await Promise.all([
+      verify(d.name, d.dkim_selector || "zinq", undefined, serviceKeys(d.name)),
       queryList(`${d.name}.dbl.spamhaus.org`, lookup),
     ]);
+    const c = found.serviceDkim ? { ...found, dkim: found.serviceDkim } : found;
     const problems = describeDns(c);
     return {
       domain: d.name,
@@ -147,7 +172,7 @@ export async function checkDomainHealth(
  * (and any sending IPs we run) on the IP lists.
  */
 export async function checkBlocklists(db: DatabaseSync, opts: { lookup?: Lookup; mxIps?: (domain: string) => Promise<Array<{ ip: string; host: string }>> } = {}): Promise<BlocklistRow[]> {
-  const lookup = opts.lookup || defaultLookup();
+  const lookup = opts.lookup || (await blocklistLookup());
   const own = listDomains(db).filter((d) => isPlatform(d.org_id)).map((d) => d.name);
   const mxIps =
     opts.mxIps ||

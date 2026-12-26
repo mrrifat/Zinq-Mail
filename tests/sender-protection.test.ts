@@ -324,6 +324,21 @@ test("domain DNS health and blocklists read answers correctly", async () => {
   assert.equal(acme?.blocklist, "unknown");
   assert.equal(rows.find((r) => r.domain === "zinqmail.app")?.platform, true);
 
+  // A domain our sending service signs for is judged by that service's keys.
+  const asked: string[][] = [];
+  const signed = await checkDomainHealth(db, {
+    lookup,
+    serviceKeys: (d) => (d === "acme.test" || d === "other.test" ? ["pdk1._domainkey"] : []),
+    verify: async (d, _s, _t, hosts = []) => {
+      asked.push(hosts);
+      const base = await verify(d);
+      return hosts.length ? { ...base, serviceDkim: d === "acme.test" ? ok : missing } : base;
+    },
+  });
+  assert.ok(asked.some((h) => h[0] === "pdk1._domainkey"));
+  assert.deepEqual(signed.find((r) => r.domain === "acme.test")?.problems, []);
+  assert.deepEqual(signed.find((r) => r.domain === "other.test")?.problems, ["No DKIM key"]);
+
   const lists = await checkBlocklists(db, { lookup, mxIps: async () => [{ ip: "1.2.3.4", host: "mx.zinqmail.app" }] });
   const ip = lists.find((r) => r.target === "1.2.3.4");
   assert.equal(ip?.results.find((x) => x.list === "zen.spamhaus.org")?.state, "listed");

@@ -104,6 +104,7 @@ x-zinq-env: &zinq-env
   ZINQ_CLAMAV_MAX_CONCURRENT: ${ZINQ_CLAMAV_MAX_CONCURRENT:-}
   ZINQ_RSPAMD_URL: ${ZINQ_RSPAMD_URL:-}
   ZINQ_RSPAMD_CONTROLLER_URL: ${ZINQ_RSPAMD_CONTROLLER_URL:-}
+  ZINQ_BLOCKLIST_DNS: ${ZINQ_BLOCKLIST_DNS:-rspamd:5353}
   ZINQ_BACKUP_S3_BUCKET: ${ZINQ_BACKUP_S3_BUCKET:-}
   ZINQ_BACKUP_S3_PREFIX: ${ZINQ_BACKUP_S3_PREFIX:-backups/}
   ZINQ_BACKUP_RETENTION_DAYS: ${ZINQ_BACKUP_RETENTION_DAYS:-7}
@@ -261,6 +262,9 @@ services:
         FROM alpine:3.20
         RUN apk add --no-cache unbound
     container_name: zinq-dns
+    labels:
+      # Raise this when unbound.conf changes, so a deploy restarts the resolver with it.
+      zinq.config: "2"
     restart: unless-stopped
     network_mode: "service:rspamd"
     command: ["unbound", "-d", "-c", "/etc/unbound/zinq.conf"]
