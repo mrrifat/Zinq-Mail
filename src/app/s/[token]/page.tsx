@@ -4,10 +4,13 @@ import { getDb } from "@/lib/db";
 import { getProtectedInfo } from "@/lib/mail/protected-mail";
 import ProtectedMailView from "./ProtectedMailView";
 
-export const metadata: Metadata = {
-  title: "Protected email · Zinq Mail",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("meta");
+  return {
+    title: t("protectedEmailTitle"),
+    robots: { index: false, follow: false },
+  };
+}
 
 // Public page where someone outside Zinq opens a password-protected email.
 export default async function ProtectedMailPage({ params }: { params: Promise<{ token: string }> }) {

@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { CancelDeletion } from "./CancelDeletion";
 
-export const metadata: Metadata = {
-  title: "Cancel account deletion",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("meta");
+  return {
+    title: t("cancelDeletionTitle"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams;
