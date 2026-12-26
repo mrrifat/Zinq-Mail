@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { composeUrl } from "@/lib/mail/mailto";
 import { Empty, Section, StateText, btnSecondary, cardCls, fmtDate } from "./ui";
 
 interface OnboardingRow {
@@ -83,7 +84,7 @@ export function OnboardingPanel() {
                   </div>
                 </div>
                 {r.ownerEmail && (
-                  <a className={`${btnSecondary} inline-flex items-center`} href={`mailto:${r.ownerEmail}?subject=${encodeURIComponent("Need a hand setting up Zinq Mail?")}`}>
+                  <a className={`${btnSecondary} inline-flex items-center`} href={composeUrl(r.ownerEmail, "Need a hand setting up Zinq Mail?")} target="_blank" rel="noopener noreferrer">
                     Email owner
                   </a>
                 )}

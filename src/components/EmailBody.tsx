@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertOctagon, MoreHorizontal } from "lucide-react";
 import { sanitizeEmailHtml } from "@/lib/sanitize-html";
+import { composeUrlForMailto } from "@/lib/mail/mailto";
 import { linkifyEmailHtml, plainTextEmailHtml } from "@/lib/mail/linkify";
 import { trimQuotedHtml, trimQuotedText } from "@/lib/mail/quoted-history";
 import { rewriteEmailHtmlForPrivacy, TRACKED_LINK_ATTR, type TrackerHit } from "@/lib/mail/tracker-proxy";
@@ -686,6 +687,13 @@ export function EmailBody({
 
       doc?.addEventListener("click", (event) => {
         const target = event.target as Element | null;
+        // An email address opens a new email in Zinq, not the computer's mail app.
+        const address = target?.closest?.("a[href]")?.getAttribute("href")?.trim() || "";
+        if (/^mailto:/i.test(address)) {
+          event.preventDefault();
+          window.open(composeUrlForMailto(address), "_blank", "noopener,noreferrer");
+          return;
+        }
         const link = target?.closest?.(`a[${TRACKED_LINK_ATTR}]`) as HTMLAnchorElement | null;
         if (!link || !/^https?:/i.test(link.href)) return;
         event.preventDefault();

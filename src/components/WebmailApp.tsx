@@ -149,6 +149,7 @@ import { MovePicker } from "./MovePicker";
 import { SenderCard } from "./SenderCard";
 import { FilesView } from "./FilesView";
 import { SubscriptionsView } from "./SubscriptionsView";
+import { composeUrlForMailto, parseMailto } from "@/lib/mail/mailto";
 import { RowContextMenu, type ContextMenuItem } from "./RowContextMenu";
 import { shouldNotifyFor, toggleDoorbell, isDoorbellSender } from "@/lib/mail/doorbell";
 import { attachmentPreviewKind } from "@/lib/mail/attachment-preview";
@@ -1405,27 +1406,16 @@ export function WebmailApp({
 
   // An email link clicked elsewhere (/?mailto=mailto:...) opens a new email.
   useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get("mailto");
-    if (!raw || !/^mailto:/i.test(raw)) return;
+    const mail = parseMailto(new URLSearchParams(window.location.search).get("mailto"));
+    if (!mail) return;
     window.history.replaceState(null, "", window.location.pathname);
-    const rest = raw.slice(7);
-    const q = rest.indexOf("?");
-    const params = new URLSearchParams(q === -1 ? "" : rest.slice(q + 1));
-    const dec = (v: string | null) => {
-      try {
-        return v ? decodeURIComponent(v) : "";
-      } catch {
-        return v || "";
-      }
-    };
-    const to = [dec(q === -1 ? rest : rest.slice(0, q)), params.get("to") || ""].filter(Boolean).join(", ");
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setComposeInitial({
-      to,
-      cc: params.get("cc") || undefined,
-      bcc: params.get("bcc") || undefined,
-      subject: params.get("subject") || "",
-      ...(params.get("body") ? { textBody: params.get("body") || "" } : {}),
+      to: mail.to,
+      cc: mail.cc || undefined,
+      bcc: mail.bcc || undefined,
+      subject: mail.subject,
+      ...(mail.body ? { textBody: mail.body } : {}),
     });
     setComposeOpen(true);
   }, []);
@@ -1925,7 +1915,7 @@ export function WebmailApp({
       if (data.method === "link" && data.url) {
         window.open(data.url, "_blank", "noopener,noreferrer");
       } else if (data.method === "mailto" && data.mailto) {
-        window.open(data.mailto, "_blank", "noopener,noreferrer");
+        window.open(composeUrlForMailto(data.mailto), "_blank", "noopener,noreferrer");
       }
       setDetail((prev) =>
         prev && prev.message.id === messageId

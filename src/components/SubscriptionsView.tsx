@@ -1,5 +1,6 @@
 "use client";
 
+import { composeUrlForMailto } from "@/lib/mail/mailto";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { Ban, BellOff, Check, Inbox, Newspaper, Search } from "lucide-react";
@@ -76,7 +77,7 @@ export function SubscriptionsView({
         return;
       }
       if (data.method === "link" && data.url) window.open(data.url, "_blank", "noopener,noreferrer");
-      else if (data.method === "mailto" && data.mailto) window.open(data.mailto, "_blank", "noopener,noreferrer");
+      else if (data.method === "mailto" && data.mailto) window.open(composeUrlForMailto(data.mailto), "_blank", "noopener,noreferrer");
       update(s.sender, { unsubscribed: true });
       onToast(data.method === "one_click_post" ? t("unsubscribedFromName", { name: s.name || s.sender }) : t("unsubscribePageOpened"));
     } finally {
