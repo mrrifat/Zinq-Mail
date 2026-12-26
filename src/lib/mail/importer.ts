@@ -3,6 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { simpleParser, type AddressObject } from "mailparser";
 import type { BlobStorage } from "../storage/blob";
 import { allocateImapUid, notifyMailboxChange } from "./imap-store";
+import { labelImportedMessage } from "./import-folders";
 import { addStorageUsage } from "./routing";
 import { scanRawMessage } from "./clamav";
 
@@ -15,32 +16,6 @@ function extractAddresses(
     .flatMap((obj) => obj.value || [])
     .map((v) => v.address?.toLowerCase() || "")
     .filter(Boolean);
-}
-
-export function mapRemoteFolderToZinq(remoteFolder: string): string {
-  const clean = remoteFolder.trim().replace(/^"+|"+$/g, "").toLowerCase();
-  if (clean === "inbox") return "inbox";
-  if (
-    clean.includes("sent") ||
-    clean === "[gmail]/sent mail" ||
-    clean === "sent items" ||
-    clean === "sent messages"
-  ) {
-    return "sent";
-  }
-  if (clean.includes("draft")) return "drafts";
-  if (clean.includes("junk") || clean.includes("spam")) return "spam";
-  if (
-    clean.includes("trash") ||
-    clean.includes("deleted") ||
-    clean === "[gmail]/bin"
-  ) {
-    return "trash";
-  }
-  if (clean.includes("archive") || clean === "[gmail]/all mail") {
-    return "archive";
-  }
-  return "archive";
 }
 
 /**
@@ -87,6 +62,8 @@ export interface ImportMessageOptions {
   isRead?: boolean;
   isStarred?: boolean;
   isAnswered?: boolean;
+  /** Name of the folder it was filed in at the old provider, kept as a label. */
+  label?: string;
 }
 
 export async function importRawEmlMessage(
@@ -104,8 +81,10 @@ export async function importRawEmlMessage(
          WHERE user_id = ? AND folder = ? AND message_id_header = ?
          LIMIT 1`
       )
-      .get(opts.userId, opts.folder, messageIdHeader);
+      .get(opts.userId, opts.folder, messageIdHeader) as { id: string } | undefined;
     if (existing) {
+      // The same mail can sit in several folders: one copy, every folder's label.
+      if (opts.label) labelImportedMessage(db, opts.userId, existing.id, opts.label);
       return "skipped";
     }
   }
@@ -220,6 +199,7 @@ export async function importRawEmlMessage(
     }
   }
 
+  if (opts.label) labelImportedMessage(db, opts.userId, msgId, opts.label);
   addStorageUsage(db, opts.userId, opts.rawBuffer.length);
   notifyMailboxChange(opts.userId, opts.folder);
   return "imported";

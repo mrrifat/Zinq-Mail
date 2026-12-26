@@ -1,5 +1,6 @@
 import { getDb } from "../db";
 import { getBlobStorage } from "../storage/blob";
+import { folderLabel } from "./import-folders";
 import { importRawEmlMessage } from "./importer";
 
 /**
@@ -36,6 +37,7 @@ class GraphError extends Error {
 interface GraphFolder {
   "@odata.type"?: string;
   id: string;
+  displayName?: string;
   childFolderCount?: number;
   totalItemCount?: number;
 }
@@ -176,7 +178,7 @@ export async function runMicrosoftMigration(input: RunMicrosoftMigrationInput): 
   };
 
   /** Every mail folder with the Zinq folder its mail goes to. */
-  const listFolders = async (): Promise<{ id: string; target: string; total: number }[]> => {
+  const listFolders = async (): Promise<{ id: string; target: string; label: string; total: number }[]> => {
     const known = new Map<string, string | null>();
     for (const [name, target] of Object.entries(WELL_KNOWN)) {
       try {
@@ -187,26 +189,30 @@ export async function runMicrosoftMigration(input: RunMicrosoftMigrationInput): 
       }
     }
 
-    const found: { id: string; target: string; total: number }[] = [];
-    const walk = async (url: string, inherited: string) => {
+    const found: { id: string; target: string; label: string; total: number }[] = [];
+    const walk = async (url: string, inherited: string, parents: string[]) => {
       for await (const page of pages<GraphFolder>(url)) {
         for (const folder of page) {
           // Search folders only show mail that is stored somewhere else.
           if (folder["@odata.type"]?.endsWith("mailSearchFolder")) continue;
           const target = known.has(folder.id) ? known.get(folder.id)! : inherited;
           if (target === null) continue;
-          found.push({ id: folder.id, target, total: folder.totalItemCount || 0 });
+          const path = [...parents, folder.displayName || ""];
+          // Folders people made keep their name as a label; those in the bin or spam are just that.
+          const own = !known.has(folder.id) && target !== "trash" && target !== "spam";
+          found.push({ id: folder.id, target, label: own ? folderLabel(path) : "", total: folder.totalItemCount || 0 });
           if (folder.childFolderCount) {
             await walk(
-              `${base}/mailFolders/${encodeURIComponent(folder.id)}/childFolders?$top=100&$select=id,childFolderCount,totalItemCount`,
+              `${base}/mailFolders/${encodeURIComponent(folder.id)}/childFolders?$top=100&$select=id,displayName,childFolderCount,totalItemCount`,
               // Folders people made inside the inbox are filed mail, not new mail.
-              target === "inbox" ? "archive" : target
+              target === "inbox" ? "archive" : target,
+              target === "inbox" ? [] : path
             );
           }
         }
       }
     };
-    await walk(`${base}/mailFolders?$top=100&$select=id,childFolderCount,totalItemCount`, "archive");
+    await walk(`${base}/mailFolders?$top=100&$select=id,displayName,childFolderCount,totalItemCount`, "archive", []);
     return found;
   };
 
@@ -266,6 +272,7 @@ export async function runMicrosoftMigration(input: RunMicrosoftMigrationInput): 
               ? await importRawEmlMessage(db, blob, {
                   userId: job.user_id,
                   folder: folder.target,
+                  label: folder.label,
                   rawBuffer: raw,
                   isRead: message.isRead,
                   isStarred: message.flag?.flagStatus === "flagged",

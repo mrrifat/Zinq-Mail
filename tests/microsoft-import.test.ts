@@ -64,14 +64,26 @@ function copied(id: string) {
   ).map((m) => `${m.subject}:${m.folder}:${m.is_read}${m.is_starred}`);
 }
 
+/** Which labels each copied mail has. */
+function labelled(id: string) {
+  return (
+    getDb()
+      .prepare(
+        `SELECT m.subject, l.name FROM messages m JOIN message_labels ml ON ml.message_id = m.id
+         JOIN labels l ON l.id = ml.label_id WHERE m.user_id = ? ORDER BY m.subject, l.name`
+      )
+      .all(`u-${id}`) as { subject: string; name: string }[]
+  ).map((m) => `${m.subject}:${m.name}`);
+}
+
 /* ---------- Microsoft Graph ---------- */
 
-const FOLDERS: Record<string, { name?: string; parent?: string; mails: string[] }> = {
+const FOLDERS: Record<string, { name?: string; title?: string; parent?: string; mails: string[] }> = {
   "f-in": { name: "inbox", mails: ["a1", "a2", "a3"] },
   "f-sent": { name: "sentitems", mails: ["b1"] },
   "f-bin": { name: "deleteditems", mails: [] },
-  "f-old": { parent: "f-bin", mails: ["c1"] },
-  "f-proj": { parent: "f-in", mails: ["d1"] },
+  "f-old": { parent: "f-bin", title: "Old", mails: ["c1"] },
+  "f-proj": { parent: "f-in", title: "Projects", mails: ["d1"] },
   "f-out": { name: "outbox", mails: ["x1"] },
 };
 // a2 and a3 arrived in the same second.
@@ -100,6 +112,7 @@ async function withGraph(
     const rest = p.slice(base.length + 1).split("/");
     const row = (id: string) => ({
       id,
+      displayName: FOLDERS[id].title ?? FOLDERS[id].name,
       childFolderCount: Object.values(FOLDERS).filter((f) => f.parent === id).length,
       totalItemCount: FOLDERS[id].mails.length,
     });
@@ -154,6 +167,7 @@ test("Microsoft import copies every folder to the right place, without the outbo
   assert.deepEqual(copied("g-ok"), ALL_COPIED);
   assert.equal(job.total_messages, 6);
   assert.equal(job.total_folders, 5);
+  assert.deepEqual(labelled("g-ok"), ["d1:Projects"]);
 });
 
 test("an admin's sign-in reads the other mailbox, not their own", async () => {
@@ -303,8 +317,10 @@ test("pausing stops the import", async () => {
 
 /* ---------- Other providers, over IMAP ---------- */
 
+const FILED = '* LIST () "/" Clients\r\n* LIST () "/" "Clients/B&APw-ro"\r\n';
+
 /** A small IMAP server that can drop the connection, ask to slow down or refuse the sign-in. */
-function fakeImap(opts: { dropOnUid?: number; throttleUid?: number; refuseAfter?: number }) {
+function fakeImap(opts: { filed?: boolean; dropOnUid?: number; throttleUid?: number; refuseAfter?: number }) {
   const seen = { signIns: 0 };
   let dropped = false;
   let throttled = false;
@@ -324,12 +340,12 @@ function fakeImap(opts: { dropOnUid?: number; throttleUid?: number; refuseAfter?
           seen.signIns++;
           sock.write(`${tag} ${seen.signIns > (opts.refuseAfter ?? 99) ? "NO LOGIN failed" : "OK LOGIN completed"}.\r\n`);
         } else if (cmd === "LIST") {
-          sock.write(`* LIST () "/" INBOX\r\n* LIST () "/" "Sent Items"\r\n${tag} OK LIST completed.\r\n`);
+          sock.write(`* LIST () "/" INBOX\r\n* LIST () "/" "Sent Items"\r\n${opts.filed ? FILED : ""}${tag} OK LIST completed.\r\n`);
         } else if (cmd === "SELECT") {
           selected = line.split('"')[1];
           sock.write(`${tag} OK SELECT completed.\r\n`);
         } else if (line.includes("UID SEARCH")) {
-          sock.write(`* SEARCH${selected === "INBOX" ? " 1 2 3" : ""}\r\n${tag} OK SEARCH completed.\r\n`);
+          sock.write(`* SEARCH${selected === "INBOX" ? " 1 2 3" : selected.startsWith("Clients") ? " 7" : ""}\r\n${tag} OK SEARCH completed.\r\n`);
         } else if (line.includes("UID FETCH")) {
           const uid = Number(line.split(" ")[3]);
           if (uid === opts.dropOnUid && !dropped) {
@@ -395,6 +411,14 @@ test("IMAP: a throttled request is sent again", async () => {
   const { job } = await imapRun("i-slow", { throttleUid: 3 });
   assert.equal(job.status, "completed", job.last_error);
   assert.equal(job.imported_messages, 3);
+});
+
+test("IMAP: folder names are kept as labels, and mail in two folders is copied once with both", async () => {
+  const { job } = await imapRun("i-filed", { filed: true });
+  assert.equal(job.status, "completed", job.last_error);
+  assert.deepEqual([job.imported_messages, job.skipped_messages], [4, 1]);
+  assert.deepEqual(copied("i-filed").at(-1), "Mail 7:archive:10");
+  assert.deepEqual(labelled("i-filed"), ["Mail 7:Clients", "Mail 7:Clients/Büro"]);
 });
 
 /* ---------- Microsoft sign-in ---------- */

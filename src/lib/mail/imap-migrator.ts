@@ -3,7 +3,8 @@ import tls from "node:tls";
 import { getDb } from "../db";
 import { getBlobStorage } from "../storage/blob";
 import { assertPublicHostAsync } from "../ssrf";
-import { importRawEmlMessage, mapRemoteFolderToZinq } from "./importer";
+import { importTargetFor, parseListFolders } from "./import-folders";
+import { importRawEmlMessage } from "./importer";
 
 export interface ImapProviderPreset {
   id: "google" | "m365" | "zoho" | "cpanel" | "imap";
@@ -211,19 +212,6 @@ function quoteImap(str: string): string {
   return `"${str.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-function parseListFolders(lines: string[]): string[] {
-  const folders: string[] = [];
-  for (const line of lines) {
-    if (!line.startsWith("* LIST ")) continue;
-    if (/\\Noselect/i.test(line)) continue;
-    const match = line.match(/"([^"]+)"\s*$/) || line.match(/\s(\S+)\s*$/);
-    if (match?.[1]) {
-      folders.push(match[1]);
-    }
-  }
-  return Array.from(new Set(folders));
-}
-
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface RunImapMigrationInput {
@@ -334,7 +322,8 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
     let completedFolders = 0;
 
     // First pass or per-folder import
-    for (const remoteFolder of remoteFolders) {
+    for (const listed of remoteFolders) {
+      const remoteFolder = listed.raw;
       const currentStatus = db
         .prepare("SELECT status FROM migration_jobs WHERE id = ?")
         .get(job.id) as { status: string } | undefined;
@@ -372,7 +361,7 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
         ).run(pendingUids.length, job.id);
       }
 
-      const targetFolder = mapRemoteFolderToZinq(remoteFolder);
+      const target = importTargetFor(listed, remoteFolders);
 
       for (const uid of pendingUids) {
         const check = db
@@ -394,7 +383,8 @@ export async function runImapMigration(input: RunImapMigrationInput): Promise<vo
 
             const outcome = await importRawEmlMessage(db, blob, {
               userId: job.user_id,
-              folder: targetFolder,
+              folder: target.folder,
+              label: target.label,
               rawBuffer: rawBuf,
               isRead,
               isStarred,
