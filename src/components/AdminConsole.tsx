@@ -511,15 +511,15 @@ export function AdminConsole() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) return notify(data.error || "Could not send invitation");
+      if (!res.ok) return notify(data.error || tr("couldNotSendInvitation"));
       setNewName("");
       setNewUsername("");
       setNewPersonalEmail("");
       setPanel("");
       notify(
         data.emailSent
-          ? `Invitation sent to ${data.invite.personal_email}`
-          : `Invite created for ${data.invite.email}`
+          ? tr("invitationSentToEmail", { email: data.invite.personal_email })
+          : tr("inviteCreatedForEmail", { email: data.invite.email })
       );
       void loadAll();
       return;
@@ -538,28 +538,28 @@ export function AdminConsole() {
       }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Could not create the mailbox");
+    if (!res.ok) return notify(data.error || tr("couldNotCreateMailbox"));
     setNewName("");
     setNewUsername("");
     setNewPassword("");
     setPanel("");
-    notify(`Created ${data.user.email} (temporary password)`);
+    notify(tr("createdEmailTempPassword", { email: data.user.email }));
     void loadAll();
   }
 
   async function handleResendInvite(inv: InviteRow) {
     const res = await sendRequest(`/api/admin/invites/${inv.id}`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not resend invitation");
-    notify(`Invitation resent to ${inv.personal_email}`);
+    if (!res.ok) return notify(data.error || tr("couldNotResendInvitation"));
+    notify(tr("invitationResentToEmail", { email: inv.personal_email }));
     void loadAll();
   }
 
   async function handleCancelInvite(inv: InviteRow) {
     const res = await sendRequest(`/api/admin/invites/${inv.id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not cancel invitation");
-    notify(`Cancelled invitation for ${inv.email}`);
+    if (!res.ok) return notify(data.error || tr("couldNotCancelInvitation"));
+    notify(tr("cancelledInvitationForEmail", { email: inv.email }));
     void loadAll();
   }
 
@@ -579,8 +579,8 @@ export function AdminConsole() {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return notify(data.error || "Could not remove user");
-      notify(`Removed ${offboardUser.email}`);
+      if (!res.ok) return notify(data.error || tr("couldNotRemoveUser"));
+      notify(tr("removedEmail", { email: offboardUser.email }));
       setOffboardUser(null);
       setDetailUserId(null);
       void loadAll();
@@ -596,8 +596,8 @@ export function AdminConsole() {
       body: JSON.stringify({ requirePasswordChange: true }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not require password change");
-    notify(`${u.email} will change their password at next sign-in`);
+    if (!res.ok) return notify(data.error || tr("couldNotRequirePasswordChange"));
+    notify(tr("emailWillChangePassword", { email: u.email }));
     void loadAll();
     void openUserDetail(u);
   }
@@ -605,16 +605,16 @@ export function AdminConsole() {
   async function handleReleaseQuarantine(id: string) {
     const res = await sendRequest(`/api/admin/quarantine/${id}/release`, { method: "POST" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not release message");
-    notify("Message released to inbox");
+    if (!res.ok) return notify(data.error || tr("couldNotReleaseMessage"));
+    notify(tr("messageReleasedToInbox"));
     void loadAll();
   }
 
   async function handleDeleteQuarantine(id: string) {
     const res = await sendRequest(`/api/admin/quarantine/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not delete message");
-    notify("Quarantined message deleted");
+    if (!res.ok) return notify(data.error || tr("couldNotDeleteMessage"));
+    notify(tr("quarantinedMessageDeleted"));
     void loadAll();
   }
 
@@ -626,8 +626,8 @@ export function AdminConsole() {
       body: JSON.stringify({ domainId: newDomainId || domains[0]?.id, csv: csvText }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Import failed");
-    notify(`Created ${data.created?.length || 0} mailboxes, skipped ${data.skipped?.length || 0}`);
+    if (!res.ok) return notify(data.error || tr("importFailed"));
+    notify(tr("createdSkippedMailboxes", { created: data.created?.length || 0, skipped: data.skipped?.length || 0 }));
     setPanel("");
     void loadAll();
   }
@@ -640,8 +640,8 @@ export function AdminConsole() {
       body: JSON.stringify({ role }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not update role");
-    notify(`Updated ${u.email} to ${role}`);
+    if (!res.ok) return notify(data.error || tr("couldNotUpdateRole"));
+    notify(tr("updatedEmailToRole", { email: u.email, role }));
     void loadAll();
   }
 
@@ -653,8 +653,8 @@ export function AdminConsole() {
       body: JSON.stringify({ status: next }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Could not change the status");
-    notify(next === "suspended" ? `${u.email} is suspended` : `${u.email} is active again`);
+    if (!res.ok) return notify(data.error || tr("couldNotChangeStatus"));
+    notify(next === "suspended" ? tr("emailIsSuspended", { email: u.email }) : tr("emailIsActiveAgain", { email: u.email }));
     void loadAll();
   }
 
@@ -667,8 +667,8 @@ export function AdminConsole() {
       body: JSON.stringify({ newPassword: pwd }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Could not reset the password");
-    notify(`Password changed for ${u.email}`);
+    if (!res.ok) return notify(data.error || tr("couldNotResetPassword"));
+    notify(tr("passwordChangedForEmail", { email: u.email }));
   }
 
   function toggleSelectUser(id: string) {
@@ -690,7 +690,7 @@ export function AdminConsole() {
     const quotaMb =
       action === "set_quota" ? Math.round(Number(bulkQuotaGb) * 1024) : undefined;
     if (action === "set_quota" && (!quotaMb || quotaMb < 50)) {
-      return notify("Enter a valid storage size in GB");
+      return notify(tr("enterValidStorageGb"));
     }
     setBulkBusy(true);
     try {
@@ -700,13 +700,13 @@ export function AdminConsole() {
         body: JSON.stringify({ userIds: selectedUserIds, action, quotaMb }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return notify(data.error || "Bulk action failed");
+      if (!res.ok) return notify(data.error || tr("bulkActionFailed"));
       const updatedCount = data.updated?.length || 0;
       const skippedCount = data.skipped?.length || 0;
       notify(
         skippedCount > 0
-          ? `Updated ${updatedCount} mailbox(es), skipped ${skippedCount}`
-          : `Updated ${updatedCount} mailbox(es)`
+          ? tr("updatedSkippedMailboxes", { updated: updatedCount, skipped: skippedCount })
+          : tr("updatedMailboxesCount", { count: updatedCount })
       );
       setSelectedUserIds([]);
       void loadAll();
@@ -745,7 +745,7 @@ export function AdminConsole() {
     e.preventDefault();
     if (!detailUserId) return;
     const quotaMb = Math.round(Number(detailQuotaGb) * 1024);
-    if (!quotaMb || quotaMb < 50) return notify("Enter a valid storage size in GB");
+    if (!quotaMb || quotaMb < 50) return notify(tr("enterValidStorageGb"));
     setDetailSaving(true);
     try {
       const res = await sendRequest(`/api/admin/users/${detailUserId}`, {
@@ -758,8 +758,8 @@ export function AdminConsole() {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return notify(data.error || "Could not update mailbox");
-      notify("Mailbox updated");
+      if (!res.ok) return notify(data.error || tr("couldNotUpdateMailbox"));
+      notify(tr("mailboxUpdated"));
       void loadAll();
       if (detailData) {
         void openUserDetail(detailData.user);
@@ -777,8 +777,8 @@ export function AdminConsole() {
       body: JSON.stringify({ resetTotp: true }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not reset 2FA");
-    notify(`2FA reset for ${u.email}`);
+    if (!res.ok) return notify(data.error || tr("couldNotReset2fa"));
+    notify(tr("twoFaResetForEmail", { email: u.email }));
     void loadAll();
     void openUserDetail(u);
   }
@@ -790,8 +790,8 @@ export function AdminConsole() {
       body: JSON.stringify({ revokeSessions: true }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not sign out devices");
-    notify(`Signed out all devices for ${u.email}`);
+    if (!res.ok) return notify(data.error || tr("couldNotSignOutDevices"));
+    notify(tr("signedOutAllDevicesForEmail", { email: u.email }));
     void openUserDetail(u);
   }
 
@@ -807,8 +807,8 @@ export function AdminConsole() {
       }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not offboard mailbox");
-    notify(`Offboarded ${u.email}`);
+    if (!res.ok) return notify(data.error || tr("couldNotOffboardMailbox"));
+    notify(tr("offboardedEmail", { email: u.email }));
     void loadAll();
     void openUserDetail(u);
   }
@@ -818,15 +818,15 @@ export function AdminConsole() {
     const input = window.prompt(`Storage for ${u.email}, in GB:`, String(current || 1));
     if (!input) return;
     const gb = Number(input);
-    if (!Number.isFinite(gb) || gb <= 0) return notify("Enter a number of GB, like 20");
+    if (!Number.isFinite(gb) || gb <= 0) return notify(tr("enterNumberOfGbExample"));
     const res = await sendRequest(`/api/admin/users/${u.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ quotaMb: Math.round(gb * 1024) }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) return notify(data.error || "Could not change the storage");
-    notify(`${u.email} now has ${gb} GB`);
+    if (!res.ok) return notify(data.error || tr("couldNotChangeStorage"));
+    notify(tr("emailNowHasGb", { email: u.email, gb }));
     void loadAll();
   }
 
@@ -852,11 +852,11 @@ export function AdminConsole() {
       body: JSON.stringify({ localPart: aliasLocal, domainId: aliasDomainId || domains[0]?.id, type: aliasType, targets }),
     });
     const data = await res.json();
-    if (!res.ok) return notify(data.error || "Could not create the address");
+    if (!res.ok) return notify(data.error || tr("couldNotCreateAddress"));
     setAliasLocal("");
     setAliasTargets("");
     setShowAliasForm(false);
-    notify(`Created ${data.alias.address}`);
+    notify(tr("createdAddress", { address: data.alias.address }));
     void loadAll();
   }
 
@@ -866,7 +866,7 @@ export function AdminConsole() {
     if (await requestFailed(res, "Could not remove the address. Please try again.")) return;
     if (res.ok) {
       if (editingAliasId === a.id) setEditingAliasId(null);
-      notify(`Removed ${a.address}`);
+      notify(tr("removedAddress", { address: a.address }));
       void loadAll();
     }
   }
@@ -922,7 +922,7 @@ export function AdminConsole() {
       .map((s) => s.trim())
       .filter(Boolean);
     if (targets.length === 0) {
-      return notify("Add at least one recipient");
+      return notify(tr("addAtLeastOneRecipient"));
     }
     setSavingAlias(true);
     try {
@@ -939,9 +939,9 @@ export function AdminConsole() {
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return notify(data.error || "Could not update the address");
+      if (!res.ok) return notify(data.error || tr("couldNotUpdateAddress"));
       setEditingAliasId(null);
-      notify(`Updated ${a.address}`);
+      notify(tr("updatedAddress", { address: a.address }));
       void loadAll();
     } finally {
       setSavingAlias(false);
@@ -959,13 +959,13 @@ export function AdminConsole() {
         method: "DELETE",
       });
       const moveData = await moveRes.json().catch(() => ({}));
-      if (!moveRes.ok) return notify(moveData.error || "Could not remove the domain");
-      notify(`Moved mailboxes to @${target.name} and removed ${name}`);
+      if (!moveRes.ok) return notify(moveData.error || tr("couldNotRemoveDomain"));
+      notify(tr("movedMailboxesAndRemovedDomain", { target: target.name, name }));
       void loadAll();
       return;
     }
-    if (!res.ok) return notify(data.error || "Could not remove the domain");
-    notify(`Removed ${name}`);
+    if (!res.ok) return notify(data.error || tr("couldNotRemoveDomain"));
+    notify(tr("removedDomain", { name }));
     void loadAll();
   }
 
@@ -979,7 +979,7 @@ export function AdminConsole() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return data.error || "Could not add the domain";
     setOpenDomainId(data.domain.id);
-    notify(`Added ${data.domain.name}. Next: add its DNS records.`);
+    notify(tr("addedDomainNextDns", { name: data.domain.name }));
     await loadAll();
     return null;
   }
@@ -992,7 +992,7 @@ export function AdminConsole() {
     });
     if (await requestFailed(res, "Could not change the catch-all. Please try again.")) return;
     if (res.ok) {
-      notify(userId ? "Catch-all turned on" : "Catch-all turned off");
+      notify(userId ? tr("catchAllTurnedOn") : tr("catchAllTurnedOff"));
       void loadAll();
     }
   }
@@ -1005,10 +1005,10 @@ export function AdminConsole() {
       body: JSON.stringify({ name: orgName, defaultQuotaMb, applyToExisting: applyQuotaToAll }),
     });
     if (res.ok) {
-      notify(applyQuotaToAll ? "Saved. Every mailbox now has the new storage size." : "Settings saved");
+      notify(applyQuotaToAll ? tr("settingsSavedAllMailboxes") : tr("settingsSaved"));
       void loadAll();
     } else {
-      notify("Could not save the settings");
+      notify(tr("couldNotSaveSettings"));
     }
   }
 
@@ -1032,8 +1032,8 @@ export function AdminConsole() {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return notify(data.error || "Could not save mail policies");
-      notify("Organisation mail policies saved");
+      if (!res.ok) return notify(data.error || tr("couldNotSaveMailPolicies"));
+      notify(tr("organisationMailPoliciesSaved"));
       void loadAll();
     } finally {
       setSavingPolicy(false);
@@ -1049,11 +1049,11 @@ export function AdminConsole() {
         body: JSON.stringify(patch),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return notify(data.error || "Could not update branding");
+      if (!res.ok) return notify(data.error || tr("couldNotUpdateBranding"));
       setBranding((current) => ({ ...current, ...data }));
       syncCompanyBranding(data.companyBranding);
       setBimiSvg(data.bimiSvg || "");
-      notify("Company branding updated");
+      notify(tr("companyBrandingUpdated"));
     } finally {
       setSavingBranding(false);
     }
@@ -1063,7 +1063,7 @@ export function AdminConsole() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 64 * 1024) {
-      return notify("BIMI SVG must be under 64 KB");
+      return notify(tr("bimiSvgUnder64Kb"));
     }
     const reader = new FileReader();
     reader.onload = () => {
@@ -1228,7 +1228,7 @@ export function AdminConsole() {
     <div className="space-y-6">
       <PageHeader
         title={tr("overview")}
-        subtitle={`Everything about ${orgDisplayName}'s email in one place.`}
+        subtitle={tr("overviewSubtitle", { orgName: orgDisplayName })}
         action={
           <button type="button" className={btnPrimary} onClick={() => { setTab("users"); setPanel("new"); }}>
             <Plus className="h-4 w-4" />{" "}{tr("newMailbox")}</button>
@@ -1301,7 +1301,7 @@ export function AdminConsole() {
             <EmptyState
               icon={Globe}
               title={tr("noDomainYet")}
-              text="Add the domain you want your email on, then we walk you through the DNS records."
+              text={tr("addDomainEmptyText")}
               action={<button type="button" className={btnPrimary} onClick={() => setTab("domains")}><Plus className="h-4 w-4" />{tr("addDomain")}</button>}
             />
           ) : (
@@ -1412,8 +1412,8 @@ export function AdminConsole() {
         title={tr("mailboxes")}
         subtitle={
           maxMailboxes > 0
-            ? `${mailboxCount} of ${maxMailboxes} mailboxes on your ${usage?.plan.name} plan. Same price for every one of them.`
-            : `${users.length} mailboxes. Add as many as you need.`
+            ? tr("mailboxesSubtitlePlan", { count: mailboxCount, max: maxMailboxes, plan: usage?.plan.name || "" })
+            : tr("mailboxesSubtitleUnlimited", { count: users.length })
         }
         action={
           <div className="flex gap-2">
@@ -1636,15 +1636,15 @@ export function AdminConsole() {
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[var(--env-accent)]" />
-                  <strong>{owners}</strong>{" "}{tr("owner")}{owners === 1 ? "" : "s"}
+                  {tr.rich("ownersCount", { count: owners, b: (c) => <strong>{c}</strong> })}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[var(--env-info)]" />
-                  <strong>{admins}</strong>{" "}{tr("admin")}{admins === 1 ? "" : "s"}
+                  {tr.rich("adminsCount", { count: admins, b: (c) => <strong>{c}</strong> })}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[var(--env-muted)]" />
-                  <strong>{members}</strong>{" "}{tr("member")}{members === 1 ? "" : "s"}
+                  {tr.rich("membersCount", { count: members, b: (c) => <strong>{c}</strong> })}
                 </span>
               </div>
             </div>
@@ -1731,7 +1731,7 @@ export function AdminConsole() {
           </div>
         )}
         {filteredUsers.length === 0 ? (
-          <EmptyState icon={Inbox} title={tr("noMailboxesMatch")} text="Try another name, or clear the filter." />
+          <EmptyState icon={Inbox} title={tr("noMailboxesMatch")} text={tr("tryAnotherNameOrClear")} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
@@ -2073,7 +2073,7 @@ export function AdminConsole() {
     <div className="space-y-5">
       <PageHeader
         title={tr("domains")}
-        subtitle="Put your email on your own domain. We check the DNS records for you and add them automatically at most providers."
+        subtitle={tr("domainsSubtitle")}
       />
 
       <div className={`${card} px-5 pt-5 pb-4`}>
@@ -2186,7 +2186,7 @@ export function AdminConsole() {
     <div className="space-y-5">
       <PageHeader
         title={tr("sharedAddresses")}
-        subtitle="Addresses like hello@ or support@ that deliver to the people you choose. They are free and don't count as mailboxes."
+        subtitle={tr("sharedAddressesSubtitle")}
         action={
           <button type="button" className={btnPrimary} onClick={() => setShowAliasForm(!showAliasForm)}>
             <Plus className="h-4 w-4" />{" "}{tr("newAddress")}</button>
@@ -2269,7 +2269,7 @@ export function AdminConsole() {
           <EmptyState
             icon={GitBranch}
             title={tr("noSharedAddressesYet")}
-            text="Most teams start with hello@ and support@."
+            text={tr("sharedAddressesEmptyText")}
             action={!showAliasForm && <button type="button" className={btnPrimary} onClick={() => setShowAliasForm(true)}><Plus className="h-4 w-4" />{tr("newAddress")}</button>}
           />
         ) : (
@@ -2551,7 +2551,7 @@ export function AdminConsole() {
 
   const settingsPage = (
     <div className="space-y-5">
-      <PageHeader title={tr("settings")} subtitle="Your organisation's name and the defaults for new mailboxes." />
+      <PageHeader title={tr("settings")} subtitle={tr("settingsSubtitle")} />
       <form onSubmit={handleSaveOrg} className={`${card} divide-y divide-[var(--env-border-subtle)]`}>
         <div className="p-5 grid md:grid-cols-3 gap-4">
           <div>
@@ -2760,14 +2760,14 @@ export function AdminConsole() {
     <div className="space-y-5">
       <PageHeader
         title={tr("spamVirusQuarantine")}
-        subtitle="Messages held for your organisation. Admins see headers only, never the message body. Released mail is virus-scanned before delivery."
+        subtitle={tr("quarantineSubtitle")}
       />
       <div className={card}>
         {quarantineItems.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
             title={tr("quarantineIsEmpty")}
-            text="No messages are currently held for your organisation."
+            text={tr("quarantineEmptyText")}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -2819,12 +2819,12 @@ export function AdminConsole() {
   );
 
   const pageIntro: Partial<Record<Tab, { title: string; subtitle: string }>> = {
-    usage: { title: tr("usage"), subtitle: "Who sends, who receives and which mailboxes are running out of space." },
-    import: { title: tr("importMail"), subtitle: "Copy existing email into Zinq from Gmail, Microsoft 365, Zoho or any IMAP server, or upload an .mbox file. Imports resume if they stop." },
-    deliverability: { title: tr("deliverabilityQueue"), subtitle: "Outbound delivery health, DNS authentication status, and retry queue for your organisation." },
-    logs: { title: tr("messageTraceAuditLog"), subtitle: "Trace inbound and outbound mail delivery, and review every admin change in your organisation." },
-    billing: { title: tr("planBilling"), subtitle: "One flat price for the whole organisation, however many people you add." },
-    enterprise: { title: tr("securityCompliance"), subtitle: "Two-factor rules, allowed networks and the security log, plus single sign-on and retention for teams with stricter rules." },
+    usage: { title: tr("usage"), subtitle: tr("usageSubtitle") },
+    import: { title: tr("importMail"), subtitle: tr("importMailSubtitle") },
+    deliverability: { title: tr("deliverabilityQueue"), subtitle: tr("deliverabilitySubtitle") },
+    logs: { title: tr("messageTraceAuditLog"), subtitle: tr("logsSubtitle") },
+    billing: { title: tr("planBilling"), subtitle: tr("billingSubtitle") },
+    enterprise: { title: tr("securityCompliance"), subtitle: tr("enterpriseSubtitle") },
   };
 
   /* ---------- shell ---------- */
